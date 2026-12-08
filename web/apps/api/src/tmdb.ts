@@ -1464,19 +1464,33 @@ export class TmdbClient {
   }
 
   async getSeasons(tmdbId: number): Promise<SeasonInfo[]> {
+    return (await this.getSeasonList(tmdbId)).seasons;
+  }
+
+  /**
+   * The seasons (1 and up) and, apart, the specials (#1308). TMDB lists
+   * specials as season 0; they are never one of `seasons`, so nothing that
+   * counts seasons — progress, "N of M", the TV — ever meets them.
+   */
+  async getSeasonList(tmdbId: number): Promise<{ seasons: SeasonInfo[]; specials: { episodeCount: number } | null }> {
     try {
       const data = await this.request<{ seasons?: TmdbDetailsResult["seasons"] }>(`/tv/${tmdbId}`);
-      return (data.seasons ?? [])
-        .filter((s) => s.season_number > 0) // skip "Specials" season 0
-        .map((s) => ({
-          seasonNumber: s.season_number,
-          name: s.name,
-          episodeCount: s.episode_count,
-          airYear: s.air_date ? new Date(s.air_date).getUTCFullYear() : null,
-          poster: s.poster_path ? `${TmdbClient.imageBaseUrl}${s.poster_path}` : null,
-        }));
+      const all = data.seasons ?? [];
+      const zero = all.find((s) => s.season_number === 0);
+      return {
+        seasons: all
+          .filter((s) => s.season_number > 0)
+          .map((s) => ({
+            seasonNumber: s.season_number,
+            name: s.name,
+            episodeCount: s.episode_count,
+            airYear: s.air_date ? new Date(s.air_date).getUTCFullYear() : null,
+            poster: s.poster_path ? `${TmdbClient.imageBaseUrl}${s.poster_path}` : null,
+          })),
+        specials: zero && zero.episode_count > 0 ? { episodeCount: zero.episode_count } : null,
+      };
     } catch {
-      return [];
+      return { seasons: [], specials: null };
     }
   }
 

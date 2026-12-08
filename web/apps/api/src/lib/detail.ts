@@ -8,7 +8,7 @@ import { isImdbId } from "./content-id.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
 import { getLanguageSetting, getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
-import { castCache, collectionCache, collectionRefCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, videosCache, watchProvidersCache } from "./cache.js";
+import { castCache, collectionCache, collectionRefCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, specialsCache, videosCache, watchProvidersCache } from "./cache.js";
 import { getCachedShowDetails } from "./upcoming-episodes.js";
 import { coalesce } from "./coalesce.js";
 import { emptyWatchProviders, type CollectionRef, type Credits, type TitleCollection, type EpisodeInfo, type SeasonInfo, type TitleVideo, type WatchProviders } from "../tmdb.js";
@@ -100,16 +100,42 @@ export function loadCast(
   );
 }
 
+/** One `/tv/{id}` read fills both the seasons and the specials caches. */
+async function fetchSeasonList(tmdbId: number, imdbId: string) {
+  const list = await (await getTmdb()).getSeasonList(tmdbId);
+  specialsCache.set(`specials:${imdbId}`, list.specials?.episodeCount ?? 0);
+  seasonsCache.set(`seasons:${imdbId}`, list.seasons);
+  return list;
+}
+
 export function loadSeasons(imdbId: string, log?: FastifyBaseLogger): Promise<SeasonInfo[]> {
   return loadCached(
     seasonsCache,
     `seasons:${imdbId}`,
     "series",
     imdbId,
-    async (tmdbId) => (await getTmdb()).getSeasons(tmdbId),
+    async (tmdbId) => (await fetchSeasonList(tmdbId, imdbId)).seasons,
     [],
     log
   );
+}
+
+/**
+ * A series' specials (#1308) — TMDB's season 0 — as their episode count, or
+ * null for none. Asked after the seasons, which usually fill it on the way.
+ */
+export async function loadSpecials(imdbId: string, log?: FastifyBaseLogger): Promise<{ episodeCount: number } | null> {
+  await loadSeasons(imdbId, log);
+  const count = await loadCached(
+    specialsCache,
+    `specials:${imdbId}`,
+    "series",
+    imdbId,
+    async (tmdbId) => (await fetchSeasonList(tmdbId, imdbId)).specials?.episodeCount ?? 0,
+    0,
+    log
+  );
+  return count > 0 ? { episodeCount: count } : null;
 }
 
 export function loadEpisodes(

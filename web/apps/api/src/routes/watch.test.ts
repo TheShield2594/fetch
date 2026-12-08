@@ -1028,6 +1028,27 @@ describe("watch routes", () => {
       });
     });
 
+    // #1308
+    it("leaves specials (season 0) out of the episode count, the week and the runtime", async () => {
+      prismaMock.watchEvent.aggregate
+        .mockResolvedValueOnce({ _count: 0, _sum: { plays: 0 } })
+        .mockResolvedValueOnce({ _count: 0, _sum: { plays: 0 } });
+      prismaMock.watchEvent.count.mockResolvedValue(0);
+
+      const app = await buildApp();
+      await app.inject({ method: "GET", url: "/watch/stats" });
+
+      const notSpecial = { OR: [{ season: null }, { season: { not: 0 } }] };
+      expect(prismaMock.watchEvent.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ type: "episode", ...notSpecial }) })
+      );
+      expect(prismaMock.watchEvent.count).toHaveBeenCalledWith({ where: expect.objectContaining(notSpecial) });
+      const runtimeQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("total_runtime_minutes"));
+      expect(runtimeQuery).toContain('"season" IS DISTINCT FROM 0');
+    });
+
     it("totals runtime × plays for all history in Postgres (#1316)", async () => {
       // What the database would total for a movie watched twice (120 minutes
       // each) and two single-play episodes of a 30-minute show: 240 + 30 + 30.

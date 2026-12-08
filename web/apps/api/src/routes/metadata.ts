@@ -18,6 +18,7 @@ import {
   loadNextEpisode,
   loadProviders,
   loadSeasons,
+  loadSpecials,
   loadVideos,
 } from "../lib/detail.js";
 import { loadRecommendations } from "../lib/recommendations.js";
@@ -93,8 +94,9 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const imdbId = request.params.imdbId.trim();
       const seasonNumber = Number(request.params.seasonNumber);
-      if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
-        return reply.code(400).send({ error: "seasonNumber must be a positive integer" });
+      // Season 0 is the specials (#1308), listed in the title panel's own section.
+      if (!Number.isInteger(seasonNumber) || seasonNumber < 0) {
+        return reply.code(400).send({ error: "seasonNumber must be a non-negative integer" });
       }
 
       const body: EpisodesResponse = { episodes: await loadEpisodes(imdbId, seasonNumber, request.log) };
@@ -175,7 +177,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       // whose row needed a TMDB refetch held every other section back until
       // that had finished.
       const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId), { metas: [] });
-      const [meta, cast, providers, seasons, dropped, recommendations, logo, nextEpisode, collection] = await Promise.all([
+      const [meta, cast, providers, seasons, specials, dropped, recommendations, logo, nextEpisode, collection] = await Promise.all([
         loadMeta(type, imdbId),
         settled(loadCast(type, imdbId, request.log), { cast: [], director: null }),
         settled(
@@ -183,6 +185,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
           EMPTY_PROVIDERS
         ),
         isSeries ? settled(loadSeasons(imdbId, request.log), []) : Promise.resolve([]),
+        isSeries ? settled(loadSpecials(imdbId, request.log), null) : Promise.resolve(null),
         isSeries
           ? settled(
               prisma.kV
@@ -227,6 +230,8 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
         // still reads an array.
         recommendationsPending: recommendations === null,
         seasons,
+        // Season 0, apart from `seasons` so nothing that counts seasons meets it (#1308).
+        specials,
         dropped,
       };
     }

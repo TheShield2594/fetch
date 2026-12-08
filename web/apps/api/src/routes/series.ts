@@ -109,7 +109,8 @@ async function removeEpisodePlays(
       profileId,
       seriesImdbId: imdbId,
       type: "episode",
-      season: { not: null },
+      // Specials (season 0) never set progress (#1308).
+      season: { gt: 0 },
       episode: { not: null },
     },
     orderBy: { watchedAt: "desc" },
@@ -214,6 +215,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     // Each series' furthest regular episode watched, for "next up from the furthest".
     const furthestBySeriesId = new Map<string, { season: number; episode: number }>();
     for (const row of episodeCounts) {
+      // Specials (season 0) count toward nothing here: not "N of M", not next up (#1308).
+      if (row.season === 0) continue;
       if (row.season != null && row.season > 0 && row.episode != null) {
         const candidate = { season: row.season, episode: row.episode };
         const seen = furthestBySeriesId.get(row.seriesImdbId!);
@@ -383,7 +386,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         poster: meta?.poster ?? null,
         totalSeasons: meta?.totalSeasons ?? null,
         totalEpisodes: meta?.totalEpisodes ?? null,
-        watchedEpisodes: uniqueEpisodes.length,
+        // Specials don't count toward "N of M" (#1308).
+        watchedEpisodes: uniqueEpisodes.filter((e) => e.season !== 0).length,
       },
     };
   });
@@ -505,8 +509,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
       const episodeNumber = Number(request.params.episodeNumber);
-      if (!Number.isInteger(seasonNumber) || seasonNumber < 1 || !Number.isInteger(episodeNumber) || episodeNumber < 1) {
-        return reply.code(400).send({ error: "season and episode must be positive integers" });
+      // Season 0 is the specials (#1308).
+      if (!Number.isInteger(seasonNumber) || seasonNumber < 0 || !Number.isInteger(episodeNumber) || episodeNumber < 1) {
+        return reply.code(400).send({ error: "season must be 0 or more and episode a positive integer" });
       }
       const time = readWatchTime(request.body);
       if ("error" in time) return reply.code(400).send({ error: time.error });
@@ -534,8 +539,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
       const episodeNumber = Number(request.params.episodeNumber);
-      if (!Number.isInteger(seasonNumber) || seasonNumber < 1 || !Number.isInteger(episodeNumber) || episodeNumber < 1) {
-        return reply.code(400).send({ error: "season and episode must be positive integers" });
+      // Season 0 is the specials (#1308).
+      if (!Number.isInteger(seasonNumber) || seasonNumber < 0 || !Number.isInteger(episodeNumber) || episodeNumber < 1) {
+        return reply.code(400).send({ error: "season must be 0 or more and episode a positive integer" });
       }
 
       const profileId = request.profileId!;

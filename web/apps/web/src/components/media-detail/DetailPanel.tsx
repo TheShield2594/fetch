@@ -1167,6 +1167,7 @@ export function DetailPanel({
                   imdbId={item.imdbId}
                   showName={item.name}
                   seasons={seasons}
+                  specials={detail?.specials ?? null}
                   target={episodeTarget}
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
@@ -1271,7 +1272,7 @@ export function DetailPanel({
         <CheckInModal
           seriesName={item.name}
           seasons={seasons}
-          defaultSeason={nextUp?.season ?? history.find((e) => e.season != null)?.season ?? 1}
+          defaultSeason={nextUp?.season ?? history.find((e) => e.season != null && e.season > 0)?.season ?? 1}
           defaultEpisode={nextUp?.episode ?? (history.find((e) => e.episode != null)?.episode ?? 0) + 1}
           onCheckIn={async (season, episode) => { await handleCheckin(season, episode); }}
           onClose={() => setShowCheckinModal(false)}

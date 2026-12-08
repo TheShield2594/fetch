@@ -428,6 +428,11 @@ export type DetailBundle = {
   /** As `recommendationsPending`, for the franchise. */
   collectionPending?: boolean | undefined;
   seasons: SeasonSummary[];
+  /**
+   * The specials — TMDB's season 0 — never one of `seasons` (#1308). Null for
+   * a show with none, a film, and absent from an API that predates it.
+   */
+  specials?: { episodeCount: number } | null | undefined;
   dropped: boolean;
 };
 

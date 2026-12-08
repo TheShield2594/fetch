@@ -30,6 +30,8 @@ export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
 });
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
+/** A series' specials episode count (#1308); 0 for none. Filled beside `seasonsCache`. */
+export const specialsCache = new LRUCache<string, number>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 // Trailers are added around a release, not by the minute.
 export const videosCache = new LRUCache<string, TitleVideo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });

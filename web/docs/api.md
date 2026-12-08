@@ -274,11 +274,11 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | --- | --- | --- |
 | `GET` | `/search?q=&type=` | `type` is `movie`, `series` or `all` (default). `query` works as an alias for `q`. Max 20 results, best title match first, each flagged with `inWatchlist` / `inCollection` / `lists`. `q` also takes an IMDb id (`tt0110912`) or a themoviedb.org link, which resolve to that one title. A query matching no title is retried as a person, and answers with what they are known for. |
 | `GET` | `/meta/:type/:imdbId` | Full metadata for one title. |
-| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. Optional sections degrade to empty rather than failing the response. |
+| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. A series also carries `specials: { episodeCount } | null`, TMDB's season 0, which is never one of `seasons`. Optional sections degrade to empty rather than failing the response. |
 | `GET` | `/meta/:type/:imdbId/cast` | **Deprecated**: the cast and director are in the title detail response, `GET /meta/:type/:imdbId/bundle`. |
 | `GET` | `/meta/:type/:imdbId/providers` | Where to stream it, for the configured region. |
 | `GET` | `/meta/series/:imdbId/seasons` | Season list. |
-| `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be a positive integer. Fetched on demand as a season is expanded. |
+| `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be 0 or more; 0 is the specials. Fetched on demand as a season is expanded. |
 | `GET` | `/person/:tmdbId` | `{ person: { id, name, photo, biography, birthday, deathday, knownForDepartment, films, shows } }` for a cast member's `id` (cast entries carry it). `films` and `shows` are `[{ imdbId, type, name, year, poster, character, job }]`, newest first: cast roles plus director, writer and creator credits, one per title, leaving out titles TMDB knows no IMDb id for. A non-numeric id is a `400`, an unknown person a `404`. Cached for a day. |
 | `POST` | `/metadata/sync` | `{ imdbId, type }` — refresh one title from TMDB. |
 | `POST` | `/metadata/refresh-all?limit=` | Re-fetch stored metadata in batches of 5. `limit` defaults to 50, caps at 500. |
@@ -326,7 +326,7 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `GET` | `/series/progress/:imdbId` | One show. |
 | `GET` | `/series/:imdbId/watched-episodes` | |
 | `POST` | `/series/:imdbId/watch-next` | Mark the next unwatched episode. Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
-| `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
+| `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted. Season 0 logs a special, which never moves series progress and counts toward no Stats. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | |
 | `POST` | `/series/:imdbId/season/:seasonNumber/watch-all` | Body `{ episodeNumbers, watchedAt?, dateUnknown?, watchedAtByEpisode? }`; `watchedAtByEpisode` maps an episode number to its own time. Episodes already watched are skipped. Answers `{ marked, total, markedEpisodes }`, `markedEpisodes` being the episode numbers this call added, so an Undo can remove exactly those. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/watched` | Unmarks a whole season: removes every play of its episodes for the profile, and moves series progress back to the latest episode play left (or clears it). `seasonNumber` must be a positive integer, else `400`. Answers `{ removed: [{ episode, watchedAt, dateUnknown, plays, note }] }`, every play it deleted, so an Undo can log them again; `removed` is empty when nothing of the season was watched. |

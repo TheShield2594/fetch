@@ -124,7 +124,8 @@ export function nextEpisodeUp(
   history: { season?: number | null | undefined; episode?: number | null | undefined }[],
   seasons: { seasonNumber: number; episodeCount: number }[]
 ): { season: number; episode: number } {
-  const lastEvent = history.find((e) => e.season != null && e.episode != null);
+  // Specials (season 0) are no step along the show (#1308).
+  const lastEvent = history.find((e) => e.season != null && e.season > 0 && e.episode != null);
   if (!lastEvent) return { season: 1, episode: 1 };
 
   const season = lastEvent.season ?? 1;

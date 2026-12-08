@@ -23,6 +23,40 @@ describe("TmdbClient", () => {
     vi.unstubAllGlobals();
   });
 
+  // #1308
+  describe("getSeasonList", () => {
+    it("keeps season 0 out of the seasons and returns it as the specials", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          json({
+            seasons: [
+              { season_number: 0, name: "Specials", episode_count: 4, air_date: "2010-12-25", poster_path: null },
+              { season_number: 1, name: "Season 1", episode_count: 8, air_date: "2010-01-01", poster_path: null },
+            ],
+          })
+        )
+      );
+      const { TmdbClient } = await import("./tmdb.js");
+      const client = TmdbClient.fromKey("key");
+
+      const list = await client.getSeasonList(1);
+      expect(list.specials).toEqual({ episodeCount: 4 });
+      expect(list.seasons.map((s) => s.seasonNumber)).toEqual([1]);
+      expect((await client.getSeasons(1)).map((s) => s.seasonNumber)).toEqual([1]);
+    });
+
+    it("has no specials for a show without a season 0", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => json({ seasons: [{ season_number: 1, name: "Season 1", episode_count: 8, air_date: null, poster_path: null }] }))
+      );
+      const { TmdbClient } = await import("./tmdb.js");
+
+      expect((await TmdbClient.fromKey("key").getSeasonList(1)).specials).toBeNull();
+    });
+  });
+
   describe("catalog fan-out", () => {
     it("resolves an IMDb id per result without firing them all at once", async () => {
       let inFlight = 0;

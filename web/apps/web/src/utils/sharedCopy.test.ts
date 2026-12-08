@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { copySharedHref, forgetSharedCopy, afterSignIn, parseCopyShared, pendingSharedCopy, rememberSharedCopy } from "./sharedCopy";
+import {
+  afterSignIn,
+  copySharedHref,
+  forgetSharedCopy,
+  parseCopyShared,
+  pendingSharedCopy,
+  rememberSharedCopy,
+  rememberSharedCopyFromAddress,
+  resumeSharedCopyAddress,
+} from "./sharedCopy";
 
 const ID = "22222222-2222-4222-8222-222222222222";
 const KEY = "aB3_-".repeat(8) + "xyz";
@@ -33,5 +42,23 @@ describe("sharedCopy (#1258)", () => {
     expect(afterSignIn()).toBeUndefined();
     rememberSharedCopy(`${ID}/${KEY}`);
     expect(afterSignIn()).toBe(`/lists?copyShared=${ID}/${KEY}`);
+  });
+
+  it("notes the copy an address asks for, in the tab that will sign in", () => {
+    window.history.replaceState(null, "", "/lists?copyShared=nonsense");
+    rememberSharedCopyFromAddress();
+    expect(pendingSharedCopy()).toBeNull();
+    window.history.replaceState(null, "", `/lists?copyShared=${ID}/${KEY}`);
+    rememberSharedCopyFromAddress();
+    expect(pendingSharedCopy()).toBe(`${ID}/${KEY}`);
+  });
+
+  it("opens the app at the noted copy after single sign-on, and leaves the address alone without one", () => {
+    window.history.replaceState(null, "", "/");
+    resumeSharedCopyAddress();
+    expect(window.location.pathname + window.location.search).toBe("/");
+    rememberSharedCopy(`${ID}/${KEY}`);
+    resumeSharedCopyAddress();
+    expect(window.location.pathname + window.location.search).toBe(`/lists?copyShared=${ID}/${KEY}`);
   });
 });

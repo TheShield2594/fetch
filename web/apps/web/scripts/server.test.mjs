@@ -645,6 +645,25 @@ describe("shared-list link previews", () => {
     expect(Date.now() - started).toBeLessThan(3000);
   });
 
+  // The API checks the key against the id as spelled, so two spellings are two links.
+  it("keeps differently cased spellings of one id apart", async () => {
+    const lower = "abcdef12-2222-4222-8222-222222222222";
+    const upper = lower.toUpperCase();
+    for (const order of [[upper, lower], [lower, upper]]) {
+      const { base, calls } = await startPreviewStack((req, res) => {
+        if (req.url.includes(lower)) return summary({ name: "Real list", itemCount: 2 })(req, res);
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end("{}");
+      });
+      for (const id of order) {
+        const html = (await request(base, `/shared/list/${id}/${KEY}`)).body.toString();
+        if (id === lower) expect(html).toContain('content="Real list"');
+        else expect(html).toBe(SHELL);
+      }
+      expect(calls).toHaveLength(2);
+    }
+  });
+
   it("never asks the API about any other page", async () => {
     const { base, calls } = await startPreviewStack(summary({ name: "x", itemCount: 1 }));
     for (const path of ["/", "/lists", `/shared/list/${LIST_ID}`, `/shared/list/not-a-uuid/${KEY}`, `/shared/list/${LIST_ID}/short`]) {

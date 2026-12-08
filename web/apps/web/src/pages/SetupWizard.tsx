@@ -30,7 +30,7 @@ import {
 import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api/sso";
 import { lockoutEnd, CopyableCommand, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
-import { afterSignIn } from "../utils/sharedCopy";
+import { afterSignIn, rememberSharedCopyFromAddress } from "../utils/sharedCopy";
 import { USERNAME_PATTERN, USERNAME_RULE } from "../utils/username";
 
 /** The README's quick start, where the `.env` file and its `API_TOKEN` line are walked through. */
@@ -1235,6 +1235,8 @@ export function SetupWizard({
     (next?: string) => onCompleteProp(next ?? afterSignIn()),
     [onCompleteProp]
   );
+  // Noted in this tab, which may not be the one the link was clicked in.
+  useState(rememberSharedCopyFromAddress);
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
   // A first run left part-way (a reload, a crash, a closed tab, "Finish
   // later") picks up at the step it reached rather than being lost (#979).

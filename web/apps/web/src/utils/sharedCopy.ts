@@ -58,3 +58,23 @@ export function afterSignIn(): string | undefined {
   const pending = parseCopyShared(pendingSharedCopy());
   return pending ? copySharedHref(pending.listId, pending.key) : undefined;
 }
+
+/**
+ * Notes a copy the address asks for (`/lists?copyShared=…`) before signing in,
+ * in the tab that will sign in: a link opened in a new tab, or one whose
+ * sign-in goes through single sign-on and comes back to `/`.
+ */
+export function rememberSharedCopyFromAddress(): void {
+  const here = new URL(window.location.href);
+  const value = here.pathname === "/lists" ? here.searchParams.get(COPY_SHARED_PARAM) : null;
+  if (parseCopyShared(value)) rememberSharedCopy(value!);
+}
+
+/**
+ * Back from single sign-on with a session: the address the app opens at is
+ * the noted copy's, so the profile picker hands over to the Lists page.
+ */
+export function resumeSharedCopyAddress(): void {
+  const next = afterSignIn();
+  if (next) window.history.replaceState(window.history.state, "", next);
+}

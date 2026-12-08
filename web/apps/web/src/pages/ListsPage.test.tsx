@@ -1270,6 +1270,18 @@ describe("ListsPage copying a shared list", () => {
     expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBeNull();
   });
 
+  it("takes the request off the address before the answer comes, so a reload can't copy twice", async () => {
+    let finish: (value: { list: CatalogList }) => void = () => {};
+    sharedCopyApi.copySharedList.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    await waitFor(() => expect(currentSearch()).toBe(""));
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1);
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+    act(() => finish({ list: COPY }));
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-copy"));
+  });
+
   it("says so when the list isn't shared any more", async () => {
     sharedCopyApi.copySharedList.mockRejectedValue(new ApiError("gone", 404));
     renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);

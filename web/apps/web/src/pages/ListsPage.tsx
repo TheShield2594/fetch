@@ -1540,17 +1540,23 @@ export function ListsPage() {
   // keeps StrictMode's second effect, and a re-render, from copying again.
   const copyValue = searchParams.get(COPY_SHARED_PARAM);
   const copyStartedRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const { showToast } = useToast();
   useEffect(() => {
     if (copyValue === null || copyStartedRef.current === copyValue) return;
     copyStartedRef.current = copyValue;
     forgetSharedCopy();
-    const dropParam = (openId?: string) =>
+    const dropParam = () =>
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
           next.delete(COPY_SHARED_PARAM);
-          if (openId) next.set("list", openId);
           return next;
         },
         { replace: true }
@@ -1560,15 +1566,32 @@ export function ListsPage() {
       dropParam();
       return;
     }
+    // Off the address before the request goes out, so a reload while it is
+    // out can't send a second one and make a second copy.
+    dropParam();
     void (async () => {
       try {
         const { list } = await copySharedList(target.listId, target.key);
+        // Left for another page meanwhile: the copy is made and the toast says
+        // so, but the user stays where they went.
+        if (!mountedRef.current) {
+          showToast(`Copied “${list.name}” to your lists`, "success");
+          return;
+        }
         setLists((prev) => (prev.some((l) => l.id === list.id) ? prev : [...prev, list]));
-        dropParam(list.id);
+        // From the request's own render: the address it read, less the request.
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete(COPY_SHARED_PARAM);
+            next.set("list", list.id);
+            return next;
+          },
+          { replace: true }
+        );
         showToast(`Copied “${list.name}” to your lists`, "success");
         void loadLists();
       } catch (err) {
-        dropParam();
         showToast(
           err instanceof ApiError && err.status === 404
             ? "This list isn't shared any more"

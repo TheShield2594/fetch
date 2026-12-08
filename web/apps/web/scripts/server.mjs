@@ -380,7 +380,9 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     if (!apiUpstream) return null;
     const match = SHARED_LIST_PAGE_PATH.exec(decoded);
     if (!match) return null;
-    const cacheKey = `${match[1].toLowerCase()}/${match[2]}`;
+    // Exactly as asked: the API checks the key against the id as spelled, so
+    // two spellings of one id are two links, one of which may not work.
+    const cacheKey = `${match[1]}/${match[2]}`;
     const cached = previews.get(cacheKey);
     if (cached && cached.indexEtag === index.etag && Date.now() - cached.at < PREVIEW_TTL_MS) return cached.file;
 

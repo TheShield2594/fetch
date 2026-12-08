@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedListPage } from "./SharedListPage";
 
@@ -50,7 +50,11 @@ describe("SharedListPage", () => {
 
     // Noted for this tab, so a sign-in that lands elsewhere still makes the copy.
     link.addEventListener("click", (event) => event.preventDefault());
-    link.click();
+    // A new tab notes it there instead, so nothing is left here to replay.
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBeNull();
+    fireEvent.click(link);
     expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBe(`${ID}/${KEY}`);
   });
 

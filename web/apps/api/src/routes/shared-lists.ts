@@ -219,9 +219,23 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
       const source = await prisma.list.findUnique({
         where: { id: listId },
-        select: { id: true, name: true, description: true, shareGeneration: true, sortMode: true },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          shareGeneration: true,
+          sortMode: true,
+          _count: { select: { items: true } },
+        },
       });
       if (!source || !shareKeyMatches(key, "list", listId, source.shareGeneration)) return notFound();
+      // All of it or nothing: a copy cut short would look complete.
+      if (source._count.items > MAX_COPIED_ITEMS) {
+        return reply.code(422).send({
+          error: `This list has more than ${MAX_COPIED_ITEMS.toLocaleString("en-US")} titles, too many to copy.`,
+          code: "list_too_long",
+        });
+      }
 
       // The order the shared page shows (#1190), the whole list up to the cap.
       const orderBy = listItemOrderBy(source.sortMode);

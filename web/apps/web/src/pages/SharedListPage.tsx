@@ -116,7 +116,13 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
                 the copy through a sign-in that lands somewhere else. */}
             <a
               href={copySharedHref(listId, shareKey)}
-              onClick={() => rememberSharedCopy(`${listId}/${shareKey}`)}
+              onClick={(event) => {
+                // A plain click stays in this tab; a new tab notes it itself
+                // (the sign-in card does), so this one keeps nothing to replay.
+                if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                  rememberSharedCopy(`${listId}/${shareKey}`);
+                }
+              }}
               className="btn-primary mt-4 inline-flex"
             >
               Copy to my Fetch

@@ -226,6 +226,7 @@ describe("shared lists", () => {
         description: "For Fridays",
         shareGeneration: 1,
         sortMode: "manual",
+        _count: { items: 3 },
         ...overrides,
       });
     const copy = async (key?: string) =>
@@ -327,6 +328,17 @@ describe("shared lists", () => {
 
       expect(response.statusCode).toBe(404);
       expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a list too long to copy whole, before creating anything", async () => {
+      source({ _count: { items: 5001 } });
+
+      const response = await copy();
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json().code).toBe("list_too_long");
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+      expect(prismaMock.listItem.findMany).not.toHaveBeenCalled();
     });
 
     it("keeps a numbered name within the 100-character cap", async () => {

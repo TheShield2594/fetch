@@ -908,7 +908,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                             sortMode = continueWatchingSortMode,
                                             pipelineProfileId = pipelineProfileId,
                                             snapshotOrigin = pipelineSnapshotOrigin,
-                                            persistSnapshot = false
+                                            persistSnapshot = false,
+                                            olderSeedGeneration = olderSeedGeneration
                                         )
                                     }
                                 }
@@ -945,7 +946,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                             sortMode = continueWatchingSortMode,
                                             pipelineProfileId = pipelineProfileId,
                                             snapshotOrigin = pipelineSnapshotOrigin,
-                                            persistSnapshot = false
+                                            persistSnapshot = false,
+                                            olderSeedGeneration = olderSeedGeneration
                                         )
                                     }
                                     val nextContentMs = cwBadgeNextSeasonMs[seed.contentId]
@@ -991,7 +993,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                 sortMode = continueWatchingSortMode,
                                 pipelineProfileId = pipelineProfileId,
                                 snapshotOrigin = pipelineSnapshotOrigin,
-                                persistSnapshot = true
+                                persistSnapshot = true,
+                                olderSeedGeneration = olderSeedGeneration
                             )
                         }
                     }
@@ -1227,7 +1230,7 @@ internal fun continueWatchingDaysCapChanged(previous: Int?, current: Int): Boole
  * pass still running under the old window), so the next run judges them against the new one.
  */
 internal fun HomeViewModel.resetOlderSeedStateForWindowChange() {
-    cwOlderSeedGeneration.incrementAndGet()
+    cwOlderSeedPublishGate.bump()
     cwProcessedOlderSeedContentIds.clear()
     cwEvictedNegativeNextUpContentIds.clear()
     cwOlderSeedReprocessPending = true

@@ -51,7 +51,9 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
     sortMode: ContinueWatchingSortMode,
     pipelineProfileId: Int,
     snapshotOrigin: com.fetch.tv.data.local.ContinueWatchingEnrichmentCache.SaveOrigin,
-    persistSnapshot: Boolean
+    persistSnapshot: Boolean,
+    /** The older-seed pass's generation; a window change since then drops this publication. */
+    olderSeedGeneration: Int? = null
 ) {
     if (resolvedItems.isEmpty() && conclusivelyProcessedContentIds.isEmpty()) return
 
@@ -61,8 +63,37 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
             item.info.contentId in conclusivelyProcessedContentIds &&
                 !dismissedNextUps.hides(item.info)
         }
-    val reconciledContentIds = conclusivelyProcessedContentIds
 
+    // Checked and published under the gate's lock, so a window change can't slip in between.
+    val published = cwOlderSeedPublishGate.publishIfCurrent(olderSeedGeneration) {
+        publishConclusiveOlderNextUpResults(
+            acceptedResolvedItems = acceptedResolvedItems,
+            conclusivelyProcessedContentIds = conclusivelyProcessedContentIds,
+            dismissedNextUps = dismissedNextUps,
+            sortMode = sortMode
+        )
+    }
+    if (!published || !persistSnapshot) return
+    withContext(Dispatchers.IO) {
+        if (profileManager.activeProfileId.value != pipelineProfileId) return@withContext
+        if (olderSeedGeneration != null && cwOlderSeedGeneration.get() != olderSeedGeneration) {
+            return@withContext
+        }
+        val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
+            .toCachedNextUpSnapshot(com.fetch.tv.ui.components.brokenImageUrls)
+        runCatching {
+            cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, origin = snapshotOrigin)
+        }
+    }
+}
+
+private fun HomeViewModel.publishConclusiveOlderNextUpResults(
+    acceptedResolvedItems: List<ContinueWatchingItem.NextUp>,
+    conclusivelyProcessedContentIds: Set<String>,
+    dismissedNextUps: NextUpDismissals,
+    sortMode: ContinueWatchingSortMode
+) {
+    val reconciledContentIds = conclusivelyProcessedContentIds
     synchronized(discoveredOlderNextUpItems) {
         discoveredOlderNextUpItems.removeAll { item ->
             item.info.contentId in reconciledContentIds
@@ -84,16 +115,6 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
             state
         } else {
             state.copy(continueWatchingItems = main, upcomingItems = upcoming)
-        }
-    }
-
-    if (!persistSnapshot) return
-    withContext(Dispatchers.IO) {
-        if (profileManager.activeProfileId.value != pipelineProfileId) return@withContext
-        val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
-            .toCachedNextUpSnapshot(com.fetch.tv.ui.components.brokenImageUrls)
-        runCatching {
-            cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, origin = snapshotOrigin)
         }
     }
 }

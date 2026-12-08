@@ -525,7 +525,9 @@ class HomeViewModel @Inject constructor(
     /** Set on a days-cap change: the next older-seed pass reconsiders seeds already resolved. */
     @Volatile internal var cwOlderSeedReprocessPending: Boolean = false
     /** Bumped on a days-cap change so an older-seed pass started under the old window stops. */
-    internal val cwOlderSeedGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    internal val cwOlderSeedPublishGate = OlderSeedPublishGate()
+    internal val cwOlderSeedGeneration: java.util.concurrent.atomic.AtomicInteger
+        get() = cwOlderSeedPublishGate.generation
     /** Shows hidden from Up Next at the last pipeline run, to spot ones restored since. */
     @Volatile internal var cwLastNextUpDismissalIds: Set<String>? = null
     /** Shows restored to Up Next that the older-seed pass hasn't tried yet. */
@@ -664,7 +666,7 @@ class HomeViewModel @Inject constructor(
                     discoveredOlderNextUpItems.clear()
                     cwLastProcessedNextUpContentIds.clear()
                     cwProcessedOlderSeedContentIds.clear()
-                    cwOlderSeedGeneration.incrementAndGet()
+                    cwOlderSeedPublishGate.bump()
                     cwOlderSeedReprocessPending = false
                     cwLastDaysCap = null
                     cwEvictedNegativeNextUpContentIds.clear()
@@ -733,7 +735,7 @@ class HomeViewModel @Inject constructor(
         discoveredOlderNextUpItems.clear()
         cwLastProcessedNextUpContentIds.clear()
         cwProcessedOlderSeedContentIds.clear()
-        cwOlderSeedGeneration.incrementAndGet()
+        cwOlderSeedPublishGate.bump()
         cwOlderSeedReprocessPending = false
         cwLastDaysCap = null
         cwEvictedNegativeNextUpContentIds.clear()

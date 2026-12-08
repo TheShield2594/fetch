@@ -647,7 +647,7 @@ function SourceBuilder({
       {provider === "fetch" && (
         lists.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--text-mute)" }}>
-            Make a list on the Lists page first — any list you made can become a folder on the TV.
+            Make a list on the Lists page first — your watchlist and any list you made can become a folder on the TV.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1258,7 +1258,12 @@ export function HomeFoldersSettings() {
     initial: [],
     load: async () => {
       const [doc, { lists: fetched }] = await Promise.all([api.getCollections(), api.getLists()]);
-      setLists(fetched.filter((list) => list.kind === "custom"));
+      // The watchlist, then the lists you made (#1013): the TV reads either
+      // one as a folder. The collection is no TV row, so it isn't offered.
+      setLists([
+        ...fetched.filter((list) => list.kind === "watchlist"),
+        ...fetched.filter((list) => list.kind === "custom"),
+      ]);
       return { doc: doc.collections, version: doc.version };
     },
     save: async (collections, version) => {

@@ -149,8 +149,10 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
         select: { id: true, kind: true, sortMode: true },
       });
 
-      if (!list || list.kind !== ListKind.custom) {
-        return reply.code(404).send({ error: "Custom list not found" });
+      // A custom list or the watchlist (#1013): both can fill a Home folder on
+      // the TV. The collection is kept out, as it is from every TV row.
+      if (!list || (list.kind !== ListKind.custom && list.kind !== ListKind.watchlist)) {
+        return reply.code(404).send({ error: "List not found" });
       }
 
       const limit = parseCatalogLimit(request.query.limit);

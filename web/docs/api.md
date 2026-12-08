@@ -829,7 +829,7 @@ at generation 0, which derives the same key as before generations existed, so
 installed URLs kept working through the upgrade. Rotating `API_TOKEN` still
 changes every profile's key.
 
-A custom list's catalog is also served as plain JSON at
+A custom list's catalog, or the watchlist's (a Home folder can be filled from either), is also served as plain JSON at
 `/stremio/list/:listId?type=&limit=&profileId=`, which the TV and desktop apps
 read. Without `profileId` the profile comes from `x-profile-id`, as on other
 routes, and with neither, the default (oldest) profile.

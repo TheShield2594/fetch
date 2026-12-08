@@ -66,9 +66,13 @@ describe("HomeFoldersSettings", () => {
 
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Add source" }));
-    // Your lists are the first choice, and only lists you made are offered.
+    // Your lists are the first choice: the watchlist first, then the lists you made (#1013).
     const list = screen.getByRole("combobox", { name: "List" });
-    expect(within(list).queryByText(/Watchlist/)).not.toBeInTheDocument();
+    expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Watchlist (3)",
+      "Family night (12)",
+    ]);
+    await user.selectOptions(list, LIST_ID);
     await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "MOVIE");
     await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -88,11 +92,44 @@ describe("HomeFoldersSettings", () => {
     await renderSection();
 
     await user.click(screen.getByRole("button", { name: "Add source" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "List" }), LIST_ID);
     await user.click(screen.getByRole("button", { name: "Preview" }));
 
     const preview = await screen.findByRole("list", { name: /^Preview of/ });
     expect(await within(preview).findByText("Up")).toBeInTheDocument();
     expect(previewCollectionSource).toHaveBeenCalledWith({ provider: "fetch", listId: LIST_ID, title: "Family night" });
+  });
+
+  // #1013: the watchlist is a source the TV can read.
+  it("offers the watchlist as a source, previews it and saves it", async () => {
+    const user = userEvent.setup();
+    previewCollectionSource.mockResolvedValue({ metas: [{ id: "tt2", type: "movie", name: "Heat" }] });
+    vi.mocked(api.getLists).mockResolvedValue({
+      lists: [
+        { id: LIST_ID, name: "Family night", kind: "custom", itemCount: 12 },
+        { id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 },
+        { id: "c", name: "Collection", kind: "collection", itemCount: 9 },
+      ],
+    });
+    await renderSection();
+
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+    const list = screen.getByRole("combobox", { name: "List" });
+    // First, whatever order the server gives; the collection isn't offered.
+    expect(list).toHaveValue("w");
+    expect(within(list).queryByText(/Collection/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+
+    const preview = await screen.findByRole("list", { name: /^Preview of/ });
+    expect(await within(preview).findByText("Heat")).toBeInTheDocument();
+    expect(previewCollectionSource).toHaveBeenCalledWith({ provider: "fetch", listId: "w", title: "Watchlist" });
+
+    await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+    expect(saveCollections.mock.calls[0]![0][0]!.folders[0]!.sources).toEqual([
+      expect.objectContaining({ provider: "fetch", listId: "w", title: "Watchlist" }),
+    ]);
   });
 
   it("picks a TMDB person by searching for them rather than by typing an id", async () => {

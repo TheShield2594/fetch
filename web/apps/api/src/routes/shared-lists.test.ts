@@ -125,6 +125,32 @@ describe("shared lists", () => {
       });
     });
 
+    // #1261: the website's server asks for this to fill in a link preview.
+    it("answers ?fields=summary with the name and count only, without reading items", async () => {
+      shared(1);
+
+      const response = await (await buildApp()).inject({
+        method: "GET",
+        url: `/shared/lists/${LIST_ID}/${await keyFor(1)}?fields=summary`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ list: { name: "Films to watch together", itemCount: 2 } });
+      expect(prismaMock.listItem.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.metadata.findMany).not.toHaveBeenCalled();
+    });
+
+    it("answers a summary for a wrong key with the same 404", async () => {
+      shared(1);
+
+      const response = await (await buildApp()).inject({
+        method: "GET",
+        url: `/shared/lists/${LIST_ID}/${await keyFor(2)}?fields=summary`,
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
     // #998: the owner's view falls back to the stored title; so does the link's.
     it("names a title still waiting on metadata by its stored title, and asks for the metadata", async () => {
       shared(1);

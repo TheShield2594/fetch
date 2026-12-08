@@ -65,7 +65,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
   // ─── The shared page's data: public, the key in the path is the credential ───
 
-  app.get<{ Params: { listId: string; key: string } }>(
+  app.get<{ Params: { listId: string; key: string }; Querystring: { fields?: string } }>(
     "/shared/lists/:listId/:key",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
@@ -89,6 +89,13 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
         },
       });
       if (!list || !shareKeyMatches(key, "list", listId, list.shareGeneration)) return notFound();
+
+      // The link preview the website's own server fills in for crawlers
+      // (#1261): the name and the count, nothing else, and no item reads.
+      if (request.query.fields === "summary") {
+        reply.header("Cache-Control", "private, max-age=60");
+        return { list: { name: list.name, itemCount: list._count.items } };
+      }
 
       // In the list's own sort, as its owner sees it (#1190).
       const orderBy = listItemOrderBy(list.sortMode);

@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
@@ -8,7 +9,9 @@ import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { loadRecentTitles, rememberTitle } from "../utils/recentTitles";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
-import { ProfileContext } from "../hooks/useProfile";
+import { lockActiveProfile, ProfileContext } from "../hooks/useProfile";
+import { ThemeContext } from "../hooks/useTheme";
+import { signOut } from "../utils/signOut";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
 import { NAV_DESTINATIONS } from "./navDestinations";
@@ -43,6 +46,13 @@ vi.mock("./MediaDetailPanel", async () => {
     },
   };
 });
+
+// What the profile menu's controls do, checked from here by being called (#1291).
+vi.mock("../hooks/useProfile", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../hooks/useProfile")>();
+  return { ...actual, lockActiveProfile: vi.fn() };
+});
+vi.mock("../utils/signOut", () => ({ signOut: vi.fn().mockResolvedValue(undefined) }));
 
 const { api } = await import("../api");
 const search = vi.mocked(api.search);
@@ -744,6 +754,214 @@ describe("CommandPalette", () => {
 
       expect(recentGroup()).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Clear recent titles" })).not.toBeInTheDocument();
+    });
+  });
+
+  // #1291: what the profile menu does, from the palette.
+  describe("profile actions", () => {
+    function renderWithProfile({ hasPin = false, kids = false } = {}) {
+      const openSwitcher = vi.fn();
+      const chooseTheme = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <ProfileContext.Provider
+            value={{
+              profile: {
+                id: "p1",
+                name: "Sam",
+                hasPin,
+                ...(kids ? { parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE" as const, allowUnrated: false } } : {}),
+              },
+              setProfile: vi.fn(),
+              patchProfile: vi.fn(),
+              setProfileLoadFailed: vi.fn(),
+              switcherOpen: false,
+              openSwitcher,
+              closeSwitcher: vi.fn(),
+            }}
+          >
+            <ThemeContext.Provider value={{ theme: "midnight", chooseTheme }}>
+              <ToastProvider>
+                <TitlePanelProvider pageTitle="Shelf" appName="Fetch">
+                  <ClosingPalette onClose={onClose} />
+                </TitlePanelProvider>
+              </ToastProvider>
+            </ThemeContext.Provider>
+          </ProfileContext.Provider>
+        </MemoryRouter>
+      );
+      return { openSwitcher, chooseTheme, onClose };
+    }
+
+    // The shell's part: onClose drops `open`, as popping the palette's history entry does.
+    function ClosingPalette({ onClose }: { onClose: () => void }) {
+      const [open, setOpen] = useState(true);
+      return <CommandPalette open={open} onClose={() => { onClose(); setOpen(false); }} />;
+    }
+
+    beforeEach(() => {
+      vi.mocked(lockActiveProfile).mockClear();
+      vi.mocked(signOut).mockClear();
+    });
+
+    it("switches profile, closing the palette", async () => {
+      const user = userEvent.setup();
+      const { openSwitcher, onClose } = renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "switch");
+      await user.click(screen.getByRole("option", { name: "Switch profile" }));
+
+      // Only once the palette has closed, so its focus trap has let go first.
+      await waitFor(() => expect(openSwitcher).toHaveBeenCalledOnce());
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(openSwitcher.mock.invocationCallOrder[0]!);
+    });
+
+    it("locks a profile that has a PIN", async () => {
+      const user = userEvent.setup();
+      const { onClose } = renderWithProfile({ hasPin: true });
+
+      await user.type(screen.getByLabelText("Search everything"), "lock");
+      await user.click(screen.getByRole("option", { name: "Lock Sam" }));
+
+      // After the palette has closed (and dropped its history entry), so it
+      // doesn't come back when the shell returns from the profile picker.
+      await waitFor(() => expect(lockActiveProfile).toHaveBeenCalledOnce());
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(lockActiveProfile).mock.invocationCallOrder[0]!);
+    });
+
+    it("offers no lock without a PIN", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "lock");
+
+      expect(screen.queryByRole("option", { name: /^Lock/ })).not.toBeInTheDocument();
+    });
+
+    it("signs out", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "sign out");
+      await user.click(screen.getByRole("option", { name: "Sign out" }));
+
+      expect(signOut).toHaveBeenCalledOnce();
+    });
+
+    it("keeps switch, lock, theme and sign out for a kids profile", async () => {
+      const user = userEvent.setup();
+      renderWithProfile({ hasPin: true, kids: true });
+      const input = screen.getByLabelText("Search everything");
+
+      for (const [query, name] of [["switch", "Switch profile"], ["lock", "Lock Sam"], ["sign out", "Sign out"], ["light", /Theme: Light/]] as const) {
+        await user.clear(input);
+        await user.type(input, query);
+        expect(screen.getByRole("option", { name })).toBeInTheDocument();
+      }
+    });
+
+    it("lists no themes until the query asks for one", () => {
+      renderWithProfile();
+
+      expect(screen.queryByRole("option", { name: /^Theme:/ })).not.toBeInTheDocument();
+    });
+
+    it("offers every theme for \"theme\", marking the current one", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "theme");
+
+      const themes = screen.getAllByRole("option", { name: /^Theme:/ }).map((option) => option.textContent);
+      expect(themes).toEqual([
+        "Theme: Fetch",
+        "Theme: Light",
+        "Theme: Glass",
+        "Theme: Midnight CinemaCurrent",
+        "Theme: Matinee",
+        "Theme: Match system",
+      ]);
+    });
+
+    it.each([
+      ["midnight", /Theme: Midnight Cinema/, "midnight"],
+      ["matinee", /Theme: Matinee/, "matinee"],
+      ["match system", /Theme: Match system/, "system"],
+    ])("goes from %j to choosing that theme", async (query, name, id) => {
+      const user = userEvent.setup();
+      const { chooseTheme } = renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), query);
+      await user.click(screen.getByRole("option", { name }));
+
+      expect(chooseTheme).toHaveBeenCalledWith(id);
+    });
+
+    it("finds the dark themes for \"dark\", and not Light", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "dark");
+
+      expect(screen.getByRole("option", { name: /Theme: Fetch/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /Theme: Light/ })).not.toBeInTheDocument();
+    });
+  });
+
+  // #1293: one list, by name, from what the rail last loaded.
+  describe("lists", () => {
+    const cacheLists = () =>
+      writeCache("lists:all", [
+        { id: "watchlist", name: "Watchlist", kind: "watchlist", itemCount: 12 },
+        { id: "l-horror", name: "October horror", kind: "custom", itemCount: 9 },
+        { id: "l-heist", name: "Heist nights", kind: "custom", itemCount: 4 },
+      ]);
+
+    it("opens a list whose name has the query in it", async () => {
+      const user = userEvent.setup();
+      cacheLists();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "HORR");
+      expect(screen.queryByRole("option", { name: /Open list: Heist/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("option", { name: "Open list: October horror" }));
+
+      await waitFor(() => expect(path()).toBe("/lists?list=l-horror"));
+    });
+
+    it("comes after the destinations and before Settings", async () => {
+      const user = userEvent.setup();
+      cacheLists();
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "list");
+
+      const labels = screen.getAllByRole("option").map((option) => option.textContent ?? "");
+      const at = labels.indexOf("Open list: Watchlist");
+      expect(at).toBeGreaterThan(labels.indexOf("Go to Lists"));
+      const firstSetting = labels.findIndex((label) => label.startsWith("Settings:"));
+      expect(firstSetting === -1 || firstSetting > at).toBe(true);
+    });
+
+    it("shows none without a query", () => {
+      cacheLists();
+      renderPalette();
+
+      expect(screen.queryByRole("option", { name: /^Open list:/ })).not.toBeInTheDocument();
+    });
+
+    it("shows none with nothing cached, and asks the server for nothing", async () => {
+      const user = userEvent.setup();
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "horror");
+
+      expect(screen.queryByRole("option", { name: /^Open list:/ })).not.toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
     });
   });
 

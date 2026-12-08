@@ -10,7 +10,7 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn() } };
+  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
@@ -18,6 +18,7 @@ const getHomeLayout = vi.mocked(api.getHomeLayout);
 const saveHomeLayout = vi.mocked(api.saveHomeLayout);
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
+const getDevices = vi.mocked(api.getDevices);
 
 const row = (over: Partial<HomeRow>): HomeRow => ({
   key: "builtin:continue_watching",
@@ -48,6 +49,28 @@ describe("HomeLayoutSettings", () => {
     getHomeLayout.mockResolvedValue({ rows: ROWS, version: 3, updatedAt: null });
     getTvSettings.mockResolvedValue({ settings: {}, version: 0, updatedAt: null });
     saveTvSettings.mockImplementation(async (_id, settings, version) => ({ settings, version: version + 1, updatedAt: null }));
+    getDevices.mockResolvedValue({ devices: [] });
+  });
+
+  // #1028: after a save, whether the TV has it yet, in the same words as the settings form.
+  it("says what makes the TV pick a save up, and whether it has", async () => {
+    getHomeLayout.mockResolvedValue({ rows: ROWS, version: 3, updatedAt: "2026-10-26T12:00:00Z" });
+    getDevices.mockResolvedValue({
+      devices: [
+        {
+          id: "d1",
+          name: "Living Room TV",
+          createdAt: "2026-10-01T00:00:00Z",
+          lastSeenAt: "2026-10-26T12:01:00Z",
+          lastSyncAt: "2026-10-26T12:01:00Z",
+          lastSyncOk: true,
+          currentProfile: { id: PROFILE.id, name: PROFILE.name },
+        },
+      ],
+    });
+    await renderLayout();
+    expect(await screen.findByText(/Applied on Living Room TV/)).toBeInTheDocument();
+    expect(screen.queryByText(/next sync/)).not.toBeInTheDocument();
   });
 
   it("saves a new order and hidden rows against the version it loaded", async () => {

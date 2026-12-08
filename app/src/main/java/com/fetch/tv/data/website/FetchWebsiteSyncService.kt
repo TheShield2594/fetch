@@ -130,6 +130,11 @@ class FetchWebsiteSyncService @Inject constructor(
 
     private suspend fun syncLocked(): Result<Unit> {
         var signedIn = false
+        // The profile active when the pass starts and once its pull is done. The pull's steps
+        // each read the active profile themselves, so after a switch during the pass nobody can
+        // say which profile's settings it pulled: then it claims none (see the report below).
+        val startSlot = profileManager.activeProfileId.value
+        var endSlot = startSlot
         val result = runSuspendCatching {
             val stillSignedIn = try {
                 client.checkSession()
@@ -163,6 +168,7 @@ class FetchWebsiteSyncService @Inject constructor(
             }
             if (pendingSent.isSuccess) pullProfiles()
             val pulled = runSuspendCatching { pullActiveProfileState() }
+            endSlot = profileManager.activeProfileId.value
             // Both can fail: the push is the one the website's report names, since it is what
             // keeps the TV's profiles (or its changes to them) off the account; the pull's error
             // is in the log. pendingSent carries the initial push's failure when that came first,
@@ -174,7 +180,16 @@ class FetchWebsiteSyncService @Inject constructor(
             }
             pulled.getOrThrow()
         }.onFailure { Log.w(TAG, "Website sync failed", it) }
-        if (signedIn) report(result)
+        if (signedIn) {
+            when {
+                endSlot == startSlot -> report(result, startSlot)
+                // A failure is still told, naming no profile, so the website keeps the one it had.
+                result.isFailure -> report(result, slot = null)
+                // A success isn't: it would mark a profile as synced that may not have been. The
+                // pull the switch queued behind this pass follows, and the next pass reports.
+                else -> Log.i(TAG, "Profile switched during the sync; not reporting it")
+            }
+        }
         return result
     }
 
@@ -213,7 +228,7 @@ class FetchWebsiteSyncService @Inject constructor(
     }
 
     /** Best-effort: a website that can't take the report is no reason to fail the sync. */
-    private suspend fun report(result: Result<Unit>) {
+    private suspend fun report(result: Result<Unit>, slot: Int?) {
         val error = result.exceptionOrNull()
         runSuspendCatching {
             client.reportSync(
@@ -221,7 +236,9 @@ class FetchWebsiteSyncService @Inject constructor(
                 // One build since the playstore flavour went (#431); the website still shows a label.
                 flavor = "full",
                 ok = error == null,
-                error = error?.let { it.message ?: it.javaClass.simpleName }
+                error = error?.let { it.message ?: it.javaClass.simpleName },
+                // The profile the pass pulled, from the list already read: no extra call here.
+                profileId = slot?.let { synced -> remoteProfiles.firstOrNull { it.slot == synced }?.id }
             )
         }.onFailure { Log.w(TAG, "Couldn't report the sync to the website", it) }
     }

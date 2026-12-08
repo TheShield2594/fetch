@@ -2,8 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { conflictIdsOf, sameValue, type MergePrefer, type MergeResult } from "./merge";
 import { errorMessage, isVersionConflict } from "./reorder";
 
-/** A document as the server has it: its content and the version a save names in `If-Match`. */
-export type VersionedDocument<T> = { doc: T; version: number };
+/**
+ * A document as the server has it: its content, the version a save names in
+ * `If-Match`, and when it was last stored (null for one never saved; absent
+ * where the caller doesn't pass it on).
+ */
+export type VersionedDocument<T> = { doc: T; version: number; updatedAt?: string | null | undefined };
 
 export type VersionedDocumentOptions<T> = {
   /** Changing it loads the document again: the profile whose document this is. */
@@ -34,7 +38,8 @@ export type VersionedDocumentConflict = { labels: string[] };
 const MAX_MERGES = 3;
 
 /** `ids`: the conflicts' identities, to tell which have been shown (`labels` can read alike). */
-type Pending<T> = { base: T; theirs: T; version: number; labels: string[]; ids: string[] };
+/** `updatedAt`: when `theirs` was stored, so settling on it keeps the two together. */
+type Pending<T> = { base: T; theirs: T; version: number; updatedAt?: string | null | undefined; labels: string[]; ids: string[] };
 
 /**
  * Load, edit and save one versioned document the TV also writes — TV
@@ -57,6 +62,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
   const [doc, setDocState] = useState<T>(initial);
   const [base, setBaseState] = useState<T>(initial);
   const [version, setVersionState] = useState(0);
+  /** When the stored document last changed, from the last load or save (#1028). */
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const docRef = useRef(doc);
   const baseRef = useRef(base);
   const versionRef = useRef(version);
@@ -94,7 +101,13 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
 
   /** The document as stored at `nextVersion`, and what the form shows. */
   const settle = useCallback(
-    (stored: T, nextVersion: number, shown: T = stored, { replaced = true }: { replaced?: boolean } = {}) => {
+    (
+      stored: T,
+      nextVersion: number,
+      shown: T = stored,
+      { replaced = true, storedAt }: { replaced?: boolean; storedAt?: string | null | undefined } = {}
+    ) => {
+      if (storedAt !== undefined) setUpdatedAt(storedAt);
       baseRef.current = stored;
       versionRef.current = nextVersion;
       setBaseState(stored);
@@ -116,7 +129,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
       try {
         const result = await opts.current.load();
         if (cancelled) return;
-        settle(result.doc, result.version);
+        settle(result.doc, result.version, result.doc, { storedAt: result.updatedAt });
         setLoadError(null);
       } catch (err) {
         if (cancelled) return;
@@ -184,7 +197,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
           const shown = sameValue(current, submitted)
             ? result.doc
             : opts.current.merge(submitted, current, result.doc, "mine").merged;
-          settle(result.doc, result.version, shown, { replaced: !sameValue(shown, current) });
+          settle(result.doc, result.version, shown, { replaced: !sameValue(shown, current), storedAt: result.updatedAt });
           // "Saved" only when nothing newer is left unsaved on screen.
           setSaved(sameValue(shown, result.doc));
           opts.current.onSaved?.();
@@ -204,10 +217,17 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         const { merged, conflicts } = result;
         if (conflicts.length > 0) {
           // Keep the form as it is until this person picks.
-          setPending({ base: baseRef.current, theirs: latest.doc, version: latest.version, labels: conflicts, ids: conflictIdsOf(result) });
+          setPending({
+            base: baseRef.current,
+            theirs: latest.doc,
+            version: latest.version,
+            updatedAt: latest.updatedAt,
+            labels: conflicts,
+            ids: conflictIdsOf(result),
+          });
           return;
         }
-        settle(latest.doc, latest.version, merged);
+        settle(latest.doc, latest.version, merged, { storedAt: latest.updatedAt });
       }
     } catch (err) {
       setSaveError(errorMessage(err, opts.current.saveErrorMessage));
@@ -231,7 +251,7 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
         return;
       }
       setPending(null);
-      settle(pending.theirs, pending.version, merged);
+      settle(pending.theirs, pending.version, merged, { storedAt: pending.updatedAt });
       await save();
     },
     [pending, save, settle]
@@ -242,6 +262,8 @@ export function useVersionedDocument<T>(options: VersionedDocumentOptions<T>) {
     /** The document as loaded (or last saved): what `dirty` is measured from. */
     base,
     version,
+    /** When the stored document last changed (load or save), or null when never saved or not reported. */
+    updatedAt,
     loadedAt,
     edits,
     loading,

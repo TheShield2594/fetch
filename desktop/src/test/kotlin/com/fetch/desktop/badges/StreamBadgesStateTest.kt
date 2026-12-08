@@ -170,4 +170,20 @@ class StreamBadgesStateTest {
         assertEquals(2, state.sources.size)
         assertFalse(state.refreshing)
     }
+
+    @Test
+    fun `refreshAll leaves packs with no download address alone`() = runBlocking {
+        val fake = Fake { 200 to badgeJson }
+        val state = StreamBadgesState(this, tempFile(), fake.client) { 1L }
+        state.add("https://a.example/one.json")!!.join()
+        val custom = com.fetch.tv.core.streams.StreamBadgeRulesParser.parse("fetch://custom", badgeJson)
+        state.applyRemote(com.fetch.desktop.sync.RemoteStreamBadges(rules = state.rules.upsert(custom, activate = false)))
+        assertEquals(2, state.sources.size)
+        fake.urls.clear()
+
+        state.refreshAll()!!.join()
+        assertNull(state.error)
+        assertEquals(listOf("https://a.example/one.json"), fake.urls)
+        assertEquals(2, state.sources.size)
+    }
 }

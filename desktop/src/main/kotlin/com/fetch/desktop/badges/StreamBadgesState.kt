@@ -172,9 +172,13 @@ class StreamBadgesState(
     /** Makes [url] the import whose badges are shown. */
     fun setActive(url: String) = save(data.copy(rules = rules.setActiveSource(url)))
 
-    /** Fetches every imported URL again, keeping the old badges for any that fail. */
+    /**
+     * Fetches every imported URL again, keeping the old badges for any that fail. Packs kept
+     * under an address no download can use (the website's own `fetch://custom`, a pasted
+     * pack's `pasted:` stand-in) have nothing to fetch and are left as they are.
+     */
     fun refreshAll(): Job? {
-        val imports = rules.imports
+        val imports = rules.imports.filter { it.sourceUrl.trim().toHttpUrlOrNull() != null }
         if (imports.isEmpty() || refreshing) return null
         error = null
         refreshing = true

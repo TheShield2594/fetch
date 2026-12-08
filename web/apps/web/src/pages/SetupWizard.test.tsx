@@ -500,8 +500,8 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
-    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
-    await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+    await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.click(screen.getByRole("button", { name: /sign in device/i }));
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();
     expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
@@ -516,9 +516,9 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
     for (const code of ["abcdefgh", "hgfedcba"]) {
-      await user.type(await screen.findByLabelText("Code on the TV"), code);
-      await user.click(screen.getByRole("button", { name: /sign in tv/i }));
-      await waitFor(() => expect(screen.getByLabelText("Code on the TV")).toHaveValue(""));
+      await user.type(await screen.findByLabelText("Code on the device"), code);
+      await user.click(screen.getByRole("button", { name: /sign in device/i }));
+      await waitFor(() => expect(screen.getByLabelText("Code on the device")).toHaveValue(""));
     }
 
     expect(await screen.findAllByText("Living room is signed in.")).toHaveLength(2);
@@ -535,8 +535,8 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
     expect(screen.queryByRole("button", { name: /set up its sources and look/i })).toBeNull();
-    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
-    await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+    await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.click(screen.getByRole("button", { name: /sign in device/i }));
     await user.click(await screen.findByRole("button", { name: /set up its sources and look/i }));
 
     expect(onComplete).toHaveBeenCalledWith(TV_SETUP_AFTER_WIZARD);

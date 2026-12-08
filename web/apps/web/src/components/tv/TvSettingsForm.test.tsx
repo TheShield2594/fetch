@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
 import { TvSettingsForm } from "./TvSettingsForm";
+import { APPLY_POLL_MS } from "./DeviceApplyStatus";
+import type { Device } from "../../api";
 
 const PROFILE = { id: "11111111-1111-4111-8111-111111111111", name: "Alex", hasPin: false };
 
@@ -10,7 +12,14 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getTvAddons: vi.fn(), getHomeLayout: vi.fn() } };
+  return { ...actual, api: {
+      getTvSettings: vi.fn(),
+      saveTvSettings: vi.fn(),
+      getTvAddons: vi.fn(),
+      getHomeLayout: vi.fn(),
+      getDevices: vi.fn(),
+    },
+  };
 });
 
 const { api, ApiError } = await import("../../api");
@@ -18,6 +27,7 @@ const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
 const getTvAddons = vi.mocked(api.getTvAddons);
 const getHomeLayout = vi.mocked(api.getHomeLayout);
+const getDevices = vi.mocked(api.getDevices);
 
 const tvAddon = (id: string, name: string, enabled = true, position = 0) => ({
   id,
@@ -94,6 +104,7 @@ describe("TvSettingsForm", () => {
     saveTvSettings.mockImplementation(async (_id, settings) => ({ settings, version: 6, updatedAt: null }));
     getTvAddons.mockResolvedValue({ addons: [], updatedAt: null });
     getHomeLayout.mockResolvedValue({ rows: [], version: 0, updatedAt: null });
+    getDevices.mockResolvedValue({ devices: [] });
   });
 
   it("shows the stored values", async () => {
@@ -237,7 +248,7 @@ describe("TvSettingsForm", () => {
 
   it("saves the seek steps as ints and the auto-skip segments as a set", async () => {
     await renderForm();
-    await userEvent.selectOptions(screen.getByLabelText("Skip forward"), "60");
+    await userEvent.selectOptions(screen.getByLabelText(/^Skip forward/), "60");
     await userEvent.click(screen.getByRole("checkbox", { name: "Recap" }));
     await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
     const player = saveTvSettings.mock.calls[0]![1].features?.player_settings as Record<string, { value: unknown }>;
@@ -278,7 +289,7 @@ describe("TvSettingsForm", () => {
     fireEvent.change(screen.getByLabelText("Text colour"), { target: { value: "#ffff00" } });
     expect(screen.getByTestId("subtitle-sample").style.color).toBe("rgb(255, 255, 0)");
 
-    await userEvent.click(screen.getByRole("switch", { name: "Bold" }));
+    await userEvent.click(screen.getByRole("switch", { name: /^Bold/ }));
     expect(screen.getByTestId("subtitle-sample").style.fontWeight).toBe("700");
     expect(saveTvSettings).not.toHaveBeenCalled();
   });
@@ -396,6 +407,136 @@ describe("TvSettingsForm", () => {
       await renderForm("content");
       expect(screen.getByText("Nothing is marked Not interested on the TV.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Restore / })).not.toBeInTheDocument();
+    });
+  });
+
+  it("tags settings only one app applies, and leaves the rest untagged (#1043)", async () => {
+    await renderForm();
+    expect(screen.getByLabelText("Skip forward TV only")).toBeInTheDocument();
+    expect(screen.getByLabelText("When you pick a title")).toBeInTheDocument();
+  });
+
+  describe("whether each device has the saved settings (#1028)", () => {
+    const SAVED_AT = "2026-12-01T10:00:00.000Z";
+    const device = (over: Partial<Device>): Device => ({
+      id: "d1",
+      name: "Living Room TV",
+      createdAt: "2026-10-01T00:00:00Z",
+      lastSeenAt: "2026-12-01T10:01:00Z",
+      lastSyncAt: "2026-12-01T10:01:00Z",
+      lastSyncOk: true,
+      currentProfile: { id: PROFILE.id, name: PROFILE.name },
+      profiles: [{ id: PROFILE.id, name: PROFILE.name, slot: 1 }],
+      ...over,
+    });
+
+    beforeEach(() => {
+      getTvSettings.mockResolvedValue({ settings: STORED, version: 5, updatedAt: SAVED_AT });
+    });
+
+    it("shows Applied on a device open on this profile that synced after the save", async () => {
+      getDevices.mockResolvedValue({ devices: [device({})] });
+      await renderForm();
+      expect(await screen.findByText(/Applied on Living Room TV/)).toBeInTheDocument();
+    });
+
+    it("waits again after a newer save, until a poll brings a newer sync", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        getDevices.mockResolvedValue({ devices: [device({})] });
+        saveTvSettings.mockImplementation(async (_id, settings) => ({ settings, version: 6, updatedAt: "2026-12-01T10:05:00.000Z" }));
+        await renderForm();
+        expect(await screen.findByText(/Applied on Living Room TV/)).toBeInTheDocument();
+
+        await user.selectOptions(screen.getByLabelText("When you pick a title"), "BEST_MATCH");
+        await user.click(screen.getByRole("button", { name: /Save settings/ }));
+        expect(
+          await screen.findByText(/Waiting on Living Room TV: picks this up within a minute while this profile is open on it/)
+        ).toBeInTheDocument();
+
+        getDevices.mockResolvedValue({ devices: [device({ lastSyncAt: "2026-12-01T10:05:30Z" })] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(APPLY_POLL_MS);
+        });
+        expect(await screen.findByText(/Applied on Living Room TV/)).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says when another profile is open, and when the last sync failed", async () => {
+      getDevices.mockResolvedValue({
+        devices: [
+          device({ id: "d1", name: "Bedroom", currentProfile: { id: "p2", name: "Kids" } }),
+          device({ id: "d2", name: "Den", lastSyncOk: false, lastSyncError: "Timed out" }),
+          // A device without this profile isn't listed.
+          device({ id: "d3", name: "Office", currentProfile: { id: "p2", name: "Kids" }, profiles: [] }),
+        ],
+      });
+      await renderForm();
+      expect(await screen.findByText(/Waiting on Bedroom: picks this up next time this profile is opened on it/)).toBeInTheDocument();
+      expect(screen.getByText(/Last sync failed on Den.*Timed out/)).toBeInTheDocument();
+      expect(screen.queryByText(/Office/)).not.toBeInTheDocument();
+    });
+
+    it("shows no device rows without paired devices, or before anything was saved", async () => {
+      await renderForm();
+      await waitFor(() => expect(getDevices).toHaveBeenCalled());
+      expect(screen.queryByRole("list", { name: "On your devices" })).not.toBeInTheDocument();
+
+      getTvSettings.mockResolvedValue({ settings: STORED, version: 0, updatedAt: null });
+      getDevices.mockClear();
+      cleanup();
+      await renderForm();
+      expect(getDevices).not.toHaveBeenCalled();
+      expect(screen.queryByRole("list", { name: "On your devices" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("reset to default (#1047)", () => {
+    it("marks a changed field and puts its default back", async () => {
+      await renderForm("appearance");
+      expect(screen.queryByRole("button", { name: "Reset App font to default" })).not.toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText("App font"), "INTER");
+      expect(screen.getByText(/Changed from the TV.s default/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Reset App font to default" }));
+      expect(screen.getByLabelText("App font")).not.toHaveValue("INTER");
+      expect(screen.queryByRole("button", { name: "Reset App font to default" })).not.toBeInTheDocument();
+    });
+
+    it("keeps linked keys in step when a field is reset", async () => {
+      await renderForm("layout");
+      await userEvent.selectOptions(screen.getByLabelText("Card size"), "140");
+      await userEvent.click(screen.getByRole("button", { name: "Reset Card size to default" }));
+      expect(screen.getByLabelText("Card size")).toHaveValue("126");
+      await userEvent.click(screen.getByRole("switch", { name: /Titles under posters/ }));
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      const layout = saveTvSettings.mock.calls[0]![1].features?.layout_settings as Record<string, { value: unknown }>;
+      expect(layout.poster_card_width_dp).toEqual({ type: "int", value: 126 });
+      expect(layout.poster_card_height_dp).toEqual({ type: "int", value: 189 });
+    });
+
+    it("resets a whole page after confirming, leaves other pages alone, and saves nothing by itself", async () => {
+      getTvSettings.mockResolvedValue({
+        settings: { ...STORED, features: { ...STORED.features, theme_settings: { selected_font: { type: "string", value: "INTER" } } } },
+        version: 5,
+        updatedAt: null,
+      });
+      await renderForm("playback");
+      expect(screen.getByLabelText("When you pick a title")).toHaveValue("MANUAL");
+      await userEvent.click(screen.getByRole("button", { name: /Reset this page to defaults/ }));
+      const dialog = screen.getByRole("alertdialog", { name: "Reset this page to defaults?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: /Reset to defaults/ }));
+      expect(screen.getByLabelText("When you pick a title")).toHaveValue("BEST_MATCH");
+      expect(screen.getByRole("button", { name: /Reset this page to defaults/ })).toBeDisabled();
+      expect(saveTvSettings).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+      const saved = saveTvSettings.mock.calls[0]![1].features as Record<string, Record<string, { value: unknown }>>;
+      expect(saved.player_settings?.stream_auto_play_mode?.value).toBe("BEST_MATCH");
+      expect(saved.player_settings?.a_setting_from_a_newer_tv).toEqual({ type: "int", value: 7 });
+      expect(saved.theme_settings?.selected_font).toEqual({ type: "string", value: "INTER" });
     });
   });
 

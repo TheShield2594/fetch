@@ -452,6 +452,12 @@ class FetchWebsiteSyncTest {
         assertEquals("desktop", report["flavor"]!!.jsonPrimitive.content)
         assertEquals("false", report["ok"]!!.jsonPrimitive.content)
         assertEquals("boom", report["error"]!!.jsonPrimitive.content)
+        assertNull(fake.sent.last().request.header("x-profile-id"))
+
+        // Naming the profile the sync was for, so the website can tell it is open here.
+        website.sync.report(null, slot = 2)
+        assertEquals("/devices/me/report", fake.sent.last().request.url.encodedPath)
+        assertEquals("p-kid", fake.sent.last().request.header("x-profile-id"))
     }
 
     @Test

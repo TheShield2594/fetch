@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { type ReactNode, useCallback, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, RotateCcw } from "lucide-react";
 import {
@@ -11,12 +11,16 @@ import {
   argbToHex,
   encodePalette,
   hexToArgb,
+  isFieldDefault,
   isFieldVisible,
+  platformTag,
   readField,
   readPalette,
   readRankingRules,
   readTvValue,
   withField,
+  withFieldDefault,
+  withGroupsDefault,
   withRankingRules,
   withRestoredTitle,
   type TvSettingField,
@@ -33,6 +37,8 @@ import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings, sameValue } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { ConfirmReview } from "../ConfirmReview";
+import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { RankingRulesEditor } from "./RankingRulesEditor";
 import { StreamBadgesEditor } from "./StreamBadgesEditor";
 import { HiddenTitlesEditor } from "./HiddenTitlesEditor";
@@ -73,6 +79,26 @@ const groupHeading = "text-xs font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 
+/** A field's label, with "TV only" or "Desktop only" by it for a setting one app ignores (#1043). */
+function FieldLabel({ field, suffix = "" }: { field: TvSettingField; suffix?: string }) {
+  const tag = platformTag(field);
+  return (
+    <>
+      {field.label}
+      {suffix}
+      {tag && " "}
+      {tag && (
+        <span
+          className="ml-1 inline-block rounded-full border px-1.5 py-px align-middle text-[10px] font-medium leading-tight"
+          style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+        >
+          {tag}
+        </span>
+      )}
+    </>
+  );
+}
+
 function FieldHelp({ text }: { text?: string | undefined }) {
   if (!text) return null;
   return (
@@ -104,7 +130,7 @@ function FieldControl({
       return (
         <div>
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </label>
           <SelectField
             id={id}
@@ -132,7 +158,7 @@ function FieldControl({
           <label htmlFor={id} className={`${switchRow} h-full`}>
             <span className="min-w-0">
               <span className="block text-sm" style={{ color: "var(--text)" }}>
-                {field.label}
+                <FieldLabel field={field} />
               </span>
               {field.help && (
                 <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
@@ -155,8 +181,7 @@ function FieldControl({
       return (
         <div>
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
-            {field.unit ? ` (${field.unit})` : ""}
+            <FieldLabel field={field} suffix={field.unit ? ` (${field.unit})` : ""} />
           </label>
           <DraftNumberInput
             id={id}
@@ -180,7 +205,7 @@ function FieldControl({
       return (
         <div>
           <span className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </span>
           <div className="flex items-center gap-3">
             <input
@@ -221,7 +246,7 @@ function FieldControl({
       return (
         <fieldset className="sm:col-span-2">
           <legend className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {field.options.map((option) => (
@@ -255,7 +280,7 @@ function FieldControl({
       return (
         <div className="sm:col-span-2">
           <label htmlFor={id} className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </label>
           <input
             id={id}
@@ -276,7 +301,7 @@ function FieldControl({
       return (
         <fieldset>
           <legend className={labelClass} style={labelStyle}>
-            {field.label}
+            <FieldLabel field={field} />
           </legend>
           <div className="flex items-center gap-3">
             {colors.map((color, index) => (
@@ -301,6 +326,47 @@ function FieldControl({
       );
     }
   }
+}
+
+/**
+ * A field with, while it differs from the TV's default, a "Changed" mark and a
+ * button that puts the default back (#1047). The reset is an ordinary edit:
+ * nothing is saved until Save.
+ */
+function FieldWithReset({
+  field,
+  document,
+  children,
+  onReset,
+}: {
+  field: TvSettingField;
+  document: TvSettingsDocument;
+  children: ReactNode;
+  onReset: () => void;
+}) {
+  const changed = !isFieldDefault(document, field);
+  // Sets and text span both columns; the wrapper is the grid item, so it carries the span.
+  const wide = field.kind === "multi" || field.kind === "text";
+  return (
+    <div className={`grid grid-rows-[1fr_auto] ${wide ? "sm:col-span-2" : ""}`}>
+      {children}
+      {changed && (
+        <div className="mt-1 flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />
+          <span>Changed from the TV&apos;s default</span>
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={`Reset ${field.label} to default`}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 underline-offset-2 hover:underline"
+            style={{ color: "var(--text-dim)" }}
+          >
+            <RotateCcw size={12} /> Reset
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** What each page of TV settings says it covers, under its title. */
@@ -333,6 +399,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     doc: document,
     base,
     version,
+    updatedAt,
     loadedAt,
     edits,
     loading,
@@ -353,11 +420,11 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     initial: {},
     load: async () => {
       const result = await api.getTvSettings(profileId!);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     save: async (settings, at) => {
       const result = await api.saveTvSettings(profileId!, settings, at);
-      return { doc: result.settings, version: result.version };
+      return { doc: result.settings, version: result.version, updatedAt: result.updatedAt };
     },
     merge: mergeTvSettings,
     loadErrorMessage: "Couldn't load the TV's settings.",
@@ -380,6 +447,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
     });
   }, []);
   const advancedId = useId();
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   const tvMode = readTvValue(document, EXPERIENCE_FEATURE, "mode");
   const showAdvanced = showAdvancedChoice ?? tvMode === "ADVANCED";
@@ -392,6 +460,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
   const hiddenCount = showAdvanced
     ? 0
     : visibleByGroup.reduce((count, { fields }) => count + fields.filter((field) => field.advanced).length, 0);
+  const sectionAtDefaults = sectionGroups.every((group) => group.fields.every((field) => isFieldDefault(document, field)));
   const groups = visibleByGroup.map(({ group, fields }) => ({
     group,
     fields: showAdvanced ? fields : fields.filter((field) => !field.advanced),
@@ -478,18 +547,59 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map((field) => (
-                <FieldControl
+                <FieldWithReset
                   key={`${field.feature}.${field.key}`}
                   field={field}
                   document={document}
-                  profileId={profileId}
-                  onChange={(value) => change(withField(document, field, value))}
-                />
+                  onReset={() => change((current) => withFieldDefault(current, field))}
+                >
+                  <FieldControl
+                    field={field}
+                    document={document}
+                    profileId={profileId}
+                    onChange={(value) => change(withField(document, field, value))}
+                  />
+                </FieldWithReset>
               ))}
             </div>
           </section>
         )
       )}
+
+      {sectionGroups.length > 0 &&
+        (confirmingReset ? (
+          <ConfirmReview
+            className="space-y-3 rounded-xl border p-3"
+            label="Reset this page to defaults?"
+            message={
+              <>
+                Put every setting on this page back to the TV&apos;s default, hidden and advanced ones included?
+                {section === "streams" && " Ranking rules and stream badges aren't changed."}
+                {section === "content" && " Not interested titles aren't changed."} Nothing is saved until you press
+                Save settings.
+              </>
+            }
+            confirmLabel="Reset to defaults"
+            icon={<RotateCcw size={14} />}
+            tone="primary"
+            onConfirm={() => {
+              change((current) => withGroupsDefault(current, sectionGroups));
+              setConfirmingReset(false);
+            }}
+            onCancel={() => setConfirmingReset(false)}
+          />
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="btn-secondary btn-sm disabled:opacity-50"
+              disabled={sectionAtDefaults}
+              onClick={() => setConfirmingReset(true)}
+            >
+              <RotateCcw size={14} /> Reset this page to defaults
+            </button>
+          </div>
+        ))}
 
       {section === "appearance" && (
         <section className="space-y-3" aria-labelledby="tv-settings-appearance-preview">
@@ -589,6 +699,7 @@ export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSe
           {saved && !dirty ? "Saved. The TV picks this up within a minute while this profile is open in Fetch." : ""}
         </span>
       </div>
+      <DeviceApplyStatus profileId={profileId} updatedAt={updatedAt} />
 
       {conflict && (
         <ConflictNotice

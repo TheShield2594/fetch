@@ -298,6 +298,9 @@ export type BadgePackParse = { ok: true; pack: StreamBadgeImport } | { ok: false
  * left, or one too big to sync, is refused with a reason to show.
  */
 export const parseBadgePack = (sourceUrl: string, payload: string): BadgePackParse => {
+  if (isReservedBadgePackUrl(sourceUrl)) {
+    return { ok: false, error: "Addresses starting with fetch:// are kept for the badges made here." };
+  }
   if (utf8Length(payload) > MAX_BADGE_IMPORT_BYTES) {
     return { ok: false, error: `That file is too large (the most is ${MAX_BADGE_IMPORT_BYTES / 1024 / 1024} MB).` };
   }
@@ -341,6 +344,200 @@ export const pastedBadgePackUrl = (rules: StreamBadgeRules): string => {
     const candidate = `pasted:pack-${n}`;
     if (!rules.imports.some((pack) => sameUrl(pack.sourceUrl, candidate))) return candidate;
   }
+};
+
+// ─── Badges made on the website (#1037) ───
+//
+// A pack like any other, kept under a reserved address no download can use,
+// so the TV stores, syncs and applies it with no change: it counts towards
+// the three packs and only applies while it is the one in use.
+
+/** The address of the pack of badges made on the website. */
+export const CUSTOM_BADGE_PACK_URL = "fetch://custom";
+
+/** Whether an address is one the website keeps for itself (`fetch://…`), which an import may not use. */
+export const isReservedBadgePackUrl = (sourceUrl: string): boolean => /^fetch:\/\//i.test(sourceUrl.trim());
+
+export const isCustomBadgePack = (pack: Pick<StreamBadgeImport, "sourceUrl">): boolean =>
+  sameUrl(pack.sourceUrl, CUSTOM_BADGE_PACK_URL);
+
+export const customBadgePack = (rules: StreamBadgeRules): StreamBadgeImport | null =>
+  rules.imports.find(isCustomBadgePack) ?? null;
+
+/** What the badge form edits. Blank colours and picture are left out, as the TV reads them. */
+export type BadgeFilterInput = {
+  name: string;
+  pattern: string;
+  imageURL?: string;
+  /** `#rrggbb`; blank for no fill. */
+  tagColor?: string;
+  textColor?: string;
+  /** An existing group of the custom pack, or blank for none. */
+  groupId?: string;
+  /** A group to create and put the badge in, instead of `groupId`. */
+  newGroupName?: string;
+};
+
+export type BadgeEdit = { ok: true; rules: StreamBadgeRules } | { ok: false; error: string };
+
+/**
+ * Why a badge can't be saved, or null: it needs a name and a pattern the TV
+ * compiles (RE2, at most `MAX_BADGE_PATTERN_LENGTH` characters), and colours
+ * the TV reads.
+ */
+export const badgeFilterError = (input: BadgeFilterInput): string | null => {
+  if (input.name.trim() === "") return "Give the badge a name.";
+  const pattern = input.pattern.trim();
+  if (pattern === "") return "Give the badge a pattern to match.";
+  if (pattern.length > MAX_BADGE_PATTERN_LENGTH) return `The pattern is too long (the most is ${MAX_BADGE_PATTERN_LENGTH} characters).`;
+  try {
+    RE2JS.compile(pattern);
+  } catch (error) {
+    const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
+    return `The TV can't use that pattern${detail}.`;
+  }
+  for (const [label, value] of [
+    ["tag", input.tagColor],
+    ["text", input.textColor],
+  ] as const) {
+    if (value && value.trim() !== "" && badgeColor(value) === null) return `The ${label} colour isn't a colour the TV reads (#rrggbb).`;
+  }
+  return null;
+};
+
+/** The first `<prefix>N` not taken by `taken`. */
+const freshId = (prefix: string, taken: Iterable<string>): string => {
+  const used = new Set(taken);
+  for (let n = 1; ; n++) {
+    const candidate = `${prefix}${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+};
+
+const LIMIT_MESSAGE = `The TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs. Delete one first.`;
+
+/** `rules` with the custom pack replaced by `pack` (added if missing), unless it would be too big to sync. */
+const withCustomPack = (rules: StreamBadgeRules, pack: StreamBadgeImport): BadgeEdit => {
+  const bytes = storedBadgePackBytes(pack);
+  if (bytes > STREAM_BADGE_IMPORT_MAX_STORED_BYTES) {
+    return { ok: false, error: `Your badges are too many to sync (${Math.floor(bytes / 1024)} KB; the most is ${STREAM_BADGE_IMPORT_MAX_STORED_BYTES / 1024} KB).` };
+  }
+  const exists = rules.imports.some(isCustomBadgePack);
+  if (!exists && isBadgePackLimitReached(rules, CUSTOM_BADGE_PACK_URL)) return { ok: false, error: LIMIT_MESSAGE };
+  const imports = exists
+    ? rules.imports.map((other) => (isCustomBadgePack(other) ? { ...pack, isActive: other.isActive } : other))
+    : // A new custom pack waits to be put in use, unless it is the only one.
+      [...rules.imports, { ...pack, isActive: rules.imports.length === 0 }];
+  return { ok: true, rules: normalizeBadgeRules({ imports }) };
+};
+
+const emptyCustomPack = (): StreamBadgeImport => ({ sourceUrl: CUSTOM_BADGE_PACK_URL, filters: [], groups: [], isActive: false });
+
+/** The custom pack with a group called `name`, and that group's id: an existing group of that name is reused. */
+const packWithGroup = (pack: StreamBadgeImport, name: string): { pack: StreamBadgeImport; groupId: string } => {
+  const trimmed = name.trim();
+  const existing = pack.groups.find((group) => group.name.trim().toLowerCase() === trimmed.toLowerCase());
+  if (existing) return { pack, groupId: existing.id };
+  const group: StreamBadgeGroup = { id: freshId("custom-group-", pack.groups.map((g) => g.id)), name: trimmed, color: "", isExpanded: true };
+  return { pack: { ...pack, groups: [...pack.groups, group] }, groupId: group.id };
+};
+
+/** A filter from the form's fields, over `base` (an existing badge, for an edit). */
+const filterFrom = (input: BadgeFilterInput, base: StreamBadgeFilter, groupId: string): StreamBadgeFilter => {
+  const tagColor = input.tagColor?.trim() ?? "";
+  return {
+    ...base,
+    groupId,
+    name: input.name.trim(),
+    pattern: input.pattern.trim(),
+    imageURL: input.imageURL?.trim() ?? "",
+    tagColor,
+    // A tag colour is a filled chip; none leaves the style as it was (an outline, or the pack's own).
+    tagStyle: tagColor !== "" ? "filled" : base.tagStyle.toLowerCase() === "filled" ? "" : base.tagStyle,
+    textColor: input.textColor?.trim() ?? "",
+  };
+};
+
+const resolveGroup = (pack: StreamBadgeImport, input: BadgeFilterInput): { pack: StreamBadgeImport; groupId: string } => {
+  if (input.newGroupName && input.newGroupName.trim() !== "") return packWithGroup(pack, input.newGroupName);
+  const groupId = input.groupId ?? "";
+  return { pack, groupId: pack.groups.some((group) => group.id === groupId) ? groupId : "" };
+};
+
+/**
+ * `rules` with a badge added to the custom pack, which is created on first
+ * use (and counts towards the three packs like any other).
+ */
+export const addBadgeFilter = (rules: StreamBadgeRules, input: BadgeFilterInput): BadgeEdit => {
+  const error = badgeFilterError(input);
+  if (error) return { ok: false, error };
+  const current = customBadgePack(rules) ?? emptyCustomPack();
+  if (current.filters.length >= MAX_BADGE_FILTERS) return { ok: false, error: `The TV takes at most ${MAX_BADGE_FILTERS} badges in a pack.` };
+  const { pack, groupId } = resolveGroup(current, input);
+  const id = freshId("custom-", pack.filters.map((f) => f.id));
+  const filter = filterFrom(input, { ...FILTER_DEFAULTS, id }, groupId);
+  return withCustomPack(rules, { ...pack, filters: [...pack.filters, filter] });
+};
+
+/** `rules` with the custom pack's badge `id` changed; its on/off switch stays as it was. */
+export const updateBadgeFilter = (rules: StreamBadgeRules, id: string, input: BadgeFilterInput): BadgeEdit => {
+  const error = badgeFilterError(input);
+  if (error) return { ok: false, error };
+  const current = customBadgePack(rules);
+  const existing = current?.filters.find((filter) => filter.id === id);
+  if (!current || !existing) return { ok: false, error: "That badge is no longer there." };
+  const { pack, groupId } = resolveGroup(current, input);
+  const filters = pack.filters.map((filter) => (filter.id === id ? filterFrom(input, filter, groupId) : filter));
+  return withCustomPack(rules, { ...pack, filters });
+};
+
+/** `rules` without the custom pack's badge `id`. The last badge takes the pack with it, as the TV keeps no empty pack. */
+export const removeBadgeFilter = (rules: StreamBadgeRules, id: string): StreamBadgeRules => {
+  const current = customBadgePack(rules);
+  if (!current) return normalizeBadgeRules(rules);
+  const filters = current.filters.filter((filter) => filter.id !== id);
+  const used = new Set(filters.map((filter) => filter.groupId));
+  // Groups no badge is left in go too.
+  const groups = current.groups.filter((group) => used.has(group.id));
+  return normalizeBadgeRules({
+    imports: rules.imports.map((pack) => (isCustomBadgePack(pack) ? { ...pack, filters, groups } : pack)),
+  });
+};
+
+/**
+ * `rules` with a group called `name` in the custom pack (an existing one of
+ * that name is reused), and its id. The pack has to exist: the TV keeps no
+ * pack without badges, so a group for a first badge comes with
+ * `addBadgeFilter`'s `newGroupName`.
+ */
+export const addBadgeGroup = (
+  rules: StreamBadgeRules,
+  name: string
+): { ok: true; rules: StreamBadgeRules; groupId: string } | { ok: false; error: string } => {
+  if (name.trim() === "") return { ok: false, error: "Give the group a name." };
+  const current = customBadgePack(rules);
+  if (!current) return { ok: false, error: "Add a badge first." };
+  const { pack, groupId } = packWithGroup(current, name);
+  const result = withCustomPack(rules, pack);
+  return result.ok ? { ...result, groupId } : result;
+};
+
+/**
+ * `rules` with the custom pack started from a copy of the pack at
+ * `sourceUrl`: its badges and groups, each badge with an id of its own so it
+ * can be edited here. Only while there is no custom pack yet.
+ */
+export const copyBadgePackToCustom = (rules: StreamBadgeRules, sourceUrl: string): BadgeEdit => {
+  if (customBadgePack(rules)) return { ok: false, error: "You already have badges of your own. Delete them first to start from a copy." };
+  const source = rules.imports.find((pack) => sameUrl(pack.sourceUrl, sourceUrl));
+  if (!source) return { ok: false, error: "That pack is no longer there." };
+  const taken: string[] = [];
+  const filters = source.filters.map((filter) => {
+    const id = filter.id.trim() !== "" && !taken.includes(filter.id) ? filter.id : freshId("custom-", [...taken, ...source.filters.map((f) => f.id)]);
+    taken.push(id);
+    return { ...filter, id };
+  });
+  return withCustomPack(rules, { sourceUrl: CUSTOM_BADGE_PACK_URL, filters, groups: source.groups, isActive: false });
 };
 
 // ─── Matching, for the preview ───

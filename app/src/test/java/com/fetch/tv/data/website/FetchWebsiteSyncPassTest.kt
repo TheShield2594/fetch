@@ -84,7 +84,7 @@ class FetchWebsiteSyncPassTest {
     }
 
     private fun verifyReported(ok: Boolean, error: String?) =
-        coVerify(exactly = 1) { client.reportSync(any(), "full", ok, error) }
+        coVerify(exactly = 1) { client.reportSync(any(), "full", ok, error, any()) }
 
     @Test
     fun `a pass takes the website's profiles and then the active profile's state, and reports success`() = runBlocking {
@@ -99,9 +99,61 @@ class FetchWebsiteSyncPassTest {
             homeCatalogSync.pullFromRemote()
             settingsSync.pullCurrentProfileFromRemote()
             providerKeySync.syncActiveProfile()
-            client.reportSync(any(), "full", true, null)
+            // Naming the profile the pass was for, the active one (#1028).
+            client.reportSync(any(), "full", true, null, "website-1")
         }
         assertFalse(store.needsInitialProfilePush)
+    }
+
+    @Test
+    fun `with no profile switch, the report names the profile the pass pulled`() = runBlocking {
+        assertTrue(service().syncNow().isSuccess)
+
+        verifyReported(ok = true, error = null)
+        coVerify(exactly = 1) { client.reportSync(any(), "full", true, null, "website-1") }
+    }
+
+    @Test
+    fun `a switch before the settings pull sends no success report`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        // Switched just before the settings pull, which then reads profile 2.
+        coEvery { homeCatalogSync.pullFromRemote() } coAnswers {
+            active.value = 2
+            Result.success(true)
+        }
+
+        assertTrue(service().syncNow().isSuccess)
+
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a switch during the settings pull sends no success report`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 2
+            Result.success(true)
+        }
+
+        assertTrue(service().syncNow().isSuccess)
+
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a failed pass with a switch in it is still reported, naming no profile`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 2
+            Result.failure(IllegalStateException("boom"))
+        }
+
+        assertTrue(service().syncNow().isFailure)
+
+        coVerify(exactly = 1) { client.reportSync(any(), "full", false, "boom", null) }
     }
 
     @Test
@@ -187,6 +239,6 @@ class FetchWebsiteSyncPassTest {
 
         coVerify(exactly = 0) { client.profiles() }
         coVerify(exactly = 0) { collectionSync.pullFromRemote() }
-        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), any()) }
     }
 }

@@ -1425,7 +1425,7 @@ describe("trakt-client", () => {
       const spent: string[] = [];
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
         if (String(url).includes("/oauth/token")) {
-          const token = (JSON.parse(String(init.body)) as { refresh_token: string }).refresh_token;
+          const token = (JSON.parse(init.body as string) as { refresh_token: string }).refresh_token;
           spent.push(token);
           await gate;
           return { ok: true, status: 200, json: async () => ({ access_token: `${token}-fresh`, refresh_token: `${token}-next` }) };

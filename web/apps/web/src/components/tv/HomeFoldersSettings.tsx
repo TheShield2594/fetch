@@ -13,7 +13,8 @@ import {
   type TmdbCollectionFilters,
   type TmdbSourceType,
 } from "../../api";
-import type { AddonManifestSummary, TmdbEntity, TmdbEntityKind } from "../../api/collections";
+import type { AddonManifestSummary, RegionWatchProvider, TmdbEntity, TmdbEntityKind } from "../../api/collections";
+import { Link, useInRouterContext } from "react-router";
 import { Poster } from "../Poster";
 import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
@@ -89,6 +90,8 @@ const ENTITY_KIND: Partial<Record<TmdbSourceType, TmdbEntityKind>> = {
   COMPANY: "company",
   COLLECTION: "collection",
 };
+
+const ENTITY_NOUN: Record<TmdbEntityKind, string> = { person: "person", company: "studio", collection: "film collection", keyword: "keyword" };
 
 const iconButton = "rounded-lg p-1.5 hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
@@ -307,7 +310,7 @@ function EntityPicker({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listId = useId();
-  const noun = kind === "person" ? "person" : kind === "company" ? "studio" : "film collection";
+  const noun = ENTITY_NOUN[kind];
 
   useEffect(() => {
     const q = query.trim();
@@ -386,10 +389,15 @@ function EntityPicker({
 
 // ─── Discover filters ───
 
-/** The Discover filters this page has controls for; the rest (keywords, watch providers) are kept as given. */
+/**
+ * The Discover filters this page has controls for; the rest (anything newer)
+ * are kept as given. `watchRegion` is kept too, and replaced only when the
+ * services are changed here.
+ */
 const EDITED_FILTERS = [
   "withGenres", "withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageGte", "voteAverageLte",
   "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks", "year",
+  "withKeywords", "withoutKeywords", "withWatchProviders", "withoutWatchProviders",
 ] as const satisfies readonly (keyof TmdbCollectionFilters)[];
 
 /** Original languages people build rows from, as ISO 639-1 codes. */
@@ -406,6 +414,9 @@ const splitIds = (value: string | null | undefined): number[] =>
 /** Joined the way the value being replaced was, so an "any of" set on the TV stays one. */
 const joinIds = (ids: number[], was: string | null | undefined) => ids.join(was?.includes("|") ? "|" : ",");
 
+/** Watch providers: any of them (`|`), as the TV joins them, unless the value being replaced asked for all. */
+const joinAnyOf = (ids: number[], was: string | null | undefined) => ids.join(was?.includes(",") ? "," : "|");
+
 const numberOrNull = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 /** A select's options with the saved value kept, so a value set on the TV shows as itself. */
@@ -416,48 +427,120 @@ const chipClass = (on: boolean) =>
   `rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "bg-accent-500/15 text-accent-text" : "hover:bg-[var(--surface-strong)]"}`;
 const chipStyle = (on: boolean) => ({ borderColor: on ? "rgb(var(--accent-rgb) / 0.4)" : "var(--border)", ...(on ? {} : { color: "var(--text-dim)" }) });
 
-/** Studios picked by search, each removable: Discover's "from" and "not from" companies. */
-function CompanyPicker({
+type Picked = { id: number; name: string; logo?: string | null };
+
+/** What is picked, each removable by its own button. */
+function PickedChips({ label, value, onChange }: { label: string; value: Picked[]; onChange: (value: Picked[]) => void }) {
+  if (value.length === 0) return null;
+  return (
+    <ul aria-label={label} className="mb-1.5 flex flex-wrap gap-1.5">
+      {value.map((item) => (
+        <li key={item.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
+          {item.logo && <img src={item.logo} alt="" loading="lazy" className="-ml-1.5 h-4 w-4 rounded-full object-cover" />}
+          {item.name}
+          <button
+            type="button"
+            onClick={() => onChange(value.filter((c) => c.id !== item.id))}
+            aria-label={`Remove ${item.name} from ${label.toLowerCase()}`}
+            className={`${iconButton} p-0.5`}
+            style={{ color: "var(--text-mute)" }}
+          >
+            <X size={12} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Studios or keywords picked by search: Discover's "from"/"not from" companies and "with"/"without" keywords. */
+function EntityChipsPicker({
+  kind,
   label,
   value,
   onChange,
 }: {
+  kind: "company" | "keyword";
   label: string;
-  value: { id: number; name: string }[];
-  onChange: (value: { id: number; name: string }[]) => void;
+  value: Picked[];
+  onChange: (value: Picked[]) => void;
 }) {
   return (
     <fieldset className="min-w-0">
       <legend className={labelClass} style={labelStyle}>{label}</legend>
-      {value.length > 0 && (
-        <ul aria-label={label} className="mb-1.5 flex flex-wrap gap-1.5">
-          {value.map((company) => (
-            <li key={company.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
-              {company.name}
-              <button
-                type="button"
-                onClick={() => onChange(value.filter((c) => c.id !== company.id))}
-                aria-label={`Remove ${company.name} from ${label.toLowerCase()}`}
-                className={`${iconButton} p-0.5`}
-                style={{ color: "var(--text-mute)" }}
-              >
-                <X size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PickedChips label={label} value={value} onChange={onChange} />
       {/* Keyed on what is picked, so a pick clears the search for the next one. */}
       <EntityPicker
         key={value.map((c) => c.id).join(",")}
-        kind="company"
+        kind={kind}
         value={null}
-        label={`Search for a studio: ${label.toLowerCase()}`}
-        onPick={(company) => {
-          if (company && !value.some((c) => c.id === company.id)) onChange([...value, company]);
+        label={`Search for a ${ENTITY_NOUN[kind]}: ${label.toLowerCase()}`}
+        onPick={(picked) => {
+          if (picked && !value.some((c) => c.id === picked.id)) onChange([...value, picked]);
         }}
       />
     </fieldset>
+  );
+}
+
+/**
+ * Streaming services from the list TMDB has for the account's region: the
+ * picked ones as chips with their logos, the rest in a select. `taken` are the
+ * other list's picks, left out so one service isn't both wanted and not.
+ */
+function ProviderPicker({
+  label,
+  providers,
+  value,
+  taken,
+  onChange,
+}: {
+  label: string;
+  providers: RegionWatchProvider[] | null;
+  value: number[];
+  taken: number[];
+  onChange: (value: number[]) => void;
+}) {
+  const picked = value.map((id) => providers?.find((p) => p.id === id) ?? { id, name: `Service ${id}`, logo: null });
+  return (
+    <fieldset className="min-w-0">
+      <legend className={labelClass} style={labelStyle}>{label}</legend>
+      <PickedChips label={label} value={picked} onChange={(next) => onChange(next.map((p) => p.id))} />
+      <SelectField
+        value=""
+        onChange={(e) => { if (e.target.value) onChange([...value, Number(e.target.value)]); }}
+        disabled={!providers}
+        aria-label={`Add a service: ${label.toLowerCase()}`}
+        className={inputClass}
+        style={inputStyle}
+        chevronSize={16}
+      >
+        <option value="">{providers ? "Add a service…" : "Loading services…"}</option>
+        {providers?.filter((p) => !value.includes(p.id) && !taken.includes(p.id)).map((p) => (
+          <option key={p.id} value={p.id}>{p.name}</option>
+        ))}
+      </SelectField>
+    </fieldset>
+  );
+}
+
+/**
+ * Which region's services the folder asks for. A source saved for another
+ * region keeps it until its services are changed here, which uses the
+ * account's.
+ */
+function RegionNote({ region, accountRegion }: { region: string | null | undefined; accountRegion: string | undefined }) {
+  const inRouter = useInRouterContext();
+  if (!region) return null;
+  const settings = inRouter
+    ? <Link to="/settings?section=preferences" className="underline underline-offset-2">change in Settings</Link>
+    : "change in Settings";
+  return (
+    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      {accountRegion && accountRegion !== region
+        ? <>Region: {region}, as saved. Changing a service here uses yours, {accountRegion} ({settings}).</>
+        : <>Region: {region} ({settings})</>}
+    </p>
   );
 }
 
@@ -504,6 +587,14 @@ function SourceBuilder({
   const [companies, setCompanies] = useState(() => splitIds(was.withCompanies).map((id) => ({ id, name: `Studio ${id}` })));
   const [withoutCompanies, setWithoutCompanies] = useState(() => splitIds(was.withoutCompanies).map((id) => ({ id, name: `Studio ${id}` })));
   const [networks, setNetworks] = useState<number[]>(() => splitIds(was.withNetworks));
+  const [keywords, setKeywords] = useState<Picked[]>(() => splitIds(was.withKeywords).map((id) => ({ id, name: `Keyword ${id}` })));
+  const [withoutKeywords, setWithoutKeywords] = useState<Picked[]>(() => splitIds(was.withoutKeywords).map((id) => ({ id, name: `Keyword ${id}` })));
+  const [watchProviders, setWatchProviders] = useState<number[]>(() => splitIds(was.withWatchProviders));
+  const [withoutWatchProviders, setWithoutWatchProviders] = useState<number[]>(() => splitIds(was.withoutWatchProviders));
+  // Until one is picked or dropped here, a source keeps the region it was saved with.
+  const [providersTouched, setProvidersTouched] = useState(false);
+  const [providerList, setProviderList] = useState<{ type: "movie" | "tv"; region: string; providers: RegionWatchProvider[] } | null>(null);
+  const [providerError, setProviderError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState(initial?.sortBy ?? "popularity.desc");
   const languageChoices = useMemo(
     () => withSaved(
@@ -514,6 +605,21 @@ function SourceBuilder({
     [language]
   );
   const countryChoices = useMemo(() => withSaved(regionOptions().map((o) => ({ value: o.code, label: o.label })), country), [country]);
+
+  // The services for the account's region, for "Streaming on" and "Not on".
+  const providerType = mediaType === "TV" ? "tv" : "movie";
+  const discoverOpen = provider === "tmdb" && tmdbType === "DISCOVER";
+  useEffect(() => {
+    if (!discoverOpen) return;
+    const controller = new AbortController();
+    api.getRegionWatchProviders(providerType, controller.signal).then(
+      ({ region, providers }) => { setProviderList({ type: providerType, region, providers }); setProviderError(null); },
+      (err: unknown) => { if (!controller.signal.aborted) setProviderError(userMessage(err, "Could not load the streaming services.")); }
+    );
+    return () => controller.abort();
+  }, [discoverOpen, providerType]);
+  const providersForType = providerList?.type === providerType ? providerList.providers : null;
+  const pickProviders = (set: (ids: number[]) => void) => (ids: number[]) => { setProvidersTouched(true); set(ids); };
 
   // Trakt
   const [traktId, setTraktId] = useState("");
@@ -534,7 +640,7 @@ function SourceBuilder({
       }
       case "tmdb": {
         if (tmdbType === "DISCOVER") {
-          // What this page doesn't edit (keywords, watch providers, anything newer) goes back as it came.
+          // What this page doesn't edit (watchRegion until the services change, anything newer) goes back as it came.
           const kept = Object.fromEntries(Object.entries(was).filter(([key]) => !(EDITED_FILTERS as readonly string[]).includes(key)));
           const votes = /^\d+$/.test(minVotes) ? Number(minVotes) : minRating ? 50 : null;
           const filters: TmdbCollectionFilters = {
@@ -552,6 +658,12 @@ function SourceBuilder({
             ...(companies.length ? { withCompanies: joinIds(companies.map((c) => c.id), was.withCompanies) } : {}),
             ...(withoutCompanies.length ? { withoutCompanies: joinIds(withoutCompanies.map((c) => c.id), was.withoutCompanies) } : {}),
             ...(mediaType === "TV" && networks.length ? { withNetworks: joinIds(networks, was.withNetworks) } : {}),
+            ...(keywords.length ? { withKeywords: joinIds(keywords.map((k) => k.id), was.withKeywords) } : {}),
+            ...(withoutKeywords.length ? { withoutKeywords: joinIds(withoutKeywords.map((k) => k.id), was.withoutKeywords) } : {}),
+            // Any of the services, as the TV joins them; ids only mean something with a region.
+            ...(watchProviders.length ? { withWatchProviders: joinAnyOf(watchProviders, was.withWatchProviders) } : {}),
+            ...(withoutWatchProviders.length ? { withoutWatchProviders: joinAnyOf(withoutWatchProviders, was.withoutWatchProviders) } : {}),
+            ...(providersTouched && providerList && (watchProviders.length || withoutWatchProviders.length) ? { watchRegion: providerList.region } : {}),
           };
           return { ...initial, provider: "tmdb", tmdbSourceType: "DISCOVER", title: rowTitle.trim() || "Discover", mediaType, sortBy, filters };
         }
@@ -604,6 +716,7 @@ function SourceBuilder({
   }, [
     provider, lists, listId, listMedia, tmdbType, entity, networkId, pastedId, rowTitle, initial, was, genres, withoutGenres, year,
     releasedFrom, releasedTo, minRating, maxRating, minVotes, language, country, companies, withoutCompanies, networks, sortBy,
+    keywords, withoutKeywords, watchProviders, withoutWatchProviders, providersTouched, providerList,
     mediaType, traktId, manifest, catalogKey,
   ]);
 
@@ -626,7 +739,8 @@ function SourceBuilder({
 
   // Open on a source whose filters are already in there, so nothing set on the TV is out of sight.
   const [moreFiltersSet] = useState(() =>
-    (["withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageLte", "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks"] as const)
+    (["withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageLte", "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks",
+      "withKeywords", "withoutKeywords", "withWatchProviders", "withoutWatchProviders"] as const)
       .some((key) => was[key] !== null && was[key] !== undefined && was[key] !== "")
   );
 
@@ -790,8 +904,36 @@ function SourceBuilder({
                     </Field>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <CompanyPicker label="From studios" value={companies} onChange={setCompanies} />
-                    <CompanyPicker label="Not from studios" value={withoutCompanies} onChange={setWithoutCompanies} />
+                    <EntityChipsPicker kind="company" label="From studios" value={companies} onChange={setCompanies} />
+                    <EntityChipsPicker kind="company" label="Not from studios" value={withoutCompanies} onChange={setWithoutCompanies} />
+                    <EntityChipsPicker kind="keyword" label="With keywords" value={keywords} onChange={setKeywords} />
+                    <EntityChipsPicker kind="keyword" label="Without keywords" value={withoutKeywords} onChange={setWithoutKeywords} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <ProviderPicker
+                        label="Streaming on"
+                        providers={providersForType}
+                        value={watchProviders}
+                        taken={withoutWatchProviders}
+                        onChange={pickProviders(setWatchProviders)}
+                      />
+                      <ProviderPicker
+                        label="Not on"
+                        providers={providersForType}
+                        value={withoutWatchProviders}
+                        taken={watchProviders}
+                        onChange={pickProviders(setWithoutWatchProviders)}
+                      />
+                    </div>
+                    {providerError ? (
+                      <p role="alert" className="text-xs text-danger">{providerError}</p>
+                    ) : (
+                      <RegionNote
+                        region={providersTouched || !was.watchRegion ? providerList?.region : was.watchRegion}
+                        accountRegion={providerList?.region}
+                      />
+                    )}
                   </div>
                   {mediaType === "TV" && (
                     <fieldset>

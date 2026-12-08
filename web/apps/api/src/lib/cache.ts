@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, PersonDetail, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, WatchProviders } from "../tmdb.js";
+import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, PersonDetail, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, TmdbRegionProvider, WatchProviders } from "../tmdb.js";
 import type { StremioMetaPreview } from "./types.js";
 
 export type TrendingCacheEntry = { data: StremioMetaPreview[]; reasons?: Record<string, string> };
@@ -45,6 +45,12 @@ export const collectionCache = new LRUCache<string, { collection: TitleCollectio
 export const personCache = new LRUCache<string, { person: PersonDetail }>({ max: 200, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
 export const watchProvidersCache = new LRUCache<string, WatchProviders>({
   max: 1000,
+  ttl: WATCH_PROVIDERS_CACHE_TTL_MS,
+});
+// The services TMDB lists for one region and media type (#1283), for the Home
+// folders builder. TMDB adds a service now and then; a day covers it.
+export const regionWatchProvidersCache = new LRUCache<string, TmdbRegionProvider[]>({
+  max: 200,
   ttl: WATCH_PROVIDERS_CACHE_TTL_MS,
 });
 export const externalIdsCache = new LRUCache<string, { imdbId: string | null }>({

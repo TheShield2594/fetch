@@ -17,15 +17,24 @@ export type AddonManifestSummary = {
   catalogs: { type: string; id: string; name: string }[];
 };
 
-/** A person, studio or film collection on TMDB, as the builder's search picker lists it. */
-export type TmdbEntityKind = "person" | "company" | "collection";
+/** A person, studio, film collection or keyword on TMDB, as the builder's search picker lists it. */
+export type TmdbEntityKind = "person" | "company" | "collection" | "keyword";
 export type TmdbEntity = { id: number; name: string; image: string | null; detail: string | null };
+/** A streaming service TMDB lists for the account's region. */
+export type RegionWatchProvider = { id: number; name: string; logo: string | null };
 
 export const collectionsApi = {
-  /** Find a TMDB person, studio or film collection by name, for a folder's source. */
+  /** Find a TMDB person, studio, film collection or keyword by name, for a folder's source. */
   searchTmdbEntities(kind: TmdbEntityKind, q: string, signal?: AbortSignal) {
     return request<{ results: TmdbEntity[] }>(
       `/collections/tmdb-search?${new URLSearchParams({ kind, q })}`,
+      { signal }
+    );
+  },
+  /** Every streaming service TMDB lists for the account's region, for a Discover source's provider filters. */
+  getRegionWatchProviders(type: "movie" | "tv", signal?: AbortSignal) {
+    return request<{ region: string; providers: RegionWatchProvider[] }>(
+      `/collections/watch-providers?${new URLSearchParams({ type })}`,
       { signal }
     );
   },

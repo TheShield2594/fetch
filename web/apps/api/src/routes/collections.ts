@@ -10,7 +10,9 @@ import { getTraktClient, isTraktConnected } from "../lib/trakt-client.js";
 import { buildMetasFromIds, getCustomListMetas } from "../lib/stremio-helpers.js";
 import { TMDB_ENTITY_KINDS, type TmdbCollectionSourceQuery, type TmdbEntityKind } from "../tmdb.js";
 import type { StremioMetaPreview } from "../lib/types.js";
-import { outboundScopeForProfile } from "../lib/integration-owner.js";
+import { outboundScopeForProfile, ownerForRequest } from "../lib/integration-owner.js";
+import { getRegionSetting } from "../lib/settings.js";
+import { regionWatchProvidersCache } from "../lib/cache.js";
 import { fetchManifest, manifestUrlForLog, normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
@@ -182,7 +184,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const kind = request.query.kind as TmdbEntityKind | undefined;
       if (!kind || !TMDB_ENTITY_KINDS.includes(kind)) {
-        return reply.code(400).send({ error: "kind must be one of: person, company, collection" });
+        return reply.code(400).send({ error: `kind must be one of: ${TMDB_ENTITY_KINDS.join(", ")}` });
       }
       const q = request.query.q?.trim() ?? "";
       if (!q || q.length > 100) return reply.code(400).send({ error: "q is required (at most 100 characters)" });
@@ -192,6 +194,33 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
         return { results: await tmdb.searchEntities(kind, q) };
       } catch (error) {
         request.log.warn({ err: error, kind }, "TMDB entity search failed");
+        return reply.code(502).send({ error: "TMDB didn't answer. Try again in a moment." });
+      }
+    }
+  );
+
+  // The streaming services TMDB lists for the account's region (#1283), for
+  // the Discover builder's "Streaming on" and "Not on" pickers. Provider ids
+  // only mean something with a `watch_region`, so the answer says which region
+  // it is for, and the builder saves that with the ids.
+  app.get<{ Querystring: { type?: string } }>(
+    "/collections/watch-providers",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const type = request.query.type;
+      if (type !== "movie" && type !== "tv") return reply.code(400).send({ error: "type must be one of: movie, tv" });
+      const region = await getRegionSetting(await ownerForRequest(request));
+      // No key surfaces as 503 `tmdb_not_configured` from the app's error handler.
+      const tmdb = await getTmdb();
+      const cacheKey = `${type}:${region}:${tmdb.getLanguage()}`;
+      const cached = regionWatchProvidersCache.get(cacheKey);
+      if (cached) return { region, providers: cached };
+      try {
+        const providers = await tmdb.regionWatchProviders(type, region);
+        regionWatchProvidersCache.set(cacheKey, providers);
+        return { region, providers };
+      } catch (error) {
+        request.log.warn({ err: error, type, region }, "TMDB watch provider list failed");
         return reply.code(502).send({ error: "TMDB didn't answer. Try again in a moment." });
       }
     }

@@ -115,8 +115,11 @@ describe("arranging the lists themselves", () => {
 
   it("keeps creation order until arranged, then serves the arranged order", async () => {
     const first = await seedList([]);
-    const second = await prisma.list.create({ data: { name: "B", kind: ListKind.custom, profileId } });
-    const third = await prisma.list.create({ data: { name: "C", kind: ListKind.custom, profileId } });
+    // Explicit timestamps: rows made in the same millisecond would tie on
+    // createdAt and fall back to their random ids.
+    const at = (seconds: number) => new Date(first.createdAt.getTime() + seconds * 1000);
+    const second = await prisma.list.create({ data: { name: "B", kind: ListKind.custom, profileId, createdAt: at(1) } });
+    const third = await prisma.list.create({ data: { name: "C", kind: ListKind.custom, profileId, createdAt: at(2) } });
 
     expect(await listIds()).toEqual([first.id, second.id, third.id]);
 

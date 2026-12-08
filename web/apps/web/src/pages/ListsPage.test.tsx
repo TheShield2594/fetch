@@ -1282,6 +1282,25 @@ describe("ListsPage copying a shared list", () => {
     await waitFor(() => expect(currentSearch()).toBe("?list=l-copy"));
   });
 
+  it("says nothing when the profile changed while the copy was out", async () => {
+    const { runtimeConfig } = await import("../api/runtime");
+    let finish: (value: { list: CatalogList }) => void = () => {};
+    sharedCopyApi.copySharedList.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+    await waitFor(() => expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1));
+
+    const before = runtimeConfig.getProfileId();
+    runtimeConfig.setProfileId("p-someone-else");
+    try {
+      await act(async () => finish({ list: COPY }));
+      expect(screen.queryByText(/Copied “Films to watch together”/)).not.toBeInTheDocument();
+      expect(currentSearch()).toBe("");
+    } finally {
+      if (before) runtimeConfig.setProfileId(before);
+      else runtimeConfig.clearProfileId();
+    }
+  });
+
   it("says so when the list isn't shared any more", async () => {
     sharedCopyApi.copySharedList.mockRejectedValue(new ApiError("gone", 404));
     renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);

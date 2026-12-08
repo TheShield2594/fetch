@@ -55,6 +55,7 @@ import { SelectionToolbar } from "../components/SelectionToolbar";
 import { inBulkChunks } from "../utils/bulkChunks";
 import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
 import { request } from "../api/client";
+import { currentIdentity } from "../api/runtime";
 
 /*
  * Lists.
@@ -1569,9 +1570,13 @@ export function ListsPage() {
     // Off the address before the request goes out, so a reload while it is
     // out can't send a second one and make a second copy.
     dropParam();
+    // Whose copy it is: after a profile switch (or a sign-out) the answer is
+    // about someone else's lists, so it says nothing here.
+    const identity = currentIdentity();
     void (async () => {
       try {
         const { list } = await copySharedList(target.listId, target.key);
+        if (currentIdentity() !== identity) return;
         // Left for another page meanwhile: the copy is made and the toast says
         // so, but the user stays where they went.
         if (!mountedRef.current) {
@@ -1592,6 +1597,7 @@ export function ListsPage() {
         showToast(`Copied “${list.name}” to your lists`, "success");
         void loadLists();
       } catch (err) {
+        if (currentIdentity() !== identity) return;
         showToast(
           err instanceof ApiError && err.status === 404
             ? "This list isn't shared any more"

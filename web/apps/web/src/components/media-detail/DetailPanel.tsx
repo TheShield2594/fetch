@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
-import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
+import { api, type CheckIn, type CollectionPart, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
 import { WatchDateModal } from "./LazyWatchDateModal";
 import { CheckInModal } from "./CheckInModal";
 import { ExternalRatings, StarRating } from "./RatingsSection";
@@ -18,6 +18,7 @@ import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
 import { TrailerButton, useTitleVideos } from "./TrailerButton";
 import { RecommendationsSection } from "./RecommendationsSection";
+import { CollectionSection } from "./CollectionSection";
 import { SectionError } from "../SectionError";
 import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
 import { formatRating, ratingLabel, RATING_MAX } from "../../utils/rating";
@@ -597,6 +598,21 @@ export function DetailPanel({
     });
   };
 
+  const handleSelectCollectionPart = (part: CollectionPart) => {
+    onSelectItem({
+      imdbId: part.imdbId,
+      type: "movie",
+      name: part.name,
+      year: part.year,
+      poster: part.poster,
+      description: null,
+      genres: [],
+      rating: null,
+      inWatchlist: false,
+      lists: [],
+    });
+  };
+
   /*
    * What the primary action means, computed once so the button's label and the
    * modal it opens cannot name two different episodes. See `nextEpisodeUp`.
@@ -1088,6 +1104,20 @@ export function DetailPanel({
             <div className="order-5 empty:hidden">
               <CastSection cast={cast} loading={sectionsLoading} />
             </div>
+
+            {/* A film's franchise (#1015), above "More like this": the
+                films most like this one are the rest of its series. */}
+            {item.type === "movie" && (
+              <div className="order-8 empty:hidden">
+                <CollectionSection
+                  collection={detail?.collection ?? null}
+                  pending={detail?.collectionPending === true}
+                  currentImdbId={item.imdbId}
+                  onSelect={handleSelectCollectionPart}
+                  showToast={onShowToast}
+                />
+              </div>
+            )}
 
             <div className="order-8 empty:hidden">
               <RecommendationsSection

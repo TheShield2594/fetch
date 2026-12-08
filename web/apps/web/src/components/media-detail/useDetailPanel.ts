@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type DetailBundle, type SearchResult, type WatchEvent } from "../../api";
+import { api, type DetailBundle, type SearchResult, type TitleCollection, type WatchEvent } from "../../api";
 import { getCacheScope } from "../../utils/dataCache";
 import { createScopedMemoCache } from "../../utils/scopedMemoCache";
 
@@ -13,6 +13,13 @@ export type PanelDetail = {
   recommendations: DetailBundle["recommendations"];
   /** The rail is still on its way, as opposed to empty. */
   recommendationsPending: boolean;
+  /** A film's franchise (#1015), null when it is in none or not yet known. */
+  collection: TitleCollection | null;
+  /**
+   * The bundle answered before the franchise was ready: the section asks for
+   * it itself. The API caches it, so a reopen is quick either way.
+   */
+  collectionPending: boolean;
   seasons: DetailBundle["seasons"];
   dropped: boolean;
 };
@@ -113,6 +120,8 @@ export function useDetailPanel() {
         providers: bundle.providers,
         recommendations: bundle.recommendations,
         recommendationsPending: bundle.recommendationsPending === true,
+        collection: bundle.collection ?? null,
+        collectionPending: bundle.collectionPending === true,
         seasons: bundle.seasons,
         dropped: bundle.dropped,
       });

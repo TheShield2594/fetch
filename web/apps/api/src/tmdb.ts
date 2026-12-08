@@ -47,6 +47,7 @@ type TmdbDetailsResult = TmdbSearchResult & {
   status?: string;
   networks?: { id: number; name: string; origin_country: string }[];
   production_companies?: { id: number; name: string }[];
+  belongs_to_collection?: { id: number; name: string } | null;
   seasons?: {
     id: number;
     name: string;
@@ -202,6 +203,11 @@ export type WatchProviders = {
 
 /** A trailer TMDB lists for a title (#1093). `key` is the YouTube video id. */
 export type TitleVideo = { key: string; name: string; site: "YouTube" };
+
+/** A film's franchise (#1015). */
+export type CollectionRef = { id: number; name: string };
+export type CollectionPart = { imdbId: string; name: string; year: number | null; poster: string | null; releaseDate: string | null };
+export type TitleCollection = CollectionRef & { parts: CollectionPart[] };
 
 export const emptyWatchProviders = (region: string | null): WatchProviders => ({
   link: null,
@@ -382,6 +388,9 @@ export type MetadataPayload = {
   status: string | null;
   network: string | null;
   releaseDate: string | null;
+  /** The film's franchise, from full movie details only; absent elsewhere, so a search result doesn't clear it. */
+  collectionId?: number | null;
+  collectionName?: string | null;
 };
 
 // Standard TMDB genre IDs (movie + TV combined)
@@ -1065,6 +1074,49 @@ export class TmdbClient {
   }
 
   /**
+   * The franchise a film belongs to (#1015), from its details; null when it
+   * belongs to none. Throws on a failed request.
+   */
+  async getMovieCollectionRef(tmdbId: number): Promise<CollectionRef | null> {
+    const details = await this.request<TmdbDetailsResult>(`/movie/${tmdbId}`);
+    const ref = details.belongs_to_collection;
+    const name = ref?.name?.trim();
+    return ref?.id && name ? { id: ref.id, name } : null;
+  }
+
+  /**
+   * A franchise's films in release order (#1015), each with the IMDb id the
+   * rest of Fetch keys on, resolved as the COLLECTION Home-folder source does.
+   * A part TMDB knows no IMDb id for is left out; undated parts (announced,
+   * not yet scheduled) go last. Throws on a failed request.
+   */
+  async getCollection(collectionId: number): Promise<TitleCollection | null> {
+    const response = await this.request<{ id?: number; name?: string; parts?: TmdbSearchResult[] }>(
+      `/collection/${collectionId}`
+    );
+    const name = response.name?.trim();
+    if (!name) return null;
+    const parts = await this.withImdbIds(response.parts ?? [], () => ({ mediaType: "movie", type: MetadataType.movie }));
+    const ordered = parts
+      .map((part, index) => ({ part, index }))
+      .sort((a, b) => {
+        const left = a.part.releaseDate || "";
+        const right = b.part.releaseDate || "";
+        if (left && right && left !== right) return left < right ? -1 : 1;
+        if (!left !== !right) return left ? -1 : 1;
+        return a.index - b.index;
+      })
+      .map(({ part }) => ({
+        imdbId: part.imdbId,
+        name: part.name,
+        year: part.year,
+        poster: part.poster,
+        releaseDate: part.releaseDate,
+      }));
+    return { id: collectionId, name, parts: ordered };
+  }
+
+  /**
    * The title's YouTube trailers (#1093): official ones first, then the newest.
    * Throws on a failed request; the caller degrades to none.
    */
@@ -1364,6 +1416,8 @@ export class TmdbClient {
       status: result.status ?? null,
       network,
       releaseDate: dateValue ?? null,
+      collectionId: type === MetadataType.movie ? (result.belongs_to_collection?.id ?? null) : null,
+      collectionName: type === MetadataType.movie ? (result.belongs_to_collection?.name?.trim() || null) : null,
     };
   }
 

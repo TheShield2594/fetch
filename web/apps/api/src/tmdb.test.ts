@@ -708,3 +708,72 @@ describe("TmdbClient.getVideos (#1093)", () => {
     expect(await TmdbClient.fromKey("key").getVideos(MetadataType.series, 9)).toEqual([]);
   });
 });
+
+describe("TmdbClient franchises (#1015)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("stores a film's belongs_to_collection with its details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        if (input.pathname === "/3/movie/862") {
+          return json({ id: 862, title: "Toy Story", release_date: "1995-11-22", belongs_to_collection: { id: 10194, name: "Toy Story Collection" } });
+        }
+        return json({}, 404);
+      })
+    );
+    const { TmdbClient } = await import("./tmdb.js");
+    const payload = await TmdbClient.fromKey("key").findByImdbId(MetadataType.movie, "tmdb:862");
+    expect(payload).toMatchObject({ collectionId: 10194, collectionName: "Toy Story Collection" });
+  });
+
+  it("lists a franchise's parts in release order, undated ones last", async () => {
+    const ids: Record<number, string> = { 1: "tt0000001", 2: "tt0000002", 3: "tt0000003", 4: "tt0000004" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        if (input.pathname === "/3/collection/10") {
+          return json({
+            id: 10,
+            name: "A Collection",
+            parts: [
+              { id: 3, title: "Third", release_date: "2010-06-16" },
+              { id: 4, title: "Announced" },
+              { id: 1, title: "First", release_date: "1995-11-22" },
+              { id: 2, title: "Second", release_date: "1999-10-30" },
+            ],
+          });
+        }
+        const match = /^\/3\/movie\/(\d+)\/external_ids$/.exec(input.pathname);
+        if (match) return json({ imdb_id: ids[Number(match[1])] ?? null });
+        return json({}, 404);
+      })
+    );
+    const { TmdbClient } = await import("./tmdb.js");
+    const collection = await TmdbClient.fromKey("key").getCollection(10);
+    expect(collection?.name).toBe("A Collection");
+    expect(collection?.parts.map((p) => p.name)).toEqual(["First", "Second", "Third", "Announced"]);
+    expect(collection?.parts[0]).toMatchObject({ imdbId: "tt0000001", year: 1995 });
+  });
+
+  it("reads the franchise ref from a film's details, null when in none", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) =>
+        input.pathname === "/3/movie/862"
+          ? json({ id: 862, belongs_to_collection: { id: 10194, name: "Toy Story Collection" } })
+          : json({ id: 603, belongs_to_collection: null })
+      )
+    );
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    expect(await client.getMovieCollectionRef(862)).toEqual({ id: 10194, name: "Toy Story Collection" });
+    expect(await client.getMovieCollectionRef(603)).toBeNull();
+  });
+});

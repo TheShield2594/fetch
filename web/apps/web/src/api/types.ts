@@ -102,6 +102,8 @@ export type CatalogList = {
    * Stremio catalog (#1190). Absent from a server older than that.
    */
   sortMode?: ListSortMode;
+  /** Numbered 1, 2, 3… in My order (#1268). Absent from a server older than that. */
+  ranked?: boolean;
   /**
    * The list's place among the profile's lists (#1005), 0-based; null until
    * arranged. The server already returns lists in this order.

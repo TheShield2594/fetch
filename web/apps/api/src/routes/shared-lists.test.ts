@@ -79,6 +79,8 @@ describe("shared lists", () => {
         name: "Films to watch together",
         description: null,
         shareGeneration,
+        sortMode: "manual",
+        ranked: false,
         _count: { items: 2 },
       });
 
@@ -106,6 +108,9 @@ describe("shared lists", () => {
         // No art chosen (#1006): automatic.
         coverUrl: null,
         backdropUrl: null,
+        // #1268: its sort and whether it is numbered.
+        sortMode: "manual",
+        ranked: false,
       });
       expect(body.items).toEqual([
         // #1259: the TMDB id for the page's link out, null when unknown.
@@ -133,6 +138,23 @@ describe("shared lists", () => {
         coverUrl: "https://image.tmdb.org/t/p/w500/dune.jpg",
         backdropUrl: "https://image.tmdb.org/t/p/original/dune-bg.jpg",
       });
+    });
+
+    it("says when the list is ranked, with its sort (#1268)", async () => {
+      prismaMock.list.findUnique.mockResolvedValue({
+        id: LIST_ID,
+        name: "Top films",
+        description: null,
+        shareGeneration: 1,
+        sortMode: "manual",
+        ranked: true,
+        _count: { items: 0 },
+      });
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+
+      const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
+
+      expect(response.json().list).toMatchObject({ sortMode: "manual", ranked: true });
     });
 
     // #1261: the website's server asks for this to fill in a link preview.

@@ -186,6 +186,40 @@ describe("SharedListPage", () => {
       expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "Sort by" })).not.toBeInTheDocument();
     });
+
+    describe("ranked lists (#1268)", () => {
+      const ranks = () => screen.queryAllByTestId("rank-badge").map((badge) => badge.textContent);
+
+      it("numbers a ranked list in its owner's order, only in List order", async () => {
+        const user = userEvent.setup();
+        answer(200, { list: { name: "Top", description: null, itemCount: 9, sortMode: "manual", ranked: true }, items: nine });
+        render(<SharedListPage listId={ID} shareKey={KEY} />);
+        await screen.findByRole("heading", { name: "Top" });
+
+        expect(ranks()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+        const first = screen.getByRole("link", { name: "Stalker on IMDb" });
+        expect(within(first).getByRole("img", { name: "Number 1" })).toBeInTheDocument();
+
+        await user.click(within(screen.getByRole("group", { name: "Sort by" })).getByRole("button", { name: "Name" }));
+        expect(ranks()).toEqual([]);
+        await user.click(within(screen.getByRole("group", { name: "Sort by" })).getByRole("button", { name: "List order" }));
+        expect(ranks()).toHaveLength(9);
+        await user.type(screen.getByRole("searchbox", { name: "Search within list" }), "a");
+        expect(ranks()).toEqual([]);
+      });
+
+      it.each([
+        ["isn't ranked", { sortMode: "manual", ranked: false }],
+        ["is sorted another way", { sortMode: "name", ranked: true }],
+        ["comes from an older server", {}],
+      ])("draws no numbers when the list %s", async (_label, flags) => {
+        answer(200, { list: { name: "Plain", description: null, itemCount: 9, ...flags }, items: nine });
+        render(<SharedListPage listId={ID} shareKey={KEY} />);
+        await screen.findByRole("heading", { name: "Plain" });
+
+        expect(ranks()).toEqual([]);
+      });
+    });
   });
 
   it("says when it shows only the first part of a long list (#998)", async () => {

@@ -1058,6 +1058,59 @@ describe("ListsPage inside a list", () => {
 
     expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "Three films" });
   });
+
+  describe("ranked lists (#1268)", () => {
+    const ranks = () => screen.queryAllByTestId("rank-badge").map((badge) => badge.textContent);
+    const rankedList = (over: Partial<CatalogList> = {}) => {
+      const ranked = { ...SCIFI, sortMode: "manual" as const, ranked: true, ...over };
+      getLists.mockResolvedValue({ lists: [WATCHLIST, ranked] });
+      writeCache("lists:all", [WATCHLIST, ranked]);
+    };
+
+    it("turns ranking on from the edit dialog", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, ranked: true } });
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Edit list details" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+      const box = dialog.getByRole("checkbox", { name: /ranked list/i });
+      expect(box).not.toBeChecked();
+      await user.click(box);
+      await user.click(dialog.getByRole("button", { name: "Save" }));
+
+      expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "", ranked: true });
+    });
+
+    it("numbers the titles in My order, and not in another sort or a search", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "name" } });
+      rankedList();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Stalker", "Open details for Mirror"]);
+      expect(ranks()).toEqual(["1", "2", "3"]);
+      expect(screen.getByRole("img", { name: "Number 1" })).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText("Search within list"), "st");
+      expect(ranks()).toEqual([]);
+      await user.clear(screen.getByLabelText("Search within list"));
+      expect(ranks()).toEqual(["1", "2", "3"]);
+
+      await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+      expect(ranks()).toEqual([]);
+    });
+
+    it("draws no numbers on a list that isn't ranked", async () => {
+      rankedList({ ranked: false });
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      expect(ranks()).toEqual([]);
+    });
+  });
 });
 
 describe("ListsPage cover and backdrop (#1006)", () => {

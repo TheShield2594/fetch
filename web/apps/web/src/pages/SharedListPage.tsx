@@ -4,6 +4,7 @@ import { DotSpinner } from "../components/DotSpinner";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { Poster } from "../components/Poster";
 import { ListBackdrop } from "../components/ListBackdrop";
+import { RankBadge } from "../components/RankBadge";
 import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
@@ -33,6 +34,9 @@ type SharedList = {
     /** The owner's chosen art (#1006); null or absent when automatic. */
     coverUrl?: string | null;
     backdropUrl?: string | null;
+    /** The list's sort, and whether a ranked list numbers it (#1268); absent from an older API. */
+    sortMode?: string;
+    ranked?: boolean;
   };
   items: SharedItem[];
 };
@@ -79,7 +83,7 @@ const tmdbUrl = (item: SharedItem) =>
  * to open a title in. To TMDB when its id is known, with IMDb a second link
  * under the caption; to IMDb otherwise.
  */
-function SharedTitle({ item }: { item: SharedItem }) {
+function SharedTitle({ item, rank }: { item: SharedItem; rank?: number | undefined }) {
   const tmdb = tmdbUrl(item);
   return (
     <figure className="min-w-0">
@@ -91,6 +95,11 @@ function SharedTitle({ item }: { item: SharedItem }) {
         className="group relative block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
       >
         <Poster src={item.poster ?? undefined} alt="" className="aspect-[2/3] w-full rounded-lg" />
+        {rank !== undefined && (
+          <span className="absolute left-2 top-2">
+            <RankBadge rank={rank} />
+          </span>
+        )}
         <span className="mt-1.5 block truncate text-sm font-medium group-hover:underline">{item.name}</span>
       </a>
       <figcaption>
@@ -171,6 +180,15 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
     const q = query.trim().toLowerCase();
     return sortShared(q ? loaded.filter((item) => item.name.toLowerCase().includes(q)) : loaded, sort);
   }, [loaded, query, sort]);
+  // A ranked list in its owner's order numbers its titles (#1268), as the
+  // owner sees it: only in List order and with nothing searched, when the
+  // grid is that whole order.
+  const ranked =
+    state.status === "ready" &&
+    state.data.list.ranked === true &&
+    state.data.list.sortMode === "manual" &&
+    sort === "list" &&
+    !query.trim();
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[1400px] px-5 py-8 sm:px-8" style={{ color: "var(--text)" }}>
@@ -259,8 +277,8 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
             <p className="py-10 text-center text-sm" style={{ color: "var(--text-dim)" }}>No titles match</p>
           ) : (
             <PosterGrid density="library">
-              {shown.map((item) => (
-                <SharedTitle key={`${item.type}:${item.imdbId}`} item={item} />
+              {shown.map((item, index) => (
+                <SharedTitle key={`${item.type}:${item.imdbId}`} item={item} rank={ranked ? index + 1 : undefined} />
               ))}
             </PosterGrid>
           )}

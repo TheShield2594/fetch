@@ -331,6 +331,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         kind: list.kind,
         // How every reader sorts it: the list view, the TV row, Stremio (#1190).
         sortMode: list.sortMode,
+        // Numbered in My order on the list view and the shared page (#1268).
+        ranked: list.ranked,
         // Its place among the profile's lists (#1005); null until arranged.
         position: list.position ?? null,
         createdAt: list.createdAt,
@@ -590,7 +592,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
 
-    const required = "name, description, sortMode, coverUrl or backdropUrl is required";
+    const required = "name, description, sortMode, ranked, coverUrl or backdropUrl is required";
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: required });
     }
@@ -601,6 +603,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       name?: unknown;
       description?: unknown;
       sortMode?: unknown;
+      ranked?: unknown;
       coverUrl?: unknown;
       backdropUrl?: unknown;
     };
@@ -608,6 +611,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       body.name === undefined &&
       body.description === undefined &&
       body.sortMode === undefined &&
+      body.ranked === undefined &&
       body.coverUrl === undefined &&
       body.backdropUrl === undefined
     ) {
@@ -626,6 +630,11 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "sortMode must be one of: manual, added, name, year, rating" });
     }
     const sortMode = body.sortMode;
+    // Numbered in its own order (#1268).
+    if (body.ranked !== undefined && typeof body.ranked !== "boolean") {
+      return reply.code(400).send({ error: "ranked must be a boolean" });
+    }
+    const ranked = body.ranked;
     if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
       return reply.code(400).send({ error: "name is required" });
     }
@@ -662,6 +671,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
         ...(sortMode !== undefined ? { sortMode } : {}),
+        ...(ranked !== undefined ? { ranked } : {}),
         ...(coverUrl !== undefined ? { coverUrl } : {}),
         ...(backdropUrl !== undefined ? { backdropUrl } : {}),
       },

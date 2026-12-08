@@ -46,6 +46,7 @@ import { ListLinkPanel } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
+import { RankBadge } from "../components/RankBadge";
 import {
   countActiveFilters,
   genresOf,
@@ -897,17 +898,20 @@ function ListView({
   const saveDetails = async ({
     name,
     description,
+    ranked,
     coverUrl,
     backdropUrl,
   }: {
     name: string;
     description: string;
+    ranked?: boolean | undefined;
     coverUrl?: string | null | undefined;
     backdropUrl?: string | null | undefined;
   }) => {
     await api.updateList(list.id, {
       name,
       description,
+      ...(ranked !== undefined && ranked !== (list.ranked ?? false) ? { ranked } : {}),
       ...(coverUrl !== undefined && coverUrl !== (list.coverUrl ?? null) ? { coverUrl } : {}),
       ...(backdropUrl !== undefined && backdropUrl !== (list.backdropUrl ?? null) ? { backdropUrl } : {}),
     });
@@ -1136,6 +1140,9 @@ function ListView({
 
   const moveTargets = lists.filter((other) => other.id !== list.id);
   const canArrange = sortBy === "manual" && items.length > 1;
+  // A ranked list numbers its titles in My order (#1268), when the grid is the
+  // whole order: a search or a filter would number what is left instead.
+  const showRanks = Boolean(list.ranked) && sortBy === "manual" && !filterQuery.trim() && activeFilters === 0;
   const iconButton =
     "flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]";
   const iconButtonStyle = { borderColor: "var(--border-strong)", color: "var(--text-dim)" };
@@ -1367,6 +1374,7 @@ function ListView({
                   name={name}
                   hover={false}
                   meta={metaRun(kindWord(item.type), item.metadata?.year)}
+                  marker={list.ranked ? <RankBadge rank={index + 1} /> : undefined}
                 />
                 <div className="mt-1 flex justify-center">
                   <ReorderControls index={index} count={draft.length} label={name} disabled={savingOrder} onMove={(from, to) => setDraft((current) => (current ? moveItem(current, from, to) : current))} />
@@ -1407,6 +1415,10 @@ function ListView({
                 eager={index < 5}
                 meta={metaRun(kindWord(item.type), item.metadata?.year)}
                 rating={rating != null && rating > 0 ? { source: "tmdb", value: rating } : null}
+                // The whole manual order is displayed and the window starts at
+                // its top, so the index here is the title's place in it.
+                // Not while selecting: the checkbox takes that corner.
+                marker={showRanks && !selecting ? <RankBadge rank={index + 1} /> : undefined}
                 selected={selecting && isSelected}
                 selection={
                   selecting ? (
@@ -1540,6 +1552,7 @@ function ListView({
           submitLabel="Save"
           initialName={list.name}
           initialDescription={list.description ?? ""}
+          initialRanked={list.ranked ?? false}
           // #1000: the duplicate hint compares against the profile's other
           // lists — this one's own name is not a duplicate of itself.
           otherNames={lists.filter((other) => other.id !== list.id).map((other) => other.name)}

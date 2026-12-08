@@ -55,6 +55,7 @@ export const listsApi = {
       name?: string;
       description?: string;
       sortMode?: ListSortMode;
+      ranked?: boolean;
       coverUrl?: string | null;
       backdropUrl?: string | null;
     }

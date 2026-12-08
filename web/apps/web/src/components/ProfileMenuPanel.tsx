@@ -12,6 +12,7 @@ import { ProfileAvatar } from "./ProfileAvatar";
 import { ThemePicker } from "./ThemePicker";
 import { KidsChip } from "./profile/ProfileBadges";
 import { signOut } from "../utils/signOut";
+import { useTranslation } from "react-i18next";
 
 const ROW =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:bg-[var(--surface-strong)] focus-visible:ring-2 focus-visible:ring-focus";
@@ -29,6 +30,7 @@ export function ProfileMenuPanel({
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   onClose: (refocus: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const { profile, openSwitcher } = useProfile();
   // A kids profile is kept out of Settings (see KidsGate): no rows into it.
   const isKids = useIsKidsProfile();
@@ -185,7 +187,7 @@ export function ProfileMenuPanel({
       ref={panelRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Profile"
+      aria-label={t("shell.profileMenuPanel.label")}
       aria-describedby={hintId}
       onKeyDown={onMenuKeyDown}
       onAnimationEnd={onExitAnimationEnd}
@@ -199,7 +201,7 @@ export function ProfileMenuPanel({
     >
       {/* The arrow keys are how a menu moves, and nothing on screen says so (#1216). */}
       <p id={hintId} className="sr-only">
-        Use the arrow keys to move between items.
+        {t("shell.profileMenuPanel.arrowKeysHint")}
       </p>
       {/* Who this is, and the way to their own page: totals, lists,
           connected services and export. */}
@@ -218,7 +220,7 @@ export function ProfileMenuPanel({
               <span className="truncate text-callout font-semibold" style={{ color: "var(--text)" }}>{profile.name}</span>
               {isKids && <KidsChip />}
             </span>
-            <span className="block text-xs" style={{ color: "var(--text-mute)" }}>Your profile</span>
+            <span className="block text-xs" style={{ color: "var(--text-mute)" }}>{t("shell.profileMenuPanel.yourProfile")}</span>
           </span>
           <ChevronRight className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-mute)" }} />
         </Link>
@@ -234,7 +236,7 @@ export function ProfileMenuPanel({
         }}
       >
         <Users className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-        Switch profile
+        {t("shell.profileMenuPanel.switchProfile")}
       </button>
       {/* Only a PIN profile has anything to lock: without a PIN the picker
           would open it again with a tap. Locking keeps the account signed in. */}
@@ -249,7 +251,7 @@ export function ProfileMenuPanel({
           }}
         >
           <Lock className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          Lock {profile.name}
+          {t("shell.profileMenuPanel.lock", { name: profile.name })}
         </button>
       )}
       {!isKids && (
@@ -261,7 +263,7 @@ export function ProfileMenuPanel({
           onClick={() => close(false)}
         >
           <UserCog className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          Manage profiles
+          {t("shell.profileMenuPanel.manageProfiles")}
         </Link>
       )}
 
@@ -269,7 +271,7 @@ export function ProfileMenuPanel({
 
       <div className="px-3 pb-1 pt-1.5">
         <p className="mb-2 text-xs font-medium" style={{ color: "var(--text-dim)" }}>
-          Theme
+          {t("shell.profileMenuPanel.theme")}
         </p>
         <ThemePicker layout="dots" />
       </div>
@@ -282,7 +284,7 @@ export function ProfileMenuPanel({
           onClick={() => close(false)}
         >
           <Palette className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          Appearance
+          {t("shell.profileMenuPanel.appearance")}
         </Link>
       )}
       {/* Where someone looking for a quicker way would look; not on a touch
@@ -298,7 +300,7 @@ export function ProfileMenuPanel({
           }}
         >
           <Keyboard className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          <span className="flex-1">Keyboard shortcuts</span>
+          <span className="flex-1">{t("shell.profileMenuPanel.keyboardShortcuts")}</span>
           <kbd className="rounded px-1.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
         </button>
       )}
@@ -315,7 +317,7 @@ export function ProfileMenuPanel({
           }
         >
           <Download className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          {installState === "ios" ? "Add to Home Screen" : "Install app"}
+          {installState === "ios" ? t("shell.profileMenuPanel.addToHomeScreen") : t("shell.profileMenuPanel.installApp")}
         </button>
       )}
       {installHint && (
@@ -327,11 +329,11 @@ export function ProfileMenuPanel({
       <div className="my-1.5 border-t" style={{ borderColor: "var(--border)" }} />
 
       {confirmingSignOut ? (
-        <div role="group" aria-label="Sign out?" className="space-y-2 px-3 py-2">
-          <p className="text-sm" style={{ color: "var(--text)" }}>Sign out?</p>
+        <div role="group" aria-label={t("shell.profileMenuPanel.signOutQuestion")} className="space-y-2 px-3 py-2">
+          <p className="text-sm" style={{ color: "var(--text)" }}>{t("shell.profileMenuPanel.signOutQuestion")}</p>
           <div className="flex gap-2">
             <button type="button" className="btn-danger btn-sm" disabled={signingOut} onClick={confirmSignOut}>
-              <LogOut size={14} aria-hidden="true" /> Sign out
+              <LogOut size={14} aria-hidden="true" /> {t("shell.profileMenuPanel.signOut")}
             </button>
             <button
               ref={cancelSignOutRef}
@@ -340,7 +342,7 @@ export function ProfileMenuPanel({
               disabled={signingOut}
               onClick={cancelSignOut}
             >
-              Cancel
+              {t("shell.profileMenuPanel.cancel")}
             </button>
           </div>
         </div>
@@ -353,7 +355,7 @@ export function ProfileMenuPanel({
           onClick={() => setConfirmingSignOut(true)}
         >
           <LogOut className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
-          Sign out
+          {t("shell.profileMenuPanel.signOut")}
         </button>
       )}
     </div>,

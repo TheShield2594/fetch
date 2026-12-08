@@ -1,4 +1,6 @@
 import "./sentry";
+// Before anything renders: the shell's words come from here (#1175).
+import "./i18n";
 import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";

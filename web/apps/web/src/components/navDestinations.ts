@@ -3,6 +3,12 @@ import { BarChart3, CalendarDays, Compass, History, Library, List, Search, Setti
 export type NavDestination = {
   to: string;
   label: string;
+  /**
+   * The name's key in the shell catalogue (src/i18n/en.json), which the rail
+   * and the tab bar render (#1175). `label` stays for the surfaces not moved
+   * over yet (the More sheet, the palette).
+   */
+  labelKey: string;
   icon: LucideIcon;
   /** Current only on this exact path (the Shelf, at `/`). */
   end?: boolean;
@@ -19,15 +25,15 @@ export type NavDestination = {
  * watch, then Lists, then the two places you change things.
  */
 export const NAV_DESTINATIONS: readonly NavDestination[] = [
-  { to: "/", label: "Shelf", icon: Library, end: true },
-  { to: "/discover", label: "Discover", icon: Compass },
-  { to: "/search", label: "Search", icon: Search },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/history", label: "History", icon: History },
-  { to: "/stats", label: "Stats", icon: BarChart3 },
-  { to: "/lists", label: "Lists", icon: List },
-  { to: "/tv", label: "TV", icon: Tv, adultOnly: true },
-  { to: "/settings", label: "Settings", icon: Settings, adultOnly: true },
+  { to: "/", label: "Shelf", labelKey: "shell.nav.shelf", icon: Library, end: true },
+  { to: "/discover", label: "Discover", labelKey: "shell.nav.discover", icon: Compass },
+  { to: "/search", label: "Search", labelKey: "shell.nav.search", icon: Search },
+  { to: "/calendar", label: "Calendar", labelKey: "shell.nav.calendar", icon: CalendarDays },
+  { to: "/history", label: "History", labelKey: "shell.nav.history", icon: History },
+  { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: BarChart3 },
+  { to: "/lists", label: "Lists", labelKey: "shell.nav.lists", icon: List },
+  { to: "/tv", label: "TV", labelKey: "shell.nav.tv", icon: Tv, adultOnly: true },
+  { to: "/settings", label: "Settings", labelKey: "shell.nav.settings", icon: Settings, adultOnly: true },
 ];
 
 /** The destinations at these paths, in canonical order. */

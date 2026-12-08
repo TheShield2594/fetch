@@ -1,4 +1,5 @@
 import type { CatalogList } from "../api";
+import { i18n } from "../i18n";
 
 /*
  * What the rail shows besides routes.
@@ -100,7 +101,7 @@ export function isShownList(list: Pick<CatalogList, "kind" | "itemCount">): bool
  * words and shows as is; stored names are not migrated.
  */
 export function listDisplayName(list: Pick<CatalogList, "name" | "kind">): string {
-  return list.kind === "collection" && list.name === "Collection" ? "Owned" : list.name;
+  return list.kind === "collection" && list.name === "Collection" ? i18n.t("shell.lists.owned") : list.name;
 }
 
 /**

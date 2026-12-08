@@ -5,6 +5,7 @@ import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
 import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
+import { useTranslation } from "react-i18next";
 
 const loadPanel = () => import("./ProfileMenuPanel");
 // Off the cold start: fetched as the pointer or focus reaches the button, so
@@ -25,6 +26,7 @@ const ProfileMenuPanel = lazy(() => loadPanel().then((m) => ({ default: m.Profil
  * row, whose name shows when the rail is open.
  */
 export function ProfileMenu({ variant, expanded = true }: { variant: "header" | "rail"; expanded?: boolean }) {
+  const { t } = useTranslation();
   const { profile } = useProfile();
   // Open is a history entry, so Back closes the menu (#1075); one per variant,
   // since the rail's and the header's are both mounted. Mounted from the moment
@@ -38,7 +40,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
     if (open) setMounted(true);
   }
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const name = profile?.name ?? "Profile";
+  const name = profile?.name ?? t("shell.profileMenu.fallbackName");
   // The profile's own page has no row in the rail or the tab bar: this control
   // is the way there, so it is what says you are on it (#1071).
   const current = useLocation().pathname === "/profile";
@@ -58,7 +60,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-current={current ? "page" : undefined}
-        aria-label={profile ? `Profile menu, ${profile.name}` : "Profile menu"}
+        aria-label={profile ? t("shell.profileMenu.labelWithName", { name: profile.name }) : t("shell.profileMenu.label")}
         title={variant === "rail" && !expanded ? name : undefined}
         onClick={open ? menu.close : menu.open}
         onPointerEnter={() => void loadPanel()}

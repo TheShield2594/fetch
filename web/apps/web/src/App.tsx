@@ -28,6 +28,8 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { lockActiveProfile, ProfileProvider, useProfile } from "./hooks/useProfile";
 import { useIdleLock } from "./hooks/useIdleLock";
 import { AccountProvider } from "./hooks/useAccount";
+import { useTranslation } from "react-i18next";
+import { i18n } from "./i18n";
 import { ShelfPage } from "./pages/ShelfPage";
 import {
   loadCalendarPage,
@@ -96,8 +98,8 @@ const TvSetupPage = lazyWithRetry(() => loadTvSetupPage().then((m) => ({ default
 // Opened from a cast member in the title panel (#1301); names the tab itself.
 const PersonPage = lazyWithRetry(() => import("./pages/PersonPage").then((m) => ({ default: m.PersonPage })));
 
-const LoadingFallback = ({ label = "Loading…" }: { label?: string }) => (
-  <FetchLoader label={label} className="items-center py-24" />
+const LoadingFallback = ({ label }: { label?: string }) => (
+  <FetchLoader label={label ?? i18n.t("shell.app.loading")} className="items-center py-24" />
 );
 
 /**
@@ -112,19 +114,20 @@ const LoadingFallback = ({ label = "Loading…" }: { label?: string }) => (
  * Kept beside the <Routes> below rather than on each page, so a new route can't
  * be added without the omission being visible here.
  */
+// Keys in the shell catalogue (src/i18n/en.json), resolved when the title is written.
 const ROUTE_TITLES: Record<string, string> = {
-  "/": "Shelf",
-  "/search": "Search",
-  "/discover": "Discover",
-  "/lists": "Lists",
-  "/calendar": "Calendar",
-  "/history": "History",
-  "/stats": "Stats",
-  "/settings": "Settings",
-  "/profile": "Profile",
-  "/tv": "TV",
-  "/tv/setup": "Set up your TV or computer",
-  "/pair": "Sign in a TV",
+  "/": "shell.nav.shelf",
+  "/search": "shell.nav.search",
+  "/discover": "shell.nav.discover",
+  "/lists": "shell.nav.lists",
+  "/calendar": "shell.nav.calendar",
+  "/history": "shell.nav.history",
+  "/stats": "shell.nav.stats",
+  "/settings": "shell.nav.settings",
+  "/profile": "shell.app.title.profile",
+  "/tv": "shell.nav.tv",
+  "/tv/setup": "shell.app.title.tvSetup",
+  "/pair": "shell.app.title.pair",
 };
 
 const APP_NAME = "Fetch";
@@ -136,8 +139,13 @@ function routeTitle(pathname: string): string {
   // Normalised by dropping the trailing slashes; "/" itself is a destination,
   // not padding, and stays.
   const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  const name = ROUTE_TITLES[normalised] ?? (normalised.startsWith("/person/") ? "Person" : undefined);
-  return name ? `${name} · ${APP_NAME}` : `Page not found · ${APP_NAME}`;
+  const key = ROUTE_TITLES[normalised] ?? (normalised.startsWith("/person/") ? "shell.app.title.person" : "shell.app.title.notFound");
+  return documentTitle(i18n.t(key));
+}
+
+/** "Shelf · Fetch": a page's name, then the app's. */
+function documentTitle(page: string): string {
+  return i18n.t("shell.app.documentTitle", { page, app: APP_NAME });
 }
 
 /**
@@ -156,9 +164,9 @@ function preShellTitleFor(
   needsProfile: boolean,
   showsLanding: boolean
 ): string | null {
-  if (pathname === "/link") return "Sign in a TV";
-  if (needsSetup) return showsLanding ? null : "Sign in";
-  if (needsProfile) return pathname === "/pair" ? "Sign in a TV" : "Who's watching?";
+  if (pathname === "/link") return i18n.t("shell.app.title.pair");
+  if (needsSetup) return showsLanding ? null : i18n.t("shell.app.title.signIn");
+  if (needsProfile) return pathname === "/pair" ? i18n.t("shell.app.title.pair") : i18n.t("shell.app.title.whosWatching");
   return null;
 }
 
@@ -169,11 +177,13 @@ const ProfileSwitcherFallback = () => (
     className="overlay-scrim overlay-fade fixed inset-0 z-overlay flex items-center justify-center"
     aria-busy="true"
   >
-    <LoadingFallback label="Loading profiles…" />
+    <LoadingFallback label={i18n.t("shell.app.loadingProfiles")} />
   </div>
 );
 
 export function App() {
+  // Subscribed so the pre-shell tab titles below follow a language change.
+  useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   // Signed in means a session (an HttpOnly cookie, recorded here by its id).
@@ -279,7 +289,7 @@ export function App() {
 
   useEffect(() => {
     if (preShellTitle !== null) {
-      document.title = `${preShellTitle} · ${APP_NAME}`;
+      document.title = documentTitle(preShellTitle);
     }
   }, [preShellTitle]);
 
@@ -410,6 +420,7 @@ function AppShell({
   setTheme: ReturnType<typeof useTheme>["setTheme"];
   location: ReturnType<typeof useLocation>;
 }) {
+  const { t } = useTranslation();
   const { profile, setProfile, patchProfile, switcherOpen, closeSwitcher, setProfileLoadFailed, profileLoadAttempt } = useProfile();
   const mainRef = useRef<HTMLElement>(null);
   const onSearchRoute = location.pathname === "/search";
@@ -565,7 +576,7 @@ function AppShell({
         className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-blocking focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{ background: "var(--bg-1)", color: "var(--text)", border: "1px solid var(--border-strong)" }}
       >
-        Skip to main content
+        {t("shell.app.skipToContent")}
       </a>
       {/* One focus ring for every card, travelling between them. */}
       <CardFocusRing />
@@ -648,7 +659,7 @@ function AppShell({
               here: Fetch on every screen, and the way back to the Shelf. */}
           <Link
             to="/"
-            aria-label="Fetch, back to the Shelf"
+            aria-label={t("shell.app.brandHome")}
             className="tap-target -ml-0.5 flex flex-none rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
           >
             <BrandMark className="h-8 w-8" />
@@ -660,7 +671,7 @@ function AppShell({
                 onClick={() => setPaletteOpen(true)}
                 // The name is "Search" and the shortcut its own property, so
                 // a screen reader doesn't read the glyph out as "command K".
-                aria-label="Search"
+                aria-label={t("shell.app.search")}
                 aria-keyshortcuts="Meta+K Control+K /"
                 // 44px tall under a finger on a touch tablet, and a ring for
                 // the keyboard (#1099).
@@ -668,7 +679,7 @@ function AppShell({
                 style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
               >
                 <Search className="h-3.5 w-3.5 flex-none" />
-                <span>Search</span>
+                <span>{t("shell.app.search")}</span>
                 <kbd className="ml-auto text-2xs font-medium" style={{ color: "var(--text-mute)" }} aria-hidden="true">
                   {SHORTCUT_HINT}
                 </kbd>
@@ -696,7 +707,7 @@ function AppShell({
         // Not reachable by Tab — `-1` only makes it a valid target for the skip
         // link and for the focus move on route change.
         tabIndex={-1}
-        aria-label="Main content"
+        aria-label={t("shell.app.mainContent")}
         // Bottom padding clears the floating tab bar (64px) and the gap it sits
         // in, so the last row of a grid isn't parked behind glass.
         //
@@ -744,14 +755,14 @@ function AppShell({
                   <Route path="/stats" element={<StatsPage />} />
                   {/* A kids profile is kept out of the account's settings, its
                       data and device pairing; see KidsGate. */}
-                  <Route path="/settings" element={<KidsGate title="Settings" reason="Settings are"><SettingsPage /></KidsGate>} />
+                  <Route path="/settings" element={<KidsGate title={t("shell.nav.settings")} reason={t("shell.app.kidsGate.settings")}><SettingsPage /></KidsGate>} />
                   <Route path="/profile" element={<ProfilePage />} />
                   {/* Everything about the TV: the TVs signed in, and what each
                       profile has on them. Pairing and the account's TVs are kept
                       from a kids profile as Settings is. */}
-                  <Route path="/tv" element={<KidsGate title="TV" reason="Managing the TV is"><TvPage /></KidsGate>} />
+                  <Route path="/tv" element={<KidsGate title={t("shell.nav.tv")} reason={t("shell.app.kidsGate.tv")}><TvPage /></KidsGate>} />
                   {/* The guided setup, step by step as the device's own first run (#1045). */}
-                  <Route path="/tv/setup" element={<KidsGate title="TV" reason="Managing the TV is"><TvSetupPage /></KidsGate>} />
+                  <Route path="/tv/setup" element={<KidsGate title={t("shell.nav.tv")} reason={t("shell.app.kidsGate.tv")}><TvSetupPage /></KidsGate>} />
                   {/* Home folders live on the TV page beside Home rows. This is
                       their short address. The old /collections one is retired:
                       it opened TV folders while sounding like the "Collection"
@@ -762,7 +773,7 @@ function AppShell({
                   {/* Signed in already: the sign-in card has nothing to do. */}
                   <Route path={SIGN_IN_PATH} element={<Navigate to="/" replace />} />
                   <Route path="/person/:tmdbId" element={<PersonPage />} />
-                  <Route path="/pair" element={<KidsGate title="Sign in a TV" reason="Signing in a TV is"><PairPage /></KidsGate>} />
+                  <Route path="/pair" element={<KidsGate title={t("shell.app.title.pair")} reason={t("shell.app.kidsGate.pair")}><PairPage /></KidsGate>} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>

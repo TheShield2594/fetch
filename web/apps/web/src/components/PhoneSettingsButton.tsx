@@ -4,6 +4,7 @@ import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useIsKidsProfile } from "../hooks/useProfile";
+import { useTranslation } from "react-i18next";
 
 /**
  * Settings, one tap away on a phone.
@@ -17,6 +18,7 @@ import { useIsKidsProfile } from "../hooks/useProfile";
  * The chunk is warmed on touch, like every route (see `IDLE_PREFETCH`).
  */
 export function PhoneSettingsButton() {
+  const { t } = useTranslation();
   const { sections } = useSettingsHealth();
   const worst = worstHealthTone(sections);
   const warm = () => prefetchRoute("/settings");
@@ -31,7 +33,7 @@ export function PhoneSettingsButton() {
       to="/settings"
       onPointerDown={warm}
       onFocus={warm}
-      aria-label={worst ? `Settings, ${worstHealthLabel(worst)}` : "Settings"}
+      aria-label={worst ? t("shell.phoneSettings.labelWithHealth", { health: worstHealthLabel(worst) }) : t("shell.phoneSettings.label")}
       // The theme toggle's shape beside it, so the header's round buttons read
       // as one set.
       className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full transition-[background-color,transform] duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"

@@ -6,6 +6,7 @@ import { isNavItemActive as isItemActive, MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS } fr
 import { prefetchRoute } from "../utils/routePrefetch";
 import { hasPendingFocus } from "../hooks/useFocusTrap";
 import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
+import { useTranslation } from "react-i18next";
 
 export { MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS };
 
@@ -45,6 +46,7 @@ const TAB_CLASSES =
  * to a question the colour had already answered.
  */
 export function MobileTabBar({ pathname }: { pathname: string }) {
+  const { t } = useTranslation();
   // Open is a history entry, so Back closes the sheet (#1075). Mounted from
   // the moment it opens until its exit has played, which can outlast the entry.
   const more = useHistoryOverlay("more");
@@ -96,7 +98,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
       />
 
       <nav
-        aria-label="Mobile navigation"
+        aria-label={t("shell.mobileTabBar.label")}
         className="fixed z-rail flex items-center sm:hidden"
         // 0.75rem clear of the safe area, which on a phone with a home
         // indicator is the gap the platform leaves under a floating bar and on
@@ -135,7 +137,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
                 <Icon className="h-6 w-6 flex-none" strokeWidth={isActive ? 2.1 : 1.9} />
                 {/* `min-w-0` on the tab plus `truncate` here means a label
                     gives way before the bar can outgrow the viewport. */}
-                <span className="max-w-full truncate">{item.label}</span>
+                <span className="max-w-full truncate">{t(item.labelKey)}</span>
               </Link>
             );
           })}
@@ -153,7 +155,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
             style={tabStyle(moreActive)}
           >
             <MoreHorizontal className="h-6 w-6 flex-none" strokeWidth={moreActive ? 2.1 : 1.9} />
-            <span className="max-w-full truncate">More</span>
+            <span className="max-w-full truncate">{t("shell.mobileTabBar.more")}</span>
           </button>
         </div>
 

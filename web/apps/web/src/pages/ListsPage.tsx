@@ -4,7 +4,9 @@ import { useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowDownUp,
   ArrowRightLeft,
+  ArrowUpDown,
   Check,
   CheckSquare,
   Clapperboard,
@@ -117,6 +119,28 @@ function forgetLegacySort(listId: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+// The direction of the sort (#1266) is this browser's own, per list: the list
+// keeps its sort key, and the TV row, Stremio and the shared page serve that
+// key in its default direction. Only a flipped direction is stored.
+const SORT_DIRECTION_PREFIX = "fetch:list-sort-dir:";
+
+function readSortReversed(listId: string): boolean {
+  try {
+    return window.localStorage.getItem(SORT_DIRECTION_PREFIX + listId) === "reversed";
+  } catch {
+    return false;
+  }
+}
+
+function writeSortReversed(listId: string, reversed: boolean): void {
+  try {
+    if (reversed) window.localStorage.setItem(SORT_DIRECTION_PREFIX + listId, "reversed");
+    else window.localStorage.removeItem(SORT_DIRECTION_PREFIX + listId);
+  } catch {
+    // Storage unavailable: the direction lasts for this visit only.
   }
 }
 
@@ -615,6 +639,7 @@ function ListView({
   const [sortOverride, setSortOverride] = useState<SortOption | null>(
     legacySort && legacySort !== DEFAULT_SORT ? legacySort : null
   );
+  const [sortReversed, setSortReversed] = useState(() => readSortReversed(list.id));
   const [filterQuery, setFilterQuery] = useState("");
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
   // Reorder mode: the order being arranged, or null when not arranging.
@@ -654,6 +679,12 @@ function ListView({
     setSortOverride(sort);
     setRenderLimit(RENDER_PAGE_SIZE);
     void saveSort(sort, previous);
+  };
+  const toggleSortDirection = () => {
+    const next = !sortReversed;
+    setSortReversed(next);
+    setRenderLimit(RENDER_PAGE_SIZE);
+    writeSortReversed(list.id, next);
   };
 
   // A sort picked in this browser before the list kept its own goes to the
@@ -742,8 +773,8 @@ function ListView({
   const displayedItems = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
     const matching = q ? items.filter((item) => itemName(item).toLowerCase().includes(q)) : items;
-    return sortItems(matching, sortBy);
-  }, [items, filterQuery, sortBy]);
+    return sortItems(matching, sortBy, sortReversed);
+  }, [items, filterQuery, sortBy, sortReversed]);
 
   // What the grid is a window onto: the arrangement while arranging (all of
   // it, filter or not), the sorted and filtered titles otherwise. Arranging
@@ -1161,6 +1192,19 @@ function ListView({
               <option key={value} value={value}>{label}</option>
             ))}
           </SelectField>
+          {sortBy !== "manual" && (
+            <button
+              type="button"
+              onClick={toggleSortDirection}
+              aria-pressed={sortReversed}
+              aria-label="Reverse order"
+              title={sortReversed ? "Back to the usual order" : "Reverse order"}
+              className={`${iconButton} ${sortReversed ? "bg-accent-500/15 text-accent-text" : ""}`}
+              style={sortReversed ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
+            >
+              {sortReversed ? <ArrowDownUp className="h-4 w-4" /> : <ArrowUpDown className="h-4 w-4" />}
+            </button>
+          )}
           {canArrange && !selecting && (
             <button type="button" onClick={startArranging} aria-label="Reorder" title="Reorder" className={iconButton} style={iconButtonStyle}>
               <GripVertical className="h-4 w-4" />

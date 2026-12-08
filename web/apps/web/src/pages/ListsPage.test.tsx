@@ -992,6 +992,58 @@ describe("ListsPage inside a list", () => {
     expect(window.localStorage.getItem(`fetch:list-sort:${SCIFI.id}`)).toBeNull();
   });
 
+  // #1266: the direction is this browser's, per list, and never sent to the server.
+  it("reverses Name and Year with the direction toggle, and remembers it per list", async () => {
+    const user = userEvent.setup();
+    getListItems.mockImplementation(async () => {
+      const { items } = three();
+      return {
+        items: [
+          { ...items[0]!, metadata: { ...items[0]!.metadata!, year: 1972 } },
+          { ...items[1]!, metadata: { ...items[1]!.metadata!, year: 1979 } },
+          { ...items[2]!, metadata: { ...items[2]!.metadata!, year: 1975 } },
+        ],
+      };
+    });
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "name" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
+    vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "year" } });
+    const first = renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(titlesInOrder()).toEqual(["Open details for Mirror", "Open details for Solaris", "Open details for Stalker"]);
+
+    const toggle = screen.getByRole("button", { name: "Reverse order" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(titlesInOrder()).toEqual(["Open details for Stalker", "Open details for Solaris", "Open details for Mirror"]);
+    expect(api.updateList).not.toHaveBeenCalled();
+
+    // The direction stays when the key changes: Year, oldest first.
+    await user.selectOptions(screen.getByLabelText("Sort by"), "year");
+    expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"]);
+    expect(api.updateList).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "year" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "year" }]);
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(screen.getByRole("button", { name: "Reverse order" })).toHaveAttribute("aria-pressed", "true");
+    expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"]);
+
+    await user.click(screen.getByRole("button", { name: "Reverse order" }));
+    expect(titlesInOrder()).toEqual(["Open details for Stalker", "Open details for Mirror", "Open details for Solaris"]);
+    expect(window.localStorage.getItem(`fetch:list-sort-dir:${SCIFI.id}`)).toBeNull();
+  });
+
+  it("offers no direction toggle in My order", async () => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(screen.getByLabelText("Sort by")).toHaveValue("manual");
+    expect(screen.queryByRole("button", { name: "Reverse order" })).not.toBeInTheDocument();
+  });
+
   it("saves a description from the edit dialog", async () => {
     const user = userEvent.setup();
     vi.mocked(api.updateList).mockResolvedValue({ list: SCIFI });

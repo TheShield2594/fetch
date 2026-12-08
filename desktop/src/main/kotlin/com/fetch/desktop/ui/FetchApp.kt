@@ -81,9 +81,15 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
     val state = remember { AppState(scope, profiles, profile, website = com.fetch.desktop.website.FetchWebsiteState.shared).also { FetchPalette.setAppearance(it.settings.appearance); FetchPalette.setTheme(it.settings.appTheme) } }
     LaunchedEffect(Unit) { state.start() }
     // The Fetch website's watch state and lists are read again when the window gets focus, and
-    // every minute while it has it, as the TV reads them while it shows them.
+    // every minute while it has it, as the TV reads them while it shows them. Trakt and Simkl are
+    // synced on focus too (at most every couple of minutes), besides their periodic sync.
     val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(state, windowFocused) { if (windowFocused) state.followWebsiteTracking() }
+    LaunchedEffect(state, windowFocused) {
+        if (windowFocused) {
+            state.syncTrackingOnFocus()
+            state.followWebsiteTracking()
+        }
+    }
     // Links from the command line or a later launch (fetch://…, stremio://…), once a profile is open.
     LaunchedEffect(state) {
         com.fetch.desktop.deeplink.DeepLinks.pending.collect { links ->

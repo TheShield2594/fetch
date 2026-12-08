@@ -115,3 +115,13 @@ fun simklContentId(ids: Map<String, String>, isAnime: Boolean, preference: Simkl
         ?: id("anilist")?.let { "anilist:$it" }
         ?: (id("simkl") ?: id("simkl_id"))?.let { "simkl:$it" }
 }
+
+/** The shortest gap between two Trakt/Simkl syncs that window focus starts. */
+const val FOCUS_SYNC_MIN_GAP_MS = 2 * 60 * 1000L
+
+/**
+ * Whether the window getting focus should sync Trakt and Simkl again: never synced yet, or the
+ * last sync is at least [minGapMs] old (focus flickers when dialogs open and close).
+ */
+fun trackingSyncDueOnFocus(lastSyncAtMs: Long?, nowMs: Long, minGapMs: Long = FOCUS_SYNC_MIN_GAP_MS): Boolean =
+    lastSyncAtMs == null || nowMs - lastSyncAtMs >= minGapMs

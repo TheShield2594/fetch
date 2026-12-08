@@ -856,8 +856,23 @@ class AppState(
         syncServers()
     }
 
+    /** When [syncTracking] last ran, for the throttle on window focus. */
+    @Volatile private var lastTrackingSyncAtMs: Long? = null
+
+    /**
+     * The window got focus: Trakt and Simkl are synced again unless that happened in the last
+     * [com.fetch.desktop.tracking.FOCUS_SYNC_MIN_GAP_MS], so progress made on the TV meanwhile
+     * shows up without waiting for the next periodic sync.
+     */
+    fun syncTrackingOnFocus() {
+        if (!com.fetch.desktop.tracking.trackingSyncDueOnFocus(lastTrackingSyncAtMs, System.currentTimeMillis())) return
+        if (tracking.connected.isEmpty()) return
+        syncTracking()
+    }
+
     /** Pulls Continue Watching, watched history and watchlists from Trakt, Simkl, MDBList and the Fetch website. */
     fun syncTracking() {
+        lastTrackingSyncAtMs = System.currentTimeMillis()
         scope.launch {
             if (websiteTracking.paired) {
                 websiteTracking.refresh(force = true)

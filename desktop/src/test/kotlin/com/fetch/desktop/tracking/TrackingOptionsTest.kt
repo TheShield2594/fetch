@@ -138,4 +138,11 @@ class TrackingOptionsTest {
         assertTrue(related[1].isMovie)
         assertTrue(related[0].poster!!.contains("simkl.in/posters/ab/cd_m.webp"))
     }
+
+    @Test
+    fun `window focus syncs again only after the minimum gap`() {
+        assertTrue(trackingSyncDueOnFocus(null, 1_000L))
+        assertFalse(trackingSyncDueOnFocus(1_000L, 1_000L + FOCUS_SYNC_MIN_GAP_MS - 1))
+        assertTrue(trackingSyncDueOnFocus(1_000L, 1_000L + FOCUS_SYNC_MIN_GAP_MS))
+    }
 }

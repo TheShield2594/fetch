@@ -4,7 +4,10 @@
  */
 
 import { request } from "./client";
-import type { AccountExportFile, AccountImportPreview, AccountImportResult } from "./types";
+import type { AccountExportFile, AccountImportMapping, AccountImportPreview, AccountImportResult } from "./types";
+
+/** What the server takes per import request when its preview doesn't say. */
+export const DEFAULT_ACCOUNT_IMPORT_BATCH = 50;
 
 export const accountDataApi = {
   exportAccount() {
@@ -18,8 +21,8 @@ export const accountDataApi = {
       timeoutMs: 60000,
     });
   },
-  /** `targetProfileId` is a profile of the account, or "new" to create one. */
-  importAccount(file: unknown, mapping: Array<{ entryIndex: number; targetProfileId: string }>) {
+  /** One request: at most the preview's `maxEntriesPerImport` entries. */
+  importAccount(file: unknown, mapping: AccountImportMapping[]) {
     return request<AccountImportResult>("/import/account", {
       method: "POST",
       body: JSON.stringify({ file, mapping }),
@@ -27,6 +30,37 @@ export const accountDataApi = {
     });
   },
 };
+
+/**
+ * A key naming one entry of one review, for `importKey`. From
+ * `getRandomValues`, which (unlike `randomUUID`) a server reached over plain
+ * HTTP on the home network still has.
+ */
+export function newImportKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Imports `mapping` in requests of at most `batchSize` entries, one after
+ * another, and joins their results. A request that fails stops the rest and
+ * throws; every entry carries its `importKey`, so importing again answers the
+ * entries that already went in (in an earlier batch, or in one the browser
+ * stopped waiting for) with what they came to, rather than making them twice.
+ */
+export async function importAccountInBatches(
+  file: unknown,
+  mapping: AccountImportMapping[],
+  batchSize: number = DEFAULT_ACCOUNT_IMPORT_BATCH
+): Promise<AccountImportResult> {
+  const size = Math.max(1, batchSize);
+  const profiles: AccountImportResult["profiles"] = [];
+  for (let start = 0; start < mapping.length; start += size) {
+    const result = await accountDataApi.importAccount(file, mapping.slice(start, start + size));
+    profiles.push(...result.profiles);
+  }
+  return { status: "imported", profiles };
+}
 
 /** Downloads `payload` as a pretty-printed JSON file. */
 export function downloadJson(payload: unknown, fileName: string): void {

@@ -156,7 +156,9 @@ export function accountImportLines(result: AccountImportResult): { ok: boolean; 
     const text =
       `${row.name} into ${where}: ${plural(s.watchEvents, "watch event", "watch events")}, ` +
       `${plural(s.listItems, "list item", "list items")}, ${plural(s.ratings, "rating", "ratings")}` +
-      (s.playback ? `, ${plural(s.playback, "resume point", "resume points")}` : "");
+      (s.playback ? `, ${plural(s.playback, "resume point", "resume points")}` : "") +
+      // Answered from an earlier attempt that went through, not imported twice.
+      (row.alreadyImported ? " (already imported)" : "");
     return { ok: true, text };
   });
 }
@@ -186,12 +188,19 @@ export function DataSettings() {
   const [exportingAll, setExportingAll] = useState(false);
   const [exportAllResult, setExportAllResult] = useState<string | null>(null);
   const [accountReview, setAccountReview] = useState<{
+    /** Which preview request it came from; a new one starts a fresh review. */
+    id: number;
     fileName: string;
     file: unknown;
     preview: AccountImportPreview;
   } | null>(null);
   const [accountResult, setAccountResult] = useState<{ ok: boolean; text: string }[] | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  // While an account import runs, no other file can replace its review.
+  const [accountImporting, setAccountImporting] = useState(false);
+  // The latest preview request: an older one still in flight is ignored when
+  // it lands, so only the file picked last can open the review.
+  const reviewRequest = useRef(0);
 
   const [externalFormat, setExternalFormat] = useState<ExternalFormat>("letterboxd-diary");
   const [externalListName, setExternalListName] = useState("");
@@ -240,19 +249,26 @@ export function DataSettings() {
 
   // The review step for an account file, or a single profile's sent the same way.
   const openAccountReview = async (fileName: string, file: unknown) => {
+    reviewRequest.current += 1;
+    const id = reviewRequest.current;
     setReviewing(true);
     try {
       const preview = await accountDataApi.previewAccountImport(file);
+      if (id !== reviewRequest.current) return;
       setPreview(null);
-      setAccountReview({ fileName, file, preview });
+      setAccountReview({ id, fileName, file, preview });
     } catch (err) {
+      if (id !== reviewRequest.current) return;
       setImportError(userMessage(err, "That file can't be imported"));
     } finally {
-      setReviewing(false);
+      if (id === reviewRequest.current) setReviewing(false);
     }
   };
 
   const clearMessages = () => {
+    // Whatever preview is still loading belongs to the file being replaced.
+    reviewRequest.current += 1;
+    setReviewing(false);
     setAccountReview(null);
     setAccountResult(null);
     setImportResult(null);
@@ -486,7 +502,7 @@ export function DataSettings() {
           <button
             type="button"
             onClick={() => jsonFileInputRef.current?.click()}
-            disabled={importing}
+            disabled={importing || accountImporting}
             className="btn-secondary"
           >
             <Upload size={16} /> Import JSON export
@@ -506,7 +522,7 @@ export function DataSettings() {
           <button
             type="button"
             onClick={() => csvFileInputRef.current?.click()}
-            disabled={importing}
+            disabled={importing || accountImporting}
             className="btn-secondary"
           >
             <Upload size={16} /> Import CSV history
@@ -516,11 +532,15 @@ export function DataSettings() {
         {reviewing && !preview && <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={14} /> Reading the file…</p>}
         {accountReview && (
           <AccountImportReview
+            // A review of another file starts over: its targets and keys are this file's.
+            key={accountReview.id}
             fileName={accountReview.fileName}
             file={accountReview.file}
             preview={accountReview.preview}
             onCancel={() => setAccountReview(null)}
+            onBusyChange={setAccountImporting}
             onImported={(result) => {
+              if (accountReview.id !== reviewRequest.current) return;
               setAccountReview(null);
               setAccountResult(accountImportLines(result));
             }}
@@ -583,7 +603,7 @@ export function DataSettings() {
           <button
             type="button"
             onClick={() => externalFileInputRef.current?.click()}
-            disabled={importing || (externalFormat === "imdb-list" && !externalListName.trim())}
+            disabled={importing || accountImporting || (externalFormat === "imdb-list" && !externalListName.trim())}
             className="btn-secondary"
           >
             <Upload size={16} /> Import CSV

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Upload } from "lucide-react";
 import type { AccountImportPreview, AccountImportResult } from "../../api";
-import { accountDataApi } from "../../api/accountData";
+import { importAccountInBatches, newImportKey } from "../../api/accountData";
 import { userMessage } from "../../utils/userMessage";
 import { ConfirmReview } from "../ConfirmReview";
 import { SelectField } from "../SelectField";
@@ -23,6 +23,8 @@ export function blockedReason(entry: Entry): string | null {
       return "Creating a profile takes a grown-up's profile. Switch to one, or pick an existing profile.";
     case "unreadable":
       return entry.error ?? "This part of the file can't be read.";
+    case "ambiguous":
+      return `More than one profile could take ${entry.name}. Pick the one it goes into.`;
     default:
       return null;
   }
@@ -44,30 +46,42 @@ export function AccountImportReview({
   preview,
   onCancel,
   onImported,
+  onBusyChange,
 }: {
   fileName: string;
   file: unknown;
   preview: AccountImportPreview;
   onCancel: () => void;
   onImported: (result: AccountImportResult) => void;
+  /** While the import runs, so the page can keep the file from being replaced under it. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [targets, setTargets] = useState<string[]>(() => preview.entries.map(initialTarget));
+  // One per entry for the life of this review, so importing again after a
+  // failure or a timeout can't make an entry's profile twice.
+  const [importKeys] = useState<string[]>(() => preview.entries.map(() => newImportKey()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const mapping = preview.entries.flatMap((entry, i) =>
-    targets[i] && targets[i] !== SKIP ? [{ entryIndex: entry.index, targetProfileId: targets[i] }] : []
+    targets[i] && targets[i] !== SKIP
+      ? [{ entryIndex: entry.index, targetProfileId: targets[i], importKey: importKeys[i]! }]
+      : []
   );
 
   const runImport = async () => {
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
-      onImported(await accountDataApi.importAccount(file, mapping));
+      onImported(await importAccountInBatches(file, mapping, preview.maxEntriesPerImport));
     } catch (err) {
-      setError(userMessage(err, "Import failed"));
+      setError(
+        `${userMessage(err, "Import failed")} Importing again won't repeat the profiles that already went in.`
+      );
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   };
 

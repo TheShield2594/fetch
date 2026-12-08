@@ -822,7 +822,7 @@ export type AccountExportFile = {
 };
 
 /** Why an entry of an account file can't go where it was matched. */
-export type AccountImportBlock = "kids_target" | "pin_locked" | "parental_authority" | "unreadable";
+export type AccountImportBlock = "kids_target" | "pin_locked" | "parental_authority" | "unreadable" | "ambiguous";
 
 /** `POST /import/account/preview`: the review step of an account import. */
 export type AccountImportPreview = {
@@ -831,7 +831,10 @@ export type AccountImportPreview = {
     index: number;
     name: string;
     isKidsProfile: boolean;
-    /** The account's profile of the same name; null when one will be created. */
+    /**
+     * The account's profile of the same name; null when one will be created,
+     * or when more than one profile could take it (`blocked: "ambiguous"`).
+     */
     match: { id: string; name: string } | null;
     blocked: AccountImportBlock | null;
     error?: string;
@@ -839,7 +842,22 @@ export type AccountImportPreview = {
   /** Profiles the file says were left out of it for their PIN. */
   skipped: string[];
   canCreateProfiles: boolean;
+  /** The most entries one `POST /import/account` takes; a larger file goes in batches. */
+  maxEntriesPerImport?: number;
   profiles: Array<{ id: string; name: string; isKidsProfile: boolean; locked: boolean }>;
+};
+
+/** One entry of an account import and where it goes. */
+export type AccountImportMapping = {
+  entryIndex: number;
+  /** A profile of the account, or "new" to create one. */
+  targetProfileId: string;
+  /**
+   * The browser's name for this entry, kept across retries of one review: an
+   * entry already imported under it answers with that import instead of
+   * going in again.
+   */
+  importKey?: string;
 };
 
 /** `POST /import/account`: one row per entry imported or attempted. */
@@ -854,6 +872,8 @@ export type AccountImportResult = {
         profileName: string;
         created: boolean;
         summary: ImportSummary;
+        /** Imported by an earlier request with the same `importKey`; this is that import. */
+        alreadyImported?: true;
       }
     | { entryIndex: number; name: string; status: "failed"; error: string; code?: string }
   >;

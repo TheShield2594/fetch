@@ -318,12 +318,134 @@ describe("DataSettings", () => {
       await user.click(within(review).getByRole("button", { name: "Import" }));
 
       expect(accountDataMock.importAccount).toHaveBeenCalledWith(ACCOUNT_FILE, [
-        { entryIndex: 0, targetProfileId: "p1" },
-        { entryIndex: 1, targetProfileId: "new" },
+        { entryIndex: 0, targetProfileId: "p1", importKey: expect.any(String) },
+        { entryIndex: 1, targetProfileId: "new", importKey: expect.any(String) },
       ]);
       const result = await screen.findByRole("status");
       expect(result).toHaveTextContent("Alex into Alex: 2 watch events, 3 list items, 0 ratings");
       expect(result).toHaveTextContent("Robin into a new profile, Robin: 1 watch event, 0 list items, 1 rating");
+    });
+
+    const IMPORTED_ALEX = {
+      entryIndex: 0,
+      name: "Alex",
+      status: "imported",
+      profileId: "p1",
+      profileName: "Alex",
+      created: false,
+      summary: { lists: 0, listItems: 3, watchEvents: 2, seriesProgress: 1, ratings: 0 },
+    };
+
+    it("opens the review of the file picked last, whichever preview answers first", async () => {
+      let answerFirst: (value: unknown) => void = () => {};
+      const second = { ...PREVIEW, entries: [{ ...PREVIEW.entries[1], index: 0 }] };
+      accountDataMock.previewAccountImport
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce(second);
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "first.json", "application/json"));
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "second.json", "application/json"));
+      await screen.findByRole("alertdialog", { name: "Import second.json?" });
+
+      answerFirst(PREVIEW);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.queryByRole("alertdialog", { name: "Import first.json?" })).not.toBeInTheDocument();
+      expect(screen.getByRole("alertdialog", { name: "Import second.json?" })).toBeInTheDocument();
+    });
+
+    it("starts each file's review from its own matches", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "a.json", "application/json"));
+      const first = await screen.findByRole("alertdialog", { name: "Import a.json?" });
+      await user.selectOptions(within(first).getByRole("combobox", { name: "Import Alex into" }), "skip");
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "b.json", "application/json"));
+      const next = await screen.findByRole("alertdialog", { name: "Import b.json?" });
+      expect(within(next).getByRole("combobox", { name: "Import Alex into" })).toHaveValue("p1");
+    });
+
+    it("keeps the file from being replaced while an account import runs", async () => {
+      let finish: (value: unknown) => void = () => {};
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      accountDataMock.importAccount.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+      const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+      await user.click(within(review).getByRole("button", { name: "Import" }));
+
+      expect(screen.getByRole("button", { name: "Import JSON export" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Import CSV history" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Import CSV" })).toBeDisabled();
+
+      finish({ status: "imported", profiles: [IMPORTED_ALEX] });
+      expect(await screen.findByRole("status")).toHaveTextContent("Alex into Alex");
+      expect(screen.getByRole("button", { name: "Import JSON export" })).toBeEnabled();
+    });
+
+    it("leaves a name more than one profile could take for the person to place", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue({
+        ...PREVIEW,
+        entries: [{ index: 0, name: "Alex", isKidsProfile: false, match: null, blocked: "ambiguous" }],
+      });
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+      const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+      expect(within(review).getByRole("combobox", { name: "Import Alex into" })).toHaveValue("skip");
+      expect(review).toHaveTextContent("More than one profile could take Alex. Pick the one it goes into.");
+    });
+
+    it("imports in the server's batch size, and a retry sends the same import keys", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue({ ...PREVIEW, maxEntriesPerImport: 1 });
+      accountDataMock.importAccount
+        .mockResolvedValueOnce({ status: "imported", profiles: [IMPORTED_ALEX] })
+        // The second batch times out, though the server finished it.
+        .mockRejectedValueOnce(new Error("Request timed out"))
+        .mockResolvedValueOnce({ status: "imported", profiles: [{ ...IMPORTED_ALEX, alreadyImported: true }] })
+        .mockResolvedValueOnce({
+          status: "imported",
+          profiles: [
+            {
+              entryIndex: 1,
+              name: "Robin",
+              status: "imported",
+              profileId: "p9",
+              profileName: "Robin",
+              created: true,
+              summary: { lists: 0, listItems: 0, watchEvents: 1, seriesProgress: 0, ratings: 1 },
+              alreadyImported: true,
+            },
+          ],
+        });
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+      const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+      await user.click(within(review).getByRole("button", { name: "Import" }));
+      expect(await within(review).findByText(/Importing again won't repeat the profiles that already went in/)).toBeInTheDocument();
+
+      await user.click(within(review).getByRole("button", { name: "Import" }));
+      const result = await screen.findByRole("status");
+      expect(result).toHaveTextContent("Robin into a new profile, Robin: 1 watch event, 0 list items, 1 rating (already imported)");
+
+      const batches = accountDataMock.importAccount.mock.calls.map(
+        ([, mapping]) => mapping as Array<{ entryIndex: number; importKey: string }>
+      );
+      expect(batches.map((mapping) => mapping.map((row) => row.entryIndex))).toEqual([[0], [1], [0], [1]]);
+      // The same key for an entry on every attempt, and each entry its own.
+      expect(batches[2]![0]!.importKey).toBe(batches[0]![0]!.importKey);
+      expect(batches[3]![0]!.importKey).toBe(batches[1]![0]!.importKey);
+      expect(batches[0]![0]!.importKey).not.toBe(batches[1]![0]!.importKey);
+      expect(batches[0]![0]!.importKey).toMatch(/^[0-9a-f]{32}$/);
     });
 
     it("keeps the single-profile flow, and can send the file through the account review", async () => {

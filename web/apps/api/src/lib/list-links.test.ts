@@ -279,6 +279,16 @@ describe("linkList", () => {
     expect(prismaMock.listLink.upsert).not.toHaveBeenCalled();
   });
 
+  it("refuses a smart list, whose titles come from its rules (#1274)", async () => {
+    prismaMock.list.findFirst.mockResolvedValue({ id: LIST, profileId: PROFILE, kind: "smart", name: "Horror" });
+
+    await expect(linkList(PROFILE, LIST, "trakt", "123", logger)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/smart lists can't be linked/i),
+    });
+    expect(prismaMock.listLink.upsert).not.toHaveBeenCalled();
+  });
+
   it("creates a list on the service named after the Fetch list", async () => {
     prismaMock.list.findFirst.mockResolvedValue({ id: LIST, profileId: PROFILE, kind: "custom", name: "Weekend" });
     traktClient.createPersonalList.mockResolvedValue({ ids: { trakt: 999 }, name: "Weekend" });

@@ -57,7 +57,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
   const ownList = async (profileId: string, id: string) =>
     UUID_V4_PATTERN.test(id)
-      ? prisma.list.findFirst({ where: { id, profileId }, select: { id: true, shareGeneration: true } })
+      ? prisma.list.findFirst({ where: { id, profileId }, select: { id: true, kind: true, shareGeneration: true } })
       : null;
 
   // Shares the list, or replaces the link when it is already shared: the old
@@ -66,6 +66,8 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
     const list = await ownList(request.profileId!, request.params.id);
     if (!list) return reply.code(404).send({ error: "List not found" });
+    // Not in v1 (#1274): a smart list is a moving set of TMDB results.
+    if (list.kind === ListKind.smart) return reply.code(409).send({ error: "Smart lists can't be shared" });
 
     const shareGeneration = nextGeneration(list.shareGeneration);
     await prisma.list.update({ where: { id: list.id }, data: { shareGeneration } });

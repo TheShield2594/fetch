@@ -447,16 +447,29 @@ number — otherwise a Specials (season 0) rating would overwrite the show's own
 
 ### Lists
 
-Three kinds: `watchlist`, `collection`, `custom`. A default watchlist and
+Four kinds: `watchlist`, `collection`, `custom`, `smart`. A default watchlist and
 collection are created on first start; the watchlist is the one that mirrors to
 Trakt.
 
+A `smart` list fills itself from saved TMDB Discover rules, `rules: { mediaType:
+"MOVIE" | "TV", sortBy?, filters? }` (`filters` takes the keys a Home folder's
+Discover source does: `withGenres`, `releaseDateGte`, `voteAverageGte`,
+`withWatchProviders` and the rest; unknown keys are dropped, a known key of the
+wrong type is a `400`). The server resolves the rules into the list's items:
+TMDB's first 100 results, in TMDB's order as the list's manual order, replaced
+when the rules change and otherwise at most once a day, on the first read of its
+items after that. A failed refresh keeps the previous titles. Every item write
+(single and bulk add and remove, both deletes, `PUT /lists/:id/order`) answers
+`409 { error: "Smart lists fill themselves; edit the rules instead" }`, and a
+smart list can't be shared or linked (`409`). `GET /lists/items` leaves smart
+lists out.
+
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged). In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
-| `PUT` | `/lists/order` | `{ ids }`: the profile's custom list ids in the order they should appear; any custom list left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom lists. `204`. |
-| `POST` | `/lists` | `{ name, kind }`. `400` for a kind that isn't one of the three; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` can be created here. |
-| `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl }`. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
+| `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged); a smart list also has `rules` and `rulesResolvedAt`. In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
+| `PUT` | `/lists/order` | `{ ids }`: the profile's custom and smart list ids in the order they should appear; any left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom or smart lists. `204`. |
+| `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. |
+| `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl, rules }`. `rules` is for smart lists only (`409` on another kind) and re-resolves the list before answering. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
 | `GET` | `/lists/:id/art` | What the cover and backdrop can be: `{ posters: [{ url, name }], backdrops: [{ url, name }] }`, the list's titles' https posters and backgrounds in its manual order, once each, at most 48 of each. |
 | `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. |
 | `DELETE` | `/lists/:id/share` | Stops sharing. `204`. |

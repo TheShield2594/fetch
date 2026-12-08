@@ -16,6 +16,9 @@ enum ListKind {
   watchlist
   custom
   collection
+  // A list that fills itself from saved TMDB Discover rules (#1274): its
+  // items are the resolved results, read-only to every client.
+  smart
 }
 
 enum ListItemType {
@@ -313,6 +316,12 @@ model List {
   // art of a title in the list; one that later leaves it keeps its URL here.
   coverUrl    String?
   backdropUrl String?
+  // A smart list's rules (#1274): `{ mediaType, sortBy?, filters? }`, the
+  // TMDB Discover source Home folders use. NULL for every other kind. Its
+  // items are replaced by the resolved results, at most once a day
+  // (rulesResolvedAt) or when the rules change.
+  rules           Json?
+  rulesResolvedAt DateTime? @db.Timestamptz(6)
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)

@@ -55,6 +55,15 @@ describe("shared lists", () => {
     expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { shareGeneration: 1 } });
   });
 
+  it("won't share a smart list (#1274)", async () => {
+    prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, kind: "smart", shareGeneration: null });
+
+    const response = await (await buildApp()).inject({ method: "POST", url: `/lists/${LIST_ID}/share` });
+
+    expect(response.statusCode).toBe(409);
+    expect(prismaMock.list.update).not.toHaveBeenCalled();
+  });
+
   it("gives a re-shared list a new link rather than its old one", async () => {
     prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID, shareGeneration: -1 });
 

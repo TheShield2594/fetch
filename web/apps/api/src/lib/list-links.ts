@@ -476,6 +476,10 @@ export const linkList = async (
 ): Promise<{ link: ListLink; sync: ListLinkSyncResult }> => {
   const list = await prisma.list.findFirst({ where: { id: listId, profileId } });
   if (!list) throw new ListLinkError("List not found", 404);
+  if (list.kind === ListKind.smart) {
+    // A smart list's titles come from its rules (#1274); a link would fight them.
+    throw new ListLinkError("Smart lists can't be linked; their titles come from their rules", 409);
+  }
   if (list.kind !== ListKind.custom) {
     throw new ListLinkError(
       "Only custom lists can be linked; the watchlist already syncs with Trakt, Simkl and MDBList",

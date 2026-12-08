@@ -1176,3 +1176,88 @@ describe("TmdbClient.getMovieCertifications (#1310)", () => {
     expect(fetchMock.mock.calls[0]![0].pathname).toBe("/3/certification/movie/list");
   });
 });
+
+describe("TmdbClient smart lists and linked lists (#1274, #1279)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const listCalls = (fetchMock: ReturnType<typeof vi.fn>): URL[] =>
+    fetchMock.mock.calls.map(([input]) => input as URL).filter((url) => !url.pathname.endsWith("/external_ids"));
+  const imdbFor = (input: URL) => json({ imdb_id: `tt${input.pathname.split("/")[3]!.padStart(7, "0")}` });
+  // Page n holds ids (n-1)*20+1 … n*20.
+  const pageOf = (page: number, mediaType?: string) =>
+    Array.from({ length: 20 }, (_, i) => ({
+      id: (page - 1) * 20 + i + 1,
+      title: `Title ${(page - 1) * 20 + i + 1}`,
+      ...(mediaType ? { media_type: mediaType } : {}),
+    }));
+
+  it("reads Discover page after page until it has a hundred titles", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ page, total_pages: 50, results: pageOf(page) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const results = await TmdbClient.fromKey("key").discoverUpTo(
+      { mediaType: "MOVIE", sortBy: "vote_average.desc", filters: { withGenres: "27" } },
+      100
+    );
+
+    expect(results).toHaveLength(100);
+    expect(results[0]!.imdbId).toBe("tt0000001");
+    expect(results[99]!.imdbId).toBe("tt0000100");
+    const calls = listCalls(fetchMock);
+    expect(calls.map((url) => url.searchParams.get("page"))).toEqual(["1", "2", "3", "4", "5"]);
+    expect(calls[0]!.pathname).toBe("/3/discover/movie");
+    expect(Object.fromEntries(calls[0]!.searchParams)).toMatchObject({ with_genres: "27", sort_by: "vote_average.desc" });
+  });
+
+  it("stops at TMDB's last page", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ page, total_pages: 2, results: pageOf(page) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const results = await TmdbClient.fromKey("key").discoverUpTo({ mediaType: "TV" }, 100);
+
+    expect(results).toHaveLength(40);
+    expect(listCalls(fetchMock)).toHaveLength(2);
+    expect(listCalls(fetchMock)[0]!.pathname).toBe("/3/discover/tv");
+  });
+
+  it("reads every page of a public list", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ name: "Best of", page, total_pages: 2, items: pageOf(page, page === 1 ? "movie" : "tv") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const list = await TmdbClient.fromKey("key").getPublicList(42);
+
+    expect(list?.name).toBe("Best of");
+    expect(list?.items).toHaveLength(40);
+    expect(list?.items[0]).toEqual({ type: "movie", imdbId: "tt0000001" });
+    expect(list?.items[39]).toEqual({ type: "series", imdbId: "tt0000040" });
+    expect(listCalls(fetchMock).every((url) => url.pathname === "/3/list/42")).toBe(true);
+  });
+
+  it("answers null for a list TMDB doesn't show (missing or private)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ status_code: 34 }, 404)));
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").getPublicList(7)).resolves.toBeNull();
+  });
+});

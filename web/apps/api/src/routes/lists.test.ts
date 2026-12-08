@@ -12,11 +12,19 @@ const prismaMock = {
     create: vi.fn(),
     findMany: vi.fn(),
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
   },
-  listItem: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
+  listItem: {
+    create: vi.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn(),
+    deleteMany: vi.fn(),
+    updateMany: vi.fn(),
+    count: vi.fn(),
+  },
   item: { upsert: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   listLink: { findFirst: vi.fn(), findUnique: vi.fn() },
@@ -76,6 +84,15 @@ vi.mock("../lib/list-links.js", async () => {
     pushListLinkRename: (...args: unknown[]) => listLinks.pushListLinkRename(...args),
   };
 });
+const smartLists = { resolveSmartList: vi.fn(), ensureFresh: vi.fn() };
+vi.mock("../lib/smart-lists.js", async () => {
+  const actual = await vi.importActual<typeof import("../lib/smart-lists.js")>("../lib/smart-lists.js");
+  return {
+    ...actual,
+    resolveSmartList: (...args: unknown[]) => smartLists.resolveSmartList(...args),
+    ensureFresh: (...args: unknown[]) => smartLists.ensureFresh(...args),
+  };
+});
 vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
@@ -124,6 +141,8 @@ describe("lists routes", () => {
     prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.$queryRaw.mockResolvedValue([]);
     prismaMock.$executeRaw.mockResolvedValue(0);
+    smartLists.resolveSmartList.mockResolvedValue(undefined);
+    smartLists.ensureFresh.mockResolvedValue(undefined);
   });
 
   describe("POST /lists", () => {
@@ -170,7 +189,7 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(409);
-      expect(res.json().error).toMatch(/only custom lists/i);
+      expect(res.json().error).toMatch(/only custom and smart lists/i);
       expect(prismaMock.list.create).not.toHaveBeenCalled();
     });
 
@@ -749,12 +768,12 @@ describe("lists routes", () => {
       expect(res.statusCode).toBe(204);
       // Only this profile's custom lists can be named.
       expect(prismaMock.list.findMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, kind: "custom" },
+        where: { profileId: PROFILE_ID, kind: { in: ["custom", "smart"] } },
         select: { id: true },
       });
       expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
       expect(prismaMock.list.updateMany).toHaveBeenNthCalledWith(1, {
-        where: { profileId: PROFILE_ID, kind: "custom", id: { notIn: [OTHER_LIST_ID, LIST_ID] } },
+        where: { profileId: PROFILE_ID, kind: { in: ["custom", "smart"] }, id: { notIn: [OTHER_LIST_ID, LIST_ID] } },
         data: { position: null },
       });
       expect(prismaMock.list.updateMany).toHaveBeenNthCalledWith(2, {
@@ -1921,7 +1940,7 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(prismaMock.listItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { list: { profileId: PROFILE_ID } } })
+        expect.objectContaining({ where: { list: { profileId: PROFILE_ID, kind: { not: "smart" } } } })
       );
       expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
       const items = res.json().items;
@@ -2186,6 +2205,166 @@ describe("lists routes", () => {
           where: expect.not.objectContaining({ type: expect.anything() }),
         })
       );
+    });
+  });
+  describe("smart lists (#1274)", () => {
+    const RULES = { mediaType: "MOVIE", sortBy: "vote_average.desc", filters: { withGenres: "27", voteAverageGte: 7 } };
+    const smartRow = (over: Record<string, unknown> = {}) =>
+      listRow({ name: "Good horror", kind: "smart", rules: RULES, rulesResolvedAt: new Date(), ...over });
+
+    it("creates a smart list with its rules and resolves it before answering", async () => {
+      getTmdb.mockResolvedValue({});
+      prismaMock.list.create.mockResolvedValue(smartRow({ rulesResolvedAt: null }));
+      prismaMock.list.findUnique.mockResolvedValue(smartRow());
+      prismaMock.listItem.count.mockResolvedValue(100);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists",
+        payload: { name: "Good horror", kind: "smart", rules: { ...RULES, filters: { ...RULES.filters, bogus: 1 } } },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ kind: "smart", rules: RULES }),
+      });
+      expect(smartLists.resolveSmartList).toHaveBeenCalledWith(LIST_ID, expect.anything());
+      expect(res.json().list.itemCount).toBe(100);
+    });
+
+    it("still answers 201 when the first resolve fails", async () => {
+      getTmdb.mockResolvedValue({});
+      prismaMock.list.create.mockResolvedValue(smartRow({ rulesResolvedAt: null }));
+      prismaMock.list.findUnique.mockResolvedValue(smartRow({ rulesResolvedAt: null }));
+      prismaMock.listItem.count.mockResolvedValue(0);
+      smartLists.resolveSmartList.mockRejectedValue(new Error("TMDB is down"));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/lists", payload: { name: "Good horror", kind: "smart", rules: RULES } });
+
+      expect(res.statusCode).toBe(201);
+      expect(res.json().list.itemCount).toBe(0);
+    });
+
+    it.each([
+      [undefined, /rules must be an object/],
+      [{ mediaType: "BOOK" }, /mediaType/],
+      [{ mediaType: "TV", sortBy: "popularity; drop" }, /sortBy/],
+      [{ mediaType: "TV", filters: { year: "2020" } }, /filters.year must be a number/],
+      [{ mediaType: "TV", filters: { withGenres: 27 } }, /filters.withGenres must be text/],
+    ])("refuses invalid rules %j", async (rules, message) => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/lists", payload: { name: "Smart", kind: "smart", rules } });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(message);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses rules on a custom list", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/lists", payload: { name: "Plain", kind: "custom", rules: RULES } });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it("re-resolves at once when PATCH changes the rules", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(smartRow());
+      prismaMock.list.update.mockResolvedValue(smartRow({ rulesResolvedAt: null }));
+      prismaMock.list.findUnique.mockResolvedValue(smartRow());
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/lists/${LIST_ID}`,
+        payload: { rules: { mediaType: "TV" } },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.list.update).toHaveBeenCalledWith({
+        where: { id: LIST_ID },
+        data: { rules: { mediaType: "TV" }, rulesResolvedAt: null },
+      });
+      expect(smartLists.resolveSmartList).toHaveBeenCalledWith(LIST_ID, expect.anything());
+    });
+
+    it("refuses rules on a list that isn't smart", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { rules: RULES } });
+
+      expect(res.statusCode).toBe(409);
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+
+    it("allows a sort change on a smart list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(smartRow());
+      prismaMock.list.update.mockResolvedValue(smartRow({ sortMode: "rating" }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { sortMode: "rating" } });
+
+      expect(res.statusCode).toBe(200);
+      expect(smartLists.resolveSmartList).not.toHaveBeenCalled();
+    });
+
+    const item = { type: "movie", imdbId: "tt0111161" };
+    it.each([
+      ["POST", `/lists/${LIST_ID}/items`, item],
+      ["POST", `/lists/${LIST_ID}/items/add`, { items: [item] }],
+      ["POST", `/lists/${LIST_ID}/items/remove`, { items: [item] }],
+      ["DELETE", `/lists/${LIST_ID}/items/movie/tt0111161`, undefined],
+      ["DELETE", `/lists/${LIST_ID}/items/tt0111161?type=movie`, undefined],
+      ["PUT", `/lists/${LIST_ID}/order`, { items: [item] }],
+    ] as const)("refuses %s %s with 409", async (method, url, payload) => {
+      prismaMock.list.findFirst.mockResolvedValue(smartRow());
+      const app = await buildApp();
+
+      const res = await app.inject({ method, url, ...(payload ? { payload } : {}) });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe("Smart lists fill themselves; edit the rules instead");
+      expect(prismaMock.listItem.create).not.toHaveBeenCalled();
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+      expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it("refreshes a smart list before reading its items", async () => {
+      const list = smartRow({ sortMode: "manual" });
+      prismaMock.list.findFirst.mockResolvedValue(list);
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/items` });
+
+      expect(res.statusCode).toBe(200);
+      expect(smartLists.ensureFresh).toHaveBeenCalledWith(list, expect.anything());
+    });
+
+    it("lets a smart list be deleted", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(smartRow());
+      prismaMock.profileCollections.findUnique.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}` });
+
+      expect(res.statusCode).toBe(204);
+      expect(prismaMock.list.delete).toHaveBeenCalledWith({ where: { id: LIST_ID } });
+    });
+
+    it("returns a smart list's rules from GET /lists", async () => {
+      prismaMock.list.findMany.mockResolvedValue([{ ...smartRow(), _count: { items: 3 }, link: null }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/lists?fields=summary" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().lists[0]).toMatchObject({ kind: "smart", rules: RULES, itemCount: 3 });
     });
   });
 });

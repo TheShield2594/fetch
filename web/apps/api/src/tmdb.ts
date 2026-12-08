@@ -520,6 +520,12 @@ const IMDB_LOOKUP_CONCURRENCY = 5;
 /** TMDB list endpoints page at 20; anything past that is never rendered. */
 const MAX_CATALOG_RESULTS = 20;
 
+/** How deep a smart list (#1274) reads Discover: a hundred titles is five pages when every result has an IMDb id. */
+const DISCOVER_MAX_PAGES = 10;
+
+/** The most titles a linked public TMDB list (#1279) brings in. */
+export const PUBLIC_LIST_MAX_ITEMS = 1000;
+
 /**
  * How many usable results a search tries to come back with. The same number the
  * `/search` route caps its response at, so a search that reaches it has lost
@@ -1109,6 +1115,78 @@ export class TmdbClient {
         return this.withImdbIds(response.results ?? [], fixed);
       }
     }
+  }
+
+  /**
+   * Up to `limit` Discover results for a smart list's rules (#1274), in
+   * TMDB's order, reading page after page until there are enough or TMDB has
+   * no more. A result TMDB knows no IMDb id for is skipped, as on every list
+   * here, so a page can give fewer than twenty.
+   */
+  async discoverUpTo(
+    source: { mediaType: "MOVIE" | "TV"; sortBy?: string | null; filters?: TmdbCollectionFilters | null },
+    limit: number
+  ): Promise<MetadataPayload[]> {
+    const mediaType: TmdbMediaType = source.mediaType === "TV" ? "tv" : "movie";
+    const type = mediaType === "movie" ? MetadataType.movie : MetadataType.series;
+    const params = discoverParams(mediaType, source.filters ?? {});
+    params.sort_by = source.sortBy && source.sortBy !== "original" ? source.sortBy : "popularity.desc";
+    const found: MetadataPayload[] = [];
+    const seen = new Set<string>();
+    for (let page = 1; page <= DISCOVER_MAX_PAGES && found.length < limit; page++) {
+      const response = await this.request<TmdbSearchResponse>(`/discover/${mediaType}`, { ...params, page: String(page) });
+      for (const item of await this.withImdbIds(response.results ?? [], () => ({ mediaType, type }))) {
+        if (seen.has(item.imdbId)) continue;
+        seen.add(item.imdbId);
+        found.push(item);
+      }
+      if ((response.results ?? []).length === 0 || page >= (response.total_pages ?? page)) break;
+    }
+    return found.slice(0, limit);
+  }
+
+  /**
+   * A public TMDB list in full (#1279): its name and every title on it with
+   * an IMDb id, in the list's order, up to `PUBLIC_LIST_MAX_ITEMS`. TMDB
+   * answers 404 for a list that doesn't exist and for a private one alike;
+   * both come back as null.
+   */
+  async getPublicList(id: number): Promise<{ id: number; name: string; items: { type: "movie" | "series"; imdbId: string }[] } | null> {
+    const mixed = (result: TmdbSearchResult): { mediaType: TmdbMediaType; type: MetadataType } | null => {
+      const kind = result.media_type;
+      if (kind !== "movie" && kind !== "tv") return null;
+      return { mediaType: kind, type: kind === "movie" ? MetadataType.movie : MetadataType.series };
+    };
+    let name = "";
+    const items: { type: "movie" | "series"; imdbId: string }[] = [];
+    const seen = new Set<string>();
+    let total = 1;
+    let read = 0;
+    for (let page = 1; page <= total && read < PUBLIC_LIST_MAX_ITEMS; page++) {
+      let response: { name?: string; total_pages?: number; items?: TmdbSearchResult[] };
+      try {
+        response = await this.request(`/list/${id}`, { page: String(page) });
+      } catch (error) {
+        if (error instanceof TmdbHttpError && error.status === 404) return null;
+        throw error;
+      }
+      if (page === 1) name = response.name?.trim() || `TMDB list ${id}`;
+      total = Math.max(1, response.total_pages ?? 1);
+      const pageItems = (response.items ?? []).slice(0, PUBLIC_LIST_MAX_ITEMS - read);
+      read += pageItems.length;
+      // `withImdbIds` takes twenty at a time.
+      for (let i = 0; i < pageItems.length; i += MAX_CATALOG_RESULTS) {
+        for (const item of await this.withImdbIds(pageItems.slice(i, i + MAX_CATALOG_RESULTS), mixed)) {
+          const ref = { type: item.type === MetadataType.movie ? ("movie" as const) : ("series" as const), imdbId: item.imdbId };
+          const key = `${ref.type}:${ref.imdbId}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          items.push(ref);
+        }
+      }
+      if (pageItems.length === 0) break;
+    }
+    return { id, name, items };
   }
 
   /**

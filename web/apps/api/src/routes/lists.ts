@@ -30,6 +30,7 @@ import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName, listSharePath } from "./shared-lists.js";
+import { ensureFresh, parseSmartRules, readSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
@@ -221,6 +222,15 @@ const isMemberArt = async (listId: string, field: "poster" | "background", url: 
 // whole of a long list.
 const MAX_ART_CHOICES = 48;
 
+// Every item write on a smart list (#1274) is refused: its titles come from
+// its rules, and the next resolve would undo the change anyway.
+const refuseSmart = (reply: FastifyReply, list: { kind: ListKind }) =>
+  list.kind === ListKind.smart ? reply.code(409).send({ error: SMART_LIST_READ_ONLY }) : null;
+
+// The lists a profile makes itself: arranged among each other on the lists
+// index (PUT /lists/order) and deletable like any of its own.
+const OWN_LIST_KINDS = [ListKind.custom, ListKind.smart];
+
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -229,7 +239,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "name and kind are required" });
     }
 
-    const body = request.body as { name?: unknown; kind?: unknown };
+    const body = request.body as { name?: unknown; kind?: unknown; rules?: unknown };
     if (typeof body.name !== "string" || !body.name.trim()) {
       return reply.code(400).send({ error: "name and kind are required" });
     }
@@ -238,23 +248,37 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     if (!Object.values(ListKind).includes(body.kind as ListKind)) {
-      return reply.code(400).send({ error: "kind must be one of: watchlist, custom, collection" });
+      return reply.code(400).send({ error: "kind must be one of: watchlist, custom, collection, smart" });
     }
 
-    // Only `custom` can be created here. The watchlist and the collection are
+    // Only `custom` and `smart` can be created here. The watchlist and the collection are
     // singletons the app bootstraps for each profile — a second one of either
     // is never the default (the lookups take the oldest), so it would be a list
     // that syncs nothing and, since the delete route protects both kinds,
     // couldn't be removed again.
-    if (body.kind !== ListKind.custom) {
+    if (body.kind !== ListKind.custom && body.kind !== ListKind.smart) {
       return reply.code(409).send({
-        error: "Only custom lists can be created; the default watchlist and collection already exist",
+        error: "Only custom and smart lists can be created; the default watchlist and collection already exist",
       });
+    }
+    // A smart list (#1274) is its rules; any other kind has none.
+    let rules: ReturnType<typeof parseSmartRules> | undefined;
+    if (body.kind === ListKind.smart) {
+      rules = parseSmartRules(body.rules);
+      if (typeof rules === "string") return reply.code(400).send({ error: rules });
+    } else if (body.rules !== undefined) {
+      return reply.code(400).send({ error: "Only smart lists have rules" });
     }
 
     const description = parseDescription((request.body as { description?: unknown }).description);
     if (typeof description === "object" && description !== null) {
       return reply.code(400).send({ error: description.error });
+    }
+
+    if (rules !== undefined) {
+      // No TMDB key means a smart list could never fill: refused up front as
+      // 503 tmdb_not_configured by the app's error handler.
+      await getTmdb();
     }
 
     const list = await prisma.list.create({
@@ -263,8 +287,24 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         kind: body.kind as ListKind,
         profileId: request.profileId!,
         ...(description !== undefined ? { description } : {}),
+        ...(rules !== undefined ? { rules: rules as Prisma.InputJsonObject } : {}),
       },
     });
+
+    if (list.kind === ListKind.smart) {
+      // Filled before the answer, so the page opens it full. A TMDB failure
+      // still answers 201: the list exists, and its first read tries again.
+      try {
+        await resolveSmartList(list.id, request.log);
+      } catch (error) {
+        request.log.warn({ err: error, listId: list.id }, "Resolving a new smart list failed; its first read retries");
+      }
+      const [resolved, itemCount] = await Promise.all([
+        prisma.list.findUnique({ where: { id: list.id } }),
+        prisma.listItem.count({ where: { listId: list.id } }),
+      ]);
+      return reply.code(201).send({ list: { ...(resolved ?? list), itemCount } });
+    }
 
     return reply.code(201).send({ list: { ...list, itemCount: 0 } });
   });
@@ -344,6 +384,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         sortMode: list.sortMode,
         // Numbered in My order on the list view and the shared page (#1268).
         ranked: list.ranked,
+        // A smart list's rules and when they last filled it (#1274).
+        ...(list.kind === ListKind.smart
+          ? { rules: readSmartRules(list.rules), rulesResolvedAt: list.rulesResolvedAt ?? null }
+          : {}),
         // Its place among the profile's lists (#1005); null until arranged.
         position: list.position ?? null,
         createdAt: list.createdAt,
@@ -383,7 +427,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const profileId = request.profileId!;
 
     const owned = await prisma.list.findMany({
-      where: { profileId, kind: ListKind.custom },
+      where: { profileId, kind: { in: OWN_LIST_KINDS } },
       select: { id: true },
     });
     const ownedIds = new Set(owned.map((list) => list.id));
@@ -396,7 +440,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // tens of lists, not thousands, so an update per list is fine.
     await prisma.$transaction(async (tx) => {
       await tx.list.updateMany({
-        where: { profileId, kind: ListKind.custom, id: { notIn: ids } },
+        where: { profileId, kind: { in: OWN_LIST_KINDS }, id: { notIn: ids } },
         data: { position: null },
       });
       for (const [position, id] of ids.entries()) {
@@ -499,7 +543,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // getDefaultWatchlist/getDefaultCollection resolve to; the lookup is
     // repeated here rather than called, since those two create a row when they
     // find none and a delete has no business doing that.
-    if (list.kind !== ListKind.custom) {
+    if (list.kind === ListKind.watchlist || list.kind === ListKind.collection) {
       const defaultForKind = await prisma.list.findFirst({
         where: { kind: list.kind, profileId: request.profileId! },
         orderBy: { createdAt: "asc" },
@@ -682,7 +726,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
 
-    const required = "name, description, sortMode, ranked, coverUrl or backdropUrl is required";
+    const required = "name, description, sortMode, ranked, coverUrl, backdropUrl or rules is required";
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: required });
     }
@@ -696,8 +740,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       ranked?: unknown;
       coverUrl?: unknown;
       backdropUrl?: unknown;
+      rules?: unknown;
     };
     if (
+      body.rules === undefined &&
       body.name === undefined &&
       body.description === undefined &&
       body.sortMode === undefined &&
@@ -741,6 +787,14 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
 
+    // A smart list's rules (#1274), resolved again at once; no other kind has any.
+    let rules: ReturnType<typeof parseSmartRules> | undefined;
+    if (body.rules !== undefined) {
+      if (list.kind !== ListKind.smart) return reply.code(409).send({ error: "Only smart lists have rules" });
+      rules = parseSmartRules(body.rules);
+      if (typeof rules === "string") return reply.code(400).send({ error: rules });
+    }
+
     // Only the art of a title in the list: its poster for the cover, its
     // background for the backdrop. Anything else (another list's title, a
     // URL from elsewhere) is refused, so the shared page only ever shows art
@@ -764,8 +818,19 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         ...(ranked !== undefined ? { ranked } : {}),
         ...(coverUrl !== undefined ? { coverUrl } : {}),
         ...(backdropUrl !== undefined ? { backdropUrl } : {}),
+        ...(rules !== undefined ? { rules: rules as Prisma.InputJsonObject, rulesResolvedAt: null } : {}),
       },
     });
+    if (rules !== undefined) {
+      // New rules, new titles, before the answer. A failure keeps the old
+      // titles; rulesResolvedAt stays null, so the next read tries again.
+      try {
+        await resolveSmartList(list.id, request.log);
+      } catch (error) {
+        request.log.warn({ err: error, listId: list.id }, "Resolving a smart list's new rules failed; its next read retries");
+      }
+      return { list: (await prisma.list.findUnique({ where: { id: list.id } })) ?? updated };
+    }
     // Only a rename travels to a linked list; Trakt and MDBList descriptions
     // are theirs to keep.
     if (list.kind === ListKind.custom && name !== undefined && name !== list.name) {
@@ -817,6 +882,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       where: { id: request.params.id, profileId: request.profileId! },
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
+    if (refuseSmart(reply, list)) return reply;
 
     // `from` is a move rather than a whole order: `items` is the stretch of
     // the current manual order starting at `from`, rearranged, and everything
@@ -891,6 +957,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: request.params.listId, profileId: request.profileId! },
       });
       if (!list) return reply.code(404).send({ error: "List not found" });
+      if (refuseSmart(reply, list)) return reply;
 
       const where = {
         listId: list.id,
@@ -1026,6 +1093,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: request.params.listId, profileId: request.profileId! },
       });
       if (!list) return reply.code(404).send({ error: "List not found" });
+      if (refuseSmart(reply, list)) return reply;
 
       const added = await prisma.$transaction(async (tx) => {
         const present = await tx.listItem.findMany({
@@ -1147,6 +1215,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: request.params.listId, profileId: request.profileId! },
       });
       if (!list) return reply.code(404).send({ error: "List not found" });
+      if (refuseSmart(reply, list)) return reply;
 
       const type = body.type as ListItemType;
       const itemType = type as ItemType;
@@ -1211,6 +1280,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: request.params.listId, profileId: request.profileId! },
       });
       if (!list) return reply.code(404).send({ error: "List not found" });
+      if (refuseSmart(reply, list)) return reply;
 
       const removed = await prisma.listItem.deleteMany({
         where: {
@@ -1249,6 +1319,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         where: { id: request.params.listId, profileId: request.profileId! },
       });
       if (!list) return reply.code(404).send({ error: "List not found" });
+      if (refuseSmart(reply, list)) return reply;
 
       const where: { listId: string; imdbId: string; type?: ListItemType } = {
         listId: request.params.listId,
@@ -1390,9 +1461,13 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // library is the union of all of them, and asking list by list made its
   // first load grow with the number of lists. One row per membership, so a
   // title in two lists comes back twice and the client knows both.
+  //
+  // Smart lists (#1274) are left out: their titles are TMDB's results for
+  // some rules, not titles anyone put in the library, and counting them
+  // would mark a hundred strangers as "in a list" on the Shelf and Discover.
   app.get("/lists/items", async (request) => {
     const listItems = await prisma.listItem.findMany({
-      where: { list: { profileId: request.profileId! } },
+      where: { list: { profileId: request.profileId!, kind: { not: ListKind.smart } } },
       orderBy: LIST_ITEMS_ORDER_BY,
     });
     return { items: await withMetadata(listItems) };
@@ -1434,6 +1509,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       where: { id: request.params.listId, profileId: request.profileId! },
     });
     if (!list) return reply.code(404).send({ error: "List not found" });
+    // A smart list's results a day old are resolved again first (#1274).
+    await ensureFresh(list, request.log);
 
     // In the list's own sort (#1190). The cursor names the last row served,
     // and each sort is a total order, so the next page starts right after it

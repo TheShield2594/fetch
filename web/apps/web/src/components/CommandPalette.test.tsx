@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { useCommandPalette } from "../hooks/useCommandPalette";
 import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
 import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
+import { loadRecentTitles, rememberTitle } from "../utils/recentTitles";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ProfileContext } from "../hooks/useProfile";
@@ -679,6 +680,70 @@ describe("CommandPalette", () => {
       await browserBack();
       await paletteGone();
       expect(where()).toBe("/stats");
+    });
+  });
+
+  // #1295: the titles last opened, before anything is typed.
+  describe("recent titles", () => {
+    const remember = (...names: string[]) => {
+      for (const name of names) rememberTitle({ imdbId: `tt-${name.toLowerCase()}`, type: "movie", name, year: 1999, poster: null });
+    };
+    const recentGroup = () => screen.queryByRole("group", { name: "Recent titles" });
+
+    it("lists them, most recent first, above the destinations, and opens one", async () => {
+      const user = userEvent.setup();
+      remember("Arrival", "Dune", "Solaris");
+      renderPalette();
+
+      const group = recentGroup()!;
+      expect(within(group).getAllByRole("option").map((o) => o.textContent)).toEqual([
+        expect.stringContaining("Solaris"),
+        expect.stringContaining("Dune"),
+        expect.stringContaining("Arrival"),
+      ]);
+      // First in the list, so the arrow keys start on them.
+      expect(screen.getAllByRole("option")[0]).toHaveTextContent("Solaris");
+
+      await waitFor(() => expect(screen.getByLabelText("Search everything")).toHaveFocus());
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(await screen.findByText("Detail panel: Dune")).toBeInTheDocument();
+    });
+
+    it("never shows more than five", () => {
+      remember("A1", "A2", "A3", "A4", "A5", "A6");
+      renderPalette();
+
+      expect(within(recentGroup()!).getAllByRole("option")).toHaveLength(5);
+    });
+
+    it("clears them, and the group goes", async () => {
+      const user = userEvent.setup();
+      remember("Arrival");
+      renderPalette();
+
+      await user.click(screen.getByRole("button", { name: "Clear recent titles" }));
+
+      expect(recentGroup()).not.toBeInTheDocument();
+      expect(screen.queryByText("Recent titles")).not.toBeInTheDocument();
+      expect(loadRecentTitles()).toEqual([]);
+    });
+
+    it("is hidden once a query is typed", async () => {
+      const user = userEvent.setup();
+      remember("Arrival");
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "go");
+
+      expect(recentGroup()).not.toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /Arrival/ })).not.toBeInTheDocument();
+    });
+
+    it("shows nothing for a profile that has opened nothing", () => {
+      renderPalette();
+
+      expect(recentGroup()).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Clear recent titles" })).not.toBeInTheDocument();
     });
   });
 

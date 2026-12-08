@@ -6,6 +6,7 @@ import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../
 import type { PanelDetail } from "./useDetailPanel";
 import { DetailPanel } from "./DetailPanel";
 import { copyText } from "../../utils/copyText";
+import { loadRecentTitles } from "../../utils/recentTitles";
 
 vi.mock("../../utils/copyText", () => ({ copyText: vi.fn() }));
 
@@ -928,5 +929,25 @@ describe("franchiseListName", () => {
     const { franchiseListName } = await import("./CollectionSection");
     expect(franchiseListName("Alien Collection", ["Watchlist"])).toBe("Alien Collection");
     expect(franchiseListName("Alien Collection", ["alien collection", "Alien Collection (2)"])).toBe("Alien Collection (3)");
+  });
+});
+
+// #1295: what the command palette offers before anything is typed.
+describe("DetailPanel recent titles", () => {
+  it("records each title it shows, hops included, newest first", () => {
+    const { rerender, props } = renderPanel();
+    rerender(<DetailPanel {...props} item={SERIES} />);
+
+    expect(loadRecentTitles().map((t) => t.name)).toEqual(["Severance", "Solaris"]);
+    expect(loadRecentTitles()[1]).toEqual({ imdbId: "tt-solaris", type: "movie", name: "Solaris", year: 1972, poster: null });
+  });
+
+  it("waits for a pasted link's real name rather than recording the bare id", () => {
+    const placeholder = { ...MOVIE, name: MOVIE.imdbId, year: null };
+    const { rerender, props } = renderPanel({ item: placeholder });
+    expect(loadRecentTitles()).toEqual([]);
+
+    rerender(<DetailPanel {...props} item={MOVIE} />);
+    expect(loadRecentTitles().map((t) => t.name)).toEqual(["Solaris"]);
   });
 });

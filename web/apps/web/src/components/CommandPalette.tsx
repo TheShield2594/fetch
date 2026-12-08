@@ -4,6 +4,7 @@ import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, Use
 import { api, type ListItemWithMeta, type SearchResult } from "../api";
 import { readCache } from "../utils/dataCache";
 import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
+import { clearRecentTitles, loadRecentTitles, recentTitleResult, type RecentTitle } from "../utils/recentTitles";
 import { Poster } from "./Poster";
 import { useOnTitleClose, useTitlePanel } from "./media-detail/titlePanel";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -52,6 +53,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  // The titles last opened in the panel, read on each open (#1295).
+  const [recentTitles, setRecentTitles] = useState<RecentTitle[]>([]);
   const activeRowRef = useRef<HTMLButtonElement>(null);
   const viewportStyle = useVisualViewport(open);
   // On screen: `open`, and then for as long as the exit plays. `open` can drop
@@ -78,7 +81,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   // keeps the backdrop reading as one surface. State rather than a render-time
   // ref read, so the class can't flip mid-session and replay the fade.
   const [scrimHandedBack, setScrimHandedBack] = useState(false);
-  useOnTitleClose(() => { if (open) setScrimHandedBack(true); });
+  // Back from a title opened here, which is now the most recent one.
+  useOnTitleClose(() => {
+    if (!open) return;
+    setScrimHandedBack(true);
+    setRecentTitles(loadRecentTitles());
+  });
 
   // Bottom of the stack relative to any DetailPanel opened from a result, so
   // Escape closes the panel back to the palette rather than both at once.
@@ -95,6 +103,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (open) {
       setQuery("");
       setResults([]);
+      setRecentTitles(loadRecentTitles());
       setActiveIndex(0);
       // The palette stays mounted across open/close cycles, so a fresh open
       // has to clear the previous close's exit state — and a fresh open means
@@ -264,10 +273,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
    * the count the arrow keys clamp to, what Enter opens — reads this list, so
    * `aria-activedescendant` always names an element that is in the document.
    */
+  //
+  // With nothing typed, the titles are the ones opened most recently (#1295).
   const libraryIds = new Set(libraryResults.map((r) => r.imdbId));
-  const shownResults = [...libraryResults, ...results]
-    .filter((r, i, all) => all.findIndex((other) => other.imdbId === r.imdbId) === i)
-    .slice(0, 8);
+  const shownResults = query.trim()
+    ? [...libraryResults, ...results]
+        .filter((r, i, all) => all.findIndex((other) => other.imdbId === r.imdbId) === i)
+        .slice(0, 8)
+    : recentTitles.map(recentTitleResult);
   // With a query, the last option is always the way to the full Search page.
   const hasSeeAll = query.trim() !== "";
   const quickItems = shownResults.length + visibleActions.length;
@@ -405,15 +418,40 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             </p>
           )}
 
+          {/* Outside the listbox, whose children can only be options: the
+              group's visible heading, and the one control on it. */}
+          {!query.trim() && shownResults.length > 0 && (
+            <div className="flex items-center justify-between px-4 pb-1">
+              <p aria-hidden="true" className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+                Recent titles
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  clearRecentTitles();
+                  setRecentTitles([]);
+                  setActiveIndex(0);
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear recent titles"
+                className="rounded px-1 text-xs font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
           <div id={listId} role="listbox" aria-label="Suggestions" aria-busy={searching || undefined}>
             {shownResults.length > 0 && (
-              <div className="px-2 pb-2" role="group" aria-label="Titles">
-                <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
-                  Titles
-                </p>
+              <div className="px-2 pb-2" role="group" aria-label={query.trim() ? "Titles" : "Recent titles"}>
+                {query.trim() && (
+                  <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+                    Titles
+                  </p>
+                )}
                 {shownResults.map((r, i) => (
                   <button
-                    key={r.imdbId}
+                    key={`${r.type}:${r.imdbId}`}
                     id={optionId(i)}
                     ref={activeIndex === i ? activeRowRef : undefined}
                     type="button"

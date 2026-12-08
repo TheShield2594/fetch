@@ -40,6 +40,7 @@ import { titleHref } from "./titleAddress";
 import { closeWithTransition } from "../../utils/viewTransitionClose";
 import { askOrLogNow } from "../../utils/watchDatePrompt";
 import { CHANGE_DATE_LABEL } from "../../utils/markWatched";
+import { rememberTitle } from "../../utils/recentTitles";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -181,6 +182,20 @@ export function DetailPanel({
     dialogRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dialogRef is a stable ref from useFocusTrap
   }, [item.imdbId, item.type]);
+
+  /*
+   * The palette's recent titles (#1295): each title shown here, hops
+   * included. Not the bare id a pasted link opens on — `useDetailPanel`'s
+   * placeholder names the title by its id until the real name lands, and that
+   * is when it counts. Here rather than in `TitlePanelProvider`, which is
+   * shell code in the cold-start bundle; this panel only ever draws what the
+   * provider opened.
+   */
+  const named = item.name !== item.imdbId;
+  useEffect(() => {
+    if (named) rememberTitle(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per title, with what it had when named
+  }, [item.imdbId, item.type, named]);
 
   // Cast, providers, recommendations and seasons all arrive together in `detail`
   // — one request made by `useDetailPanel`, rather than the five this component

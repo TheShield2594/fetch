@@ -1838,7 +1838,16 @@ describe("ListsPage merging a list into another (#1265)", () => {
       }
     );
     addToListBulk.mockReset();
-    addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
+    // What the server does: the added titles join the target, unplaced, newest.
+    addToListBulk.mockImplementation(async (listId, items) => {
+      if (listId === HORROR.id) {
+        horrorItems = [
+          ...horrorItems,
+          ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), addedAt: "2026-02-01T00:00:00.000Z" })),
+        ];
+      }
+      return { added: items };
+    });
     reorderList.mockReset();
     reorderList.mockResolvedValue(undefined as never);
     vi.mocked(api.removeFromListBulk).mockReset();
@@ -1879,14 +1888,11 @@ describe("ListsPage merging a list into another (#1265)", () => {
       { type: "movie", imdbId: "tt-solaris", title: "Solaris" },
       { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
     ]);
+    // A move of the stretch after Stalker, Alien: just the new titles, in Sci-Fi Night's order.
     expect(reorderList).toHaveBeenCalledTimes(1);
     expect(reorderList.mock.calls[0]![0]).toBe(HORROR.id);
-    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual([
-      "tt-stalker",
-      "tt-alien",
-      "tt-solaris",
-      "tt-mirror",
-    ]);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(2);
     // This list is left as it was.
     expect(api.removeFromListBulk).not.toHaveBeenCalled();
     expect(screen.getByText("Solaris")).toBeInTheDocument();
@@ -1899,7 +1905,7 @@ describe("ListsPage merging a list into another (#1265)", () => {
       horrorItems = [
         { ...itemIn(HORROR, "Alien"), position: 0 },
         { ...itemIn(HORROR, "Stalker"), position: 1 },
-        ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), position: null })),
+        ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), addedAt: "2026-02-01T00:00:00.000Z" })),
       ];
       return { added: items };
     });
@@ -1911,15 +1917,27 @@ describe("ListsPage merging a list into another (#1265)", () => {
     await user.click(picker.getByRole("button", { name: "Horror" }));
 
     expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
-    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual([
-      "tt-alien",
-      "tt-stalker",
-      "tt-solaris",
-      "tt-mirror",
-    ]);
+    // Only the stretch after the arrangement is sent, so Alien, Stalker stands.
+    expect(reorderList).toHaveBeenCalledTimes(1);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(2);
   });
 
-  it("leaves the new titles after the arrangement, without a reorder, past the server's 5,000-title cap", async () => {
+  it("reads the order again and moves once more when the list changed under the move (409)", async () => {
+    reorderList.mockRejectedValueOnce(new ApiError("The list changed; reload it and arrange again", 409));
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    expect(reorderList).toHaveBeenCalledTimes(2);
+    expect(reorderList.mock.calls[1]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+  });
+
+  it("keeps this list's order for the new titles past the server's 5,000-title cap on a reorder", async () => {
     horrorItems = Array.from({ length: 4999 }, (_, i) => ({ ...itemIn(HORROR, `Old${i}`), position: i }));
     const user = userEvent.setup();
     renderPage(`/lists?list=${SCIFI.id}`);
@@ -1929,7 +1947,9 @@ describe("ListsPage merging a list into another (#1265)", () => {
     await user.click(picker.getByRole("button", { name: "Horror" }));
 
     expect(await screen.findByText("Added 3 titles to Horror")).toBeInTheDocument();
-    expect(reorderList).not.toHaveBeenCalled();
+    expect(reorderList).toHaveBeenCalledTimes(1);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-stalker", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(4999);
   });
 
   it("adds in chunks of 500, in the list's sort, and leaves a never-arranged target's order alone", async () => {

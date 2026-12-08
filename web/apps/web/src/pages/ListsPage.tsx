@@ -1604,19 +1604,32 @@ function ListView({
         return;
       }
       // An arranged target's new titles have no place in it yet, so they sit
-      // after the arranged ones, newest first; one reorder puts them there in
-      // this list's order instead. The arrangement is read again after the
-      // adds, so one saved meanwhile (another tab) is kept rather than
-      // overwritten with what was read before them. Past the server's cap on
-      // a reorder, the titles stay where they are, after the arrangement.
+      // after the arranged ones, newest first. They go to its end in this
+      // list's order with a move (`from`): only the stretch from the first
+      // title out of place onward is sent, so a target of any size fits the
+      // server's cap on a reorder, and the server refuses (409) if another tab
+      // changed that stretch meanwhile rather than overwriting it. Then the
+      // order is read again and the move tried once more.
       let orderNote = "";
       if (arrangementOf(theirs)) {
-        try {
+        const added = new Set(done.map(itemKey));
+        const appendInOrder = async () => {
           const { items: now } = await api.getListItems(target.id);
-          const added = new Set(done.map(itemKey));
-          const arrangement = arrangementOf(now.filter((item) => !added.has(itemKey(item))));
-          if (arrangement && arrangement.length + done.length <= MAX_REORDER_ITEMS) {
-            await api.reorderList(target.id, [...arrangement, ...done]);
+          const current = sortItems(now, "manual");
+          const wanted = [...current.filter((item) => !added.has(itemKey(item))), ...done];
+          let from = 0;
+          while (from < current.length && itemKey(current[from]!) === itemKey(wanted[from]!)) from += 1;
+          const stretch = wanted.slice(from);
+          if (stretch.length === 0) return;
+          if (stretch.length > MAX_REORDER_ITEMS) throw new Error("too many to place");
+          await api.reorderList(target.id, stretch, from);
+        };
+        try {
+          try {
+            await appendInOrder();
+          } catch (err) {
+            if (!(err instanceof ApiError && err.status === 409)) throw err;
+            await appendInOrder();
           }
         } catch {
           orderNote = "; couldn't put them at the end of its order";

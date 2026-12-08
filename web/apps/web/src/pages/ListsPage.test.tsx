@@ -1231,3 +1231,57 @@ describe("ListsPage on the TV", () => {
     expect(screen.getAllByRole("button", { name: "Show on TV" })).toHaveLength(1);
   });
 });
+
+// #1258: the shared page's "Copy to my Fetch" lands here.
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn() }));
+vi.mock("../api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/client")>();
+  return {
+    ...actual,
+    request: (path: string, init?: RequestInit) => {
+      const match = /^\/shared\/lists\/([^/]+)\/([^/]+)\/copy$/.exec(path);
+      return match && init?.method === "POST"
+        ? sharedCopyApi.copySharedList(match[1], match[2])
+        : actual.request(path, init);
+    },
+  };
+});
+
+describe("ListsPage copying a shared list", () => {
+  const SHARED_ID = "22222222-2222-4222-8222-222222222222";
+  const KEY = "k".repeat(43);
+  const COPY: CatalogList = { id: "l-copy", name: "Films to watch together", kind: "custom", itemCount: 1 };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    sharedCopyApi.copySharedList.mockReset();
+  });
+
+  it("copies once, drops the request from the address, and opens the copy", async () => {
+    sharedCopyApi.copySharedList.mockResolvedValue({ list: COPY });
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+    window.sessionStorage.setItem("fetch:pending-shared-copy", `${SHARED_ID}/${KEY}`);
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    expect(await screen.findByText("Copied “Films to watch together” to your lists")).toBeInTheDocument();
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-copy"));
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1);
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledWith(SHARED_ID, KEY);
+    expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBeNull();
+  });
+
+  it("says so when the list isn't shared any more", async () => {
+    sharedCopyApi.copySharedList.mockRejectedValue(new ApiError("gone", 404));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    expect(await screen.findByText("This list isn't shared any more")).toBeInTheDocument();
+    await waitFor(() => expect(currentSearch()).toBe(""));
+  });
+
+  it("ignores a malformed request", async () => {
+    renderPage("/lists?copyShared=nonsense");
+
+    await waitFor(() => expect(currentSearch()).toBe(""));
+    expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
+  });
+});

@@ -5,6 +5,7 @@ import { ListBackdrop } from "../components/ListBackdrop";
 import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
+import { copySharedHref, rememberSharedCopy } from "../utils/sharedCopy";
 
 type SharedItem = {
   type: "movie" | "series";
@@ -110,6 +111,16 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
                 {state.data.list.description}
               </p>
             )}
+            {/* A plain link into the signed-in app (#1258): this page asks
+                nothing of a session. The note it leaves in this tab carries
+                the copy through a sign-in that lands somewhere else. */}
+            <a
+              href={copySharedHref(listId, shareKey)}
+              onClick={() => rememberSharedCopy(`${listId}/${shareKey}`)}
+              className="btn-primary mt-4 inline-flex"
+            >
+              Copy to my Fetch
+            </a>
           </header>
 
           {state.data.items.length === 0 ? (

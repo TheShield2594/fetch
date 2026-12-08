@@ -5,16 +5,23 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const LIST_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
-  list: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-  listItem: { findMany: vi.fn() },
+  list: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+  listItem: { findMany: vi.fn(), createMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   item: { findMany: vi.fn() },
+  $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 const backfillMissingMetadata = vi.fn();
 vi.mock("../lib/metadata.js", () => ({ backfillMissingMetadata }));
+const session = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("../lib/profile.js", () => ({
-  resolveProfile: async (request: { profileId?: string }) => {
+  resolveProfile: async (
+    request: { profileId?: string },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown } }
+  ) => {
+    if (!session.signedIn) return reply.code(401).send({ error: "Not signed in" });
     request.profileId = PROFILE_ID;
   },
 }));
@@ -26,6 +33,8 @@ describe("shared lists", () => {
   const original = process.env.API_TOKEN;
   beforeEach(() => {
     vi.clearAllMocks();
+    session.signedIn = true;
+    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
     process.env.API_TOKEN = "a-test-token";
     prismaMock.list.update.mockResolvedValue({});
     prismaMock.item.findMany.mockResolvedValue([]);
@@ -204,6 +213,139 @@ describe("shared lists", () => {
       const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
 
       expect(response.statusCode).toBe(404);
+    });
+  });
+
+  // #1258: "Copy to my Fetch" on the shared page lands the signed-in app here.
+  describe("copying a shared list", () => {
+    const NEW_ID = "33333333-3333-4333-8333-333333333333";
+    const source = (overrides: Record<string, unknown> = {}) =>
+      prismaMock.list.findUnique.mockResolvedValue({
+        id: LIST_ID,
+        name: "Films to watch together",
+        description: "For Fridays",
+        shareGeneration: 1,
+        sortMode: "manual",
+        ...overrides,
+      });
+    const copy = async (key?: string) =>
+      (await buildApp()).inject({ method: "POST", url: `/shared/lists/${LIST_ID}/${key ?? (await keyFor(1))}/copy` });
+
+    beforeEach(() => {
+      prismaMock.list.findMany.mockResolvedValue([{ name: "Watchlist" }]);
+      prismaMock.list.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+        id: NEW_ID,
+        description: null,
+        position: null,
+        createdAt: new Date("2026-12-01T00:00:00.000Z"),
+        ...data,
+      }));
+      prismaMock.listItem.createMany.mockResolvedValue({ count: 0 });
+    });
+
+    it("copies every title into the caller's profile in the shared order, with positions", async () => {
+      source();
+      prismaMock.listItem.findMany.mockResolvedValue([
+        { type: "series", imdbId: "tt3" },
+        { type: "movie", imdbId: "tt1" },
+        { type: "movie", imdbId: "tt2" },
+      ]);
+
+      const response = await copy();
+
+      expect(response.statusCode).toBe(201);
+      expect(prismaMock.listItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { listId: LIST_ID }, take: 5000 })
+      );
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: {
+          name: "Films to watch together",
+          kind: "custom",
+          profileId: PROFILE_ID,
+          sortMode: "manual",
+          description: "For Fridays",
+        },
+      });
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+        data: [
+          { listId: NEW_ID, type: "series", imdbId: "tt3", position: 0 },
+          { listId: NEW_ID, type: "movie", imdbId: "tt1", position: 1 },
+          { listId: NEW_ID, type: "movie", imdbId: "tt2", position: 2 },
+        ],
+        skipDuplicates: true,
+      });
+      expect(response.json().list).toMatchObject({
+        id: NEW_ID,
+        name: "Films to watch together",
+        kind: "custom",
+        itemCount: 3,
+        link: null,
+        sharePath: null,
+        coverUrl: null,
+        backdropUrl: null,
+      });
+      // Nothing of the source's sharing, link or art goes along.
+      const created = prismaMock.list.create.mock.calls[0]![0].data;
+      expect(created).not.toHaveProperty("shareGeneration");
+      expect(created).not.toHaveProperty("coverUrl");
+      expect(created).not.toHaveProperty("backdropUrl");
+      expect(created).not.toHaveProperty("link");
+    });
+
+    it("follows a metadata sort through the ordered keys", async () => {
+      source({ sortMode: "year" });
+      prismaMock.$queryRaw.mockResolvedValue([{ type: "movie", imdbId: "tt9" }]);
+
+      await copy();
+
+      expect(prismaMock.listItem.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.listItem.createMany).toHaveBeenCalledWith({
+        data: [{ listId: NEW_ID, type: "movie", imdbId: "tt9", position: 0 }],
+        skipDuplicates: true,
+      });
+    });
+
+    it("names a second copy \"<name> (2)\"", async () => {
+      source();
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      prismaMock.list.findMany.mockResolvedValue([{ name: "films to watch together" }, { name: "Films to watch together (2)" }]);
+
+      const response = await copy();
+
+      expect(response.json().list.name).toBe("Films to watch together (3)");
+      expect(prismaMock.listItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a wrong key", 1, "x".repeat(43)],
+      ["a replaced link", 2, null],
+      ["an unshared list", -1, null],
+    ])("404s for %s, and creates nothing", async (_label, generation, key) => {
+      source({ shareGeneration: generation });
+
+      const response = await copy(key ?? undefined);
+
+      expect(response.statusCode).toBe(404);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
+    });
+
+    it("keeps a numbered name within the 100-character cap", async () => {
+      const { copyName } = await import("./shared-lists.js");
+      const long = "x".repeat(120);
+      expect(copyName(long, [])).toBe("x".repeat(100));
+      const second = copyName(long, ["x".repeat(100)]);
+      expect(second).toBe(`${"x".repeat(96)} (2)`);
+      expect(second.length).toBe(100);
+    });
+
+    it("401s without a session", async () => {
+      session.signedIn = false;
+      source();
+
+      const response = await copy();
+
+      expect(response.statusCode).toBe(401);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
     });
   });
 });

@@ -53,6 +53,8 @@ import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reor
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { inBulkChunks } from "../utils/bulkChunks";
+import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
+import { request } from "../api/client";
 
 /*
  * Lists.
@@ -147,6 +149,14 @@ function writeSortReversed(listId: string, reversed: boolean): void {
 // Metadata rows are backfilled in the background, so an item can arrive without
 // one. Fall back to the title captured when it was added before showing the bare
 // IMDb ID, which is never what the user is looking for.
+// Copies a shared list into the current profile, in the shared list's order
+// (#1258). Here rather than with the other list calls in api/lists.ts, which
+// every page's first load carries, because only this page makes it.
+const copySharedList = (listId: string, key: string) =>
+  request<{ list: CatalogList }>(`/shared/lists/${encodeURIComponent(listId)}/${encodeURIComponent(key)}/copy`, {
+    method: "POST",
+  });
+
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
 
 /**
@@ -1524,6 +1534,50 @@ export function ListsPage() {
     void loadLists(controller.signal);
     return () => controller.abort();
   }, [loadLists]);
+
+  // "Copy to my Fetch" from a shared list's page (#1258): the copy is made
+  // once, then the address drops the request and the copy opens. The ref
+  // keeps StrictMode's second effect, and a re-render, from copying again.
+  const copyValue = searchParams.get(COPY_SHARED_PARAM);
+  const copyStartedRef = useRef<string | null>(null);
+  const { showToast } = useToast();
+  useEffect(() => {
+    if (copyValue === null || copyStartedRef.current === copyValue) return;
+    copyStartedRef.current = copyValue;
+    forgetSharedCopy();
+    const dropParam = (openId?: string) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(COPY_SHARED_PARAM);
+          if (openId) next.set("list", openId);
+          return next;
+        },
+        { replace: true }
+      );
+    const target = parseCopyShared(copyValue);
+    if (!target) {
+      dropParam();
+      return;
+    }
+    void (async () => {
+      try {
+        const { list } = await copySharedList(target.listId, target.key);
+        setLists((prev) => (prev.some((l) => l.id === list.id) ? prev : [...prev, list]));
+        dropParam(list.id);
+        showToast(`Copied “${list.name}” to your lists`, "success");
+        void loadLists();
+      } catch (err) {
+        dropParam();
+        showToast(
+          err instanceof ApiError && err.status === 404
+            ? "This list isn't shared any more"
+            : `Couldn't copy the list (${reasonOf(err, "unknown error")})`,
+          "error"
+        );
+      }
+    })();
+  }, [copyValue, loadLists, setLists, setSearchParams, showToast]);
 
   // A title added to or taken off a list in the panel moves that list's count
   // and maybe its cover, on the index and in the header of an open list.

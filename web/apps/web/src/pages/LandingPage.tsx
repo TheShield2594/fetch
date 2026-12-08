@@ -16,6 +16,7 @@ import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearBootLanding } from "../utils/bootLanding";
 import { handOffWithTransition } from "../utils/viewTransition";
+import { afterSignIn } from "../utils/sharedCopy";
 import {
   DotDisplay,
   Dots,
@@ -610,8 +611,8 @@ export function LandingPage({
   onSignedIn,
   onNeedsWizard,
 }: {
-  /** Signed in with nothing left to do: the app takes over. */
-  onSignedIn: () => void;
+  /** Signed in with nothing left to do: the app takes over, at `next` when given. */
+  onSignedIn: (next?: string) => void;
   /**
    * Something only the setup card handles: no admin yet (first run), or a
    * password that has to be changed before going further.
@@ -652,7 +653,8 @@ export function LandingPage({
   }, []);
 
   // Signed in: the big FETCH carries over into the next screen's wordmark.
-  const signedIn = () => handOffWithTransition(onSignedIn);
+  // A shared list's "Copy to my Fetch" that needed a sign-in first (#1258).
+  const signedIn = () => handOffWithTransition(() => onSignedIn(afterSignIn()));
   const toSetupCard = () => handOffWithTransition(onNeedsWizard);
 
   return (

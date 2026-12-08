@@ -30,6 +30,7 @@ import {
 import { ssoApi, ssoErrorMessage, type SsoOutcome, takeSsoOutcome } from "../api/sso";
 import { lockoutEnd, CopyableCommand, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearSetupProgress, readSetupProgress, writeSetupProgress } from "../utils/setupProgress";
+import { afterSignIn } from "../utils/sharedCopy";
 import { USERNAME_PATTERN, USERNAME_RULE } from "../utils/username";
 
 /** The README's quick start, where the `.env` file and its `API_TOKEN` line are walked through. */
@@ -1217,7 +1218,7 @@ export const TV_SETUP_AFTER_WIZARD = "/tv/setup?step=sources";
 
 /** `onComplete` is told where to go next when that isn't the Shelf. */
 export function SetupWizard({
-  onComplete,
+  onComplete: onCompleteProp,
   reason = null,
 }: {
   onComplete: (next?: string) => void;
@@ -1228,6 +1229,12 @@ export function SetupWizard({
    */
   reason?: "expired" | null;
 }) {
+  // A shared list's "Copy to my Fetch" that needed a sign-in first goes on
+  // to the copy (#1258), unless the wizard names somewhere else.
+  const onComplete = useCallback(
+    (next?: string) => onCompleteProp(next ?? afterSignIn()),
+    [onCompleteProp]
+  );
   const [inviteCode] = useState(() => inviteCodeFromPath(window.location.pathname));
   // A first run left part-way (a reload, a crash, a closed tab, "Finish
   // later") picks up at the step it reached rather than being lost (#979).

@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
-import { ItemType, MetadataType } from "@prisma/client";
+import { ItemType, ListKind, ListSortMode, MetadataType } from "@prisma/client";
 import { backfillMissingMetadata } from "../lib/metadata.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -23,6 +23,28 @@ import { UUID_V4_PATTERN } from "../lib/types.js";
 
 /** Far more than a list anyone reads top to bottom, and a bound on what an anonymous request can ask for. */
 const MAX_SHARED_ITEMS = 1000;
+
+/** How many titles a copy takes: the most one reorder can arrange (routes/lists.ts). */
+const MAX_COPIED_ITEMS = 5000;
+
+/** The cap POST /lists puts on a name (#1000). */
+const MAX_LIST_NAME = 100;
+
+/**
+ * A name for the copy that none of the profile's lists has yet: the shared
+ * list's own, cut to the cap, then " (2)", " (3)" … with the base cut to make
+ * room. Compared as the lists index reads them: trimmed, any case.
+ */
+export const copyName = (source: string, taken: readonly string[]): string => {
+  const base = source.trim().slice(0, MAX_LIST_NAME).trim() || "Shared list";
+  const names = new Set(taken.map((name) => name.trim().toLowerCase()));
+  if (!names.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) {
+    const suffix = ` (${n})`;
+    const candidate = `${base.slice(0, MAX_LIST_NAME - suffix.length).trimEnd()}${suffix}`;
+    if (!names.has(candidate.toLowerCase())) return candidate;
+  }
+};
 
 export const listSharePath = (listId: string, generation: number | null | undefined): string | null => {
   if (!isLiveGeneration(generation)) return null;
@@ -178,6 +200,84 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           };
         }),
       };
+    }
+  );
+
+  // ─── Copying a shared list into the caller's profile (#1258) ───
+  //
+  // The shared page links to /lists?copyShared=<id>/<key> rather than calling
+  // this itself, so the page keeps making no credentialed request; the signed-in
+  // app calls this. The copy is a plain custom list in the shared list's order:
+  // never its Trakt or MDBList link, its share link or its cover.
+  app.post<{ Params: { listId: string; key: string } }>(
+    "/shared/lists/:listId/:key/copy",
+    { preHandler: resolveProfile, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { listId, key } = request.params;
+      const notFound = () => reply.code(404).send({ error: "This list isn't shared, or the link is out of date." });
+      if (!UUID_V4_PATTERN.test(listId)) return notFound();
+
+      const source = await prisma.list.findUnique({
+        where: { id: listId },
+        select: { id: true, name: true, description: true, shareGeneration: true, sortMode: true },
+      });
+      if (!source || !shareKeyMatches(key, "list", listId, source.shareGeneration)) return notFound();
+
+      // The order the shared page shows (#1190), the whole list up to the cap.
+      const orderBy = listItemOrderBy(source.sortMode);
+      const items = orderBy
+        ? await prisma.listItem.findMany({
+            where: { listId },
+            orderBy,
+            take: MAX_COPIED_ITEMS,
+            select: { type: true, imdbId: true },
+          })
+        : await orderedListItemKeys(listId, source.sortMode, { limit: MAX_COPIED_ITEMS });
+
+      const profileId = request.profileId!;
+      const list = await prisma.$transaction(async (tx) => {
+        const taken = await tx.list.findMany({ where: { profileId }, select: { name: true } });
+        const created = await tx.list.create({
+          data: {
+            name: copyName(source.name, taken.map((row) => row.name)),
+            kind: ListKind.custom,
+            profileId,
+            sortMode: ListSortMode.manual,
+            ...(source.description ? { description: source.description } : {}),
+          },
+        });
+        if (items.length > 0) {
+          await tx.listItem.createMany({
+            data: items.map((item, position) => ({
+              listId: created.id,
+              type: item.type,
+              imdbId: item.imdbId,
+              position,
+            })),
+            skipDuplicates: true,
+          });
+        }
+        return created;
+      });
+
+      // The shape GET /lists gives each list, so the page can open it at once.
+      return reply.code(201).send({
+        list: {
+          id: list.id,
+          name: list.name,
+          description: list.description ?? null,
+          kind: list.kind,
+          sortMode: list.sortMode,
+          position: list.position ?? null,
+          createdAt: list.createdAt,
+          itemCount: items.length,
+          covers: [],
+          coverUrl: null,
+          backdropUrl: null,
+          link: null,
+          sharePath: null,
+        },
+      });
     }
   );
 };

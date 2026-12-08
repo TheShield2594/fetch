@@ -26,19 +26,25 @@ export const discoverApi = {
       yearMin?: string | undefined;
       yearMax?: string | undefined;
       ratingMin?: string | undefined;
+      /** A streaming service key; the API applies it only with no `query`. */
+      provider?: string | undefined;
+      /** ISO 639-1 original language. */
+      language?: string | undefined;
+      /** Runtime bounds in minutes; the API applies them only with no `query`. */
+      runtimeMin?: number | undefined;
+      runtimeMax?: number | undefined;
       sort?: string | undefined;
       page?: number | undefined;
     },
     signal?: AbortSignal
   ) {
+    const { query, sort, page, ...filters } = params;
     const qs = new URLSearchParams({ type });
-    if (params.query) qs.set("q", params.query);
-    if (params.genre) qs.set("genre", params.genre);
-    if (params.yearMin) qs.set("yearMin", params.yearMin);
-    if (params.yearMax) qs.set("yearMax", params.yearMax);
-    if (params.ratingMin) qs.set("ratingMin", params.ratingMin);
-    if (params.sort && params.sort !== "relevance") qs.set("sort", params.sort);
-    if (params.page && params.page > 1) qs.set("page", String(params.page));
+    if (query) qs.set("q", query);
+    // Every filter goes under its own name, and only when it is set.
+    for (const [key, value] of Object.entries(filters)) if (value) qs.set(key, String(value));
+    if (sort && sort !== "relevance") qs.set("sort", sort);
+    if (page && page > 1) qs.set("page", String(page));
     return request<{ results: SearchResult[]; page: number; nextPage: number | null }>(
       `/search/browse?${qs}`,
       { signal, timeoutMs: 20000 }

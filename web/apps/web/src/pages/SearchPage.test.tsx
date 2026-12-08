@@ -437,6 +437,60 @@ describe("SearchPage filters", () => {
     expect(lastAsk("movie")).toMatchObject({ query: "", genre: "Horror", yearMin: "1980", yearMax: "1989" });
   });
 
+  // #1312: TMDB filters by service only on /discover, so it is a browse-only filter.
+  it("browses by streaming service with nothing typed, and keeps it in the URL", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?genre=Horror");
+    await screen.findByText("Alien");
+
+    // An active filter opens the panel on arrival.
+    await user.selectOptions(screen.getByLabelText("Streaming on"), "netflix");
+
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ query: "", provider: "netflix" }));
+    expect(screen.getByTestId("search-params").textContent).toContain("provider=netflix");
+  });
+
+  it("disables the service filter while a query is typed, says why, and doesn't send it", async () => {
+    renderPage("/search?q=night&provider=netflix");
+    await screen.findByText("Alien");
+
+    const select = screen.getByLabelText("Streaming on");
+    expect(select).toBeDisabled();
+    expect(select).toHaveAccessibleDescription("Clear the search to filter by service");
+    expect(lastAsk("movie")?.provider).toBeUndefined();
+  });
+
+  // #1311
+  it("browses by original language and length with nothing typed, and keeps both in the URL", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?genre=Horror");
+    await screen.findByText("Alien");
+
+    await user.selectOptions(screen.getByLabelText("Original language"), "Korean");
+    await user.selectOptions(screen.getByLabelText("Length"), "Under 1 hour");
+
+    await waitFor(() =>
+      expect(lastAsk("movie")).toMatchObject({ query: "", language: "ko", runtimeMax: 60 })
+    );
+    expect(lastAsk("movie")?.runtimeMin).toBeUndefined();
+    const params = screen.getByTestId("search-params").textContent;
+    expect(params).toContain("language=ko");
+    expect(params).toContain("length=under60");
+  });
+
+  it("sends the language with a query, but disables the length and doesn't send it", async () => {
+    renderPage("/search?q=night&language=ja&length=over120");
+    await screen.findByText("Alien");
+
+    expect(screen.getByLabelText("Original language")).toBeEnabled();
+    const length = screen.getByLabelText("Length");
+    expect(length).toBeDisabled();
+    expect(length).toHaveAccessibleDescription("Clear the search to filter by length");
+    expect(lastAsk("movie")).toMatchObject({ query: "night", language: "ja" });
+    expect(lastAsk("movie")?.runtimeMin).toBeUndefined();
+    expect(lastAsk("movie")?.runtimeMax).toBeUndefined();
+  });
+
   it("starts a real browse from a genre on the empty page", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -488,7 +542,7 @@ describe("SearchPage filters", () => {
 
   it("clears the filters without clearing the search", async () => {
     const user = userEvent.setup();
-    renderPage("/search?q=sci&genre=Horror");
+    renderPage("/search?q=sci&genre=Horror&provider=netflix&language=ja&length=under30");
     await screen.findByText("Alien");
 
     await user.click(screen.getByRole("button", { name: /^clear filters$/i }));

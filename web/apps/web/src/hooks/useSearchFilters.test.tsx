@@ -23,13 +23,16 @@ describe("useSearchFilters", () => {
         yearMin: "",
         yearMax: "",
         ratingMin: "",
+        provider: "",
+        language: "",
+        length: "",
         sort: "relevance",
       });
     });
 
     it("reads every supported param", () => {
       const { result } = renderFilters(
-        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&yearMax=2020&ratingMin=7&sort=rating"
+        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&yearMax=2020&ratingMin=7&provider=netflix&language=ja&length=under60&sort=rating"
       );
       expect(result.current.filters).toEqual({
         query: "dune",
@@ -38,8 +41,22 @@ describe("useSearchFilters", () => {
         yearMin: "1990",
         yearMax: "2020",
         ratingMin: "7",
+        provider: "netflix",
+        language: "ja",
+        length: "under60",
         sort: "rating",
       });
+    });
+
+    it("ignores a language or length outside the offered set", () => {
+      const { result } = renderFilters("/search?language=xx&length=forever");
+      expect(result.current.filters.language).toBe("");
+      expect(result.current.filters.length).toBe("");
+    });
+
+    it("ignores a streaming service it doesn't know", () => {
+      const { result } = renderFilters("/search?provider=nope");
+      expect(result.current.filters.provider).toBe("");
     });
 
     it("ignores a genre Search can't browse, rather than send it (#1101)", () => {
@@ -117,7 +134,7 @@ describe("useSearchFilters", () => {
   describe("clearFilters", () => {
     it("keeps the query, media type and sort but clears the filters", () => {
       const { result } = renderFilters(
-        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&ratingMin=7&sort=rating"
+        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&ratingMin=7&provider=netflix&language=ko&length=over120&sort=rating"
       );
 
       act(() => result.current.clearFilters());
@@ -128,6 +145,9 @@ describe("useSearchFilters", () => {
         genre: "",
         yearMin: "",
         ratingMin: "",
+        provider: "",
+        language: "",
+        length: "",
         // A sort orders what is there; clearing filters doesn't reset it.
         sort: "rating",
       });
@@ -150,6 +170,18 @@ describe("useSearchFilters", () => {
     it("counts genre, year range and rating separately, and not the sort", () => {
       const { result } = renderFilters("/search?genre=Horror&yearMin=1990&ratingMin=7&sort=title");
       expect(result.current.activeFilterCount).toBe(3);
+    });
+
+    it("counts a streaming service as a filter", () => {
+      const { result } = renderFilters("/search?provider=netflix&genre=Drama");
+      expect(result.current.hasActiveFilters).toBe(true);
+      expect(result.current.activeFilterCount).toBe(2);
+    });
+
+    it("counts the original language and the length as filters", () => {
+      const { result } = renderFilters("/search?language=ko&length=under30");
+      expect(result.current.hasActiveFilters).toBe(true);
+      expect(result.current.activeFilterCount).toBe(2);
     });
 
     it("doesn't call a sort on its own a filter", () => {

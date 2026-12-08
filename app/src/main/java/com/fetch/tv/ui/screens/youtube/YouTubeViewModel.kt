@@ -55,6 +55,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -616,6 +617,9 @@ class YouTubeViewModel @Inject constructor(
      * if a parent adds time.
      */
     private fun startPlayback(video: YouTubeVideo, streak: Int) {
+        // Up Next picked while a video plays (MEDIA_NEXT) gets here before the player reports it
+        // stopped: count what played since the last tick, so the check sees it. Tracking carries on.
+        if (screenTimeJob?.isActive == true) countScreenTime()
         val status = screenTime.status()
         if (status.isBlocked) {
             refuseForScreenTime(video, streak, status)
@@ -678,6 +682,17 @@ class YouTubeViewModel @Inject constructor(
                 launch {
                     val skipSegments = segments.await()
                     updatePlayback(video) { it.copy(skipSegments = skipSegments) }
+                }
+            }
+            // Finding the stream takes a while: Play pressed just before bedtime can be ready after
+            // it. Check again before the player gets the stream, and keep the video for a grant.
+            if (source != null && source.videoUrl.isNotBlank()) {
+                val readyStatus = screenTime.status()
+                if (readyStatus.isBlocked) {
+                    updatePlayback(video) { it.copy(isLoading = false) }
+                    refuseForScreenTime(video, streak, readyStatus)
+                    coroutineContext.cancelChildren()
+                    return@launch
                 }
             }
             updatePlayback(video) { playback ->

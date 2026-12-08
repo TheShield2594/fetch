@@ -10,6 +10,7 @@ import com.fetch.tv.data.local.YouTubeAuthDataStore
 import com.fetch.tv.data.local.YouTubeResumeStore
 import com.fetch.tv.data.local.YouTubeSettingsDataStore
 import com.fetch.tv.data.trailer.InAppYouTubeExtractor
+import com.fetch.tv.data.trailer.TrailerPlaybackSource
 import com.fetch.tv.data.trailer.YouTubeExtractionFailure
 import com.fetch.tv.data.trailer.YouTubeExtractionResult
 import com.fetch.tv.data.youtube.YouTubePlayRequests
@@ -144,6 +145,59 @@ class YouTubeViewModelScreenTimeTest {
 
         assertNull(viewModel.playback().screenTimeBlock)
         coVerify(exactly = 1) { extractor.extractPlaybackSourceResult(any(), any(), any()) }
+    }
+
+    @Test
+    fun `bedtime that comes while the stream is found keeps the video from starting until a parent adds time`() {
+        val url = "https://example.test/a.mp4"
+        coEvery { extractor.extractPlaybackSourceResult(any(), any(), any()) } returns
+            YouTubeExtractionResult.Success(TrailerPlaybackSource(videoUrl = url))
+        // Allowed when Play is pressed; bedtime by the time the stream is ready.
+        every { screenTime.status() } returnsMany listOf(ScreenTimeStatus.Allowed(null), ScreenTimeStatus.Bedtime)
+        val viewModel = viewModel()
+
+        viewModel.play(video("a"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ScreenTimeStatus.Bedtime, viewModel.playback().screenTimeBlock)
+        assertEquals("a", viewModel.playback().video.videoId)
+        // The player never got the stream.
+        assertNull(viewModel.playback().videoUrl)
+        assertFalse(viewModel.playback().isLoading)
+        coVerify(exactly = 1) { extractor.extractPlaybackSourceResult(any(), any(), any()) }
+
+        every { screenTime.status() } returns ScreenTimeStatus.Allowed(15 * 60_000L)
+        viewModel.onScreenTimeGranted()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.playback().screenTimeBlock)
+        assertEquals(url, viewModel.playback().videoUrl)
+        coVerify(exactly = 2) { extractor.extractPlaybackSourceResult(any(), any(), any()) }
+    }
+
+    @Test
+    fun `playing time since the last tick counts when Up Next is picked mid-video`() {
+        val limitMs = YouTubeViewModel.SCREEN_TIME_TICK_MS + 4_000L
+        var recordedMs = 0L
+        every { screenTime.recordPlayback(any()) } answers { recordedMs += firstArg<Long>() }
+        every { screenTime.status() } answers {
+            if (recordedMs >= limitMs) ScreenTimeStatus.DailyLimitReached else ScreenTimeStatus.Allowed(limitMs - recordedMs)
+        }
+        val viewModel = viewModel()
+        viewModel.play(video("a"))
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onPlayingChanged(true)
+        play(YouTubeViewModel.SCREEN_TIME_TICK_MS)
+
+        // Four more seconds play, then MEDIA_NEXT, before the player reports it stopped.
+        nowMs += 4_000L
+        viewModel.playNext(video("b"))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(ScreenTimeStatus.DailyLimitReached, viewModel.playback().screenTimeBlock)
+        assertEquals("a", viewModel.playback().video.videoId)
+        coVerify(exactly = 1) { extractor.extractPlaybackSourceResult(any(), any(), any()) }
+        viewModel.onPlayingChanged(false)
     }
 
     @Test

@@ -95,6 +95,26 @@ describe("ToastProvider", () => {
     expect(screen.queryByText("Removed Alien")).not.toBeInTheDocument();
   });
 
+  // #1213
+  it("draws a second action after the first, and runs it", () => {
+    const undo = vi.fn();
+    const changeDate = vi.fn();
+    renderToasts();
+    act(() =>
+      show("Watch logged!", "success", {
+        action: { label: "Undo", onAction: undo },
+        secondaryAction: { label: "Change date", onAction: changeDate },
+      })
+    );
+
+    const buttons = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(buttons.indexOf("Change date")).toBeGreaterThan(buttons.indexOf("Undo"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Change date" }));
+    expect(changeDate).toHaveBeenCalledTimes(1);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
   it("does not re-run the action once the toast has been dismissed", () => {
     const onAction = vi.fn();
     renderToasts();

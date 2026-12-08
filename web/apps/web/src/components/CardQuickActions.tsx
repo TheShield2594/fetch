@@ -12,6 +12,8 @@ import { cardRootOf, rateFromCard, registerCardShortcuts } from "../utils/cardSh
 // Shelf card, they would otherwise sit in the app's first load (its bundle
 // budget is checked in CI).
 const CardActionSheet = lazy(() => import("./CardActionSheet").then((m) => ({ default: m.CardActionSheet })));
+import { askOrLogNow, CHANGE_DATE_LABEL } from "../utils/watchDatePrompt";
+
 const WatchDateModal = lazy(() => import("./media-detail/WatchDateModal").then((m) => ({ default: m.WatchDateModal })));
 
 /*
@@ -167,28 +169,67 @@ export function useCardActions(config: CardActionsConfig | null): {
     }
   }, [showToast, title]);
 
-  const markWatched = useCallback(() => {
-    if (!title) return;
-    if (title.type === "movie") setAskingWhen(true);
-    else void markNextEpisode();
-  }, [markNextEpisode, title]);
-
   const logFilm = useCallback(
-    async (when: { watchedAt: string; dateUnknown?: boolean | undefined }) => {
+    async (when: { watchedAt: string; dateUnknown?: boolean | undefined }, quick = false) => {
       if (!title) return;
+      let loggedId: string | undefined;
       try {
-        await api.logWatch({ type: "movie", imdbId: title.imdbId, watchedAt: when.watchedAt, dateUnknown: when.dateUnknown });
+        loggedId = (await api.logWatch({ type: "movie", imdbId: title.imdbId, watchedAt: when.watchedAt, dateUnknown: when.dateUnknown }))?.watchEvent?.id;
       } catch (err) {
-        if (!(err instanceof OfflineWriteQueuedError)) throw err;
+        if (!(err instanceof OfflineWriteQueuedError)) {
+          if (quick) {
+            showToast(userMessage(err, "Couldn't mark it watched"), "error");
+            return;
+          }
+          throw err;
+        }
         showToast(err.message, "info");
         onWatchedRef.current?.();
         return;
       }
-      showToast(`Marked ${title.name} watched`, "success");
+      // Logged as just now without asking (#1213): Undo, or take it back and ask.
+      const id = loggedId;
+      const undo = () =>
+        api.deleteWatchEvent(id!).then(
+          () => {
+            onUnwatchedRef.current?.();
+            return true;
+          },
+          (err: unknown) => {
+            showToast(userMessage(err, "Couldn't undo that watch"), "error");
+            return false;
+          }
+        );
+      showToast(
+        `Marked ${title.name} watched`,
+        "success",
+        quick && id
+          ? {
+              action: { label: "Undo", onAction: () => void undo() },
+              secondaryAction: {
+                label: CHANGE_DATE_LABEL,
+                onAction: () =>
+                  void undo().then((undone) => {
+                    if (undone && mounted.current) setAskingWhen(true);
+                  }),
+              },
+            }
+          : undefined
+      );
       onWatchedRef.current?.();
     },
     [showToast, title]
   );
+
+  const markWatched = useCallback(() => {
+    if (!title) return;
+    if (title.type === "movie") {
+      askOrLogNow(
+        () => setAskingWhen(true),
+        (when) => void logFilm(when, true)
+      );
+    } else void markNextEpisode();
+  }, [logFilm, markNextEpisode, title]);
 
   const loadReleaseDate = useCallback(async () => {
     if (!title) return null;
@@ -329,7 +370,7 @@ export function useCardActions(config: CardActionsConfig | null): {
             <Suspense fallback={null}>
             <WatchDateModal
               target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined, name: title.name }}
-              onLog={logFilm}
+              onLog={(when) => logFilm(when)}
               loadReleaseDate={loadReleaseDate}
               onClose={() => setAskingWhen(false)}
             />

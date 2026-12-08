@@ -40,6 +40,9 @@ export const initialTarget = (entry: Entry): string => (entry.blocked ? SKIP : (
  * a grown-up's entry, a PIN profile not unlocked here — is shown but can't be
  * picked. Nothing is sent until Import.
  */
+/** Under the server's 24-hour hold on import keys, with an hour to spare. */
+const REVIEW_MAX_AGE_MS = 23 * 60 * 60_000;
+
 export function AccountImportReview({
   fileName,
   file,
@@ -60,6 +63,9 @@ export function AccountImportReview({
   // One per entry for the life of this review, so importing again after a
   // failure or a timeout can't make an entry's profile twice.
   const [importKeys] = useState<string[]>(() => preview.entries.map(() => newImportKey()));
+  // The server keeps those keys for a day; past that, a retry could make the
+  // profiles again, so an old review has to be opened afresh instead.
+  const [openedAt] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +76,10 @@ export function AccountImportReview({
   );
 
   const runImport = async () => {
+    if (Date.now() - openedAt > REVIEW_MAX_AGE_MS) {
+      setError("This review has been open too long to import safely. Pick the file again to see what's already in.");
+      return;
+    }
     setBusy(true);
     onBusyChange?.(true);
     setError(null);

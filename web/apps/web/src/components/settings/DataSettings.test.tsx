@@ -408,6 +408,25 @@ describe("DataSettings", () => {
       expect(screen.getByRole("button", { name: "Import JSON export" })).toBeEnabled();
     });
 
+    it("asks for the file again once a review has been open longer than the server keeps import keys", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+      const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+      const openedAt = Date.now();
+      const now = vi.spyOn(Date, "now").mockReturnValue(openedAt + 24 * 60 * 60_000);
+      try {
+        await user.click(within(review).getByRole("button", { name: "Import" }));
+      } finally {
+        now.mockRestore();
+      }
+
+      expect(await within(review).findByText(/open too long to import safely/)).toBeInTheDocument();
+      expect(accountDataMock.importAccount).not.toHaveBeenCalled();
+    });
+
     it("leaves a name more than one profile could take for the person to place", async () => {
       accountDataMock.previewAccountImport.mockResolvedValue({
         ...PREVIEW,

@@ -86,9 +86,9 @@ class YouTubeViewModelScreenTimeTest {
         val playerSettingsStore = mockk<PlayerSettingsDataStore>(relaxed = true) {
             every { playerSettings } returns flowOf(PlayerSettings(stillWatchingEnabled = false))
         }
-        val resumeStore = mockk<YouTubeResumeStore>(relaxed = true) {
-            coEvery { get(any()) } returns null
-        }
+        val resumeStore = mockk<YouTubeResumeStore>(relaxed = true)
+        // Qualified: inside the matcher block a bare `get(…)` resolves to MockK's dynamic-call `get`.
+        coEvery { resumeStore.get(any()) } returns null
         val queueStore = mockk<YouTubeQueueStore>(relaxed = true) {
             every { get() } returns emptyList()
         }

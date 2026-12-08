@@ -32,13 +32,48 @@ export const accountDataApi = {
 };
 
 /**
- * A key naming one entry of one review, for `importKey`. From
- * `getRandomValues`, which (unlike `randomUUID`) a server reached over plain
- * HTTP on the home network still has.
+ * 128 bits of a string as 32 hex digits. Not cryptographic: it tells two
+ * files apart, which is all an import key needs. Synchronous and with no
+ * `crypto.subtle`, which a server reached over plain HTTP on the home network
+ * doesn't have. (cyrb128, public domain.)
  */
-export function newImportKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+function digest(text: string): string {
+  let h1 = 1779033703;
+  let h2 = 3144134277;
+  let h3 = 1013904242;
+  let h4 = 2773480762;
+  for (let i = 0; i < text.length; i++) {
+    const k = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4;
+  h2 ^= h1;
+  h3 ^= h1;
+  h4 ^= h1;
+  return [h1, h2, h3, h4].map((h) => (h >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+/** What an account file holds, for `importKeyFor`. */
+export function fileDigest(file: unknown): string {
+  return digest(JSON.stringify(file) ?? "");
+}
+
+/**
+ * The `importKey` for one entry of a file going into one target. Made from
+ * the file rather than at random, so picking the same file again sends the
+ * same keys: an import that timed out may still be running on the server, a
+ * fresh preview can't see the profile it is making, and only the key lets
+ * the server answer with that import instead of making the profile twice.
+ */
+export function importKeyFor(fileDigest: string, entryIndex: number, target: string): string {
+  return digest(`${fileDigest}:${entryIndex}:${target}`);
 }
 
 /**

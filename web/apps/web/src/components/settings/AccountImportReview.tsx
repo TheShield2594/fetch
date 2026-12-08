@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Upload } from "lucide-react";
 import type { AccountImportPreview, AccountImportResult } from "../../api";
-import { importAccountInBatches, newImportKey } from "../../api/accountData";
+import { fileDigest, importAccountInBatches, importKeyFor } from "../../api/accountData";
 import { userMessage } from "../../utils/userMessage";
 import { ConfirmReview } from "../ConfirmReview";
 import { SelectField } from "../SelectField";
@@ -60,9 +60,10 @@ export function AccountImportReview({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const [targets, setTargets] = useState<string[]>(() => preview.entries.map(initialTarget));
-  // One per entry for the life of this review, so importing again after a
-  // failure or a timeout can't make an entry's profile twice.
-  const [importKeys] = useState<string[]>(() => preview.entries.map(() => newImportKey()));
+  // Each entry's key comes from the file, the entry and its target, so
+  // importing again after a failure or a timeout, from this review or from the
+  // same file picked again, can't make an entry's profile twice.
+  const digest = useMemo(() => fileDigest(file), [file]);
   // The server keeps those keys for a day; past that, a retry could make the
   // profiles again, so an old review has to be opened afresh instead.
   const [openedAt] = useState(() => Date.now());
@@ -71,7 +72,7 @@ export function AccountImportReview({
 
   const mapping = preview.entries.flatMap((entry, i) =>
     targets[i] && targets[i] !== SKIP
-      ? [{ entryIndex: entry.index, targetProfileId: targets[i], importKey: importKeys[i]! }]
+      ? [{ entryIndex: entry.index, targetProfileId: targets[i], importKey: importKeyFor(digest, entry.index, targets[i]) }]
       : []
   );
 

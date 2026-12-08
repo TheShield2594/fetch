@@ -486,6 +486,35 @@ describe("DataSettings", () => {
       expect(batches[0]![0]!.importKey).toMatch(/^[0-9a-f]{32}$/);
     });
 
+    it("sends the same import keys when the same file is picked again, and others for another file", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      // The first import times out with the server maybe still at work on it.
+      accountDataMock.importAccount.mockRejectedValueOnce(new Error("Request timed out"));
+      const user = userEvent.setup();
+      render(<DataSettings />);
+      const keysOf = (call: number) =>
+        (accountDataMock.importAccount.mock.calls[call]![1] as Array<{ importKey: string }>).map((row) => row.importKey);
+      const importFile = async (contents: unknown, name: string) => {
+        await user.upload(fileInputs()[0]!, file(JSON.stringify(contents), name, "application/json"));
+        const review = await screen.findByRole("alertdialog", { name: `Import ${name}?` });
+        await user.click(within(review).getByRole("button", { name: "Import" }));
+        return review;
+      };
+
+      const first = await importFile(ACCOUNT_FILE, "all.json");
+      expect(await within(first).findByText(/Request timed out/)).toBeInTheDocument();
+      await user.click(within(first).getByRole("button", { name: "Cancel" }));
+
+      accountDataMock.importAccount.mockResolvedValue({ status: "imported", profiles: [] });
+      await importFile(ACCOUNT_FILE, "all.json");
+      await waitFor(() => expect(accountDataMock.importAccount).toHaveBeenCalledTimes(2));
+      expect(keysOf(1)).toEqual(keysOf(0));
+
+      await importFile({ ...ACCOUNT_FILE, exportedAt: "2026-12-09T00:00:00.000Z" }, "later.json");
+      await waitFor(() => expect(accountDataMock.importAccount).toHaveBeenCalledTimes(3));
+      expect(keysOf(2)[0]).not.toBe(keysOf(0)[0]);
+    });
+
     it("keeps the single-profile flow, and can send the file through the account review", async () => {
       accountDataMock.previewAccountImport.mockResolvedValue({ ...PREVIEW, kind: "profile", entries: [PREVIEW.entries[0]], skipped: [] });
       const user = userEvent.setup();

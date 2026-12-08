@@ -7,6 +7,7 @@ import { ApiError } from "../api/client";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
 import { writeCache } from "../utils/dataCache";
+import { sortItems } from "../utils/listArrangement";
 import { ProfileProvider } from "../hooks/useProfile";
 
 vi.mock("../api", async (importOriginal) => {
@@ -1951,6 +1952,46 @@ describe("ListsPage merging a list into another (#1265)", () => {
     expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-stalker", "tt-mirror"]);
     expect(reorderList.mock.calls[0]![2]).toBe(4999);
   });
+
+  it("walks a changed stretch longer than the 5,000-title cap in windows, each a move the server takes", async () => {
+    // One arranged title, then 5,000 older never-arranged ones: the new titles
+    // land between them, so the stretch to rearrange is 5,003 long.
+    horrorItems = [
+      { ...itemIn(HORROR, "First"), position: 0 },
+      ...Array.from({ length: 5000 }, (_, i) => ({
+        ...itemIn(HORROR, `Old${String(i).padStart(4, "0")}`),
+        addedAt: new Date(Date.UTC(2025, 0, 1) - i * 60_000).toISOString(),
+      })),
+    ];
+    // What the server does with a move: refuse it unless it names the stretch
+    // at `from`, then write the whole order.
+    reorderList.mockImplementation(async (_listId, items, from) => {
+      const current = sortItems(horrorItems, "manual");
+      const key = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
+      const segment = new Set(current.slice(from!, from! + items.length).map(key));
+      if (items.length > 5000 || items.some((item) => !segment.has(key(item)))) {
+        throw new ApiError("The list changed; reload it and arrange again", 409);
+      }
+      const byKey = new Map(current.map((item) => [key(item), item]));
+      const ordered = [...current.slice(0, from), ...items.map((item) => byKey.get(key(item))!), ...current.slice(from! + items.length)];
+      horrorItems = ordered.map((item, position) => ({ ...item, position }));
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 3 titles to Horror")).toBeInTheDocument();
+    expect(reorderList).toHaveBeenCalledTimes(2);
+    for (const call of reorderList.mock.calls) expect(call[1].length).toBeLessThanOrEqual(5000);
+    const order = sortItems(horrorItems, "manual").map((item) => item.imdbId);
+    expect(order).toHaveLength(5004);
+    expect(order[0]).toBe("tt-first");
+    expect(order[1]).toBe("tt-old0000");
+    expect(order.slice(-4)).toEqual(["tt-old4999", "tt-solaris", "tt-stalker", "tt-mirror"]);
+  }, 20_000);
 
   it("adds in chunks of 500, in the list's sort, and leaves a never-arranged target's order alone", async () => {
     scifiItems = Array.from({ length: 600 }, (_, i) => itemIn(SCIFI, `Film${String(i).padStart(3, "0")}`));

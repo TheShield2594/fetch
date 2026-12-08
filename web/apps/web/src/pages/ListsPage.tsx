@@ -1603,33 +1603,50 @@ function ListView({
         showToast(`Couldn't merge into ${target.name} (${reasonOf(error, "unknown error")})`, "error");
         return;
       }
-      // An arranged target's new titles have no place in it yet, so they sit
-      // after the arranged ones, newest first. They go to its end in this
-      // list's order with a move (`from`): only the stretch from the first
-      // title out of place onward is sent, so a target of any size fits the
-      // server's cap on a reorder, and the server refuses (409) if another tab
-      // changed that stretch meanwhile rather than overwriting it. Then the
-      // order is read again and the move tried once more.
+      // An arranged target's new titles have no place in it yet (the server
+      // sorts them after the arranged ones), so they're moved to the end of
+      // its order, in this list's order. Each move (`from`) names only the
+      // stretch from the first title out of place, at most MAX_REORDER_ITEMS
+      // of them: a longer stretch (thousands of older, never-arranged titles
+      // after the new ones, say) is walked in windows, each moving the new
+      // titles in it to its end. The order is read again before every move,
+      // and the server refuses one (409) if another tab changed that stretch
+      // meanwhile rather than overwriting it; then it's read and tried again.
       let orderNote = "";
       if (arrangementOf(theirs)) {
-        const added = new Set(done.map(itemKey));
-        const appendInOrder = async () => {
+        const added = new Map(done.map((item, i) => [itemKey(item), i]));
+        const rank = (item: Parameters<typeof itemKey>[0]) => added.get(itemKey(item)) ?? -1;
+        const moveOnce = async (): Promise<boolean> => {
           const { items: now } = await api.getListItems(target.id);
           const current = sortItems(now, "manual");
-          const wanted = [...current.filter((item) => !added.has(itemKey(item))), ...done];
+          const present = new Set(current.map(itemKey));
+          const wanted = [
+            ...current.filter((item) => !added.has(itemKey(item))),
+            ...done.filter((item) => present.has(itemKey(item))),
+          ];
           let from = 0;
           while (from < current.length && itemKey(current[from]!) === itemKey(wanted[from]!)) from += 1;
-          const stretch = wanted.slice(from);
-          if (stretch.length === 0) return;
-          if (stretch.length > MAX_REORDER_ITEMS) throw new Error("too many to place");
+          if (from >= current.length) return true;
+          const window = current.slice(from, from + MAX_REORDER_ITEMS);
+          const moved = window.filter((item) => added.has(itemKey(item)));
+          // Every window has to let at least one older title past the new ones.
+          if (moved.length >= MAX_REORDER_ITEMS) throw new Error("too many to place");
+          const last = from + window.length >= current.length;
+          const stretch = last
+            ? wanted.slice(from)
+            : [...window.filter((item) => !added.has(itemKey(item))), ...moved.sort((a, b) => rank(a) - rank(b))];
           await api.reorderList(target.id, stretch, from);
+          return last;
         };
         try {
-          try {
-            await appendInOrder();
-          } catch (err) {
-            if (!(err instanceof ApiError && err.status === 409)) throw err;
-            await appendInOrder();
+          let retried = false;
+          for (;;) {
+            try {
+              if (await moveOnce()) break;
+            } catch (err) {
+              if (retried || !(err instanceof ApiError && err.status === 409)) throw err;
+              retried = true;
+            }
           }
         } catch {
           orderNote = "; couldn't put them at the end of its order";

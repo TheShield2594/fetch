@@ -30,6 +30,7 @@ vi.mock("../../api", async (importOriginal) => {
       getPlayback: vi.fn(),
       getPlaybackFor: vi.fn(),
       deletePlayback: vi.fn(),
+      unmarkMovie: vi.fn(),
     },
   };
 });
@@ -657,6 +658,62 @@ describe("DetailPanel hero", () => {
 
     // jsdom runs no animations; the exit's fallback timer closes it.
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+  });
+});
+
+// #1112
+describe("DetailPanel film watched state", () => {
+  const OLDER: WatchEvent = { ...WATCH, id: "ev-0", watchedAt: "2025-06-01T20:00:00.000Z", note: "With Ana" };
+
+  it("says when a watched film was last watched, and how many times", async () => {
+    renderPanel({ history: [WATCH, OLDER] });
+
+    expect(await screen.findByText(/^Watched on .* · 2 times$/)).toBeInTheDocument();
+  });
+
+  it("shows no line, and no Mark unwatched, for a film never watched", async () => {
+    const user = userEvent.setup();
+    renderPanel({ history: [] });
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.queryByText(/^Watched/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mark unwatched/ })).not.toBeInTheDocument();
+  });
+
+  it("marks it unwatched, and Undo logs every play back", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.unmarkMovie).mockResolvedValue(undefined);
+    vi.mocked(api.logWatch).mockResolvedValue({ watchEvent: { id: "new" } });
+    vi.mocked(api.getWatchHistory).mockResolvedValue([WATCH, OLDER]);
+    const { props } = renderPanel({ history: [WATCH, OLDER] });
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: /Mark unwatched/ }));
+
+    await waitFor(() => expect(api.unmarkMovie).toHaveBeenCalledWith(MOVIE.imdbId));
+    expect(props.onHistoryChange).toHaveBeenCalledWith([]);
+    const [message, kind, options] = vi.mocked(props.onShowToast).mock.lastCall!;
+    expect([message, kind]).toEqual(["Marked unwatched", "info"]);
+
+    options?.action?.onAction();
+    await waitFor(() => expect(api.logWatch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.logWatch).mock.calls.map(([payload]) => [payload.watchedAt, payload.note])).toEqual([
+      [OLDER.watchedAt, "With Ana"],
+      [WATCH.watchedAt, null],
+    ]);
+    await waitFor(() => expect(props.onHistoryChange).toHaveBeenLastCalledWith([WATCH, OLDER]));
+  });
+
+  it("keeps the history and says so when the unmark fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.unmarkMovie).mockRejectedValue(new Error("offline"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: /Mark unwatched/ }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't mark it unwatched", "error"));
+    expect(props.onHistoryChange).not.toHaveBeenCalled();
   });
 });
 

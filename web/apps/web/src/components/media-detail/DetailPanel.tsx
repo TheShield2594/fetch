@@ -329,6 +329,51 @@ export function DetailPanel({
     }
   };
 
+  /*
+   * A film's watched state (#1112): when it was last watched, and the way back
+   * to unwatched. Read from the panel's own history, which for a film is its
+   * plays.
+   */
+  const filmPlays = item.type === "movie" && !historyLoading ? history.filter((e) => e.type === "movie") : [];
+  const lastPlay = filmPlays[0];
+  const watchedLine = lastPlay
+    ? `${
+        lastPlay.dateUnknown
+          ? "Watched, date unknown"
+          : `Watched on ${new Date(lastPlay.watchedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+      }${filmPlays.length > 1 ? ` · ${filmPlays.length} times` : ""}`
+    : null;
+
+  const handleMarkUnwatched = async () => {
+    const imdbId = item.imdbId;
+    const removed = filmPlays;
+    try {
+      await api.unmarkMovie(imdbId);
+    } catch {
+      onShowToast("Couldn't mark it unwatched", "error");
+      return;
+    }
+    if (currentImdbIdRef.current === imdbId) onHistoryChange(historyRef.current.filter((e) => e.type !== "movie"));
+    markWatchStateStale();
+    onShowToast("Marked unwatched", "info", {
+      action: {
+        label: "Undo",
+        onAction: () =>
+          void (async () => {
+            try {
+              // Oldest first, so the plays come back in the order they were made.
+              for (const event of [...removed].reverse()) await relogWatchEvent(event);
+              markWatchStateStale();
+              const updated = await api.getWatchHistory(50, 0, { imdbId });
+              if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+            } catch {
+              onShowToast("Could not restore the plays", "error");
+            }
+          })(),
+      },
+    });
+  };
+
   const handleUndrop = async (imdbId: string) => {
     try {
       await api.undropShow(imdbId);
@@ -856,10 +901,17 @@ export function DetailPanel({
                     ? { isDropped, onToggle: () => void handleToggleDrop() }
                     : undefined
                 }
+                onMarkUnwatched={filmPlays.length > 0 ? () => void handleMarkUnwatched() : undefined}
                 onCopyLink={() => void handleCopyLink()}
                 onShare={canShare ? () => void handleShare() : undefined}
               />
             </div>
+            {watchedLine && (
+              <p className="mt-2 flex items-center gap-1.5 text-footnote font-medium lg:max-w-md" style={{ color: "var(--text-dim)" }}>
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" strokeWidth={2.5} />
+                {watchedLine}
+              </p>
+            )}
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
             {!activeCheckin && (

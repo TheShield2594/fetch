@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type AuthPrincipal, hashSecret, SESSION_TOKEN_PREFIX } from "./request-auth.js";
 import type { RequestOrigin } from "./account-events.js";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 /** How long a sign-in lasts without being used. Each use pushes it out again. */
@@ -102,9 +103,15 @@ export const sweepExpiredSessions = async (now: Date = new Date()): Promise<numb
   return count;
 };
 
-/** The admin account, if one has been created yet. */
-export const findAdminAccountId = async (): Promise<string | null> => {
-  const admin = await prisma.account.findFirst({
+/**
+ * The admin account, if one has been created yet. Given `client`, it is asked
+ * through that transaction's connection: a caller already holding one (the
+ * account import, with a pool of one) mustn't wait on a second.
+ */
+export const findAdminAccountId = async (
+  client: Pick<Prisma.TransactionClient, "account"> = prisma
+): Promise<string | null> => {
+  const admin = await client.account.findFirst({
     where: { isAdmin: true },
     orderBy: { createdAt: "asc" },
     select: { id: true },

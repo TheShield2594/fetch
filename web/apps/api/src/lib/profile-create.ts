@@ -59,7 +59,9 @@ export const createProfileForRequest = async (
   const pinHash = pin ? await hashPin(pin) : null;
 
   // A profile made with API_TOKEN goes to the admin, who is the operator.
-  const accountId = accountScope(request) ?? (await findAdminAccountId());
+  // Asked through `client`, so an import holding a transaction (perhaps the
+  // pool's only connection) doesn't wait on another one.
+  const accountId = accountScope(request) ?? (await findAdminAccountId(client));
   // A kids profile needs a grown-up beside it to manage it (#980): an
   // account whose profiles are all kids profiles can't open Settings.
   if (attributes.data.isKidsProfile === true) {

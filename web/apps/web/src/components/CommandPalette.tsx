@@ -21,6 +21,8 @@ type Action = {
   id: string;
   label: string;
   hint?: string;
+  /** A second line under the label, for a destination whose name doesn't say what is there (#1207). */
+  description?: string;
   icon: React.ElementType;
   run: () => void;
 };
@@ -206,7 +208,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         : [action];
     }),
     { id: "nav-appearance", label: "Go to Appearance", icon: Palette, run: go("/settings?section=appearance"), adultOnly: true },
-    { id: "nav-home-folders", label: "Go to Home folders", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
+    { id: "nav-home-folders", label: "Go to Home folders", description: "Rows on the TV's Home screen", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
     { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },
     { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: go("/settings?section=profile"), adultOnly: true },
   ];
@@ -462,11 +464,22 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onClick={action.run}
                     onMouseEnter={() => setActiveIndex(idx)}
+                    aria-describedby={action.description ? `${optionId(idx)}-description` : undefined}
                     className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
                     style={{ background: activeIndex === idx ? "var(--surface-strong)" : "transparent" }}
                   >
                     <action.icon aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
-                    <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    {action.description ? (
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                        {/* Kept out of the option's name, which stays the label, and read as its description. */}
+                        <span id={`${optionId(idx)}-description`} aria-hidden="true" className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                          {action.description}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    )}
                     {action.hint && (
                       <span className="min-w-0 truncate text-xs" style={{ color: "var(--text-mute)" }}>{action.hint}</span>
                     )}

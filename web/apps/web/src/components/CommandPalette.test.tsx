@@ -134,6 +134,17 @@ describe("CommandPalette", () => {
     await waitFor(() => expect(path()).toBe("/pair"));
   });
 
+  // #1207: "Home folders" doesn't say what it holds on its own.
+  it("says what Home folders are under the label, and tells assistive tech too", () => {
+    renderPalette();
+
+    const folders = screen.getByRole("option", { name: "Go to Home folders" });
+    expect(folders).toHaveTextContent("Rows on the TV's Home screen");
+    expect(folders).toHaveAccessibleDescription("Rows on the TV's Home screen");
+    // The others are as they were: a label and nothing under it.
+    expect(screen.getByRole("option", { name: "Go to your profile" })).not.toHaveAttribute("aria-describedby");
+  });
+
   it("keeps a kids profile out of the TV and Settings, and signing in a TV", () => {
     render(
       <MemoryRouter>

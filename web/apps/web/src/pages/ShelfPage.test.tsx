@@ -878,7 +878,11 @@ describe("ShelfPage", () => {
       renderShelf();
       await screen.findByText("Detour");
 
-      await user.selectOptions(screen.getByRole("combobox", { name: "Show one list" }), "l2");
+      // #1207: the default is everything saved, not "lists" — the grid is the Library.
+      const filter = screen.getByRole("combobox", { name: "Show one list" });
+      expect(filter).toHaveDisplayValue("All saved titles");
+      expect(screen.getByRole("heading", { name: /^Library/ })).toBeInTheDocument();
+      await user.selectOptions(filter, "l2");
 
       await waitFor(() => expect(libraryOrder()).toEqual(["Detour"]));
     });

@@ -240,6 +240,47 @@ const ADD_FILTERS: SegmentedOption<AddFilter>[] = [
 
 const resultKey = (type: string, imdbId: string) => `${type}:${imdbId}`;
 
+// Paste (#1271): IMDb ids and IMDb or TMDB links, one per line, which the
+// server resolves before anything is added. Never free text: a line that
+// isn't a reference is listed back as skipped rather than guessed at. Here
+// rather than in api/lists.ts for the same reason as `copySharedList`.
+const MAX_PASTE_LINES = 100;
+
+type AddMode = "search" | "paste";
+
+const ADD_MODES: SegmentedOption<AddMode>[] = [
+  { value: "search", label: "Search" },
+  { value: "paste", label: "Paste" },
+];
+
+type ResolvedLine = { line: string; type: MediaType; imdbId: string; name: string; year: number | null; poster: string | null };
+type SkippedLine = { line: string; reason: "not recognised" | "not found" };
+
+const resolveReferences = (lines: string[]) =>
+  request<{ results: ResolvedLine[]; skipped: SkippedLine[] }>("/lists/resolve", {
+    method: "POST",
+    body: JSON.stringify({ lines }),
+  });
+
+const pastedLines = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const fromResolved = (found: ResolvedLine): SearchResult => ({
+  imdbId: found.imdbId,
+  type: found.type,
+  name: found.name,
+  year: found.year,
+  poster: found.poster,
+  description: null,
+  genres: [],
+  rating: null,
+  inWatchlist: false,
+  lists: [],
+});
+
 function AddItemModal({
   listId,
   listName,
@@ -265,6 +306,13 @@ function AddItemModal({
   // searches, so several can be found one after another and added once.
   const [ticked, setTicked] = useState<Map<string, SearchResult>>(() => new Map());
   const [addingTicked, setAddingTicked] = useState(false);
+  const [mode, setMode] = useState<AddMode>("search");
+  const [pasteText, setPasteText] = useState("");
+  const [pasted, setPasted] = useState<{ results: SearchResult[]; skipped: SkippedLine[] } | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  const pasteId = useId();
   const { showToast } = useToast();
   // The same add the Search cards and the title panel make, toast and all.
   const membership = useListMembership(showToast);
@@ -317,6 +365,41 @@ function AddItemModal({
       return next;
     });
 
+  // Into Paste, focus goes to the box the lines go in.
+  useEffect(() => {
+    if (mode === "paste") pasteRef.current?.focus();
+  }, [mode]);
+
+  // Counted here first: more than the server takes is refused before it is sent.
+  const findPasted = async () => {
+    const lines = pastedLines(pasteText);
+    if (lines.length === 0 || resolving) return;
+    if (lines.length > MAX_PASTE_LINES) {
+      setPasteError(`That's ${lines.length} lines. Paste at most ${MAX_PASTE_LINES} at a time.`);
+      return;
+    }
+    setPasteError(null);
+    setResolving(true);
+    try {
+      const answer = await resolveReferences(lines);
+      const results = answer.results.map(fromResolved);
+      setPasted({ results, skipped: answer.skipped });
+      // Ready to add: every title found is ticked, except those already in the list.
+      setTicked((prev) => {
+        const next = new Map(prev);
+        for (const result of results) {
+          const key = resultKey(result.type, result.imdbId);
+          if (!isIn(key)) next.set(key, result);
+        }
+        return next;
+      });
+    } catch (err) {
+      setPasteError(`Couldn't look those up (${reasonOf(err, "unknown error")})`);
+    } finally {
+      setResolving(false);
+    }
+  };
+
   const addTicked = async () => {
     const chosen = waiting;
     if (chosen.length === 0 || addingTicked) return;
@@ -352,6 +435,56 @@ function AddItemModal({
     }
   };
 
+  // One row of results, the same whether it was searched for or pasted.
+  const renderRow = (r: SearchResult) => {
+    const key = resultKey(r.type, r.imdbId);
+    const already = isIn(key);
+    const pending = membership.isPending(listId, r);
+    return (
+      <SearchAddResultRow
+        key={key}
+        disabled={pending || already}
+        muted={already}
+        onAdd={() => handleAdd(r)}
+        selection={
+          <input
+            type="checkbox"
+            checked={!already && ticked.has(key)}
+            disabled={already || pending || addingTicked}
+            onChange={() => toggleTicked(r)}
+            aria-label={`Select ${r.name}`}
+            className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
+          />
+        }
+        thumbnail={
+          r.poster ? (
+            <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4" style={{ color: "var(--text-mute)" }} /></div>
+          )
+        }
+        title={r.name}
+        subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
+        trailing={
+          pending ? (
+            <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
+              <DotSpinner size={16} />
+            </span>
+          ) : already ? (
+            <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
+              <Check className="h-4 w-4 text-success" />
+              Added
+            </span>
+          ) : (
+            <Plus className="h-4 w-4 flex-none text-accent-text" />
+          )
+        }
+      />
+    );
+  };
+
+  const pasteLineCount = pastedLines(pasteText).length;
+
   return (
     <SearchAddDialog
       title={`Add to ${listName}`}
@@ -361,6 +494,39 @@ function AddItemModal({
       placeholder="Search films & shows…"
       inputLabel="Search films and shows"
       onClose={onClose}
+      field={
+        mode === "paste" ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void findPasted();
+            }}
+          >
+            <label htmlFor={pasteId} className="sr-only">IMDb ids or links, one per line</label>
+            <textarea
+              ref={pasteRef}
+              id={pasteId}
+              value={pasteText}
+              onChange={(event) => {
+                setPasteText(event.target.value);
+                setPasteError(null);
+              }}
+              rows={4}
+              placeholder={"tt0110912\nhttps://www.imdb.com/title/tt0133093/\nhttps://www.themoviedb.org/tv/1399"}
+              className="w-full resize-y rounded-2xl border px-3 py-2 font-mono text-xs field-control"
+              style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--text-mute)" }}>
+                IMDb ids, IMDb links or TMDB links, one per line, up to {MAX_PASTE_LINES}.
+              </p>
+              <button type="submit" disabled={pasteLineCount === 0 || resolving} className="btn-secondary btn-sm flex-none">
+                {resolving ? "Finding…" : "Find titles"}
+              </button>
+            </div>
+          </form>
+        ) : undefined
+      }
       footer={
         waiting.length > 0 ? (
           <>
@@ -377,68 +543,49 @@ function AddItemModal({
         ) : undefined
       }
       filters={
-        <SegmentedControl
-          label="Filter by type"
-          options={ADD_FILTERS}
-          value={filter}
-          onChange={setFilter}
-          className="mt-2.5 w-56"
-        />
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <SegmentedControl label="Add by" options={ADD_MODES} value={mode} onChange={setMode} className="w-40" />
+          {mode === "search" && (
+            <SegmentedControl label="Filter by type" options={ADD_FILTERS} value={filter} onChange={setFilter} className="w-56" />
+          )}
+        </div>
       }
     >
-      {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
-      {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
-      {!searching && query.trim() && results.length === 0 && (
-        <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
+      {mode === "paste" ? (
+        <>
+          {pasteError && (
+            <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{pasteError}</p>
+          )}
+          {pasted && pasted.results.length === 0 && (
+            <p className="py-4 text-center text-sm" style={{ color: "var(--text-mute)" }}>No titles found.</p>
+          )}
+          {pasted && <div className="space-y-1">{pasted.results.map(renderRow)}</div>}
+          {pasted && pasted.skipped.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1 text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+                Skipped {plural(pasted.skipped.length, "line")}
+              </p>
+              <ul aria-label="Skipped lines" className="space-y-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+                {pasted.skipped.map(({ line, reason }) => (
+                  <li key={line} className="flex gap-2">
+                    <span className="min-w-0 truncate font-mono">{line}</span>
+                    <span className="flex-none">· {reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
+          {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
+          {!searching && query.trim() && results.length === 0 && (
+            <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
+          )}
+          <div className="space-y-1">{results.map(renderRow)}</div>
+        </>
       )}
-      <div className="space-y-1">
-        {results.map((r) => {
-          const key = resultKey(r.type, r.imdbId);
-          const already = isIn(key);
-          const pending = membership.isPending(listId, r);
-          return (
-            <SearchAddResultRow
-              key={key}
-              disabled={pending || already}
-              muted={already}
-              onAdd={() => handleAdd(r)}
-              selection={
-                <input
-                  type="checkbox"
-                  checked={!already && ticked.has(key)}
-                  disabled={already || pending || addingTicked}
-                  onChange={() => toggleTicked(r)}
-                  aria-label={`Select ${r.name}`}
-                  className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
-                />
-              }
-              thumbnail={
-                r.poster ? (
-                  <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4" style={{ color: "var(--text-mute)" }} /></div>
-                )
-              }
-              title={r.name}
-              subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
-              trailing={
-                pending ? (
-                  <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
-                    <DotSpinner size={16} />
-                  </span>
-                ) : already ? (
-                  <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
-                    <Check className="h-4 w-4 text-success" />
-                    Added
-                  </span>
-                ) : (
-                  <Plus className="h-4 w-4 flex-none text-accent-text" />
-                )
-              }
-            />
-          );
-        })}
-      </div>
     </SearchAddDialog>
   );
 }

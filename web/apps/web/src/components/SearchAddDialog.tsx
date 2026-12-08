@@ -24,6 +24,7 @@ export function SearchAddDialog({
   placeholder,
   inputLabel,
   filters,
+  field,
   footer,
   onClose,
   children,
@@ -37,6 +38,8 @@ export function SearchAddDialog({
   inputLabel: string;
   /** A filter row under the search box, for a dialog that has one. */
   filters?: ReactNode | undefined;
+  /** Takes the search box's place, for a dialog with a mode that asks for something else (the Lists page's Paste, #1271). */
+  field?: ReactNode | undefined;
   onClose: () => void;
   /** The results, rendered by the caller. */
   children: ReactNode;
@@ -81,18 +84,20 @@ export function SearchAddDialog({
         </div>
 
         <div className="flex-none border-b px-5 py-3" style={{ borderColor: "var(--border)" }}>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={placeholder}
-              aria-label={inputLabel}
-              className="w-full rounded-full border py-2.5 pl-9 pr-3 text-sm field-control"
-              style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
-            />
-          </div>
+          {field ?? (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+                placeholder={placeholder}
+                aria-label={inputLabel}
+                className="w-full rounded-full border py-2.5 pl-9 pr-3 text-sm field-control"
+                style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+              />
+            </div>
+          )}
           {filters}
         </div>
 

@@ -517,6 +517,101 @@ describe("ListsPage add-item modal", () => {
     });
   });
 
+  describe("pasting ids and links (#1271)", () => {
+    const addToListBulk = vi.mocked(api.addToListBulk);
+    const resolved = (line: string, imdbId: string, name: string, type: "movie" | "series" = "movie") => ({
+      line,
+      type,
+      imdbId,
+      name,
+      year: 1999,
+      poster: null,
+    });
+
+    beforeEach(() => {
+      addToListBulk.mockReset();
+      addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
+      sharedCopyApi.resolveReferences.mockReset();
+    });
+
+    const openPaste = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+      const dialog = await openModal(user);
+      await user.click(dialog.getByRole("button", { name: "Paste" }));
+      const box = dialog.getByLabelText("IMDb ids or links, one per line");
+      expect(box).toHaveFocus();
+      await user.paste(text);
+      return dialog;
+    };
+
+    it("shows what the lines resolved to, ticked, lists the junk line as skipped, and adds them in one request", async () => {
+      sharedCopyApi.resolveReferences.mockResolvedValue({
+        results: [
+          resolved("tt0110912", "tt0110912", "Pulp Fiction"),
+          resolved("https://www.imdb.com/title/tt0133093/", "tt0133093", "The Matrix"),
+          resolved("https://www.themoviedb.org/tv/1399", "tt0944947", "Game of Thrones", "series"),
+        ],
+        skipped: [{ line: "Pulp Fiction", reason: "not recognised" }],
+      });
+      const user = userEvent.setup();
+      const dialog = await openPaste(
+        user,
+        "tt0110912\nhttps://www.imdb.com/title/tt0133093/\n\nhttps://www.themoviedb.org/tv/1399\nPulp Fiction\n"
+      );
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      expect(await dialog.findByRole("checkbox", { name: "Select Pulp Fiction" })).toBeChecked();
+      expect(sharedCopyApi.resolveReferences).toHaveBeenCalledWith([
+        "tt0110912",
+        "https://www.imdb.com/title/tt0133093/",
+        "https://www.themoviedb.org/tv/1399",
+        "Pulp Fiction",
+      ]);
+      expect(dialog.getByRole("checkbox", { name: "Select The Matrix" })).toBeChecked();
+      expect(dialog.getByRole("checkbox", { name: "Select Game of Thrones" })).toBeChecked();
+      const skipped = within(dialog.getByRole("list", { name: "Skipped lines" }));
+      expect(skipped.getAllByRole("listitem")).toHaveLength(1);
+      expect(skipped.getByRole("listitem")).toHaveTextContent("Pulp Fiction· not recognised");
+
+      await user.click(dialog.getByRole("button", { name: "Add 3 titles" }));
+
+      expect(await screen.findByText("Added 3 titles to Sci-Fi Night")).toBeInTheDocument();
+      expect(addToListBulk).toHaveBeenCalledTimes(1);
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt0110912", title: "Pulp Fiction" },
+        { type: "movie", imdbId: "tt0133093", title: "The Matrix" },
+        { type: "series", imdbId: "tt0944947", title: "Game of Thrones" },
+      ]);
+    });
+
+    it("leaves a title already in the list unticked, so it isn't added twice", async () => {
+      sharedCopyApi.resolveReferences.mockResolvedValue({
+        results: [resolved("tt-solaris", "tt-solaris", "Solaris"), resolved("tt-moon", "tt-moon", "Moon")],
+        skipped: [],
+      });
+      const user = userEvent.setup();
+      const dialog = await openPaste(user, "tt-solaris\ntt-moon");
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      const solaris = await dialog.findByRole("checkbox", { name: "Select Solaris" });
+      expect(solaris).not.toBeChecked();
+      expect(solaris).toBeDisabled();
+      await user.click(dialog.getByRole("button", { name: "Add 1 title" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [{ type: "movie", imdbId: "tt-moon", title: "Moon" }]);
+    });
+
+    it("refuses more than 100 lines with a message, without asking the server", async () => {
+      const user = userEvent.setup();
+      const many = Array.from({ length: 101 }, (_, i) => `tt${1000000 + i}`).join("\n");
+      const dialog = await openPaste(user, many);
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      expect(dialog.getByRole("alert")).toHaveTextContent("That's 101 lines. Paste at most 100 at a time.");
+      expect(sharedCopyApi.resolveReferences).not.toHaveBeenCalled();
+    });
+  });
+
   it("searches only the chosen type once the filter narrows", async () => {
     const user = userEvent.setup();
     const dialog = await openModal(user);
@@ -1474,7 +1569,7 @@ describe("ListsPage on the TV", () => {
 
 // #1258: the shared page's "Copy to my Fetch" lands here.
 // #1263: and "Duplicate" goes through the same client.
-const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn() }));
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn(), resolveReferences: vi.fn() }));
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   return {
@@ -1484,6 +1579,9 @@ vi.mock("../api/client", async (importOriginal) => {
       if (match && init?.method === "POST") return sharedCopyApi.copySharedList(match[1], match[2]);
       const duplicate = /^\/lists\/([^/]+)\/duplicate$/.exec(path);
       if (duplicate && init?.method === "POST") return sharedCopyApi.duplicateList(decodeURIComponent(duplicate[1]!));
+      if (path === "/lists/resolve" && init?.method === "POST") {
+        return sharedCopyApi.resolveReferences((JSON.parse(init.body as string) as { lines: string[] }).lines);
+      }
       return actual.request(path, init);
     },
   };

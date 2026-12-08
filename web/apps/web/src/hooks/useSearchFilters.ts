@@ -129,11 +129,12 @@ function parseParams(params: URLSearchParams): SearchFilters {
 /**
  * An age rating from the URL. Which ones exist depends on the account's region,
  * known only to the API, so this keeps anything shaped like one ("PG-13", "12A",
- * "R18", "18+") and leaves the rest to the API's check.
+ * "R18", "18+", Portugal's "M/6" and "Públicos", India's "U/A 7+") and leaves
+ * the rest to the API's check.
  */
 function certificationParam(raw: string | null): string {
   const value = raw?.trim() ?? "";
-  return /^[\w.+\- ]{1,12}$/.test(value) ? value : DEFAULTS.certification;
+  return /^[\p{L}\p{N}_.+\-/ ]{1,24}$/u.test(value) ? value : DEFAULTS.certification;
 }
 
 /** Return the string if it parses as a finite number, otherwise fallback. */

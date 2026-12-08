@@ -505,6 +505,33 @@ describe("SearchPage filters", () => {
     expect(lastAsk("movie")?.certification).toBeUndefined();
   });
 
+  it("drops an age rating the region doesn't have, and keeps the other filters", async () => {
+    // A link made on a GB account (15) opened on a US one.
+    renderPage("/search?filter=movie&genre=Horror&cert=15");
+    await screen.findByText("Alien");
+
+    await waitFor(() => expect(screen.getByTestId("search-params").textContent).not.toContain("cert="));
+    expect(screen.getByTestId("search-params").textContent).toContain("genre=Horror");
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ genre: "Horror" }));
+    expect(lastAsk("movie")?.certification).toBeFalsy();
+  });
+
+  it("asks for the ratings again when Filters is opened after a failed lookup", async () => {
+    const user = userEvent.setup();
+    getCertifications.mockRejectedValueOnce(new Error("offline"));
+    renderPage("/search?filter=movie&genre=Horror");
+    await screen.findByText("Alien");
+    await waitFor(() => expect(getCertifications).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText("Age rating")).not.toBeInTheDocument();
+
+    // Closed, then opened again.
+    await user.click(screen.getByRole("button", { name: /^Filters/, expanded: true }));
+    await user.click(screen.getByRole("button", { name: /^Filters/, expanded: false }));
+
+    expect(await screen.findByLabelText("Age rating")).toBeInTheDocument();
+    expect(getCertifications).toHaveBeenCalledTimes(2);
+  });
+
   it("hides the age rating when the region has none", async () => {
     getCertifications.mockResolvedValue({ region: "ZZ", certifications: [] });
     renderPage("/search?filter=movie&genre=Horror");

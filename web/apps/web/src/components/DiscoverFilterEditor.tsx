@@ -92,6 +92,11 @@ export function EntityPicker({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          // Enter is for the search, never for the form around it: in the smart
+          // list dialog it would save before a result is picked.
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
           placeholder={`Search for a ${noun}…`}
           aria-label={label ?? `Search TMDB for a ${noun}`}
           aria-controls={listId}
@@ -284,8 +289,47 @@ function RegionNote({ region, accountRegion }: { region: string | null | undefin
   );
 }
 
-/** What the editor edits: a Discover source's sort and filters. Its media type is the caller's. */
-export type DiscoverRules = { sortBy: string; filters: TmdbCollectionFilters };
+/**
+ * What the editor edits: a Discover source's sort and filters. Its media type
+ * is the caller's. `filters` are for that type (no networks on films, no genre
+ * only the other type has); `draft` keeps everything picked, so a caller that
+ * mounts the editor again (another source type and back) can hand it back as
+ * `initial` and nothing set for the other media type is lost.
+ */
+export type DiscoverRules = { sortBy: string; filters: TmdbCollectionFilters; draft?: TmdbCollectionFilters };
+
+const GENRE_IDS = {
+  MOVIE: new Set(TMDB_GENRES.MOVIE.map((genre) => genre.id)),
+  TV: new Set(TMDB_GENRES.TV.map((genre) => genre.id)),
+};
+
+/** Genre ids without the ones only the other media type has; ids neither knows are kept. */
+const genresFor = (value: string, mediaType: "MOVIE" | "TV"): string => {
+  const other = GENRE_IDS[mediaType === "TV" ? "MOVIE" : "TV"];
+  const mine = GENRE_IDS[mediaType];
+  const separator = value.includes("|") ? "|" : ",";
+  return value
+    .split(/[,|]/)
+    .map((id) => id.trim())
+    .filter((id) => {
+      const n = Number(id);
+      return id !== "" && (mine.has(n) || !other.has(n));
+    })
+    .join(separator);
+};
+
+/** The draft as a source of `mediaType` takes it: TV-only and film-only filters dropped. */
+const filtersFor =(draft: TmdbCollectionFilters, mediaType: "MOVIE" | "TV"): TmdbCollectionFilters => {
+  const { withNetworks, withGenres, withoutGenres, ...rest } = draft;
+  const genres = withGenres ? genresFor(withGenres, mediaType) : "";
+  const notGenres = withoutGenres ? genresFor(withoutGenres, mediaType) : "";
+  return {
+    ...rest,
+    ...(genres ? { withGenres: genres } : {}),
+    ...(notGenres ? { withoutGenres: notGenres } : {}),
+    ...(mediaType === "TV" && withNetworks ? { withNetworks } : {}),
+  };
+};
 
 /**
  * The Discover controls. `initial` fills them once (later changes to it are
@@ -353,7 +397,7 @@ export function DiscoverFilterEditor({
   const providersForType = providerList?.type === providerType ? providerList.providers : null;
   const pickProviders = (set: (ids: number[]) => void) => (ids: number[]) => { setProvidersTouched(true); set(ids); };
 
-  const filters = useMemo((): TmdbCollectionFilters => {
+  const draft = useMemo((): TmdbCollectionFilters => {
     // What this editor doesn't edit (watchRegion until the services change, anything newer) goes back as it came.
     const kept = Object.fromEntries(Object.entries(was).filter(([key]) => !(EDITED_FILTERS as readonly string[]).includes(key)));
     const votes = /^\d+$/.test(minVotes) ? Number(minVotes) : minRating ? 50 : null;
@@ -371,7 +415,7 @@ export function DiscoverFilterEditor({
       ...(country ? { withOriginCountry: country } : {}),
       ...(companies.length ? { withCompanies: joinIds(companies.map((c) => c.id), was.withCompanies) } : {}),
       ...(withoutCompanies.length ? { withoutCompanies: joinIds(withoutCompanies.map((c) => c.id), was.withoutCompanies) } : {}),
-      ...(mediaType === "TV" && networks.length ? { withNetworks: joinIds(networks, was.withNetworks) } : {}),
+      ...(networks.length ? { withNetworks: joinIds(networks, was.withNetworks) } : {}),
       ...(keywords.length ? { withKeywords: joinIds(keywords.map((k) => k.id), was.withKeywords) } : {}),
       ...(withoutKeywords.length ? { withoutKeywords: joinIds(withoutKeywords.map((k) => k.id), was.withoutKeywords) } : {}),
       // Any of the services, as the TV joins them; ids only mean something with a region.
@@ -382,15 +426,15 @@ export function DiscoverFilterEditor({
   }, [
     was, genres, withoutGenres, year, releasedFrom, releasedTo, minRating, maxRating, minVotes, language, country, companies,
     withoutCompanies, networks, keywords, withoutKeywords, watchProviders, withoutWatchProviders, providersTouched, providerList,
-    mediaType,
   ]);
+  const filters = useMemo(() => filtersFor(draft, mediaType), [draft, mediaType]);
 
   // Handed up whenever the rules change. `rulesKey` stands for `sortBy` and
   // `filters`, rebuilt whenever anything above changes; a new `onChange` each
   // render is not a change.
-  const rulesKey = JSON.stringify([sortBy, filters]);
+  const rulesKey = JSON.stringify([sortBy, filters, draft]);
   useEffect(() => {
-    onChange({ sortBy, filters });
+    onChange({ sortBy, filters, draft });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rulesKey]);
 

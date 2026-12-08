@@ -649,6 +649,19 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
 }
 
 /**
+ * A smart list's rules as one string to compare: the server leaves out empty
+ * filters and an unset sort (popularity), the editor sends them, and the two
+ * must read as the same rules.
+ */
+function smartRulesKey(rules: SmartListRules | null): string {
+  if (!rules) return "";
+  const filters = Object.entries(rules.filters ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([rules.mediaType, rules.sortBy || "popularity.desc", filters]);
+}
+
+/**
  * Where a list reaches beyond this page, under its card: shared, kept in step
  * with a service, on the TV's Home, in Stremio. All of it comes with the
  * index's one request for lists, so the cards cost nothing more to draw.
@@ -1172,31 +1185,60 @@ function ListView({
   // A smart list's titles as they are now, kept as an ordinary list (#1277):
   // in the order the view shows them, which is the order the copy keeps.
   const [freezing, setFreezing] = useState(false);
+  // Whether this view is still the one on screen: a freeze that ends after
+  // the user went back to the index (or to another list) doesn't take them away.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const handleFreeze = async () => {
     if (freezing) return;
     setFreezing(true);
+    const suffix = " (frozen)";
+    let copy: CatalogList | null = null;
     try {
-      const suffix = " (frozen)";
-      const { list: copy } = await api.createList(
+      ({ list: copy } = await api.createList(
         `${list.name.slice(0, LIST_NAME_MAX - suffix.length)}${suffix}`,
         list.description || undefined
-      );
+      ));
+      const made = copy;
       const ordered = sortItems(items, sortBy, sortReversed);
       if (ordered.length > 0) {
         const { failed, error } = await inBulkChunks(ordered, (chunk) =>
           api.addToListBulk(
-            copy.id,
+            made.id,
             chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
           )
         );
         if (failed.length > 0) throw error;
-        await api.reorderList(copy.id, ordered);
+        await api.reorderList(made.id, ordered);
       }
-      showToast(`Frozen as “${copy.name}”`, "success");
-      onDuplicated({ ...copy, itemCount: ordered.length });
+      showToast(`Frozen as “${made.name}”`, "success");
+      if (mounted.current) onDuplicated({ ...made, itemCount: ordered.length });
+      else void onListsChanged();
     } catch (err) {
-      showToast(`Couldn't freeze the list (${reasonOf(err, "unknown error")})`, "error");
-      setFreezing(false);
+      const reason = reasonOf(err, "unknown error");
+      // A copy made but not filled (or not put in order) isn't the frozen list
+      // asked for: it goes, so trying again doesn't leave a second one behind.
+      let kept: string | null = null;
+      if (copy) {
+        try {
+          await api.deleteList(copy.id);
+        } catch {
+          kept = copy.name;
+          void onListsChanged();
+        }
+      }
+      showToast(
+        kept
+          ? `Couldn't freeze the list (${reason}). A partial copy, “${kept}”, is in your lists.`
+          : `Couldn't freeze the list (${reason})`,
+        "error"
+      );
+      if (mounted.current) setFreezing(false);
     }
   };
 
@@ -1234,7 +1276,9 @@ function ListView({
     backdropUrl?: string | null | undefined;
     rules?: SmartListRules | undefined;
   }) => {
-    const rulesChanged = isSmart && rules !== undefined && JSON.stringify(rules) !== JSON.stringify(list.rules ?? null);
+    // Compared as the server stores them, so a name-only edit doesn't fill the
+    // list again: no filters and empty filters are the same rules.
+    const rulesChanged = isSmart && rules !== undefined && smartRulesKey(rules) !== smartRulesKey(list.rules ?? null);
     await api.updateList(list.id, {
       name,
       description,

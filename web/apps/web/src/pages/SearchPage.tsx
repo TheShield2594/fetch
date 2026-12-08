@@ -186,20 +186,29 @@ export function SearchPage() {
       : query !== ""
         ? browseOnlyHint("age rating")
         : undefined;
-  // The account's region's ratings, asked for the first time the panel opens.
-  // None (no system for the region, or TMDB didn't answer) hides the filter.
+  // The account's region's ratings, asked for the first time the panel opens,
+  // or straight away when the URL already holds one. None (no system for the
+  // region) hides the filter. A failed lookup leaves them unknown rather than
+  // empty, so opening the panel again asks again.
   const [certifications, setCertifications] = useState<Certification[] | null>(null);
+  const certificationsWanted = filtersOpen || filters.certification !== "";
   useEffect(() => {
-    if (!filtersOpen || certifications !== null) return;
+    if (!certificationsWanted || certifications !== null) return;
     const controller = new AbortController();
     api
       .getCertifications(controller.signal)
       .then((res) => setCertifications(res.certifications))
       .catch(() => {
-        if (!controller.signal.aborted) setCertifications([]);
+        /* unknown until the panel is opened again */
       });
     return () => controller.abort();
-  }, [filtersOpen, certifications]);
+  }, [certificationsWanted, filtersOpen, certifications]);
+  // A rating the region doesn't have (a link from another region's account)
+  // would only get the browse refused: it goes, and the other filters stay.
+  useEffect(() => {
+    if (certifications === null || filters.certification === "") return;
+    if (!certifications.some((c) => c.certification === filters.certification)) setFilters({ certification: "" });
+  }, [certifications, filters.certification, setFilters]);
 
   // What a first page is a page *of*. With something typed the sort is applied
   // here over what has loaded; with nothing typed it is part of the TMDB query.
@@ -479,7 +488,9 @@ export function SearchPage() {
     for (const title of titles) {
       api.getItemLists(title.imdbId)
         .then(({ lists: memberships }) => {
-          const ids = memberships.filter((m) => m.type === title.type).map((m) => m.listId);
+          // Not smart lists: their titles are TMDB's, not the library's, as
+          // the first load (`/lists/items`) already leaves them out.
+          const ids = memberships.filter((m) => m.type === title.type && m.listKind !== "smart").map((m) => m.listId);
           const update = (r: SearchResult) =>
             r.imdbId === title.imdbId && r.type === title.type ? { ...r, lists: ids } : r;
           setResults((prev) => prev?.map(update) ?? null);

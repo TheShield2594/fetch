@@ -56,6 +56,13 @@ describe("useSearchFilters", () => {
       expect(result.current.filters.length).toBe("");
     });
 
+    it.each(["PG-13", "M/6", "Públicos", "U/A 7+", "18+"])("keeps the age rating %s through the URL", (rating) => {
+      const { result } = renderFilters(`/search?filter=movie&cert=${encodeURIComponent(rating)}`);
+      expect(result.current.filters.certification).toBe(rating);
+      act(() => result.current.setFilters({ ...result.current.filters, genre: "Drama" }));
+      expect(result.current.filters.certification).toBe(rating);
+    });
+
     it("ignores an age rating that isn't shaped like one", () => {
       const { result } = renderFilters("/search?cert=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
       expect(result.current.filters.certification).toBe("");

@@ -19,6 +19,14 @@ import type {
   SmartListRules,
 } from "./types";
 
+/**
+ * A smart list's create, or an edit of its rules, answers once the server has
+ * filled it from TMDB: up to five Discover pages and an IMDb lookup per title,
+ * which can outlast the usual 30 s. Timing out early would leave the list made
+ * while the dialog says it failed.
+ */
+export const SMART_LIST_RESOLVE_TIMEOUT_MS = 120_000;
+
 export const listsApi = {
   /**
    * Every list's id, name, kind and count. Only the lists index draws covers,
@@ -38,6 +46,7 @@ export const listsApi = {
         ...(description ? { description } : {}),
         ...(rules ? { rules } : {}),
       }),
+      ...(rules ? { timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS } : {}),
     });
   },
   deleteList(listId: string) {
@@ -72,6 +81,7 @@ export const listsApi = {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {
       method: "PATCH",
       body: JSON.stringify(changes),
+      ...(changes.rules ? { timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS } : {}),
     });
   },
   /**

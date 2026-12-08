@@ -368,7 +368,9 @@ function SourceBuilder({
             <>
               <DiscoverFilterEditor
                 mediaType={mediaType}
-                initial={discoverRules}
+                // Mounted again after another source type: from the draft, so a
+                // network or genre set for the other media type is still there.
+                initial={{ sortBy: discoverRules.sortBy, filters: discoverRules.draft ?? discoverRules.filters }}
                 onChange={setDiscoverRules}
               />
               {titleField}

@@ -1,11 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { DotSpinner } from "../components/DotSpinner";
+import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { Poster } from "../components/Poster";
 import { ListBackdrop } from "../components/ListBackdrop";
+import { RankBadge } from "../components/RankBadge";
 import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
 import { copySharedHref, rememberSharedCopy } from "../utils/sharedCopy";
+import { formatRating, ratingLabel } from "../utils/rating";
 
 type SharedItem = {
   type: "movie" | "series";
@@ -13,6 +17,11 @@ type SharedItem = {
   name: string;
   year: number | null;
   poster: string | null;
+  /** TMDB's genres and score (#1260); absent from an older API, read as none. */
+  genres?: string[];
+  rating?: number | null;
+  /** For the link out to TMDB (#1259); null or absent sends it to IMDb. */
+  tmdbId?: number | null;
 };
 
 type SharedList = {
@@ -25,6 +34,9 @@ type SharedList = {
     /** The owner's chosen art (#1006); null or absent when automatic. */
     coverUrl?: string | null;
     backdropUrl?: string | null;
+    /** The list's sort, and whether a ranked list numbers it (#1268); absent from an older API. */
+    sortMode?: string;
+    ranked?: boolean;
   };
   items: SharedItem[];
 };
@@ -32,6 +44,98 @@ type SharedList = {
 type State = { status: "loading" } | { status: "ready"; data: SharedList } | { status: "missing" } | { status: "failed" };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** More titles than this and the page offers a search and a sort (#1262). */
+const SEARCH_FROM = 8;
+
+type SharedSort = "list" | "name" | "year" | "rating";
+
+const SORT_OPTIONS: SegmentedOption<SharedSort>[] = [
+  { value: "list", label: "List order" },
+  { value: "name", label: "Name" },
+  { value: "year", label: "Year" },
+  { value: "rating", label: "Rating" },
+];
+
+const NO_ITEMS: SharedItem[] = [];
+
+/** "List order" is the server's, as received; year and rating newest and highest first, ties kept in it. */
+function sortShared(items: readonly SharedItem[], sort: SharedSort): SharedItem[] {
+  const sorted = [...items];
+  switch (sort) {
+    case "name":
+      return sorted.sort((a, b) => a.name.localeCompare(b.name));
+    case "year":
+      return sorted.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    case "rating":
+      return sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    default:
+      return sorted;
+  }
+}
+
+const imdbUrl =(imdbId: string) => `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
+const tmdbUrl = (item: SharedItem) =>
+  item.tmdbId != null ? `https://www.themoviedb.org/${item.type === "movie" ? "movie" : "tv"}/${item.tmdbId}` : null;
+
+/**
+ * One title: its poster and name link out (#1259), since this page has no app
+ * to open a title in. To TMDB when its id is known, with IMDb a second link
+ * under the caption; to IMDb otherwise.
+ */
+function SharedTitle({ item, rank }: { item: SharedItem; rank?: number | undefined }) {
+  const tmdb = tmdbUrl(item);
+  return (
+    <figure className="min-w-0">
+      <a
+        href={tmdb ?? imdbUrl(item.imdbId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${item.name} on ${tmdb ? "TMDB" : "IMDb"}`}
+        className="group relative block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+      >
+        <Poster src={item.poster ?? undefined} alt="" className="aspect-[2/3] w-full rounded-lg" />
+        {rank !== undefined && (
+          <span className="absolute left-2 top-2">
+            <RankBadge rank={rank} />
+          </span>
+        )}
+        <span className="mt-1.5 block truncate text-sm font-medium group-hover:underline">{item.name}</span>
+      </a>
+      <figcaption>
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
+          {/* TMDB's score, labelled as the signed-in cards label it (#1260). */}
+          {item.rating != null && item.rating > 0 && (
+            <>
+              {" · "}
+              <span role="img" aria-label={`TMDB: ${ratingLabel(item.rating)}`}>
+                <span aria-hidden="true">TMDB {formatRating(item.rating)}</span>
+              </span>
+            </>
+          )}
+        </p>
+        {item.genres && item.genres.length > 0 && (
+          <p className="truncate text-xs" style={{ color: "var(--text-dim)" }}>
+            {item.genres.slice(0, 2).join(", ")}
+          </p>
+        )}
+        {tmdb && (
+          <a
+            href={imdbUrl(item.imdbId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${item.name} on IMDb`}
+            className="text-2xs font-medium underline-offset-2 hover:underline"
+            style={{ color: "var(--text-mute)" }}
+          >
+            IMDb
+          </a>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
 
 /**
  * A shared list, for someone with the link and no account here.
@@ -67,6 +171,24 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
   useEffect(() => {
     document.title = state.status === "ready" ? `${state.data.list.name} · Fetch` : "Shared list · Fetch";
   }, [state]);
+
+  // This page's own search and sort (#1262): nothing in the address, nothing asked of the server.
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SharedSort>("list");
+  const loaded = state.status === "ready" ? state.data.items : NO_ITEMS;
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sortShared(q ? loaded.filter((item) => item.name.toLowerCase().includes(q)) : loaded, sort);
+  }, [loaded, query, sort]);
+  // A ranked list in its owner's order numbers its titles (#1268), as the
+  // owner sees it: only in List order and with nothing searched, when the
+  // grid is that whole order.
+  const ranked =
+    state.status === "ready" &&
+    state.data.list.ranked === true &&
+    state.data.list.sortMode === "manual" &&
+    sort === "list" &&
+    !query.trim();
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[1400px] px-5 py-8 sm:px-8" style={{ color: "var(--text)" }}>
@@ -129,20 +251,34 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
             </a>
           </header>
 
+          {/* Search and sort (#1262), over what was loaded: only for a list
+              long enough to need them. */}
+          {state.data.items.length > SEARCH_FROM && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-56">
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search this list…"
+                  aria-label="Search within list"
+                  className="w-full rounded-full border py-2 pl-9 pr-3 text-sm field-control"
+                  style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+                />
+              </div>
+              <SegmentedControl label="Sort by" options={SORT_OPTIONS} value={sort} onChange={setSort} className="w-full sm:w-96" />
+            </div>
+          )}
+
           {state.data.items.length === 0 ? (
             <p className="text-sm" style={{ color: "var(--text-dim)" }}>Nothing on this list yet.</p>
+          ) : shown.length === 0 ? (
+            <p className="py-10 text-center text-sm" style={{ color: "var(--text-dim)" }}>No titles match</p>
           ) : (
             <PosterGrid density="library">
-              {state.data.items.map((item) => (
-                <figure key={`${item.type}:${item.imdbId}`} className="min-w-0">
-                  <Poster src={item.poster ?? undefined} alt={item.name} className="aspect-[2/3] w-full rounded-lg" />
-                  <figcaption className="mt-1.5">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-                      {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
-                    </p>
-                  </figcaption>
-                </figure>
+              {shown.map((item, index) => (
+                <SharedTitle key={`${item.type}:${item.imdbId}`} item={item} rank={ranked ? index + 1 : undefined} />
               ))}
             </PosterGrid>
           )}

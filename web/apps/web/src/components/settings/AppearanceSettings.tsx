@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { ThemePicker } from "../ThemePicker";
 import { SelectField } from "../SelectField";
 import { MANUAL_INSTALL_HINT, useInstallOffer } from "../../hooks/useInstallOffer";
+import { CONTRAST_OPTIONS, type ContrastChoice, useContrast } from "../../hooks/useContrast";
 import {
   WEEK_START_OPTIONS,
   setWeekStartOverride,
@@ -11,7 +12,8 @@ import {
 } from "../../utils/weekStart";
 
 /**
- * Settings → Appearance: the theme, the week's first day, and installing the app.
+ * Settings → Appearance: the theme, higher contrast, the week's first day, and
+ * installing the app.
  *
  * The theme picker used to be a palette button in the header of every page,
  * on every viewport — the most prominent control on a phone, for a choice most
@@ -22,12 +24,14 @@ import {
  * The week-start select is deliberately not that: the day a week begins on is
  * a property of the reader and their device's locale, not of a media profile
  * two people might share, so it is stored device-locally and follows the
- * locale unless the reader pins a day (#1127).
+ * locale unless the reader pins a day (#1127). Higher contrast is per browser
+ * for the same reason (#1326).
  */
 export function AppearanceSettings() {
   const { state, install } = useInstallOffer();
   const [hint, setHint] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<WeekStartOverride>(() => weekStartOverride());
+  const [contrast, setContrast] = useContrast();
 
   return (
     <div className="space-y-6">
@@ -35,6 +39,29 @@ export function AppearanceSettings() {
         <ThemePicker layout="cards" />
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
           Saved to this profile, so it follows you to another browser.
+        </p>
+      </div>
+
+      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+        <label htmlFor="appearance_contrast" className="text-xs font-medium">
+          Higher contrast
+        </label>
+        <SelectField
+          id="appearance_contrast"
+          value={contrast}
+          onChange={(e) => setContrast(e.target.value as ContrastChoice)}
+          className="rounded-xl px-4 py-2.5 text-sm"
+          wrapperClassName="w-full"
+          chevronSize={16}
+        >
+          {CONTRAST_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          Stronger text and borders in every theme. Saved in this browser.
         </p>
       </div>
 

@@ -105,6 +105,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           description: true,
           shareGeneration: true,
           sortMode: true,
+          ranked: true,
           coverUrl: true,
           backdropUrl: true,
           _count: { select: { items: true } },
@@ -140,7 +141,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           [...idsByType].map(([type, imdbIds]) =>
             prisma.metadata.findMany({
               where: { type, imdbId: { in: imdbIds } },
-              select: { imdbId: true, type: true, name: true, poster: true, year: true, genres: true, rating: true },
+              select: { imdbId: true, type: true, name: true, poster: true, year: true, genres: true, rating: true, tmdbId: true },
             })
           )
         )
@@ -181,6 +182,10 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           // member title's TMDB poster or background (PATCH /lists/:id checks).
           coverUrl: list.coverUrl ?? null,
           backdropUrl: list.backdropUrl ?? null,
+          // Its sort and whether it is numbered (#1268): a ranked list in its
+          // own order shows each title's place.
+          sortMode: list.sortMode,
+          ranked: list.ranked ?? false,
         },
         items: items.map((item) => {
           const meta = metaByKey.get(`${item.type}:${item.imdbId}`);
@@ -197,6 +202,8 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
             poster: meta?.poster ?? null,
             genres: meta?.genres ?? [],
             rating: meta?.rating ?? null,
+            // For the page's link out to TMDB (#1259); IMDb when unknown.
+            tmdbId: meta?.tmdbId ?? null,
           };
         }),
       };
@@ -284,6 +291,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           description: list.description ?? null,
           kind: list.kind,
           sortMode: list.sortMode,
+          ranked: list.ranked,
           position: list.position ?? null,
           createdAt: list.createdAt,
           itemCount: items.length,

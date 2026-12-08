@@ -33,13 +33,21 @@ const BUDGET_KB = {
   // copy of the tip) and the banners' height reveal, both in the entry chunk
   // because the rail and the offline banner are shell. Raised with room for one
   // more shell-sized change, for the same reason as last time.
-  // 150.5: batch nav-5 (#1304) puts a series' episode in the URL beside its
-  // title (`&episode=2x5`), and the provider that owns that address is shell:
-  // writing, replacing and dropping the parameter added 73 bytes to the entry
-  // chunk — main measured 149.993, this 150.066. Everything else in the batch
-  // (the palette, the panel, the parsing) stays in lazy chunks. Raised with
-  // room for one more shell-sized change.
-  initial: 150.5,
+  // 151: batch settings-3's "Match system" theme (#1078) spent 75 bytes —
+  // main measured 149.99 (153,593 B), the batch 150.07 (153,668 B) — on the
+  // choice/applied split and the prefers-color-scheme listener in useTheme and
+  // the extra option in ThemePicker, both on the cold-start path because the
+  // theme is applied by the shell and the profile menu is eager. Higher
+  // contrast (#1326) was kept out of it: its runtime lives in theme-init.js
+  // (inlined HTML, not counted) and a lazy Settings hook. Raised with room
+  // for one more shell-sized change.
+  // Batch nav-5 (#1304), measured on top of that: it puts a series' episode
+  // in the URL beside its title (`&episode=2x5`), and the provider that owns
+  // that address is shell, so writing, replacing and dropping the parameter
+  // adds about 73 bytes to the entry chunk. Everything else in that batch (the
+  // palette, the panel, the parsing) stays in lazy chunks. It fits in the room
+  // 151 left, so the budget is not raised again.
+  initial: 151,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

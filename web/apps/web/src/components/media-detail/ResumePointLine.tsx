@@ -13,9 +13,11 @@ import type { ShowToast } from "../../hooks/useToast";
  * failure, like no resume point, is no line at all.
  */
 export function usePanelResumePoint(imdbId: string, type: MediaType) {
-  const [point, setPoint] = useState<PlaybackProgress | null>(null);
+  // Held with the title it belongs to, so a hop to another title shows nothing
+  // until that title's own answer is in, without clearing state in the effect.
+  const [found, setFound] = useState<{ key: string; point: PlaybackProgress | null } | null>(null);
+  const key = `${type}:${imdbId}`;
   useEffect(() => {
-    setPoint(null);
     const controller = new AbortController();
     const load =
       type === "movie"
@@ -25,14 +27,17 @@ export function usePanelResumePoint(imdbId: string, type: MediaType) {
             // Newest first, as the API sorts them.
             .then((r) => r.playback.find((p) => p.type === "episode" && p.imdbId === imdbId) ?? null);
     load.then(
-      (found) => {
-        if (!controller.signal.aborted) setPoint(found);
+      (point) => {
+        if (!controller.signal.aborted) setFound({ key, point });
       },
       () => undefined
     );
     return () => controller.abort();
-  }, [imdbId, type]);
-  return { point, clear: () => setPoint(null) };
+  }, [key, imdbId, type]);
+  return {
+    point: found?.key === key ? found.point : null,
+    clear: () => setFound({ key, point: null }),
+  };
 }
 
 /** "Paused at S2 E3 · 42 min left", or "42% watched" when the player sent only a percentage. */

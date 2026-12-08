@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { closeWithTransition, navigateWithTransition, openWithTransition, TITLE_ART_ATTR } from "./viewTransition";
+import { navigateWithTransition, openWithTransition, TITLE_ART_ATTR } from "./viewTransition";
+import { closeWithTransition } from "./viewTransitionClose";
 
 type Doc = { startViewTransition?: unknown };
 const doc = () => document as unknown as Doc;

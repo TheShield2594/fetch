@@ -639,7 +639,7 @@ describe("TmdbClient.getLogo (#1115)", () => {
   ];
 
   it("prefers the client's language, asking TMDB for it, English and language-less logos", async () => {
-    const fetchMock = vi.fn(async (_input: URL) => json({ logos }));
+    const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () => json({ logos }));
     vi.stubGlobal("fetch", fetchMock);
 
     const { TmdbClient } = await import("./tmdb.js");

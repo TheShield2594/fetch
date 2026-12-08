@@ -35,7 +35,7 @@ import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
-import { closeWithTransition } from "../../utils/viewTransition";
+import { closeWithTransition } from "../../utils/viewTransitionClose";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -656,12 +656,15 @@ export function DetailPanel({
                       alt=""
                       data-testid="detail-hero-backdrop"
                       // Fades in over the placeholder rather than popping in.
-                      // A memory-cached image is complete before `onLoad`
-                      // can fire, as Poster's is, and shows at once.
+                      // A memory-cached image is complete before its load
+                      // event can fire, as Poster's is, and shows at once.
                       ref={(el) => {
-                        if (el?.complete && el.naturalWidth > 0) setHeroLoaded(backdrop.src);
+                        if (!el) return;
+                        const loaded = () => setHeroLoaded(backdrop.src);
+                        if (el.complete && el.naturalWidth > 0) loaded();
+                        el.addEventListener("load", loaded);
+                        return () => el.removeEventListener("load", loaded);
                       }}
-                      onLoad={() => setHeroLoaded(backdrop.src)}
                       className={`title-hero-art relative h-full w-full object-cover transition-opacity duration-slow motion-reduce:transition-none lg:object-[center_20%] ${heroLoaded === backdrop.src ? "opacity-100" : "opacity-0"}`}
                     />
                   ) : (
@@ -707,7 +710,14 @@ export function DetailPanel({
                     src={item.logo!}
                     alt=""
                     data-testid="detail-title-logo"
-                    onError={() => setLogoFailed(item.logo ?? null)}
+                    // A listener rather than `onError`: an image is not
+                    // interactive, and the a11y lint holds handlers to that.
+                    ref={(el) => {
+                      if (!el) return;
+                      const failed = () => setLogoFailed(el.getAttribute("src"));
+                      el.addEventListener("error", failed);
+                      return () => el.removeEventListener("error", failed);
+                    }}
                     className="block h-auto max-h-14 w-auto max-w-[min(100%,22rem)] object-contain object-left drop-shadow-[0_1px_8px_rgb(0_0_0/0.35)] lg:max-h-20 lg:max-w-[28rem]"
                   />
                 </h2>

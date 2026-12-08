@@ -1422,10 +1422,16 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
                 skipDuplicates: true,
               });
               if (claimed.count === 0) {
+                // Locked until this entry commits, so two requests that both
+                // find the key's profile gone don't both import it again.
+                await tx.$executeRaw`SELECT key FROM "KV" WHERE key = ${item.importKey} FOR UPDATE`;
                 const row = await tx.kV.findUnique({ where: { key: item.importKey } });
                 const done = readImportedEntry(row?.value);
                 if (!done) throw new Error("An account import key holds no outcome");
-                return { done, replayed: true };
+                const went = await tx.profile.findUnique({ where: { id: done.profileId }, select: { accountId: true } });
+                if (went && inAccount(accountId, went)) return { done, replayed: true };
+                // The profile it went into was deleted since: import it afresh
+                // under the same key, which takes the new outcome below.
               }
             }
 

@@ -885,6 +885,17 @@ describe("the account export and import (#1324)", () => {
     expect(await prisma.profile.count({ where: { accountId: fresh.id, name: "Ada" } })).toBe(1);
     expect(await prisma.watchEvent.count({ where: { profileId: results[0].profileId } })).toBe(2);
 
+    // Its profile deleted, the same key imports afresh rather than answering
+    // with a profile that is gone.
+    await prisma.profile.delete({ where: { id: results[0].profileId } });
+    const again = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload });
+    expect(again.json().profiles[0]).toMatchObject({ status: "imported", created: true });
+    expect(again.json().profiles[0]).not.toHaveProperty("alreadyImported");
+    expect(again.json().profiles[0].profileId).not.toBe(results[0].profileId);
+    expect(await prisma.profile.count({ where: { accountId: fresh.id, name: "Ada" } })).toBe(1);
+    const replay = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload });
+    expect(replay.json().profiles[0]).toMatchObject({ alreadyImported: true, profileId: again.json().profiles[0].profileId });
+
     // A key is the account's own: another account's import with it starts afresh.
     const stranger = await createAccount("stranger");
     const strangerOwner = await profileIn(stranger.id, "Owner");

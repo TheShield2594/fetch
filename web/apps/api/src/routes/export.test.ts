@@ -1870,6 +1870,8 @@ describe("export routes", () => {
       vi.clearAllMocks();
       prismaMock.kV.createMany.mockResolvedValue({ count: 0 });
       prismaMock.kV.findUnique.mockResolvedValue({ key: "account-import:operator:key-robin-0001", value: stored.value });
+      // The profile it made is still there.
+      prismaMock.profile.findUnique.mockResolvedValue({ id: NEW_ID, accountId: null } as never);
       const retry = await app.inject({ method: "POST", url: "/import/account", payload });
 
       expect(retry.json().profiles[0]).toEqual(

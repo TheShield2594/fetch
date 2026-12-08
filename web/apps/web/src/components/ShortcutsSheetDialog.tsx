@@ -67,6 +67,10 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
             </section>
           ))}
         </div>
+        {/* The palette has no button on a phone, by design (#1294). */}
+        <p className="mt-5 text-xs" style={{ color: "var(--text-mute)" }}>
+          {IS_MAC ? "⌘ K" : "Ctrl K"} is keyboard only. On a phone, use the Search tab.
+        </p>
       </div>
     </div>
   );

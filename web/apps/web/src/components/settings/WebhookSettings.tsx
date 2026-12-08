@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { api, runtimeConfig } from "../../api";
@@ -88,10 +88,40 @@ export function WebhookSettings() {
   // old link stops working at once, and the media server pointed at it with it.
   const [confirming, setConfirming] = useState<"replace" | "remove" | null>(null);
 
+  // "Check now" (#1323): after pointing a media server at the link and playing
+  // something, re-read the last delivery without reloading the page. Only
+  // `GET /auth/webhook-key` again; nothing is sent to the webhook itself.
+  const [checking, setChecking] = useState(false);
+  // Set when a check found nothing new, so the click still visibly did something.
+  const [unchanged, setUnchanged] = useState(false);
+
+  // Bumped when a link is made or removed, so a check still in flight from
+  // before can't write back the old link's status over the new answer.
+  const generation = useRef(0);
+
+  const check = async () => {
+    const started = generation.current;
+    setChecking(true);
+    setError(null);
+    setUnchanged(false);
+    try {
+      const loaded = await api.getWebhookKey();
+      if (generation.current !== started) return;
+      setUnchanged(loaded.lastUsedAt === status?.lastUsedAt);
+      setStatus(loaded);
+    } catch {
+      if (generation.current === started) setError("Couldn't check for deliveries.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const create = async () => {
+    generation.current += 1;
     setConfirming(null);
     setBusy(true);
     setError(null);
+    setUnchanged(false);
     try {
       const made = await api.createWebhookKey();
       setNewKey(made.key);
@@ -104,6 +134,7 @@ export function WebhookSettings() {
   };
 
   const remove = async () => {
+    generation.current += 1;
     setConfirming(null);
     setBusy(true);
     setError(null);
@@ -156,6 +187,7 @@ export function WebhookSettings() {
               that exists and one that works. */}
           {" "}
           {status.lastUsedAt ? `Last delivery ${timeAgo(status.lastUsedAt)}.` : "Nothing has arrived through it yet."}
+          {unchanged && " Checked just now."}
         </p>
       ) : null}
 
@@ -188,6 +220,11 @@ export function WebhookSettings() {
             {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />}
             {status.configured ? " Make a new link" : " Make a webhook link"}
           </button>
+          {status.configured && !newKey && (
+            <button type="button" onClick={() => void check()} disabled={busy || checking} className="btn-secondary">
+              {checking ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Check now
+            </button>
+          )}
           {status.configured && (
             <button type="button" onClick={() => setConfirming("remove")} disabled={busy} className="btn-secondary">
               <Trash2 size={16} /> Remove link

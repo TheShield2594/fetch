@@ -261,6 +261,23 @@ describe("the profile in the shell", () => {
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "matinee"));
   });
 
+  // #1078: a webTheme this build does not know is Fetch, not this browser's last theme.
+  it("renders Fetch for a saved theme it does not know", async () => {
+    window.localStorage.setItem("fetch:theme", "glass");
+    vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [{ ...alice, webTheme: "sepia" }] });
+    renderAt("/");
+    await screen.findByText("shelf");
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "fetch"));
+  });
+
+  it("follows a profile saved on Match system", async () => {
+    vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [{ ...alice, webTheme: "system" }] });
+    renderAt("/");
+    // The shared setup's matchMedia matches nothing: a dark device, so Fetch.
+    await waitFor(() => expect(window.localStorage.getItem("fetch:theme")).toBe("system"));
+    expect(document.documentElement).toHaveAttribute("data-theme", "fetch");
+  });
+
   it("saves a theme picked in the profile menu to the profile", async () => {
     const user = userEvent.setup();
     renderAt("/");

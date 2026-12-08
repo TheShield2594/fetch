@@ -38,11 +38,21 @@
     // As above.
   }
 
-  // Mirrors resolveInitialTheme() in useTheme.ts, so the first paint matches
-  // what React mounts: no stored choice, or a light/dark the app saved itself
-  // before anyone picked one, starts on Fetch.
+  // Mirrors resolveInitialTheme() and appliedTheme() in useTheme.ts, so the
+  // first paint matches what React mounts: no stored choice, or a light/dark
+  // the app saved itself before anyone picked one, starts on Fetch; "Match
+  // system" is Light on a device in light mode and Fetch otherwise.
   var autoSaved = (stored === "light" || stored === "dark") && picked !== "1";
   if (Object.prototype.hasOwnProperty.call(renamed, stored)) stored = renamed[stored];
+  if (stored === "system") {
+    var prefersLight = false;
+    try {
+      prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+    } catch (e) {
+      // No matchMedia: Fetch, as on a dark device.
+    }
+    stored = prefersLight ? "light" : "fetch";
+  }
   var known = Object.prototype.hasOwnProperty.call(themeBg, stored);
   var theme = known && !autoSaved ? stored : "fetch";
   document.documentElement.setAttribute("data-theme", theme);
@@ -52,4 +62,36 @@
 
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", themeBg[theme]);
+
+  // Higher contrast (#1326), per browser: "on", or "system" while the device
+  // asks for more contrast. Mirrors contrastIsMore() in src/hooks/useContrast.ts.
+  // Set here so the first paint already has the stronger tokens, and kept in
+  // step here when the device setting changes: this script runs on every
+  // page, so "Match system" follows it without the app shell carrying a hook
+  // for it (Settings → Appearance has its own while it is open).
+  var contrastQuery = "(prefers-contrast: more)";
+  function applyContrast() {
+    // Settings → Appearance also leaves this visit's choice here, so a device
+    // change still follows it when the browser refused to save it.
+    var choice = window.__fetchContrast || null;
+    var more = false;
+    try {
+      if (!choice) choice = localStorage.getItem("fetch:contrast");
+    } catch (e) {
+      // As above: no saved choice, so Off.
+    }
+    try {
+      more = choice === "on" || (choice === "system" && window.matchMedia(contrastQuery).matches);
+    } catch (e) {
+      more = false;
+    }
+    if (more) document.documentElement.setAttribute("data-contrast", "more");
+    else document.documentElement.removeAttribute("data-contrast");
+  }
+  applyContrast();
+  try {
+    window.matchMedia(contrastQuery).addEventListener("change", applyContrast);
+  } catch (e) {
+    // No matchMedia (or no change events): the choice still applies on each load.
+  }
 })();

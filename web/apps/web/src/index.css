@@ -322,6 +322,68 @@
 }
 
 /*
+ * Higher contrast (#1326): Settings → Appearance, per browser, as
+ * <html data-contrast="more"> (set before paint by public/theme-init.js).
+ * Only the text and border tokens step up; the accents, which carry the
+ * palette's one signal, stay exactly as they are, and so does every focus
+ * ring, already >= 4.9:1 on every ground below in every theme.
+ *
+ * Each value is opaque and measured, by src/themeContrast.test.ts, against
+ * --bg-0, --bg-1, --surface / --surface-strong laid over --bg-0, and
+ * --surface-strong laid over --surface (a hovered row inside a card):
+ *
+ *   --text-dim      >= 9.5:1   (the floor is 7:1 and 4.5:1; the base themes
+ *   --text-mute     >= 7:1      already reach 5.4-8:1 and 4.8-5.9:1, so the
+ *                               floors alone would change little)
+ *   --border        >= 3.2:1   (hairlines measure 1.2-1.3:1 normally)
+ *   --border-strong >= 4.5:1
+ *   --border-field  >= 4.6:1   (never weaker than a plain border; light's
+ *                               normal one is 2.7:1 on --surface-strong)
+ *
+ * Each is the theme's own colour moved toward its --text until it clears
+ * the line, so the tint (midnight's blue-grey, matinee's slate) survives.
+ */
+[data-theme="fetch"][data-contrast="more"] {
+  --text-dim: #c7c9ce;
+  --text-mute: #a9adb3;
+  --border: #7d7d7f;
+  --border-strong: #8a8a8b;
+  --border-field: #8b8b90;
+}
+
+[data-theme="light"][data-contrast="more"] {
+  --text-dim: #2f2f32;
+  --text-mute: #434347;
+  --border: #6e6e6e;
+  --border-strong: #5e5e5f;
+  --border-field: #5e5e62;
+}
+
+[data-theme="glass"][data-contrast="more"] {
+  --text-dim: #c8ccd4;
+  --text-mute: #abb0bc;
+  --border: #7f8085;
+  --border-strong: #8b8c90;
+  --border-field: #898d98;
+}
+
+[data-theme="midnight"][data-contrast="more"] {
+  --text-dim: #bec0cd;
+  --text-mute: #a3a5b3;
+  --border: #717275;
+  --border-strong: #828387;
+  --border-field: #82858e;
+}
+
+[data-theme="matinee"][data-contrast="more"] {
+  --text-dim: #cbd4dc;
+  --text-mute: #adb7c2;
+  --border: #7d8184;
+  --border-strong: #8e9194;
+  --border-field: #8a949f;
+}
+
+/*
  * Elevation — three tiers, and only three. The tier a surface takes has to
  * agree with the order it stacks in, or the shadows say one thing and the
  * z-index says another:

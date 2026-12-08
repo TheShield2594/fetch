@@ -21,7 +21,7 @@ import { focusWhenUncovered } from "./hooks/useFocusTrap";
 import { useOfflineWriteQueue } from "./hooks/useOfflineWriteQueue";
 import { useScrolled } from "./hooks/useScrolled";
 import { SettingsHealthProvider } from "./hooks/useSettingsHealth";
-import { type Theme, ThemeContext, toTheme, useTheme } from "./hooks/useTheme";
+import { DEFAULT_THEME, type ThemeChoiceId, ThemeContext, toTheme, useTheme } from "./hooks/useTheme";
 import { ToastProvider } from "./hooks/useToast";
 import { TitlePanelProvider } from "./components/media-detail/titlePanel";
 import { useMediaQuery } from "./hooks/useMediaQuery";
@@ -530,13 +530,14 @@ function AppShell({
    * that fails leaves the theme on in this browser, which is what the person
    * sees either way.
    */
-  const syncedTheme = toTheme(profile?.webTheme);
+  // A saved id this build does not know (one from a newer version, say) is Fetch.
+  const syncedTheme = profile?.webTheme ? (toTheme(profile.webTheme) ?? DEFAULT_THEME) : null;
   useEffect(() => {
     if (syncedTheme) setTheme(syncedTheme);
   }, [profile?.id, syncedTheme, setTheme]);
 
   const chooseTheme = useCallback(
-    (next: Theme) => {
+    (next: ThemeChoiceId) => {
       setTheme(next);
       if (!profile) return;
       patchProfile({ webTheme: next });

@@ -2,6 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 export type Theme = "fetch" | "light" | "glass" | "midnight" | "matinee";
 
+/**
+ * What someone picked: a theme, or "system", which paints Light on a device in
+ * light mode and Fetch otherwise (#1078). Opt-in: the default is still Fetch.
+ * This is what localStorage and the profile's `webTheme` hold. The TV and
+ * desktop apps do not read `webTheme`, and the API checks it by shape only.
+ */
+export type ThemeChoiceId = Theme | "system";
+
 export type ThemeOption = {
   id: Theme;
   label: string;
@@ -77,9 +85,9 @@ function isTheme(value: string | null | undefined): value is Theme {
   return THEMES.some((t) => t.id === value);
 }
 
-/** A stored or synced id as a current theme, following renames; null when it names none. */
-export function toTheme(value: string | null | undefined): Theme | null {
-  if (isTheme(value)) return value;
+/** A stored or synced id as a current choice, following renames; null when it names none. */
+export function toTheme(value: string | null | undefined): ThemeChoiceId | null {
+  if (value === "system" || isTheme(value)) return value;
   return (value && RENAMED[value]) || null;
 }
 
@@ -89,7 +97,8 @@ export const DEFAULT_THEME: Theme = "fetch";
 // Set when someone picks a theme in the menu. Before Fetch existed the app
 // saved its own OS-matched pick ("light" or "dark") on first load, so a saved
 // light/dark without this mark was never chosen by anyone: those visitors move
-// to Fetch once, and a later pick of light sets the mark and sticks.
+// to Fetch once, and a later pick of light sets the mark and sticks. "system"
+// is only ever saved by a pick, so it is never taken for one of these.
 const PICKED_KEY = "fetch:theme-picked";
 const AUTO_SAVED: readonly string[] = ["light", "dark"];
 
@@ -111,14 +120,19 @@ function writeStorage(key: string, value: string) {
 }
 
 /** Exported for tests. Keep in sync with public/theme-init.js, which paints before React. */
-export function resolveInitialTheme(stored: string | null, picked: boolean): Theme {
+export function resolveInitialTheme(stored: string | null, picked: boolean): ThemeChoiceId {
   if (!picked && stored && AUTO_SAVED.includes(stored)) return DEFAULT_THEME;
   return toTheme(stored) ?? DEFAULT_THEME;
 }
 
-function getInitialTheme(): Theme {
+function getInitialTheme(): ThemeChoiceId {
   if (typeof window === "undefined") return DEFAULT_THEME;
   return resolveInitialTheme(readStorage(STORAGE_KEY), readStorage(PICKED_KEY) === "1");
+}
+
+/** Exported for tests. The theme a choice paints; mirrored in public/theme-init.js. */
+export function appliedTheme(choice: ThemeChoiceId, prefersLight: boolean): Theme {
+  return choice === "system" ? (prefersLight ? "light" : "fetch") : choice;
 }
 
 function applyTheme(theme: Theme) {
@@ -135,14 +149,20 @@ function applyTheme(theme: Theme) {
  * writes.
  */
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme);
+  const [theme, setThemeState] = useState<ThemeChoiceId>(getInitialTheme);
 
   useEffect(() => {
-    applyTheme(theme);
     writeStorage(STORAGE_KEY, theme);
+    // "system" repaints whenever the device's light/dark setting changes.
+    const query = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => applyTheme(appliedTheme(theme, query.matches));
+    apply();
+    if (theme !== "system") return;
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
   }, [theme]);
 
-  const setTheme = useCallback((next: Theme) => {
+  const setTheme = useCallback((next: ThemeChoiceId) => {
     writeStorage(PICKED_KEY, "1");
     setThemeState(next);
   }, []);
@@ -151,7 +171,7 @@ export function useTheme() {
 }
 
 /** What Appearance and the profile menu read and pick from. */
-export type ThemeChoice = { theme: Theme; chooseTheme: (next: Theme) => void };
+export type ThemeChoice = { theme: ThemeChoiceId; chooseTheme: (next: ThemeChoiceId) => void };
 
 export const ThemeContext = createContext<ThemeChoice | null>(null);
 

@@ -75,7 +75,7 @@ export function CardActionSheet({
     // keyboard's way out is Escape and the Close button.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      className={`overlay-scrim overlay-fade fixed inset-0 z-50 ${exiting ? "overlay-exit" : ""}`}
+      className={`overlay-scrim overlay-fade fixed inset-0 z-overlay ${exiting ? "overlay-exit" : ""}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}

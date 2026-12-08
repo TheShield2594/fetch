@@ -2,14 +2,20 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import type { DetailedWatchStats, WatchStats, YearInReviewStats } from "../api";
+import type { DetailedWatchStats, WatchPattern, WatchStats, YearInReviewStats } from "../api";
 import { StatsPage } from "./StatsPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
-    api: { getWatchStats: vi.fn(), getDetailedStats: vi.fn(), getYearInReview: vi.fn(), getWatchHistoryMonths: vi.fn() },
+    api: {
+      getWatchStats: vi.fn(),
+      getDetailedStats: vi.fn(),
+      getYearInReview: vi.fn(),
+      getWatchHistoryMonths: vi.fn(),
+      getWatchPattern: vi.fn(),
+    },
   };
 });
 
@@ -28,6 +34,7 @@ const getWatchStats = vi.mocked(api.getWatchStats);
 const getDetailedStats = vi.mocked(api.getDetailedStats);
 const getYearInReview = vi.mocked(api.getYearInReview);
 const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
+const getWatchPattern = vi.mocked(api.getWatchPattern);
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -411,6 +418,90 @@ describe("StatsPage tells the truth", () => {
   });
 });
 
+// The all-time row gains the hours watched (#1316) — but only when the API
+// reports them: an older deployment's answer has no field to show.
+describe("StatsPage — all-time hours watched (#1316)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  /** The ruled cell holding the "Hours watched" figure. */
+  const hoursFigure = async () => {
+    const label = await screen.findByText("Hours watched");
+    return label.closest("div") as HTMLElement;
+  };
+
+  it("shows the hours watched, rounded to the hour", async () => {
+    // 300 minutes is five hours.
+    getWatchStats.mockResolvedValue({ ...summary, totalRuntimeMinutes: 300 });
+
+    renderPage();
+
+    const figure = await hoursFigure();
+    expect(within(figure).getByText("5")).toBeInTheDocument();
+    expect(within(figure).getByText("hours")).toBeInTheDocument();
+  });
+
+  it("says one hour in the singular", async () => {
+    getWatchStats.mockResolvedValue({ ...summary, totalRuntimeMinutes: 60 });
+
+    renderPage();
+
+    const figure = await hoursFigure();
+    expect(within(figure).getByText("1")).toBeInTheDocument();
+    expect(within(figure).getByText("hour")).toBeInTheDocument();
+  });
+
+  it("hides the figure from an API older than the field", async () => {
+    renderPage();
+
+    await screen.findByText("Films");
+    expect(screen.queryByText("Hours watched")).not.toBeInTheDocument();
+  });
+});
+
+describe("StatsPage — all-time plays (#1320)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue({ ...summary, totalPlays: 120, playsThisWeek: 4 });
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  const figure = async (label: string) => (await screen.findByText(label)).closest("div") as HTMLElement;
+
+  it("shows total plays and the plays of the last 7 days", async () => {
+    renderPage();
+
+    const plays = await figure("Plays");
+    expect(within(plays).getByText("120")).toBeInTheDocument();
+    const week = await figure("Last 7 days");
+    expect(within(week).getByText("4")).toBeInTheDocument();
+    expect(within(week).getByText("plays")).toBeInTheDocument();
+  });
+
+  it("rules no figure that starts a row, at either width", async () => {
+    renderPage();
+
+    // Six figures: two to a row on a phone, three from `sm` up.
+    const cells = Array.from((await screen.findByText("Plays")).closest("dl")!.children);
+    expect(cells).toHaveLength(6);
+    cells.forEach((cell, i) => {
+      const classes = cell.className.split(/\s+/);
+      expect(classes.includes("border-l"), `cell ${i} on a phone`).toBe(i % 2 === 1);
+      const ruledFromSm = classes.includes("sm:border-l") || (classes.includes("border-l") && !classes.includes("sm:border-l-0"));
+      expect(ruledFromSm, `cell ${i} from sm`).toBe(i % 3 !== 0);
+    });
+  });
+});
+
 describe("StatsPage — the month chart on a phone (#1206)", () => {
   // A full year, with both counts climbing towards December: a page's
   // tallest bar is never the year's tallest, so a page-local scale would
@@ -500,5 +591,119 @@ describe("StatsPage — the month chart on a phone (#1206)", () => {
     // twelfth of the band, not a sixth: the scale never pages.
     const january = screen.getByRole("link", { name: /^January .*1 film/ });
     expect((january.querySelector(".bg-chart-film") as HTMLElement).style.height).toBe(`${(1 / 12) * 100}%`);
+  });
+});
+
+describe("StatsPage — top networks (#1317)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+  });
+
+  const withNetworks = (coverage: { known: number; total: number }): DetailedWatchStats => ({
+    ...detailed,
+    topNetworks: [
+      { network: "HBO", shows: 2, episodes: 30 },
+      { network: "BBC One", shows: 1, episodes: 1 },
+    ],
+    networkCoverage: coverage,
+  });
+
+  it("lists the networks with their episodes and shows, and says what the list is based on", async () => {
+    getDetailedStats.mockResolvedValue(withNetworks({ known: 3, total: 5 }));
+    renderPage();
+
+    const section = (await screen.findByRole("heading", { name: "Top networks" })).closest("section") as HTMLElement;
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "HBO30 episodes · 2 shows",
+      "BBC One1 episode · 1 show",
+    ]);
+    expect(within(section).getByText(/Based on 3 of 5 shows\./)).toBeInTheDocument();
+  });
+
+  it("has no footnote when every watched show's network is known", async () => {
+    getDetailedStats.mockResolvedValue(withNetworks({ known: 3, total: 3 }));
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Top networks" });
+    expect(screen.queryByText(/Based on/)).not.toBeInTheDocument();
+  });
+
+  it("draws nothing for a profile with no network data, or an API older than the field", async () => {
+    getDetailedStats.mockResolvedValue({ ...detailed, topNetworks: [], networkCoverage: { known: 0, total: 4 } });
+    const { unmount } = renderPage();
+    await screen.findByText("Films");
+    expect(screen.queryByRole("heading", { name: "Top networks" })).not.toBeInTheDocument();
+    unmount();
+
+    window.localStorage.clear();
+    getDetailedStats.mockResolvedValue(detailed);
+    renderPage();
+    await screen.findByText("Films");
+    expect(screen.queryByRole("heading", { name: "Top networks" })).not.toBeInTheDocument();
+  });
+});
+
+describe("StatsPage — when you watch (#1318)", () => {
+  const weekdays = [0, 14, 0, 0, 0, 3, 1];
+  const hours = Array.from({ length: 24 }, (_, h) => (h === 21 ? 12 : h === 0 ? 6 : 0));
+  const pattern: WatchPattern = { weekdays, hours, timeZone: "Europe/Berlin" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    getWatchStats.mockResolvedValue(summary);
+    getDetailedStats.mockResolvedValue(detailed);
+    getYearInReview.mockImplementation(async (year: number) => yearReview(year));
+    getWatchHistoryMonths.mockResolvedValue([]);
+    getWatchPattern.mockResolvedValue(pattern);
+  });
+
+  const longDay = (isoIndex: number) =>
+    new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + isoIndex)));
+  const hourName = (hour: number) =>
+    new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1, hour)));
+
+  it("draws plays by weekday and by hour, each bar named with its count", async () => {
+    renderPage();
+
+    const section = (await screen.findByRole("heading", { name: "When you watch" })).closest("section") as HTMLElement;
+    const byDay = within(section).getByRole("list", { name: "Plays by day of the week" });
+    expect(within(byDay).getAllByRole("img")).toHaveLength(7);
+    expect(within(byDay).getByRole("img", { name: `${longDay(1)}: 14 plays` })).toBeInTheDocument();
+    expect(within(byDay).getByRole("img", { name: `${longDay(6)}: 1 play` })).toBeInTheDocument();
+
+    const byHour = within(section).getByRole("list", { name: "Plays by hour of the day" });
+    expect(within(byHour).getAllByRole("img")).toHaveLength(24);
+    expect(within(byHour).getByRole("img", { name: `${hourName(21)}: 12 plays` })).toBeInTheDocument();
+    expect(within(byHour).getByRole("img", { name: `${hourName(3)}: 0 plays` })).toBeInTheDocument();
+
+    expect(within(section).getByText(/Europe\/Berlin time/)).toBeInTheDocument();
+  });
+
+  it("leaves the section out when nothing has a known date", async () => {
+    getWatchPattern.mockResolvedValue({
+      weekdays: Array.from({ length: 7 }, () => 0),
+      hours: Array.from({ length: 24 }, () => 0),
+      timeZone: "UTC",
+    });
+    renderPage();
+
+    await screen.findByText("Films");
+    await waitFor(() => expect(getWatchPattern).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "When you watch" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the section out, and the rest of the page up, when it can't be loaded", async () => {
+    getWatchPattern.mockRejectedValue(new Error("offline"));
+    renderPage();
+
+    await screen.findByText("Films");
+    await waitFor(() => expect(getWatchPattern).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "When you watch" })).not.toBeInTheDocument();
   });
 });

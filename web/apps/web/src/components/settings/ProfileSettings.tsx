@@ -2,7 +2,7 @@ import { userMessage } from "../../utils/userMessage";
 import { useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { Pencil, Plus, Users } from "lucide-react";
+import { KeyRound, Pencil, Plus, ShieldAlert, Users } from "lucide-react";
 import { SectionError } from "../SectionError";
 import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
@@ -80,6 +80,55 @@ function IdleLockSetting() {
   );
 }
 
+/** "Alex", "Alex and Sam", "Alex, Sam and Jo". */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * On the website a kids profile can switch into any grown-up profile that has
+ * no PIN (#1149). A PIN can only be set from inside its own profile, so this
+ * stays in view, naming the open profiles, until each has one (or there is no
+ * kids profile any more), rather than being a one-off prompt.
+ */
+function UnprotectedProfilesNotice({
+  unprotected,
+  activeProfileId,
+  onSwitch,
+  onSetPin,
+}: {
+  unprotected: Profile[];
+  activeProfileId: string | undefined;
+  onSwitch: () => void;
+  onSetPin: (id: string) => void;
+}) {
+  const names = joinNames(unprotected.map((p) => p.name));
+  const active = unprotected.find((p) => p.id === activeProfileId);
+  return (
+    <div
+      data-testid="unprotected-profiles-notice"
+      className="flex flex-wrap items-start gap-3 rounded-xl border p-3 text-sm"
+      style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}
+    >
+      <ShieldAlert size={16} aria-hidden="true" className="mt-0.5 flex-none text-warning" />
+      <p className="min-w-0 flex-1">
+        A kids profile can switch into <strong style={{ color: "var(--text)" }}>{names}</strong> on this website, because{" "}
+        {unprotected.length === 1 ? "it has" : "they have"} no PIN. Switch to each and set a PIN in its profile sheet.
+      </p>
+      {active ? (
+        <button type="button" onClick={() => onSetPin(active.id)} className="btn-secondary btn-sm flex-none">
+          <KeyRound size={14} aria-hidden="true" /> Set a PIN for {active.name}
+        </button>
+      ) : (
+        <button type="button" onClick={onSwitch} className="btn-secondary btn-sm flex-none">
+          <Users size={14} aria-hidden="true" /> Switch profile
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ProfileSettings() {
   const { profile: activeProfile, setProfile: setActiveProfile, openSwitcher } = useProfile();
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -131,6 +180,10 @@ export function ProfileSettings() {
     }
   };
 
+  // Grown-up profiles a kids profile could switch into on this website (#1149).
+  const hasKids = profiles.some((p) => p.parental?.isKidsProfile);
+  const unprotected = hasKids ? profiles.filter((p) => !p.parental?.isKidsProfile && !p.hasPin) : [];
+
   const editingIndex = profiles.findIndex((p) => p.id === editing);
   const editingProfile = editingIndex >= 0 ? profiles[editingIndex] : undefined;
 
@@ -158,6 +211,15 @@ export function ProfileSettings() {
           </button>
         )}
       </div>
+
+      {!loading && !error && unprotected.length > 0 && (
+        <UnprotectedProfilesNotice
+          unprotected={unprotected}
+          activeProfileId={activeProfile?.id}
+          onSwitch={openSwitcher}
+          onSetPin={setEditing}
+        />
+      )}
 
       {profiles.some((p) => p.hasPin) && <IdleLockSetting />}
 

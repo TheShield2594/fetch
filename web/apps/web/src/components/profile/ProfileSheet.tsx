@@ -822,7 +822,7 @@ export function ProfileSheet({
     draft.parental.isKidsProfile && hasBedtime && draft.rules.bedtimeStartMinute === draft.rules.bedtimeEndMinute;
 
   return (
-    <div className="fixed inset-0 z-[150]" role="presentation">
+    <div className="fixed inset-0 z-sheet" role="presentation">
       <button
         type="button"
         aria-hidden="true"

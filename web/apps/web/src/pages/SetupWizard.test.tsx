@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SetupWizard, TV_SETUP_AFTER_WIZARD, WIZARD_STEPS, previousStep } from "./SetupWizard";
+import { SetupWizard, TV_SETUP_AFTER_WIZARD, WIZARD_STEPS, PROGRESS_STEPS, previousStep } from "./SetupWizard";
 import { ApiError } from "../api/client";
 import { readSetupProgress, shouldResumeSetup } from "../utils/setupProgress";
 
@@ -111,6 +111,9 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   window.localStorage.removeItem("fetch_session_id");
   window.localStorage.removeItem("fetch_setup_progress");
+  // #1159: the profile step opens a profile for single-profile installs, and
+  // the history step branches on it; each test starts with none.
+  window.localStorage.removeItem("fetch_profile_id");
 });
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -157,18 +160,159 @@ describe("SetupWizard, first run", () => {
     expect(bootstrapAdmin).toHaveBeenCalledWith("secret-token", "Owner", "a-good-password");
   });
 
+  // #1136: the one thing a first-run admin doesn't have in hand is the token;
+  // the form says where it comes from instead of only naming the field.
+  it("focuses the token field first and says where the token comes from", async () => {
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    const token = await screen.findByLabelText("API token");
+    expect(token).toHaveFocus();
+    expect(screen.getByText(/API_TOKEN/)).toBeInTheDocument();
+    expect(token).toHaveAccessibleDescription(/API_TOKEN/);
+    expect(token).toHaveAccessibleDescription(/\.env file next to your docker-compose\.yml/);
+    expect(screen.getByRole("link", { name: "Setup guide" })).toHaveAttribute(
+      "href",
+      "https://github.com/TheShield2594/fetch/blob/main/web/README.md#docker-compose-install-recommended",
+    );
+  });
+
   it("labels the progress indicator with the step it is on", async () => {
     const user = userEvent.setup();
     render(<SetupWizard onComplete={vi.fn()} />);
 
     const progress = await screen.findByRole("progressbar", { name: /setup progress/i });
     expect(progress).toHaveAttribute("aria-valuenow", "1");
-    expect(progress).toHaveAttribute("aria-valuemax", String(WIZARD_STEPS.length));
+    expect(progress).toHaveAttribute("aria-valuemax", String(PROGRESS_STEPS.length));
+    // #1139: the count is of the work, not of the closing "You're all set" card.
+    expect(PROGRESS_STEPS).toHaveLength(5);
+    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
 
     await createAdmin(user);
 
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-    expect(screen.getByText(`Step 2 of ${WIZARD_STEPS.length}`)).toBeInTheDocument();
+    expect(screen.getByText(`Step 2 of ${PROGRESS_STEPS.length}`)).toBeInTheDocument();
+  });
+
+  // #1139: the wizard ends on a summary, not on a sixth step of work.
+  it("drops the progress bar on \"You're all set\"", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /skip/i }));
+    expect(await screen.findByText(/you're all set/i)).toBeInTheDocument();
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText(/step \d+ of \d+/i)).not.toBeInTheDocument();
+  });
+
+  // #1139: Settings → Data could import a history all along; the step never
+  // said so, and its links open in a new tab so the wizard keeps its place.
+  it("offers file and Stremio imports on the history step", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    const file = screen.getByRole("link", { name: "Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)" });
+    expect(file).toHaveAttribute("href", "/settings?section=data");
+    expect(file).toHaveAttribute("target", "_blank");
+    const stremio = screen.getByRole("link", { name: "Import from your Stremio account" });
+    expect(stremio).toHaveAttribute("href", "/settings?section=data");
+    expect(stremio).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Stremio addon" })).toHaveAttribute("href", "/settings?section=addon");
+    // A profile is open (the wizard's own), so the per-profile checks ran.
+    expect(await screen.findByRole("button", { name: /plex, jellyfin or emby/i })).toBeInTheDocument();
+    expect(getTraktStatus).toHaveBeenCalled();
+  });
+
+  it("still offers the imports when no live source is set up", async () => {
+    getTraktStatus.mockResolvedValue({ connected: false, configured: false, expiresAt: null, redirectUri: "" });
+    getSimklStatus.mockResolvedValue({ configured: false, connected: false, lastSyncedAt: null } as never);
+    getMdbListStatus.mockResolvedValue({ configured: false, connected: false, lastSyncedAt: null } as never);
+    getMediaServers.mockResolvedValue({ providers: [], servers: [], plexLink: null } as never);
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(await screen.findByText(/isn't set up for any history sources yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import from your Stremio account" })).toBeInTheDocument();
+  });
+
+  // #1159: several profiles leave no profile open, and every source check is
+  // per profile — the step would sit on "Couldn't check every source" forever.
+  it("makes no per-profile checks without an open profile, and says where history goes", async () => {
+    getProfiles.mockResolvedValue({
+      profiles: [
+        { ...DEFAULT_PROFILE, id: "p1", name: "One" },
+        { ...DEFAULT_PROFILE, id: "p2", name: "Two" },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+
+    expect(await screen.findByText(/this server already has 2 profiles/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(screen.getByText(/history is kept per profile/i)).toBeInTheDocument();
+    expect(getTraktStatus).not.toHaveBeenCalled();
+    expect(getSimklStatus).not.toHaveBeenCalled();
+    expect(getMdbListStatus).not.toHaveBeenCalled();
+    expect(getMediaServers).not.toHaveBeenCalled();
+    expect(screen.queryByText(/couldn't check every source/i)).toBeNull();
+
+    // And it moves on as usual.
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+  });
+
+  it("does the same for a single profile with a PIN", async () => {
+    getProfiles.mockResolvedValue({ profiles: [{ ...DEFAULT_PROFILE, hasPin: true }] });
+
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+
+    expect(await screen.findByText(/has a pin/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+
+    expect(screen.getByText(/history is kept per profile/i)).toBeInTheDocument();
+    expect(getTraktStatus).not.toHaveBeenCalled();
+  });
+
+  // #1139: the pairing instructions assumed the app was already on the TV.
+  it("links to the TV app install instructions on the TV step", async () => {
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+    await createAdmin(user);
+    await nameProfile(user);
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: "Bring your history" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /continue/i }));
+    expect(await screen.findByRole("heading", { name: /have a fetch tv/i })).toBeInTheDocument();
+
+    expect(screen.getByText(/don't have fetch on your tv yet\?/i)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Get the TV app" });
+    expect(link).toHaveAttribute("href", "https://github.com/TheShield2594/fetch#supported-devices-and-installing");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
   it("refuses passwords that don't match without asking the server", async () => {
@@ -213,6 +357,14 @@ describe("SetupWizard, first run", () => {
     render(<SetupWizard onComplete={vi.fn()} />);
     await createAdmin(user);
     await nameProfile(user);
+
+    // #1138: the step heading says what TMDB is and links to where a free key
+    // comes from; the embedded panel no longer repeats its own intro.
+    expect(screen.getByRole("link", { name: "themoviedb.org" })).toHaveAttribute(
+      "href",
+      "https://www.themoviedb.org/settings/api",
+    );
+    expect(screen.queryByText(/without a key, searching and metadata refreshes stop working/i)).not.toBeInTheDocument();
 
     await user.type(await screen.findByLabelText("TMDB API key"), "tmdb-key");
     await user.click(screen.getByRole("button", { name: /save tmdb key/i }));
@@ -348,8 +500,8 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
-    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
-    await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+    await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.click(screen.getByRole("button", { name: /sign in device/i }));
 
     expect(await screen.findByText("Living room is signed in.")).toBeInTheDocument();
     expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", undefined);
@@ -364,9 +516,9 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
     for (const code of ["abcdefgh", "hgfedcba"]) {
-      await user.type(await screen.findByLabelText("Code on the TV"), code);
-      await user.click(screen.getByRole("button", { name: /sign in tv/i }));
-      await waitFor(() => expect(screen.getByLabelText("Code on the TV")).toHaveValue(""));
+      await user.type(await screen.findByLabelText("Code on the device"), code);
+      await user.click(screen.getByRole("button", { name: /sign in device/i }));
+      await waitFor(() => expect(screen.getByLabelText("Code on the device")).toHaveValue(""));
     }
 
     expect(await screen.findAllByText("Living room is signed in.")).toHaveLength(2);
@@ -383,8 +535,8 @@ describe("SetupWizard, first run", () => {
     await user.click(await screen.findByRole("button", { name: /continue/i }));
 
     expect(screen.queryByRole("button", { name: /set up its sources and look/i })).toBeNull();
-    await user.type(await screen.findByLabelText("Code on the TV"), "abcdefgh");
-    await user.click(screen.getByRole("button", { name: /sign in tv/i }));
+    await user.type(await screen.findByLabelText("Code on the device"), "abcdefgh");
+    await user.click(screen.getByRole("button", { name: /sign in device/i }));
     await user.click(await screen.findByRole("button", { name: /set up its sources and look/i }));
 
     expect(onComplete).toHaveBeenCalledWith(TV_SETUP_AFTER_WIZARD);
@@ -547,6 +699,14 @@ describe("SetupWizard, an install that is already set up", () => {
     expect(login).toHaveBeenCalledWith("friend", "friend-password");
   });
 
+  // #1136: only the first-run token takes the focus; signing in still starts at the username.
+  it("keeps the username first in focus on the sign-in card", async () => {
+    getAuthStatus.mockResolvedValue({ setupRequired: false });
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Username")).toHaveFocus();
+  });
+
   it("counts down a sign-in lockout instead of saying \"try again in a moment\"", async () => {
     getAuthStatus.mockResolvedValue({ setupRequired: false });
     login.mockRejectedValueOnce(new ApiError("Too many incorrect attempts. Try again later.", 429, undefined, 300));
@@ -599,6 +759,12 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.type(screen.getByLabelText("Password"), "friend-password");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
     await user.click(await screen.findByRole("button", { name: /use a recovery code/i }));
+
+    // #1144: with no codes left, the reset-2fa command is right there.
+    expect(screen.getByText(/^docker compose exec api fetch reset-2fa <username>$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^copy "docker compose exec api fetch reset-2fa/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /recovery guide/i })).toBeInTheDocument();
+
     await user.type(screen.getByLabelText("Recovery code"), "abcde-fghjk");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
@@ -634,6 +800,12 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.click(summary);
     expect(summary.closest("details")).toHaveAttribute("open");
     expect(screen.getByText(/ask whoever invited you/i)).toBeInTheDocument();
+
+    // #1144: the command itself, with the typed username, ready to copy.
+    expect(screen.getByText(/^docker compose exec api fetch reset-password <username>$/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Username"), "owner");
+    expect(screen.getByText(/^docker compose exec api fetch reset-password owner$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^copy "docker compose exec api fetch reset-password owner"$/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /recovery guide/i })).toHaveAttribute(
       "href",
       expect.stringContaining("troubleshooting.md")
@@ -657,7 +829,8 @@ describe("SetupWizard, an install that is already set up", () => {
     await user.type(screen.getByLabelText("New password"), "short");
     await user.type(screen.getByLabelText("Confirm new password"), "short");
     await user.click(screen.getByRole("button", { name: /save and continue/i }));
-    expect(await screen.findByText(/use at least 8 characters/i)).toBeInTheDocument();
+    // #1217: the rule line is the complaint, once, in the error style.
+    expect(await screen.findByText("At least 8 characters")).toHaveClass("text-danger");
     expect(changePassword).not.toHaveBeenCalled();
 
     await user.clear(screen.getByLabelText("New password"));
@@ -692,8 +865,23 @@ describe("SetupWizard, choosing a password", () => {
     await fillNewAccount(user, "short", "short");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText(/use at least 8 characters/i)).toBeInTheDocument();
+    // #1217: the rule line is the complaint — once, in the error style — not a
+    // second line under the field saying the same thing.
+    const rule = screen.getByText("At least 8 characters");
+    expect(rule).toHaveClass("text-danger");
+    expect(screen.queryByText(/use at least 8 characters/i)).not.toBeInTheDocument();
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(password.getAttribute("aria-describedby")).toContain(rule.id);
     expect(register).not.toHaveBeenCalled();
+
+    // Meeting the rule turns it green and clears the invalid state.
+    await user.type(password, "-but-longer");
+    const ticked = screen.getByText("At least 8 characters");
+    expect(ticked).toHaveClass("text-success");
+    expect(ticked).not.toHaveClass("text-danger");
+    expect(password).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText(/use at least 8 characters/i)).not.toBeInTheDocument();
   });
 });
 
@@ -748,6 +936,53 @@ describe("SetupWizard, an invite link", () => {
     expect(screen.getByLabelText("Username")).toHaveValue("Owner");
     expect(register).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  // #1137: the username rule is the server's, and the wizard states it up
+  // front instead of sending a name off to be rejected.
+  it("states the username rule under the invite card's username field", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    const username = await screen.findByLabelText("Username");
+    expect(screen.getByText("3–32 characters: letters, numbers, dots, dashes or underscores.")).toBeInTheDocument();
+    expect(username).toHaveAccessibleDescription("3–32 characters: letters, numbers, dots, dashes or underscores.");
+  });
+
+  it("refuses a name the server would reject, without calling register", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.type(await screen.findByLabelText("Username"), "Alex Smith");
+    await user.type(screen.getByLabelText("Password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The rule is the error: it shows once as help and once in the danger colour,
+    // and the input says it is invalid and points at the error.
+    expect(screen.getAllByText("3–32 characters: letters, numbers, dots, dashes or underscores.")).toHaveLength(2);
+    const username = screen.getByLabelText("Username");
+    expect(username).toHaveAttribute("aria-invalid", "true");
+    const errorId = (username.getAttribute("aria-describedby") ?? "").split(" ").pop();
+    const error = errorId ? document.getElementById(errorId) : null;
+    expect(error).toHaveTextContent("3–32 characters: letters, numbers, dots, dashes or underscores.");
+    expect(error?.className).toContain("text-danger");
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("accepts a mixed-case name with a dot, and sends it to the server as typed", async () => {
+    window.history.replaceState(null, "", "/invite/abc_DEF-123");
+    const user = userEvent.setup();
+    render(<SetupWizard onComplete={vi.fn()} />);
+
+    await user.type(await screen.findByLabelText("Username"), "Alex.Smith");
+    await user.type(screen.getByLabelText("Password"), "a-good-password");
+    await user.type(screen.getByLabelText("Confirm password"), "a-good-password");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    // The server lower-cases it; the form doesn't decide that on its behalf.
+    await waitFor(() => expect(register).toHaveBeenCalledWith("abc_DEF-123", "Alex.Smith", "a-good-password"));
   });
 
   // #1140: a dead link is said before a username and two passwords are typed.

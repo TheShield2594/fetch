@@ -1,14 +1,25 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { ProfileContext } from "../hooks/useProfile";
 import { ThemeContext } from "../hooks/useTheme";
 import { ProfileMenu } from "./ProfileMenu";
 
-function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = false, kids = false) {
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return { ...actual, api: { ...actual.api, logout: vi.fn().mockResolvedValue(undefined) } };
+});
+
+function renderMenu(
+  openSwitcher = vi.fn(),
+  chooseTheme = vi.fn(),
+  hasPin = false,
+  kids = false,
+  { path = "/", variant = "header" }: { path?: string; variant?: "header" | "rail" } = {}
+) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileContext.Provider
         value={{
           profile: {
@@ -27,7 +38,7 @@ function renderMenu(openSwitcher = vi.fn(), chooseTheme = vi.fn(), hasPin = fals
         }}
       >
         <ThemeContext.Provider value={{ theme: "fetch", chooseTheme }}>
-          <ProfileMenu variant="header" />
+          <ProfileMenu variant={variant} />
         </ThemeContext.Provider>
       </ProfileContext.Provider>
     </MemoryRouter>
@@ -75,7 +86,7 @@ describe("ProfileMenu", () => {
     await user.click(await screen.findByRole("button", { name: "Lock Sam" }));
 
     expect(locked).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
     window.removeEventListener("fetch:profile-locked", locked);
   });
 
@@ -93,7 +104,7 @@ describe("ProfileMenu", () => {
     await user.click(screen.getByRole("button", { name: "Switch profile" }));
 
     expect(openSwitcher).toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
   });
 
   it("picks a theme without closing, and closes on Escape back to the avatar", async () => {
@@ -110,6 +121,39 @@ describe("ProfileMenu", () => {
     expect(trigger).toHaveFocus();
   });
 
+  // #1095: it leaves as the other overlays do, and is modal while open.
+  it("plays its exit before it goes, then hands focus back to the avatar", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    const trigger = screen.getByRole("button", { name: "Profile menu, Sam" });
+    await user.click(trigger);
+    const menu = await screen.findByRole("dialog", { name: "Profile" });
+    expect(menu).toHaveAttribute("aria-modal", "true");
+    expect(menu).toHaveAccessibleDescription("Use the arrow keys to move between items.");
+
+    await user.keyboard("{Escape}");
+    // Still there, on its way out.
+    expect(menu).toHaveClass("overlay-exit");
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("is modal while open: the page behind it is inert, and given back after", async () => {
+    // jsdom lays nothing out, so the Tab cycle itself (useFocusTrap) can't be
+    // driven here; the trap's other half, the inert background, can.
+    const user = userEvent.setup();
+    renderMenu();
+    const trigger = screen.getByRole("button", { name: "Profile menu, Sam" });
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByRole("link", { name: /Sam/ })).toHaveFocus());
+    expect(trigger.closest("[inert]")).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
+    expect(trigger.closest("[inert]")).toBeNull();
+  });
+
   // #539: a kids profile is kept out of Settings, and says what it is.
   it("offers a kids profile no way into Settings, and marks it as one", async () => {
     const user = userEvent.setup();
@@ -120,5 +164,136 @@ describe("ProfileMenu", () => {
     expect(screen.queryByRole("link", { name: "Manage profiles" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Appearance" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch profile" })).toBeInTheDocument();
+  });
+
+  describe("sign out (#1214)", () => {
+    it("asks in place before signing out, focused on Cancel", async () => {
+      const { api } = await import("../api");
+      const unauthorized = vi.fn();
+      window.addEventListener("fetch:unauthorized", unauthorized);
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
+      expect(api.logout).not.toHaveBeenCalled();
+      const question = screen.getByRole("group", { name: "Sign out?" });
+      await waitFor(() => expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus());
+
+      // The arrow keys reach both buttons, as they do every row.
+      await user.keyboard("{ArrowUp}");
+      expect(within(question).getByRole("button", { name: "Sign out" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+
+      await waitFor(() => expect(unauthorized).toHaveBeenCalled());
+      expect(api.logout).toHaveBeenCalled();
+      window.removeEventListener("fetch:unauthorized", unauthorized);
+    });
+
+    it("backs out of the question on Esc, keeping the menu open, and back to the row", async () => {
+      const { api } = await import("../api");
+      vi.mocked(api.logout).mockClear();
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+      await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+      await user.keyboard("{Escape}");
+
+      expect(screen.queryByRole("group", { name: "Sign out?" })).not.toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Profile" })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Sign out" })).toHaveFocus());
+      expect(api.logout).not.toHaveBeenCalled();
+    });
+  });
+
+  // #1071: nothing in the rail or the tab bar said you were on /profile.
+  describe.each(["header", "rail"] as const)("in the %s", (variant) => {
+    it("is the current page on /profile", () => {
+      renderMenu(vi.fn(), vi.fn(), false, false, { path: "/profile", variant });
+      expect(screen.getByRole("button", { name: "Profile menu, Sam" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("is not current anywhere else", () => {
+      renderMenu(vi.fn(), vi.fn(), false, false, { path: "/stats", variant });
+      expect(screen.getByRole("button", { name: "Profile menu, Sam" })).not.toHaveAttribute("aria-current");
+    });
+  });
+
+  // #1075: Back closes the menu rather than leaving the page under it.
+  describe("history", () => {
+    function Harness() {
+      const { pathname } = useLocation();
+      const navigate = useNavigate();
+      return (
+        <>
+          <output data-testid="where">{pathname}</output>
+          <button type="button" onClick={() => void navigate(-1)}>Browser back</button>
+          <ProfileMenu variant="rail" />
+        </>
+      );
+    }
+    const renderWithHistory = () =>
+      render(
+        <MemoryRouter initialEntries={["/", "/stats"]} initialIndex={1}>
+          <ProfileContext.Provider
+            value={{
+              profile: { id: "p1", name: "Sam", hasPin: false, avatarColorHex: "#22c55e" },
+              setProfile: vi.fn(),
+              patchProfile: vi.fn(),
+              setProfileLoadFailed: vi.fn(),
+              switcherOpen: false,
+              openSwitcher: vi.fn(),
+              closeSwitcher: vi.fn(),
+            }}
+          >
+            <ThemeContext.Provider value={{ theme: "fetch", chooseTheme: vi.fn() }}>
+              <Harness />
+            </ThemeContext.Provider>
+          </ProfileContext.Provider>
+        </MemoryRouter>
+      );
+    const where = () => screen.getByTestId("where").textContent;
+    const browserBack = () => userEvent.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+    const menuGone = () => waitFor(() => expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument());
+
+    it("closes on Back and stays on the page", async () => {
+      const user = userEvent.setup();
+      renderWithHistory();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+      await screen.findByRole("dialog", { name: "Profile" });
+
+      await browserBack();
+
+      await menuGone();
+      expect(where()).toBe("/stats");
+    });
+
+    it("leaves no entry behind when closed with Escape", async () => {
+      const user = userEvent.setup();
+      renderWithHistory();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+      await screen.findByRole("dialog", { name: "Profile" });
+      await user.keyboard("{Escape}");
+      await menuGone();
+
+      await browserBack();
+
+      expect(where()).toBe("/");
+    });
+
+    it("takes the menu's place with the page a link goes to", async () => {
+      const user = userEvent.setup();
+      renderWithHistory();
+      await user.click(screen.getByRole("button", { name: "Profile menu, Sam" }));
+      await user.click(await screen.findByRole("link", { name: /Sam/ }));
+      await menuGone();
+      expect(where()).toBe("/profile");
+
+      await browserBack();
+
+      expect(where()).toBe("/stats");
+      expect(screen.queryByRole("dialog", { name: "Profile" })).not.toBeInTheDocument();
+    });
   });
 });

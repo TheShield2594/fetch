@@ -38,15 +38,16 @@ export function MetadataSyncSettings() {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        Re-fetch metadata (posters, descriptions, etc.) for all tracked items from TMDB.
+        Re-fetch metadata (posters, descriptions, etc.) from TMDB for the tracked titles that were refreshed longest ago, a
+        batch at a time.
       </p>
       {/* Secondary and asked first: a long job against the TMDB quota, not
           something to start by brushing a button. */}
       {confirming ? (
         <ConfirmReview
-          label="Sync all metadata"
-          message={<>Re-fetch posters and details for the stalest titles in the library? It can take a few minutes and uses TMDB requests. Nothing you have logged changes.</>}
-          confirmLabel="Sync now"
+          label="Refresh stalest metadata"
+          message={<>Re-fetch posters and details for a batch of the stalest titles in the library? It can take a few minutes and uses TMDB requests. Each run takes the titles refreshed longest ago. Nothing you have logged changes.</>}
+          confirmLabel="Refresh now"
           tone="primary"
           icon={<RefreshCw size={14} />}
           onConfirm={() => { setConfirming(false); void refreshAll(); }}
@@ -55,7 +56,7 @@ export function MetadataSyncSettings() {
         />
       ) : (
         <button type="button" onClick={() => setConfirming(true)} disabled={syncing} className="btn-secondary">
-          {syncing ? <><DotSpinner size={16} /> Syncing…</> : "Sync all metadata"}
+          {syncing ? <><DotSpinner size={16} /> Refreshing…</> : "Refresh stalest metadata"}
         </button>
       )}
       {result && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {result}</p>}

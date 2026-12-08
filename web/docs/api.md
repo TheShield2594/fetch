@@ -313,7 +313,8 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `POST` | `/watch/duplicates/merge` | Body `{ groups: [[eventId, eventId, …], …] }`. Folds each group into one watch, in one transaction: the row kept is the dated one with a Trakt id if there is one, otherwise the earliest; its play count becomes the group's largest (not the sum, since these are copies of one watch), it keeps its note or takes the group's first, and a Trakt id moves onto it so the next Trakt poll doesn't import the play again. Series progress is recomputed. Returns `{ merged, removed }`. `409` when an id isn't this profile's, a group spans two titles, or a group holds two different Trakt plays. |
 | `DELETE` | `/watch/movie/:imdbId` | Unmarks a film: removes every play of it. `204`. Episodes are unmarked under [Series progress](#series-progress). |
 | `GET` | `/watch/stats` | Headline counts. |
-| `GET` | `/watch/stats/detailed` | Genres, runtime, patterns over time. |
+| `GET` | `/watch/stats/detailed` | Genres, runtime, patterns over time. `topNetworks: [{ network, shows, episodes }]` is the watched shows' networks, most episode plays first, at most ten; `networkCoverage: { known, total }` counts the watched shows with a known network out of all of them, since a network is only filled in once a show's details have been fetched. |
+| `GET` | `/watch/stats/pattern?tz=` | When the profile watches: `{ weekdays: number[7], hours: number[24], timeZone }`, plays per weekday (Monday first) and per hour of day in `tz` (an IANA zone name). A missing or unknown `tz` falls back to UTC, and `timeZone` says which zone was used. Watches with no known date are left out. |
 | `GET` | `/watch/stats/year/:year` | Year in Review. |
 
 ### Series progress

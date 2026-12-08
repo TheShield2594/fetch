@@ -4,11 +4,11 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import { Search } from "lucide-react";
 import { api, inviteCodeFromPath, type Profile, runtimeConfig } from "./api";
 import { useCommandPalette } from "./hooks/useCommandPalette";
+import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FetchLoader } from "./components/FetchLoader";
 import { BrandMark } from "./components/BrandMark";
 import { CardFocusRing } from "./components/CardFocusRing";
-import { installCardShortcuts } from "./utils/cardShortcuts";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { OfflineBanner } from "./components/OfflineBanner";
@@ -24,6 +24,7 @@ import { SettingsHealthProvider } from "./hooks/useSettingsHealth";
 import { type Theme, ThemeContext, toTheme, useTheme } from "./hooks/useTheme";
 import { ToastProvider } from "./hooks/useToast";
 import { TitlePanelProvider } from "./components/media-detail/titlePanel";
+import { useMediaQuery } from "./hooks/useMediaQuery";
 import { lockActiveProfile, ProfileProvider, useProfile } from "./hooks/useProfile";
 import { useIdleLock } from "./hooks/useIdleLock";
 import { AccountProvider } from "./hooks/useAccount";
@@ -163,7 +164,7 @@ function preShellTitleFor(
 // screen between the click and the chunk arriving. Hold the overlay instead.
 const ProfileSwitcherFallback = () => (
   <div
-    className="overlay-scrim overlay-fade fixed inset-0 z-50 flex items-center justify-center"
+    className="overlay-scrim overlay-fade fixed inset-0 z-overlay flex items-center justify-center"
     aria-busy="true"
   >
     <LoadingFallback label="Loading profiles…" />
@@ -204,6 +205,12 @@ export function App() {
   // The rail bleeds under the left notch and insets its own contents (see
   // Sidebar.tsx), so the space the shell reserves for it has to grow by the
   // same inset or the header and the page slide back under the housing.
+  //
+  // The header and the page ease that padding on the rail's own duration and
+  // curve (`ease-settle`), so on pin and unpin the rail's edge and the page's
+  // move together (#1094). Padding rather than a transform on the page: a
+  // transform would make <main> the containing block for every `fixed` and
+  // `sticky` thing inside it (the Search bar, the Shelf's filter bar).
   const sidebarPad = sidebarPinned
     ? "sm:pl-[calc(15rem_+_env(safe-area-inset-left))]"
     : "sm:pl-[calc(4rem_+_env(safe-area-inset-left))]";
@@ -404,6 +411,12 @@ function AppShell({
   const { profile, setProfile, patchProfile, switcherOpen, closeSwitcher, setProfileLoadFailed, profileLoadAttempt } = useProfile();
   const mainRef = useRef<HTMLElement>(null);
   const onSearchRoute = location.pathname === "/search";
+  // From `sm` up on /search the header holds nothing but a hidden spacer: the
+  // page has its own field and the rail holds Settings and the profile. An
+  // empty banner landmark is noise in a landmark list, so there it is no
+  // landmark (#1099).
+  const wideScreen = useMediaQuery("(min-width: 640px)");
+  const emptyHeader = onSearchRoute && wideScreen;
   // Drives the nav bar's material — see the header below, and useScrolled.
   const scrolled = useScrolled();
 
@@ -425,8 +438,22 @@ function AppShell({
   // Runs on idle, so it queues behind the page's own render and requests.
   useEffect(() => { schedulePrefetchOnIdle(); }, []);
 
-  // W, M and 1–5 on a focused card (utils/cardShortcuts).
-  useEffect(() => installCardShortcuts(), []);
+  // W, M and 1–5 on a focused card (utils/cardShortcuts). The listener is
+  // fetched once the shell is up rather than shipped in the entry.
+  useEffect(() => {
+    let live = true;
+    let uninstall: (() => void) | undefined;
+    void import("./utils/cardKeys").then(({ installCardShortcuts }) => {
+      if (live) uninstall = installCardShortcuts();
+    });
+    return () => {
+      live = false;
+      uninstall?.();
+    };
+  }, []);
+
+  // "/" to search and "g" then a letter to go to a page.
+  useGlobalShortcuts({ openPalette: () => setPaletteOpen(true) });
 
   // Latches on first open and never unmounts after — see the lazy import above.
   const [paletteMounted, setPaletteMounted] = useState(paletteOpen);
@@ -531,7 +558,8 @@ function AppShell({
         href="#main-content"
         // `not-sr-only` zeroes the padding it restores, so the box has to be
         // rebuilt under the same variant rather than set unconditionally.
-        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:px-4 focus:py-2.5 focus:outline-none focus:ring-2 focus:ring-focus"
+        // `focus-visible`, so it shows for the keyboard only (#1099).
+        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-blocking focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{ background: "var(--bg-1)", color: "var(--text)", border: "1px solid var(--border-strong)" }}
       >
         Skip to main content
@@ -587,7 +615,7 @@ function AppShell({
        * nothing while the bar is transparent.
        */}
       <header
-        className={`app-header fixed top-0 left-0 right-0 z-30 backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ${sidebarPad}`}
+        className={`app-header fixed top-0 left-0 right-0 z-header backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle ${sidebarPad}`}
         // The glass theme tints the bar from a rule in index.css keyed to
         // this attribute rather than joining the inline style: its tint has
         // to win over the transparent-at-rest value below, which an inline
@@ -595,6 +623,7 @@ function AppShell({
         // state the attribute carries so the bar still rests transparent in
         // every theme (#1056).
         data-scrolled={scrolled ? "" : undefined}
+        role={emptyHeader ? "none" : undefined}
         style={{
           borderBottom: `0.5px solid ${scrolled ? "var(--border)" : "transparent"}`,
           backgroundColor: scrolled ? "var(--bar-tint)" : "transparent",
@@ -616,7 +645,7 @@ function AppShell({
           <Link
             to="/"
             aria-label="Fetch, back to the Shelf"
-            className="tap-target -ml-0.5 flex flex-none rounded-[0.6rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
+            className="tap-target -ml-0.5 flex flex-none rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:hidden"
           >
             <BrandMark className="h-8 w-8" />
           </Link>
@@ -628,8 +657,10 @@ function AppShell({
                 // The name is "Search" and the shortcut its own property, so
                 // a screen reader doesn't read the glyph out as "command K".
                 aria-label="Search"
-                aria-keyshortcuts="Meta+K Control+K"
-                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] sm:flex"
+                aria-keyshortcuts="Meta+K Control+K /"
+                // 44px tall under a finger on a touch tablet, and a ring for
+                // the keyboard (#1099).
+                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11"
                 style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
               >
                 <Search className="h-3.5 w-3.5 flex-none" />
@@ -675,7 +706,7 @@ function AppShell({
         // The offset used to replace the gutter outright, so from `sm` up the
         // page sat flush against the rail and 24px left of the header's search
         // box, and above ~1640px the two centred differently (#1054).
-        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[calc(var(--header-h)_+_1rem)] transition-[padding] duration-base ${sidebarPad}`}
+        className={`safe-pl pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] focus:outline-none [--gutter-l:1.25rem] sm:pb-10 sm:pt-[calc(var(--header-h)_+_1rem)] transition-[padding] duration-base ease-settle ${sidebarPad}`}
       >
         <div className="safe-pr mx-auto max-w-[1400px] [--gutter-r:1.25rem] sm:pl-6 sm:[--gutter-r:1.5rem]">
           <OfflineBanner />

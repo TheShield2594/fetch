@@ -518,7 +518,7 @@ export function SearchPage() {
         // Sticks under the app bar at the bar's own height (`--header-h` in
         // index.css) — a number of its own here drifted to a stale 76px and
         // left a see-through gap between the bar and the panel (#1058).
-        className="glass-surface sticky top-[var(--header-h)] z-40 rounded-2xl p-4 backdrop-blur-xl shadow-e1"
+        className="glass-surface sticky top-[var(--header-h)] z-sticky rounded-2xl p-4 backdrop-blur-xl shadow-e1"
         style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 90%, transparent)" }}
       >
         <div className="relative">
@@ -528,6 +528,8 @@ export function SearchPage() {
             onChange={(e) => setFilters({ query: e.target.value })}
             placeholder="Search films & shows…"
             aria-label="Search films and shows"
+            // Where "/" puts the cursor on this page (useGlobalShortcuts).
+            data-search-input=""
             className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
             style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
             // Arriving at Search is asking to type, on a phone too (the Search
@@ -715,7 +717,10 @@ export function SearchPage() {
         <div
           data-testid="search-results"
           aria-busy={isSearching && hasSearched}
-          className={`space-y-5 transition-opacity duration-slow ${isSearching && hasSearched ? "opacity-40" : ""}`}
+          // Its own stacking context, so a card's quick actions (z-20) and
+          // add-to-list panel (z-30) stack among the cards and pass under the
+          // `z-sticky` query panel rather than over it (#1070).
+          className={`isolate space-y-5 transition-opacity duration-slow ${isSearching && hasSearched ? "opacity-40" : ""}`}
         >
           {noResults && (
             <EmptyState
@@ -794,7 +799,7 @@ export function SearchPage() {
                   Sorted within the results loaded so far.
                 </p>
               )}
-              <PosterGrid density="results" className="content-in">{shown.map(renderCard)}</PosterGrid>
+              <PosterGrid density="results" stagger>{shown.map(renderCard)}</PosterGrid>
               {hasMore && (
                 <div className="flex justify-center pt-2">
                   <button
@@ -851,7 +856,10 @@ function SearchBrowse({
   const chipStyle = { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-dim)" } as const;
 
   return (
-    <div className="space-y-7">
+    // Isolated like the search results, and for the same reason: the trending
+    // grid draws the same cards, whose quick actions (z-20) and add-to-list
+    // panel (z-30) would otherwise pass over the `z-sticky` query panel.
+    <div className="isolate space-y-7">
       {recent.length > 0 && (
         <section aria-labelledby="search-recent">
           <div className="mb-2.5 flex items-center justify-between">

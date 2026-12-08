@@ -127,6 +127,36 @@ describe("DetailPanel section degradation", () => {
     expect(onRetryDetail).toHaveBeenCalledTimes(1);
   });
 
+  // #1106: a title opened from a feed that carries only its name.
+  describe("while the bundle is out for a title known only by name", () => {
+    const BARE: SearchResult = { ...SERIES, year: null, genres: [], description: null, rating: null };
+
+    it("holds the fact row's and the overview's places with skeletons", async () => {
+      renderPanel({ item: BARE, detailLoading: true });
+
+      await screen.findByRole("dialog", { name: "Severance" });
+      expect(screen.getByTestId("detail-facts-skeleton")).toBeInTheDocument();
+      expect(screen.getByTestId("detail-overview-skeleton")).toBeInTheDocument();
+    });
+
+    it("leaves no skeleton once the bundle has failed", async () => {
+      renderPanel({ item: BARE, detailLoading: false, detailFailed: true, onRetryDetail: vi.fn() });
+
+      await screen.findByRole("dialog", { name: "Severance" });
+      expect(screen.queryByTestId("detail-facts-skeleton")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detail-overview-skeleton")).not.toBeInTheDocument();
+    });
+
+    it("shows what it already knows rather than a skeleton", async () => {
+      renderPanel({ item: SERIES, detailLoading: true });
+
+      await screen.findByRole("dialog", { name: "Severance" });
+      expect(screen.queryByTestId("detail-facts-skeleton")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detail-overview-skeleton")).not.toBeInTheDocument();
+      expect(screen.getByText("1972")).toBeInTheDocument();
+    });
+  });
+
   it("draws the bundle's sections once it does arrive", async () => {
     renderPanel({ detail: FULL_DETAIL });
 

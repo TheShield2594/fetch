@@ -2,8 +2,21 @@ import { Film, Tv } from "lucide-react";
 import type { ScrobbleSession } from "../../api";
 import { KICKER } from "../typography";
 
+/** ", S2E5" for an episode with both numbers, otherwise nothing. */
+const episodeOf = (session: ScrobbleSession) =>
+  session.type === "episode" && session.season != null && session.episode != null
+    ? `, S${session.season}E${session.episode}`
+    : "";
+
 /** What a media server says is playing right now — a live Plex/Jellyfin scrobble. */
-export function NowPlayingList({ sessions }: { sessions: ScrobbleSession[] }) {
+export function NowPlayingList({
+  sessions,
+  onOpen,
+}: {
+  sessions: ScrobbleSession[];
+  /** Opens the title panel for the film, or the show an episode belongs to (#1110). */
+  onOpen: (session: ScrobbleSession) => void;
+}) {
   if (sessions.length === 0) return null;
   return (
     <section className="space-y-2">
@@ -19,12 +32,17 @@ export function NowPlayingList({ sessions }: { sessions: ScrobbleSession[] }) {
       </h2>
       <div className="space-y-2">
         {sessions.map((session) => (
-          <div
+          // A button, so the row opens its title from a click or the keyboard.
+          // Spans throughout: a button holds phrasing content only.
+          <button
             key={session.id}
-            className="glass-panel flex items-center gap-3 rounded-xl p-3"
-            style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}
+            type="button"
+            onClick={() => onOpen(session)}
+            aria-label={`Open details for ${session.name ?? session.imdbId}${episodeOf(session)}, ${session.status}`}
+            className="glass-row flex w-full items-center gap-3 rounded-xl bg-[var(--bg-1)] p-3 text-left transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            style={{ border: "1px solid var(--border)" }}
           >
-            <div
+            <span
               className="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-lg"
               style={{ background: "var(--surface-strong)" }}
             >
@@ -35,27 +53,27 @@ export function NowPlayingList({ sessions }: { sessions: ScrobbleSession[] }) {
               ) : (
                 <Tv className="h-5 w-5" style={{ color: "var(--text-mute)" }} />
               )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+            </span>
+            <span className="block min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
                 {session.name ?? session.imdbId}
                 {session.type === "episode" && session.season != null && session.episode != null && (
                   <span style={{ color: "var(--text-mute)" }}>
                     {" "}S{session.season}E{session.episode}
                   </span>
                 )}
-              </p>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
-                <div
-                  className={`h-full rounded-full ${session.status === "paused" ? "bg-warning" : "bg-success"}`}
+              </span>
+              <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+                <span
+                  className={`block h-full rounded-full ${session.status === "paused" ? "bg-warning" : "bg-success"}`}
                   style={{ width: `${Math.round(session.progress)}%` }}
                 />
-              </div>
-            </div>
+              </span>
+            </span>
             <span className="meta-row flex-none" style={{ color: "var(--text-mute)" }}>
               {session.status}
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </section>

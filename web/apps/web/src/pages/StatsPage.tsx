@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DotNumber } from "../components/DotNumber";
 import { Link } from "react-router";
 import { Award, BarChart3, Film, Flame } from "lucide-react";
-import { api, type DetailedWatchStats, type SearchResult, type WatchStats, type YearInReviewStats } from "../api";
+import {
+  api,
+  type DetailedWatchStats,
+  type SearchResult,
+  type WatchPattern,
+  type WatchStats,
+  type YearInReviewStats,
+} from "../api";
 import { useCachedState } from "../hooks/useCachedState";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { allFresh } from "../utils/dataCache";
@@ -57,6 +64,18 @@ const PANEL = "glass-panel rounded-2xl p-5";
 const PANEL_STYLE = { border: "1px solid var(--border)", background: "var(--bg-1)" } as const;
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/**
+ * The rule between figures in the all-time grid: on every cell but the first
+ * of its row, at each width — two to a row below `sm`, `smColumns` from `sm` up.
+ */
+const figureDividers = (index: number, smColumns: number): string => {
+  const ruledOnPhone = index % 2 === 1;
+  const ruledFromSm = index % smColumns !== 0;
+  const phone = ruledOnPhone ? "border-l pl-4" : "";
+  const fromSm = ruledFromSm ? "sm:border-l sm:pl-4" : ruledOnPhone ? "sm:border-l-0" : "";
+  return `${phone} ${fromSm}`.trim();
+};
 
 /** What the title panel needs to open on a poster from this page. */
 const toSearchResult = (item: { imdbId: string; type: string; name: string | null; poster: string | null }): SearchResult => ({
@@ -218,6 +237,22 @@ export function StatsPage() {
       });
     return () => { cancelled = true; };
   }, [yearReload]);
+  // When you watch (#1318): asked on its own, so a failure here only leaves
+  // the section out rather than taking the page's figures with it.
+  const [pattern, setPattern] = useState<WatchPattern | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.resolve()
+      .then(() => api.getWatchPattern(controller.signal))
+      .then((answer) => {
+        if (!controller.signal.aborted) setPattern(answer);
+      })
+      .catch(() => {
+        // Nothing to say: the section is extra, and the rest of the page stands.
+      });
+    return () => controller.abort();
+  }, [yearReload]);
+
   const yearOptions = useMemo(() => {
     const thisYear = new Date().getFullYear();
     const recent = Array.from({ length: 6 }, (_, i) => thisYear - i);
@@ -327,12 +362,35 @@ export function StatsPage() {
   const yearTopRated = (review?.topRated ?? []).filter(isReviewedTitle);
 
   const maxGenreCount = genres[0]?.count ?? 1;
+  const networks = detailed?.topNetworks ?? [];
+  const networkCoverage = detailed?.networkCoverage;
+  const maxNetworkEpisodes = Math.max(1, ...networks.map((n) => n.episodes));
   const mostWatched = review?.mostWatched ?? [];
   const yearIsEmpty = review !== null && review.totalMovies === 0 && review.totalEpisodes === 0;
   const busiestMonth =
     review && review.busiestMonth !== null
       ? { name: MONTH_NAMES[review.busiestMonth], key: `${year}-${String(review.busiestMonth + 1).padStart(2, "0")}` }
       : null;
+
+  // The all-time figures, in reading order. "Plays" counts every play,
+  // rewatches included; "Last 7 days" leaves out watches with no known date.
+  const allTimeFigures: { label: string; value: number; unit: readonly [string, string] | null }[] = stats
+    ? [
+        { label: "Films", value: stats.totalMovies, unit: null },
+        { label: "Episodes", value: stats.totalEpisodes, unit: null },
+        { label: "Plays", value: stats.totalPlays, unit: null },
+        { label: "Last 7 days", value: stats.playsThisWeek, unit: ["play", "plays"] },
+        // Rounded to whole hours: a minute-precise figure would claim
+        // a precision the run times — a show's usual episode length —
+        // never had.
+        ...(stats.totalRuntimeMinutes !== undefined
+          ? [{ label: "Hours watched", value: Math.round(stats.totalRuntimeMinutes / 60), unit: ["hour", "hours"] as const }]
+          : []),
+        { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] },
+        { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] },
+      ]
+    : [];
+  const smColumns = allTimeFigures.length > 6 ? 4 : 3;
 
   return (
     <PageFrame className="space-y-10">
@@ -491,6 +549,14 @@ export function StatsPage() {
         </section>
       )}
 
+      {/* ── When you watch ── */}
+      {pattern && hasPlays(pattern) && (
+        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-pattern">
+          <h2 id="stats-pattern" className={`mb-4 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>When you watch</h2>
+          <WatchPatternChart pattern={pattern} />
+        </section>
+      )}
+
       {/* ── Genres, all time ── */}
       {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
@@ -517,6 +583,38 @@ export function StatsPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* ── Top networks ── */}
+      {networks.length > 0 && (
+        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-networks">
+          <h2 id="stats-networks" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Top networks</h2>
+          <ul>
+            {networks.map((n) => (
+              <li key={n.network} className="flex items-center gap-3 py-1.5">
+                <span className="w-28 shrink-0 truncate text-sm" style={{ color: "var(--text)" }}>{n.network}</span>
+                {/* The bar repeats the episode count beside it, for the eye. */}
+                <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+                  <span
+                    className="block h-full rounded-full bg-chart-episode transition-[width] duration-slow"
+                    style={{ width: `${(n.episodes / maxNetworkEpisodes) * 100}%` }}
+                  />
+                </span>
+                <span className="meta shrink-0 text-right" style={{ color: "var(--text-mute)" }}>
+                  {plural(n.episodes, "episode", "episodes")} · {plural(n.shows, "show", "shows")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* A network is only known once a show's details have been
+              fetched, so the list can stand on part of what was watched. */}
+          {networkCoverage && networkCoverage.known < networkCoverage.total && (
+            <p className="mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+              Based on {networkCoverage.known.toLocaleString()} of {plural(networkCoverage.total, "show", "shows")}. The others have
+              no known network yet.
+            </p>
+          )}
         </section>
       )}
 
@@ -549,17 +647,18 @@ export function StatsPage() {
       {stats && (
         <section aria-labelledby="stats-all-time" className="space-y-4">
           <h2 id="stats-all-time" className={SECTION_TITLE} style={{ color: "var(--text)" }}>All time</h2>
-          {/* One ruled row of figures rather than four bordered tiles. */}
-          <dl className={`${PANEL} grid grid-cols-2 gap-y-4 sm:grid-cols-4`} style={PANEL_STYLE}>
-            {[
-              { label: "Films", value: stats.totalMovies, unit: null },
-              { label: "Episodes", value: stats.totalEpisodes, unit: null },
-              { label: "Current streak", value: detailed?.currentStreak ?? 0, unit: ["day", "days"] as const },
-              { label: "Longest streak", value: detailed?.longestStreak ?? 0, unit: ["day", "days"] as const },
-            ].map((figure, i) => (
+          {/* Ruled rows of figures rather than bordered tiles. The hours
+              figure is only there when the API reports one (#1316): with it
+              the seven figures sit four and three from `sm` up, without it
+              the six sit three and three (#1320). */}
+          <dl
+            className={`${PANEL} grid grid-cols-2 gap-y-4 ${smColumns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
+            style={PANEL_STYLE}
+          >
+            {allTimeFigures.map((figure, i) => (
               <div
                 key={figure.label}
-                className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${i > 0 ? "sm:border-l" : ""} ${i % 2 === 1 ? "border-l pl-4 sm:pl-4" : ""}`}
+                className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${figureDividers(i, smColumns)}`}
                 style={{ borderColor: "var(--border)" }}
               >
                 <dt className="meta-row" style={{ color: "var(--text-mute)" }}>{figure.label}</dt>
@@ -763,6 +862,106 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         </span>
         <span style={{ color: "var(--text-mute)" }}>Each band has its own scale. Pick a month to see it in History.</span>
       </div>
+    </div>
+  );
+}
+
+/** Whether there is anything for "When you watch" to draw. */
+const hasPlays = (pattern: WatchPattern): boolean =>
+  pattern.weekdays.some((n) => n > 0) || pattern.hours.some((n) => n > 0);
+
+// A week that starts on a Monday (1 January 2024), read in UTC, so the names
+// come out in the reader's language without their zone moving the day.
+const weekdayName = (isoIndex: number, style: "short" | "long"): string =>
+  new Intl.DateTimeFormat(undefined, { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + isoIndex)));
+const hourName = (hour: number): string =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1, hour)));
+
+/**
+ * One row of bars, each scaled to the row's tallest. Every bar carries its own
+ * name and count, so the row reads as a list of figures without the picture.
+ */
+function PatternBars({
+  counts,
+  label,
+  name,
+  heightClass,
+  gapClass,
+}: {
+  counts: number[];
+  label: string;
+  name: (index: number) => string;
+  heightClass: string;
+  gapClass: string;
+}) {
+  const max = Math.max(1, ...counts);
+  return (
+    <ul className={`flex items-end ${gapClass} ${heightClass}`} aria-label={label}>
+      {counts.map((count, i) => (
+        <li key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+          <span
+            role="img"
+            aria-label={`${name(i)}: ${plural(count, "play", "plays")}`}
+            title={`${name(i)}: ${plural(count, "play", "plays")}`}
+            className={`block w-full rounded-t ${count > 0 ? "bg-chart-film" : ""}`}
+            style={
+              count > 0
+                ? { height: `${(count / max) * 100}%` }
+                : { height: "3px", background: "var(--surface-strong)" }
+            }
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Plays by weekday and by hour of day, in the reader's own time zone (#1318):
+ * two small rows of bars, the week's seven and the day's twenty-four.
+ */
+function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
+  const ticks = new Set([0, 6, 12, 18]);
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By day of the week</h3>
+        <PatternBars
+          counts={pattern.weekdays}
+          label="Plays by day of the week"
+          name={(i) => weekdayName(i, "long")}
+          heightClass="h-20"
+          gapClass="gap-2"
+        />
+        <div aria-hidden="true" className="mt-1 flex gap-2">
+          {pattern.weekdays.map((_, i) => (
+            <span key={i} className="meta-row min-w-0 flex-1 truncate text-center" style={{ color: "var(--text-mute)" }}>
+              {weekdayName(i, "short")}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By hour of the day</h3>
+        <PatternBars
+          counts={pattern.hours}
+          label="Plays by hour of the day"
+          name={hourName}
+          heightClass="h-16"
+          gapClass="gap-px sm:gap-0.5"
+        />
+        <div aria-hidden="true" className="mt-1 flex gap-px sm:gap-0.5">
+          {pattern.hours.map((_, i) => (
+            <span key={i} className="meta-row min-w-0 flex-1 overflow-visible whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
+              {ticks.has(i) ? hourName(i) : ""}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        Days and hours in {pattern.timeZone === "UTC" ? "UTC" : `${pattern.timeZone.replace(/_/g, " ")} time`}. Watches with no
+        known date are left out.
+      </p>
     </div>
   );
 }

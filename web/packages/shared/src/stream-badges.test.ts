@@ -2,7 +2,16 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CUSTOM_BADGE_PACK_URL,
   MAX_BADGE_FILTERS,
+  addBadgeFilter,
+  addBadgeGroup,
+  copyBadgePackToCustom,
+  customBadgePack,
+  encodeBadgeRules,
+  isReservedBadgePackUrl,
+  removeBadgeFilter,
+  updateBadgeFilter,
   STREAM_BADGE_IMPORT_MAX_STORED_BYTES,
   badgeColor,
   compileBadge,
@@ -203,5 +212,90 @@ describe("matching for the preview", () => {
     expect(badgeColor("112233")).toBe("#112233");
     expect(badgeColor("red")).toBeNull();
     expect(badgeColor("#123")).toBeNull();
+  });
+});
+
+describe("badges made on the website (#1037)", () => {
+  const ok = (result: { ok: true; rules: StreamBadgeRules } | { ok: false; error: string }): StreamBadgeRules => {
+    if (!result.ok) throw new Error(result.error);
+    return result.rules;
+  };
+
+  it("creates the custom pack on the first badge, and round-trips it through the document unchanged", () => {
+    const rules = ok(addBadgeFilter({ imports: [] }, { name: "Remux", pattern: "(?i)remux", tagColor: "#336699", textColor: "#ffffff", newGroupName: "Source" }));
+    const custom = customBadgePack(rules)!;
+    expect(custom.sourceUrl).toBe(CUSTOM_BADGE_PACK_URL);
+    expect(custom.isActive).toBe(true);
+    expect(custom.filters).toEqual([
+      expect.objectContaining({ id: "custom-1", name: "Remux", pattern: "(?i)remux", tagColor: "#336699", tagStyle: "filled", groupId: "custom-group-1" }),
+    ]);
+    expect(custom.groups).toEqual([{ id: "custom-group-1", name: "Source", color: "", isExpanded: true }]);
+    const reread = readBadgeRules(withBadgeRules({}, rules));
+    expect(reread).toEqual(rules);
+    expect(encodeBadgeRules(reread)).toBe(encodeBadgeRules(rules));
+    expect(matchBadges(rules, "Film.2024.REMUX.mkv").map((badge) => badge.name)).toEqual(["Remux"]);
+  });
+
+  it("refuses a pattern the TV can't compile, a blank one and a too-long one", () => {
+    for (const pattern of ["(unclosed", "(?=lookahead)", "", "a".repeat(1_001)]) {
+      const result = addBadgeFilter({ imports: [] }, { name: "Bad", pattern });
+      expect(result.ok).toBe(false);
+    }
+    expect(addBadgeFilter({ imports: [] }, { name: "", pattern: "x" }).ok).toBe(false);
+    expect(addBadgeFilter({ imports: [] }, { name: "X", pattern: "x", tagColor: "red" }).ok).toBe(false);
+  });
+
+  it("doesn't put a new custom pack in use over an imported one, and counts it towards the limit", () => {
+    const imported = { imports: [pack("https://a.example/badges.json", [filter("4K", "2160p")])] };
+    const rules = ok(addBadgeFilter(imported, { name: "Remux", pattern: "REMUX" }));
+    expect(rules.imports.map((p) => [p.sourceUrl, p.isActive])).toEqual([
+      ["https://a.example/badges.json", true],
+      [CUSTOM_BADGE_PACK_URL, false],
+    ]);
+    const full = {
+      imports: ["a", "b", "c"].map((host, i) => pack(`https://${host}.example/b.json`, [filter("4K", "2160p")], i === 0)),
+    };
+    expect(addBadgeFilter(full, { name: "Remux", pattern: "REMUX" })).toEqual({ ok: false, error: "The TV keeps 3 packs. Delete one first." });
+  });
+
+  it("edits and deletes a badge, keeping its switch, and drops the pack with its last badge", () => {
+    let rules = ok(addBadgeFilter({ imports: [] }, { name: "Remux", pattern: "REMUX" }));
+    rules = ok(addBadgeFilter(rules, { name: "Atmos", pattern: "Atmos" }));
+    rules = setBadgeEnabled(rules, CUSTOM_BADGE_PACK_URL, 0, false);
+    rules = ok(updateBadgeFilter(rules, "custom-1", { name: "REMUX", pattern: "(?i)remux", imageURL: " https://img.example/remux.png " }));
+    expect(customBadgePack(rules)!.filters[0]).toEqual(
+      expect.objectContaining({ id: "custom-1", name: "REMUX", pattern: "(?i)remux", imageURL: "https://img.example/remux.png", isEnabled: false })
+    );
+    expect(updateBadgeFilter(rules, "custom-1", { name: "REMUX", pattern: "(" }).ok).toBe(false);
+    rules = removeBadgeFilter(rules, "custom-1");
+    expect(customBadgePack(rules)!.filters.map((f) => f.id)).toEqual(["custom-2"]);
+    rules = removeBadgeFilter(rules, "custom-2");
+    expect(rules.imports).toEqual([]);
+  });
+
+  it("adds a group to the custom pack, reusing one of the same name", () => {
+    expect(addBadgeGroup({ imports: [] }, "Audio").ok).toBe(false);
+    const rules = ok(addBadgeFilter({ imports: [] }, { name: "Remux", pattern: "REMUX" }));
+    const first = addBadgeGroup(rules, "Audio");
+    if (!first.ok) throw new Error(first.error);
+    const again = addBadgeGroup(first.rules, " audio ");
+    if (!again.ok) throw new Error(again.error);
+    expect(again.groupId).toBe(first.groupId);
+    expect(customBadgePack(again.rules)!.groups).toHaveLength(1);
+  });
+
+  it("starts the custom pack from a copy of an imported one, with ids of its own", () => {
+    const imported = { imports: [pack("https://a.example/badges.json", [filter("4K", "2160p"), filter("HDR", "HDR", { id: "x" }), filter("DV", "DV", { id: "x" })])] };
+    const rules = ok(copyBadgePackToCustom(imported, "https://a.example/badges.json"));
+    const ids = customBadgePack(rules)!.filters.map((f) => f.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => id !== "")).toBe(true);
+    expect(copyBadgePackToCustom(rules, "https://a.example/badges.json").ok).toBe(false);
+  });
+
+  it("refuses an import from the reserved fetch:// addresses", () => {
+    expect(isReservedBadgePackUrl("FETCH://custom")).toBe(true);
+    expect(isReservedBadgePackUrl("https://fetch.example/x.json")).toBe(false);
+    expect(parseBadgePack("fetch://custom", JSON.stringify({ filters: [{ name: "4K", pattern: "2160p" }] })).ok).toBe(false);
   });
 });

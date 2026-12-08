@@ -19,7 +19,6 @@ import {
   Search,
   Trash2,
   Tv,
-  X,
 } from "lucide-react";
 import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
@@ -48,6 +47,9 @@ import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
 import { isShownList, listDisplayName } from "../components/sidebar-data";
 import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reorder";
+import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
+import { SelectionToolbar } from "../components/SelectionToolbar";
+import { inBulkChunks } from "../utils/bulkChunks";
 
 /*
  * Lists.
@@ -144,32 +146,6 @@ function rebaseDraft(
     "manual"
   );
   return [...kept, ...joined];
-}
-
-/** The most titles one bulk add or remove may name: the server's cap. */
-const BULK_CHUNK = 500;
-
-/**
- * `run` over `items` in chunks the server accepts, one after another. Select
- * all can pick a whole list, which can be thousands of titles. Stops at the
- * first chunk that fails (a 429 says to slow down, not to try the rest), and
- * says which titles went through and which didn't.
- */
-async function inBulkChunks<T>(
-  items: readonly T[],
-  run: (chunk: T[]) => Promise<unknown>
-): Promise<{ done: T[]; failed: T[]; error: unknown }> {
-  const done: T[] = [];
-  for (let start = 0; start < items.length; start += BULK_CHUNK) {
-    const chunk = items.slice(start, start + BULK_CHUNK);
-    try {
-      await run(chunk);
-    } catch (error) {
-      return { done, failed: items.slice(start), error };
-    }
-    done.push(...chunk);
-  }
-  return { done, failed: [], error: null };
 }
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -451,81 +427,6 @@ function ListsIndex({
     </section>
   );
 }
-
-/** A small disclosure of buttons: the list's overflow, and "Move to…". */
-function ActionMenu({
-  label,
-  trigger,
-  triggerClassName,
-  placement = "below",
-  children,
-}: {
-  label: string;
-  trigger: React.ReactNode;
-  triggerClassName: string;
-  placement?: "below" | "above";
-  children: (close: () => void) => React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    triggerRef.current?.focus();
-  };
-
-  return (
-    <div
-      ref={wrapperRef}
-      className="relative"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.stopPropagation();
-          close();
-        }
-      }}
-    >
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={label}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
-        className={triggerClassName}
-      >
-        {trigger}
-      </button>
-      {open && (
-        <div
-          id={panelId}
-          role="group"
-          aria-label={label}
-          className={`absolute right-0 z-40 max-h-72 w-56 overflow-y-auto rounded-2xl py-1 shadow-e2 ${
-            placement === "above" ? "bottom-full mb-2" : "top-full mt-1"
-          }`}
-          style={{ background: "var(--bg-0)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
-        >
-          {children(close)}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const menuItemClass =
-  "flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] disabled:opacity-50";
 
 /**
  * What else goes when a list is deleted (#997): a list can be a row on the
@@ -1233,22 +1134,12 @@ function ListView({
       {!loadingItems && renderLimit < windowLength && <div ref={sentinelRef} className="h-4" />}
 
       {selecting && (
-        <div
-          role="toolbar"
-          aria-label="Selected titles"
-          className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mt-4 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4"
-          style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 92%, transparent)" }}
+        <SelectionToolbar
+          count={selected.size}
+          allSelected={allShownSelected}
+          onToggleAll={() => setSelected(allShownSelected ? new Set() : new Set(displayedItems.map(itemKey)))}
+          onDone={endSelecting}
         >
-          <p className="min-w-0 flex-1 text-sm font-medium" style={{ color: "var(--text)" }} aria-live="polite">
-            {selected.size === 0 ? "Select titles" : `${selected.size} selected`}
-          </p>
-          <button
-            type="button"
-            onClick={() => setSelected(allShownSelected ? new Set() : new Set(displayedItems.map(itemKey)))}
-            className="btn-secondary btn-sm"
-          >
-            {allShownSelected ? "Select none" : "Select all"}
-          </button>
           {moveTargets.length > 0 && (
             <ActionMenu
               label="Move to…"
@@ -1289,10 +1180,7 @@ function ListView({
             <Trash2 className="h-3.5 w-3.5" />
             Remove
           </button>
-          <button type="button" onClick={endSelecting} aria-label="Done selecting" className="rounded-lg p-1.5 hover:bg-[var(--surface)]" style={{ color: "var(--text-mute)" }}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        </SelectionToolbar>
       )}
 
       {/* The link to Trakt or MDBList is set up once and rarely looked at, so it

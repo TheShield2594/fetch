@@ -84,6 +84,34 @@ describe("top bar search", () => {
   });
 });
 
+describe("empty banner (#1099)", () => {
+  const wide = (query: string) => ({
+    matches: query.includes("min-width: 640px"),
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
+  });
+
+  it("is no landmark on the search page from `sm` up, where the header holds nothing", async () => {
+    vi.stubGlobal("matchMedia", wide);
+    renderAt("/search");
+    expect(await screen.findByText("search page")).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("stays a banner everywhere else", async () => {
+    vi.stubGlobal("matchMedia", wide);
+    renderAt("/");
+    expect(await screen.findByRole("banner")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
 /*
  * Client-side navigation leaves focus on whatever was clicked, so the shell
  * moves it into `<main>` to give a screen reader somewhere to start reading.
@@ -152,7 +180,7 @@ describe("the profile gate", () => {
     renderAt("/pair?code=ABCD-EFGH");
 
     expect(await screen.findByRole("heading", { name: "Sign in a TV" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Code on the TV")).toHaveValue("ABCD-EFGH");
+    expect(screen.getByLabelText("Code on the device")).toHaveValue("ABCD-EFGH");
     expect(screen.queryByText(/who's watching/i)).not.toBeInTheDocument();
   });
 

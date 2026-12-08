@@ -359,15 +359,19 @@ class FetchWebsiteClient internal constructor(
         }
     }
 
-    /** Tells the website which build this is and how the last sync went, for its overview. */
-    suspend fun reportSync(appVersion: String, flavor: String, ok: Boolean, error: String?) {
+    /**
+     * Tells the website which build this is and how the last sync went, for its overview.
+     * [profileId] is the website profile the sync was for, so the website can say which
+     * profile is open here and whether a saved change has reached it.
+     */
+    suspend fun reportSync(appVersion: String, flavor: String, ok: Boolean, error: String?, profileId: String? = null) {
         val body = buildJsonObject {
             put("appVersion", appVersion)
             put("flavor", flavor)
             put("ok", ok)
             if (!ok && !error.isNullOrBlank()) put("error", error.take(MAX_REPORTED_ERROR_LENGTH))
         }.toString()
-        authed("devices/me/report", method = "PUT", body = body).close()
+        authed("devices/me/report", method = "PUT", body = body, profileId = profileId).close()
     }
 
     // ─── Watch state and lists ───

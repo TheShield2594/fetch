@@ -33,7 +33,7 @@ function DetailPanelFallback({ name, onClose, staticScrim }: { name: string; onC
   useEscapeKey(onClose);
   return (
     <div
-      className={`overlay-scrim fixed inset-0 z-50 flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"}`}
+      className={`overlay-scrim fixed inset-0 z-overlay flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"}`}
       onClick={onClose}
     >
       <div

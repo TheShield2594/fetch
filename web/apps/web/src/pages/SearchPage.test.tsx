@@ -320,6 +320,18 @@ describe("SearchPage loading state", () => {
     // No second skeleton stacked under a grid that is already the right shape.
     expect(screen.queryByTestId("search-skeleton")).not.toBeInTheDocument();
   });
+
+  // #1070: the query panel is `z-sticky` (20), the same number as a card's
+  // quick actions; isolating the results keeps every card under the panel.
+  it("stacks the results in their own context, under the sticky query panel", async () => {
+    const user = userEvent.setup();
+    search.mockResolvedValueOnce([result("Solaris")]);
+    renderPage();
+
+    await user.type(queryField(), "solaris");
+    await screen.findByText("Solaris");
+    expect(screen.getByTestId("search-results")).toHaveClass("isolate");
+  });
 });
 
 describe("SearchPage filters", () => {
@@ -578,6 +590,19 @@ describe("SearchPage browse state", () => {
     expect(await screen.findByRole("button", { name: "Open details for Dune" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Trending this week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Dune to a list" })).toBeInTheDocument();
+  });
+
+  // #1070: the browse view draws the same cards as the results, so it is
+  // isolated too, keeping them under the sticky query panel.
+  it("stacks the trending cards in their own context, under the sticky query panel", async () => {
+    getTrending.mockImplementation(async (type) => ({
+      metas: type === "movie" ? [{ id: "tt1", type: "movie", name: "Dune", year: 2021, rating: 8 }] : [],
+    }));
+    renderPage();
+
+    await screen.findByRole("button", { name: "Open details for Dune" });
+    const section = screen.getByRole("heading", { name: "Trending this week" }).closest("section");
+    expect(section?.parentElement).toHaveClass("isolate");
   });
 
   // Trending rows carry no membership of their own, so a title already on the

@@ -18,6 +18,12 @@ import type { CheckIn, ListItemWithMeta, PlaybackProgress, SearchResult, SeriesP
  * than asserted against rendered markup.
  */
 
+/**
+ * The Shelf's library — every title in every list — as it caches it
+ * (ShelfPage). The ⌘K palette reads it too (#1208, utils/libraryMatches).
+ */
+export const SHELF_ITEMS_CACHE_KEY = "shelf:items";
+
 /** Books are in the redesign but not in the schema, so there are two. */
 export type ShelfKind = "show" | "film";
 
@@ -81,6 +87,29 @@ export const metaWithoutKind = (entry: Pick<ShelfEntry, "meta">): string => {
   const [first, ...rest] = entry.meta.split(" · ");
   return first !== undefined && Object.values(KIND_LABEL).includes(first) ? rest.join(" · ") : entry.meta;
 };
+
+/**
+ * A title from a feed, with what the library row for the same title already
+ * knows filled in where the feed left it empty.
+ *
+ * The series-progress and playback feeds carry a name, a poster and little
+ * else, so a show opened from Up next drew its panel with no year, genres or
+ * overview until the detail bundle landed (#1106). The library has them, from
+ * the list row's metadata. Only empty fields are filled: the feed's own values
+ * (its backdrop, say) stay.
+ */
+export function withLibraryFacts(item: SearchResult, known: SearchResult | undefined): SearchResult {
+  if (!known || known === item) return item;
+  return {
+    ...item,
+    year: item.year ?? known.year,
+    genres: item.genres.length > 0 ? item.genres : known.genres,
+    description: item.description ?? known.description,
+    rating: item.rating ?? known.rating,
+    poster: item.poster ?? known.poster,
+    background: item.background ?? known.background,
+  };
+}
 
 /**
  * An ISO timestamp as epoch ms, or null when it is missing or unparseable.

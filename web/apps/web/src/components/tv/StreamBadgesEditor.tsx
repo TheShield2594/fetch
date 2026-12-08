@@ -1,8 +1,17 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Link2, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
+  CUSTOM_BADGE_PACK_URL,
   STREAM_BADGE_IMPORT_LIMIT,
   activeBadgePack,
+  addBadgeFilter,
+  badgeFilterError,
+  copyBadgePackToCustom,
+  customBadgePack,
+  isCustomBadgePack,
+  isReservedBadgePackUrl,
+  removeBadgeFilter,
+  updateBadgeFilter,
   badgeColor,
   compileActiveBadges,
   compileBadge,
@@ -15,7 +24,10 @@ import {
   setBadgeEnabled,
   setBadgesEnabled,
   upsertBadgePack,
+  type BadgeEdit,
+  type BadgeFilterInput,
   type MatchedBadge,
+  type StreamBadgeFilter,
   type StreamBadgeImport,
   type StreamBadgeRules,
 } from "@fetch/shared/stream-badges";
@@ -25,8 +37,9 @@ import { errorMessage, inputClass, inputStyle, labelClass, labelStyle } from "./
 
 const subHeading = "text-sm font-semibold";
 
-/** How a pack is named: its address, or "Pasted pack N" for one pasted in. */
+/** How a pack is named: its address, "Pasted pack N" for one pasted in, or "Custom badges" for the ones made here. */
 export const packLabel = (pack: StreamBadgeImport): string => {
+  if (isCustomBadgePack(pack)) return "Custom badges";
   const pasted = /^pasted:pack-(\d+)$/.exec(pack.sourceUrl);
   if (pasted) return `Pasted pack ${pasted[1]}`;
   try {
@@ -253,6 +266,353 @@ function PackBadges({
   );
 }
 
+/** The badge form's fields as typed. */
+type BadgeDraft = {
+  name: string;
+  pattern: string;
+  imageURL: string;
+  /** Empty: no fill. */
+  tagColor: string;
+  textColor: string;
+  /** An existing group's id, "" for none, or NEW_GROUP to make one. */
+  group: string;
+  newGroupName: string;
+};
+
+const NEW_GROUP = "\u0000new";
+const DEFAULT_TAG_COLOR = "#2563eb";
+const DEFAULT_TEXT_COLOR = "#ffffff";
+
+/**
+ * A saved colour as the form keeps it: `#rrggbb` as before, and an ARGB one
+ * (`#aarrggbb`) as saved, so an edit that leaves the colour alone keeps its
+ * transparency. Only picking a colour replaces it, with an opaque one.
+ */
+const draftColor = (value: string): string => {
+  const css = badgeColor(value);
+  if (css === null) return "";
+  return css.length === 9 ? value.trim() : css;
+};
+
+/** A draft colour for `<input type="color">`, which only takes `#rrggbb`. */
+const pickerColor = (value: string): string => badgeColor(value)?.slice(0, 7) ?? value;
+
+const draftFrom = (filter?: StreamBadgeFilter): BadgeDraft => ({
+  name: filter?.name ?? "",
+  pattern: filter?.pattern ?? "",
+  imageURL: filter?.imageURL ?? "",
+  tagColor: filter && filter.tagStyle.toLowerCase() === "filled" ? draftColor(filter.tagColor) : "",
+  textColor: filter ? draftColor(filter.textColor) : "",
+  group: filter?.groupId ?? "",
+  newGroupName: "",
+});
+
+const inputOf = (draft: BadgeDraft): BadgeFilterInput => ({
+  name: draft.name,
+  pattern: draft.pattern,
+  imageURL: draft.imageURL,
+  tagColor: draft.tagColor,
+  textColor: draft.textColor,
+  ...(draft.group === NEW_GROUP ? { newGroupName: draft.newGroupName } : { groupId: draft.group }),
+});
+
+/**
+ * Adding or editing one badge of your own (#1037): its name, the pattern a
+ * stream's name has to match, a picture or a colour tag, and a group. The
+ * pattern is checked as the TV compiles it, and tried on a release name as it
+ * is typed, with the other badges of your own that match it.
+ */
+function BadgeForm({
+  filter,
+  pack,
+  onSubmit,
+  onCancel,
+}: {
+  /** The badge being edited; absent to add one. */
+  filter?: StreamBadgeFilter;
+  pack: StreamBadgeImport | null;
+  /** Null when it went through, else why not. */
+  onSubmit: (input: BadgeFilterInput) => string | null;
+  onCancel?: () => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(() => draftFrom(filter));
+  const [release, setRelease] = useState(SAMPLE_RELEASE);
+  const [error, setError] = useState<string | null>(null);
+  const set = (patch: Partial<BadgeDraft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setError(null);
+  };
+  const input = inputOf(draft);
+  const patternError = draft.pattern.trim() === "" ? null : badgeFilterError({ ...input, name: input.name || "x" });
+  const preview: MatchedBadge = {
+    name: draft.name.trim() || "Badge",
+    imageURL: draft.imageURL,
+    tagColor: draft.tagColor,
+    tagStyle: draft.tagColor ? "filled" : "",
+    textColor: draft.textColor,
+    borderColor: "",
+  };
+  const draftMatches = useMemo(() => {
+    if (patternError || draft.pattern.trim() === "") return false;
+    const { test } = compileBadge({
+      id: "",
+      groupId: "",
+      name: "",
+      pattern: draft.pattern.trim(),
+      imageURL: "",
+      isEnabled: true,
+      tagColor: "",
+      tagStyle: "",
+      textColor: "",
+      borderColor: "",
+    });
+    return Boolean(test?.(release));
+  }, [draft.pattern, release, patternError]);
+  const others = useMemo(
+    () =>
+      matchBadges(
+        { imports: pack ? [{ ...pack, isActive: true, filters: pack.filters.filter((f) => f.id !== filter?.id) }] : [] },
+        release
+      ),
+    [pack, filter?.id, release]
+  );
+
+  return (
+    <form
+      className="space-y-3 rounded-xl border p-3"
+      style={{ borderColor: "var(--border)" }}
+      aria-label={filter ? `Edit ${filter.name}` : "Add a badge"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const problem = onSubmit(input);
+        setError(problem);
+        if (!problem && !filter) setDraft(draftFrom());
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-name`} className={labelClass} style={labelStyle}>
+            Badge name
+          </label>
+          <input id={`${id}-name`} type="text" value={draft.name} onChange={(e) => set({ name: e.target.value })} className={inputClass} style={inputStyle} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-pattern`} className={labelClass} style={labelStyle}>
+            Pattern
+          </label>
+          <input
+            id={`${id}-pattern`}
+            type="text"
+            value={draft.pattern}
+            spellCheck={false}
+            autoCapitalize="off"
+            placeholder="(?i)remux"
+            aria-invalid={patternError ? true : undefined}
+            aria-describedby={`${id}-pattern-help`}
+            onChange={(e) => set({ pattern: e.target.value })}
+            className={`${inputClass} font-mono`}
+            style={inputStyle}
+          />
+          <p id={`${id}-pattern-help`} className={`mt-1 text-xs ${patternError ? "text-danger" : ""}`} style={patternError ? undefined : { color: "var(--text-mute)" }}>
+            {patternError ?? "A regular expression matched against the stream's name. Case counts unless it starts with (?i)."}
+          </p>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor={`${id}-image`} className={labelClass} style={labelStyle}>
+            Picture address (optional)
+          </label>
+          <input
+            id={`${id}-image`}
+            type="url"
+            inputMode="url"
+            value={draft.imageURL}
+            spellCheck={false}
+            autoCapitalize="off"
+            placeholder="https://…/remux.png"
+            onChange={(e) => set({ imageURL: e.target.value })}
+            className={inputClass}
+            style={inputStyle}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: "var(--text-dim)" }}>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={draft.tagColor !== ""} onChange={(e) => set({ tagColor: e.target.checked ? DEFAULT_TAG_COLOR : "" })} />
+            Colour tag
+          </label>
+          {draft.tagColor !== "" && (
+            <input
+              type="color"
+              aria-label="Tag colour"
+              value={pickerColor(draft.tagColor)}
+              onChange={(e) => set({ tagColor: e.target.value })}
+              className="h-8 w-12 cursor-pointer rounded-lg border"
+              style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+            />
+          )}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={draft.textColor !== ""} onChange={(e) => set({ textColor: e.target.checked ? DEFAULT_TEXT_COLOR : "" })} />
+            Text colour
+          </label>
+          {draft.textColor !== "" && (
+            <input
+              type="color"
+              aria-label="Text colour"
+              value={pickerColor(draft.textColor)}
+              onChange={(e) => set({ textColor: e.target.value })}
+              className="h-8 w-12 cursor-pointer rounded-lg border"
+              style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+            />
+          )}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[8rem] flex-1">
+            <label htmlFor={`${id}-group`} className={labelClass} style={labelStyle}>
+              Group
+            </label>
+            <select id={`${id}-group`} value={draft.group} onChange={(e) => set({ group: e.target.value })} className={inputClass} style={inputStyle}>
+              <option value="">None</option>
+              {(pack?.groups ?? []).map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name || "Unnamed group"}
+                </option>
+              ))}
+              <option value={NEW_GROUP}>New group…</option>
+            </select>
+          </div>
+          {draft.group === NEW_GROUP && (
+            <div className="min-w-[8rem] flex-1">
+              <label htmlFor={`${id}-new-group`} className={labelClass} style={labelStyle}>
+                New group name
+              </label>
+              <input id={`${id}-new-group`} type="text" value={draft.newGroupName} onChange={(e) => set({ newGroupName: e.target.value })} className={inputClass} style={inputStyle} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+        <label htmlFor={`${id}-release`} className={labelClass} style={labelStyle}>
+          Try it on a release name
+        </label>
+        <input
+          id={`${id}-release`}
+          type="text"
+          value={release}
+          spellCheck={false}
+          autoCapitalize="off"
+          onChange={(e) => setRelease(e.target.value)}
+          className={`${inputClass} font-mono`}
+          style={inputStyle}
+        />
+        <div className="flex flex-wrap items-center gap-1.5" aria-live="polite" data-testid="badge-form-matches">
+          {/* Keyed by the picture, so a corrected address is tried afresh rather than kept as failed. */}
+          {draftMatches && <BadgeChip key={preview.imageURL.trim() || "no-picture"} badge={preview} />}
+          {others.map((badge) => (
+            <BadgeChip key={badge.imageURL.trim() || badge.name} badge={badge} />
+          ))}
+          <span className="text-xs" style={{ color: "var(--text-mute)" }}>
+            {draft.pattern.trim() === "" || patternError
+              ? ""
+              : draftMatches
+                ? "This badge matches."
+                : "This badge doesn't match that name."}
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn-primary btn-sm disabled:opacity-50" disabled={Boolean(patternError)}>
+          {filter ? <Check size={14} /> : <Plus size={14} />} {filter ? "Keep changes" : "Add badge"}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn-secondary btn-sm" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Your own badges, each with its switch, Edit and Delete, and the form to add another (#1037). */
+function CustomPackBadges({
+  pack,
+  apply,
+  onToggle,
+}: {
+  pack: StreamBadgeImport;
+  apply: (edit: (latest: StreamBadgeRules) => BadgeEdit | StreamBadgeRules) => string | null;
+  onToggle: (index: number, enabled: boolean) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const groupName = new Map(pack.groups.map((group) => [group.id, group.name]));
+  return (
+    <div className="space-y-2">
+      <ul className="space-y-1.5" aria-label="Your badges">
+        {pack.filters.map((filter, index) =>
+          editing === filter.id ? (
+            <li key={filter.id || index}>
+              <BadgeForm
+                filter={filter}
+                pack={pack}
+                onSubmit={(input) => {
+                  const problem = apply((latest) => updateBadgeFilter(latest, filter.id, input));
+                  if (!problem) setEditing(null);
+                  return problem;
+                }}
+                onCancel={() => setEditing(null)}
+              />
+            </li>
+          ) : (
+            <li
+              key={filter.id || index}
+              className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
+              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+            >
+              <BadgeChip badge={filter} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm" style={{ color: "var(--text)" }}>
+                  {filter.name}
+                </span>
+                <span className="block truncate font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
+                  {filter.pattern}
+                  {groupName.get(filter.groupId) ? ` · ${groupName.get(filter.groupId)}` : ""}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch-control flex-none"
+                aria-label={`Show the ${filter.name} badge`}
+                checked={filter.isEnabled}
+                onChange={(e) => onToggle(index, e.target.checked)}
+              />
+              <button type="button" className="btn-secondary btn-sm" aria-label={`Edit ${filter.name}`} onClick={() => setEditing(filter.id)}>
+                <Pencil size={14} /> Edit
+              </button>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                aria-label={`Delete ${filter.name}`}
+                onClick={() => apply((latest) => removeBadgeFilter(latest, filter.id))}
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+            </li>
+          )
+        )}
+      </ul>
+      <BadgeForm pack={pack} onSubmit={(input) => apply((latest) => addBadgeFilter(latest, input))} />
+    </div>
+  );
+}
+
 /**
  * Stream badge packs (#1036): import by address or pasted JSON, pick the one
  * in use, delete, switch single badges on and off, and see a source card with
@@ -286,12 +646,21 @@ export function StreamBadgesEditor({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
   const active = activeBadgePack(rules);
-  // The packs as last rendered, for a check made after an import's request returns.
+  // The packs with every change made here applied, for a check made before
+  // the change reaches state: after an import's request returns, or while
+  // another change is still on its way to the form. Each change made here goes
+  // through `update`, which applies it here at once, so a check and the update
+  // after it see the same packs; a change from elsewhere arrives as `rules`.
   const latestRules = useRef(rules);
   useEffect(() => {
     latestRules.current = rules;
   }, [rules]);
+  const update = (change: (latest: StreamBadgeRules) => StreamBadgeRules) => {
+    latestRules.current = change(latestRules.current);
+    onChange(change);
+  };
 
   const add = (sourceUrl: string, payload: string) => {
     if (isBadgePackLimitReached(latestRules.current, sourceUrl)) {
@@ -303,7 +672,7 @@ export function StreamBadgesEditor({
       setMessage({ tone: "error", text: result.error });
       return false;
     }
-    onChange((latest) => upsertBadgePack(latest, result.pack));
+    update((latest) => upsertBadgePack(latest, result.pack));
     setMessage({
       tone: "ok",
       text: `Added ${result.pack.filters.length} ${result.pack.filters.length === 1 ? "badge" : "badges"} and put the pack in use. Save to send it to the TV.`,
@@ -311,9 +680,41 @@ export function StreamBadgesEditor({
     return true;
   };
 
+  /**
+   * An edit of your own badges: checked against the packs as they are, so a
+   * refusal (a bad pattern, a fourth pack) is said here, then applied to the
+   * latest. Null when it went through, else why not.
+   */
+  const applyCustom = (edit: (latest: StreamBadgeRules) => BadgeEdit | StreamBadgeRules): string | null => {
+    const unwrap = (result: BadgeEdit | StreamBadgeRules) => ("ok" in result ? result : { ok: true as const, rules: result });
+    const result = unwrap(edit(latestRules.current));
+    if (!result.ok) return result.error;
+    update((latest) => {
+      const next = unwrap(edit(latest));
+      return next.ok ? next.rules : latest;
+    });
+    setMessage(null);
+    return null;
+  };
+
+  const startCustom = (input: BadgeFilterInput): string | null => {
+    const problem = applyCustom((latest) => addBadgeFilter(latest, input));
+    if (!problem) {
+      setOpen(CUSTOM_BADGE_PACK_URL);
+      setMaking(false);
+    }
+    return problem;
+  };
+
+  const custom = customBadgePack(rules);
+
   const importUrl = async () => {
     const trimmed = url.trim();
     if (!trimmed) return;
+    if (isReservedBadgePackUrl(trimmed)) {
+      setMessage({ tone: "error", text: "Addresses starting with fetch:// are kept for the badges made here." });
+      return;
+    }
     if (isBadgePackLimitReached(rules, trimmed)) {
       setMessage({ tone: "error", text: `The TV keeps ${STREAM_BADGE_IMPORT_LIMIT} packs. Delete one first.` });
       return;
@@ -342,7 +743,8 @@ export function StreamBadgesEditor({
             Packs ({rules.imports.length} of {STREAM_BADGE_IMPORT_LIMIT})
           </h5>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
-            A pack is a list of badges, each shown on streams whose name matches its pattern. The TV uses one pack at a time.
+            A pack is a list of badges, each shown on streams whose name matches its pattern. The TV uses one pack at a time,
+            so badges you make here show only while Custom badges is the pack in use.
           </p>
         </div>
 
@@ -386,7 +788,7 @@ export function StreamBadgesEditor({
                         <Check size={14} aria-hidden="true" /> In use
                       </span>
                     ) : (
-                      <button type="button" className="btn-secondary" onClick={() => onChange((latest) => setActiveBadgePack(latest, pack.sourceUrl))}>
+                      <button type="button" className="btn-secondary" onClick={() => update((latest) => setActiveBadgePack(latest, pack.sourceUrl))}>
                         Use this pack
                       </button>
                     )}
@@ -395,25 +797,64 @@ export function StreamBadgesEditor({
                       className="btn-secondary"
                       aria-label={`Delete ${label}`}
                       onClick={() => {
-                        onChange((latest) => removeBadgePack(latest, pack.sourceUrl));
+                        update((latest) => removeBadgePack(latest, pack.sourceUrl));
                         setMessage({ tone: "ok", text: `Deleted ${label}. Save to send it to the TV.` });
                       }}
                     >
                       <Trash2 size={16} /> Delete
                     </button>
                   </div>
-                  {expanded && (
-                    <PackBadges
+                  {expanded && isCustomBadgePack(pack) && (
+                    <CustomPackBadges
                       pack={pack}
-                      onToggle={(index, on) => onChange((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
-                      onToggleAll={(on, groupId) => onChange((latest) => setBadgesEnabled(latest, pack.sourceUrl, on, groupId))}
+                      apply={applyCustom}
+                      onToggle={(index, on) => update((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
                     />
+                  )}
+                  {expanded && !isCustomBadgePack(pack) && (
+                    <>
+                      {!custom && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => {
+                            const problem = applyCustom((latest) => copyBadgePackToCustom(latest, pack.sourceUrl));
+                            if (problem) setMessage({ tone: "error", text: problem });
+                            else {
+                              setOpen(CUSTOM_BADGE_PACK_URL);
+                              setMessage({ tone: "ok", text: `Copied ${label} into Custom badges. Use that pack to show them, and save to send it to the TV.` });
+                            }
+                          }}
+                        >
+                          <Copy size={14} /> Start my own badges from a copy of this pack
+                        </button>
+                      )}
+                      <PackBadges
+                        pack={pack}
+                        onToggle={(index, on) => update((latest) => setBadgeEnabled(latest, pack.sourceUrl, index, on))}
+                        onToggleAll={(on, groupId) => update((latest) => setBadgesEnabled(latest, pack.sourceUrl, on, groupId))}
+                      />
+                    </>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
+
+        {!custom &&
+          (making ? (
+            <div className="space-y-2">
+              <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                Your first badge makes a pack called Custom badges. It counts towards the {STREAM_BADGE_IMPORT_LIMIT} packs.
+              </p>
+              <BadgeForm pack={null} onSubmit={startCustom} onCancel={() => setMaking(false)} />
+            </div>
+          ) : (
+            <button type="button" className="btn-secondary" onClick={() => setMaking(true)}>
+              <Plus size={16} /> Make your own badges
+            </button>
+          ))}
 
         <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
           <div role="radiogroup" aria-label="Add a pack from" className="flex flex-wrap gap-4 text-sm" style={{ color: "var(--text)" }}>

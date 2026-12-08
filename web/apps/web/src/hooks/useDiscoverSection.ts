@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readCache } from "../utils/dataCache";
 import { useCachedState } from "./useCachedState";
 
 /**
@@ -67,10 +68,35 @@ export function useDiscoverSection<TValue, TFetched = TValue>(
     onError?: ((error: unknown) => void) | undefined;
   } = {}
 ): DiscoverSection<TValue> {
-  const [value, set, meta] = useCachedState<TValue>(key, initial);
+  const [cachedValue, set, meta] = useCachedState<TValue>(key, initial);
   const [loading, setLoading] = useState(!meta.hadCachedValue);
   const [failed, setFailed] = useState(false);
   const token = useRef(0);
+
+  /*
+   * A section whose key changes mid-mount — the trending rails, whose key
+   * names the window they were asked about (#1299) — is a different question
+   * with the same shape. `useCachedState` has re-read the new key, but the
+   * value it returns still belongs to the key the section just left until
+   * its queued swap lands on the next pass: one render of the old window's
+   * answer arriving under the new one's name. That render is read, not only
+   * painted — the lead picks its titles during it (#1083's freeze) — so serve
+   * the new key's own cache for the rest of this one, and everything
+   * downstream sees what the next pass will paint. The three state updates
+   * below run during render for the same reason `useCachedState` performs
+   * its own swap there: the flags must move with the render that observed
+   * the change, or the rail would keep answering for the window it just left
+   * while the new one's request was still in flight. `loading` starts as it
+   * does on mount: false when the new key has a value to show.
+   */
+  const [previousKey, setPreviousKey] = useState(key);
+  const keyChanged = previousKey !== key;
+  if (keyChanged) {
+    setPreviousKey(key);
+    setFailed(false);
+    setLoading(!meta.hadCachedValue);
+  }
+  const value = keyChanged ? readCache<TValue>(key) ?? initial : cachedValue;
 
   const claim = useCallback(() => ++token.current, []);
   const isCurrent = useCallback((claimed: number) => token.current === claimed, []);

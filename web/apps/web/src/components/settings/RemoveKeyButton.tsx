@@ -9,7 +9,7 @@ import { userMessage } from "../../utils/userMessage";
  *
  * It removed the key on one click, with nothing said after: for TMDB that
  * stops search and artwork for every account on the server. It now asks with
- * what will stop, as Disconnect and Sync all metadata do, and tells the page
+ * what will stop, as Disconnect and Refresh stalest metadata do, and tells the page
  * header and sidebar once it is gone, so they don't go on saying Ready.
  */
 export function RemoveKeyButton({

@@ -91,16 +91,35 @@ describe("Poster", () => {
   });
 
   // #505: backdrops were offered only the poster ladder, which stops at w780.
-  it("offers a backdrop the landscape ladder, up to w1280, cropped from the top", () => {
+  // #1085: and `original` above w1280, for a hero 1350px wide at 2x.
+  it("offers a backdrop the landscape ladder, up to original, cropped from the top", () => {
     const { container } = render(
       <Poster src="https://image.tmdb.org/t/p/w500/bd.jpg" alt="Severance" variant="backdrop" sizes="100vw" />
     );
     const img = container.querySelector("img.poster-image") as HTMLImageElement;
 
     expect(img.getAttribute("srcset")).toBe(
-      "https://image.tmdb.org/t/p/w300/bd.jpg 300w, https://image.tmdb.org/t/p/w780/bd.jpg 780w, https://image.tmdb.org/t/p/w1280/bd.jpg 1280w"
+      "https://image.tmdb.org/t/p/w300/bd.jpg 300w, https://image.tmdb.org/t/p/w780/bd.jpg 780w, https://image.tmdb.org/t/p/w1280/bd.jpg 1280w, https://image.tmdb.org/t/p/original/bd.jpg 1920w"
     );
     expect(img).toHaveClass("poster-image-backdrop");
+  });
+
+  it("keeps a poster's ladder without the original rung", () => {
+    render(<Poster src="https://image.tmdb.org/t/p/w500/a.jpg" alt="The Long Shore" />);
+
+    expect(image().getAttribute("srcset")).toBe(
+      [92, 154, 185, 342, 500, 780].map((w) => `https://image.tmdb.org/t/p/w${w}/a.jpg ${w}w`).join(", ")
+    );
+  });
+
+  it("reads a stored original as one more rendition of the picture", () => {
+    const { container } = render(
+      <Poster src="https://image.tmdb.org/t/p/original/bd.jpg" alt="Severance" variant="backdrop" sizes="100vw" />
+    );
+    const img = container.querySelector("img.poster-image") as HTMLImageElement;
+
+    expect(img.getAttribute("srcset")).toContain("https://image.tmdb.org/t/p/w780/bd.jpg 780w");
+    expect(img.getAttribute("srcset")?.endsWith("https://image.tmdb.org/t/p/original/bd.jpg 1920w")).toBe(true);
   });
 
   it("fails a backdrop to the tint alone, without spelling out the title over the caption", () => {

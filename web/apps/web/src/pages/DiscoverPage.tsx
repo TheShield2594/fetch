@@ -23,7 +23,7 @@ import { loadErrorMessage } from "../utils/loadError";
 import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
-import { allFresh, isFresh, readCache } from "../utils/dataCache";
+import { allFresh, getCacheScope, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { endCheckinOrToast } from "../utils/checkout";
 import { useCheckoutBusy } from "../hooks/useCheckoutBusy";
@@ -34,8 +34,14 @@ import { LoadErrorBanner } from "../components/LoadErrorBanner";
 import { useDiscoverSection } from "../hooks/useDiscoverSection";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { DiscoverFeature } from "../components/discover/DiscoverFeature";
-import { pickFeatureCandidates, useFrozenCandidates } from "../components/discover/featureCandidates";
+import {
+  type FeatureCandidate,
+  type PersonalPick,
+  pickFeatureCandidates,
+  useFrozenCandidates,
+} from "../components/discover/featureCandidates";
 import { DiscoverRail } from "../components/discover/DiscoverRail";
 import type { DiscoveryCardState, DiscoveryItem } from "../components/discover/DiscoveryCard";
 import { NowPlayingList } from "../components/discover/NowPlayingList";
@@ -98,6 +104,47 @@ function interleave<T>(a: T[], b: T[]): T[] {
   return out;
 }
 
+/*
+ * Which trending window both rails are asked for (#1299): today, or the whole
+ * week TMDB keeps. `getTrending` takes it straight; the section keys name it,
+ * so a switch is a different question with its own cache entry rather than an
+ * overwrite of the one answer kept so far.
+ */
+type TrendingWindow = "day" | "week";
+
+const TRENDING_WINDOW_OPTIONS: readonly SegmentedOption<TrendingWindow>[] = [
+  { value: "day", label: "Today" },
+  { value: "week", label: "This week" },
+];
+
+/** The words the chosen window becomes in copy — "Trending today", not "Trending day". */
+const windowWords = (window: TrendingWindow) => (window === "day" ? "today" : "this week");
+
+/*
+ * The choice is a preference rather than data, so it is kept per profile in
+ * this browser the way the recent searches are — under the cache scope, so
+ * another profile's choice is never read — and guarded the same way: storage
+ * that refuses (private mode, a full quota) costs the memory of the choice,
+ * never the page.
+ */
+const trendingWindowKey = () => `fetch:discover-trending-window:${getCacheScope()}`;
+
+function loadTrendingWindow(): TrendingWindow {
+  try {
+    return window.localStorage.getItem(trendingWindowKey()) === "day" ? "day" : "week";
+  } catch {
+    return "week";
+  }
+}
+
+function saveTrendingWindow(next: TrendingWindow): void {
+  try {
+    window.localStorage.setItem(trendingWindowKey(), next);
+  } catch {
+    // Storage unavailable — the choice just isn't remembered.
+  }
+}
+
 /**
  * What the page opens with, cached under these keys. All of them fresh and the
  * mount asks for none of them again (#976); see `allFresh`.
@@ -134,6 +181,15 @@ export function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [trendingNeedsTmdb, setTrendingNeedsTmdb] = useState(false);
+  // Today or this week, one choice for both trending rails (#1299). Read once
+  // per mount — per profile, via the scope in the key — and written through on
+  // every change; it never goes near the section cache, which is for answers.
+  const [trendingWindow, setTrendingWindow] = useState(loadTrendingWindow);
+  const trendingWords = windowWords(trendingWindow);
+  const chooseTrendingWindow = useCallback((next: TrendingWindow) => {
+    setTrendingWindow(next);
+    saveTrendingWindow(next);
+  }, []);
   // Cached beside the sections they describe, so a return visit that skips
   // its requests (the cache is fresh — see `allFresh`) still has the AI state,
   // the "why this" lines, the check-in and what is playing.
@@ -162,9 +218,12 @@ export function DiscoverPage() {
   );
 
   const trendingMovies = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    "dash:trending",
+    // The window names the question (#1299), so each one keeps its own answer:
+    // a cached day never stands in for a cached week, and a switch back to a
+    // window visited moments ago paints what it had without asking again.
+    `dash:trending:${trendingWindow}`,
     [],
-    useCallback(() => api.getTrending("movie", "week"), []),
+    useCallback(() => api.getTrending("movie", trendingWindow), [trendingWindow]),
     {
       apply: (res, set) => {
         set(res.metas ?? []);
@@ -179,9 +238,18 @@ export function DiscoverPage() {
   );
 
   const trendingSeries = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    "dash:trending:series",
+    `dash:trending:series:${trendingWindow}`,
     [],
-    useCallback(() => api.getTrending("series", "week"), []),
+    useCallback(() => api.getTrending("series", trendingWindow), [trendingWindow]),
+    { apply: (res, set) => set(res.metas ?? []) },
+  );
+
+  // The anime rail asks with the trending pair: the same TMDB feed, and the
+  // same questions about it — whether it answered, and what has been seen.
+  const anime = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
+    "dash:anime",
+    [],
+    useCallback(() => api.getAnime(), []),
     { apply: (res, set) => set(res.metas ?? []) },
   );
 
@@ -198,14 +266,24 @@ export function DiscoverPage() {
   );
 
   const seed = useMemo(() => seedFrom(history), [history]);
+  // The seed the newest "Because you watched" request asked about, and the
+  // seed whose request last failed. The lead waits for the current seed's
+  // answer either way; a cached rail for an older seed is not one, and nor is
+  // a failure left over from it.
+  const becauseAskedFor = useRef<string | null>(null);
+  const [becauseFailedFor, setBecauseFailedFor] = useState<string | null>(null);
   const because = useDiscoverSection<BecauseYouWatched>(
     "dash:because",
     { seed: null, metas: [] },
     useCallback(async () => {
+      becauseAskedFor.current = seed?.imdbId ?? null;
       if (!seed) return { seed: null, metas: [] };
       const res = await api.getRecommendationsFor(seed.type, seed.imdbId);
       return { seed, metas: res.metas ?? [] };
     }, [seed]),
+    // Only the newest request's failure lands here, and that request was the
+    // last to write `becauseAskedFor`.
+    { onError: () => setBecauseFailedFor(becauseAskedFor.current) },
   );
 
   const movieRecs = useDiscoverSection<TrendingMeta[], AiRecommendationsResponse>(
@@ -275,6 +353,32 @@ export function DiscoverPage() {
           rating: i.rating,
           background: "background" in i ? i.background : undefined,
         })
+      ),
+    [openTitle, toSearchResult]
+  );
+
+  // Where the lead's slide on show streams (#1084): flat-rate and free, each
+  // service once. Async, so a client without the call fails quietly into no
+  // chips rather than throwing in the hero's effect.
+  const featureProviders = useCallback(async (item: TrendingMeta, signal: AbortSignal) => {
+    const { providers } = await api.getWatchProviders(item.type === "series" ? "series" : "movie", item.id, signal);
+    const ids = new Set<number>();
+    return [...providers.flatrate, ...providers.free].filter((p) => !ids.has(p.id) && Boolean(ids.add(p.id)));
+  }, []);
+
+  // What is playing — the check-in, a media server's session — opens the
+  // title it belongs to (#1110): the show for an episode, else the film —
+  // the same rule as the Shelf's `checkinTitleId`.
+  const openPlaying = useCallback(
+    (
+      type: "movie" | "episode",
+      seriesImdbId: string | null,
+      imdbId: string,
+      name: string,
+      art: { poster?: string | null | undefined; background?: string | null | undefined }
+    ) =>
+      openTitle(
+        toSearchResult(type === "episode" ? (seriesImdbId ?? imdbId) : imdbId, type === "episode" ? "series" : "movie", name, art)
       ),
     [openTitle, toSearchResult]
   );
@@ -416,27 +520,29 @@ export function DiscoverPage() {
 
   // On mount, each section asks only if what it has cached is no longer fresh
   // (#976) — coming back to Discover a few seconds later costs no requests.
+  // The trending pair is its own effect: its keys name the chosen window, so
+  // switching (#1299) re-runs this and nothing else. The anime rail rides
+  // along — its answer has no window, so a switch costs it nothing while
+  // what it asked for moments ago is still fresh.
   const loadTrendingMovies = trendingMovies.load;
   const loadTrendingSeries = trendingSeries.load;
+  const loadAnime = anime.load;
   const loadCalendar = calendar.load;
   const loadTrendingMoviesIfStale = trendingMovies.loadIfStale;
   const loadTrendingSeriesIfStale = trendingSeries.loadIfStale;
+  const loadAnimeIfStale = anime.loadIfStale;
   const loadWatchlistIfStale = watchlistSection.loadIfStale;
   const loadCalendarIfStale = calendar.loadIfStale;
   useEffect(() => {
     void loadTrendingMoviesIfStale();
     void loadTrendingSeriesIfStale();
+    void loadAnimeIfStale();
+  }, [profileId, loadTrendingMoviesIfStale, loadTrendingSeriesIfStale, loadAnimeIfStale]);
+  useEffect(() => {
     void loadWatchlistIfStale();
     void loadAiSectionIfStale();
     void loadCalendarIfStale();
-  }, [
-    profileId,
-    loadTrendingMoviesIfStale,
-    loadTrendingSeriesIfStale,
-    loadWatchlistIfStale,
-    loadAiSectionIfStale,
-    loadCalendarIfStale,
-  ]);
+  }, [profileId, loadWatchlistIfStale, loadAiSectionIfStale, loadCalendarIfStale]);
 
   // Asked again whenever the newest watch changes, which is what it is about.
   const loadBecause = because.load;
@@ -471,6 +577,7 @@ export function DiscoverPage() {
     }
     void loadTrendingMoviesIfStale();
     void loadTrendingSeriesIfStale();
+    void loadAnimeIfStale();
     void loadWatchlistIfStale();
     void loadAiSectionIfStale();
     void loadCalendarIfStale();
@@ -525,24 +632,59 @@ export function DiscoverPage() {
     () => interleave(trendingMovies.value, trendingSeries.value),
     [trendingMovies.value, trendingSeries.value]
   );
+  // What could lead the lead instead of trending (#1084), in the order it
+  // would: the "Because you watched" rail, then the AI picks, each with the
+  // line that says why. `pickFeatureCandidates` takes the first the viewer
+  // hasn't watched or saved.
+  const becauseValue = because.value;
+  const movieRecsValue = movieRecs.value;
+  const seriesRecsValue = seriesRecsSection.value;
+  const personalPicks = useMemo((): PersonalPick[] => {
+    const picks: PersonalPick[] = [];
+    const from = becauseValue.seed;
+    if (from && from.imdbId === seedId) {
+      for (const item of becauseValue.metas) picks.push({ item, reason: `Because you watched ${from.name}` });
+    }
+    if (aiActive) {
+      // The series rail's picks are shows whatever their feed says, as its
+      // cards treat them.
+      const shows = seriesRecsValue.map((m) => ({ ...m, type: "series" as const }));
+      for (const item of interleave(movieRecsValue, shows)) {
+        const reason = (item.type === "series" ? seriesReasons : movieReasons)[item.id]?.trim();
+        picks.push({ item, reason: reason || "Picked for you" });
+      }
+    }
+    return picks;
+  }, [becauseValue, seedId, aiActive, movieRecsValue, seriesRecsValue, movieReasons, seriesReasons]);
   // The lead: a few trending titles the viewer has neither watched nor saved,
-  // those with a backdrop to draw on first.
+  // those with a backdrop to draw on first — after a personal pick, if any.
   const liveFeatures = useMemo(
-    () => pickFeatureCandidates(trending, seen, new Set(watchlist.items.map((i) => i.id))),
-    [trending, seen, watchlist.items]
+    () => pickFeatureCandidates(trending, seen, onWatchlist, personalPicks),
+    [trending, seen, onWatchlist, personalPicks]
   );
   // Chosen once (#1083). Each source counts as answered once it has stopped
   // loading — whether it succeeded or failed — or has a cached answer to stand
   // on meanwhile: the watched titles, the watchlist and both trending rails,
-  // since any of them can still add a title to the lead or take one out.
+  // since any of them can still add a title to the lead or take one out, and
+  // "Because you watched" for the newest watch, which can put one first
+  // (#1084) — answered only by that seed's own request, landed or failed: a
+  // rail cached for an older seed starts out not loading, and would otherwise
+  // settle the lead before the new seed was even asked. The grace period
+  // still caps the wait for it. The AI picks are not
+  // waited for — a provider can take seconds — and count only if they are in
+  // by then: one landing later never swaps the title on show.
   const featureSourcesSettled =
     seenSettled &&
     (!watchlistSection.loading || watchlist.list !== null || watchlist.items.length > 0) &&
     (!trendingMovies.loading || trendingMovies.value.length > 0) &&
-    (!trendingSeries.loading || trendingSeries.value.length > 0);
+    (!trendingSeries.loading || trendingSeries.value.length > 0) &&
+    (!seedId || becauseValue.seed?.imdbId === seedId || becauseFailedFor === seedId);
   const features = useFrozenCandidates(liveFeatures, {
     settled: featureSourcesSettled,
-    resetKey: profileId ?? "",
+    // The chosen window is part of the question the lead answers from (#1299):
+    // like a profile switch, it re-picks the list, so the title under a
+    // "Trending today" line is one today's feed actually offered.
+    resetKey: `${profileId ?? ""}|${trendingWindow}`,
   });
   // Waiting while any source could still supply a title: one rail failing
   // fast no longer leaves the slot empty while the other is still loading.
@@ -624,8 +766,9 @@ export function DiscoverPage() {
   };
 
   // A title marked watched from a card joins `seen` at once, which is what
-  // the page is built on: it leaves the rails that only offer the unseen, and
-  // gains its tick on the ones that don't filter (the AI picks).
+  // the page is built on: it leaves every rail that only offers the unseen —
+  // the AI picks included (#1109) — and gains its tick on the watchlist rail
+  // until the next read moves it on.
   const markWatchedFromCard = (id: string) =>
     setWatchedTitles((prev) => (prev.includes(id) ? prev : [...prev, id]));
 
@@ -678,6 +821,18 @@ export function DiscoverPage() {
 
   const watchlistRail = watchlist.items.filter((i) => !seen.has(i.id));
   const becauseRail = because.value.seed?.imdbId === seedId ? unseen(because.value.metas) : [];
+  // The AI picks answer to the same filter as every other rail (#1109): a
+  // title already watched, or the one the lead is showing, is not a pick. The
+  // reasons are looked up by id, so they need no filtering of their own.
+  const movieRecsRail = unseen(movieRecs.value);
+  const seriesRecsRail = unseen(seriesRecsSection.value);
+  // A pick list the filter emptied because you've watched it all says so,
+  // rather than vanishing as if the provider had nothing to offer. One whose
+  // only pick is the lead steps aside, as the trending rails do.
+  const allSeen = (picks: TrendingMeta[]) =>
+    picks.length > 0 && picks.every((m) => seen.has(m.id)) ? (
+      <EmptyState size="section" title="You've seen all of these" />
+    ) : undefined;
   const trendingFailed = trendingMovies.failed && trendingSeries.failed;
   const hasUpcoming = calendar.loading || calendar.value.length > 0 || calendar.failed;
 
@@ -737,12 +892,13 @@ export function DiscoverPage() {
       ) : featurePending ? (
         <div className="skeleton min-h-[26rem] rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]" aria-hidden="true" />
       ) : features && features.length > 0 ? (
-        <DiscoverFeature
+        <DiscoverFeature<FeatureCandidate>
           // A new list (another profile) starts again from its first title.
           key={features.map((f) => f.id).join(" ")}
           items={features}
-          reasonFor={(item) => `Trending this week · ${item.type === "series" ? "Show" : "Film"}`}
+          reasonFor={(item) => item.pickReason ?? `Trending ${trendingWords} · ${item.type === "series" ? "Show" : "Film"}`}
           onOpen={openMeta}
+          providersFor={featureProviders}
           watchlistFor={(item) => {
             const list = watchlist.list;
             if (!list) return null;
@@ -760,37 +916,79 @@ export function DiscoverPage() {
 
       {/* ── Yours, briefly: what's playing now. Where you left off is the
           Shelf's Up next, and only the Shelf's. ── */}
-      {activeCheckin && <NowWatchingHero checkin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />}
-      <NowPlayingList sessions={nowPlaying} />
+      {activeCheckin && (
+        <NowWatchingHero
+          checkin={activeCheckin}
+          onCheckout={(logWatch) => void handleCheckout(logWatch)}
+          busy={checkoutBusy.busy}
+          onOpen={() => openPlaying(activeCheckin.type, activeCheckin.seriesImdbId ?? null, activeCheckin.imdbId, activeCheckin.name, {
+            poster: activeCheckin.poster,
+            background: activeCheckin.background,
+          })}
+        />
+      )}
+      <NowPlayingList
+        sessions={nowPlaying}
+        onOpen={(session) =>
+          openPlaying(session.type, session.seriesImdbId, session.imdbId, session.name ?? session.imdbId, { poster: session.poster })
+        }
+      />
 
       {/* ── Rails, each with its reason ── */}
       {!trendingNeedsTmdb && (
         <>
           {/* A row that only empties because you've seen everything in it
-              (or its one title is the lead above) steps aside: "Nothing
-              trending this week" under a trending lead was untrue. Only a
-              feed that answered with nothing says so. */}
+              (or its one title is the lead above) steps aside: a "Nothing
+              trending" note under a trending lead was untrue. Only a feed
+              that answered with nothing says so. */}
           {!(trendingMovies.value.length > 0 && unseen(trendingMovies.value).length === 0) && (
           <DiscoverRail
             title="Trending films"
-            reason="What people are watching this week"
+            reason={`What people are watching ${trendingWords}`}
             items={unseen(trendingMovies.value)}
             loading={trendingMovies.loading && trendingMovies.value.length === 0}
             failed={trendingMovies.failed && trendingMovies.value.length === 0}
             onRetry={() => void loadTrendingMovies()}
-            empty={trendingFailed ? undefined : <EmptyState size="section" title="Nothing trending this week" />}
+            empty={trendingFailed ? undefined : <EmptyState size="section" title={`Nothing trending ${trendingWords}`} />}
             onSelect={openMeta}
             cardState={cardState}
+            // One choice drives both rails (#1299); it lives here, beside the
+            // first rail, rather than once per rail.
+            action={
+              <SegmentedControl
+                label="Trending window"
+                options={TRENDING_WINDOW_OPTIONS}
+                value={trendingWindow}
+                onChange={chooseTrendingWindow}
+                className="w-44"
+              />
+            }
           />
           )}
           {!(trendingSeries.value.length > 0 && unseen(trendingSeries.value).length === 0) && (
           <DiscoverRail
             title="Trending shows"
-            reason="The series everyone is talking about this week"
+            reason={`The series everyone is talking about ${trendingWords}`}
             items={unseen(trendingSeries.value)}
             loading={trendingSeries.loading && trendingSeries.value.length === 0}
             failed={trendingSeries.failed && trendingSeries.value.length === 0}
             onRetry={() => void loadTrendingSeries()}
+            onSelect={openMeta}
+            cardState={cardState}
+          />
+          )}
+          {/* The anime rail answers under the trending rails' rules: seen
+              titles step aside (or its one title is the lead), and a missing
+              TMDB key is the pair's note above rather than a Retry here. An
+              answer with nothing in it draws nothing at all. */}
+          {!(anime.value.length > 0 && unseen(anime.value).length === 0) && (
+          <DiscoverRail
+            title="Anime"
+            reason="Popular anime series"
+            items={unseen(anime.value)}
+            loading={anime.loading && anime.value.length === 0}
+            failed={anime.failed && anime.value.length === 0}
+            onRetry={() => void loadAnime()}
             onSelect={openMeta}
             cardState={cardState}
           />
@@ -860,10 +1058,11 @@ export function DiscoverPage() {
       <DiscoverRail
         title="Films picked for you"
         reason={aiReason}
-        items={movieRecs.value}
+        items={movieRecsRail}
         loading={movieRecs.loading && aiActive}
         failed={movieRecs.failed}
         onRetry={() => void (aiActive ? loadMovieRecs() : loadAiSection())}
+        empty={allSeen(movieRecs.value)}
         reasons={movieReasons}
         marker={aiMarker}
         onSelect={openMeta}
@@ -872,10 +1071,11 @@ export function DiscoverPage() {
       <DiscoverRail
         title="Shows picked for you"
         reason={aiReason}
-        items={seriesRecsSection.value}
+        items={seriesRecsRail}
         loading={seriesRecsSection.loading && aiActive}
         failed={seriesRecsSection.failed}
         onRetry={() => void (aiActive ? loadSeriesRecs() : loadAiSection())}
+        empty={allSeen(seriesRecsSection.value)}
         reasons={seriesReasons}
         marker={aiMarker}
         onSelect={(i) => openMeta({ ...i, type: "series" })}

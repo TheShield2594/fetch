@@ -1,11 +1,14 @@
 package com.fetch.desktop.playback
 
 import com.fetch.desktop.player.AudioExtras
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import com.fetch.tv.core.streams.ranking.ExclusionReason
 import com.fetch.tv.domain.model.Video
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 
 class PlayerPanelRulesTest {
     private fun ep(season: Int?, episode: Int?) = Video(id = "tt1:$season:$episode", title = "E$episode", released = null, thumbnail = null, season = season, episode = episode, overview = null)
@@ -59,13 +62,35 @@ class PlayerPanelRulesTest {
 
     @Test
     fun volumeBoostIsALabelledFilterWithinItsSteps() {
-        assertNull(AudioExtras.boostFilter(0))
-        assertEquals("@fetch-boost:lavfi=[volume=6dB]", AudioExtras.boostFilter(6))
-        assertEquals("@fetch-boost:lavfi=[volume=20dB]", AudioExtras.boostFilter(40))
+        // The boost rides inside the shared dynamics filter, as on TV (#633); the desktop's cap is louder.
+        assertNull(MpvAudioDynamicsFilter.graph(0, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB))
+        assertEquals(
+            "alimiter=level_in=1.9953:limit=0.9441:attack=5:release=80:level=0:latency=1",
+            MpvAudioDynamicsFilter.graph(6, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB)
+        )
+        assertEquals(
+            MpvAudioDynamicsFilter.graph(20, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB),
+            MpvAudioDynamicsFilter.graph(40, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB)
+        )
         assertEquals(3, AudioExtras.nextBoost(0, up = true))
         assertEquals(12, AudioExtras.nextBoost(12, up = true))
         assertEquals(6, AudioExtras.nextBoost(9, up = false))
         assertEquals(0, AudioExtras.nextBoost(0, up = false))
         assertEquals(6, AudioExtras.nextBoost(7, up = false))
+    }
+
+    @Test
+    fun theBoostsLabelledEntryCannotCollideWithTheSilenceFilters() {
+        // Both live in the one af chain, and the boost is swapped in place (af remove, then af
+        // add): only distinct labels keep that swap from touching the silence filter, whatever
+        // order the effects apply them in (#967).
+        assertNotEquals(AudioExtras.SILENCE_FILTER_LABEL, MpvAudioDynamicsFilter.LABEL)
+        // A boost set before a file loads ends up in the chain beside the silence filter, not in
+        // place of it, because the entry is labelled and applied after the load, never as --af.
+        assertTrue(
+            MpvAudioDynamicsFilter.commands(6, nightMode = false, maxDb = AudioExtras.BOOST_MAX_DB).any { cmd ->
+                cmd.size == 3 && cmd[0] == "af" && cmd[1] == "remove" && cmd[2] == "@${MpvAudioDynamicsFilter.LABEL}"
+            }
+        )
     }
 }

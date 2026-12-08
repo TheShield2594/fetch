@@ -344,6 +344,8 @@
   --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.06);
   --elevation-2: 0 2px 6px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
   --elevation-3: 0 6px 16px rgba(0, 0, 0, 0.10), 0 24px 48px rgba(0, 0, 0, 0.18);
+  /* The rail open over the page: cast sideways, onto what it covers. */
+  --elevation-rail: 8px 0 24px rgba(0, 0, 0, 0.12);
 }
 
 [data-theme="glass"],
@@ -353,6 +355,7 @@
   --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 6px rgba(0, 0, 0, 0.32);
   --elevation-2: 0 2px 8px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.45);
   --elevation-3: 0 6px 20px rgba(0, 0, 0, 0.55), 0 24px 56px rgba(0, 0, 0, 0.60);
+  --elevation-rail: 8px 0 24px rgba(0, 0, 0, 0.45);
 }
 
 :root {
@@ -389,6 +392,14 @@
    * transitions keep `ease-in-out`; there is no distance to decelerate over.
    */
   --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /*
+   * The way out: the settle curve's mirror. A surface leaving accelerates
+   * away rather than coasting to a stop it never reaches, so every exit —
+   * overlay or toast — uses this one curve (#1097). Exits are also the
+   * faster tier, so the eye is already on what is underneath.
+   */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
 
   /*
    * The second curve, for the few moments that are the point of a screen:
@@ -1276,7 +1287,8 @@ body {
     grid-auto-columns: 1fr;
     position: relative;
     padding: 2px;
-    border-radius: 0.5625rem;
+    /* On the radius scale: xl for the track, lg for what sits 2px inside it. */
+    border-radius: 0.625rem;
     background: var(--segment-track);
     isolation: isolate;
   }
@@ -1287,7 +1299,7 @@ body {
     bottom: 2px;
     left: 2px;
     z-index: -1;
-    border-radius: 0.4375rem;
+    border-radius: 0.5rem;
     background: var(--segment-thumb);
     box-shadow: var(--segment-thumb-shadow);
     transition: transform var(--duration-base) var(--ease-settle);
@@ -1301,7 +1313,7 @@ body {
     min-width: 0;
     height: 1.75rem;
     padding: 0 0.5rem;
-    border-radius: 0.4375rem;
+    border-radius: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--text-dim);
@@ -1384,7 +1396,7 @@ body {
     border: 0.5px solid var(--bar-hairline);
     box-shadow:
       inset 1px 1px 0 var(--bar-highlight),
-      0 8px 24px rgba(0, 0, 0, 0.4);
+      var(--elevation-2);
   }
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -1449,6 +1461,12 @@ body {
 }
 
 @media (pointer: coarse) {
+  /* The rail's rows are 30px for a mouse; a touch tablet gets the 44px floor
+     on every one of them, the footer's pin and profile rows included (#1076). */
+  .rail-row {
+    min-height: 2.75rem;
+  }
+
   .tap-target::before {
     content: "";
     position: absolute;
@@ -1677,10 +1695,13 @@ body {
  *
  * Three motions, as keyframe pairs:
  *
- *   fade   150ms  the scrim (and anything that should only fade)
- *   pop    200ms  centered dialogs — fade + scale from 0.97
- *   sheet  260ms  bottom sheets and full-screen mobile panels, on the
- *                 settle curve
+ *   fade   --duration-fast  the scrim (and anything that should only fade)
+ *   pop    --duration-base  centered dialogs — fade + scale from 0.97
+ *   sheet  --duration-base  bottom sheets and full-screen mobile panels, on
+ *                           the settle curve
+ *
+ * (fast is 120ms, base 240ms.) Entrances settle on --ease-settle; every exit
+ * runs at --duration-fast on --ease-exit.
  *
  * `.overlay-scrim` is the scrim's *paint* — every backdrop shares one darkness
  * and blur, so stacked or swapped overlays (command palette → detail panel)
@@ -1782,7 +1803,7 @@ body {
 }
 
 .overlay-side-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) ease-in forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1843,19 +1864,19 @@ body {
 }
 
 .overlay-fade.overlay-exit {
-  animation: overlay-fade-out var(--duration-fast) ease-in forwards;
+  animation: overlay-fade-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-dialog.overlay-exit {
-  animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+  animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-sheet.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 .overlay-panel.overlay-exit {
-  animation: overlay-sheet-out var(--duration-fast) var(--ease-settle) forwards;
+  animation: overlay-sheet-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (min-width: 640px) {
@@ -1864,7 +1885,7 @@ body {
   }
 
   .overlay-panel.overlay-exit {
-    animation: overlay-pop-out var(--duration-fast) ease-in forwards;
+    animation: overlay-pop-out var(--duration-fast) var(--ease-exit) forwards;
   }
 }
 
@@ -1892,15 +1913,15 @@ body {
 }
 
 /* Enter decelerates (the arrival is the moment watched most), exit accelerates
-   away — the same ease-out/ease-in asymmetry the overlay choreography uses. A
-   bare `ease` on the entrance started the 100px slide slowly and read as the
-   toast being late rather than as it landing. */
+   away — the same settle/exit pair, and the same tokens, the overlay
+   choreography uses (#1097). A bare `ease` on the entrance started the 100px
+   slide slowly and read as the toast being late rather than as it landing. */
 .toast-enter {
-  animation: toast-in 0.3s ease-out forwards;
+  animation: toast-in var(--duration-base) var(--ease-settle) forwards;
 }
 
 .toast-exit {
-  animation: toast-out 0.3s ease-in forwards;
+  animation: toast-out var(--duration-fast) var(--ease-exit) forwards;
 }
 
 @media (max-width: 640px) {
@@ -1951,6 +1972,10 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* The rail's labels wait a beat before fading in (#1094); instant means no wait either. */
+    transition-delay: 0s !important;
+    /* Nor does a staggered grid hold its last cards back (#1092). */
+    animation-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 
@@ -2070,6 +2095,32 @@ body {
 }
 
 /*
+ * Discover's lead (#1085). Each slide is a pressable card whose art is a
+ * `.card-art`, so the press rule above sinks it while it is held; a mouse
+ * resting on it lifts the art a little, slower than a card's, as befits a
+ * picture this size. The press outranks the hover on specificity, so a held
+ * slide sinks rather than staying lifted.
+ *
+ * Still under reduced motion: the global block only collapses durations,
+ * which would leave both scales as jumps.
+ */
+.feature-slide .card-art {
+  transition: transform var(--duration-slow) ease-out;
+}
+@media (hover: hover) {
+  .feature-slide:hover .card-art {
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feature-slide .card-art,
+  .feature-slide:hover .card-art,
+  .feature-slide.card-pressable:has(> .card-hit:active) .card-art {
+    transform: none;
+  }
+}
+
+/*
  * A tick that has just been filled grows in from its left edge, so marking an
  * episode visibly advances the ruler rather than swapping one row of ticks for
  * another in a single frame.
@@ -2148,6 +2199,15 @@ body {
 ::view-transition-new(root) {
   animation-duration: var(--duration-base);
 }
+/* A tab or rail route change crossfades the page on the fast tier, and the
+   new page's own fade-in stays off under it (#1096, viewTransition.ts). */
+html.vt-route::view-transition-old(root),
+html.vt-route::view-transition-new(root) {
+  animation-duration: var(--duration-fast);
+}
+html.vt-route .route-enter {
+  animation: none;
+}
 /* The panel is already arriving through the view transition; its own pop
    would play a second entrance on top of the morph. The title panel is an
    `.overlay-panel`: without it here, a phone's new snapshot was taken while
@@ -2178,7 +2238,9 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
  * of the five themes is live.
  */
 /* CardFocusRing (components/CardFocusRing.tsx): one ring that travels from
-   card to card. While it runs, a card's hit area draws no ring of its own. */
+   card to card. While it runs, a card's hit area draws no ring of its own.
+   z-index 40 is the `rail` layer of tailwind.config.ts: over sticky page bars
+   and the top bar, under anything over a scrim. */
 .card-focus-ring {
   position: fixed;
   top: 0;
@@ -2272,10 +2334,57 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
 }
 
 /*
+ * An in-flow banner that arrives after the page has drawn (the install offer,
+ * the offline notice) opens by its height, so the content under it eases down
+ * instead of jumping ~60px in one frame (#1080). A one-row grid animates from
+ * `0fr` to `1fr`, which is a transition to the banner's own height without
+ * knowing it. Its margin lives inside the child, so it collapses too. See
+ * hooks/useBannerReveal.ts. With reduced motion it is instant.
+ */
+.banner-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-base) var(--ease-settle);
+}
+
+.banner-reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Already showing on the first paint: drawn open, not slid open. */
+.banner-reveal[data-instant="true"] {
+  transition: none;
+}
+
+.banner-reveal > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Settled open: nothing to clip, and the offline banner's shadow shows whole. */
+.banner-reveal[data-open="true"]:not([data-moving]) > * {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-reveal {
+    transition: none;
+  }
+
+  /* No transition, so no transitionend: settled the moment it opens, rather
+     than clipped until the hook's fallback timer. */
+  .banner-reveal[data-open="true"] > * {
+    overflow: visible;
+  }
+}
+
+/*
  * On a phone, a bottom sheet fills the place toasts appear, and an Undo
  * landing on it covered the sheet's middle rows. While a modal is open the
  * stack moves to the top of the screen instead; toasts stay above everything
  * either way, since an Undo raised from inside a dialog has to be reachable.
+ * That is the `toast` layer in tailwind.config.ts: above every sheet, the
+ * profile sheet included, and below only what blocks.
  */
 @media (max-width: 639.98px) {
   body:has([aria-modal="true"]) .toast-stack {
@@ -2291,4 +2400,46 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
 }
 [data-reorder-dragging] {
   opacity: 0.6;
+}
+
+/*
+ * A grid cascading in on its first paint (#1092): each card fades as
+ * `content-in` does, 30ms after the one before, capped at the thirteenth so a
+ * long grid is all in within ~400ms. `backwards` keeps a card hidden through
+ * its delay rather than showing, vanishing and fading in. `PosterGrid` puts
+ * the class on for its first paint only, so a later re-render, a filter or a
+ * windowed row arriving doesn't replay it.
+ *
+ * The index comes from the card's place rather than a prop on each child: a
+ * grid's children are whatever cards the page draws, with no style of their
+ * own to carry it.
+ */
+.stagger-in > * {
+  animation: content-in var(--duration-base) ease-out backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 30ms);
+}
+.stagger-in > :nth-child(2) { --i: 1; }
+.stagger-in > :nth-child(3) { --i: 2; }
+.stagger-in > :nth-child(4) { --i: 3; }
+.stagger-in > :nth-child(5) { --i: 4; }
+.stagger-in > :nth-child(6) { --i: 5; }
+.stagger-in > :nth-child(7) { --i: 6; }
+.stagger-in > :nth-child(8) { --i: 7; }
+.stagger-in > :nth-child(9) { --i: 8; }
+.stagger-in > :nth-child(10) { --i: 9; }
+.stagger-in > :nth-child(11) { --i: 10; }
+.stagger-in > :nth-child(12) { --i: 11; }
+.stagger-in > :nth-child(n + 13) { --i: 12; }
+
+/*
+ * An episode's tick drawing itself in when it is marked (#1092): the path is
+ * given `pathLength="1"`, so one dash the length of the whole stroke, offset
+ * by all of it, then by none.
+ */
+@keyframes check-draw {
+  from { stroke-dashoffset: 1; }
+}
+.check-draw {
+  stroke-dasharray: 1;
+  animation: check-draw var(--duration-base) var(--ease-emphasized);
 }

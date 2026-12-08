@@ -51,6 +51,14 @@ const finishExit = () => advance(EXIT_MS);
 const stack = () => screen.getByRole("status");
 
 describe("ToastProvider", () => {
+  it("stacks on the toast layer, above the profile sheet (#1070)", () => {
+    renderToasts();
+    act(() => show("Saved"));
+    // z-[100] put a toast raised with the profile sheet open (z-[150]) under
+    // the sheet's scrim.
+    expect(stack().closest(".toast-stack")).toHaveClass("z-toast");
+  });
+
   it("expires a plain toast after the short default", () => {
     renderToasts();
     act(() => show("Saved"));
@@ -367,5 +375,14 @@ describe("ToastProvider", () => {
 
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
     expect(onRender).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds a toast's width and gives its dismiss a full touch target (#1099)", () => {
+    renderToasts();
+    act(() => show("A long message that should wrap rather than run across the whole page and over its controls"));
+
+    const dismiss = screen.getByRole("button", { name: "Dismiss notification" });
+    expect(dismiss).toHaveClass("tap-target", "h-8", "w-8");
+    expect(dismiss.parentElement).toHaveClass("max-w-[min(28rem,calc(100vw-2rem))]");
   });
 });

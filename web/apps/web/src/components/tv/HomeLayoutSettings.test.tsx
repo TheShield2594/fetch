@@ -10,12 +10,15 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn() } };
+  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
 const getHomeLayout = vi.mocked(api.getHomeLayout);
 const saveHomeLayout = vi.mocked(api.saveHomeLayout);
+const getTvSettings = vi.mocked(api.getTvSettings);
+const saveTvSettings = vi.mocked(api.saveTvSettings);
+const getDevices = vi.mocked(api.getDevices);
 
 const row = (over: Partial<HomeRow>): HomeRow => ({
   key: "builtin:continue_watching",
@@ -44,6 +47,30 @@ describe("HomeLayoutSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getHomeLayout.mockResolvedValue({ rows: ROWS, version: 3, updatedAt: null });
+    getTvSettings.mockResolvedValue({ settings: {}, version: 0, updatedAt: null });
+    saveTvSettings.mockImplementation(async (_id, settings, version) => ({ settings, version: version + 1, updatedAt: null }));
+    getDevices.mockResolvedValue({ devices: [] });
+  });
+
+  // #1028: after a save, whether the TV has it yet, in the same words as the settings form.
+  it("says what makes the TV pick a save up, and whether it has", async () => {
+    getHomeLayout.mockResolvedValue({ rows: ROWS, version: 3, updatedAt: "2026-10-26T12:00:00Z" });
+    getDevices.mockResolvedValue({
+      devices: [
+        {
+          id: "d1",
+          name: "Living Room TV",
+          createdAt: "2026-10-01T00:00:00Z",
+          lastSeenAt: "2026-10-26T12:01:00Z",
+          lastSyncAt: "2026-10-26T12:01:00Z",
+          lastSyncOk: true,
+          currentProfile: { id: PROFILE.id, name: PROFILE.name },
+        },
+      ],
+    });
+    await renderLayout();
+    expect(await screen.findByText(/Applied on Living Room TV/)).toBeInTheDocument();
+    expect(screen.queryByText(/next sync/)).not.toBeInTheDocument();
   });
 
   it("saves a new order and hidden rows against the version it loaded", async () => {
@@ -207,5 +234,98 @@ describe("HomeLayoutSettings", () => {
     await renderLayout();
     expect(screen.getByText("Old row")).toBeInTheDocument();
     expect(screen.getByText("Not reachable from here")).toBeInTheDocument();
+  });
+
+  describe("pinned rows and hero catalogs (#1286)", () => {
+    const PIN_ROWS = [
+      ...ROWS,
+      row({ key: "addon:org.anime_hub:anime:top%3Aweek", title: "Top anime", source: "addon", addonName: "Anime Hub", type: "anime" }),
+      row({ key: "collection:c%201", title: "Weekend", source: "collection" }),
+    ];
+    const layoutOf = (call = 0) => saveTvSettings.mock.calls[call]![1].features?.layout_settings as Record<string, unknown>;
+    const stored = (layout: Record<string, unknown>) => ({
+      settings: { version: 1, features: { layout_settings: layout, player_settings: { subtitle_size: { type: "int", value: 120 } } } },
+      version: 8,
+      updatedAt: null,
+    });
+
+    beforeEach(() => {
+      getHomeLayout.mockResolvedValue({ rows: PIN_ROWS, version: 3, updatedAt: null });
+    });
+
+    it("offers a pin for addon and folder rows and a hero box for addon rows only", async () => {
+      await renderLayout();
+      expect(screen.getByRole("switch", { name: "Pin Popular to the top" })).not.toBeChecked();
+      expect(screen.getByRole("switch", { name: "Pin Weekend to the top" })).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Use Popular in the hero" })).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Use Weekend in the hero" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Pin Watchlist to the top" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Pin Continue Watching to the top" })).not.toBeInTheDocument();
+    });
+
+    it("pins in the order chosen, keeps keys it can't map, and saves them to the TV settings", async () => {
+      getTvSettings.mockResolvedValue(stored({ pinned_home_catalog_keys: { type: "string", value: '["some_tv_only_row"]' } }));
+      await renderLayout();
+      await userEvent.click(screen.getByRole("switch", { name: "Pin Weekend to the top" }));
+      await userEvent.click(screen.getByRole("switch", { name: "Pin Top anime to the top" }));
+      expect(screen.getByText(/Pinned 3 of 3/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+
+      expect(saveHomeLayout).not.toHaveBeenCalled();
+      expect(saveTvSettings).toHaveBeenCalledTimes(1);
+      expect(saveTvSettings.mock.calls[0]![0]).toBe(PROFILE.id);
+      expect(saveTvSettings.mock.calls[0]![2]).toBe(8);
+      expect(layoutOf().pinned_home_catalog_keys).toEqual({
+        type: "string",
+        value: JSON.stringify(["some_tv_only_row", "collection_c 1", "org.anime_hub_anime_top:week"]),
+      });
+      expect(saveTvSettings.mock.calls[0]![1].features?.player_settings).toEqual({ subtitle_size: { type: "int", value: 120 } });
+      expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
+    });
+
+    it("unpins one row, keeping the others in order, and removes the key with none left", async () => {
+      getTvSettings.mockResolvedValue(
+        stored({ pinned_home_catalog_keys: { type: "string", value: '["com.cinemeta_movie_top","collection_c 1"]' } })
+      );
+      await renderLayout();
+      expect(screen.getByRole("switch", { name: "Pin Popular to the top" })).toBeChecked();
+      await userEvent.click(screen.getByRole("switch", { name: "Pin Popular to the top" }));
+      await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+      expect(layoutOf(0).pinned_home_catalog_keys).toEqual({ type: "string", value: '["collection_c 1"]' });
+
+      await userEvent.click(await screen.findByRole("switch", { name: "Pin Weekend to the top" }));
+      await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+      await waitFor(() => expect(saveTvSettings).toHaveBeenCalledTimes(2));
+      expect(layoutOf(1)).not.toHaveProperty("pinned_home_catalog_keys");
+    });
+
+    it("reads the hero from the older single key, and writes only the list", async () => {
+      getTvSettings.mockResolvedValue(stored({ hero_catalog_key: { type: "string", value: "com.cinemeta_movie_top" } }));
+      await renderLayout();
+      expect(screen.getByRole("checkbox", { name: "Use Popular in the hero" })).toBeChecked();
+      await userEvent.click(screen.getByRole("checkbox", { name: "Use Top anime in the hero" }));
+      await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+      expect(layoutOf().hero_catalog_keys).toEqual({
+        type: "string",
+        value: JSON.stringify(["com.cinemeta_movie_top", "org.anime_hub_anime_top:week"]),
+      });
+      expect(layoutOf().hero_catalog_key).toEqual({ type: "string", value: "com.cinemeta_movie_top" });
+    });
+
+    it("removes the hero list when nothing is ticked", async () => {
+      getTvSettings.mockResolvedValue(stored({ hero_catalog_keys: { type: "string", value: '["com.cinemeta_movie_top"]' } }));
+      await renderLayout();
+      await userEvent.click(screen.getByRole("checkbox", { name: "Use Popular in the hero" }));
+      await userEvent.click(screen.getByRole("button", { name: /Save layout/ }));
+      expect(layoutOf()).not.toHaveProperty("hero_catalog_keys");
+    });
+
+    it("still arranges rows when the TV settings can't be read, without pins", async () => {
+      getTvSettings.mockRejectedValue(new Error("down"));
+      await renderLayout();
+      expect(screen.getByText(/Pins and hero catalogs can't be changed here. down/)).toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Pin Popular to the top" })).not.toBeInTheDocument();
+      expect(screen.getByRole("switch", { name: "Show Popular on Home" })).toBeInTheDocument();
+    });
   });
 });

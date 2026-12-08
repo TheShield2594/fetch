@@ -33,6 +33,7 @@ vi.mock("../api", async (importOriginal) => {
       getCheckin: vi.fn(),
       getNowPlaying: vi.fn(),
       getTrending: vi.fn(),
+      getAnime: vi.fn(async () => ({ metas: [] })),
       getLists: vi.fn(async () => ({ lists: [] })),
       getListItems: vi.fn(async () => ({ items: [] })),
       getRecommendationsFor: vi.fn(async () => ({ metas: [] })),
@@ -222,5 +223,50 @@ describe("Discover AI rails", () => {
 
     cardIsGone("Ghost of a previous profile");
     expect(await card("Solaris")).toBeInTheDocument();
+  });
+});
+
+// #1109: the AI rails leave out what the profile has already watched, as
+// every other rail does.
+describe("Discover AI rails and what you've seen", () => {
+  it("leaves a watched pick out of its rail", async () => {
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: ["tt-solaris"], series: [] });
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival", "Solaris") : recs("Severance")
+    );
+    renderDiscover();
+
+    expect(await card("Arrival")).toBeInTheDocument();
+    await waitFor(() => expect(api.getWatchedTitles).toHaveBeenCalled());
+    cardIsGone("Solaris");
+  });
+
+  it("says so when every pick has been watched", async () => {
+    vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: ["tt-arrival"], series: [] });
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival") : recs("Severance")
+    );
+    renderDiscover();
+
+    expect(await screen.findByText("You've seen all of these")).toBeInTheDocument();
+    cardIsGone("Arrival");
+  });
+
+  it("drops a pick marked watched from its card", async () => {
+    const user = userEvent.setup();
+    const shows = ["Severance", "Dark", "Fargo"].map((name) => ({ ...meta(name), type: "series" as const }));
+    getAiRecommendations.mockImplementation(async (kind) =>
+      kind === "movie" ? recs("Arrival") : { metas: shows, reasons: {} }
+    );
+    vi.mocked(api.markNextEpisodeWatched).mockResolvedValue({ season: 1, episode: 1 } as never);
+    renderDiscover();
+
+    // The first pick of either rail can lead the page instead (#1084); the
+    // second show never does.
+    const actions = await screen.findByRole("group", { name: "Quick actions for Dark" });
+    await user.click(within(actions).getByRole("button", { name: "Mark the next episode of Dark watched" }));
+
+    await waitFor(() => cardIsGone("Dark"));
+    expect(await card("Fargo")).toBeInTheDocument();
   });
 });

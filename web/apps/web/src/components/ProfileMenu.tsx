@@ -1,7 +1,10 @@
 import { lazy, Suspense, useRef, useState } from "react";
+import { useLocation } from "react-router";
+import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
+import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 
 const loadPanel = () => import("./ProfileMenuPanel");
 // Off the cold start: fetched as the pointer or focus reaches the button, so
@@ -23,12 +26,27 @@ const ProfileMenuPanel = lazy(() => loadPanel().then((m) => ({ default: m.Profil
  */
 export function ProfileMenu({ variant, expanded = true }: { variant: "header" | "rail"; expanded?: boolean }) {
   const { profile } = useProfile();
-  const [open, setOpen] = useState(false);
+  // Open is a history entry, so Back closes the menu (#1075); one per variant,
+  // since the rail's and the header's are both mounted. Mounted from the moment
+  // it opens until its exit has played, which can outlast the entry.
+  const menu = useHistoryOverlay(`profile-menu-${variant}`);
+  const open = menu.isOpen;
+  const [mounted, setMounted] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setMounted(true);
+  }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const name = profile?.name ?? "Profile";
+  // The profile's own page has no row in the rail or the tab bar: this control
+  // is the way there, so it is what says you are on it (#1071).
+  const current = useLocation().pathname === "/profile";
 
   const close = (refocus: boolean) => {
-    setOpen(false);
+    setMounted(false);
+    // Gone already if Back closed it, or a link replaced it with its page.
+    menu.close();
     if (refocus) triggerRef.current?.focus();
   };
 
@@ -39,17 +57,28 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-current={current ? "page" : undefined}
         aria-label={profile ? `Profile menu, ${profile.name}` : "Profile menu"}
         title={variant === "rail" && !expanded ? name : undefined}
-        onClick={() => setOpen((was) => !was)}
+        onClick={open ? menu.close : menu.open}
         onPointerEnter={() => void loadPanel()}
         onFocus={() => void loadPanel()}
         className={
           variant === "header"
-            ? "tap-target flex h-[2.125rem] w-[2.125rem] flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            : "flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            ? // The Settings circle's size and outline beside it, so the two read
+              // as one pair and both are a full 44px under a finger (#1099).
+              "tap-target flex h-11 w-11 flex-none items-center justify-center rounded-full transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            : "rail-row flex w-full items-center gap-2.5 rounded-lg px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         }
-        style={variant === "rail" ? { color: "var(--text-dim)" } : undefined}
+        // Current, it looks like a current rail row (the fill the rail's
+        // marker draws), and on a phone the circle takes an accent ring.
+        style={
+          variant === "rail"
+            ? current
+              ? { color: "var(--text)", background: "var(--surface-strong)" }
+              : { color: "var(--text-dim)" }
+            : { border: current ? "2px solid var(--accent)" : "1px solid var(--border-strong)", background: "var(--surface)" }
+        }
       >
         {profile ? (
           <ProfileAvatar profile={profile} size={variant === "header" ? "sm" : "xs"} />
@@ -63,15 +92,15 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           />
         )}
         {variant === "rail" && (
-          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+          <span className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
             <span className="truncate">{name}</span>
             {profile?.parental?.isKidsProfile && <KidsChip />}
           </span>
         )}
       </button>
-      {open && (
+      {mounted && (
         <Suspense fallback={null}>
-          <ProfileMenuPanel variant={variant} triggerRef={triggerRef} onClose={close} />
+          <ProfileMenuPanel open={open} variant={variant} triggerRef={triggerRef} onClose={close} />
         </Suspense>
       )}
     </>

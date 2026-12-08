@@ -18,7 +18,10 @@
  */
 
 import {
+  HERO_CATALOG_KEYS_KEY,
+  LAYOUT_FEATURE,
   MDBLIST_FEATURE,
+  PINNED_CATALOG_KEYS_KEY,
   PLAYER_FEATURE,
   RANKING_RULES_KEY,
   STREAM_BADGE_FEATURE,
@@ -205,6 +208,8 @@ const tvSettingLabel = (flat: string): string => {
   const path = flat.slice(FEATURE.length);
   if (path.endsWith(`${SEP}${RANKING_RULES_KEY}`)) return "Best match ranking";
   if (path.endsWith(`${SEP}${STREAM_BADGE_RULES_KEY}`)) return "Stream badges";
+  if (path === `${LAYOUT_FEATURE}${SEP}${HERO_CATALOG_KEYS_KEY}`) return "Catalogs in the hero";
+  if (path === `${LAYOUT_FEATURE}${SEP}${PINNED_CATALOG_KEYS_KEY}`) return "Rows pinned to the top";
   if (path.startsWith(`${MDBLIST_FEATURE}${SEP}`)) {
     const label = mdbListSettingLabel(path.slice(MDBLIST_FEATURE.length + SEP.length));
     if (label) return label;

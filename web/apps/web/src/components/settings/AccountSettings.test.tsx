@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountSettings } from "./AccountSettings";
@@ -56,10 +56,30 @@ describe("AccountSettings", () => {
     render(<AccountSettings />);
 
     await user.click(screen.getByRole("button", { name: /^sign out$/i }));
+    // Asked first (#1214): one click no longer signs out.
+    expect(api.logout).not.toHaveBeenCalled();
+    const review = screen.getByRole("alertdialog", { name: "Sign out?" });
+    expect(review).toHaveTextContent("Sign out of Fetch on this browser?");
+    await user.click(within(review).getByRole("button", { name: /sign out/i }));
 
     await waitFor(() => expect(unauthorized).toHaveBeenCalled());
     expect(api.logout).toHaveBeenCalled();
     window.removeEventListener("fetch:unauthorized", unauthorized);
+  });
+
+  it("goes back to the plain button on Cancel or Esc without signing out (#1214)", async () => {
+    const user = userEvent.setup();
+    render(<AccountSettings />);
+
+    await user.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Sign out?" })).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog", { name: "Sign out?" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^sign out$/i }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog", { name: "Sign out?" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^sign out$/i })).toBeInTheDocument();
+    expect(api.logout).not.toHaveBeenCalled();
   });
 
   it("changes the password, and refuses new passwords that don't match", async () => {

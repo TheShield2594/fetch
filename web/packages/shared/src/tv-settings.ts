@@ -46,6 +46,8 @@ export const TV_SETTINGS_DOCUMENT_VERSION = 1;
 export const PLAYER_FEATURE = "player_settings";
 export const EXPERIENCE_FEATURE = "experience_settings";
 export const RANKING_RULES_KEY = "stream_ranking_rules";
+/** The addons auto-play may pick from, by name; empty or absent means all. */
+export const AUTO_PLAY_ADDONS_KEY = "stream_auto_play_selected_addons";
 
 export const THEME_FEATURE = "theme_settings";
 export const LAYOUT_FEATURE = "layout_settings";
@@ -53,6 +55,8 @@ export const TRAILER_FEATURE = "trailer_settings";
 export const STREAM_BADGE_FEATURE = "stream_badge_settings";
 export const TMDB_FEATURE = "tmdb_settings";
 export const TRAKT_FEATURE = "trakt_settings";
+/** The TV's `AnimeSkipSettingsDataStore`; its client ID stays on the device. */
+export const ANIMESKIP_FEATURE = "animeskip_settings";
 /**
  * The TV's `HiddenTitlesStore` (#650): `hide_watched` (boolean, absent = off),
  * and one `title:<kind>:<id>` string key per "Not interested" title, holding
@@ -81,6 +85,26 @@ type FieldBase = {
    * (its stored value, or its field's default). That key must be a field here.
    */
   visibleWhen?: { key: string; oneOf: readonly (string | boolean | number)[] };
+  /**
+   * The apps that apply it from the website, when not every one does (#1043);
+   * absent means the TV and the desktop app both do. Taken from what each app
+   * reads out of the synced document: TV-only keys are ones the desktop's
+   * sync (`desktop/…/sync/`) never reads, desktop-only ones the TV ignores.
+   */
+  platforms?: readonly TvSettingPlatform[];
+};
+
+/** An app that applies synced TV settings: the TV app, or the Fetch desktop app. */
+export type TvSettingPlatform = "tv" | "desktop";
+
+const TV_ONLY: readonly TvSettingPlatform[] = ["tv"];
+const DESKTOP_ONLY: readonly TvSettingPlatform[] = ["desktop"];
+
+/** The tag a field with `platforms` shows by its label, or null for one every app applies. */
+export const platformTag = (field: Pick<FieldBase, "platforms">): string | null => {
+  const platforms = field.platforms;
+  if (!platforms || platforms.length === 0 || (platforms.includes("tv") && platforms.includes("desktop"))) return null;
+  return platforms.includes("tv") ? "TV only" : "Desktop only";
 };
 
 export type TvSettingField =
@@ -90,6 +114,11 @@ export type TvSettingField =
       defaultValue: string;
       /** The option that removes the key instead of storing a value: the TV's "none" for a nullable setting. */
       unsetValue?: string;
+      /**
+       * A stored value the options don't list shows as the default, rather than
+       * as itself; it stays stored until the person picks something.
+       */
+      unlistedShowsDefault?: boolean;
     })
   /** A fixed list of numbers, stored as an int. */
   | (FieldBase & {
@@ -123,8 +152,21 @@ export type TvSettingField =
   /** An ARGB colour stored as a signed 32-bit int, as Compose's `Color.toArgb()` gives it. */
   | (FieldBase & { kind: "color"; defaultValue: number })
   /** A set of strings, stored as a `string_set`. */
-  | (FieldBase & { kind: "multi"; options: Option[]; defaultValue: string[] })
-  | (FieldBase & { kind: "text"; placeholder?: string; defaultValue: string })
+  | (FieldBase & {
+      kind: "multi";
+      /** Empty for a list filled in at run time (the profile's addons). */
+      options: Option[];
+      defaultValue: string[];
+      /** Nothing ticked removes the key, for a set the TV reads as "all" when empty. */
+      emptyUnsets?: boolean;
+    })
+  | (FieldBase & {
+      kind: "text";
+      placeholder?: string;
+      defaultValue: string;
+      /** A blank value removes the key and others are stored trimmed, as the TV's setter does. */
+      blankUnsets?: boolean;
+    })
   /** Comma-joined `#RRGGBB` colours, as the TV's `CustomThemeColors.encode()` writes them. */
   | (FieldBase & { kind: "palette"; count: number; defaultValue: string });
 
@@ -348,6 +390,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "toggle",
         feature: THEME_FEATURE,
         key: "reduce_motion",
+        platforms: TV_ONLY,
         label: "Reduce motion",
         help: "Holds shimmers, slides and the rotating hero still.",
         defaultValue: false,
@@ -363,8 +406,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     fields: [
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hero_section_enabled", label: "Show the hero", help: "The large featured title at the top of Home.", defaultValue: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "modern_hero_full_screen_backdrop", label: "Full-screen hero backdrop", defaultValue: true, visibleWhen: { key: "hero_section_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_collapsed_by_default", label: "Collapse the sidebar", help: "Hidden until it has focus.", defaultValue: false },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "startup_splash_enabled", label: "Startup splash", help: "The logo and a loading indicator after picking a profile.", defaultValue: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "sidebar_collapsed_by_default", platforms: TV_ONLY, label: "Collapse the sidebar", help: "Hidden until it has focus.", defaultValue: false },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "startup_splash_enabled", platforms: TV_ONLY, label: "Startup splash", help: "The logo and a loading indicator after picking a profile.", defaultValue: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "hide_unreleased_content", label: "Hide unreleased titles", defaultValue: false },
       {
         kind: "select",
@@ -376,6 +419,23 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
           { value: "HIDE_ALL", label: "Hide" },
         ],
         defaultValue: "SHOW_ALL",
+      },
+      {
+        kind: "select",
+        feature: LAYOUT_FEATURE,
+        key: "home_content_filter",
+        platforms: TV_ONLY,
+        label: "Show on Home",
+        help: "The filter above the rows. The TV offers only the filters that would leave something on Home.",
+        options: [
+          { value: "ALL", label: "All" },
+          { value: "MOVIES", label: "Movies" },
+          { value: "SHOWS", label: "Shows" },
+          { value: "ANIME", label: "Anime" },
+        ],
+        defaultValue: "ALL",
+        // The TV removes the key for All (`setHomeContentFilter(null)`).
+        unsetValue: "ALL",
       },
     ],
   },
@@ -419,6 +479,17 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
           { value: 16, label: "Pill" },
         ],
         defaultValue: THEME_CORNER_RADIUS,
+      },
+      {
+        kind: "text",
+        feature: LAYOUT_FEATURE,
+        key: "custom_poster_url_pattern",
+        label: "Custom poster URL pattern",
+        help: "Artwork from an external poster service. Placeholders: {imdb_id}, {tmdb_id}, {id}, {type} and {shape}; add ? to make one optional, as in {imdb_id?}. When a placeholder has no value for a title, the original poster is used. Leave blank for the usual posters.",
+        placeholder: "https://example.com/poster?id={id}&type={type}",
+        defaultValue: "",
+        blankUnsets: true,
+        advanced: true,
       },
     ],
   },
@@ -529,8 +600,8 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     fields: [
       { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_enabled", label: "Auto-play trailers", help: "On detail and post-play screens.", defaultValue: true },
       { kind: "number", feature: TRAILER_FEATURE, key: "trailer_delay_seconds", label: "Start after", unit: "s", min: 3, max: 15, step: 1, defaultValue: 7, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_play_in_background", label: "Play in place of the backdrop", defaultValue: false, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_pause_on_scroll", label: "Pause when scrolling down", defaultValue: true, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_play_in_background", platforms: TV_ONLY, label: "Play in place of the backdrop", defaultValue: false, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: TRAILER_FEATURE, key: "trailer_pause_on_scroll", platforms: TV_ONLY, label: "Pause when scrolling down", defaultValue: true, visibleWhen: { key: "trailer_enabled", oneOf: [true] } },
     ],
   },
   {
@@ -538,10 +609,27 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "layout",
     title: "Navigation",
     fields: [
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "search_system_keyboard", label: "Use the TV's keyboard in Search", help: "It may cover the results while you type.", defaultValue: false },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: false, advanced: true },
-      { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", label: "Smooth scrolling to the focused item", defaultValue: true, advanced: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "search_system_keyboard", platforms: TV_ONLY, label: "Use the TV's keyboard in Search", help: "It may cover the results while you type.", defaultValue: false },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "fast_horizontal_navigation_enabled", platforms: TV_ONLY, label: "Fast horizontal navigation", help: "Quicker D-pad repeat along rows.", defaultValue: false, advanced: true },
+      { kind: "toggle", feature: LAYOUT_FEATURE, key: "smooth_bring_into_view_enabled", platforms: TV_ONLY, label: "Smooth scrolling to the focused item", defaultValue: true, advanced: true },
       { kind: "toggle", feature: LAYOUT_FEATURE, key: "follow_addons_order", label: "Order Home rows by addon order", defaultValue: false, advanced: true },
+      // The TV no longer reads this (Discover is always in its sidebar); the
+      // desktop app does, and ignores anything but these two (`SyncMapping.kt`).
+      // Only this key is written, never the legacy `search_discover_enabled`.
+      {
+        kind: "select",
+        feature: LAYOUT_FEATURE,
+        key: "discover_location",
+        platforms: DESKTOP_ONLY,
+        label: "Where Discover goes",
+        help: "The TV always shows Discover in its sidebar.",
+        options: [
+          { value: "IN_SEARCH", label: "In Search" },
+          { value: "IN_SIDEBAR", label: "In the sidebar" },
+        ],
+        defaultValue: "IN_SEARCH",
+        unlistedShowsDefault: true,
+      },
     ],
   },
 
@@ -604,6 +692,20 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         defaultValue: true,
         visibleWhen: { key: "stream_auto_play_mode", oneOf: ["BEST_MATCH", "FIRST_STREAM", "REGEX_MATCH"] },
       },
+      // Addon names, not ids: the TV compares each stream's `addonName`
+      // (`StreamAutoPlaySelection.isCandidate`). The options are the profile's
+      // TV addons, filled in by the form.
+      {
+        kind: "multi",
+        feature: PLAYER_FEATURE,
+        key: AUTO_PLAY_ADDONS_KEY,
+        label: "Only auto-play from",
+        help: "None ticked means every addon.",
+        options: [],
+        defaultValue: [],
+        emptyUnsets: true,
+        visibleWhen: { key: "stream_auto_play_mode", oneOf: ["BEST_MATCH", "FIRST_STREAM", "REGEX_MATCH"] },
+      },
       {
         kind: "toggle",
         feature: PLAYER_FEATURE,
@@ -644,7 +746,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     title: "Next episode",
     fields: [
       { kind: "toggle", feature: PLAYER_FEATURE, key: "stream_auto_play_next_episode_enabled", label: "Play the next episode automatically", defaultValue: true },
-      { kind: "number", feature: PLAYER_FEATURE, key: "auto_play_countdown_seconds", label: "Countdown", unit: "s", min: 3, max: 15, step: 1, defaultValue: 8, visibleWhen: { key: "stream_auto_play_next_episode_enabled", oneOf: [true] } },
+      { kind: "number", feature: PLAYER_FEATURE, key: "auto_play_countdown_seconds", platforms: TV_ONLY, label: "Countdown", unit: "s", min: 3, max: 15, step: 1, defaultValue: 8, visibleWhen: { key: "stream_auto_play_next_episode_enabled", oneOf: [true] } },
       {
         kind: "select",
         feature: PLAYER_FEATURE,
@@ -699,26 +801,27 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "playback",
     title: "Player",
     fields: [
-      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_back_seconds", label: "Skip back", options: seconds([5, 10, 15, 20, 30, 45, 60]), defaultValue: 10 },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_forward_seconds", label: "Skip forward", options: seconds([5, 10, 15, 20, 30, 45, 60, 90, 120]), defaultValue: 30 },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "controls_auto_hide_seconds", label: "Hide controls after", options: seconds([2, 3, 4, 5, 6, 8, 10, 15, 20, 30]), defaultValue: 4 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_back_seconds", platforms: TV_ONLY, label: "Skip back", options: seconds([5, 10, 15, 20, 30, 45, 60]), defaultValue: 10 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "seek_forward_seconds", platforms: TV_ONLY, label: "Skip forward", options: seconds([5, 10, 15, 20, 30, 45, 60, 90, 120]), defaultValue: 30 },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "controls_auto_hide_seconds", platforms: TV_ONLY, label: "Hide controls after", options: seconds([2, 3, 4, 5, 6, 8, 10, 15, 20, 30]), defaultValue: 4 },
       {
         kind: "choice",
         feature: PLAYER_FEATURE,
         key: "seek_feedback_linger_ms",
+        platforms: TV_ONLY,
         label: "Keep the seek time up for",
         help: "How long the time bubble stays after a seek lands.",
         options: [500, 1000, 1500, 2000, 3000, 5000].map((value) => ({ value, label: `${value / 1000} s` })),
         defaultValue: 1500,
         advanced: true,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_time_remaining", label: "Show time left", help: "The right-hand time shows time remaining instead of the length.", defaultValue: false },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "osd_clock_enabled", label: "Clock on the controls", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "seek_thumbnails_enabled", label: "Seek thumbnails", help: "A frame of the video above the seek time. Not over metered connections or for live streams.", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "loading_overlay_enabled", label: "Loading screen", help: "Until the first frame appears.", defaultValue: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_player_loading_status", label: "Show loading steps", defaultValue: true, advanced: true, visibleWhen: { key: "loading_overlay_enabled", oneOf: [true] } },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "pause_overlay_enabled", label: "Details while paused", defaultValue: true },
-      { kind: "choice", feature: PLAYER_FEATURE, key: "pause_overlay_delay_seconds", label: "Show the pause screen after", options: seconds([2, 3, 5, 8, 10, 15, 30, 60]), defaultValue: 5, visibleWhen: { key: "pause_overlay_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_time_remaining", platforms: TV_ONLY, label: "Show time left", help: "The right-hand time shows time remaining instead of the length.", defaultValue: false },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "osd_clock_enabled", platforms: TV_ONLY, label: "Clock on the controls", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "seek_thumbnails_enabled", platforms: TV_ONLY, label: "Seek thumbnails", help: "A frame of the video above the seek time. Not over metered connections or for live streams.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "loading_overlay_enabled", platforms: TV_ONLY, label: "Loading screen", help: "Until the first frame appears.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "show_player_loading_status", platforms: TV_ONLY, label: "Show loading steps", defaultValue: true, advanced: true, visibleWhen: { key: "loading_overlay_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "pause_overlay_enabled", platforms: TV_ONLY, label: "Details while paused", defaultValue: true },
+      { kind: "choice", feature: PLAYER_FEATURE, key: "pause_overlay_delay_seconds", platforms: TV_ONLY, label: "Show the pause screen after", options: seconds([2, 3, 5, 8, 10, 15, 30, 60]), defaultValue: 5, visibleWhen: { key: "pause_overlay_enabled", oneOf: [true] } },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "parental_guide_enabled", label: "Content warnings", help: "Shown as playback starts. Sends each title's IMDb ID to api.tiffara.com.", defaultValue: false },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_silence", label: "Skip silence", defaultValue: false, advanced: true },
     ],
@@ -728,7 +831,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
     section: "playback",
     title: "Skipping",
     fields: [
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_intro_enabled", label: "Skip intro button", help: "Finds intros and recaps with introdb.app and community markers.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "skip_intro_enabled", platforms: TV_ONLY, label: "Skip intro button", help: "Finds intros and recaps with introdb.app and community markers.", defaultValue: true },
       {
         kind: "multi",
         feature: PLAYER_FEATURE,
@@ -742,6 +845,14 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         ],
         defaultValue: [],
         visibleWhen: { key: "skip_intro_enabled", oneOf: [true] },
+      },
+      {
+        kind: "toggle",
+        feature: ANIMESKIP_FEATURE,
+        key: "animeskip_enabled",
+        label: "Anime Skip",
+        help: "Skip times for anime from anime-skip.com. Uses the AnimeSkip client ID set on the TV.",
+        defaultValue: false,
       },
     ],
   },
@@ -776,6 +887,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "secondary_preferred_audio_language",
+        platforms: TV_ONLY,
         label: "Second choice",
         options: [{ value: "", label: "None" }, ...languageOptions],
         defaultValue: "",
@@ -807,16 +919,18 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_secondary_language",
+        platforms: TV_ONLY,
         label: "Second choice",
         options: [{ value: "", label: "None" }, ...languageOptions],
         defaultValue: "",
         unsetValue: "",
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_use_forced_subtitles", label: "Use forced subtitles", help: "For foreign-language parts of a title.", defaultValue: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_use_forced_subtitles", platforms: TV_ONLY, label: "Use forced subtitles", help: "For foreign-language parts of a title.", defaultValue: true },
       {
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_mode",
+        platforms: TV_ONLY,
         label: "Subtitles turn on",
         help: "Auto shows only forced subtitles when the audio is in your language.",
         options: [
@@ -827,14 +941,15 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         defaultValue: "AUTO",
       },
       { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_show_only_preferred_languages", label: "List only these languages", defaultValue: false, advanced: true },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_strip_sdh", label: "Strip SDH", help: "Drops sound descriptions like [door slams].", defaultValue: false, advanced: true },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_strip_sdh", platforms: TV_ONLY, label: "Strip SDH", help: "Drops sound descriptions like [door slams].", defaultValue: false, advanced: true },
       // The TV dropped this setting (#780) and leaves it out of what it reads;
       // only the desktop app still groups its list by it (#1026).
       {
         kind: "select",
         feature: PLAYER_FEATURE,
         key: "subtitle_organization_mode",
-        label: "Group the subtitle list (desktop only)",
+        platforms: DESKTOP_ONLY,
+        label: "Group the subtitle list",
         help: "How the Fetch desktop app groups its subtitle list. The TV doesn't group it.",
         options: [
           { value: "NONE", label: "Don't group" },
@@ -855,6 +970,7 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "toggle",
         feature: PLAYER_FEATURE,
         key: "subtitle_use_system_caption_style",
+        platforms: TV_ONLY,
         label: "Use the TV's caption style",
         help: "Size, colours and font from the TV's caption settings when captions are on there. Position still follows the setting below.",
         defaultValue: false,
@@ -865,23 +981,25 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         kind: "number",
         feature: PLAYER_FEATURE,
         key: "subtitle_vertical_offset",
+        platforms: TV_ONLY,
         label: "Distance from the bottom",
         min: -20,
         max: 50,
         step: 1,
         defaultValue: 5,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_bold", label: "Bold", defaultValue: false },
-      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_text_color", label: "Text colour", defaultValue: ARGB_WHITE },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_bold", platforms: TV_ONLY, label: "Bold", defaultValue: false },
+      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_text_color", platforms: TV_ONLY, label: "Text colour", defaultValue: ARGB_WHITE },
       {
         kind: "color",
         feature: PLAYER_FEATURE,
         key: "subtitle_background_color",
+        platforms: TV_ONLY,
         label: "Background colour",
         defaultValue: ARGB_TRANSPARENT,
       },
-      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_outline_enabled", label: "Outline", defaultValue: true },
-      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_outline_color", label: "Outline colour", defaultValue: ARGB_BLACK, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
+      { kind: "toggle", feature: PLAYER_FEATURE, key: "subtitle_outline_enabled", platforms: TV_ONLY, label: "Outline", defaultValue: true },
+      { kind: "color", feature: PLAYER_FEATURE, key: "subtitle_outline_color", platforms: TV_ONLY, label: "Outline colour", defaultValue: ARGB_BLACK, visibleWhen: { key: "subtitle_outline_enabled", oneOf: [true] } },
       // No "Outline width": the TV removed it (#780) and nothing else reads it (#1026).
     ],
   },
@@ -992,9 +1110,55 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
       },
       { kind: "toggle", feature: TRAKT_FEATURE, key: "show_meta_comments", label: "Trakt comments on detail pages", defaultValue: true, advanced: true },
       {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "library_source_mode",
+        label: "Library from",
+        help: "Trakt, Simkl and MDBList need that account connected on the TV.",
+        options: [
+          { value: "LOCAL", label: "Fetch Library (on the TV)" },
+          { value: "TRAKT", label: "Trakt" },
+          { value: "SIMKL", label: "Simkl" },
+          { value: "MDBLIST", label: "MDBList" },
+          { value: "FETCH_WEBSITE", label: "Fetch website" },
+        ],
+        defaultValue: "TRAKT",
+      },
+      {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "watch_progress_source",
+        label: "Watch progress from",
+        help: "Where resume points and Continue Watching come from. Trakt, Simkl and MDBList need that account connected on the TV.",
+        options: [
+          { value: "TRAKT", label: "Trakt" },
+          { value: "SIMKL", label: "Simkl" },
+          { value: "MDBLIST", label: "MDBList" },
+          { value: "FETCH_SYNC", label: "Fetch Sync" },
+          { value: "FETCH_WEBSITE", label: "Fetch website" },
+        ],
+        defaultValue: "TRAKT",
+      },
+      {
+        kind: "select",
+        feature: TRAKT_FEATURE,
+        key: "simkl_anime_id_preference",
+        label: "Anime IDs from Simkl",
+        help: "IMDb and TVDB group an anime's seasons under one title; MyAnimeList and Kitsu give each season its own.",
+        options: [
+          { value: "IMDB", label: "Prefer IMDb" },
+          { value: "MAL", label: "Prefer MyAnimeList" },
+          { value: "KITSU", label: "Prefer Kitsu" },
+          { value: "TVDB", label: "Prefer TVDB" },
+        ],
+        defaultValue: "IMDB",
+        advanced: true,
+      },
+      {
         kind: "toggle",
         feature: HIDDEN_TITLES_FEATURE,
         key: "hide_watched",
+        platforms: TV_ONLY,
         label: "Hide watched titles",
         help: "Leaves watched movies and finished shows out of Home rows and See all. Continue Watching, the library and lists keep them.",
         defaultValue: false,
@@ -1034,12 +1198,28 @@ export const readField = <F extends TvSettingField>(document: TvSettingsDocument
   if (field.kind === "multi") {
     return (Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value : field.defaultValue) as F["defaultValue"];
   }
+  if (field.kind === "select" && field.unlistedShowsDefault && !field.options.some((option) => option.value === value)) {
+    return field.defaultValue;
+  }
   if (typeof value === typeof field.defaultValue) return value as F["defaultValue"];
   if (field.kind === "number" && field.legacyKey) {
     const legacy = readTvValue(document, field.feature, field.legacyKey);
     if (typeof legacy === "number") return legacy as F["defaultValue"];
   }
   return field.defaultValue;
+};
+
+/** A setting's value as its field shows it, by feature and key; undefined for a key that is no field. */
+export const readSetting = (document: TvSettingsDocument, feature: string, key: string): unknown => {
+  const field = TV_SETTING_FIELDS.find((f) => f.feature === feature && f.key === key);
+  return field ? readField(document, field) : undefined;
+};
+
+/** An ARGB int as a CSS colour, alpha included. */
+export const argbToCss = (argb: number): string => {
+  const rgb = (argb >>> 0) & 0xffffff;
+  const alpha = Math.round((argbAlpha(argb) / 255) * 1000) / 1000;
+  return `rgba(${(rgb >> 16) & 0xff}, ${(rgb >> 8) & 0xff}, ${rgb & 0xff}, ${alpha})`;
 };
 
 /**
@@ -1096,9 +1276,14 @@ export const withField = (
   if (field.kind === "select" && field.unsetValue !== undefined && value === field.unsetValue) {
     return withoutTvValue(document, field.feature, field.key);
   }
+  if (field.kind === "text" && field.blankUnsets && typeof value === "string") {
+    if (value.trim() === "") return withoutTvValue(document, field.feature, field.key);
+    value = value.trim();
+  }
   if (field.kind === "multi" && Array.isArray(value)) {
     // The TV writes sets sorted; matching that keeps a save from looking like a change.
     value = [...new Set(value)].sort();
+    if (field.emptyUnsets && value.length === 0) return withoutTvValue(document, field.feature, field.key);
   }
   let next = withTvValue(document, field.feature, field.key, { type: preferenceType(field), value } as TvPreference);
   if (field.kind === "choice" && field.linked && typeof value === "number") {
@@ -1110,6 +1295,222 @@ export const withField = (
     }
   }
   return next;
+};
+
+/**
+ * Whether a field shows the TV's default: what it reads as (`readField`, so an
+ * absent key, a legacy key or an unlisted value counts as the TV reads it)
+ * equals its `defaultValue`. Sets compare without regard to order.
+ */
+export const isFieldDefault = (document: TvSettingsDocument, field: TvSettingField): boolean => {
+  const value = readField(document, field);
+  if (field.kind === "multi") {
+    const current = [...new Set(value as string[])].sort();
+    const fallback = [...new Set(field.defaultValue)].sort();
+    return current.length === fallback.length && current.every((entry, index) => entry === fallback[index]);
+  }
+  return value === field.defaultValue;
+};
+
+/**
+ * `document` with a field back at its default (#1047). Written explicitly
+ * through `withField` rather than by removing the key, so a TV that stores
+ * another value is overwritten when it syncs, and keys the TV keeps in step
+ * (`linked`, `offAlsoClears`) follow as they would on the TV. A field whose
+ * "none" or empty value removes the key still does.
+ */
+export const withFieldDefault = (document: TvSettingsDocument, field: TvSettingField): TvSettingsDocument =>
+  withField(document, field, field.defaultValue);
+
+/** `document` with every field of these groups back at its default; other keys are left as they were. */
+export const withGroupsDefault = (document: TvSettingsDocument, groups: readonly TvSettingGroup[]): TvSettingsDocument =>
+  groups.reduce((doc, group) => group.fields.reduce(withFieldDefault, doc), document);
+
+// ─── Theme preview colours ───
+
+export type TvThemePreview = {
+  background: string;
+  card: string;
+  accent: string;
+  /** The label colour on the accent (the Play button's text). */
+  onAccent: string;
+  /** A focused card's fill; the focus ring itself is white in every theme. */
+  focusBackground: string;
+};
+
+/**
+ * Each built-in theme's colours as the TV draws them, for the Appearance
+ * preview. Copied from `BrandPalette.kt` (shared/src/main/kotlin/com/fetch/tv/
+ * ui/brand: `Fetch`, `Ocean`, `Emerald`, `Amber`, `White`: background,
+ * backgroundCard, accent, onAccent, focusBackground), which `ThemeColors.kt`
+ * reads; keep them in step. `CUSTOM` is the Custom theme's untinted ground
+ * (`BrandPalette.CustomGround`), its accent coming from the person's colours.
+ */
+export const TV_THEME_PREVIEW: Record<string, TvThemePreview> = {
+  FETCH: { background: "#0a0a0b", card: "#151517", accent: "#dc2b33", onAccent: "#ffffff", focusBackground: "#2a2a2e" },
+  OCEAN: { background: "#0a0f14", card: "#131d27", accent: "#4cb5f5", onAccent: "#0a0f14", focusBackground: "#1f3242" },
+  EMERALD: { background: "#0b110e", card: "#142019", accent: "#3dd68c", onAccent: "#0b110e", focusBackground: "#213a2d" },
+  AMBER: { background: "#120f0b", card: "#201b14", accent: "#f5a524", onAccent: "#120f0b", focusBackground: "#3a2f20" },
+  WHITE: { background: "#0d0d0d", card: "#222222", accent: "#f5f5f5", onAccent: "#111111", focusBackground: "#303030" },
+  CUSTOM: { background: "#0c0d0f", card: "#20242a", accent: "#b75aff", onAccent: "#ffffff", focusBackground: "#242424" },
+};
+
+/** Relative luminance of `#rrggbb`, as WCAG works it out. */
+const luminance = (hex: string): number => {
+  const channel = (offset: number) => {
+    const c = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+};
+
+/** Black or white, whichever reads better on every one of `colors`, as the TV picks a label for the Custom accent. */
+const bestLabelOn = (colors: string[]): string => {
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const worst = (label: number) => Math.min(...colors.map((color) => contrast(luminance(color), label)));
+  return worst(1) >= worst(0) ? "#ffffff" : "#000000";
+};
+
+export type TvAppearancePreview = TvThemePreview & {
+  /** The accent as CSS: a gradient for a Custom theme of three different colours. */
+  accentFill: string;
+  fontFamily: string;
+  /** The chosen font as the App font field names it. */
+  fontLabel: string;
+  /** False when the chosen face isn't on the website, and a similar one stands in. */
+  fontAvailable: boolean;
+};
+
+/** The TV's font choices as CSS `font-family` lists; only Schibsted Grotesk is self-hosted here. */
+const TV_FONT_FAMILIES: Record<string, string> = {
+  SCHIBSTED_GROTESK: '"Schibsted Grotesk", sans-serif',
+  INTER: 'Inter, "Schibsted Grotesk", sans-serif',
+  DM_SANS: '"DM Sans", "Schibsted Grotesk", sans-serif',
+  OPEN_SANS: '"Open Sans", "Schibsted Grotesk", sans-serif',
+};
+
+/** The colours and font the Appearance page has now: theme, custom colours, AMOLED and font. */
+export const readAppearancePreview = (document: TvSettingsDocument): TvAppearancePreview => {
+  const theme = String(readSetting(document, THEME_FEATURE, "selected_theme") ?? "FETCH");
+  let colors = TV_THEME_PREVIEW[theme] ?? TV_THEME_PREVIEW.FETCH!;
+  let accentFill = colors.accent;
+  if (theme === "CUSTOM") {
+    const palette = readPalette(String(readSetting(document, THEME_FEATURE, "custom_theme_colors") ?? DEFAULT_CUSTOM_THEME_COLORS));
+    const solid = palette.every((color) => color === palette[0]);
+    const brush = solid ? [palette[0]!] : palette;
+    colors = { ...colors, accent: palette[0]!, onAccent: bestLabelOn(brush) };
+    accentFill = solid ? palette[0]! : `linear-gradient(90deg, ${palette.join(", ")})`;
+  }
+  const amoled = readSetting(document, THEME_FEATURE, "amoled_mode") === true;
+  const pureBlackSurfaces = amoled && readSetting(document, THEME_FEATURE, "amoled_surfaces_mode") === true;
+  if (amoled) colors = { ...colors, background: "#000000" };
+  if (pureBlackSurfaces) colors = { ...colors, card: "#000000" };
+  const font = String(readSetting(document, THEME_FEATURE, "selected_font") ?? "SCHIBSTED_GROTESK");
+  const fontField = TV_SETTING_FIELDS.find((f) => f.feature === THEME_FEATURE && f.key === "selected_font");
+  return {
+    ...colors,
+    accentFill,
+    fontFamily: TV_FONT_FAMILIES[font] ?? TV_FONT_FAMILIES.SCHIBSTED_GROTESK!,
+    fontAvailable: font === "SCHIBSTED_GROTESK",
+    fontLabel: fontField?.kind === "select" ? (fontField.options.find((option) => option.value === font)?.label ?? font) : font,
+  };
+};
+
+// ─── Hero catalogs and pinned Home rows ───
+//
+// Both are JSON array strings in `layout_settings` holding TV catalog keys:
+// `<addonId>_<type>_<catalogId>` for an addon catalog (`catalogRowLegacyKey`
+// in the TV's CatalogRow.kt) and `collection_<id>` for a Home folder
+// (`homeCollectionKey`). These are built from a website Home row, never parsed
+// back: an addon id can hold `_` itself. Keys that match no row here are kept.
+
+export const HERO_CATALOG_KEYS_KEY = "hero_catalog_keys";
+/** The single hero catalog older TVs stored; still read when the list is absent. */
+export const LEGACY_HERO_CATALOG_KEY = "hero_catalog_key";
+export const PINNED_CATALOG_KEYS_KEY = "pinned_home_catalog_keys";
+
+/** The TV's `catalogTypeKey`: the content types it knows in their API spelling, anything else as given. */
+const catalogTypeKey = (type: string): string => {
+  const trimmed = type.trim();
+  const lower = trimmed.toLowerCase();
+  return ["movie", "series", "channel", "tv"].includes(lower) ? lower : trimmed;
+};
+
+const decodeKeyPart = (part: string): string | null => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The TV's catalog key for a website Home row (`addon:<addonId>:<type>:<catalogId>`
+ * or `collection:<id>`, each part URI-encoded), or null for a row the TV
+ * doesn't key that way (lists, built-in rows, anything else).
+ */
+export const tvCatalogKey = (row: { key: string }): string | null => {
+  const [source, ...parts] = row.key.split(":");
+  const decoded = parts.map(decodeKeyPart);
+  if (decoded.some((part) => part === null || part === "")) return null;
+  const [first, second, third] = decoded as string[];
+  if (source === "addon" && decoded.length === 3) return `${first}_${catalogTypeKey(second!)}_${third}`;
+  if (source === "collection" && decoded.length === 1) return `collection_${first}`;
+  return null;
+};
+
+/** The TV's `parseCatalogKeys`: a JSON array of strings, trimmed, blanks and repeats dropped; anything else is none. */
+const parseCatalogKeys = (raw: unknown): string[] => {
+  if (typeof raw !== "string" || raw.trim() === "") return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? normalizeCatalogKeys(parsed.filter((key): key is string => typeof key === "string")) : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeCatalogKeys = (keys: readonly string[]): string[] => [
+  ...new Set(keys.map((key) => key.trim()).filter((key) => key !== "")),
+];
+
+const withCatalogKeys = (document: TvSettingsDocument, key: string, keys: readonly string[]): TvSettingsDocument => {
+  const normalized = normalizeCatalogKeys(keys);
+  return normalized.length === 0
+    ? withoutTvValue(document, LAYOUT_FEATURE, key)
+    : withTvValue(document, LAYOUT_FEATURE, key, { type: "string", value: JSON.stringify(normalized) });
+};
+
+/** The catalogs feeding Home's hero; with no list, the single one older TVs stored, as the TV reads it. */
+export const readHeroCatalogKeys = (document: TvSettingsDocument): string[] => {
+  const keys = parseCatalogKeys(readTvValue(document, LAYOUT_FEATURE, HERO_CATALOG_KEYS_KEY));
+  if (keys.length > 0) return keys;
+  const legacy = readTvValue(document, LAYOUT_FEATURE, LEGACY_HERO_CATALOG_KEY);
+  return typeof legacy === "string" && legacy.trim() !== "" ? [legacy.trim()] : [];
+};
+
+/** `document` with the hero's catalogs set; none removes the key. The legacy single key is left alone. */
+export const withHeroCatalogKeys = (document: TvSettingsDocument, keys: readonly string[]): TvSettingsDocument =>
+  withCatalogKeys(document, HERO_CATALOG_KEYS_KEY, keys);
+
+/** Rows pinned to the top of Home, in the order they were pinned. */
+export const readPinnedCatalogKeys = (document: TvSettingsDocument): string[] =>
+  parseCatalogKeys(readTvValue(document, LAYOUT_FEATURE, PINNED_CATALOG_KEYS_KEY));
+
+/** `document` with the pinned rows set; none removes the key. */
+export const withPinnedCatalogKeys = (document: TvSettingsDocument, keys: readonly string[]): TvSettingsDocument =>
+  withCatalogKeys(document, PINNED_CATALOG_KEYS_KEY, keys);
+
+/** Pins `key` below the rows already pinned, or unpins it, as the TV's `togglePinnedHomeCatalogKey`. */
+export const togglePinnedCatalogKey = (document: TvSettingsDocument, key: string): TvSettingsDocument => {
+  const current = readPinnedCatalogKeys(document);
+  return withPinnedCatalogKeys(document, current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+};
+
+/** Adds `key` to the hero's catalogs, or takes it out. */
+export const toggleHeroCatalogKey = (document: TvSettingsDocument, key: string): TvSettingsDocument => {
+  const current = readHeroCatalogKeys(document);
+  return withHeroCatalogKeys(document, current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
 };
 
 // ─── Custom theme colours ───
@@ -1541,10 +1942,13 @@ export type MdbListRatingSettings = {
   enabled: boolean;
   shown: Record<MdbListRatingSource, boolean>;
   order: MdbListRatingSource[];
+  /** `mdblist_show_on_hero`: the ratings on Home's hero too; off unless chosen, as on the TV. */
+  showOnHero: boolean;
 };
 
 const MDBLIST_ENABLED_KEY = "mdblist_enabled";
 const MDBLIST_ORDER_KEY = "mdblist_rating_order";
+const MDBLIST_SHOW_ON_HERO_KEY = "mdblist_show_on_hero";
 const mdbListShowKey = (source: MdbListRatingSource) => `mdblist_show_${source}`;
 
 const isRatingSource = (value: string): value is MdbListRatingSource =>
@@ -1563,7 +1967,8 @@ export const readMdbListRatingSettings = (document: TvSettingsDocument): MdbList
   // stored order leaves out goes on the end rather than vanishing.
   const order = [...new Set(listed.filter(isRatingSource))];
   for (const source of MDBLIST_RATING_SOURCES) if (!order.includes(source)) order.push(source);
-  return { enabled: enabled === true, shown, order };
+  const showOnHero = readTvValue(document, MDBLIST_FEATURE, MDBLIST_SHOW_ON_HERO_KEY);
+  return { enabled: enabled === true, shown, order, showOnHero: showOnHero === true };
 };
 
 /**
@@ -1605,6 +2010,12 @@ export const withMdbListRatingSettings = (
   }
   const order = settings.order.join(",");
   next = write(next, MDBLIST_ORDER_KEY, { type: "string", value: order }, (s) => s.order.join(",") === order);
+  next = write(
+    next,
+    MDBLIST_SHOW_ON_HERO_KEY,
+    { type: "boolean", value: settings.showOnHero },
+    (s) => s.showOnHero === settings.showOnHero
+  );
   // An undo that empties a feature `base` never had takes the feature away too, so it matches `base`.
   const feature = next.features?.[MDBLIST_FEATURE];
   if (base && base.features?.[MDBLIST_FEATURE] === undefined && feature && Object.keys(feature).length === 0) {
@@ -1633,6 +2044,7 @@ const readTvEntry = (document: TvSettingsDocument, key: string): TvPreference | 
 export const mdbListSettingLabel = (key: string): string | undefined => {
   if (key === MDBLIST_ENABLED_KEY) return "Show MDBList ratings";
   if (key === MDBLIST_ORDER_KEY) return "The order of the ratings";
+  if (key === MDBLIST_SHOW_ON_HERO_KEY) return "Show ratings on the Home hero";
   const source = MDBLIST_RATING_SOURCES.find((candidate) => mdbListShowKey(candidate) === key);
   return source ? `Whether ${MDBLIST_RATING_LABELS[source]} is shown` : undefined;
 };

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvitesSettings } from "./InvitesSettings";
+import { newPasswordProblem } from "../PasswordField";
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -75,6 +76,42 @@ describe("InvitesSettings", () => {
     await waitFor(() => expect(api.revokeInvite).toHaveBeenCalledWith("i9"));
   });
 
+  it("clears used and expired invites after confirming, leaving open ones (#1172)", async () => {
+    const user = userEvent.setup();
+    const PAST = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    vi.mocked(api.getInvites).mockResolvedValue({
+      invites: [
+        { id: "i9", createdAt: "2026-11-01T00:00:00Z", expiresAt: FUTURE, usedAt: null, usedBy: null },
+        { id: "used", createdAt: "2026-11-01T00:00:00Z", expiresAt: FUTURE, usedAt: "2026-11-02T00:00:00Z", usedBy: "a2" },
+        { id: "old", createdAt: "2026-10-01T00:00:00Z", expiresAt: PAST, usedAt: null, usedBy: null },
+      ],
+    });
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Clear used and expired" }));
+    expect(api.revokeInvite).not.toHaveBeenCalled();
+    const review = screen.getByRole("alertdialog", { name: "Clear used and expired invites?" });
+    expect(review).toHaveTextContent("Clear 2 used and expired invites");
+    await user.click(within(review).getByRole("button", { name: "Clear" }));
+
+    await waitFor(() => expect(api.revokeInvite).toHaveBeenCalledTimes(2));
+    expect(api.revokeInvite).toHaveBeenCalledWith("used");
+    expect(api.revokeInvite).toHaveBeenCalledWith("old");
+    expect(api.revokeInvite).not.toHaveBeenCalledWith("i9");
+  });
+
+  it("offers no clean-up when every invite is still open (#1172)", async () => {
+    render(<InvitesSettings />);
+    await screen.findByRole("button", { name: "Revoke invite" });
+    expect(screen.queryByRole("button", { name: "Clear used and expired" })).not.toBeInTheDocument();
+  });
+
+  it("doesn't say only the admin sets up the AI provider (#1172)", async () => {
+    render(<InvitesSettings />);
+    expect(await screen.findByText(/Each person sets up their own AI provider/)).toBeInTheDocument();
+    expect(screen.queryByText(/the AI provider\)/)).not.toBeInTheDocument();
+  });
+
   it("removes an account after an inline review, never the admin", async () => {
     const user = userEvent.setup();
     render(<InvitesSettings />);
@@ -105,6 +142,28 @@ describe("InvitesSettings", () => {
 
     await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", "short-but-longer", "owner-password"));
     expect(await screen.findByRole("status")).toHaveTextContent(/pass it on/i);
+  });
+
+  it("generates a temporary password instead of asking for one by hand", async () => {
+    const user = userEvent.setup();
+    render(<InvitesSettings />);
+
+    await user.click(await screen.findByRole("button", { name: "Set a temporary password for friend" }));
+    await user.click(screen.getByRole("button", { name: "Generate" }));
+
+    const field = screen.getByLabelText("Temporary password") as HTMLInputElement;
+    const value = field.value;
+    expect(value).toHaveLength(16);
+    // No characters that read as another at a glance or over the phone, and
+    // long enough that the field accepts it without the length complaint.
+    expect(value).toMatch(/^[A-HJ-NP-Za-kmnp-z2-9]+$/);
+    expect(newPasswordProblem(value)).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy temporary password" })).toBeInTheDocument();
+
+    // It goes straight into the save, without typing anything by hand.
+    await user.type(screen.getByLabelText("Your password"), "owner-password");
+    await user.click(screen.getByRole("button", { name: "Set temporary password" }));
+    await waitFor(() => expect(api.setMemberPassword).toHaveBeenCalledWith("a2", value, "owner-password"));
   });
 
   it("hands admin on with the admin's password, and says when it's wrong", async () => {

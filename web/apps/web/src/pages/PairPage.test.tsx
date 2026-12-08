@@ -21,8 +21,8 @@ describe("PairPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText("Code on the TV")).toHaveValue("WXYZ-2345");
-    await user.click(screen.getByRole("button", { name: "Sign in TV" }));
+    expect(screen.getByLabelText("Code on the device")).toHaveValue("WXYZ-2345");
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
     await waitFor(() => expect(api.confirmPairing).toHaveBeenCalledWith("WXYZ-2345", undefined));
     expect(await screen.findByText("TV is signed in.")).toBeInTheDocument();
@@ -61,9 +61,9 @@ describe("PairPage", () => {
     expect(controls.parentElement).toHaveClass("flex-col");
     // Nothing caps the code field's width on a phone, and the name field can't
     // be squeezed to nothing beside it.
-    expect(screen.getByLabelText("Code on the TV").className).not.toMatch(/max-w-/);
+    expect(screen.getByLabelText("Code on the device").className).not.toMatch(/max-w-/);
     expect(screen.getByLabelText(/^Name/i)).toHaveClass("w-full");
     expect(screen.getByLabelText(/^Name/i).closest("label")).toHaveClass("sm:min-w-[12rem]");
-    expect(screen.getByRole("button", { name: "Sign in TV" })).toHaveClass("w-full", "sm:w-auto");
+    expect(screen.getByRole("button", { name: "Sign in device" })).toHaveClass("w-full", "sm:w-auto");
   });
 });

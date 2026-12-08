@@ -256,4 +256,303 @@ describe("HomeFoldersSettings", () => {
     expect(screen.queryByLabelText("Addon manifest URL")).not.toBeInTheDocument();
     fetchMock.mockRestore();
   });
+
+  describe("Discover filters", () => {
+    const addedSource = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      return saveCollections.mock.calls[0]![0][0]!.folders[0]!.sources![0]!;
+    };
+
+    it("writes each new control into the source it adds", async () => {
+      const user = userEvent.setup();
+      searchTmdbEntities.mockImplementation(async (_kind, q) => ({
+        results: q.startsWith("a24") ? [{ id: 41077, name: "A24", image: null, detail: null }] : [{ id: 2, name: "Walt Disney Pictures", image: null, detail: null }],
+      }));
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByRole("button", { name: "Shows" }));
+      await user.click(screen.getByRole("button", { name: "Drama" }));
+      await user.click(screen.getByRole("button", { name: "Comedy" }));
+      // A second press leaves the genre out.
+      await user.click(screen.getByRole("button", { name: "Comedy, included" }));
+      expect(screen.getByRole("button", { name: "Comedy, left out" })).toBeInTheDocument();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at least" }), "6");
+
+      await user.click(screen.getByText("More filters"));
+      fireEvent.change(screen.getByLabelText("Released from"), { target: { value: "2015-01-01" } });
+      fireEvent.change(screen.getByLabelText("Released to"), { target: { value: "2019-12-31" } });
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at most" }), "9");
+      await user.type(screen.getByLabelText("At least this many votes"), "200");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Original language" }), "ko");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Country of origin" }), "KR");
+      await user.type(screen.getByLabelText("Search for a studio: from studios"), "a24");
+      await user.click(await screen.findByRole("button", { name: /A24/ }));
+      await user.type(screen.getByLabelText("Search for a studio: not from studios"), "disney");
+      await user.click(await screen.findByRole("button", { name: /Walt Disney Pictures/ }));
+      await user.click(screen.getByRole("button", { name: "Netflix" }));
+      await user.click(screen.getByRole("button", { name: "HBO" }));
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect(await addedSource(user)).toEqual({
+        provider: "tmdb",
+        tmdbSourceType: "DISCOVER",
+        title: "Discover",
+        mediaType: "TV",
+        sortBy: "popularity.desc",
+        filters: {
+          withGenres: "18",
+          withoutGenres: "35",
+          releaseDateGte: "2015-01-01",
+          releaseDateLte: "2019-12-31",
+          voteAverageGte: 6,
+          voteAverageLte: 9,
+          voteCountGte: 200,
+          withOriginalLanguage: "ko",
+          withOriginCountry: "KR",
+          withCompanies: "41077",
+          withoutCompanies: "2",
+          withNetworks: "213,49",
+        },
+      });
+    });
+
+    it("keeps the 50-vote floor under a minimum rating when no vote count is given, and offers networks for shows only", async () => {
+      const user = userEvent.setup();
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByText("More filters"));
+      expect(screen.queryByRole("group", { name: "Networks" })).not.toBeInTheDocument();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Rated at least" }), "7");
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect((await addedSource(user)).filters).toEqual({ voteAverageGte: 7, voteCountGte: 50 });
+    });
+
+    it("shows a TV-made source's filters when editing it, and keeps keywords and providers on save", async () => {
+      const user = userEvent.setup();
+      const fromTv = {
+        provider: "tmdb" as const,
+        tmdbSourceType: "DISCOVER" as const,
+        title: "Korean thrillers",
+        mediaType: "TV" as const,
+        sortBy: "first_air_date.desc",
+        tvOnlySourceField: "kept",
+        filters: {
+          withGenres: "80|9648",
+          withoutGenres: "16",
+          releaseDateGte: "2010-01-01",
+          releaseDateLte: null,
+          voteAverageGte: 6.5,
+          voteAverageLte: 9,
+          voteCountGte: 100,
+          withOriginalLanguage: "ko",
+          withOriginCountry: "KR",
+          withKeywords: "9715,818",
+          withoutKeywords: "210024",
+          withCompanies: "420",
+          withoutCompanies: "2",
+          withNetworks: "213,9999",
+          year: null,
+          watchRegion: "US",
+          withWatchProviders: "8|119",
+          withoutWatchProviders: "337",
+        },
+      };
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [fromTv] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB series/ }));
+      expect(screen.getByLabelText("Row title")).toHaveValue("Korean thrillers");
+      expect(screen.getByRole("button", { name: "Crime, included" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mystery, included" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Animation, left out" })).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Rated at least" })).toHaveValue("6.5");
+      expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("first_air_date.desc");
+      // Open already, since the TV set filters in it.
+      expect(screen.getByText("More filters").closest("details")).toHaveAttribute("open");
+      expect(screen.getByLabelText("Released from")).toHaveValue("2010-01-01");
+      expect(screen.getByRole("combobox", { name: "Rated at most" })).toHaveValue("9");
+      expect(screen.getByLabelText("At least this many votes")).toHaveValue("100");
+      expect(screen.getByRole("combobox", { name: "Original language" })).toHaveValue("ko");
+      expect(screen.getByRole("combobox", { name: "Country of origin" })).toHaveValue("KR");
+      expect(screen.getByRole("list", { name: "From studios" })).toHaveTextContent("Studio 420");
+      expect(screen.getByRole("list", { name: "Not from studios" })).toHaveTextContent("Studio 2");
+      expect(screen.getByRole("button", { name: "Netflix" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Network 9999" })).toHaveAttribute("aria-pressed", "true");
+
+      await user.selectOptions(screen.getByRole("combobox", { name: "Original language" }), "ja");
+      await user.click(screen.getByRole("button", { name: "Update source" }));
+
+      expect(screen.getByRole("list", { name: "Sources in Picks" }).querySelectorAll("li")).toHaveLength(1);
+      // Filters the TV left null are dropped, which the TV reads the same way.
+      const filters: Record<string, unknown> = { ...fromTv.filters, withOriginalLanguage: "ja" };
+      delete filters.releaseDateLte;
+      delete filters.year;
+      expect(await addedSource(user)).toEqual({ ...fromTv, filters });
+    });
+    it("updates the source that was opened even when an Undo shifts it to another place", async () => {
+      const user = userEvent.setup();
+      const discover = (title: string) => ({ provider: "tmdb" as const, tmdbSourceType: "DISCOVER" as const, title, mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: {} });
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [discover("First"), discover("Second")] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getAllByRole("button", { name: /^Remove TMDB/ })[0]!);
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB/ }));
+      expect(screen.getByLabelText("Row title")).toHaveValue("Second");
+      // Puts First back in front of the source being edited.
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      await user.clear(screen.getByLabelText("Row title"));
+      await user.type(screen.getByLabelText("Row title"), "Second, edited");
+      await user.click(screen.getByRole("button", { name: "Update source" }));
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      const titles = (saveCollections.mock.calls[0]![0][0]!.folders[0]!.sources ?? []).map((source) => source.title);
+      expect(titles).toEqual(["First", "Second, edited"]);
+    });
+  });
+
+  describe("artwork", () => {
+    const WITH_ART: Collection = {
+      ...FROM_TV,
+      backdropImageUrl: "https://img.example/row.jpg",
+      folders: [
+        {
+          ...FROM_TV.folders[0]!,
+          coverImageUrl: "https://img.example/cover.jpg",
+          focusGifUrl: "https://img.example/focus.gif",
+          focusGifEnabled: false,
+          heroBackdropUrl: "https://img.example/hero.jpg",
+          heroVideoUrl: "https://img.example/hero.mp4",
+          titleLogoUrl: "https://img.example/logo.png",
+          hideTitle: true,
+        },
+      ],
+    };
+    const loadWithArt = () =>
+      getCollections.mockResolvedValue({ collections: [WITH_ART], updatedAt: "2026-10-26T10:00:00.000Z", version: 3 });
+
+    const saveAndRead = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveCollections).toHaveBeenCalled());
+      return saveCollections.mock.calls[0]![0];
+    };
+
+    it("saves typed artwork addresses into the folder and the folder row", async () => {
+      const user = userEvent.setup();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      await user.type(screen.getByLabelText("Cover image"), "https://img.example/cover.jpg");
+      await user.type(screen.getByLabelText("Focus GIF"), "https://img.example/focus.gif");
+      await user.click(screen.getByRole("switch", { name: "Play the GIF on focus" }));
+      await user.type(screen.getByLabelText("Hero backdrop"), "https://img.example/hero.jpg");
+      await user.type(screen.getByLabelText("Hero video"), "https://img.example/hero.mp4");
+      await user.type(screen.getByLabelText("Title logo"), "https://img.example/logo.png");
+      await user.click(screen.getByRole("switch", { name: "Hide title" }));
+      await user.type(screen.getByLabelText("Backdrop image URL"), "https://img.example/row.jpg");
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual(WITH_ART);
+    });
+
+    it("shows a thumbnail of an image address, and drops it when it fails to load", async () => {
+      loadWithArt();
+      await renderSection();
+
+      const cover = document.querySelector<HTMLImageElement>('img[src="https://img.example/cover.jpg"]');
+      expect(cover).not.toBeNull();
+      expect(document.querySelector('img[src="https://img.example/row.jpg"]')).not.toBeNull();
+      // A video gets no thumbnail.
+      expect(document.querySelector('img[src="https://img.example/hero.mp4"]')).toBeNull();
+      fireEvent.error(cover!);
+      expect(document.querySelector('img[src="https://img.example/cover.jpg"]')).toBeNull();
+    });
+
+    it("clears a value set on the TV by saving null", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      await user.clear(screen.getByLabelText("Cover image"));
+      await user.clear(screen.getByLabelText("Backdrop image URL"));
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual({ ...WITH_ART, backdropImageUrl: null, folders: [{ ...WITH_ART.folders[0], coverImageUrl: null }] });
+    });
+
+    it("shows an error for an address that isn't http(s) and doesn't save it", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Title logo");
+      fireEvent.change(field, { target: { value: "ftp://img.example/other.png" } });
+      expect(field).toHaveValue("ftp://img.example/other.png");
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription("Use an address starting with http:// or https://.");
+      await user.type(screen.getByLabelText("Folder title"), "!");
+
+      // The TV's logo stays; the edit made alongside it saves.
+      const saved = await saveAndRead(user);
+      expect(saved[0]!.folders[0]).toEqual({ ...WITH_ART.folders[0], title: "Picks!" });
+    });
+
+    it("takes only an address with a host", async () => {
+      await renderSection();
+
+      fireEvent.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Cover image");
+      fireEvent.change(field, { target: { value: "https://?" } });
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      fireEvent.change(field, { target: { value: "https://img.example/a.jpg" } });
+      expect(field).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("drops a held-back invalid address on Discard", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      fireEvent.change(screen.getByLabelText("Title logo"), { target: { value: "ftp://img.example/other.png" } });
+      await user.type(screen.getByLabelText("Folder title"), "!");
+      await user.click(screen.getByRole("button", { name: "Discard" }));
+
+      await user.click(screen.getByText("Artwork"));
+      const field = screen.getByLabelText("Title logo");
+      expect(field).toHaveValue("https://img.example/logo.png");
+      expect(field).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("carries the TV's artwork through an unrelated edit untouched", async () => {
+      const user = userEvent.setup();
+      loadWithArt();
+      await renderSection();
+
+      await user.click(screen.getByText("Artwork"));
+      expect(screen.getByLabelText("Cover image")).toHaveValue("https://img.example/cover.jpg");
+      expect(screen.getByRole("switch", { name: "Play the GIF on focus" })).not.toBeChecked();
+      expect(screen.getByRole("switch", { name: "Hide title" })).toBeChecked();
+      await user.type(screen.getByLabelText("Folder title"), "!");
+
+      const saved = await saveAndRead(user);
+      expect(saved[0]).toEqual({ ...WITH_ART, folders: [{ ...WITH_ART.folders[0], title: "Picks!" }] });
+    });
+  });
 });

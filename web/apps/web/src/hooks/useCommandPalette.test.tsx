@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router";
 import { useCommandPalette } from "./useCommandPalette";
 import { useEscapeKey } from "./useEscapeKey";
 
@@ -11,9 +12,18 @@ function OpenOverlay() {
   return null;
 }
 
-function Harness({ overlayOpen = false }: { overlayOpen?: boolean }) {
+function Palette({ overlayOpen }: { overlayOpen: boolean }) {
   palette = useCommandPalette();
   return overlayOpen ? <OpenOverlay /> : null;
+}
+
+// Open is a history entry now (#1075), so the hook needs a router.
+function Harness({ overlayOpen = false }: { overlayOpen?: boolean }) {
+  return (
+    <MemoryRouter>
+      <Palette overlayOpen={overlayOpen} />
+    </MemoryRouter>
+  );
 }
 
 const pressShortcut = (init: Partial<KeyboardEventInit> = {}) =>

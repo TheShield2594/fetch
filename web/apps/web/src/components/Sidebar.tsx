@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router";
-import { BarChart3, CalendarDays, Compass, History, Library, List, Pin, PinOff, Search, Settings, Tv } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { crossfadeLinkClick } from "../utils/viewTransition";
+import { List, Pin, PinOff } from "lucide-react";
+import { NAV_DESTINATIONS } from "./navDestinations";
 import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
@@ -11,6 +13,8 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { prefetchRoute } from "../utils/routePrefetch";
+import { useExitAnimation } from "../hooks/useExitAnimation";
+import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 
 /*
  * The destinations: six places to look at what you watch.
@@ -20,15 +24,11 @@ import { prefetchRoute } from "../utils/routePrefetch";
  * what it adds up to (Stats). History sits here rather than under a "manage"
  * heading because the watch record is one of the things the app is *for*, not
  * an admin screen beside Collections and Profiles.
+ *
+ * Read from NAV_DESTINATIONS, whose order is this rail's (#1072); Lists, which
+ * comes next there, is drawn as its own row below.
  */
-export const SIDEBAR_NAV_ITEMS = [
-  { to: "/", label: "Shelf", icon: Library, end: true },
-  { to: "/discover", label: "Discover", icon: Compass, end: false },
-  { to: "/search", label: "Search", icon: Search, end: false },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays, end: false },
-  { to: "/history", label: "History", icon: History, end: false },
-  { to: "/stats", label: "Stats", icon: BarChart3, end: false },
-] as const;
+export const SIDEBAR_NAV_ITEMS = NAV_DESTINATIONS.slice(0, 6).map((item) => ({ ...item, end: item.end ?? false }));
 
 /**
  * The last group: where you go to *change* things, as opposed to the six
@@ -38,13 +38,15 @@ export const SIDEBAR_NAV_ITEMS = [
  * Profiles are managed in Settings → Profiles, reached from the profile menu in
  * the footer.
  */
-export const SIDEBAR_MANAGE_ITEMS = [
-  { to: "/tv", label: "TV", icon: Tv, end: false },
-  { to: "/settings", label: "Settings", icon: Settings, end: false },
-] as const;
+export const SIDEBAR_MANAGE_ITEMS = NAV_DESTINATIONS.filter((item) => item.adultOnly).map((item) => ({ ...item, end: item.end ?? false }));
 
-/** The width from which the rail opens pinned unless someone has said otherwise. */
-const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px)";
+/**
+ * Where the rail opens pinned unless someone has said otherwise: from `lg` up,
+ * and from `md` up on a touch screen (#1076). A collapsed rail names its icons
+ * only in hover tooltips, which a finger never raises, so a tablet got a column
+ * of unlabelled icons.
+ */
+const PIN_BY_DEFAULT_QUERY = "(min-width: 1024px), (min-width: 768px) and (pointer: coarse)";
 
 /**
  * Whether the rail starts pinned: what the person last chose, or — if they have
@@ -88,19 +90,21 @@ const safeSet = (key: string, value: string) => {
  * Every row in the rail is the same box — 30px tall, 7px radius, 13px label,
  * a 17px leading glyph — whether it is a route, a list or a source. Written
  * once here because a source list that draws its three kinds of row at three
- * slightly different heights stops reading as one column.
+ * slightly different heights stops reading as one column. Under a finger the
+ * rows are 44px (`.rail-row` in index.css, #1076); the footer's pin and
+ * profile rows take the same class.
  */
 const RAIL_ROW =
-  "group relative flex items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+  "rail-row group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 /** The label over a group. Sentence case, and it fades out with the labels it heads. */
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
   return (
     <p
-      className="px-2.5 pb-1 pt-4 text-2xs font-semibold transition-opacity"
+      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE}`}
       // Quaternary rather than the secondary the rows take: a heading that
       // competes with the rows under it is a row.
-      style={{ color: "var(--text-mute)", opacity: expanded ? 1 : 0 }}
+      style={{ color: "var(--text-mute)", ...railLabelStyle(expanded) }}
       // A heading over a column of unlabelled icons names nothing, and a
       // screen reader should not read one out while the rail is a rail.
       aria-hidden={!expanded}
@@ -145,6 +149,8 @@ export function Sidebar({
   // One-time discovery hint: that the rail can be pinned open is invisible
   // until someone finds the control, so surface it once, then never again.
   const [showHint, setShowHint] = useState(false);
+  // The tip fades out as it fades in, rather than vanishing in a frame (#1094).
+  const hint = useExitAnimation(() => setShowHint(false));
   const hintSeenRef = useRef(true);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Read once: the tip is about the state the rail was found in, and re-reading
@@ -152,6 +158,11 @@ export function Sidebar({
   const pinnedAtMountRef = useRef(pinned);
   // Matches the `hidden sm:flex` this component styles itself with.
   const railVisible = useMediaQuery("(min-width: 640px)");
+  // A finger can't point at anything, so the tip doesn't ask it to (#1076).
+  const touch = useMediaQuery("(pointer: coarse)");
+  const hintText = touch
+    ? "Tap the pin to keep the labels open."
+    : "Point at an icon for its name, or pin the sidebar open to keep the labels.";
   const expanded = pinned || focused;
 
   /*
@@ -224,6 +235,7 @@ export function Sidebar({
   // the rail is collapsed to icons.
   const navRef = useRef<HTMLElement>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   /*
    * Which row is the page you are on — computed here rather than left to
    * `NavLink`, because `NavLink` matches the pathname and nothing else.
@@ -241,12 +253,18 @@ export function Sidebar({
   // in it; otherwise the Lists row is where you are.
   const openListRowShown = expanded && openListId !== null && railLists.some((list) => list.id === openListId);
   const listsRowCurrent = onListsRoute && !openListRowShown;
-  const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
+  const [marker, setMarker] = useState<{ top: number; height: number; instant: boolean } | null>(null);
+  // The rail opening or closing moves rows (the list rows come and go); the
+  // marker jumps with them rather than sliding, which read as the selection
+  // changing (#1094). Only a change of page slides it.
+  const lastExpandedRef = useRef(expanded);
   useLayoutEffect(() => {
+    const resizing = lastExpandedRef.current !== expanded;
+    lastExpandedRef.current = expanded;
     // NavLink writes aria-current on whichever link matched, which spares us
     // re-implementing its `end`/trailing-slash rules to find the same one.
     const active = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
-    setMarker(active ? { top: active.offsetTop, height: active.offsetHeight } : null);
+    setMarker(active ? { top: active.offsetTop, height: active.offsetHeight, instant: resizing } : null);
     // The search string as well as the path: the list rows differ only by
     // `?list=`, so moving between two of them is a navigation that changes
     // which row is current without changing the pathname at all.
@@ -262,7 +280,10 @@ export function Sidebar({
     // `isKids` as well: a kids profile's rail has no Settings row, and the
     // profile lands after the rail has measured, so the marker would otherwise
     // stay where that row was.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids]);
+    //
+    // `touch` because the rows are 44px under a coarse pointer and 30px under
+    // a fine one (#1076): a pointer change moves every row.
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids, touch]);
 
   useEffect(() => {
     // #1064: a read that cannot happen at all counts as seen — the alternative
@@ -292,8 +313,8 @@ export function Sidebar({
     safeSet(HINT_KEY, "1");
     // A discovery tip is not an alert — let it retire on its own if it is
     // ignored, rather than leaving a card parked over the page forever.
-    hintTimerRef.current = setTimeout(() => setShowHint(false), HINT_AUTO_DISMISS_MS);
-  }, [railVisible]);
+    hintTimerRef.current = setTimeout(hint.requestClose, HINT_AUTO_DISMISS_MS);
+  }, [railVisible, hint.requestClose]);
 
   useEffect(() => () => {
     clearTimeout(hintTimerRef.current);
@@ -301,7 +322,7 @@ export function Sidebar({
 
   const dismissHint = () => {
     clearTimeout(hintTimerRef.current);
-    setShowHint(false);
+    hint.requestClose();
     hintSeenRef.current = true;
     safeSet(HINT_KEY, "1");
   };
@@ -347,7 +368,7 @@ export function Sidebar({
       // Named because the Lists page has a complementary landmark of its own,
       // and two unnamed ones are indistinguishable in a landmark list.
       aria-label="Sidebar"
-      className="fixed inset-y-0 left-0 z-40 hidden sm:flex"
+      className="fixed inset-y-0 left-0 z-rail hidden sm:flex"
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
@@ -380,15 +401,15 @@ export function Sidebar({
           // scrolls past behind it.
           background: "color-mix(in srgb, var(--bg-1) 86%, transparent)",
           borderRight: "0.5px solid var(--border)",
-          boxShadow: expanded && !pinned ? "8px 0 24px rgba(0,0,0,0.18)" : "none",
+          boxShadow: expanded && !pinned ? "var(--elevation-rail)" : "none",
           transitionTimingFunction: "var(--ease-settle)",
         }}
       >
         <div className="flex items-center gap-2.5 px-4 pb-5" style={{ color: "var(--text)" }}>
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
-            className="vt-wordmark h-4 w-auto flex-none transition-opacity"
-            style={{ opacity: expanded ? 1 : 0 }}
+            className={`vt-wordmark h-4 w-auto flex-none ${RAIL_LABEL_FADE}`}
+            style={railLabelStyle(expanded)}
           />
         </div>
 
@@ -408,7 +429,7 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-2.5 top-0 rounded-[0.4375rem] transition-transform duration-base"
+              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base"}`}
               style={{
                 height: marker.height,
                 transform: `translateY(${marker.top}px)`,
@@ -432,6 +453,8 @@ export function Sidebar({
               // is asked for. Keyboard focus counts as an approach too.
               onPointerEnter={() => prefetchRoute(item.to)}
               onFocus={() => prefetchRoute(item.to)}
+              // A crossfade between the two pages where the browser has one (#1096).
+              onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
             >
               {/* --nav-glyph: accent-tinted whether or not the row is selected
                   in most themes, which is how a source list draws its glyphs —
@@ -443,7 +466,7 @@ export function Sidebar({
                 strokeWidth={2}
                 style={{ color: "var(--nav-glyph)" }}
               />
-              <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+              <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
                 {item.label}
               </span>
             </NavLink>
@@ -516,7 +539,7 @@ export function Sidebar({
               strokeWidth={2}
               style={{ color: "var(--nav-glyph)" }}
             />
-            <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
               {expanded && railLists.length > 0 ? "All lists" : "Lists"}
             </span>
           </Link>
@@ -536,6 +559,7 @@ export function Sidebar({
                 title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}
+                onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
               >
                 <span className="relative flex flex-none">
                   <item.icon
@@ -548,7 +572,7 @@ export function Sidebar({
                       message (SC 1.4.1). */}
                   {dot && <span aria-hidden="true" className={`${healthDotClass(dot)} absolute -right-1 -top-1`} />}
                 </span>
-                <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+                <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
                   {item.label}
                 </span>
                 {dot && <span className="sr-only">, {worstHealthLabel(dot)}</span>}
@@ -566,7 +590,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={togglePin}
-            className="flex w-full items-center gap-2.5 rounded-[0.4375rem] px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            className="rail-row flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-dim)" }}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
             title={expanded ? undefined : pinned ? "Unpin sidebar" : "Pin sidebar open"}
@@ -576,7 +600,7 @@ export function Sidebar({
             ) : (
               <Pin className="h-[1.0625rem] w-[1.0625rem] flex-none" strokeWidth={2} />
             )}
-            <span className="whitespace-nowrap" style={{ opacity: expanded ? 1 : 0 }}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
               {pinned ? "Unpin" : "Pin open"}
             </span>
           </button>
@@ -597,21 +621,25 @@ export function Sidebar({
           outside it, the button is still the very next tab stop. */}
       <div role="status" className="sr-only">
         {showHint
-          ? "Quick tip: Point at an icon for its name, or pin the sidebar open to keep the labels."
+          ? `Quick tip: ${hintText}`
           : null}
       </div>
       {showHint && (
         <div
-          className="absolute bottom-4 w-56 rounded-lg p-3 text-xs shadow-e2 transition-[left] duration-base ease-out"
+          // Moved by transform rather than `left`, on the rail's own curve, and
+          // held clear of a landscape notch the way the rail is (#1094).
+          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base`}
+          onAnimationEnd={hint.onExitAnimationEnd}
           style={{
-            left: expanded ? "15.5rem" : "4.5rem",
+            transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))`,
+            transitionTimingFunction: "var(--ease-settle)",
             background: "var(--surface-strong)",
             border: "1px solid var(--border-strong)",
           }}
         >
           <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
           <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
-            Point at an icon for its name, or pin the sidebar open to keep the labels.
+            {hintText}
           </p>
           <button
             type="button"

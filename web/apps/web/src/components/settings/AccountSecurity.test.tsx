@@ -208,7 +208,8 @@ describe("changing the password", () => {
     await user.type(screen.getByLabelText("Confirm new password"), "short");
     await user.click(screen.getByRole("button", { name: "Change password" }));
 
-    expect(await screen.findByText(/use at least 8 characters/i)).toBeInTheDocument();
+    // #1217: the rule line is the complaint, once, in the error style.
+    expect(await screen.findByText("At least 8 characters")).toHaveClass("text-danger");
     expect(api.changePassword).not.toHaveBeenCalled();
   });
 

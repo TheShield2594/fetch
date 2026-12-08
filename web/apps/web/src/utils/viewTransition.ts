@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 /*
  * Poster-to-panel continuity when a title opens.
  *
@@ -79,7 +81,7 @@ function markEntered(): void {
   });
 }
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
@@ -168,3 +170,69 @@ export function handOffWithTransition(update: () => void): void {
   }
 }
 
+
+/**
+ * A route change from the tab bar or the rail as a short crossfade of the
+ * whole page (#1096), where it used to cut the old page out and fade the new
+ * one in. Calls `go` directly — leaving `.route-enter` to play as before —
+ * whenever the crossfade can't or shouldn't run: no View Transitions API,
+ * reduced motion, another transition (the title morph) in flight, the title
+ * panel open, or a link to the page already showing.
+ */
+export function navigateWithTransition(to: string, go: () => void): void {
+  const doc = document as ViewTransitionDocument;
+  const panelOpen = document.querySelector(`[${TITLE_ART_ATTR}]`) !== null;
+  if (
+    running ||
+    panelOpen ||
+    to === window.location.pathname ||
+    typeof doc.startViewTransition !== "function" ||
+    reducedMotion()
+  ) {
+    go();
+    return;
+  }
+  running = true;
+  const root = document.documentElement;
+  // Fast tier, and the page's own `.route-enter` held off: the crossfade is
+  // the entrance, and fading the new page in again under it would be two.
+  root.classList.add("vt-route");
+  const done = () => {
+    root.classList.remove("vt-route");
+    running = false;
+  };
+  try {
+    const before = document.querySelector(".route-enter");
+    const transition = doc.startViewTransition(async () => {
+      go();
+      // The router renders the new page a commit later: wait for its
+      // `.route-enter` (keyed by path in App.tsx) before the new snapshot.
+      await waitFor(
+        () => {
+          const now = document.querySelector(".route-enter");
+          return now !== null && now !== before;
+        },
+        { afterChange: true }
+      );
+      // Its entrance stays off once the class above is gone, as an overlay
+      // the title morph brought in does.
+      document.querySelector(".route-enter")?.setAttribute(ENTERED_ATTR, "");
+    });
+    settle(transition, done);
+  } catch {
+    done();
+    go();
+  }
+}
+
+/**
+ * A link's click, routed through `navigateWithTransition`. Leaves modified
+ * and non-primary clicks (a new tab, a new window) to the browser.
+ */
+export function crossfadeLinkClick(event: MouseEvent<HTMLAnchorElement>, to: string, go: () => void): void {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  navigateWithTransition(to, go);
+}

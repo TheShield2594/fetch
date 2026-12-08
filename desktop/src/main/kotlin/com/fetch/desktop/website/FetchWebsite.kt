@@ -418,15 +418,18 @@ class FetchWebsiteClient(
         )
     }
 
-    /** Tells the website which build this is and how the last sync went, for its overview. */
-    suspend fun reportSync(appVersion: String, flavor: String, ok: Boolean, error: String?) {
+    /**
+     * Tells the website which build this is and how the last sync went, for its overview.
+     * [profileId] is the website profile the sync was for, as on TV.
+     */
+    suspend fun reportSync(appVersion: String, flavor: String, ok: Boolean, error: String?, profileId: String? = null) {
         val body = buildJsonObject {
             put("appVersion", appVersion)
             put("flavor", flavor)
             put("ok", ok)
             if (!ok && !error.isNullOrBlank()) put("error", error.take(MAX_REPORTED_ERROR_LENGTH))
         }.toString()
-        authedText("devices/me/report", "PUT", body)
+        authedText("devices/me/report", "PUT", body, profileId = profileId)
     }
 
     // --- Watch state and lists (the website as a tracking provider, as the TV calls it) ---

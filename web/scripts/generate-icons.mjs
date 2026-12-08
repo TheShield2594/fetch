@@ -1,5 +1,6 @@
 // Generates the app icons in apps/web/public/ from the mark in
-// apps/web/public/logo.svg: the two PWA icons and the .ico the browser tab
+// apps/web/public/logo.svg: the PWA icons (including the monochrome one), the
+// installed app's long-press shortcut icons, and the .ico the browser tab
 // falls back to.
 //
 // The assets are committed, so this only needs re-running when the mark
@@ -11,7 +12,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadSharp, logoSvg, maskableSvg, repoRoot } from "./brand.mjs";
+import { loadSharp, logoSvg, maskableSvg, monochromeSvg, repoRoot, shortcutSvg } from "./brand.mjs";
 
 const PUBLIC_DIR = join(repoRoot, "apps/web/public");
 
@@ -29,9 +30,37 @@ const TARGETS = [
 ];
 const ICO_SIZES = [16, 32, 48];
 
+// One 96px icon per long-press shortcut (apps/web/src/pwa-shortcuts.ts names
+// the files; pwa-shortcuts.test.ts fails if one is missing). The glyphs are the
+// Lucide icons the app's own navigation draws for the same pages — compass,
+// search, list, calendar-days — copied from lucide-react's icon data so this
+// script needs nothing but sharp.
+const SHORTCUT_SIZE = 96;
+const SHORTCUT_GLYPHS = {
+  "icons/shortcut-discover.png":
+    '<circle cx="12" cy="12" r="10"/>' +
+    '<path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
+  "icons/shortcut-search.png": '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  "icons/shortcut-lists.png":
+    '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/>' +
+    '<path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+  "icons/shortcut-calendar.png":
+    '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>' +
+    '<path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/>' +
+    '<path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+};
+
 const sharp = await loadSharp("generate-icons.mjs");
 const tile = await logoSvg();
 const maskable = await maskableSvg(MASKABLE_GLYPH_SCALE);
+
+/** An SVG rendered at its final size, as PNG bytes. */
+async function render(svg, size) {
+  return sharp(svg, { density: Math.max(72, (size / 100) * 72 * 4) })
+    .resize(size, size)
+    .png({ compressionLevel: 9, effort: 10 })
+    .toBuffer();
+}
 
 /**
  * The mark rendered at its final size, as PNG bytes. Rendered from the SVG at
@@ -39,10 +68,7 @@ const maskable = await maskableSvg(MASKABLE_GLYPH_SCALE);
  * own correctly sampled edges.
  */
 async function icon(size, isMaskable = false) {
-  return sharp(isMaskable ? maskable : tile, { density: Math.max(72, (size / 100) * 72 * 4) })
-    .resize(size, size)
-    .png({ compressionLevel: 9, effort: 10 })
-    .toBuffer();
+  return render(isMaskable ? maskable : tile, size);
 }
 
 /**
@@ -78,6 +104,16 @@ await mkdir(join(PUBLIC_DIR, "icons"), { recursive: true });
 for (const target of TARGETS) {
   await writeFile(join(PUBLIC_DIR, target.file), await icon(target.size, target.maskable));
   console.log(`Wrote apps/web/public/${target.file}`);
+}
+
+// The `monochrome` icon: padded like the maskable one, since a themed launcher
+// crops it the same way.
+await writeFile(join(PUBLIC_DIR, "icons/icon-monochrome.png"), await render(await monochromeSvg(MASKABLE_GLYPH_SCALE), 512));
+console.log("Wrote apps/web/public/icons/icon-monochrome.png");
+
+for (const [file, glyph] of Object.entries(SHORTCUT_GLYPHS)) {
+  await writeFile(join(PUBLIC_DIR, file), await render(await shortcutSvg(glyph), SHORTCUT_SIZE));
+  console.log(`Wrote apps/web/public/${file}`);
 }
 
 const frames = [];

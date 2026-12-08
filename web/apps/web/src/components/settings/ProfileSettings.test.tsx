@@ -148,6 +148,58 @@ describe("ProfileSettings", () => {
   });
 });
 
+describe("ProfileSettings PIN notice (#1149)", () => {
+  const KIDS_ON = { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false } as const;
+  const SAM: Profile = { id: "p-sam", name: "Sam", hasPin: false };
+  const notice = () => screen.queryByTestId("unprotected-profiles-notice");
+
+  it("names the grown-up profiles a kids profile could switch into", async () => {
+    getProfiles.mockResolvedValue({ profiles: [ALEX, SAM, { ...KID, parental: KIDS_ON }] });
+    await renderSettings();
+
+    const box = notice();
+    expect(box).not.toBeNull();
+    expect(box).toHaveTextContent("A kids profile can switch into Alex and Sam on this website, because they have no PIN.");
+    // Alex is in use, so the way in is Alex's own sheet.
+    expect(within(box!).getByRole("button", { name: "Set a PIN for Alex" })).toBeInTheDocument();
+  });
+
+  it("opens the profile's sheet from the notice when the profile is in use", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [ALEX, { ...KID, parental: KIDS_ON }] });
+    await renderSettings();
+
+    await user.click(within(notice()!).getByRole("button", { name: "Set a PIN for Alex" }));
+    expect(await screen.findByRole("dialog", { name: "Edit Alex" })).toBeInTheDocument();
+  });
+
+  it("offers the switcher when the profile in use already has a PIN", async () => {
+    const user = userEvent.setup();
+    const pinned: Profile = { ...ALEX, hasPin: true };
+    activeProfile = pinned;
+    getProfiles.mockResolvedValue({ profiles: [pinned, SAM, { ...KID, parental: KIDS_ON }] });
+    await renderSettings();
+
+    expect(notice()).toHaveTextContent("switch into Sam on this website, because it has no PIN");
+    await user.click(within(notice()!).getByRole("button", { name: "Switch profile" }));
+    expect(openSwitcher).toHaveBeenCalled();
+  });
+
+  it("is hidden when every grown-up profile has a PIN", async () => {
+    getProfiles.mockResolvedValue({ profiles: [{ ...ALEX, hasPin: true }, { ...KID, parental: KIDS_ON }] });
+    await renderSettings();
+
+    expect(notice()).toBeNull();
+  });
+
+  it("is hidden when there is no kids profile", async () => {
+    getProfiles.mockResolvedValue({ profiles: [ALEX, SAM] });
+    await renderSettings();
+
+    expect(notice()).toBeNull();
+  });
+});
+
 describe("ProfileSettings editing", () => {
   it("renames the profile, updates the one in use and says so", async () => {
     const user = userEvent.setup();

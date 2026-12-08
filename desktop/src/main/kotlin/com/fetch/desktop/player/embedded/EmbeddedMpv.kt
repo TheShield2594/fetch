@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.player.MpvProgress
 import com.fetch.desktop.player.YtDlp
+import com.fetch.tv.core.player.MpvAudioDynamicsFilter
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -387,23 +388,71 @@ class EmbeddedMpv private constructor(
     /** Options given to [create] that mpv refused, as written; reported with each [load]'s. */
     private var startupRejected: List<String> = emptyList()
 
+    /** The boost and Night mode last given to [applyAudioDynamics] (#967), with the cap passed with them. */
+    @Volatile private var dynamicsDb = 0
+    @Volatile private var dynamicsNight = false
+    @Volatile private var dynamicsMaxDb = MpvAudioDynamicsFilter.MAX_DB
+    /** The dynamics graph actually in mpv's `af` list as `@fetchdynamics`; null when there is none. */
+    @Volatile private var dynamicsApplied: String? = null
+    /** The player volume the applied graph was built for, so the pinned property can be told from the requested one. */
+    @Volatile private var dynamicsVolume = MpvAudioDynamicsFilter.VOLUME_PERCENT
+
     /**
      * The volume and mute to open with (the ones the last player closed with, #760). Called on
      * the UI thread: [volume] and [muted] read right away, before mpv reports them back.
      */
     fun restoreVolume(volume: Double, muted: Boolean) {
         val level = volume.coerceIn(0.0, MAX_VOLUME)
-        set("volume", level.toString())
-        set("mute", if (muted) "yes" else "no")
         this.volume = level
         this.muted = muted
+        set("mute", if (muted) "yes" else "no")
+        // The volume property goes through the dynamics entry, which carries the above-100% part.
+        applyDynamics(level)
     }
 
     fun togglePause() = set("pause", if (paused) "no" else "yes")
     fun pause(value: Boolean) = set("pause", if (value) "yes" else "no")
     fun seekTo(seconds: Double) = command("seek", seconds.coerceAtLeast(0.0).toString(), "absolute")
     fun seekBy(seconds: Double) = command("seek", seconds.toString(), "relative")
-    fun changeVolume(value: Double) = set("volume", value.coerceIn(0.0, MAX_VOLUME).toString())
+
+    /**
+     * Sets the player's volume to [value] (as the slider and MPRIS do). The requested level is
+     * kept here even above 100%, folded into the dynamics entry while it carries that part
+     * (#967), so the volume property itself never has to clip.
+     */
+    fun changeVolume(value: Double) {
+        val level = value.coerceIn(0.0, MAX_VOLUME)
+        ui { volume = level }
+        applyDynamics(level)
+    }
+
+    /**
+     * The boost and Night mode while playing (#967), as the TV's in-player amplification (#633):
+     * one labelled `af` entry carries the boost (capped at [maxDb], the caller's) with Night
+     * mode's compressor ahead of it, and any player volume above 100% inside it, so amplifying
+     * never clips. Call whenever the settings change; the entry is swapped in place.
+     */
+    fun applyAudioDynamics(amplificationDb: Int, nightMode: Boolean, maxDb: Int = MpvAudioDynamicsFilter.MAX_DB) {
+        dynamicsDb = amplificationDb
+        dynamicsNight = nightMode
+        dynamicsMaxDb = maxDb
+        applyDynamics()
+    }
+
+    /**
+     * Brings the `@fetchdynamics` entry and the `volume` property in line with the settings and
+     * [level] (the player's volume): while the entry exists the part of the volume above 100%
+     * rides inside it, so the property stays at unity and mpv never clips (#967).
+     */
+    private fun applyDynamics(level: Double = volume) {
+        val graph = MpvAudioDynamicsFilter.graph(dynamicsDb, dynamicsNight, dynamicsMaxDb, level)
+        if (graph != dynamicsApplied) {
+            MpvAudioDynamicsFilter.commands(dynamicsDb, dynamicsNight, dynamicsMaxDb, level).forEach { runCommand(*it) }
+            dynamicsApplied = graph
+        }
+        dynamicsVolume = level
+        set("volume", (if (volumePinned(graph, level)) MpvAudioDynamicsFilter.VOLUME_PERCENT else level).toString())
+    }
 
     /**
      * Gives up on the file with [failure] (the watchdogs, #764): the error screen replaces the
@@ -668,7 +717,11 @@ class EmbeddedMpv private constructor(
                 }
             }
             "seekable" -> data?.getInt(0)?.let { v -> ui { seekable = v != 0 } }
-            "volume" -> data?.getDouble(0)?.let { v -> ui { volume = v } }
+            "volume" -> data?.getDouble(0)?.let { v -> ui {
+                // While the dynamics entry carries the above-100% part, the property reads back its
+                // pinned unity (#967): keep the requested volume, and only trust matching echoes.
+                if (!volumePinned(dynamicsApplied, dynamicsVolume)) volume = v
+            } }
             "mute" -> data?.getInt(0)?.let { v -> ui { muted = v != 0 } }
             "dwidth" -> data?.getLong(0)?.let { videoWidth = it.toInt(); frameReady.release() }
             "dheight" -> data?.getLong(0)?.let { videoHeight = it.toInt(); frameReady.release() }
@@ -1005,6 +1058,14 @@ class EmbeddedMpv private constructor(
          * #764), on top of Settings' volume boost.
          */
         const val MAX_VOLUME = 200.0
+
+        /**
+         * True while the dynamics entry [graph] (null for none) carries the part of [volume]
+         * above 100% (#967): mpv's `volume` property then reads back its pinned unity, so its
+         * echoes must not overwrite the requested volume, and the property is set to that unity.
+         */
+        internal fun volumePinned(graph: String?, volume: Double): Boolean =
+            graph != null && volume > MpvAudioDynamicsFilter.VOLUME_PERCENT
 
         private val trackJson = Json { ignoreUnknownKeys = true }
 

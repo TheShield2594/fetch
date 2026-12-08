@@ -149,6 +149,21 @@ export type WatchStats = {
   totalEpisodes: number;
   totalPlays: number;
   playsThisWeek: number;
+  /**
+   * Minutes of watching over all history — each event's runtime times its
+   * plays, summed. Absent from an API older than the field.
+   */
+  totalRuntimeMinutes?: number | undefined;
+};
+
+/** When the profile watches: plays by weekday and by hour, in `timeZone`. */
+export type WatchPattern = {
+  /** Seven counts, Monday first. */
+  weekdays: number[];
+  /** Twenty-four counts, midnight first. */
+  hours: number[];
+  /** The zone the server cut days and hours in: the one asked for, or UTC. */
+  timeZone: string;
 };
 
 export type DetailedWatchStats = {
@@ -157,6 +172,16 @@ export type DetailedWatchStats = {
   currentStreak: number;
   longestStreak: number;
   topRated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  /**
+   * The networks of the shows watched, most episode plays first, at most ten.
+   * Absent from an API older than the field.
+   */
+  topNetworks?: { network: string; shows: number; episodes: number }[] | undefined;
+  /**
+   * How many watched shows have a known network (`known`) out of all of them
+   * (`total`): a network is only filled in once a show's details are fetched.
+   */
+  networkCoverage?: { known: number; total: number } | undefined;
 };
 
 export type YearInReviewStats = {
@@ -490,14 +515,26 @@ export type CollectionSource = {
 
 export type TmdbSourceType = "LIST" | "COLLECTION" | "COMPANY" | "NETWORK" | "DISCOVER" | "PERSON" | "DIRECTOR";
 
+/** The TV's `TmdbCollectionFilters`; id lists are comma-separated strings, as TMDB takes them. */
 export type TmdbCollectionFilters = {
   withGenres?: string | null | undefined;
+  withoutGenres?: string | null | undefined;
   releaseDateGte?: string | null | undefined;
   releaseDateLte?: string | null | undefined;
   voteAverageGte?: number | null | undefined;
+  voteAverageLte?: number | null | undefined;
   voteCountGte?: number | null | undefined;
   withOriginalLanguage?: string | null | undefined;
+  withOriginCountry?: string | null | undefined;
+  withKeywords?: string | null | undefined;
+  withoutKeywords?: string | null | undefined;
+  withCompanies?: string | null | undefined;
+  withoutCompanies?: string | null | undefined;
+  withNetworks?: string | null | undefined;
   year?: number | null | undefined;
+  watchRegion?: string | null | undefined;
+  withWatchProviders?: string | null | undefined;
+  withoutWatchProviders?: string | null | undefined;
   [key: string]: unknown;
 };
 
@@ -505,10 +542,17 @@ export type CollectionFolder = {
   id: string;
   title: string;
   coverImageUrl?: string | null | undefined;
+  /** Plays on the folder's tile while it has focus on the TV. */
+  focusGifUrl?: string | null | undefined;
+  /** The TV treats a missing value as `true`. */
+  focusGifEnabled?: boolean | undefined;
   coverEmoji?: string | null | undefined;
   tileShape?: "POSTER" | "LANDSCAPE" | "SQUARE" | undefined;
   hideTitle?: boolean | undefined;
   sources?: CollectionSource[] | undefined;
+  heroBackdropUrl?: string | null | undefined;
+  heroVideoUrl?: string | null | undefined;
+  titleLogoUrl?: string | null | undefined;
   [key: string]: unknown;
 };
 

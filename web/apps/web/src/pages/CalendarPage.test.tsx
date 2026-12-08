@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEntry } from "../api";
@@ -7,6 +7,7 @@ import { ToastProvider } from "../hooks/useToast";
 import { CalendarPage } from "./CalendarPage";
 import { agendaWindow } from "../utils/calendarDate";
 import { setWeekStartOverride } from "../utils/weekStart";
+import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -120,12 +121,19 @@ function LocationProbe() {
 }
 const currentSearch = () => screen.getByTestId("location").textContent;
 
+// Whether the last navigation pushed or replaced: a filter's write must
+// replace, so one Back leaves the calendar rather than undoing the filter.
+function NavigationProbe() {
+  return <output data-testid="nav-type">{useNavigationType()}</output>;
+}
+
 const renderPage = (url = "/calendar") =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <CalendarPage />
         <LocationProbe />
+        <NavigationProbe />
       </ToastProvider>
     </MemoryRouter>
   );
@@ -390,6 +398,97 @@ describe("CalendarPage agenda", () => {
 
     expect(await screen.findByText("Nothing coming up")).toBeInTheDocument();
     expect(screen.getByText(/films and shows on your Watchlist/i)).toBeInTheDocument();
+  });
+});
+
+// #1075: the day list is in history, as `?day=`.
+describe("CalendarPage day list and Back", () => {
+  function BackButton() {
+    const navigate = useNavigate();
+    return <button type="button" onClick={() => void navigate(-1)}>Browser back</button>;
+  }
+  function PathProbe() {
+    const location = useLocation();
+    return <output data-testid="where">{location.pathname + location.search}</output>;
+  }
+  const where = () => screen.getByTestId("where").textContent;
+
+  /** Opened from the Shelf, so there is a page behind the calendar to go back to. */
+  const renderWithHistory = (url = "/calendar?view=month") =>
+    render(
+      <MemoryRouter initialEntries={["/", url]} initialIndex={1}>
+        <ToastProvider>
+          <TitlePanelProvider pageTitle="Calendar" appName="Fetch">
+            <CalendarPage />
+            <PathProbe />
+            <BackButton />
+          </TitlePanelProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+  it("puts the open day in the address, and Back closes it on the same page", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(where()).toBe(`/calendar?view=month&day=${MID_MONTH}`);
+
+    await user.click(screen.getByRole("button", { name: "Browser back", hidden: true }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(where()).toBe("/calendar?view=month");
+  });
+
+  it("leaves no entry behind when closed with its button", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /close dialog/i }));
+    await waitFor(() => expect(where()).toBe("/calendar?view=month"), { timeout: 1000 });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // One Back leaves the calendar, as it would have before the day was opened.
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+    expect(where()).toBe("/");
+  });
+
+  it("comes back to the day after a title opened from it closes", async () => {
+    const user = userEvent.setup();
+    renderWithHistory();
+
+    await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /Andor/ }));
+
+    expect(where()).toContain(`day=${MID_MONTH}`);
+    expect(where()).toContain("title=series%3Att-andor");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Browser back" }));
+
+    expect(where()).toBe(`/calendar?view=month&day=${MID_MONTH}`);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("5 episodes");
+  });
+
+  it("opens the day a reloaded address names", async () => {
+    renderPage(`/calendar?view=month&day=${MID_MONTH}`);
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent("5 episodes");
+  });
+
+  it("closes a reloaded day in place, there being nothing behind it", async () => {
+    const user = userEvent.setup();
+    renderPage(`/calendar?view=month&day=${MID_MONTH}`);
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /close dialog/i }));
+
+    await waitFor(() => expect(currentSearch()).toBe("?view=month"), { timeout: 1000 });
+    expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE");
   });
 });
 
@@ -703,5 +802,94 @@ describe("CalendarPage quick mark watched (#1129)", () => {
     expect(await screen.findByRole("button", { name: "Mark watched: Foundation S2 E1" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Foundation, Watched ·/ })).not.toBeInTheDocument();
     expect(markEpisodeWatched).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CalendarPage kind filter (#1314)", () => {
+  it("narrows the agenda to films without asking again; All shows both kinds", async () => {
+    const user = userEvent.setup();
+    getCalendar.mockResolvedValue({
+      calendar: [episode("Severance", 3, daysFromToday(0)), film("Dune", daysFromToday(1))],
+    });
+    renderPage();
+    // All, the default: both kinds on screen.
+    expect(await screen.findByRole("button", { name: /^Severance, S2 E3/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dune, film release/i })).toBeInTheDocument();
+    const calls = getCalendar.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+
+    expect(await waitFor(() => screen.getByRole("button", { name: /Dune, film release/i }))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Severance/ })).not.toBeInTheDocument();
+    expect(currentSearch()).toBe("?type=movie");
+    // The window's answer already held both kinds; the choice asks nothing further.
+    expect(getCalendar.mock.calls.length).toBe(calls);
+  });
+
+  it("keeps a premiere under Shows, and writes the choice as a replaced entry", async () => {
+    const user = userEvent.setup();
+    getCalendar.mockResolvedValue({
+      calendar: [
+        episode("Severance", 1, daysFromToday(0)),
+        episode("Andor", 3, daysFromToday(1)),
+        film("Dune", daysFromToday(2)),
+      ],
+    });
+    renderPage();
+    await screen.findByRole("button", { name: /Dune, film release/i });
+
+    await user.click(screen.getByRole("button", { name: "Shows" }));
+
+    expect(await screen.findByRole("button", { name: "Severance, Season 2 premiere" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Andor, S2 E3/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Dune/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(currentSearch()).toBe("?type=series"));
+    // A replaced entry: one Back leaves the calendar, not the filter.
+    expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE");
+  });
+
+  it("narrows the month grid and its day list, from the URL", async () => {
+    const user = userEvent.setup();
+    // The 14th, beside the episode's mid-month day.
+    const filmDay = `${MID_MONTH.slice(0, -2)}14`;
+    getCalendar.mockResolvedValue({ calendar: [episode("Severance", 3), film("Dune", filmDay)] });
+    renderPage("/calendar?view=month&type=movie");
+
+    expect(screen.getByRole("group", { name: "Show" })).toBeInTheDocument();
+    // The film's day is there to open; the episode's is not a button at all.
+    const day = await screen.findByRole("button", { name: /: 1 release$/ });
+    expect(screen.queryByRole("button", { name: /: 1 episode$/ })).not.toBeInTheDocument();
+
+    await user.click(day);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Dune")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Severance")).not.toBeInTheDocument();
+  });
+
+  it("reads a type it does not know as All", async () => {
+    getCalendar.mockResolvedValue({
+      calendar: [episode("Severance", 3, daysFromToday(0)), film("Dune", daysFromToday(1))],
+    });
+    renderPage("/calendar?type=trilogy");
+
+    expect(await screen.findByRole("button", { name: /^Severance, S2 E3/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dune, film release/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says No films in this range when Films empties the agenda", async () => {
+    getCalendar.mockResolvedValue({ calendar: [episode("Severance", 3, daysFromToday(0))] });
+    renderPage("/calendar?type=movie");
+
+    expect(await screen.findByText("No films in this range")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+  });
+
+  it("says No shows in this range when Shows empties the agenda", async () => {
+    getCalendar.mockResolvedValue({ calendar: [film("Dune", daysFromToday(0))] });
+    renderPage("/calendar?type=series");
+
+    expect(await screen.findByText("No shows in this range")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
   });
 });

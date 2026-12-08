@@ -17,6 +17,7 @@ import {
   sortShelf,
   planUpNext,
   UP_NEXT_LIMIT,
+  withLibraryFacts,
 } from "./shelf";
 import { first } from "../test/present";
 
@@ -386,5 +387,30 @@ describe("planUpNext", () => {
     const { shown, more } = planUpNext(many, now);
     expect(shown).toHaveLength(UP_NEXT_LIMIT);
     expect(more.map((c) => c.key)).toEqual(["k12", "k13", "k14"]);
+  });
+});
+
+describe("withLibraryFacts", () => {
+  const fromFeed = shelfEntryFromSeriesProgress(series({ background: "b.jpg" }), null).item!;
+  const fromLibrary = {
+    ...fromFeed,
+    year: 2021,
+    genres: ["Drama"],
+    rating: 7.9,
+    poster: "p.jpg",
+    background: "lib.jpg",
+  };
+
+  it("fills what the feed left empty from the library row", () => {
+    const merged = withLibraryFacts(fromFeed, fromLibrary);
+    expect(merged).toMatchObject({ year: 2021, genres: ["Drama"], rating: 7.9, poster: "p.jpg" });
+  });
+
+  it("keeps what the feed has", () => {
+    expect(withLibraryFacts(fromFeed, fromLibrary).background).toBe("b.jpg");
+  });
+
+  it("is the item itself when the library has no row for it", () => {
+    expect(withLibraryFacts(fromFeed, undefined)).toBe(fromFeed);
   });
 });

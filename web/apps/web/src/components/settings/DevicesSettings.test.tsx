@@ -79,7 +79,7 @@ describe("DevicesSettings", () => {
 
     expect(await screen.findByText("Network request failed")).toBeInTheDocument();
     // The pairing form stays reachable when the list can't be read.
-    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code on the device")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     const list = await screen.findByRole("list", { name: "Signed-in devices" });
@@ -124,9 +124,9 @@ describe("DevicesSettings", () => {
     confirmPairing.mockResolvedValue({ deviceName: "Bedroom" });
     await renderDevices();
 
-    await user.type(screen.getByLabelText("Code on the TV"), "abcdefgh");
+    await user.type(screen.getByLabelText("Code on the device"), "abcdefgh");
     await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
-    await user.click(screen.getByRole("button", { name: "Sign in TV" }));
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
     await waitFor(() => expect(confirmPairing).toHaveBeenCalledWith("ABCD-EFGH", "Bedroom"));
     await waitFor(() => expect(getDevices).toHaveBeenCalledTimes(2));
@@ -162,9 +162,9 @@ describe("DevicesSettings", () => {
       });
 
     await renderDevices();
-    await user.type(screen.getByLabelText("Code on the TV"), "abcdefgh");
+    await user.type(screen.getByLabelText("Code on the device"), "abcdefgh");
     await user.type(screen.getByLabelText(/^Name/i), "Bedroom");
-    await user.click(screen.getByRole("button", { name: "Sign in TV" }));
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
     // The pairing's own ask brought the new row in, watching for its tick.
     const row = (await screen.findByText("Bedroom")).closest("li") as HTMLElement;
@@ -202,8 +202,8 @@ describe("DevicesSettings", () => {
     confirmPairing.mockRejectedValue(new ApiError("nope", 404));
     await renderDevices();
 
-    await user.type(screen.getByLabelText("Code on the TV"), "ABCDEFGH");
-    await user.click(screen.getByRole("button", { name: "Sign in TV" }));
+    await user.type(screen.getByLabelText("Code on the device"), "ABCDEFGH");
+    await user.click(screen.getByRole("button", { name: "Sign in device" }));
 
     expect(await screen.findByText(/wrong or has expired/)).toBeInTheDocument();
   });
@@ -211,9 +211,9 @@ describe("DevicesSettings", () => {
   it("won't submit half a code, and says why", async () => {
     const user = userEvent.setup();
     await renderDevices();
-    await user.type(screen.getByLabelText("Code on the TV"), "ABC{Enter}");
+    await user.type(screen.getByLabelText("Code on the device"), "ABC{Enter}");
     expect(screen.getByText("The code has 8 characters; this has 3.")).toHaveAttribute("role", "alert");
-    expect(screen.getByLabelText("Code on the TV")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Code on the device")).toHaveAttribute("aria-invalid", "true");
     expect(confirmPairing).not.toHaveBeenCalled();
   });
 
@@ -264,16 +264,39 @@ describe("DevicesSettings", () => {
     expect(screen.getByText("Hasn't synced yet")).toBeInTheDocument();
   });
 
+  // #1043: the desktop app is a computer, not a TV.
+  it("shows a desktop as a computer, with its flavour said for people and its own update line", async () => {
+    getDevices.mockResolvedValue({
+      devices: [{ ...LIVING_ROOM, name: "Study", appVersion: "2.0.0", flavor: "desktop", appTooOld: true }],
+      minTvApp: "2.1.0",
+    });
+    await renderDevices();
+    expect(screen.getByText("v2.0.0 · Desktop")).toBeInTheDocument();
+    expect(screen.queryByText(/· desktop/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Update Fetch on this computer to 2\.1\.0 or newer/)).toBeInTheDocument();
+    const row = screen.getByText("Study").closest("li")!;
+    expect(row.querySelector("svg.lucide-monitor")).not.toBeNull();
+    expect(row.querySelector("svg.lucide-tv")).toBeNull();
+  });
+
+  it("gives the TV and the desktop app's pairing menus", async () => {
+    getDevices.mockResolvedValue({ devices: [] });
+    await renderDevices();
+    expect(screen.getByText("Settings → Account → Fetch website")).toBeInTheDocument();
+    expect(screen.getByText("Settings › Account")).toBeInTheDocument();
+    expect(screen.getByText("Pair with a Fetch website")).toBeInTheDocument();
+  });
+
   it("signs out every TV after confirming", async () => {
     const user = userEvent.setup();
     getDevices.mockResolvedValue({ devices: [LIVING_ROOM, { ...LIVING_ROOM, id: "d2", name: "Bedroom" }] });
     revokeAllDevices.mockResolvedValue({ count: 2 });
     await renderDevices();
 
-    await user.click(screen.getByRole("button", { name: "Sign out all TVs" }));
+    await user.click(screen.getByRole("button", { name: "Sign out all devices" }));
     expect(revokeAllDevices).not.toHaveBeenCalled();
-    expect(screen.getByRole("alertdialog", { name: "Sign out all TVs?" })).toBeInTheDocument();
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out all TVs" }));
+    expect(screen.getByRole("alertdialog", { name: "Sign out all devices?" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out all devices" }));
 
     await waitFor(() => expect(revokeAllDevices).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("list", { name: "Signed-in devices" })).not.toBeInTheDocument());

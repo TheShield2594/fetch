@@ -46,8 +46,9 @@ vi.mock("../lib/dropped-shows.js", () => droppedMock);
 const buildApp = (): Promise<FastifyInstance> =>
   buildRouteApp(() => import("./watch.js"));
 
-// /watch/stats/detailed runs two aggregate queries against the same mock, so the
-// fixtures are dispatched on the SQL text rather than on call order.
+// /watch/stats and /watch/stats/detailed run several raw aggregate queries
+// against the same mock, so the fixtures are dispatched on the SQL text
+// rather than on call order.
 const rawQueryText = (query: unknown): string => {
   const strings = (query as { strings?: string[] } | undefined)?.strings;
   return Array.isArray(strings) ? strings.join(" ") : String(query);
@@ -61,20 +62,28 @@ type EventStatsRow = {
 type MetadataStatsRow = {
   genres: { genre: string; count: number }[];
   top_rated: { imdbId: string; name: string; type: string; rating: number | null; poster: string | null }[];
+  top_networks?: { network: string; shows: number; episodes: number }[];
+  network_coverage?: { known: number; total: number };
+};
+type RuntimeStatsRow = {
+  total_runtime_minutes: bigint;
 };
 
 let eventStatsRows: EventStatsRow[] = [];
 let metadataStatsRows: MetadataStatsRow[] = [];
+let runtimeStatsRows: RuntimeStatsRow[] = [];
 
 const resetMocks = () => {
   vi.clearAllMocks();
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof txMock) => unknown) => callback(txMock));
   eventStatsRows = [{ longest_streak: 0n, current_streak: 0n, monthly: [] }];
   metadataStatsRows = [{ genres: [], top_rated: [] }];
+  runtimeStatsRows = [{ total_runtime_minutes: 0n }];
   prismaMock.$queryRaw.mockImplementation(async (query: unknown) => {
     const text = rawQueryText(query);
     if (text.includes("watched_metadata")) return metadataStatsRows;
     if (text.includes("run_lengths")) return eventStatsRows;
+    if (text.includes("total_runtime_minutes")) return runtimeStatsRows;
     return [];
   });
   prismaMock.metadata.findMany.mockResolvedValue([]);
@@ -838,7 +847,44 @@ describe("watch routes", () => {
         totalEpisodes: 20,
         totalPlays: 45,
         playsThisWeek: 3,
+        totalRuntimeMinutes: 0,
       });
+    });
+
+    it("totals runtime × plays for all history in Postgres (#1316)", async () => {
+      // What the database would total for a movie watched twice (120 minutes
+      // each) and two single-play episodes of a 30-minute show: 240 + 30 + 30.
+      runtimeStatsRows = [{ total_runtime_minutes: 300n }];
+      prismaMock.watchEvent.aggregate
+        .mockResolvedValueOnce({ _count: 1, _sum: { plays: 2 } })
+        .mockResolvedValueOnce({ _count: 2, _sum: { plays: 2 } });
+      prismaMock.watchEvent.count.mockResolvedValue(0);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats" });
+
+      expect(response.json()).toEqual({
+        totalMovies: 1,
+        totalEpisodes: 2,
+        totalPlays: 4,
+        playsThisWeek: 0,
+        totalRuntimeMinutes: 300,
+      });
+
+      // The route asks the database for the sum rather than loading every
+      // event, and each event joins the one metadata row for the thing
+      // watched — a movie to its movie row, an episode to its series row —
+      // so a title with both rows is not counted twice and an event whose
+      // row has no runtime adds nothing.
+      const runtimeQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("total_runtime_minutes"));
+      expect(runtimeQuery).toContain("SUM(m.runtime * e.plays)");
+      expect(runtimeQuery).toContain('m."imdbId" = CASE WHEN e.type = \'episode\' THEN e."seriesImdbId" ELSE e."imdbId" END');
+      expect(runtimeQuery).toContain(
+        'm.type = CASE WHEN e.type = \'episode\' THEN \'series\'::"MetadataType" ELSE \'movie\'::"MetadataType" END',
+      );
+      expect(runtimeQuery).toContain('WHERE e."profileId" = ');
     });
   });
 
@@ -890,7 +936,105 @@ describe("watch routes", () => {
     });
   });
 
+  describe("GET /watch/stats/pattern (#1318)", () => {
+    const patternQuery = () => prismaMock.$queryRaw.mock.calls[0]![0] as { values: unknown[] };
+
+    it("folds the (weekday, hour) cells into Monday-first weekdays and 24 hours, zero-filled", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        // Tuesday 00h, Tuesday 21h, Sunday 21h — SUM(plays) arrives as a bigint.
+        { weekday: 2, hour: 0, plays: 1n },
+        { weekday: 2, hour: 21, plays: 3n },
+        { weekday: 7, hour: 21, plays: 2n },
+      ]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/pattern?tz=Europe/Berlin" });
+
+      expect(response.statusCode).toBe(200);
+      const expectedHours = Array.from({ length: 24 }, () => 0);
+      expectedHours[0] = 1;
+      expectedHours[21] = 5;
+      expect(response.json()).toEqual({
+        weekdays: [0, 4, 0, 0, 0, 0, 2],
+        hours: expectedHours,
+        timeZone: "Europe/Berlin",
+      });
+      // The zone and the profile are bound values, never part of the SQL text.
+      expect(patternQuery().values).toEqual(expect.arrayContaining(["Europe/Berlin", PROFILE_ID]));
+      expect(rawQueryText(patternQuery())).toContain('NOT "dateUnknown"');
+      expect(rawQueryText(patternQuery())).not.toContain("Europe/Berlin");
+    });
+
+    it.each([
+      ["missing", ""],
+      ["unknown", "?tz=Mars/Olympus"],
+      ["an offset Postgres would read backwards", "?tz=%2B01:00"],
+      ["given twice", "?tz=Europe/Berlin&tz=Asia/Tokyo"],
+    ])("falls back to UTC when the zone is %s, and says so", async (_case, search) => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: `/watch/stats/pattern${search}` });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        weekdays: Array.from({ length: 7 }, () => 0),
+        hours: Array.from({ length: 24 }, () => 0),
+        timeZone: "UTC",
+      });
+      expect(patternQuery().values).toContain("UTC");
+    });
+
+    it("names a zone by its canonical spelling", async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([]);
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/pattern?tz=europe/berlin" });
+
+      expect(response.json().timeZone).toBe("Europe/Berlin");
+    });
+  });
+
   describe("GET /watch/stats/detailed", () => {
+    it("returns the top networks and how many watched shows they are based on (#1317)", async () => {
+      metadataStatsRows = [
+        {
+          genres: [],
+          top_rated: [],
+          top_networks: [
+            { network: "HBO", shows: 2, episodes: 30 },
+            { network: "BBC One", shows: 1, episodes: 6 },
+          ],
+          network_coverage: { known: 3, total: 4 },
+        },
+      ];
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+      const body = response.json();
+
+      expect(body.topNetworks).toEqual([
+        { network: "HBO", shows: 2, episodes: 30 },
+        { network: "BBC One", shows: 1, episodes: 6 },
+      ]);
+      expect(body.networkCoverage).toEqual({ known: 3, total: 4 });
+
+      // Still in Postgres, in the metadata round trip: a network is the
+      // series row's, and the list is capped there.
+      const metadataQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("watched_metadata"));
+      expect(metadataQuery).toContain(`m.type = 'series'`);
+      expect(metadataQuery).toContain("ORDER BY episodes DESC, network ASC");
+      expect(metadataQuery).toContain("LIMIT 10");
+    });
+
+    it("answers no networks, and no coverage, for a profile with nothing known", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+
+      expect(response.json()).toEqual(
+        expect.objectContaining({ topNetworks: [], networkCoverage: { known: 0, total: 0 } })
+      );
+    });
+
     it("surfaces the current/longest streak from the raw SQL query", async () => {
       eventStatsRows = [{ longest_streak: 12n, current_streak: 3n, monthly: [] }];
 

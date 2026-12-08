@@ -1,64 +1,64 @@
 [versions]
-agp = "8.13.2"
-kotlin = "2.3.0"
+agp = "9.5.3"
+kotlin = "2.5.0"
 coreKtx = "1.15.0"
-appcompat = "1.6.1"
-composeBom = "2026.05.01"
-tvFoundation = "1.0.0-rc01"
+appcompat = "1.8.0"
+composeBom = "2026.12.00"
+tvFoundation = "1.0.0"
 tvMaterial = "1.1.0"
-tvprovider = "1.0.0"
+tvprovider = "1.1.0"
 lifecycleRuntimeKtx = "2.9.4"
 activityCompose = "1.11.0"
 
 # New dependencies
-hilt = "2.58"
-hiltNavigationCompose = "1.2.0"
+hilt = "2.61"
+hiltNavigationCompose = "1.4.0"
 retrofit = "3.0.0"
 okhttp = "4.12.0"
-moshi = "1.15.1"
-coroutines = "1.10.2"
-coil = "3.3.0"
-navigationCompose = "2.8.8"
-datastore = "1.1.7"
+moshi = "1.15.2"
+coroutines = "1.11.0"
+coil = "3.6.3"
+navigationCompose = "2.10.2"
+datastore = "1.3.0"
 # Watched items, progress and the library live in SQLite; settings stay in DataStore.
 room = "2.8.5"
 lifecycleViewModelCompose = "2.9.4"
-ksp = "2.3.0"
+ksp = "2.3.15"
 # Dependabot leaves this alone: it must match the decoder AARs in app/libs/ (README there).
 media3 = "1.8.0"
-gson = "2.13.2"
-markdownRenderer = "0.33.0"
+gson = "2.15.0"
+markdownRenderer = "0.46.0"
 nanohttpd = "2.3.1"
-zxing = "3.5.3"
-kotlinxSerialization = "1.8.0"
+zxing = "3.5.4"
+kotlinxSerialization = "1.13.0"
 benchmarkMacro = "1.4.1"
 androidxTestExtJunit = "1.2.1"
 androidxTestRunner = "1.6.2"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 profileinstaller = "1.4.1"
-baselineProfilePlugin = "1.4.1"
-composeMultiplatform = "1.12.2"
+baselineProfilePlugin = "1.5.0"
+composeMultiplatform = "1.13.0"
 composeRuntimeAnnotation = "1.11.4"
 javaxInject = "1"
 # Desktop: the built-in player talks to libmpv through JNA.
-jna = "5.18.1"
+jna = "5.19.1"
 # Desktop: the MPRIS2 "now playing" service on the session bus (#762), pure Java over a Unix socket.
 dbusJava = "5.2.2"
 # The SLF4J API dbus-java logs through; the no-op binding keeps its "no provider" warning quiet.
-slf4j = "2.0.17"
-desugarJdkLibs = "2.1.4"
+slf4j = "2.0.20"
+desugarJdkLibs = "2.1.5"
 checkerQual = "3.43.0"
-coreSplashscreen = "1.0.1"
-guava = "33.3.1-android"
-assMedia = "0.4.0"
-mpvAndroidLib = "0.1.12"
+coreSplashscreen = "1.2.0"
+guava = "33.8.0-android"
+assMedia = "0.5.1"
+mpvAndroidLib = "0.2.2"
 metricsPerformance = "1.0.0"
 junit = "4.13.2"
 orgJson = "20240303"
-mockk = "1.13.12"
-robolectric = "4.17"
+mockk = "1.14.13"
+robolectric = "4.18.1"
 # Linear-time regex for user- and third-party-authored patterns (badges, auto-play): #1025.
-re2j = "1.8"
+re2j = "1.9"
 
 [libraries]
 re2j = { group = "com.google.re2j", name = "re2j", version.ref = "re2j" }
@@ -177,7 +177,6 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

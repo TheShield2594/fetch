@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.androidx.baselineprofile)
     alias(libs.plugins.hilt)
@@ -92,7 +91,12 @@ val hasReleaseSigning = releaseStoreFilePath != null &&
 
 android {
     namespace = "com.fetch.tv"
-    compileSdk = 36
+    // 37.1, not 37: the Compose libraries from BOM 2026.12 require Android 37.1 APIs.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
@@ -229,6 +233,9 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // Off by default since AGP 9. androidComponents below adds global_search_authority as
+        // a resValue, which res/xml/searchable.xml reads.
+        resValues = true
     }
 
     // CI runs lintFullDebug on every pull request. Errors already in the code are recorded in

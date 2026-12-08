@@ -39,6 +39,7 @@ import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
 import { everyInterval, parseIntervalSec } from "./lib/scheduler.js";
+import { registerSchedule } from "./lib/job-registry.js";
 import { bodyTooLargeMessage, isBodyTooLargeError, mbToBytes, parseMaxBodySizeMb } from "./lib/body-limit.js";
 import { isTmdbNotConfiguredError } from "./lib/tmdb-errors.js";
 import { isServiceRequest } from "./lib/service-request.js";
@@ -431,8 +432,10 @@ const start = async () => {
   // An install whose admin was created before AI configs were per account.
   await adoptLegacyAiConfig();
 
+  // Each schedule is registered with the jobs its tick runs, so Settings → Sync
+  // status can start one now (lib/job-registry.ts).
   if (TRAKT_POLL_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["trakt-history-poll", "trakt-watchlist-sync", "trakt-playback-sync", "trakt-list-sync"], everyInterval({
       ...scheduler,
       label: "Trakt poll",
       intervalMs: TRAKT_POLL_INTERVAL_SEC * 1000,
@@ -453,13 +456,13 @@ const start = async () => {
           await runJob("trakt-list-sync", () => syncProfileListLinks(profileId, "trakt", app.log));
         }
       },
-    });
+    }));
   } else {
     app.log.info("Scheduled Trakt poll disabled because TRAKT_POLL_INTERVAL_SEC is set to 0");
   }
 
   if (SIMKL_POLL_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["simkl-sync"], everyInterval({
       ...scheduler,
       label: "Simkl sync",
       intervalMs: SIMKL_POLL_INTERVAL_SEC * 1000,
@@ -469,13 +472,13 @@ const start = async () => {
           await runJob("simkl-sync", () => syncSimkl(profileId, app.log));
         }
       },
-    });
+    }));
   } else {
     app.log.info("Scheduled Simkl sync disabled because SIMKL_POLL_INTERVAL_SEC is set to 0");
   }
 
   if (MDBLIST_POLL_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["mdblist-sync", "mdblist-list-sync"], everyInterval({
       ...scheduler,
       label: "MDBList sync",
       intervalMs: MDBLIST_POLL_INTERVAL_SEC * 1000,
@@ -489,13 +492,13 @@ const start = async () => {
           await runJob("mdblist-list-sync", () => syncProfileListLinks(profileId, "mdblist", app.log));
         }
       },
-    });
+    }));
   } else {
     app.log.info("Scheduled MDBList sync disabled because MDBLIST_POLL_INTERVAL_SEC is set to 0");
   }
 
   if (MEDIA_SERVER_SYNC_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["media-server-sync"], everyInterval({
       ...scheduler,
       label: "Media server sync",
       intervalMs: MEDIA_SERVER_SYNC_INTERVAL_SEC * 1000,
@@ -505,22 +508,22 @@ const start = async () => {
           await runJob("media-server-sync", () => syncMediaServer(connection, app.log));
         }
       },
-    });
+    }));
   } else {
     app.log.info("Scheduled media server sync disabled because MEDIA_SERVER_SYNC_INTERVAL_SEC is set to 0");
   }
 
-  everyInterval({
+  registerSchedule(["scrobble-cleanup"], everyInterval({
     ...scheduler,
     label: "scrobble session cleanup",
     intervalMs: SCROBBLE_CLEANUP_INTERVAL_MS,
     tick: ({ runJob }) => runJob("scrobble-cleanup", () => cleanupStaleSessions(app.log)),
-  });
+  }));
 
   // Sign-in and PIN attempt records past their decay window, sessions past
   // their expiry, and account activity past its 90 days. Neither is removed by anything a visitor does, so without
   // this the usernames and addresses of failed sign-ins were kept for good.
-  everyInterval({
+  registerSchedule(["auth-cleanup"], everyInterval({
     ...scheduler,
     label: "sign-in record cleanup",
     intervalMs: AUTH_CLEANUP_INTERVAL_MS,
@@ -538,15 +541,15 @@ const start = async () => {
           );
         }
       }),
-  });
+  }));
 
   if (NOTIFICATION_CHECK_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["episode-notifications"], everyInterval({
       ...scheduler,
       label: "upcoming-episode notification check",
       intervalMs: NOTIFICATION_CHECK_INTERVAL_SEC * 1000,
       tick: ({ runJob }) => runJob("episode-notifications", () => checkUpcomingEpisodesAndNotify(app.log)),
-    });
+    }));
   } else {
     app.log.info(
       "Scheduled episode notification check disabled because NOTIFICATION_CHECK_INTERVAL_SEC is set to 0"
@@ -569,13 +572,13 @@ const start = async () => {
   };
 
   if (AI_REFRESH_INTERVAL_SEC > 0) {
-    everyInterval({
+    registerSchedule(["ai-recommendations"], everyInterval({
       ...scheduler,
       label: "AI recommendations refresh",
       intervalMs: AI_REFRESH_INTERVAL_SEC * 1000,
       startAfterMs: DEFERRED_FIRST_RUN_MS,
       tick: ({ runJob }) => runJob("ai-recommendations", refreshAiRecommendations),
-    });
+    }));
   } else {
     app.log.info(
       "Scheduled AI recommendations refresh disabled because AI_REFRESH_INTERVAL_SEC is set to 0"

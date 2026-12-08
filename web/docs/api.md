@@ -192,7 +192,7 @@ protection.
 Settings that belong to the whole install are shared by every account and can
 only be changed by the admin; anyone else gets `403` with
 `code: "admin_required"`. That covers the TMDB, OMDb and RPDB keys, the
-metadata language, the metadata refresh, `/settings/job-status` and `/metrics`.
+metadata language, the metadata refresh, `/settings/job-status`, `/settings/jobs/:name/run` and `/metrics`.
 `API_TOKEN` counts as the admin.
 
 ## Profiles
@@ -704,7 +704,8 @@ rotated key doesn't mean editing `.env` and restarting.
 | --- | --- | --- |
 | `GET` | `/settings/preferences` | Language, region, spoiler protection, and the provider catalogue. Region and spoiler protection are the caller's account's (an account that never set one gets the install's value); the language is the install's. With `API_TOKEN` (the add-on service), "the caller's account" is the account of the profile named by `x-profile-id`, or the admin's when none is named — the same for the region behind `/meta/:type/:imdbId/providers`, `/streaming` and the calendar's spoiler protection. |
 | `POST` | `/settings/preferences` | `{ language?, region?, spoilerProtection? }`. Language is `en` or `en-US` shaped; region is two letters. Both are normalized. Region and spoiler protection are saved for the caller's account; changing the language takes the admin (`403 admin_required` otherwise, though sending the current one back is accepted). Clears the discovery cache. |
-| `GET` | `/settings/job-status` | Background jobs that are currently failing — the Trakt poll, episode notifications, AI refresh. Otherwise these are only visible in the logs. |
+| `GET` | `/settings/job-status` | Background jobs that are currently failing — the Trakt poll, episode notifications, AI refresh. Otherwise these are only visible in the logs. Each entry in `runs` carries `runnable`: the job is scheduled on this server. |
+| `POST` | `/settings/jobs/:name/run` | Starts the job's scheduled tick now, in the background; the other jobs in that tick run too (the Trakt poll runs all four Trakt jobs). `202 { status: "started" }`, `409 { status: "running" }` while that tick is already running (no second run starts), `404` for a job not scheduled on this server. Admin only; rate-limited. |
 | `GET` | `/tmdb/status` | `{ configured, source }` where source is `db`, `env` or `none`. |
 | `POST` | `/tmdb/key` | Validated against TMDB before saving, so a typo can't overwrite a working key. |
 | `DELETE` | `/tmdb/key` | Reports the env fallback that remains, if any. |

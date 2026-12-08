@@ -1,4 +1,5 @@
-import webpush from "web-push";
+// web-push 4 is ESM with named exports only; a default import crashes the API at startup.
+import * as webpush from "web-push";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { invalidateKv, readKv } from "./kv.js";

@@ -437,6 +437,29 @@ describe("SearchPage filters", () => {
     expect(lastAsk("movie")).toMatchObject({ query: "", genre: "Horror", yearMin: "1980", yearMax: "1989" });
   });
 
+  // #1312: TMDB filters by service only on /discover, so it is a browse-only filter.
+  it("browses by streaming service with nothing typed, and keeps it in the URL", async () => {
+    const user = userEvent.setup();
+    renderPage("/search?genre=Horror");
+    await screen.findByText("Alien");
+
+    // An active filter opens the panel on arrival.
+    await user.selectOptions(screen.getByLabelText("Streaming on"), "netflix");
+
+    await waitFor(() => expect(lastAsk("movie")).toMatchObject({ query: "", provider: "netflix" }));
+    expect(screen.getByTestId("search-params").textContent).toContain("provider=netflix");
+  });
+
+  it("disables the service filter while a query is typed, says why, and doesn't send it", async () => {
+    renderPage("/search?q=night&provider=netflix");
+    await screen.findByText("Alien");
+
+    const select = screen.getByLabelText("Streaming on");
+    expect(select).toBeDisabled();
+    expect(select).toHaveAccessibleDescription("Clear the search to filter by service");
+    expect(lastAsk("movie")?.provider).toBeUndefined();
+  });
+
   it("starts a real browse from a genre on the empty page", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -488,7 +511,7 @@ describe("SearchPage filters", () => {
 
   it("clears the filters without clearing the search", async () => {
     const user = userEvent.setup();
-    renderPage("/search?q=sci&genre=Horror");
+    renderPage("/search?q=sci&genre=Horror&provider=netflix");
     await screen.findByText("Alien");
 
     await user.click(screen.getByRole("button", { name: /^clear filters$/i }));

@@ -6,7 +6,9 @@ import { getRpdbApiKey, withRpdbPoster } from "../lib/rpdb.js";
 import { getMetadataType } from "../lib/types.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
-import { BROWSE_GENRES, type BrowseSort } from "../tmdb.js";
+import { BROWSE_GENRES, STREAMING_PROVIDERS, type BrowseSort } from "../tmdb.js";
+import { getRegionSetting } from "../lib/settings.js";
+import { ownerForRequest } from "../lib/integration-owner.js";
 import { resolveProfile } from "../lib/profile.js";
 
 type Decoratable = Awaited<ReturnType<Awaited<ReturnType<typeof getTmdb>>["search"]>>[number];
@@ -133,6 +135,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       yearMax?: string;
       ratingMin?: string;
       sort?: string;
+      provider?: string;
       page?: string;
     };
   }>("/search/browse", async (request, reply) => {
@@ -145,10 +148,18 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
     const sort = (request.query.sort ?? "relevance") as BrowseSort;
     if (!BROWSE_SORTS.includes(sort)) return reply.code(400).send({ error: "Unknown sort" });
 
+    const provider = request.query.provider?.trim() || null;
+    if (provider && !Object.hasOwn(STREAMING_PROVIDERS, provider)) {
+      return reply.code(400).send({ error: `Unknown provider: ${provider}` });
+    }
+
     const yearMin = numberParam(request.query.yearMin);
     const yearMax = numberParam(request.query.yearMax);
     const ratingMin = numberParam(request.query.ratingMin);
     const page = numberParam(request.query.page) ?? 1;
+
+    // The account's region, read only when a provider filter needs it.
+    const region = provider ? await getRegionSetting(await ownerForRequest(request)) : null;
 
     let tmdb: Awaited<ReturnType<typeof getTmdb>>;
     try {
@@ -161,7 +172,16 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
 
     let found;
     try {
-      found = await tmdb.browse(type, { query, genre, yearMin, yearMax, ratingMin, sort, page });
+      found = await tmdb.browse(type, {
+        query,
+        genre,
+        yearMin,
+        yearMax,
+        ratingMin,
+        sort,
+        page,
+        ...(provider ? { provider, region } : {}),
+      });
     } catch (error) {
       request.log.error(error, "TMDB browse failed");
       return reply.code(502).send({ error: "TMDB search failed" });

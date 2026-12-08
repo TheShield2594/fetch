@@ -326,6 +326,13 @@ export type BrowseQuery = {
   yearMax?: number | null;
   ratingMin?: number | null;
   sort?: BrowseSort | null;
+  /**
+   * A `STREAMING_PROVIDERS` key. TMDB filters by provider only on `/discover`,
+   * so this applies only when there is no `query`; with one it is ignored.
+   */
+  provider?: string | null;
+  /** The watch region (ISO 3166-1, e.g. "US") the provider filter is read in. */
+  region?: string | null;
   /** 1-based. For a text query it is the TMDB search page to start scanning from. */
   page?: number;
 };
@@ -1004,12 +1011,15 @@ export class TmdbClient {
       genreId !== undefined || input.yearMin != null || input.yearMax != null || input.ratingMin != null;
 
     if (!query) {
+      const provider =
+        input.provider && Object.hasOwn(STREAMING_PROVIDERS, input.provider) ? STREAMING_PROVIDERS[input.provider] : undefined;
       const params: Record<string, string> = {
         ...discoverParams(mediaType, {
           withGenres: genreId !== undefined ? String(genreId) : null,
           releaseDateGte: input.yearMin != null ? `${input.yearMin}-01-01` : null,
           releaseDateLte: input.yearMax != null ? `${input.yearMax}-12-31` : null,
           voteAverageGte: input.ratingMin ?? null,
+          ...(provider ? { watchRegion: input.region ?? "US", withWatchProviders: String(provider.id) } : {}),
         }),
         sort_by: discoverSort(mediaType, input.sort ?? "relevance"),
         page: String(page),

@@ -444,6 +444,38 @@ describe("TmdbClient.browse", () => {
     expect(page.nextPage).toBe(3);
   });
 
+  it("filters discover by streaming provider in the given region", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await TmdbClient.fromKey("key").browse(MetadataType.movie, { provider: "netflix", region: "GB" });
+
+    const [call] = listCalls(fetchMock);
+    expect(call?.pathname).toBe("/3/discover/movie");
+    expect(Object.fromEntries(call!.searchParams)).toMatchObject({ with_watch_providers: "8", watch_region: "GB" });
+  });
+
+  it("ignores the provider when there is a text query", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [{ id: 1, title: "Dune", release_date: "2021-09-15" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await TmdbClient.fromKey("key").browse(MetadataType.movie, { query: "dune", provider: "netflix", region: "GB" });
+
+    for (const call of listCalls(fetchMock)) {
+      expect(call.pathname).toBe("/3/search/movie");
+      expect(call.searchParams.has("with_watch_providers")).toBe(false);
+      expect(call.searchParams.has("watch_region")).toBe(false);
+    }
+  });
+
   it("matches nothing for a genre the media type doesn't have, without asking TMDB", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

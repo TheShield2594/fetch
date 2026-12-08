@@ -12,6 +12,7 @@ const browse = vi.fn();
 const getTmdb = vi.fn();
 const upsertMetadata = vi.fn();
 const getRpdbApiKey = vi.fn();
+const getRegionSetting = vi.fn();
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
@@ -21,6 +22,8 @@ vi.mock("../lib/rpdb.js", () => ({
   withRpdbPoster: (imdbId: string, poster: string | null, key: string | null) =>
     key ? `https://api.ratingposterdb.com/${key}/imdb/poster-default/${imdbId}.jpg` : poster,
 }));
+vi.mock("../lib/settings.js", () => ({ getRegionSetting: (...a: unknown[]) => getRegionSetting(...a) }));
+vi.mock("../lib/integration-owner.js", () => ({ ownerForRequest: async () => "owner-1" }));
 vi.mock("../lib/profile.js", () => ({
   resolveProfile: async (request: { profileId?: string }) => {
     request.profileId = PROFILE_ID;
@@ -52,6 +55,7 @@ describe("search routes", () => {
     upsertMetadata.mockResolvedValue(undefined);
     getRpdbApiKey.mockResolvedValue(null);
     prismaMock.listItem.findMany.mockResolvedValue([]);
+    getRegionSetting.mockResolvedValue("GB");
   });
 
   it("searches a single type when one is given", async () => {
@@ -223,6 +227,33 @@ describe("search routes", () => {
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&genre=Polka" });
+
+      expect(res.statusCode).toBe(400);
+      expect(browse).not.toHaveBeenCalled();
+    });
+
+    it("passes a streaming provider through with the account's region", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&provider=netflix" });
+
+      expect(res.statusCode).toBe(200);
+      expect(getRegionSetting).toHaveBeenCalledWith("owner-1");
+      expect(browse).toHaveBeenCalledWith("movie", expect.objectContaining({ provider: "netflix", region: "GB" }));
+    });
+
+    it("doesn't read the region without a provider", async () => {
+      const app = await buildApp();
+
+      await app.inject({ method: "GET", url: "/search/browse?type=movie&genre=Drama" });
+
+      expect(getRegionSetting).not.toHaveBeenCalled();
+    });
+
+    it("refuses a provider it doesn't know", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&provider=nope" });
 
       expect(res.statusCode).toBe(400);
       expect(browse).not.toHaveBeenCalled();

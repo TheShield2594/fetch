@@ -26,6 +26,8 @@ export const discoverApi = {
       yearMin?: string | undefined;
       yearMax?: string | undefined;
       ratingMin?: string | undefined;
+      /** A streaming service key; the API applies it only with no `query`. */
+      provider?: string | undefined;
       sort?: string | undefined;
       page?: number | undefined;
     },
@@ -37,6 +39,7 @@ export const discoverApi = {
     if (params.yearMin) qs.set("yearMin", params.yearMin);
     if (params.yearMax) qs.set("yearMax", params.yearMax);
     if (params.ratingMin) qs.set("ratingMin", params.ratingMin);
+    if (params.provider) qs.set("provider", params.provider);
     if (params.sort && params.sort !== "relevance") qs.set("sort", params.sort);
     if (params.page && params.page > 1) qs.set("page", String(params.page));
     return request<{ results: SearchResult[]; page: number; nextPage: number | null }>(

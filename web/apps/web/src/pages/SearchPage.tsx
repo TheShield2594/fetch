@@ -17,9 +17,11 @@ import {
   useSearchFilters,
   type FilterType,
   type SortOption,
+  BROWSE_ONLY_HINT,
   BROWSE_RELEVANCE_LABEL,
   GENRE_OPTIONS,
   SORT_LABELS,
+  STREAMING_SERVICES,
 } from "../hooks/useSearchFilters";
 import { SECTION_TITLE, MICRO_LABEL, KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -183,6 +185,7 @@ export function SearchPage() {
     yearMin: filters.yearMin,
     yearMax: filters.yearMax,
     ratingMin: filters.ratingMin,
+    provider: query ? null : filters.provider,
     sort: query ? null : filters.sort,
   });
   // What the loaded results answer — compared against `runKey` to know when
@@ -321,6 +324,8 @@ export function SearchPage() {
                   yearMin: filters.yearMin,
                   yearMax: filters.yearMax,
                   ratingMin: filters.ratingMin,
+                  // TMDB filters by service only on a browse; not sent with a query.
+                  provider: query ? undefined : filters.provider,
                   sort: query ? undefined : filters.sort,
                   page,
                 },
@@ -672,6 +677,15 @@ export function SearchPage() {
                 { value: "5", label: "5 and up" },
               ]}
             />
+
+            <FilterSelect
+              label="Streaming on"
+              value={filters.provider}
+              onChange={(v) => setFilters({ provider: v })}
+              options={[{ value: "", label: "Any service" }, ...STREAMING_SERVICES.map((p) => ({ value: p.key, label: p.name }))]}
+              disabled={query !== ""}
+              hint={query !== "" ? BROWSE_ONLY_HINT : undefined}
+            />
           </div>
         )}
       </form>
@@ -997,14 +1011,18 @@ function FilterSelect({
   onChange,
   options,
   disabled,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
   disabled?: boolean;
+  /** One line under the select, e.g. why it is disabled. */
+  hint?: string | undefined;
 }) {
   const id = useId();
+  const hintId = useId();
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>{label}</label>
@@ -1012,6 +1030,7 @@ function FilterSelect({
         id={id}
         value={value}
         disabled={disabled}
+        aria-describedby={hint ? hintId : undefined}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-full px-3 py-2 text-sm"
         style={{ color: "var(--text-dim)" }}
@@ -1020,6 +1039,7 @@ function FilterSelect({
           <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </SelectField>
+      {hint && <p id={hintId} className="text-xs" style={{ color: "var(--text-mute)" }}>{hint}</p>}
     </div>
   );
 }

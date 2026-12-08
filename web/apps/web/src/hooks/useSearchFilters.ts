@@ -13,6 +13,8 @@ export type SearchFilters = {
   yearMin: string;
   yearMax: string;
   ratingMin: string;
+  /** A `STREAMING_SERVICES` key; applies only with nothing typed. */
+  provider: string;
   sort: SortOption;
 };
 
@@ -23,6 +25,7 @@ const DEFAULTS: SearchFilters = {
   yearMin: "",
   yearMax: "",
   ratingMin: "",
+  provider: "",
   sort: "relevance",
 };
 
@@ -36,6 +39,27 @@ export const SORT_LABELS: Record<SortOption, string> = {
   year_asc: "Oldest first",
   title: "Title A–Z",
 };
+
+/**
+ * The services Search can filter by, keyed as the API's `STREAMING_PROVIDERS`
+ * (web/apps/api/src/tmdb.ts) keys them. A static copy: the list changes about
+ * as often as the API's does, and asking for it would cost a request every time
+ * the filter panel opens.
+ */
+export const STREAMING_SERVICES: readonly { key: string; name: string }[] = [
+  { key: "netflix", name: "Netflix" },
+  { key: "amazon", name: "Amazon Prime Video" },
+  { key: "disney", name: "Disney+" },
+  { key: "apple", name: "Apple TV+" },
+  { key: "hulu", name: "Hulu" },
+  { key: "max", name: "Max" },
+  { key: "paramount", name: "Paramount+" },
+  { key: "peacock", name: "Peacock" },
+  { key: "crunchyroll", name: "Crunchyroll" },
+];
+
+/** Shown under the filters TMDB applies only to a browse with nothing typed. */
+export const BROWSE_ONLY_HINT = "Clear the search to filter by service";
 
 /** What "relevance" means with nothing typed: there is no query to be relevant to. */
 export const BROWSE_RELEVANCE_LABEL = "Most popular";
@@ -52,6 +76,7 @@ const PARAM_MAP: Record<keyof SearchFilters, string> = {
   yearMin: "yearMin",
   yearMax: "yearMax",
   ratingMin: "ratingMin",
+  provider: "provider",
   sort: "sort",
 };
 
@@ -67,6 +92,7 @@ function parseParams(params: URLSearchParams): SearchFilters {
     yearMin: numericParam(params.get("yearMin"), DEFAULTS.yearMin),
     yearMax: numericParam(params.get("yearMax"), DEFAULTS.yearMax),
     ratingMin: numericParam(params.get("ratingMin"), DEFAULTS.ratingMin),
+    provider: STREAMING_SERVICES.some((p) => p.key === params.get("provider")) ? params.get("provider")! : DEFAULTS.provider,
     sort: VALID_SORTS.includes(s) ? s : DEFAULTS.sort,
   };
 }
@@ -137,7 +163,8 @@ export function useSearchFilters() {
       filters.genre !== DEFAULTS.genre ||
       filters.yearMin !== DEFAULTS.yearMin ||
       filters.yearMax !== DEFAULTS.yearMax ||
-      filters.ratingMin !== DEFAULTS.ratingMin
+      filters.ratingMin !== DEFAULTS.ratingMin ||
+      filters.provider !== DEFAULTS.provider
     );
   }, [filters]);
 
@@ -146,6 +173,7 @@ export function useSearchFilters() {
     if (filters.genre) count++;
     if (filters.yearMin || filters.yearMax) count++;
     if (filters.ratingMin) count++;
+    if (filters.provider) count++;
     return count;
   }, [filters]);
 

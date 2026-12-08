@@ -44,7 +44,9 @@ describe("listTint", () => {
 });
 
 describe("orderListsForRail", () => {
-  it("leads with the watchlist and the collection, then sorts the rest by name", () => {
+  it("leads with the watchlist and the collection, then keeps the server's order for the rest", () => {
+    // The server's order is the one arranged on the Lists index (#1005), so
+    // Zombies before Anime stays that way rather than going by name.
     const ordered = orderListsForRail([
       list({ id: "z", name: "Zombies", kind: "custom" }),
       list({ id: "c", name: "Collection", kind: "collection" }),
@@ -52,7 +54,7 @@ describe("orderListsForRail", () => {
       list({ id: "w", name: "Watchlist", kind: "watchlist" }),
     ]);
 
-    expect(ordered.map((l) => l.name)).toEqual(["Watchlist", "Collection", "Anime", "Zombies"]);
+    expect(ordered.map((l) => l.name)).toEqual(["Watchlist", "Collection", "Zombies", "Anime"]);
   });
 
   it("does not reorder the array it was handed", () => {

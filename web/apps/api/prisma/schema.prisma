@@ -300,6 +300,10 @@ model List {
   // view, the TV's row, its Stremio catalog and the Home-folder rows it fills.
   // "manual" is the arranged order (ListItem.position).
   sortMode ListSortMode @default(manual)
+  // Where the list sits among the profile's lists (#1005), 0-based; set by
+  // PUT /lists/order for custom lists. NULL (never arranged, and always for the
+  // watchlist and the collection) sorts after the arranged ones, oldest first.
+  position Int?
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)

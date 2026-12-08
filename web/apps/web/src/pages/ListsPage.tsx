@@ -45,7 +45,7 @@ import { ListSharePanel } from "../components/ListSharePanel";
 import { ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
-import { isShownList, listDisplayName } from "../components/sidebar-data";
+import { isShownList, listDisplayName, orderListsForRail } from "../components/sidebar-data";
 import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reorder";
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
@@ -368,18 +368,94 @@ function ListBadges({ list }: { list: CatalogList }) {
   );
 }
 
-/** Every list, as covers. */
+/** A list's card on the index: its cover, name, count, badges and description. */
+function ListCardBody({ list }: { list: CatalogList }) {
+  return (
+    <>
+      <div className="transition-transform duration-base group-hover:scale-[1.03]">
+        <ListCover covers={list.covers ?? []} />
+      </div>
+      <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{listDisplayName(list)}</p>
+      <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
+        {plural(list.itemCount, "title")}
+      </p>
+      <ListBadges list={list} />
+      {list.description && (
+        <p className="mt-0.5 line-clamp-2 text-2xs leading-snug" style={{ color: "var(--text-dim)" }}>
+          {list.description}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Every list, as covers: the watchlist and the collection first, then the
+ * lists the user made in the order they arranged them (#1005), which is the
+ * rail's order too. Arrange moves only the custom lists, by drag or by the
+ * move buttons, the same controls a list's own titles are arranged with.
+ */
 function ListsIndex({
   lists,
   loading,
   onOpen,
   onCreate,
+  onArranged,
 }: {
   lists: readonly CatalogList[];
   loading: boolean;
   onOpen: (listId: string) => void;
   onCreate: () => void;
+  /** Saves the custom lists' new order; rejects when the server refuses it. */
+  onArranged: (ordered: CatalogList[]) => Promise<void>;
 }) {
+  const ordered = useMemo(() => orderListsForRail(lists), [lists]);
+  const builtIn = useMemo(() => ordered.filter((list) => list.kind !== "custom"), [ordered]);
+  const custom = useMemo(() => ordered.filter((list) => list.kind === "custom"), [ordered]);
+  // The custom lists being arranged, or null when not arranging.
+  // The arrangement is kept as ids and read against the lists as they are now,
+  // so a list deleted or made elsewhere while arranging drops out or joins at
+  // the end (where a never-arranged list sorts) without losing the rest.
+  const [draftIds, setDraftIds] = useState<string[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const { showToast } = useToast();
+  const draft = useMemo(() => {
+    if (!draftIds) return null;
+    const byId = new Map(custom.map((list) => [list.id, list]));
+    const kept = draftIds.flatMap((id) => {
+      const list = byId.get(id);
+      return list ? [list] : [];
+    });
+    const keptIds = new Set(kept.map((list) => list.id));
+    return [...kept, ...custom.filter((list) => !keptIds.has(list.id))];
+  }, [draftIds, custom]);
+  const setDraft = (next: CatalogList[] | null) => setDraftIds(next ? next.map((list) => list.id) : null);
+  const move = (from: number, to: number) => {
+    if (draft) setDraft(moveItem(draft, from, to));
+  };
+  const { rowProps, dragIndex, dragOverIndex } = useDragReorder(move, { disabled: saving, itemCount: draft?.length });
+
+  const save = async () => {
+    if (!draft) return;
+    if (draft.every((list, index) => list.id === custom[index]?.id)) {
+      setDraft(null);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onArranged(draft);
+      setDraft(null);
+      showToast("Order saved", "success");
+    } catch (err) {
+      showToast(`Couldn't save the order (${reasonOf(err, "unknown error")})`, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cardClass =
+    "group rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
+
   return (
     <section aria-labelledby="lists-index-title">
       <PageHeader
@@ -388,38 +464,76 @@ function ListsIndex({
         className="mb-5"
         summary={lists.length > 0 ? `${lists.length} ${lists.length === 1 ? "list" : "lists"}` : undefined}
         actions={
-          <button type="button" onClick={onCreate} className="btn-primary flex-none">
-            <Plus className="h-4 w-4" />
-            New list
-          </button>
+          <>
+            {custom.length > 1 && !draft && !loading && (
+              <button
+                type="button"
+                onClick={() => setDraft(custom)}
+                className="btn-secondary flex-none"
+                aria-label="Arrange lists"
+              >
+                <GripVertical className="h-4 w-4" />
+                Arrange
+              </button>
+            )}
+            <button type="button" onClick={onCreate} className="btn-primary flex-none">
+              <Plus className="h-4 w-4" />
+              New list
+            </button>
+          </>
         }
       />
+      {draft && (
+        <div
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
+          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        >
+          <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }}>
+            Drag your lists, or use the arrows, to arrange them. The watchlist and the collection stay first.
+          </p>
+          <button type="button" onClick={() => setDraft(null)} disabled={saving} className="btn-secondary btn-sm">
+            Cancel
+          </button>
+          <button type="button" onClick={() => void save()} disabled={saving} className="btn-primary btn-sm">
+            {saving ? "Saving…" : "Save order"}
+          </button>
+        </div>
+      )}
       {loading ? (
         <PosterGrid>
           {Array.from({ length: 4 }).map((_, i) => <PosterCardSkeleton key={i} />)}
         </PosterGrid>
+      ) : draft ? (
+        <PosterGrid>
+          {builtIn.map((list) => (
+            <div key={list.id} className="rounded-2xl text-left opacity-60">
+              <ListCardBody list={list} />
+            </div>
+          ))}
+          {draft.map((list, index) => {
+            const name = listDisplayName(list);
+            return (
+              <div
+                key={list.id}
+                {...rowProps(index)}
+                data-testid="arrange-list"
+                className={`rounded-2xl text-left transition-opacity ${dragIndex === index ? "opacity-40" : ""} ${
+                  dragOverIndex === index && dragIndex !== index ? "ring-2 ring-accent-500 ring-offset-2 ring-offset-[var(--bg-0)]" : ""
+                }`}
+              >
+                <ListCardBody list={list} />
+                <div className="mt-1 flex justify-center">
+                  <ReorderControls index={index} count={draft.length} label={name} disabled={saving} onMove={move} />
+                </div>
+              </div>
+            );
+          })}
+        </PosterGrid>
       ) : (
         <PosterGrid className="content-in">
-          {lists.map((list) => (
-            <button
-              key={list.id}
-              type="button"
-              onClick={() => onOpen(list.id)}
-              className="group rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            >
-              <div className="transition-transform duration-base group-hover:scale-[1.03]">
-                <ListCover covers={list.covers ?? []} />
-              </div>
-              <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{listDisplayName(list)}</p>
-              <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
-                {plural(list.itemCount, "title")}
-              </p>
-              <ListBadges list={list} />
-              {list.description && (
-                <p className="mt-0.5 line-clamp-2 text-2xs leading-snug" style={{ color: "var(--text-dim)" }}>
-                  {list.description}
-                </p>
-              )}
+          {ordered.map((list) => (
+            <button key={list.id} type="button" onClick={() => onOpen(list.id)} className={cardClass}>
+              <ListCardBody list={list} />
             </button>
           ))}
         </PosterGrid>
@@ -1355,6 +1469,30 @@ export function ListsPage() {
     void loadLists();
   };
 
+  // The custom lists' new order (#1005), on the index and the rail (which
+  // shares this cache) at once, and back as it was if the server refuses it.
+  const arrangeLists = async (ordered: CatalogList[]) => {
+    const before = lists;
+    const ids = ordered.map((list) => list.id);
+    const placed = new Set(ids);
+    const byId = new Map(lists.map((list) => [list.id, list]));
+    setLists([
+      ...lists.filter((list) => list.kind !== "custom"),
+      ...ids.flatMap((id, position) => {
+        const list = byId.get(id);
+        return list ? [{ ...list, position }] : [];
+      }),
+      ...lists.filter((list) => list.kind === "custom" && !placed.has(list.id)),
+    ]);
+    try {
+      await api.reorderLists(ids);
+    } catch (err) {
+      setLists(before);
+      throw err;
+    }
+    void loadLists();
+  };
+
   return (
     <PageFrame>
       {error && (
@@ -1367,6 +1505,7 @@ export function ListsPage() {
           loading={!listsLoaded && lists.length === 0 && !error}
           onOpen={(listId) => selectList(listId)}
           onCreate={() => setCreating(true)}
+          onArranged={arrangeLists}
         />
       ) : selectedList ? (
         <ListView

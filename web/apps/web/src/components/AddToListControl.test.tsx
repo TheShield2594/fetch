@@ -70,7 +70,8 @@ describe("AddToListControl", () => {
     expect(addToList).toHaveBeenCalledWith(WATCHLIST.id, { type: "movie", imdbId: "tt-solaris", title: "Solaris" });
     await waitFor(() => expect(notify).toHaveBeenCalledWith('Added "Solaris" to Watchlist', "success"));
 
-    panel = await openPanel(user);
+    // Still open after the first toggle (#1009).
+    panel = within(screen.getByRole("group", { name: "Add Solaris to a list" }));
     await user.click(panel.getByRole("button", { name: "Sci-Fi Night" }));
     expect(removeFromList).toHaveBeenCalledWith(SCIFI.id, { type: "movie", imdbId: "tt-solaris" });
     await waitFor(() => expect(members()).toBe(WATCHLIST.id));
@@ -122,6 +123,65 @@ describe("AddToListControl", () => {
     expect(createList).toHaveBeenCalledWith("Tarkovsky");
     await waitFor(() => expect(members()).toBe("l-new"));
     expect(notify).toHaveBeenCalledWith('Created "Tarkovsky" and added "Solaris"', "success");
+  });
+
+  it("stays open for several toggles, keeping focus on the row just toggled", async () => {
+    const user = userEvent.setup();
+    const notify = vi.fn();
+    const THIRD: CatalogList = { id: "l-third", name: "Slow Cinema", kind: "custom", itemCount: 0 };
+    function Three() {
+      const [memberIds, setMemberIds] = useState<string[]>([]);
+      return (
+        <>
+          <AddToListControl
+            title={TITLE}
+            lists={[WATCHLIST, SCIFI, THIRD]}
+            memberIds={memberIds}
+            onMemberChange={(listId, member) =>
+              setMemberIds((ids) => (member ? [...ids, listId] : ids.filter((id) => id !== listId)))
+            }
+            onListCreated={() => {}}
+            notify={notify}
+          />
+          <p data-testid="members">{memberIds.join(",")}</p>
+        </>
+      );
+    }
+    render(<Three />);
+
+    const panel = await openPanel(user);
+    for (const name of ["Watchlist", "Sci-Fi Night", "Slow Cinema"]) {
+      await user.click(panel.getByRole("button", { name }));
+      expect(panel.getByRole("button", { name })).toHaveFocus();
+    }
+
+    await waitFor(() => expect(members()).toBe([WATCHLIST.id, SCIFI.id, THIRD.id].join(",")));
+    expect(addToList).toHaveBeenCalledTimes(3);
+    // Each toggle still says what it did.
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole("group", { name: "Add Solaris to a list" })).toBeInTheDocument();
+  });
+
+  it("closes on Done and gives focus back to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    const panel = await openPanel(user);
+    await user.click(panel.getByRole("button", { name: "Sci-Fi Night" }));
+    await user.click(panel.getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("group", { name: "Add Solaris to a list" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Solaris to a list" })).toHaveFocus();
+  });
+
+  it("closes on a press outside it", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await openPanel(user);
+    await user.click(screen.getByTestId("members"));
+
+    expect(screen.queryByRole("group", { name: "Add Solaris to a list" })).not.toBeInTheDocument();
   });
 
   it("closes on Escape and gives focus back to the trigger", async () => {

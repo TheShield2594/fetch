@@ -21,6 +21,7 @@ vi.mock("../api", async (importOriginal) => {
       getListUses: vi.fn(),
       updateList: vi.fn(),
       reorderList: vi.fn(),
+      reorderLists: vi.fn(),
       removeFromListBulk: vi.fn(),
       addToListBulk: vi.fn(),
       addToList: vi.fn(),
@@ -540,6 +541,86 @@ describe("ListsPage index", () => {
     // list being gone.
     expect(getLists.mock.calls.length).toBeGreaterThan(callsBefore);
     expect(screen.queryByTitle("That list no longer exists")).not.toBeInTheDocument();
+  });
+});
+
+describe("ListsPage arranging the lists (#1005)", () => {
+  const HORROR: CatalogList = { id: "l-horror", name: "Horror", kind: "custom", itemCount: 2 };
+  const DOCS: CatalogList = { id: "l-docs", name: "Docs", kind: "custom", itemCount: 3 };
+  const cardNames = () =>
+    screen.getAllByRole("button", { name: /title/ }).map((card) => card.querySelector("p")?.textContent);
+  const arrangedNames = () =>
+    screen.getAllByTestId("arrange-list").map((card) => card.querySelector("p")?.textContent);
+
+  beforeEach(() => {
+    // The server's order: the custom lists as arranged, ahead of the watchlist
+    // (which is never arranged) — the page still leads with the watchlist.
+    getLists.mockResolvedValue({ lists: [SCIFI, HORROR, DOCS, WATCHLIST] });
+    vi.mocked(api.reorderLists).mockResolvedValue(undefined);
+  });
+
+  it("shows the watchlist first, then the custom lists in the server's order", async () => {
+    renderPage();
+    await screen.findByText("Horror");
+
+    expect(cardNames()).toEqual(["Watchlist", "Sci-Fi Night", "Horror", "Docs"]);
+  });
+
+  it("moves a list with the arrows and saves the custom lists' order", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Horror");
+
+    await user.click(screen.getByRole("button", { name: "Arrange lists" }));
+    expect(arrangedNames()).toEqual(["Sci-Fi Night", "Horror", "Docs"]);
+    await user.click(screen.getByRole("button", { name: "Move Docs up" }));
+    await user.click(screen.getByRole("button", { name: "Move Docs up" }));
+    getLists.mockResolvedValue({ lists: [DOCS, SCIFI, HORROR, WATCHLIST] });
+    await user.click(screen.getByRole("button", { name: "Save order" }));
+
+    expect(api.reorderLists).toHaveBeenCalledWith([DOCS.id, SCIFI.id, HORROR.id]);
+    await waitFor(() => expect(cardNames()).toEqual(["Watchlist", "Docs", "Sci-Fi Night", "Horror"]));
+    expect(await screen.findByText("Order saved")).toBeInTheDocument();
+  });
+
+  it("arranges by dragging one list onto another", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Horror");
+
+    await user.click(screen.getByRole("button", { name: "Arrange lists" }));
+    const [scifi, , docs] = screen.getAllByTestId("arrange-list");
+    const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+    fireEvent.dragStart(docs!, { dataTransfer });
+    fireEvent.dragOver(scifi!, { dataTransfer });
+    fireEvent.drop(scifi!, { dataTransfer });
+
+    expect(arrangedNames()).toEqual(["Docs", "Sci-Fi Night", "Horror"]);
+  });
+
+  it("puts the order back and says so when the server refuses it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.reorderLists).mockRejectedValue(new Error("nope"));
+    renderPage();
+    await screen.findByText("Horror");
+
+    await user.click(screen.getByRole("button", { name: "Arrange lists" }));
+    await user.click(screen.getByRole("button", { name: "Move Horror up" }));
+    await user.click(screen.getByRole("button", { name: "Save order" }));
+
+    expect(await screen.findByText("Couldn't save the order (nope)")).toBeInTheDocument();
+    // Still arranging, with the arrangement kept so Save can go again.
+    expect(arrangedNames()).toEqual(["Horror", "Sci-Fi Night", "Docs"]);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(cardNames()).toEqual(["Watchlist", "Sci-Fi Night", "Horror", "Docs"]);
+  });
+
+  it("offers Arrange only with two or more lists of your own", async () => {
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI] });
+    renderPage();
+    await screen.findByText("Sci-Fi Night");
+
+    expect(screen.queryByRole("button", { name: "Arrange lists" })).not.toBeInTheDocument();
   });
 });
 

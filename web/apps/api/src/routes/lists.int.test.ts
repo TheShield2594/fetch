@@ -109,6 +109,37 @@ describe("arranging a list", () => {
   });
 });
 
+describe("arranging the lists themselves", () => {
+  const listIds = async () =>
+    (await app.inject({ method: "GET", url: "/lists?fields=summary" })).json<{ lists: { id: string }[] }>().lists.map((l) => l.id);
+
+  it("keeps creation order until arranged, then serves the arranged order", async () => {
+    const first = await seedList([]);
+    const second = await prisma.list.create({ data: { name: "B", kind: ListKind.custom, profileId } });
+    const third = await prisma.list.create({ data: { name: "C", kind: ListKind.custom, profileId } });
+
+    expect(await listIds()).toEqual([first.id, second.id, third.id]);
+
+    const saved = await app.inject({ method: "PUT", url: "/lists/order", payload: { ids: [third.id, first.id] } });
+
+    expect(saved.statusCode).toBe(204);
+    // The one left out goes after the arranged ones.
+    expect(await listIds()).toEqual([third.id, first.id, second.id]);
+  });
+
+  it("changes nothing when an id is another profile's list", async () => {
+    const theirs = await seedList([]);
+    profileId = (await createProfile("Someone else")).id;
+    const mine = await prisma.list.create({ data: { name: "Mine", kind: ListKind.custom, profileId } });
+
+    const response = await app.inject({ method: "PUT", url: "/lists/order", payload: { ids: [mine.id, theirs.id] } });
+
+    expect(response.statusCode).toBe(400);
+    const rows = await prisma.list.findMany({ where: { id: { in: [mine.id, theirs.id] } } });
+    expect(rows.every((row) => row.position === null)).toBe(true);
+  });
+});
+
 describe("removing several titles at once", () => {
   it("removes exactly the named ones and reports them", async () => {
     const list = await seedList(["tt1", "tt2", "tt3"]);

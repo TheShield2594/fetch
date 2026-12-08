@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { StarPicker } from "./StarPicker";
 import { first } from "../test/present";
 
@@ -76,5 +76,71 @@ describe("StarPicker", () => {
     await userEvent.click(screen.getByRole("button", { name: "Rate 4 out of 5" }));
 
     expect(onRate).not.toHaveBeenCalled();
+  });
+});
+
+// #1205: under a finger, one 48x44 target per star.
+describe("StarPicker on a touch screen", () => {
+  const coarsePointer = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("draws one button per star, filling the 48x44 cell", () => {
+    coarsePointer();
+    render(<StarPicker value={null} onRate={vi.fn()} />);
+
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Rate 4 out of 5" })).toHaveClass("inset-0");
+    const cell = first(buttons, "star").parentElement!;
+    expect(cell).toHaveClass("w-12");
+    expect(cell.className).toContain("h-11");
+  });
+
+  it("cycles a star through full, half and cleared", async () => {
+    coarsePointer();
+    const onRate = vi.fn();
+    const { rerender } = render(<StarPicker value={null} onRate={onRate} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Rate 4 out of 5" }));
+    expect(onRate).toHaveBeenLastCalledWith(8);
+
+    rerender(<StarPicker value={8} onRate={onRate} />);
+    const full = screen.getByRole("button", { name: "Your rating: 4 out of 5. Activate for 3.5" });
+    expect(full).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(full);
+    expect(onRate).toHaveBeenLastCalledWith(7);
+
+    rerender(<StarPicker value={7} onRate={onRate} />);
+    await userEvent.click(screen.getByRole("button", { name: "Your rating: 3.5 out of 5. Activate to remove it" }));
+    expect(onRate).toHaveBeenLastCalledWith(7);
+  });
+
+  it("keeps one tab stop, on the star holding the rating, with the arrows moving between stars", async () => {
+    coarsePointer();
+    render(<StarPicker value={5} onRate={vi.fn()} />);
+
+    const holding = screen.getByRole("button", { name: "Your rating: 2.5 out of 5. Activate to remove it" });
+    expect(holding).toHaveAttribute("tabindex", "0");
+    expect(screen.getAllByRole("button").filter((b) => b.getAttribute("tabindex") === "0")).toHaveLength(1);
+    holding.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Rate 4 out of 5" })).toHaveFocus();
+  });
+
+  it("leaves the small picker in halves", () => {
+    coarsePointer();
+    render(<StarPicker value={null} onRate={vi.fn()} size="sm" />);
+    expect(screen.getAllByRole("button")).toHaveLength(10);
   });
 });

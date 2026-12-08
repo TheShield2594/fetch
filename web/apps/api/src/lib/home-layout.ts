@@ -177,7 +177,7 @@ export const loadHomeRowContext = async (profileId: string): Promise<HomeRowCont
   }
 
   // The watchlist and the collection first, as the rest of the website orders them.
-  const kindRank = { watchlist: 0, collection: 1, custom: 2 } as const;
+  const kindRank = { watchlist: 0, collection: 1, custom: 2, smart: 2 } as const;
   for (const list of [...lists].sort((a, b) => kindRank[a.kind] - kindRank[b.kind])) {
     sources.push({ key: listRowKey(list.id), title: list.name, source: "list", addonName: null, type: null, available: true });
   }

@@ -254,7 +254,8 @@ export const recomputeSeriesProgress = async (
   seriesImdbId: string
 ): Promise<void> => {
   const latest = await tx.watchEvent.findFirst({
-    where: { profileId, seriesImdbId, type: "episode", season: { not: null }, episode: { not: null } },
+    // Specials (season 0) never set progress (#1308).
+    where: { profileId, seriesImdbId, type: "episode", season: { gt: 0 }, episode: { not: null } },
     orderBy: { watchedAt: "desc" },
   });
   if (latest && latest.season != null && latest.episode != null) {

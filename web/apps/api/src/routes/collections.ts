@@ -6,6 +6,7 @@ import { validateCollections, validateSource } from "../lib/collections.js";
 import { fillListNames } from "../lib/list-sources.js";
 import { etagFor, parseIfMatch } from "../lib/profile-document.js";
 import { getTmdb } from "../lib/tmdb-client.js";
+import { ensureFresh } from "../lib/smart-lists.js";
 import { getTraktClient, isTraktConnected } from "../lib/trakt-client.js";
 import { buildMetasFromIds, getCustomListMetas } from "../lib/stremio-helpers.js";
 import { TMDB_ENTITY_KINDS, type TmdbCollectionSourceQuery, type TmdbEntityKind } from "../tmdb.js";
@@ -287,9 +288,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (provider === "fetch") {
         const list = await prisma.list.findFirst({
           where: { id: source.listId as string, profileId },
-          select: { id: true, sortMode: true },
+          select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
         });
         if (!list) return reply.code(404).send({ error: "List not found" });
+        // A smart list a day old is resolved first, as the TV's row of it is (#1276).
+        await ensureFresh(list, request.log);
         const types: ("movie" | "series")[] =
           source.mediaType === undefined || source.mediaType === null ? ["movie", "series"] : [stremioTypeOf(source.mediaType)];
         const metas = (await Promise.all(types.map((type) => getCustomListMetas(list.id, type, PREVIEW_LIMIT, 0, list.sortMode)))).flat();

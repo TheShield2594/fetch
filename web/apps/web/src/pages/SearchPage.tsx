@@ -3,7 +3,7 @@ import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
-import { api, type CatalogList, type ListItem, type SearchResult, type TrendingMeta } from "../api";
+import { api, type CatalogList, type Certification, type ListItem, type SearchResult, type TrendingMeta } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
@@ -178,6 +178,38 @@ export function SearchPage() {
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
+  // (#1310) TMDB has age ratings only on /discover/movie: films, nothing typed.
+  const certificationApplies = filters.filter === "movie" && query === "";
+  const certificationHint =
+    filters.filter !== "movie"
+      ? "Age ratings filter films only"
+      : query !== ""
+        ? browseOnlyHint("age rating")
+        : undefined;
+  // The account's region's ratings, asked for the first time the panel opens,
+  // or straight away when the URL already holds one. None (no system for the
+  // region) hides the filter. A failed lookup leaves them unknown rather than
+  // empty, so opening the panel again asks again.
+  const [certifications, setCertifications] = useState<Certification[] | null>(null);
+  const certificationsWanted = filtersOpen || filters.certification !== "";
+  useEffect(() => {
+    if (!certificationsWanted || certifications !== null) return;
+    const controller = new AbortController();
+    api
+      .getCertifications(controller.signal)
+      .then((res) => setCertifications(res.certifications))
+      .catch(() => {
+        /* unknown until the panel is opened again */
+      });
+    return () => controller.abort();
+  }, [certificationsWanted, filtersOpen, certifications]);
+  // A rating the region doesn't have (a link from another region's account)
+  // would only get the browse refused: it goes, and the other filters stay.
+  useEffect(() => {
+    if (certifications === null || filters.certification === "") return;
+    if (!certifications.some((c) => c.certification === filters.certification)) setFilters({ certification: "" });
+  }, [certifications, filters.certification, setFilters]);
+
   // What a first page is a page *of*. With something typed the sort is applied
   // here over what has loaded; with nothing typed it is part of the TMDB query.
   const runKey = JSON.stringify({
@@ -190,6 +222,7 @@ export function SearchPage() {
     provider: query ? null : filters.provider,
     language: filters.language,
     length: query ? null : filters.length,
+    certification: certificationApplies ? filters.certification : null,
     sort: query ? null : filters.sort,
   });
   // What the loaded results answer — compared against `runKey` to know when
@@ -335,6 +368,8 @@ export function SearchPage() {
                   // Runtime too is a /discover filter only.
                   runtimeMin: query ? undefined : length?.min,
                   runtimeMax: query ? undefined : length?.max,
+                  // And an age rating is one for films only.
+                  certification: certificationApplies ? filters.certification : undefined,
                   sort: query ? undefined : filters.sort,
                   page,
                 },
@@ -453,7 +488,9 @@ export function SearchPage() {
     for (const title of titles) {
       api.getItemLists(title.imdbId)
         .then(({ lists: memberships }) => {
-          const ids = memberships.filter((m) => m.type === title.type).map((m) => m.listId);
+          // Not smart lists: their titles are TMDB's, not the library's, as
+          // the first load (`/lists/items`) already leaves them out.
+          const ids = memberships.filter((m) => m.type === title.type && m.listKind !== "smart").map((m) => m.listId);
           const update = (r: SearchResult) =>
             r.imdbId === title.imdbId && r.type === title.type ? { ...r, lists: ids } : r;
           setResults((prev) => prev?.map(update) ?? null);
@@ -711,6 +748,24 @@ export function SearchPage() {
               disabled={query !== ""}
               hint={query !== "" ? browseOnlyHint("length") : undefined}
             />
+
+            {certifications !== null && certifications.length > 0 && (
+              <FilterSelect
+                label="Age rating"
+                value={filters.certification}
+                onChange={(v) => setFilters({ certification: v })}
+                options={[
+                  { value: "", label: "Any" },
+                  ...certifications.map((c) => ({
+                    value: c.certification,
+                    label: `Up to ${c.certification}`,
+                    ...(c.meaning ? { title: c.meaning } : {}),
+                  })),
+                ]}
+                disabled={!certificationApplies}
+                hint={certificationHint}
+              />
+            )}
           </div>
         )}
       </form>
@@ -1048,7 +1103,8 @@ function FilterSelect({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  options: { value: string; label: string }[];
+  /** `title` is a longer description, shown on hover. */
+  options: { value: string; label: string; title?: string }[];
   disabled?: boolean;
   /** One line under the select, e.g. why it is disabled. */
   hint?: string | undefined;
@@ -1068,7 +1124,7 @@ function FilterSelect({
         style={{ color: "var(--text-dim)" }}
       >
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
+          <option key={opt.value} value={opt.value} title={opt.title}>{opt.label}</option>
         ))}
       </SelectField>
       {hint && <p id={hintId} className="text-xs" style={{ color: "var(--text-mute)" }}>{hint}</p>}

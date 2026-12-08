@@ -364,6 +364,24 @@ describe("HomeFoldersSettings", () => {
       });
     });
 
+    it("keeps a show's network through Films and another source type and back", async () => {
+      const user = userEvent.setup();
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByRole("button", { name: "Shows" }));
+      await user.click(screen.getByText("More filters"));
+      await user.click(screen.getByRole("button", { name: "Netflix" }));
+      await user.click(screen.getByRole("button", { name: "Films" }));
+      await user.selectOptions(screen.getByRole("combobox", { name: "From" }), "DIRECTOR");
+      await user.selectOptions(screen.getByRole("combobox", { name: "From" }), "DISCOVER");
+      await user.click(screen.getByRole("button", { name: "Shows" }));
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect((await addedSource(user)).filters).toEqual({ withNetworks: "213" });
+    });
+
     it("keeps the 50-vote floor under a minimum rating when no vote count is given, and offers networks for shows only", async () => {
       const user = userEvent.setup();
       await renderSection();

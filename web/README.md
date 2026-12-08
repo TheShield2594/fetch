@@ -425,11 +425,19 @@ Each profile can also connect its own MDBList account under **Settings → MDBLi
 - **Out to MDBList:** plays recorded in Fetch, watchlist adds and live scrobbles, best-effort, as with Simkl.
 - Tokens refresh on their own; one MDBList has revoked drops the connection, and Settings asks you to connect again.
 
-### Linked lists (Trakt and MDBList)
+### Linked lists (Trakt, MDBList and TMDB)
 
-A custom list can be linked to one of the profile's own lists on Trakt or MDBList (**Lists → Link to Trakt or MDBList**), either an existing one or a new one named after it. The first sync merges both; after that, adds and removes made in Fetch are sent straight out, and changes made on the service come in on the scheduled Trakt poll or MDBList sync, which also retries anything that didn't get through. Renaming the Fetch list renames the linked one.
+A custom list can be linked to one of the profile's own lists on Trakt or MDBList (**Lists → Link to Trakt, MDBList or TMDB**), either an existing one or a new one named after it. The first sync merges both; after that, adds and removes made in Fetch are sent straight out, and changes made on the service come in on the scheduled Trakt poll or MDBList sync, which also retries anything that didn't get through. Renaming the Fetch list renames the linked one.
 
 Deleting is careful, as with `TRAKT_WATCHLIST_MIRROR_DELETES`: deleting the Fetch list only drops the link, a list deleted on the service leaves the Fetch list and everything in it alone (the link shows as broken until you unlink or relink it), and a side that has gone entirely empty since the last sync is treated as a fault rather than a reason to empty the other. Unlinking leaves both lists as they are.
+
+A list can also take its titles from a **public TMDB list**, pasted as its `themoviedb.org/list/…` link or its number. That link is read-only: it uses the server's TMDB key (there is no TMDB sign-in), titles added or removed on TMDB are added or removed here on the next sync (on the MDBList interval, `MDBLIST_POLL_INTERVAL_SEC`, or **Sync now**), and nothing is ever sent to TMDB. Titles you add here stay; titles you remove here stay removed.
+
+### Smart lists
+
+A **smart list** fills itself from TMDB Discover filters instead of by hand (**Lists → New list → Smart list**): films or shows, a sort, and the same filters as a Home folder's Discover row (genres, years, rating, language, studios, keywords, streaming services and the rest), with a preview of the first titles while you choose. It holds the first 100 titles TMDB gives, in TMDB's order, and refreshes them once a day, when the list is next opened anywhere. Its titles can't be added, removed or arranged by hand; edit the rules instead. **Freeze as a list** keeps a copy of its titles as they are now, as an ordinary list.
+
+A smart list shows up on the TV and as a Stremio catalog like any other list, but it is never offered as a place to add titles, it can't be shared or linked to another service, and its titles don't count as in your library on the Shelf. Exporting it and importing that file back gives an ordinary list.
 
 ### Trakt is optional
 

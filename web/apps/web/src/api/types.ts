@@ -83,8 +83,12 @@ export type ListItemWithMeta = ListItem & {
 export type CatalogList = {
   id: string;
   name: string;
-  kind: "watchlist" | "custom" | "collection";
+  kind: "watchlist" | "custom" | "collection" | "smart";
   itemCount: number;
+  /** A smart list's rules (#1277): it fills itself from TMDB Discover with them. Only on `kind: "smart"`. */
+  rules?: SmartListRules | null;
+  /** When a smart list's titles were last filled from its rules; null until the first time. */
+  rulesResolvedAt?: string | null;
   /** A line or two the user wrote about the list; null or absent when there is none. */
   description?: string | null;
   /** Up to four poster URLs from the top of the list's manual order, for its cover. */
@@ -142,7 +146,8 @@ export type ListUses = {
   shared: boolean;
 };
 
-export type ListLinkProvider = "trakt" | "mdblist";
+/** `tmdb` (#1279): a public TMDB list, pulled one way and never written to. */
+export type ListLinkProvider = "trakt" | "mdblist" | "tmdb";
 
 export type ListLink = {
   provider: ListLinkProvider;
@@ -369,9 +374,14 @@ export type PersonCredit = {
   character: string | null;
   /** "Director", "Writer" or "Creator" (joined when more than one), when they were on the crew. */
   job: string | null;
+  /** Whether they were in the cast, character name or not. Missing from an older server. */
+  acted?: boolean;
 };
 
 /** A person and their filmography, as `GET /person/:tmdbId` returns it (#1300). */
+/** One film age rating of a region (#1310), as `GET /search/certifications` lists them. */
+export type Certification = { certification: string; meaning: string; order: number };
+
 export type PersonDetail = {
   id: number;
   name: string;
@@ -428,6 +438,11 @@ export type DetailBundle = {
   /** As `recommendationsPending`, for the franchise. */
   collectionPending?: boolean | undefined;
   seasons: SeasonSummary[];
+  /**
+   * The specials — TMDB's season 0 — never one of `seasons` (#1308). Null for
+   * a show with none, a film, and absent from an API that predates it.
+   */
+  specials?: { episodeCount: number } | null | undefined;
   dropped: boolean;
 };
 
@@ -605,6 +620,13 @@ export type CollectionSource = {
 };
 
 export type TmdbSourceType = "LIST" | "COLLECTION" | "COMPANY" | "NETWORK" | "DISCOVER" | "PERSON" | "DIRECTOR";
+
+/** A smart list's rules (#1274): a TMDB Discover source, as Home folders keep one. */
+export type SmartListRules = {
+  mediaType: "MOVIE" | "TV";
+  sortBy?: string;
+  filters?: TmdbCollectionFilters;
+};
 
 /** The TV's `TmdbCollectionFilters`; id lists are comma-separated strings, as TMDB takes them. */
 export type TmdbCollectionFilters = {

@@ -21,6 +21,8 @@ export type PanelDetail = {
    */
   collectionPending: boolean;
   seasons: DetailBundle["seasons"];
+  /** Season 0, apart from `seasons` (#1308); null when there are none. */
+  specials?: { episodeCount: number } | null | undefined;
   dropped: boolean;
 };
 
@@ -132,6 +134,7 @@ export function useDetailPanel() {
         collection: bundle.collection ?? null,
         collectionPending: bundle.collectionPending === true,
         seasons: bundle.seasons,
+        specials: bundle.specials ?? null,
         dropped: bundle.dropped,
       });
     };

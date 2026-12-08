@@ -273,12 +273,14 @@ row genuinely is not found. Another account's profile is a `404` the same way.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/search?q=&type=` | `type` is `movie`, `series` or `all` (default). `query` works as an alias for `q`. Max 20 results, best title match first, each flagged with `inWatchlist` / `inCollection` / `lists`. `q` also takes an IMDb id (`tt0110912`) or a themoviedb.org link, which resolve to that one title. A query matching no title is retried as a person, and answers with what they are known for. |
+| `GET` | `/search/browse?type=&q=&genre=&yearMin=&yearMax=&ratingMin=&provider=&language=&runtimeMin=&runtimeMax=&certification=&sort=&page=` | One page of Search with its filters applied by TMDB, for one `type` (`movie` or `series`): `{ results, page, nextPage }`, results flagged like `/search`'s. Without `q` it is a TMDB discover over the filters; `provider`, `runtimeMin`/`runtimeMax` and `certification` apply only then. `certification` is a film age rating in the account's region, read as "up to" (`certification.lte`), and applies to films only; `400` when the region has no such rating. |
+| `GET` | `/search/certifications` | `{ region, certifications: [{ certification, meaning, order }] }`: the film age ratings of the account's region, least restrictive first; empty when TMDB has none for it. Kept for 24 hours per region. `502` when TMDB doesn't answer. |
 | `GET` | `/meta/:type/:imdbId` | Full metadata for one title. |
-| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. Optional sections degrade to empty rather than failing the response. |
+| `GET` | `/meta/:type/:imdbId/bundle` | Everything the detail panel needs — meta, cast, providers, recommendations, seasons, dropped state — in one round trip. A series also carries `specials: { episodeCount } \| null`, TMDB's season 0, which is never one of `seasons`. Optional sections degrade to empty rather than failing the response. |
 | `GET` | `/meta/:type/:imdbId/cast` | **Deprecated**: the cast and director are in the title detail response, `GET /meta/:type/:imdbId/bundle`. |
 | `GET` | `/meta/:type/:imdbId/providers` | Where to stream it, for the configured region. |
 | `GET` | `/meta/series/:imdbId/seasons` | Season list. |
-| `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be a positive integer. Fetched on demand as a season is expanded. |
+| `GET` | `/meta/series/:imdbId/season/:seasonNumber/episodes` | Episodes for one season, each `{ episodeNumber, name, airDate, still, runtime, overview }`; `seasonNumber` must be 0 or more; 0 is the specials. Fetched on demand as a season is expanded. |
 | `GET` | `/person/:tmdbId` | `{ person: { id, name, photo, biography, birthday, deathday, knownForDepartment, films, shows } }` for a cast member's `id` (cast entries carry it). `films` and `shows` are `[{ imdbId, type, name, year, poster, character, job }]`, newest first: cast roles plus director, writer and creator credits, one per title, leaving out titles TMDB knows no IMDb id for. A non-numeric id is a `400`, an unknown person a `404`. Cached for a day. |
 | `POST` | `/metadata/sync` | `{ imdbId, type }` — refresh one title from TMDB. |
 | `POST` | `/metadata/refresh-all?limit=` | Re-fetch stored metadata in batches of 5. `limit` defaults to 50, caps at 500. |
@@ -326,7 +328,7 @@ Discovery responses are cached in memory and returned as Stremio meta previews
 | `GET` | `/series/progress/:imdbId` | One show. |
 | `GET` | `/series/:imdbId/watched-episodes` | |
 | `POST` | `/series/:imdbId/watch-next` | Mark the next unwatched episode. Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
-| `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted |
+| `POST` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | Optional body `{ watchedAt?, dateUnknown? }`; now when omitted. Season 0 logs a special, which never moves series progress and counts toward no Stats. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch` | |
 | `POST` | `/series/:imdbId/season/:seasonNumber/watch-all` | Body `{ episodeNumbers, watchedAt?, dateUnknown?, watchedAtByEpisode? }`; `watchedAtByEpisode` maps an episode number to its own time. Episodes already watched are skipped. Answers `{ marked, total, markedEpisodes }`, `markedEpisodes` being the episode numbers this call added, so an Undo can remove exactly those. |
 | `DELETE` | `/series/:imdbId/season/:seasonNumber/watched` | Unmarks a whole season: removes every play of its episodes for the profile, and moves series progress back to the latest episode play left (or clears it). `seasonNumber` must be a positive integer, else `400`. Answers `{ removed: [{ episode, watchedAt, dateUnknown, plays, note }] }`, every play it deleted, so an Undo can log them again; `removed` is empty when nothing of the season was watched. |
@@ -445,20 +447,41 @@ number — otherwise a Specials (season 0) rating would overwrite the show's own
 
 ### Lists
 
-Three kinds: `watchlist`, `collection`, `custom`. A default watchlist and
+Four kinds: `watchlist`, `collection`, `custom`, `smart`. A default watchlist and
 collection are created on first start; the watchlist is the one that mirrors to
 Trakt.
 
+A `smart` list fills itself from saved TMDB Discover rules, `rules: { mediaType:
+"MOVIE" | "TV", sortBy?, filters? }` (`filters` takes the keys a Home folder's
+Discover source does: `withGenres`, `releaseDateGte`, `voteAverageGte`,
+`withWatchProviders` and the rest; unknown keys are dropped, a known key of the
+wrong type is a `400`). The server resolves the rules into the list's items:
+TMDB's first 100 results, in TMDB's order as the list's manual order, replaced
+when the rules change and otherwise at most once a day, on the first read of its
+items after that. A failed refresh keeps the previous titles, and reads then
+serve them as they are for 15 minutes before trying TMDB again (a change of the
+rules is resolved at once all the same), so a list TMDB can't refresh can be
+older than a day. A title whose IMDb lookup fails fails the refresh rather than
+leaving the list. Every item write
+(single and bulk add and remove, both deletes, `PUT /lists/:id/order`) answers
+`409 { error: "Smart lists fill themselves; edit the rules instead" }`, and a
+smart list can't be shared or linked (`409`). `GET /lists/items` leaves smart
+lists out.
+
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged). In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
-| `PUT` | `/lists/order` | `{ ids }`: the profile's custom list ids in the order they should appear; any custom list left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom lists. `204`. |
-| `POST` | `/lists` | `{ name, kind }`. `400` for a kind that isn't one of the three; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` can be created here. |
-| `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl }`. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
+| `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged); a smart list also has `rules` and `rulesResolvedAt`. In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
+| `PUT` | `/lists/order` | `{ ids }`: the profile's custom and smart list ids in the order they should appear; any left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom or smart lists. `204`. |
+| `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. |
+| `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode, coverUrl, backdropUrl, rules }`. `rules` is for smart lists only (`409` on another kind) and re-resolves the list before answering. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. `coverUrl` and `backdropUrl` are the list's chosen art: an https URL that is the `poster` (for the cover) or the `background` (for the backdrop) of a title in the list, else `400`; `null` goes back to automatic. A chosen title that later leaves the list keeps its art there until it is reset. `GET /lists` and the shared list return both, `null` when automatic. |
 | `GET` | `/lists/:id/art` | What the cover and backdrop can be: `{ posters: [{ url, name }], backdrops: [{ url, name }] }`, the list's titles' https posters and backgrounds in its manual order, once each, at most 48 of each. |
 | `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. |
 | `DELETE` | `/lists/:id/share` | Stops sharing. `204`. |
 | `GET` | `/shared/lists/:listId/:key` | A shared list, with no bearer token: `{ list: { name, description, itemCount, coverUrl, backdropUrl }, items: [{ type, imdbId, name, year, poster, genres, rating }] }`, in the list's own sort (`sortMode`), at most 1000 titles. Nothing about whose list it is. `404` for a wrong or retired key, or a list that isn't shared. The website's page for it is `/shared/list/:listId/:key`. |
+| `GET` | `/lists/link-targets/:provider` | The profile's own lists on `trakt` or `mdblist`, to link one: `{ lists: [{ id, name, itemCount }] }`. `409` while the service isn't connected. Always empty for `tmdb`, which has no "your lists". |
+| `PUT` | `/lists/:id/link` | `{ provider, remoteId }`: links a custom list and runs the first sync (a merge). `remoteId` is a list id, or `"new"` to create one named after the list (Trakt and MDBList). For `tmdb` it is a public list's `themoviedb.org/list/<id>` link or number: read-only, pulled one way on the MDBList interval with the server's TMDB key, never written to (`400` for anything else, `404` for a missing or private list, `409` with no TMDB key). `409` for any list that isn't custom. Answers `{ link, sync }`. |
+| `DELETE` | `/lists/:id/link` | Forgets the link; both lists are kept as they are. `204`. |
+| `POST` | `/lists/:id/link/sync` | Syncs now: `{ link, sync }`. |
 | `DELETE` | `/lists/:id` | `409` for the default watchlist or collection — items cascade off the list, so deleting one takes its contents with it. The default is the oldest row of its kind, so a duplicate left by an older version is still deletable. |
 | `GET` | `/lists/:listId/items` | Items with metadata joined, in the list's `sortMode`; anything still missing metadata falls back to the title captured when it was added, and a backfill is queued. Each sort ends in the arranged order and then the row's key, so `?limit=` and `?cursor=` page it with nothing repeated or skipped. |
 | `POST` | `/lists/:listId/items` | `{ type, imdbId, title? }`. `409` if already present. |

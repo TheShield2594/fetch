@@ -79,6 +79,43 @@ describe("loadMeta", () => {
   });
 });
 
+describe("loadSpecials (#1308)", () => {
+  it("doesn't keep a failed season list as no specials, and asks again next time", async () => {
+    const { getTmdb } = await import("./tmdb-client.js");
+    const { specialsCache, seasonsCache } = await import("./cache.js");
+    specialsCache.clear();
+    seasonsCache.clear();
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 9 });
+    const getSeasonList = vi
+      .fn()
+      .mockResolvedValueOnce({ seasons: [], specials: null, failed: true })
+      .mockResolvedValueOnce({ seasons: [], specials: null, failed: true })
+      .mockResolvedValue({ seasons: [], specials: { episodeCount: 3 } });
+    vi.mocked(getTmdb).mockResolvedValue({ getSeasonList } as never);
+    const { loadSpecials } = await import("./detail.js");
+
+    expect(await loadSpecials("tt-specials")).toBeNull();
+    expect(specialsCache.has("specials:tt-specials")).toBe(false);
+    expect(seasonsCache.has("seasons:tt-specials")).toBe(false);
+    expect(await loadSpecials("tt-specials")).toEqual({ episodeCount: 3 });
+  });
+
+  it("keeps a show's confirmed lack of specials", async () => {
+    const { getTmdb } = await import("./tmdb-client.js");
+    const { specialsCache, seasonsCache } = await import("./cache.js");
+    specialsCache.clear();
+    seasonsCache.clear();
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 9 });
+    const getSeasonList = vi.fn().mockResolvedValue({ seasons: [], specials: null });
+    vi.mocked(getTmdb).mockResolvedValue({ getSeasonList } as never);
+    const { loadSpecials } = await import("./detail.js");
+
+    expect(await loadSpecials("tt-none")).toBeNull();
+    expect(await loadSpecials("tt-none")).toBeNull();
+    expect(getSeasonList).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("loadVideos (#1093)", () => {
   it("degrades to none when TMDB fails", async () => {
     const { getTmdb } = await import("./tmdb-client.js");

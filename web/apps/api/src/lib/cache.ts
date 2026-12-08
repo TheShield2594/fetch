@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, PersonDetail, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, TmdbRegionProvider, WatchProviders } from "../tmdb.js";
+import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, PersonDetail, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, TmdbCertification, TmdbRegionProvider, WatchProviders } from "../tmdb.js";
 import type { StremioMetaPreview } from "./types.js";
 
 export type TrendingCacheEntry = { data: StremioMetaPreview[]; reasons?: Record<string, string> };
@@ -30,6 +30,8 @@ export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
 });
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
+/** A series' specials episode count (#1308); 0 for none. Filled beside `seasonsCache`. */
+export const specialsCache = new LRUCache<string, number>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 // Trailers are added around a release, not by the minute.
 export const videosCache = new LRUCache<string, TitleVideo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
@@ -51,6 +53,12 @@ export const watchProvidersCache = new LRUCache<string, WatchProviders>({
 // folders builder. TMDB adds a service now and then; a day covers it.
 export const regionWatchProvidersCache = new LRUCache<string, TmdbRegionProvider[]>({
   max: 200,
+  ttl: WATCH_PROVIDERS_CACHE_TTL_MS,
+});
+// A country's film age ratings (#1310) for Search's "Age rating" filter. They
+// change about once a decade; a day keeps TMDB to one request per region.
+export const certificationsCache = new LRUCache<string, TmdbCertification[]>({
+  max: 100,
   ttl: WATCH_PROVIDERS_CACHE_TTL_MS,
 });
 export const externalIdsCache = new LRUCache<string, { imdbId: string | null }>({

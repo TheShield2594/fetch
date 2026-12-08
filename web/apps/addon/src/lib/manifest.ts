@@ -14,14 +14,17 @@ import { addonSettingsUrl, WEB_PUBLIC_BASE } from "./config.js";
 // as pseudo-genre options alongside the real content genres.
 const SORT_OPTIONS = ["A-Z", "Z-A"];
 
-// The Settings picker only offers custom lists, so only custom lists are gated
-// on the config. The watchlist and the collection are core rows with no
-// checkbox anywhere — gating them would remove them with no way to bring them
-// back. Unticking a custom list in Settings now removes it here too, which is
+// The Settings picker only offers custom and smart lists (#1276), so only those
+// are gated on the config. The watchlist and the collection are core rows with
+// no checkbox anywhere — gating them would remove them with no way to bring
+// them back. Unticking a list in Settings now removes it here too, which is
 // what the picker has always claimed it does.
 export const isListEnabled = (list: FetchList, config: AddonManifestConfig | null): boolean => {
-  if (list.kind !== "custom") return true;
-  if (!config) return true;
+  if (list.kind !== "custom" && list.kind !== "smart") return true;
+  // No config (the API unreachable, nothing cached) keeps custom lists, as
+  // ever, but not smart ones: those show only once someone ticked them, so a
+  // blip never adds a catalog nobody asked for (#1398 review).
+  if (!config) return list.kind !== "smart";
   return config.enabledCatalogs.includes(listCatalogId(list.id));
 };
 

@@ -6,7 +6,9 @@ import { api, type CatalogList, type ListLinkProvider, type ListLinkSyncResult, 
 import { SelectField } from "./SelectField";
 import { timeAgo } from "../utils/timeAgo";
 
-const SERVICE_NAMES: Record<ListLinkProvider, string> = { trakt: "Trakt", mdblist: "MDBList" };
+/** How each list-link service is named wherever a linked list mentions it. */
+export const LIST_LINK_SERVICE_NAMES: Record<ListLinkProvider, string> = { trakt: "Trakt", mdblist: "MDBList", tmdb: "TMDB" };
+const SERVICE_NAMES = LIST_LINK_SERVICE_NAMES;
 
 /** "Added 2, sent 1" — what a sync just did, or that nothing needed doing. */
 export function describeListLinkSync(sync: ListLinkSyncResult): string {
@@ -23,6 +25,9 @@ export function describeListLinkSync(sync: ListLinkSyncResult): string {
  * Linking a custom list to one of the profile's own lists on Trakt or MDBList.
  * Adds and removes then go both ways; deleting either list never deletes the
  * other, and unlinking leaves both as they are.
+ *
+ * Or to a public TMDB list (#1279), named by its link or number: its titles
+ * are pulled in one way, and nothing here is sent to TMDB.
  */
 export function ListLinkPanel({
   list,
@@ -40,6 +45,9 @@ export function ListLinkPanel({
   const [targets, setTargets] = useState<ListLinkTarget[] | null>(null);
   const [targetsError, setTargetsError] = useState<string | null>(null);
   const [remoteId, setRemoteId] = useState("new");
+  // A TMDB list is named by its link or number rather than picked (#1279).
+  const [tmdbInput, setTmdbInput] = useState("");
+  const readOnly = provider === "tmdb";
   const [busy, setBusy] = useState(false);
   // Bumped by Retry (#1003) so the effect below re-runs the fetch.
   const [targetsAttempt, setTargetsAttempt] = useState(0);
@@ -50,6 +58,7 @@ export function ListLinkPanel({
     setTargets(null);
     setTargetsError(null);
     setRemoteId("new");
+    setTmdbInput("");
     if (next.open !== undefined) setOpen(next.open);
     if (next.provider !== undefined) setProvider(next.provider);
   };
@@ -65,7 +74,8 @@ export function ListLinkPanel({
   };
 
   useEffect(() => {
-    if (!open) return;
+    // TMDB has no "your lists" to pick from.
+    if (!open || provider === "tmdb") return;
     const controller = new AbortController();
     api
       .getListLinkTargets(provider, controller.signal)
@@ -96,7 +106,7 @@ export function ListLinkPanel({
 
   const handleLink = () =>
     run(async () => {
-      const { sync } = await api.linkList(list.id, provider, remoteId);
+      const { sync } = await api.linkList(list.id, provider, readOnly ? tmdbInput.trim() : remoteId);
       setOpen(false);
       if (sync.error) return { error: `Linked to ${SERVICE_NAMES[provider]}, but the first sync failed: ${sync.error}` };
       return `Linked to ${SERVICE_NAMES[provider]}. ${describeListLinkSync(sync)}.`;
@@ -122,8 +132,10 @@ export function ListLinkPanel({
       >
         <Link2 className="h-4 w-4 flex-none text-accent-text" aria-hidden="true" />
         <p className="min-w-0 flex-1" style={{ color: "var(--text-dim)" }}>
-          Kept in step with <span className="font-semibold" style={{ color: "var(--text)" }}>{link.remoteName}</span> on{" "}
+          {link.provider === "tmdb" ? "Titles come from " : "Kept in step with "}
+          <span className="font-semibold" style={{ color: "var(--text)" }}>{link.remoteName}</span> on{" "}
           {SERVICE_NAMES[link.provider]}
+          {link.provider === "tmdb" && " (read-only)"}
           <span className="meta-row block" style={{ color: "var(--text-mute)" }}>
             {link.lastSyncedAt ? `Synced ${timeAgo(link.lastSyncedAt)}` : "Not synced yet"}
           </span>
@@ -153,7 +165,7 @@ export function ListLinkPanel({
       <div className="mb-5">
         <button type="button" onClick={() => choose({ open: true })} className="btn-secondary btn-sm">
           <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-          Link to Trakt or MDBList
+          Link to Trakt, MDBList or TMDB
         </button>
       </div>
     );
@@ -165,7 +177,9 @@ export function ListLinkPanel({
       style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
     >
       <p style={{ color: "var(--text-dim)" }}>
-        Adds and removes go both ways. Deleting either list never deletes the other.
+        {readOnly
+          ? "Titles come from TMDB; changes here aren't sent back."
+          : "Adds and removes go both ways. Deleting either list never deletes the other."}
       </p>
       <div className="flex flex-wrap gap-2">
         <SelectField
@@ -176,26 +190,42 @@ export function ListLinkPanel({
         >
           <option value="trakt">Trakt</option>
           <option value="mdblist">MDBList</option>
+          <option value="tmdb">TMDB list (read-only)</option>
         </SelectField>
-        <SelectField
-          aria-label={`${SERVICE_NAMES[provider]} list`}
-          value={remoteId}
-          onChange={(e) => setRemoteId(e.target.value)}
-          // #1003: "New list" stays pickable — and the Link below stays
-          // clickable — while a failed listing is retried; only an existing
-          // remote list needs the listing to have landed.
-          disabled={!targets && remoteId !== "new"}
-          className="rounded-xl px-3 py-2 text-sm"
-          wrapperClassName="min-w-0 flex-1"
-        >
-          <option value="new">New list named "{list.name}"</option>
-          {targets?.map((target) => (
-            <option key={target.id} value={target.id}>
-              {target.name}
-              {target.itemCount != null ? ` (${target.itemCount})` : ""}
-            </option>
-          ))}
-        </SelectField>
+        {readOnly ? (
+          <input
+            type="text"
+            inputMode="url"
+            aria-label="TMDB list link or number"
+            placeholder="https://www.themoviedb.org/list/…"
+            value={tmdbInput}
+            onChange={(e) => setTmdbInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && tmdbInput.trim() && !busy) void handleLink();
+            }}
+            className="field-control min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"
+          />
+        ) : (
+          <SelectField
+            aria-label={`${SERVICE_NAMES[provider]} list`}
+            value={remoteId}
+            onChange={(e) => setRemoteId(e.target.value)}
+            // #1003: "New list" stays pickable — and the Link below stays
+            // clickable — while a failed listing is retried; only an existing
+            // remote list needs the listing to have landed.
+            disabled={!targets && remoteId !== "new"}
+            className="rounded-xl px-3 py-2 text-sm"
+            wrapperClassName="min-w-0 flex-1"
+          >
+            <option value="new">New list named "{list.name}"</option>
+            {targets?.map((target) => (
+              <option key={target.id} value={target.id}>
+                {target.name}
+                {target.itemCount != null ? ` (${target.itemCount})` : ""}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </div>
       {targetsError && (
         <div role="alert" className="text-xs text-danger">
@@ -215,7 +245,7 @@ export function ListLinkPanel({
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={busy || (!targets && remoteId !== "new")}
+          disabled={busy || (readOnly ? !tmdbInput.trim() : !targets && remoteId !== "new")}
           onClick={() => void handleLink()}
           className="btn-primary btn-sm"
         >

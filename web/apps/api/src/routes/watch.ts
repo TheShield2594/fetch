@@ -142,6 +142,14 @@ function serializeWatchEvent<T extends { traktHistoryId: bigint | null }>(event:
   return { ...event, traktHistoryId: event.traktHistoryId != null ? event.traktHistoryId.toString() : null };
 }
 
+/**
+ * Specials (season 0) are in History but count toward no Stats (#1308). The
+ * Prisma filter and the SQL fragment say the same thing; `IS DISTINCT FROM`
+ * keeps films and season-less episodes, whose season is null.
+ */
+const NOT_SPECIAL = { OR: [{ season: null }, { season: { not: 0 } }] } satisfies Prisma.WatchEventWhereInput;
+const NOT_SPECIAL_SQL = Prisma.sql`"season" IS DISTINCT FROM 0`;
+
 // Shapes returned by the two aggregate queries behind /watch/stats/detailed.
 // The `json_agg` columns arrive already parsed, so they are plain arrays here.
 type EventStatsRow = {
@@ -842,12 +850,12 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         _sum: { plays: true },
       }),
       prisma.watchEvent.aggregate({
-        where: { profileId, type: "episode" },
+        where: { profileId, type: "episode", ...NOT_SPECIAL },
         _count: true,
         _sum: { plays: true },
       }),
       prisma.watchEvent.count({
-        where: { profileId, dateUnknown: false, watchedAt: { gte: weekAgo } },
+        where: { profileId, dateUnknown: false, watchedAt: { gte: weekAgo }, ...NOT_SPECIAL },
       }),
       // Totalled in Postgres (#1316): the events stay in the database rather
       // than loading every one of them to add run times up in Node. Each
@@ -862,7 +870,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         JOIN "Metadata" m
           ON m."imdbId" = CASE WHEN e.type = 'episode' THEN e."seriesImdbId" ELSE e."imdbId" END
          AND m.type = CASE WHEN e.type = 'episode' THEN 'series'::"MetadataType" ELSE 'movie'::"MetadataType" END
-        WHERE e."profileId" = ${profileId}::uuid
+        WHERE e."profileId" = ${profileId}::uuid AND e.${NOT_SPECIAL_SQL}
       `),
     ]);
 
@@ -890,7 +898,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       WITH local_watches AS (
         SELECT "watchedAt" AT TIME ZONE ${timeZone} AS local_at, plays
         FROM "WatchEvent"
-        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown"
+        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown" AND ${NOT_SPECIAL_SQL}
       )
       SELECT
         EXTRACT(ISODOW FROM local_at)::int AS weekday,
@@ -931,7 +939,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         WITH distinct_days AS (
           SELECT DISTINCT DATE("watchedAt" AT TIME ZONE 'UTC') AS day
           FROM "WatchEvent"
-          WHERE "profileId" = ${profileId}::uuid
+          WHERE "profileId" = ${profileId}::uuid AND ${NOT_SPECIAL_SQL}
         ),
         grouped AS (
           SELECT day, day - (ROW_NUMBER() OVER (ORDER BY day))::int * INTERVAL '1 day' AS grp
@@ -948,7 +956,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             COALESCE(SUM(plays) FILTER (WHERE type = 'movie'), 0)::int AS movies,
             COALESCE(SUM(plays) FILTER (WHERE type <> 'movie'), 0)::int AS episodes
           FROM "WatchEvent"
-          WHERE "profileId" = ${profileId}::uuid AND "watchedAt" >= ${twelveMonthsAgo}
+          WHERE "profileId" = ${profileId}::uuid AND "watchedAt" >= ${twelveMonthsAgo} AND ${NOT_SPECIAL_SQL}
           GROUP BY 1
         )
         SELECT
@@ -968,7 +976,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           UNION
           SELECT DISTINCT "seriesImdbId"
           FROM "WatchEvent"
-          WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL
+          WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL AND ${NOT_SPECIAL_SQL}
         ),
         watched_metadata AS (
           SELECT m."imdbId", m.name, m.type, m.rating, m.poster, m.genres
@@ -1001,7 +1009,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           FROM (
             SELECT "seriesImdbId" AS series_id, SUM(plays) AS episodes
             FROM "WatchEvent"
-            WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL
+            WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL AND ${NOT_SPECIAL_SQL}
             GROUP BY "seriesImdbId"
           ) s
           LEFT JOIN "Metadata" m ON m."imdbId" = s.series_id AND m.type = 'series'
@@ -1088,7 +1096,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
 
     const [events, topRatings] = await Promise.all([
       prisma.watchEvent.findMany({
-        where: { profileId, watchedAt: { gte: yearStart, lt: yearEnd } },
+        where: { profileId, watchedAt: { gte: yearStart, lt: yearEnd }, ...NOT_SPECIAL },
         select: { type: true, imdbId: true, seriesImdbId: true, watchedAt: true, plays: true },
       }),
       prisma.rating.findMany({

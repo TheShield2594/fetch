@@ -12,6 +12,7 @@ const prismaMock = {
 const loadMeta = vi.fn();
 const loadCast = vi.fn();
 const loadSeasons = vi.fn();
+const loadSpecials = vi.fn();
 const loadEpisodes = vi.fn();
 const loadProviders = vi.fn();
 const loadLogo = vi.fn();
@@ -37,6 +38,7 @@ vi.mock("../lib/detail.js", () => ({
   loadMeta: (...a: unknown[]) => loadMeta(...a),
   loadCast: (...a: unknown[]) => loadCast(...a),
   loadSeasons: (...a: unknown[]) => loadSeasons(...a),
+  loadSpecials: (...a: unknown[]) => loadSpecials(...a),
   loadEpisodes: (...a: unknown[]) => loadEpisodes(...a),
   loadProviders: (...a: unknown[]) => loadProviders(...a),
   loadLogo: (...a: unknown[]) => loadLogo(...a),
@@ -76,6 +78,7 @@ describe("metadata routes", () => {
     loadMeta.mockResolvedValue({ id: "tt1", name: "A Title" });
     loadCast.mockResolvedValue({ cast: [{ name: "An Actor" }], director: "A Director" });
     loadSeasons.mockResolvedValue([{ season: 1 }]);
+    loadSpecials.mockResolvedValue(null);
     loadEpisodes.mockResolvedValue([{ episode: 1 }]);
     loadProviders.mockResolvedValue({ flatrate: [{ name: "Netflix" }], rent: [], buy: [] });
     loadRecommendations.mockResolvedValue({ metas: [{ id: "tt2" }] });
@@ -174,10 +177,20 @@ describe("metadata routes", () => {
       expect(loadEpisodes).toHaveBeenCalledWith("tt1", 2, expect.anything());
     });
 
-    it("rejects season 0 and other non-positive season numbers", async () => {
+    // #1308: season 0 is the specials.
+    it("loads the specials as season 0", async () => {
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/meta/series/tt1/season/0/episodes" });
+
+      expect(res.statusCode).toBe(200);
+      expect(loadEpisodes).toHaveBeenCalledWith("tt1", 0, expect.anything());
+    });
+
+    it("rejects a negative season number", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/series/tt1/season/-1/episodes" });
 
       expect(res.statusCode).toBe(400);
       expect(loadEpisodes).not.toHaveBeenCalled();
@@ -263,13 +276,26 @@ describe("metadata routes", () => {
       expect(body.seasons).toHaveLength(1);
     });
 
+    // #1308
+    it("returns a series' specials beside its seasons, never among them", async () => {
+      loadSeasons.mockResolvedValue([{ seasonNumber: 1, name: "Season 1", episodeCount: 8 }]);
+      loadSpecials.mockResolvedValue({ episodeCount: 3 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/series/tt1/bundle" });
+
+      expect(res.json().specials).toEqual({ episodeCount: 3 });
+      expect(res.json().seasons).toEqual([{ seasonNumber: 1, name: "Season 1", episodeCount: 8 }]);
+    });
+
     it("skips the seasons and dropped lookups for a movie", async () => {
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" });
 
-      expect(res.json()).toMatchObject({ seasons: [], dropped: false });
+      expect(res.json()).toMatchObject({ seasons: [], specials: null, dropped: false });
       expect(loadSeasons).not.toHaveBeenCalled();
+      expect(loadSpecials).not.toHaveBeenCalled();
       expect(prismaMock.kV.findUnique).not.toHaveBeenCalled();
     });
 

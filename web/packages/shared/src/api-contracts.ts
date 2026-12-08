@@ -120,7 +120,8 @@ export const parseMetasResponse = (value: unknown): MetasResponse => {
 
 // ─── Lists ───
 
-export type FetchListKind = "watchlist" | "custom" | "collection";
+/** `smart` (#1274): filled from saved TMDB Discover rules on the server, read-only to every client. */
+export type FetchListKind = "watchlist" | "custom" | "collection" | "smart";
 
 export type FetchList = {
   id: string;
@@ -134,9 +135,9 @@ export type ListsResponse = {
 };
 
 const asListKind = (value: unknown, what: string): FetchListKind =>
-  value === "watchlist" || value === "custom" || value === "collection"
+  value === "watchlist" || value === "custom" || value === "collection" || value === "smart"
     ? value
-    : fail(`${what} must be one of: watchlist, custom, collection`);
+    : fail(`${what} must be one of: watchlist, custom, collection, smart`);
 
 export const parseListsResponse = (value: unknown): { lists: FetchList[] } => {
   const body = asObject(value, "response");
@@ -340,7 +341,7 @@ export const parseSeriesProgressResponse = (value: unknown): SeriesProgressRespo
 
 // ─── Seasons and episodes ───
 
-/** `GET /meta/series/:imdbId/seasons`. Season 0 (specials) may be among them. */
+/** `GET /meta/series/:imdbId/seasons`. Seasons 1 and up: specials (season 0) are never among them (#1308). */
 export type SeasonsResponse = {
   seasons: { seasonNumber: number; name: string; episodeCount: number; airYear: number | null; poster: string | null }[];
 };

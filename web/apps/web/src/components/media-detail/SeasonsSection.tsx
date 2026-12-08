@@ -227,12 +227,19 @@ function markMilestone(
 }
 
 export function SeasonsSection({
-  imdbId, showName, seasons, loading, onError, onToast, onWatched, target,
+  imdbId, showName, seasons, specials = null, loading, onError, onToast, onWatched, target,
 }: {
   imdbId: string;
   /** For the toast when the last episode is marked: "You've finished <show>". */
   showName?: string | undefined;
   seasons: SeasonInfo[];
+  /**
+   * The specials (season 0), drawn as a "Specials" row after the last season
+   * (#1308). Its episodes tick like any others but it has no count, ruler or
+   * season controls, and nothing else here — progress, milestones, the
+   * season opened on arrival — ever sees it.
+   */
+  specials?: { episodeCount: number } | null | undefined;
   loading: boolean;
   onError?: (message: string) => void;
   onToast?: (message: string, type: "success" | "info", options?: ShowToastOptions) => void;
@@ -1085,7 +1092,11 @@ export function SeasonsSection({
     );
   }
 
-  if (seasons.length === 0) return null;
+  // The rows drawn: the seasons, then the specials. Only the render reads it.
+  const rows: SeasonInfo[] = specials
+    ? [...seasons, { seasonNumber: 0, name: "Specials", episodeCount: specials.episodeCount, airYear: null, poster: null }]
+    : seasons;
+  if (rows.length === 0) return null;
 
   return (
     <div>
@@ -1093,7 +1104,8 @@ export function SeasonsSection({
         <Tv className="h-3.5 w-3.5" /> Seasons
       </h3>
       <div className="space-y-2">
-        {seasons.map((s) => {
+        {rows.map((s) => {
+          const isSpecials = s.seasonNumber === 0;
           const isExpanded = expanded === s.seasonNumber;
           const episodes = episodesBySeason[s.seasonNumber];
           const watchedCount = watchedBySeason[s.seasonNumber] ?? 0;
@@ -1124,7 +1136,11 @@ export function SeasonsSection({
                     // nowhere in the list. The ruler cannot cover for it: it is
                     // `decorative`, which is exactly the trade this label was
                     // silently breaking.
-                    aria-label={`${isExpanded ? "Collapse" : "Expand"} ${s.name}, ${watchedCount} of ${s.episodeCount} episodes watched`}
+                    aria-label={
+                      isSpecials
+                        ? `${isExpanded ? "Collapse" : "Expand"} ${s.name}`
+                        : `${isExpanded ? "Collapse" : "Expand"} ${s.name}, ${watchedCount} of ${s.episodeCount} episodes watched`
+                    }
                   >
                     {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5 flex-none self-center" style={{ color: "var(--text-mute)" }} />
@@ -1137,9 +1153,17 @@ export function SeasonsSection({
                     {/* The count climbs as episodes are ticked off under it.
                         Tabular figures on the count alone keep the row still
                         while it does; the rest is prose. */}
+                    {/* Specials count toward nothing, so they say how many
+                        there are rather than how far along. */}
                     <span className="flex-none text-footnote" style={{ color: "var(--text-dim)" }}>
-                      <span className="num">{watchedCount}</span> of {s.episodeCount}
-                      {s.airYear ? ` · ${s.airYear}` : ""}
+                      {isSpecials ? (
+                        `${s.episodeCount} ${s.episodeCount === 1 ? "episode" : "episodes"}`
+                      ) : (
+                        <>
+                          <span className="num">{watchedCount}</span> of {s.episodeCount}
+                          {s.airYear ? ` · ${s.airYear}` : ""}
+                        </>
+                      )}
                     </span>
                   </button>
                 </div>
@@ -1149,14 +1173,16 @@ export function SeasonsSection({
                     caption under a title. The row above writes the same count
                     out in words, so this is decorative — announcing "4 of 10"
                     twice in two wordings is worse than announcing it once. */}
-                <ProgressRuler
-                  value={watchedCount}
-                  total={s.episodeCount}
-                  discrete
-                  size="md"
-                  decorative
-                  className="mt-2.5"
-                />
+                {!isSpecials && (
+                  <ProgressRuler
+                    value={watchedCount}
+                    total={s.episodeCount}
+                    discrete
+                    size="md"
+                    decorative
+                    className="mt-2.5"
+                  />
+                )}
 
                 {/*
                   * The season's own controls, only while it is open.
@@ -1169,7 +1195,7 @@ export function SeasonsSection({
                   * to see. Closed, a season is now its name, its count and its
                   * ticks; opening one is what asks for the rest.
                   */}
-                {isExpanded && (
+                {isExpanded && !isSpecials && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <StarPicker
                       value={seasonRatings[s.seasonNumber] ?? null}
@@ -1334,7 +1360,7 @@ export function SeasonsSection({
                                 circle is deliberately not growing to meet it. */}
                             {/* Catching up (#1307): on an unwatched episode
                                 with anything before it. */}
-                            {!isWatched && !(s.seasonNumber <= 1 && ep.episodeNumber <= 1) && (
+                            {!isWatched && !isSpecials && !(s.seasonNumber <= 1 && ep.episodeNumber <= 1) && (
                               <EpisodeMenu
                                 episodeName={ep.name}
                                 disabled={catchingUp}

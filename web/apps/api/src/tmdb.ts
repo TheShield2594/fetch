@@ -224,6 +224,8 @@ export type PersonCredit = {
   character: string | null;
   /** "Director", "Writer" or "Creator", joined when they held more than one, when they were on the crew. */
   job: string | null;
+  /** Whether they were in the cast, character name or not (TMDB often has none). */
+  acted: boolean;
 };
 
 /** A person and what they've been in (#1300), newest first. */
@@ -400,6 +402,14 @@ export type BrowseQuery = {
    */
   runtimeMin?: number | null;
   runtimeMax?: number | null;
+  /**
+   * An age rating (#1310) in `certificationCountry`'s system, read as "up to"
+   * (`certification.lte`). TMDB has this only on `/discover/movie`, so it is
+   * ignored for TV and with a `query`.
+   */
+  certification?: string | null;
+  /** The country (ISO 3166-1) `certification` is one of, e.g. "US". */
+  certificationCountry?: string | null;
   /** 1-based. For a text query it is the TMDB search page to start scanning from. */
   page?: number;
 };
@@ -512,6 +522,12 @@ const IMDB_LOOKUP_CONCURRENCY = 5;
 /** TMDB list endpoints page at 20; anything past that is never rendered. */
 const MAX_CATALOG_RESULTS = 20;
 
+/** How deep a smart list (#1274) reads Discover: a hundred titles is five pages when every result has an IMDb id. */
+const DISCOVER_MAX_PAGES = 10;
+
+/** The most titles a linked public TMDB list (#1279) brings in. */
+export const PUBLIC_LIST_MAX_ITEMS = 1000;
+
 /**
  * How many usable results a search tries to come back with. The same number the
  * `/search` route caps its response at, so a search that reaches it has lost
@@ -585,6 +601,9 @@ export type TmdbEntity = { id: number; name: string; image: string | null; detai
 /** A streaming service TMDB lists for a region, for the Home folders builder's Discover filters. */
 export type TmdbRegionProvider = { id: number; name: string; logo: string | null };
 
+/** One rung of a country's film age ratings (#1310), lowest `order` first. */
+export type TmdbCertification = { certification: string; meaning: string; order: number };
+
 export class TmdbClient {
   private static readonly baseUrl = "https://api.themoviedb.org/3";
   private static readonly imageBaseUrl = "https://image.tmdb.org/t/p/w500";
@@ -625,10 +644,16 @@ export class TmdbClient {
    * after its retries, so one that was genuinely not coming back — turned
    * nineteen usable results into an empty row. A real outage still surfaces,
    * because the list request itself fails before any of this runs.
+   *
+   * `strict` is for callers that store the answer as the complete set (a
+   * smart list's titles, a linked TMDB list's snapshot), where a title left
+   * out reads as a title removed: a failed lookup then fails the whole call
+   * instead. A 404 (the title is gone from TMDB) still counts as "no IMDb id".
    */
   private async withImdbIds(
     results: TmdbSearchResult[],
-    classify: (result: TmdbSearchResult) => { mediaType: TmdbMediaType; type: MetadataType } | null
+    classify: (result: TmdbSearchResult) => { mediaType: TmdbMediaType; type: MetadataType } | null,
+    strict = false
   ): Promise<MetadataPayload[]> {
     const withImdb = await mapWithConcurrency(
       results.slice(0, MAX_CATALOG_RESULTS),
@@ -639,7 +664,10 @@ export class TmdbClient {
         const kind = classify(result);
         if (!kind) return null;
 
-        const imdbId = await this.getImdbId(kind.mediaType, result.id).catch(() => null);
+        const imdbId = await this.getImdbId(kind.mediaType, result.id).catch((error: unknown) => {
+          if (!strict || (error instanceof TmdbHttpError && error.status === 404)) return null;
+          throw error;
+        });
         if (!imdbId) return null;
 
         return this.toMetadataPayload(kind.type, result, imdbId);
@@ -1030,6 +1058,22 @@ export class TmdbClient {
       .map(({ id, name, logo }) => ({ id, name, logo }));
   }
 
+  /**
+   * A country's film age ratings (#1310), in TMDB's order (least restrictive
+   * first), or none when TMDB has no system for it. Throws on a TMDB error.
+   */
+  async getMovieCertifications(region: string): Promise<TmdbCertification[]> {
+    type Entry = { certification?: string; meaning?: string; order?: number };
+    const response = await this.request<{ certifications?: Record<string, Entry[]> }>("/certification/movie/list");
+    return (response.certifications?.[region.toUpperCase()] ?? [])
+      .flatMap((c) => {
+        const certification = c.certification?.trim();
+        if (!certification) return [];
+        return [{ certification, meaning: c.meaning?.trim() ?? "", order: typeof c.order === "number" ? c.order : 0 }];
+      })
+      .sort((a, b) => a.order - b.order);
+  }
+
   async collectionSourcePage(source: TmdbCollectionSourceQuery): Promise<MetadataPayload[]> {
     const mediaType: TmdbMediaType = source.mediaType === "TV" ? "tv" : "movie";
     const type = mediaType === "movie" ? MetadataType.movie : MetadataType.series;
@@ -1082,6 +1126,81 @@ export class TmdbClient {
         return this.withImdbIds(response.results ?? [], fixed);
       }
     }
+  }
+
+  /**
+   * Up to `limit` Discover results for a smart list's rules (#1274), in
+   * TMDB's order, reading page after page until there are enough or TMDB has
+   * no more. A result TMDB knows no IMDb id for is skipped, as on every list
+   * here, so a page can give fewer than twenty. A lookup that fails fails the
+   * whole call: the answer replaces the list's titles, so a title dropped
+   * for a TMDB hiccup would be a title removed.
+   */
+  async discoverUpTo(
+    source: { mediaType: "MOVIE" | "TV"; sortBy?: string | null; filters?: TmdbCollectionFilters | null },
+    limit: number
+  ): Promise<MetadataPayload[]> {
+    const mediaType: TmdbMediaType = source.mediaType === "TV" ? "tv" : "movie";
+    const type = mediaType === "movie" ? MetadataType.movie : MetadataType.series;
+    const params = discoverParams(mediaType, source.filters ?? {});
+    params.sort_by = source.sortBy && source.sortBy !== "original" ? source.sortBy : "popularity.desc";
+    const found: MetadataPayload[] = [];
+    const seen = new Set<string>();
+    for (let page = 1; page <= DISCOVER_MAX_PAGES && found.length < limit; page++) {
+      const response = await this.request<TmdbSearchResponse>(`/discover/${mediaType}`, { ...params, page: String(page) });
+      for (const item of await this.withImdbIds(response.results ?? [], () => ({ mediaType, type }), true)) {
+        if (seen.has(item.imdbId)) continue;
+        seen.add(item.imdbId);
+        found.push(item);
+      }
+      if ((response.results ?? []).length === 0 || page >= (response.total_pages ?? page)) break;
+    }
+    return found.slice(0, limit);
+  }
+
+  /**
+   * A public TMDB list in full (#1279): its name and every title on it with
+   * an IMDb id, in the list's order, up to `PUBLIC_LIST_MAX_ITEMS`. TMDB
+   * answers 404 for a list that doesn't exist and for a private one alike;
+   * both come back as null. A failed IMDb lookup fails the whole call, so a
+   * sync never reads a partial list as titles removed on TMDB.
+   */
+  async getPublicList(id: number): Promise<{ id: number; name: string; items: { type: "movie" | "series"; imdbId: string }[] } | null> {
+    const mixed = (result: TmdbSearchResult): { mediaType: TmdbMediaType; type: MetadataType } | null => {
+      const kind = result.media_type;
+      if (kind !== "movie" && kind !== "tv") return null;
+      return { mediaType: kind, type: kind === "movie" ? MetadataType.movie : MetadataType.series };
+    };
+    let name = "";
+    const items: { type: "movie" | "series"; imdbId: string }[] = [];
+    const seen = new Set<string>();
+    let total = 1;
+    let read = 0;
+    for (let page = 1; page <= total && read < PUBLIC_LIST_MAX_ITEMS; page++) {
+      let response: { name?: string; total_pages?: number; items?: TmdbSearchResult[] };
+      try {
+        response = await this.request(`/list/${id}`, { page: String(page) });
+      } catch (error) {
+        if (error instanceof TmdbHttpError && error.status === 404) return null;
+        throw error;
+      }
+      if (page === 1) name = response.name?.trim() || `TMDB list ${id}`;
+      total = Math.max(1, response.total_pages ?? 1);
+      const pageItems = (response.items ?? []).slice(0, PUBLIC_LIST_MAX_ITEMS - read);
+      read += pageItems.length;
+      // `withImdbIds` takes twenty at a time.
+      for (let i = 0; i < pageItems.length; i += MAX_CATALOG_RESULTS) {
+        for (const item of await this.withImdbIds(pageItems.slice(i, i + MAX_CATALOG_RESULTS), mixed, true)) {
+          const ref = { type: item.type === MetadataType.movie ? ("movie" as const) : ("series" as const), imdbId: item.imdbId };
+          const key = `${ref.type}:${ref.imdbId}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          items.push(ref);
+        }
+      }
+      if (pageItems.length === 0) break;
+    }
+    return { id, name, items };
   }
 
   /**
@@ -1138,6 +1257,10 @@ export class TmdbClient {
         sort_by: discoverSort(mediaType, input.sort ?? "relevance"),
         page: String(page),
       };
+      if (mediaType === "movie" && input.certification && input.certificationCountry) {
+        params.certification_country = input.certificationCountry;
+        params["certification.lte"] = input.certification;
+      }
       // A rating filter or sort over titles three people have voted on is noise.
       if (input.ratingMin != null || input.sort === "rating") params["vote_count.gte"] = String(RATING_MIN_VOTES);
       // Newest first should mean released, not announced for 2031.
@@ -1254,14 +1377,16 @@ export class TmdbClient {
     ]);
 
     // One entry per title: a cast role wins the `character`, crew jobs are joined.
-    const byTitle = new Map<string, { result: TmdbPersonCredit; character: string | null; jobs: string[] }>();
+    const byTitle = new Map<string, { result: TmdbPersonCredit; character: string | null; acted: boolean; jobs: string[] }>();
     const add = (credit: TmdbPersonCredit, role: "cast" | "crew") => {
       if (!credit.id || (credit.media_type !== "movie" && credit.media_type !== "tv")) return;
       if (role === "crew" && !PERSON_CREW_JOBS.has(credit.job ?? "")) return;
       const key = `${credit.media_type}:${credit.id}`;
-      const entry = byTitle.get(key) ?? { result: credit, character: null, jobs: [] };
-      if (role === "cast") entry.character ??= credit.character?.trim() || null;
-      else if (credit.job && !entry.jobs.includes(credit.job)) entry.jobs.push(credit.job);
+      const entry = byTitle.get(key) ?? { result: credit, character: null, acted: false, jobs: [] };
+      if (role === "cast") {
+        entry.acted = true;
+        entry.character ??= credit.character?.trim() || null;
+      } else if (credit.job && !entry.jobs.includes(credit.job)) entry.jobs.push(credit.job);
       byTitle.set(key, entry);
     };
     for (const credit of credits.cast ?? []) add(credit, "cast");
@@ -1302,6 +1427,7 @@ export class TmdbClient {
         poster: payload.poster,
         character: role?.character ?? null,
         job: role?.jobs.length ? role.jobs.join(", ") : null,
+        acted: role?.acted ?? false,
       };
       (payload.type === MetadataType.movie ? films : shows).push(credit);
     }
@@ -1464,19 +1590,36 @@ export class TmdbClient {
   }
 
   async getSeasons(tmdbId: number): Promise<SeasonInfo[]> {
+    return (await this.getSeasonList(tmdbId)).seasons;
+  }
+
+  /**
+   * The seasons (1 and up) and, apart, the specials (#1308). TMDB lists
+   * specials as season 0; they are never one of `seasons`, so nothing that
+   * counts seasons — progress, "N of M", the TV — ever meets them.
+   */
+  async getSeasonList(
+    tmdbId: number
+  ): Promise<{ seasons: SeasonInfo[]; specials: { episodeCount: number } | null; failed?: true }> {
     try {
       const data = await this.request<{ seasons?: TmdbDetailsResult["seasons"] }>(`/tv/${tmdbId}`);
-      return (data.seasons ?? [])
-        .filter((s) => s.season_number > 0) // skip "Specials" season 0
-        .map((s) => ({
-          seasonNumber: s.season_number,
-          name: s.name,
-          episodeCount: s.episode_count,
-          airYear: s.air_date ? new Date(s.air_date).getUTCFullYear() : null,
-          poster: s.poster_path ? `${TmdbClient.imageBaseUrl}${s.poster_path}` : null,
-        }));
+      const all = data.seasons ?? [];
+      const zero = all.find((s) => s.season_number === 0);
+      return {
+        seasons: all
+          .filter((s) => s.season_number > 0)
+          .map((s) => ({
+            seasonNumber: s.season_number,
+            name: s.name,
+            episodeCount: s.episode_count,
+            airYear: s.air_date ? new Date(s.air_date).getUTCFullYear() : null,
+            poster: s.poster_path ? `${TmdbClient.imageBaseUrl}${s.poster_path}` : null,
+          })),
+        specials: zero && zero.episode_count > 0 ? { episodeCount: zero.episode_count } : null,
+      };
     } catch {
-      return [];
+      // `failed`: no answer, which a cache must not keep as an answer of none.
+      return { seasons: [], specials: null, failed: true };
     }
   }
 

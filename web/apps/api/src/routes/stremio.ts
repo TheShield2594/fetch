@@ -26,6 +26,7 @@ import {
   resolveProfile,
 } from "../lib/profile.js";
 import { parseMetaType, parseCatalogLimit, parseCatalogSkip, UUID_V4_PATTERN } from "../lib/types.js";
+import { ensureFresh } from "../lib/smart-lists.js";
 import type { StremioMetaPreview } from "../lib/types.js";
 import type { MetadataPayload } from "../tmdb.js";
 import {
@@ -146,14 +147,20 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       if (!profileId) return reply.code(401).send(PROFILE_LOCKED_RESPONSE);
       const list = await prisma.list.findFirst({
         where: { id: request.params.listId, profileId },
-        select: { id: true, kind: true, sortMode: true },
+        select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
       });
 
       // A custom list or the watchlist (#1013): both can fill a Home folder on
-      // the TV. The collection is kept out, as it is from every TV row.
-      if (!list || (list.kind !== ListKind.custom && list.kind !== ListKind.watchlist)) {
+      // the TV. The collection is kept out, as it is from every TV row. A smart
+      // list (#1276) is read like a custom one, as its resolved titles, after
+      // a day-old result is resolved again.
+      if (
+        !list ||
+        (list.kind !== ListKind.custom && list.kind !== ListKind.watchlist && list.kind !== ListKind.smart)
+      ) {
         return reply.code(404).send({ error: "List not found" });
       }
+      await ensureFresh(list, request.log);
 
       const limit = parseCatalogLimit(request.query.limit);
       // How far into the list (in its own order) this page starts: the TV app
@@ -176,7 +183,7 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       getAddonConfig(profileId),
       isAiConfiguredForProfile(profileId),
       prisma.list.findMany({
-        where: { kind: ListKind.custom, profileId },
+        where: { kind: { in: [ListKind.custom, ListKind.smart] }, profileId },
         select: { id: true, name: true },
         orderBy: { createdAt: "asc" },
       }),
@@ -215,7 +222,7 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
 
     const profileId = request.profileId as string;
     const userLists = await prisma.list.findMany({
-      where: { kind: ListKind.custom, profileId },
+      where: { kind: { in: [ListKind.custom, ListKind.smart] }, profileId },
       select: { id: true },
     });
     const validListIds = new Set(userLists.map((l) => l.id));
@@ -372,9 +379,11 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
       // this URL is entitled to serve.
       const list = await prisma.list.findFirst({
         where: { id: listId, profileId },
-        select: { id: true, sortMode: true },
+        select: { id: true, kind: true, sortMode: true, rulesResolvedAt: true },
       });
       if (!list) return reply.code(404).send({ metas: [] });
+      // A smart list's catalog serves its resolved titles, refreshed when a day old (#1276).
+      await ensureFresh(list, reply.log);
       return { metas: await getCustomListMetas(listId, type, limit, 0, list.sortMode) };
     }
 

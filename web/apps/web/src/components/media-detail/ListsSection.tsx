@@ -4,6 +4,7 @@ import { api, type CatalogList, type MediaType } from "../../api";
 import { useListMembership } from "../../hooks/useListMembership";
 import type { ShowToast } from "../../hooks/useToast";
 import { AddToListControl } from "../AddToListControl";
+import { takesTitles } from "../sidebar-data";
 
 /*
  * One shape for every chip in the row. Red is kept for the panel's one primary
@@ -81,7 +82,8 @@ export function ListsSection({
 
   const watchlist = lists.find((l) => l.kind === "watchlist");
   const inWatchlist = watchlist ? memberIds.includes(watchlist.id) : false;
-  const memberLists = lists.filter((l) => memberIds.includes(l.id));
+  // Not the smart lists it turns up in (#1277): those chips could only fail to remove it.
+  const memberLists = lists.filter((l) => memberIds.includes(l.id) && takesTitles(l));
 
   return (
     <div className="flex flex-wrap items-center gap-2">

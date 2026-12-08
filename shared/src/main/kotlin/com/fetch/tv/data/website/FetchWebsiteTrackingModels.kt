@@ -48,7 +48,10 @@ data class WebsiteWatchState(
     val dropped: List<String> = emptyList()
 )
 
-/** A list on the website: `watchlist` and `collection` are the profile's defaults, `custom` its own. */
+/**
+ * A list on the website: `watchlist` and `collection` are the profile's defaults, `custom` its own,
+ * and `smart` (#1276) one the server fills from saved rules. Any other kind still parses.
+ */
 @Serializable
 data class WebsiteList(
     val id: String,
@@ -56,7 +59,13 @@ data class WebsiteList(
     val kind: String = "custom",
     /** A line or two the profile wrote about the list; at most [WEBSITE_LIST_DESCRIPTION_MAX] characters. */
     val description: String? = null
-)
+) {
+    /** Titles can't be added to or removed from it here: a smart list's come from its rules. */
+    val isReadOnly: Boolean get() = kind == WEBSITE_LIST_KIND_SMART
+}
+
+/** The kind of a website list filled from TMDB rules on the server (#1276). */
+const val WEBSITE_LIST_KIND_SMART = "smart"
 
 /** The API refuses a longer list description. */
 const val WEBSITE_LIST_DESCRIPTION_MAX = 280

@@ -36,6 +36,8 @@ export const batchUpsertSeriesProgressIfNewer = async (
 
   const newest = new Map<string, SeriesProgressCandidate>();
   for (const { seriesImdbId, incoming } of entries) {
+    // A special would win "newest" and then be skipped, hiding a real episode (#1308).
+    if (incoming.lastSeason < 1) continue;
     const current = newest.get(seriesImdbId);
     if (!current || isIncomingSeriesProgressNewer(current, incoming)) {
       newest.set(seriesImdbId, incoming);
@@ -55,6 +57,8 @@ export const upsertSeriesProgressIfNewer = async (
   incoming: SeriesProgressCandidate,
   client: Prisma.TransactionClient = prisma
 ) => {
+  // Specials (season 0) never move a show's progress (#1308).
+  if (incoming.lastSeason < 1) return;
   const { count } = await client.seriesProgress.updateMany({
     where: {
       profileId,

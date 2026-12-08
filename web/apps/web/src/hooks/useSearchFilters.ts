@@ -19,6 +19,11 @@ export type SearchFilters = {
   language: string;
   /** A `LENGTH_OPTIONS` value; applies only with nothing typed. */
   length: string;
+  /**
+   * A film age rating in the account's region (#1310), read as "up to". Applies
+   * only to films with nothing typed; the API checks it against the region.
+   */
+  certification: string;
   sort: SortOption;
 };
 
@@ -32,6 +37,7 @@ const DEFAULTS: SearchFilters = {
   provider: "",
   language: "",
   length: "",
+  certification: "",
   sort: "relevance",
 };
 
@@ -96,6 +102,7 @@ const PARAM_MAP: Record<keyof SearchFilters, string> = {
   provider: "provider",
   language: "language",
   length: "length",
+  certification: "cert",
   sort: "sort",
 };
 
@@ -114,8 +121,20 @@ function parseParams(params: URLSearchParams): SearchFilters {
     provider: STREAMING_SERVICES.some((p) => p.key === params.get("provider")) ? params.get("provider")! : DEFAULTS.provider,
     language: LANGUAGE_CODES.includes(params.get("language") ?? "") ? params.get("language")! : DEFAULTS.language,
     length: LENGTH_OPTIONS.some((o) => o.value === params.get("length")) ? params.get("length")! : DEFAULTS.length,
+    certification: certificationParam(params.get("cert")),
     sort: VALID_SORTS.includes(s) ? s : DEFAULTS.sort,
   };
+}
+
+/**
+ * An age rating from the URL. Which ones exist depends on the account's region,
+ * known only to the API, so this keeps anything shaped like one ("PG-13", "12A",
+ * "R18", "18+", Portugal's "M/6" and "Públicos", India's "U/A 7+") and leaves
+ * the rest to the API's check.
+ */
+function certificationParam(raw: string | null): string {
+  const value = raw?.trim() ?? "";
+  return /^[\p{L}\p{N}_.+\-/ ]{1,24}$/u.test(value) ? value : DEFAULTS.certification;
 }
 
 /** Return the string if it parses as a finite number, otherwise fallback. */
@@ -187,7 +206,8 @@ export function useSearchFilters() {
       filters.ratingMin !== DEFAULTS.ratingMin ||
       filters.provider !== DEFAULTS.provider ||
       filters.language !== DEFAULTS.language ||
-      filters.length !== DEFAULTS.length
+      filters.length !== DEFAULTS.length ||
+      filters.certification !== DEFAULTS.certification
     );
   }, [filters]);
 
@@ -199,6 +219,7 @@ export function useSearchFilters() {
     if (filters.provider) count++;
     if (filters.language) count++;
     if (filters.length) count++;
+    if (filters.certification) count++;
     return count;
   }, [filters]);
 

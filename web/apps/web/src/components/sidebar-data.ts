@@ -69,7 +69,7 @@ export function listTint(list: CatalogList): string {
  * looking for, and the arranged order is only ever of the custom ones.
  * `Array.prototype.sort` is stable, so lists of one kind keep their order.
  */
-const KIND_RANK: Record<CatalogList["kind"], number> = { watchlist: 0, collection: 1, custom: 2 };
+const KIND_RANK: Record<CatalogList["kind"], number> = { watchlist: 0, collection: 1, custom: 2, smart: 2 };
 
 export function orderListsForRail<T extends Pick<CatalogList, "kind">>(lists: readonly T[]): T[] {
   return [...lists].sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
@@ -101,4 +101,18 @@ export function isShownList(list: Pick<CatalogList, "kind" | "itemCount">): bool
  */
 export function listDisplayName(list: Pick<CatalogList, "name" | "kind">): string {
   return list.kind === "collection" && list.name === "Collection" ? "Owned" : list.name;
+}
+
+/**
+ * Whether titles can be put in or taken out of a list by hand. A smart list
+ * (#1277) fills itself from its rules, so it is never offered as a target for
+ * Add to list, Move to… or a chip's remove.
+ */
+export function takesTitles(list: Pick<CatalogList, "kind">): boolean {
+  return list.kind !== "smart";
+}
+
+/** The lists a profile made itself, custom or smart: arranged on the Lists index (#1005). */
+export function isOwnList(list: Pick<CatalogList, "kind">): boolean {
+  return list.kind === "custom" || list.kind === "smart";
 }

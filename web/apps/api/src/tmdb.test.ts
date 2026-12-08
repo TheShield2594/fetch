@@ -23,6 +23,47 @@ describe("TmdbClient", () => {
     vi.unstubAllGlobals();
   });
 
+  // #1308
+  describe("getSeasonList", () => {
+    it("keeps season 0 out of the seasons and returns it as the specials", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          json({
+            seasons: [
+              { season_number: 0, name: "Specials", episode_count: 4, air_date: "2010-12-25", poster_path: null },
+              { season_number: 1, name: "Season 1", episode_count: 8, air_date: "2010-01-01", poster_path: null },
+            ],
+          })
+        )
+      );
+      const { TmdbClient } = await import("./tmdb.js");
+      const client = TmdbClient.fromKey("key");
+
+      const list = await client.getSeasonList(1);
+      expect(list.specials).toEqual({ episodeCount: 4 });
+      expect(list.seasons.map((s) => s.seasonNumber)).toEqual([1]);
+      expect((await client.getSeasons(1)).map((s) => s.seasonNumber)).toEqual([1]);
+    });
+
+    it("has no specials for a show without a season 0", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => json({ seasons: [{ season_number: 1, name: "Season 1", episode_count: 8, air_date: null, poster_path: null }] }))
+      );
+      const { TmdbClient } = await import("./tmdb.js");
+
+      expect((await TmdbClient.fromKey("key").getSeasonList(1)).specials).toBeNull();
+    });
+
+    it("says it failed when TMDB doesn't answer, rather than that there are none", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
+      const { TmdbClient } = await import("./tmdb.js");
+
+      expect(await TmdbClient.fromKey("key").getSeasonList(1)).toEqual({ seasons: [], specials: null, failed: true });
+    });
+  });
+
   describe("catalog fan-out", () => {
     it("resolves an IMDb id per result without firing them all at once", async () => {
       let inFlight = 0;
@@ -575,6 +616,45 @@ describe("TmdbClient.browse", () => {
     expect(page.results.map((r) => r.imdbId)).toEqual(["tt0000001"]);
   });
 
+  it("filters film discover by age rating, up to the one given (#1310)", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await TmdbClient.fromKey("key").browse(MetadataType.movie, { certification: "PG-13", certificationCountry: "US" });
+
+    const [call] = listCalls(fetchMock);
+    expect(call?.pathname).toBe("/3/discover/movie");
+    expect(Object.fromEntries(call!.searchParams)).toMatchObject({
+      certification_country: "US",
+      "certification.lte": "PG-13",
+    });
+  });
+
+  it("sends no age rating for TV or with a text query", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: [{ id: 1, title: "Dune", release_date: "2021-09-15" }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    await client.browse(MetadataType.series, { certification: "PG-13", certificationCountry: "US" });
+    await client.browse(MetadataType.movie, { query: "dune", certification: "PG-13", certificationCountry: "US" });
+
+    const calls = listCalls(fetchMock);
+    expect(calls.map((c) => c.pathname)).toContain("/3/discover/tv");
+    expect(calls.map((c) => c.pathname)).toContain("/3/search/movie");
+    for (const call of calls) {
+      expect(call.searchParams.has("certification_country")).toBe(false);
+      expect(call.searchParams.has("certification.lte")).toBe(false);
+    }
+  });
+
   it("ignores the provider when there is a text query", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
@@ -973,7 +1053,7 @@ describe("TmdbClient people (#1300)", () => {
         if (input.pathname === "/3/person/287/combined_credits") {
           return json({
             cast: [
-              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", character: "Tyler" },
+              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", character: " " },
               { id: 2, media_type: "movie", title: "New Film", release_date: "2019-07-26", character: "Cliff" },
               { id: 3, media_type: "movie", title: "No IMDb", release_date: "2020-01-01", character: "Someone" },
               { id: 10, media_type: "tv", name: "A Show", first_air_date: "2005-01-01", character: "Guest" },
@@ -1002,12 +1082,13 @@ describe("TmdbClient people (#1300)", () => {
       knownForDepartment: "Acting",
     });
     expect(person.films).toEqual([
-      { imdbId: "tt0000002", type: "movie", name: "New Film", year: 2019, poster: null, character: "Cliff", job: null },
-      { imdbId: "tt0000001", type: "movie", name: "Old Film", year: 1999, poster: null, character: "Tyler", job: "Director" },
+      { imdbId: "tt0000002", type: "movie", name: "New Film", year: 2019, poster: null, character: "Cliff", job: null, acted: true },
+      // In the cast with no character name, and its director: still a cast credit.
+      { imdbId: "tt0000001", type: "movie", name: "Old Film", year: 1999, poster: null, character: null, job: "Director", acted: true },
     ]);
-    expect(person.shows.map((s) => [s.imdbId, s.type, s.character, s.job])).toEqual([
-      ["tt0000011", "series", null, "Creator"],
-      ["tt0000010", "series", "Guest", null],
+    expect(person.shows.map((s) => [s.imdbId, s.type, s.character, s.job, s.acted])).toEqual([
+      ["tt0000011", "series", null, "Creator", false],
+      ["tt0000010", "series", "Guest", null, true],
     ]);
   });
 
@@ -1070,5 +1151,161 @@ describe("TmdbClient Home folders pickers (#1283)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ status_message: "nope" }, 401)));
     const { TmdbClient } = await import("./tmdb.js");
     await expect(TmdbClient.fromKey("key").regionWatchProviders("movie", "US")).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("TmdbClient.getMovieCertifications (#1310)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the region's film ratings in TMDB's order, and none for a region without any", async () => {
+    const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+      json({
+        certifications: {
+          GB: [
+            { certification: "15", meaning: "Fifteen and over", order: 5 },
+            { certification: "U", meaning: "Universal", order: 1 },
+            { certification: "PG", meaning: "Parental guidance", order: 2 },
+          ],
+        },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    expect((await client.getMovieCertifications("GB")).map((c) => c.certification)).toEqual(["U", "PG", "15"]);
+    expect(await client.getMovieCertifications("ZZ")).toEqual([]);
+    expect(fetchMock.mock.calls[0]![0].pathname).toBe("/3/certification/movie/list");
+  });
+});
+
+describe("TmdbClient smart lists and linked lists (#1274, #1279)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const listCalls = (fetchMock: ReturnType<typeof vi.fn>): URL[] =>
+    fetchMock.mock.calls.map(([input]) => input as URL).filter((url) => !url.pathname.endsWith("/external_ids"));
+  const imdbFor = (input: URL) => json({ imdb_id: `tt${input.pathname.split("/")[3]!.padStart(7, "0")}` });
+  // Page n holds ids (n-1)*20+1 … n*20.
+  const pageOf = (page: number, mediaType?: string) =>
+    Array.from({ length: 20 }, (_, i) => ({
+      id: (page - 1) * 20 + i + 1,
+      title: `Title ${(page - 1) * 20 + i + 1}`,
+      ...(mediaType ? { media_type: mediaType } : {}),
+    }));
+
+  it("reads Discover page after page until it has a hundred titles", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ page, total_pages: 50, results: pageOf(page) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const results = await TmdbClient.fromKey("key").discoverUpTo(
+      { mediaType: "MOVIE", sortBy: "vote_average.desc", filters: { withGenres: "27" } },
+      100
+    );
+
+    expect(results).toHaveLength(100);
+    expect(results[0]!.imdbId).toBe("tt0000001");
+    expect(results[99]!.imdbId).toBe("tt0000100");
+    const calls = listCalls(fetchMock);
+    expect(calls.map((url) => url.searchParams.get("page"))).toEqual(["1", "2", "3", "4", "5"]);
+    expect(calls[0]!.pathname).toBe("/3/discover/movie");
+    expect(Object.fromEntries(calls[0]!.searchParams)).toMatchObject({ with_genres: "27", sort_by: "vote_average.desc" });
+  });
+
+  it("stops at TMDB's last page", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ page, total_pages: 2, results: pageOf(page) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const results = await TmdbClient.fromKey("key").discoverUpTo({ mediaType: "TV" }, 100);
+
+    expect(results).toHaveLength(40);
+    expect(listCalls(fetchMock)).toHaveLength(2);
+    expect(listCalls(fetchMock)[0]!.pathname).toBe("/3/discover/tv");
+  });
+
+  it("reads every page of a public list", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      const page = Number(input.searchParams.get("page"));
+      return json({ name: "Best of", page, total_pages: 2, items: pageOf(page, page === 1 ? "movie" : "tv") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const list = await TmdbClient.fromKey("key").getPublicList(42);
+
+    expect(list?.name).toBe("Best of");
+    expect(list?.items).toHaveLength(40);
+    expect(list?.items[0]).toEqual({ type: "movie", imdbId: "tt0000001" });
+    expect(list?.items[39]).toEqual({ type: "series", imdbId: "tt0000040" });
+    expect(listCalls(fetchMock).every((url) => url.pathname === "/3/list/42")).toBe(true);
+  });
+
+  // #1398 review: a title left out of either answer reads as a title removed,
+  // so an IMDb lookup that fails (not one that finds no id) fails the call.
+  it("fails a smart list's Discover read when an IMDb lookup fails", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/movie/3/external_ids") return json({ status_code: 7 }, 401);
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: pageOf(1) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient, TmdbHttpError } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").discoverUpTo({ mediaType: "MOVIE" }, 100)).rejects.toBeInstanceOf(TmdbHttpError);
+  });
+
+  it("still skips a title TMDB no longer has, or has no IMDb id for", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/tv/3/external_ids") return json({ status_code: 34 }, 404);
+      if (input.pathname === "/3/tv/4/external_ids") return json({ imdb_id: null });
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ name: "Mixed", page: 1, total_pages: 1, items: pageOf(1, "tv") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const list = await TmdbClient.fromKey("key").getPublicList(9);
+    expect(list?.items).toHaveLength(18);
+  });
+
+  it("fails a public list read when an IMDb lookup fails", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname === "/3/movie/2/external_ids") return json({ status_code: 7 }, 401);
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ name: "Best of", page: 1, total_pages: 1, items: pageOf(1, "movie") });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").getPublicList(42)).rejects.toThrow();
+  });
+
+  it("answers null for a list TMDB doesn't show (missing or private)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ status_code: 34 }, 404)));
+
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").getPublicList(7)).resolves.toBeNull();
   });
 });

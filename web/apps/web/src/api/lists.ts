@@ -16,7 +16,16 @@ import type {
   ListSortMode,
   ListUses,
   MediaType,
+  SmartListRules,
 } from "./types";
+
+/**
+ * A smart list's create, or an edit of its rules, answers once the server has
+ * filled it from TMDB: up to five Discover pages and an IMDb lookup per title,
+ * which can outlast the usual 30 s. Timing out early would leave the list made
+ * while the dialog says it failed.
+ */
+export const SMART_LIST_RESOLVE_TIMEOUT_MS = 120_000;
 
 export const listsApi = {
   /**
@@ -27,10 +36,17 @@ export const listsApi = {
   getLists(signal?: AbortSignal, options?: { covers?: boolean }) {
     return request<{ lists: CatalogList[] }>(options?.covers ? "/lists" : "/lists?fields=summary", { signal });
   },
-  createList(name: string, description?: string) {
+  /** A custom list, or with `rules` a smart one (#1277), filled from TMDB before this answers. */
+  createList(name: string, description?: string, rules?: SmartListRules) {
     return request<{ list: CatalogList }>("/lists", {
       method: "POST",
-      body: JSON.stringify(description ? { name, kind: "custom", description } : { name, kind: "custom" })
+      body: JSON.stringify({
+        name,
+        kind: rules ? "smart" : "custom",
+        ...(description ? { description } : {}),
+        ...(rules ? { rules } : {}),
+      }),
+      ...(rules ? { timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS } : {}),
     });
   },
   deleteList(listId: string) {
@@ -58,11 +74,14 @@ export const listsApi = {
       ranked?: boolean;
       coverUrl?: string | null;
       backdropUrl?: string | null;
+      /** A smart list's new rules (#1277); it is filled again before this answers. */
+      rules?: SmartListRules;
     }
   ) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {
       method: "PATCH",
       body: JSON.stringify(changes),
+      ...(changes.rules ? { timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS } : {}),
     });
   },
   /**

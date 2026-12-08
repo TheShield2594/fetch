@@ -35,6 +35,9 @@ vi.mock("../api", async (importOriginal) => {
       updateAddonConfig: vi.fn(),
       getWatchedTitles: vi.fn(),
       logWatch: vi.fn(),
+      previewCollectionSource: vi.fn(),
+      searchTmdbEntities: vi.fn(),
+      getRegionWatchProviders: vi.fn(),
     },
   };
 });
@@ -2399,5 +2402,212 @@ describe("ListsPage filters inside a list (#1267)", () => {
       expect(watchedFilter("All")).toHaveAttribute("aria-pressed", "true");
       expect(screen.queryByRole("status", { name: "Loading what you've watched" })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("ListsPage smart lists (#1277)", () => {
+  // Science Fiction is a film genre only; Drama is both.
+  const RULES = { mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: { withGenres: "878,18" } };
+  const SMART: CatalogList = {
+    id: "l-smart",
+    name: "Popular sci-fi",
+    kind: "smart",
+    itemCount: 2,
+    rules: RULES,
+    rulesResolvedAt: "2026-12-08T00:00:00.000Z",
+  };
+  const SMART_ITEMS = [
+    { ...itemIn(SMART, "Dune"), position: 0 },
+    { ...itemIn(SMART, "Arrival"), position: 1 },
+  ];
+
+  beforeEach(() => {
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, SMART] });
+    getListItems.mockImplementation(async (listId: string) => ({
+      items: listId === SMART.id ? SMART_ITEMS : [itemIn(SCIFI, "Solaris")],
+    }));
+    vi.mocked(api.previewCollectionSource).mockResolvedValue({ metas: [] } as never);
+    vi.mocked(api.getRegionWatchProviders).mockResolvedValue({ providers: [] } as never);
+  });
+
+  it("creates a smart list with its rules", async () => {
+    const user = userEvent.setup();
+    const created: CatalogList = { ...SMART, id: "l-made", name: "Popular now", itemCount: 0, rules: { mediaType: "TV", sortBy: "popularity.desc" } };
+    vi.mocked(api.createList).mockResolvedValue({ list: created });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "New list" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New list" }));
+    await user.click(dialog.getByRole("button", { name: "Smart list" }));
+    await user.click(dialog.getByRole("button", { name: "Shows" }));
+    await user.type(dialog.getByLabelText("Name"), "Popular now");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+
+    await waitFor(() =>
+      expect(api.createList).toHaveBeenCalledWith(
+        "Popular now",
+        undefined,
+        expect.objectContaining({ mediaType: "TV", sortBy: "popularity.desc" })
+      )
+    );
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-made"));
+  });
+
+  it("makes an ordinary list when the kind is left as List", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.createList).mockResolvedValue({ list: { id: "l-plain", name: "Plain", kind: "custom", itemCount: 0 } });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "New list" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New list" }));
+    await user.type(dialog.getByLabelText("Name"), "Plain");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+
+    expect(vi.mocked(api.createList).mock.calls.at(-1)?.[2]).toBeUndefined();
+  });
+
+  it("shows a smart list without Add, Select or Reorder, and says where its titles come from", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    expect(screen.getByText(/Fills itself from TMDB · refreshed daily/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Select" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reorder" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    expect(screen.getByRole("button", { name: "Edit rules" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Freeze as a list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /delete list/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).not.toBeInTheDocument();
+  });
+
+  it("badges a smart list on the index", async () => {
+    renderPage();
+    await screen.findByText("Popular sci-fi");
+    expect(screen.getByText("Smart")).toBeInTheDocument();
+  });
+
+  it("freezes a smart list into an ordinary one with the same titles in the same order", async () => {
+    const user = userEvent.setup();
+    const frozen: CatalogList = { id: "l-frozen", name: "Popular sci-fi (frozen)", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: frozen });
+    vi.mocked(api.addToListBulk).mockResolvedValue({ added: [] });
+    vi.mocked(api.reorderList).mockResolvedValue(undefined);
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Freeze as a list" }));
+
+    expect(await screen.findByText("Frozen as “Popular sci-fi (frozen)”")).toBeInTheDocument();
+    expect(api.createList).toHaveBeenCalledWith("Popular sci-fi (frozen)", undefined);
+    const refs = SMART_ITEMS.map(({ type, imdbId }) => ({ type, imdbId }));
+    expect(api.addToListBulk).toHaveBeenCalledWith(
+      "l-frozen",
+      SMART_ITEMS.map(({ type, imdbId, title }) => ({ type, imdbId, title }))
+    );
+    expect(vi.mocked(api.reorderList).mock.calls.at(-1)?.[0]).toBe("l-frozen");
+    expect(vi.mocked(api.reorderList).mock.calls.at(-1)?.[1].map(({ type, imdbId }) => ({ type, imdbId }))).toEqual(refs);
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-frozen"));
+  });
+
+  it("saves edited rules, without a film-only genre once it is shows, and reloads the titles", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateList).mockResolvedValue({ list: SMART } as never);
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "Edit list details and rules" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+    await user.click(dialog.getByRole("button", { name: "Shows" }));
+    const itemCalls = getListItems.mock.calls.length;
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(api.updateList).toHaveBeenCalledWith(
+        SMART.id,
+        expect.objectContaining({ rules: expect.objectContaining({ mediaType: "TV", filters: { withGenres: "18" } }) })
+      )
+    );
+    await waitFor(() => expect(getListItems.mock.calls.length).toBeGreaterThan(itemCalls));
+  });
+
+  it("doesn't send the rules again when only the name changed", async () => {
+    const user = userEvent.setup();
+    // As the server keeps them: no sort and no filters key when none are set.
+    const bare: CatalogList = { ...SMART, rules: { mediaType: "MOVIE" } };
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, bare] });
+    vi.mocked(api.updateList).mockResolvedValue({ list: bare } as never);
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "Edit list details and rules" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+    await user.clear(dialog.getByLabelText("Name"));
+    await user.type(dialog.getByLabelText("Name"), "Renamed");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.updateList).toHaveBeenCalled());
+    const changes = vi.mocked(api.updateList).mock.calls.at(-1)?.[1];
+    expect(changes?.name).toBe("Renamed");
+    expect(changes).not.toHaveProperty("rules");
+  });
+
+  it("deletes a half-made frozen copy when filling it fails, and stays on the list", async () => {
+    const user = userEvent.setup();
+    const frozen: CatalogList = { id: "l-frozen", name: "Popular sci-fi (frozen)", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: frozen });
+    vi.mocked(api.addToListBulk).mockRejectedValue(new Error("server down"));
+    vi.mocked(api.deleteList).mockResolvedValue(undefined);
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Freeze as a list" }));
+
+    expect(await screen.findByText("Couldn't freeze the list (server down)")).toBeInTheDocument();
+    expect(api.deleteList).toHaveBeenCalledWith("l-frozen");
+    expect(currentSearch()).toBe(`?list=${SMART.id}`);
+  });
+
+  it("names the partial copy when it can't be deleted either", async () => {
+    const user = userEvent.setup();
+    const frozen: CatalogList = { id: "l-frozen", name: "Popular sci-fi (frozen)", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: frozen });
+    vi.mocked(api.addToListBulk).mockResolvedValue({ added: [] });
+    vi.mocked(api.reorderList).mockRejectedValue(new Error("server down"));
+    vi.mocked(api.deleteList).mockRejectedValue(new Error("still down"));
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Freeze as a list" }));
+
+    expect(
+      await screen.findByText("Couldn't freeze the list (server down). A partial copy, “Popular sci-fi (frozen)”, is in your lists.")
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't open the frozen copy once the user has gone back to the index", async () => {
+    const user = userEvent.setup();
+    const frozen: CatalogList = { id: "l-frozen", name: "Popular sci-fi (frozen)", kind: "custom", itemCount: 0 };
+    vi.mocked(api.createList).mockResolvedValue({ list: frozen });
+    let finishAdd: (value: { added: [] }) => void = () => {};
+    vi.mocked(api.addToListBulk).mockImplementation(() => new Promise((resolve) => { finishAdd = resolve; }));
+    vi.mocked(api.reorderList).mockResolvedValue(undefined);
+    renderPage(`/lists?list=${SMART.id}`);
+    await screen.findByText("Dune");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Freeze as a list" }));
+    await waitFor(() => expect(api.addToListBulk).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "All lists" }));
+    await waitFor(() => expect(currentSearch()).toBe(""));
+    await act(async () => finishAdd({ added: [] }));
+
+    expect(await screen.findByText("Frozen as “Popular sci-fi (frozen)”")).toBeInTheDocument();
+    expect(currentSearch()).toBe("");
   });
 });

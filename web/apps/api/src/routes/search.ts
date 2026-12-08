@@ -6,7 +6,8 @@ import { getRpdbApiKey, withRpdbPoster } from "../lib/rpdb.js";
 import { getMetadataType } from "../lib/types.js";
 import { getTmdb } from "../lib/tmdb-client.js";
 import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
-import { BROWSE_GENRES, STREAMING_PROVIDERS, type BrowseSort } from "../tmdb.js";
+import { BROWSE_GENRES, STREAMING_PROVIDERS, type BrowseSort, type TmdbCertification } from "../tmdb.js";
+import { certificationsCache } from "../lib/cache.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -79,6 +80,30 @@ const numberParam = (raw: string | undefined): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+type Tmdb = Awaited<ReturnType<typeof getTmdb>>;
+
+const certificationLookups = new Map<string, Promise<TmdbCertification[]>>();
+
+/**
+ * A region's film age ratings (#1310), from TMDB at most once a day per region:
+ * the answer is cached, and concurrent cold reads share one request.
+ */
+const regionCertifications = (tmdb: Tmdb, region: string): Promise<TmdbCertification[]> => {
+  const cached = certificationsCache.get(region);
+  if (cached) return Promise.resolve(cached);
+  const inFlight = certificationLookups.get(region);
+  if (inFlight) return inFlight;
+  const lookup = tmdb
+    .getMovieCertifications(region)
+    .then((certifications) => {
+      certificationsCache.set(region, certifications);
+      return certifications;
+    })
+    .finally(() => certificationLookups.delete(region));
+  certificationLookups.set(region, lookup);
+  return lookup;
+};
+
 const searchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -121,6 +146,28 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
     }
   );
   /**
+   * The film age ratings of the account's region (#1310), least restrictive
+   * first, for Search's "Age rating" filter. Empty when TMDB has none for it.
+   */
+  app.get("/search/certifications", async (request, reply) => {
+    const region = await getRegionSetting(await ownerForRequest(request));
+    let tmdb: Tmdb;
+    try {
+      tmdb = await getTmdb();
+    } catch (error) {
+      rethrowIfTmdbNotConfigured(error);
+      request.log.error(error, "TMDB client initialization failed");
+      return reply.code(500).send({ error: "TMDB integration is not configured" });
+    }
+    try {
+      return { region, certifications: await regionCertifications(tmdb, region) };
+    } catch (error) {
+      request.log.warn({ err: error, region }, "TMDB certification list failed");
+      return reply.code(502).send({ error: "TMDB didn't answer. Try again in a moment." });
+    }
+  });
+
+  /**
    * One page of Search, with its filters applied by TMDB rather than to what
    * one page happened to return. See `TmdbClient.browse` for how a query, a
    * filter set, or both are answered. One media type per call: the client
@@ -139,6 +186,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       language?: string;
       runtimeMin?: string;
       runtimeMax?: string;
+      certification?: string;
       page?: string;
     };
   }>("/search/browse", async (request, reply) => {
@@ -169,16 +217,33 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
     const runtimeMax = numberParam(request.query.runtimeMax);
     const page = numberParam(request.query.page) ?? 1;
 
-    // The account's region, read only when a provider filter needs it.
-    const region = provider ? await getRegionSetting(await ownerForRequest(request)) : null;
+    // An age rating in the account's region's system (#1310). Films only:
+    // `TmdbClient.browse` ignores it for TV and with a query.
+    const certification = request.query.certification?.trim() || null;
 
-    let tmdb: Awaited<ReturnType<typeof getTmdb>>;
+    // The account's region, read only when a provider or age rating needs it.
+    const region = provider || certification ? await getRegionSetting(await ownerForRequest(request)) : null;
+
+    let tmdb: Tmdb;
     try {
       tmdb = await getTmdb();
     } catch (error) {
       rethrowIfTmdbNotConfigured(error);
       request.log.error(error, "TMDB client initialization failed");
       return reply.code(500).send({ error: "TMDB integration is not configured" });
+    }
+
+    if (certification && region) {
+      let known: TmdbCertification[];
+      try {
+        known = await regionCertifications(tmdb, region);
+      } catch (error) {
+        request.log.warn({ err: error, region }, "TMDB certification list failed");
+        return reply.code(502).send({ error: "TMDB search failed" });
+      }
+      if (!known.some((c) => c.certification === certification)) {
+        return reply.code(400).send({ error: `Unknown age rating for ${region}: ${certification}` });
+      }
     }
 
     let found;
@@ -195,6 +260,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
         ...(language ? { language } : {}),
         ...(runtimeMin !== null ? { runtimeMin } : {}),
         ...(runtimeMax !== null ? { runtimeMax } : {}),
+        ...(certification ? { certification, certificationCountry: region } : {}),
       });
     } catch (error) {
       request.log.error(error, "TMDB browse failed");

@@ -41,7 +41,7 @@ describe("ListLinkPanel", () => {
     const onMessage = vi.fn();
     renderPanel({ list: LIST, onChanged, onMessage });
 
-    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
     await userEvent.selectOptions(screen.getByLabelText("Service"), "mdblist");
     await waitFor(() => expect(api.getListLinkTargets).toHaveBeenLastCalledWith("mdblist", expect.anything()));
     await userEvent.selectOptions(await screen.findByLabelText("MDBList list"), "77");
@@ -62,7 +62,7 @@ describe("ListLinkPanel", () => {
     const onMessage = vi.fn();
     renderPanel({ list: LIST, onChanged, onMessage });
 
-    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
 
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith(expect.stringMatching(/first sync failed: Trakt is not connected/), "error"));
@@ -89,7 +89,7 @@ describe("ListLinkPanel", () => {
     vi.mocked(api.getListLinkTargets).mockRejectedValueOnce(new Error("Trakt request failed (503)"));
     renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
 
-    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
 
     // #1003: the raw reason, and a way to try the listing again.
     expect(await screen.findByRole("alert")).toHaveTextContent(/503/);
@@ -102,7 +102,7 @@ describe("ListLinkPanel", () => {
       .mockResolvedValue({ lists: [{ id: "77", name: "Kids", itemCount: 4 }] });
     renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
 
-    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/503/);
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -116,7 +116,7 @@ describe("ListLinkPanel", () => {
     vi.mocked(api.getListLinkTargets).mockRejectedValue(new Error("Trakt is not connected for this profile"));
     renderPanel({ list: LIST, onChanged: vi.fn(), onMessage: vi.fn() });
 
-    await userEvent.click(screen.getByRole("button", { name: /link to trakt or mdblist/i }));
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Connect Trakt in Settings to link lists.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
@@ -138,6 +138,35 @@ describe("ListLinkPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: /unlink/i }));
     await waitFor(() => expect(api.unlinkList).toHaveBeenCalledWith("l-weekend"));
     expect(onMessage).toHaveBeenCalledWith(expect.stringMatching(/Both lists are kept/), "success");
+  });
+
+  it("links to a public TMDB list by its link, without loading any lists (#1279)", async () => {
+    vi.mocked(api.linkList).mockResolvedValue({ link: null, sync: { ...SYNC, pushedAdds: 0 } });
+    const onMessage = vi.fn();
+    renderPanel({ list: LIST, onChanged: vi.fn(), onMessage });
+
+    await userEvent.click(screen.getByRole("button", { name: /link to trakt, mdblist or tmdb/i }));
+    await userEvent.selectOptions(screen.getByLabelText("Service"), "tmdb");
+    expect(screen.getByText("Titles come from TMDB; changes here aren't sent back.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("TMDB list link or number"), "https://www.themoviedb.org/list/8204859");
+    await userEvent.click(screen.getByRole("button", { name: "Link" }));
+
+    await waitFor(() =>
+      expect(api.linkList).toHaveBeenCalledWith("l-weekend", "tmdb", "https://www.themoviedb.org/list/8204859")
+    );
+    expect(api.getListLinkTargets).not.toHaveBeenCalledWith("tmdb", expect.anything());
+    expect(onMessage).toHaveBeenCalledWith(expect.stringMatching(/Linked to TMDB/), "success");
+  });
+
+  it("says a TMDB-linked list is read-only", () => {
+    const linked: CatalogList = {
+      ...LIST,
+      link: { provider: "tmdb", remoteId: "8204859", remoteName: "Best of 2024", lastSyncedAt: null, lastError: null },
+    };
+    renderPanel({ list: linked, onChanged: vi.fn(), onMessage: vi.fn() });
+
+    expect(screen.getByText(/Titles come from/)).toHaveTextContent("Titles come from Best of 2024 on TMDB (read-only)");
   });
 
   it("describes what a sync did", () => {

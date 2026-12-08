@@ -26,13 +26,14 @@ describe("useSearchFilters", () => {
         provider: "",
         language: "",
         length: "",
+        certification: "",
         sort: "relevance",
       });
     });
 
     it("reads every supported param", () => {
       const { result } = renderFilters(
-        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&yearMax=2020&ratingMin=7&provider=netflix&language=ja&length=under60&sort=rating"
+        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&yearMax=2020&ratingMin=7&provider=netflix&language=ja&length=under60&cert=PG-13&sort=rating"
       );
       expect(result.current.filters).toEqual({
         query: "dune",
@@ -44,6 +45,7 @@ describe("useSearchFilters", () => {
         provider: "netflix",
         language: "ja",
         length: "under60",
+        certification: "PG-13",
         sort: "rating",
       });
     });
@@ -52,6 +54,18 @@ describe("useSearchFilters", () => {
       const { result } = renderFilters("/search?language=xx&length=forever");
       expect(result.current.filters.language).toBe("");
       expect(result.current.filters.length).toBe("");
+    });
+
+    it.each(["PG-13", "M/6", "Públicos", "U/A 7+", "18+"])("keeps the age rating %s through the URL", (rating) => {
+      const { result } = renderFilters(`/search?filter=movie&cert=${encodeURIComponent(rating)}`);
+      expect(result.current.filters.certification).toBe(rating);
+      act(() => result.current.setFilters({ ...result.current.filters, genre: "Drama" }));
+      expect(result.current.filters.certification).toBe(rating);
+    });
+
+    it("ignores an age rating that isn't shaped like one", () => {
+      const { result } = renderFilters("/search?cert=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
+      expect(result.current.filters.certification).toBe("");
     });
 
     it("ignores a streaming service it doesn't know", () => {
@@ -134,7 +148,7 @@ describe("useSearchFilters", () => {
   describe("clearFilters", () => {
     it("keeps the query, media type and sort but clears the filters", () => {
       const { result } = renderFilters(
-        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&ratingMin=7&provider=netflix&language=ko&length=over120&sort=rating"
+        "/search?q=dune&filter=movie&genre=Sci-Fi&yearMin=1990&ratingMin=7&provider=netflix&language=ko&length=over120&cert=15&sort=rating"
       );
 
       act(() => result.current.clearFilters());
@@ -148,6 +162,7 @@ describe("useSearchFilters", () => {
         provider: "",
         language: "",
         length: "",
+        certification: "",
         // A sort orders what is there; clearing filters doesn't reset it.
         sort: "rating",
       });
@@ -182,6 +197,12 @@ describe("useSearchFilters", () => {
       const { result } = renderFilters("/search?language=ko&length=under30");
       expect(result.current.hasActiveFilters).toBe(true);
       expect(result.current.activeFilterCount).toBe(2);
+    });
+
+    it("counts an age rating as a filter (#1310)", () => {
+      const { result } = renderFilters("/search?filter=movie&cert=12A");
+      expect(result.current.hasActiveFilters).toBe(true);
+      expect(result.current.activeFilterCount).toBe(1);
     });
 
     it("doesn't call a sort on its own a filter", () => {

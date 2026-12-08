@@ -1,4 +1,5 @@
 import { User } from "lucide-react";
+import { Link } from "react-router";
 import { CarouselTrack } from "../CarouselTrack";
 import { useHorizontalScroll } from "../carousel-utils";
 import { KICKER } from "../typography";
@@ -60,30 +61,47 @@ export function CastSection({ cast, loading }: { cast: CastMember[]; loading: bo
             bought nothing. 96px fits most first-and-last names outright, and
             the character line has room to be worth reading. Both keep a `title`
             so a name that still truncates is recoverable. */}
-        {cast.map((member, i) => (
-          <div key={`${i}-${member.name}`} className="flex-none w-24 text-center">
-            {member.photo ? (
-              <img
-                src={member.photo}
-                alt={member.name}
-                className="h-24 w-24 rounded-full object-cover mx-auto"
-                style={{ boxShadow: "0 0 0 1px var(--border)" }}
-                loading="lazy"
-              />
-            ) : (
-              <div
-                className="h-24 w-24 rounded-full flex items-center justify-center mx-auto"
-                style={{ background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
-              >
-                <User className="h-8 w-8" style={{ color: "var(--text-mute)" }} />
-              </div>
-            )}
-            <p className="mt-2 text-2xs font-medium leading-tight truncate" style={{ color: "var(--text-dim)" }} title={member.name}>{member.name}</p>
-            {member.character && (
-              <p className="text-2xs truncate" style={{ color: "var(--text-mute)" }} title={member.character}>{member.character}</p>
-            )}
-          </div>
-        ))}
+        {cast.map((member, i) => {
+          const face = (
+            <>
+              {member.photo ? (
+                <img
+                  src={member.photo}
+                  alt={member.id ? "" : member.name}
+                  className="h-24 w-24 rounded-full object-cover mx-auto"
+                  style={{ boxShadow: "0 0 0 1px var(--border)" }}
+                  loading="lazy"
+                />
+              ) : (
+                <div
+                  className="h-24 w-24 rounded-full flex items-center justify-center mx-auto"
+                  style={{ background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
+                >
+                  <User className="h-8 w-8" style={{ color: "var(--text-mute)" }} />
+                </div>
+              )}
+              <p className="mt-2 text-2xs font-medium leading-tight truncate group-hover:underline" style={{ color: "var(--text-dim)" }} title={member.name}>{member.name}</p>
+              {member.character && (
+                <p className="text-2xs truncate" style={{ color: "var(--text-mute)" }} title={member.character}>{member.character}</p>
+              )}
+            </>
+          );
+          // A member with TMDB's id opens their page (#1301): a plain push,
+          // without the title, so the panel closes and Back reopens it.
+          return member.id ? (
+            <Link
+              key={`${i}-${member.name}`}
+              to={`/person/${member.id}`}
+              className="group flex-none w-24 text-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+            >
+              {face}
+            </Link>
+          ) : (
+            <div key={`${i}-${member.name}`} className="flex-none w-24 text-center">
+              {face}
+            </div>
+          );
+        })}
       </CarouselTrack>
     </div>
   );

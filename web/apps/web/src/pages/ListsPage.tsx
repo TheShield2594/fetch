@@ -23,10 +23,12 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Snowflake,
+  Sparkles,
   Trash2,
   Tv,
 } from "lucide-react";
-import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
+import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -46,9 +48,9 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components/PosterCard";
-import { ListLinkPanel } from "../components/ListLinkPanel";
+import { ListLinkPanel, LIST_LINK_SERVICE_NAMES } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
-import { ListDetailsDialog } from "../components/ListDetailsDialog";
+import { LIST_NAME_MAX, ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
 import { RankBadge } from "../components/RankBadge";
 import {
@@ -62,7 +64,7 @@ import {
 } from "../components/ListFilters";
 import { ShowOnTvMenu } from "../components/ShowOnTvMenu";
 import { SelectField } from "../components/SelectField";
-import { isShownList, listDisplayName, orderListsForRail } from "../components/sidebar-data";
+import { isOwnList, isShownList, listDisplayName, orderListsForRail, takesTitles } from "../components/sidebar-data";
 import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reorder";
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
@@ -647,14 +649,28 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
 }
 
 /**
+ * A smart list's rules as one string to compare: the server leaves out empty
+ * filters and an unset sort (popularity), the editor sends them, and the two
+ * must read as the same rules.
+ */
+function smartRulesKey(rules: SmartListRules | null): string {
+  if (!rules) return "";
+  const filters = Object.entries(rules.filters ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([rules.mediaType, rules.sortBy || "popularity.desc", filters]);
+}
+
+/**
  * Where a list reaches beyond this page, under its card: shared, kept in step
  * with a service, on the TV's Home, in Stremio. All of it comes with the
  * index's one request for lists, so the cards cost nothing more to draw.
  */
 function ListBadges({ list }: { list: CatalogList }) {
   const badges = [
+    list.kind === "smart" ? { key: "smart", icon: Sparkles, label: "Smart" } : null,
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
-    list.link ? { key: "link", icon: RefreshCw, label: list.link.provider === "trakt" ? "Trakt" : "MDBList" } : null,
+    list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
     list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
     list.stremioCatalog ? { key: "stremio", icon: Clapperboard, label: "Stremio" } : null,
   ].filter((badge) => badge !== null);
@@ -718,8 +734,8 @@ function ListsIndex({
   onArranged: (ordered: CatalogList[]) => Promise<void>;
 }) {
   const ordered = useMemo(() => orderListsForRail(lists), [lists]);
-  const builtIn = useMemo(() => ordered.filter((list) => list.kind !== "custom"), [ordered]);
-  const custom = useMemo(() => ordered.filter((list) => list.kind === "custom"), [ordered]);
+  const builtIn = useMemo(() => ordered.filter((list) => !isOwnList(list)), [ordered]);
+  const custom = useMemo(() => ordered.filter(isOwnList), [ordered]);
   // The custom lists being arranged, or null when not arranging.
   // The arrangement is kept as ids and read against the lists as they are now,
   // so a list deleted or made elsewhere while arranging drops out or joins at
@@ -904,6 +920,8 @@ function ListView({
   const [error, setError] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editing, setEditing] = useState(false);
+  // Its rules choose its titles (#1277): nothing is added, removed or arranged by hand.
+  const isSmart = list.kind === "smart";
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
@@ -1164,6 +1182,66 @@ function ListView({
     }
   };
 
+  // A smart list's titles as they are now, kept as an ordinary list (#1277):
+  // in the order the view shows them, which is the order the copy keeps.
+  const [freezing, setFreezing] = useState(false);
+  // Whether this view is still the one on screen: a freeze that ends after
+  // the user went back to the index (or to another list) doesn't take them away.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const handleFreeze = async () => {
+    if (freezing) return;
+    setFreezing(true);
+    const suffix = " (frozen)";
+    let copy: CatalogList | null = null;
+    try {
+      ({ list: copy } = await api.createList(
+        `${list.name.slice(0, LIST_NAME_MAX - suffix.length)}${suffix}`,
+        list.description || undefined
+      ));
+      const made = copy;
+      const ordered = sortItems(items, sortBy, sortReversed);
+      if (ordered.length > 0) {
+        const { failed, error } = await inBulkChunks(ordered, (chunk) =>
+          api.addToListBulk(
+            made.id,
+            chunk.map((item) => ({ type: item.type, imdbId: item.imdbId, title: itemName(item) }))
+          )
+        );
+        if (failed.length > 0) throw error;
+        await api.reorderList(made.id, ordered);
+      }
+      showToast(`Frozen as “${made.name}”`, "success");
+      if (mounted.current) onDuplicated({ ...made, itemCount: ordered.length });
+      else void onListsChanged();
+    } catch (err) {
+      const reason = reasonOf(err, "unknown error");
+      // A copy made but not filled (or not put in order) isn't the frozen list
+      // asked for: it goes, so trying again doesn't leave a second one behind.
+      let kept: string | null = null;
+      if (copy) {
+        try {
+          await api.deleteList(copy.id);
+        } catch {
+          kept = copy.name;
+          void onListsChanged();
+        }
+      }
+      showToast(
+        kept
+          ? `Couldn't freeze the list (${reason}). A partial copy, “${kept}”, is in your lists.`
+          : `Couldn't freeze the list (${reason})`,
+        "error"
+      );
+      if (mounted.current) setFreezing(false);
+    }
+  };
+
   // ─── Export (#1264) ───
 
   // The whole list in the order it is sorted, whatever the search or the
@@ -1189,21 +1267,29 @@ function ListView({
     ranked,
     coverUrl,
     backdropUrl,
+    rules,
   }: {
     name: string;
     description: string;
     ranked?: boolean | undefined;
     coverUrl?: string | null | undefined;
     backdropUrl?: string | null | undefined;
+    rules?: SmartListRules | undefined;
   }) => {
+    // Compared as the server stores them, so a name-only edit doesn't fill the
+    // list again: no filters and empty filters are the same rules.
+    const rulesChanged = isSmart && rules !== undefined && smartRulesKey(rules) !== smartRulesKey(list.rules ?? null);
     await api.updateList(list.id, {
       name,
       description,
+      ...(rulesChanged ? { rules } : {}),
       ...(ranked !== undefined && ranked !== (list.ranked ?? false) ? { ranked } : {}),
       ...(coverUrl !== undefined && coverUrl !== (list.coverUrl ?? null) ? { coverUrl } : {}),
       ...(backdropUrl !== undefined && backdropUrl !== (list.backdropUrl ?? null) ? { backdropUrl } : {}),
     });
     await onListsChanged();
+    // New rules mean new titles: the server has resolved them by now.
+    if (rulesChanged) void loadItems({ quiet: true });
   };
   const loadArt = useCallback((signal: AbortSignal) => api.getListArt(list.id, signal), [list.id]);
 
@@ -1670,8 +1756,8 @@ function ListView({
     }
   };
 
-  const moveTargets = lists.filter((other) => other.id !== list.id);
-  const canArrange = sortBy === "manual" && items.length > 1;
+  const moveTargets = lists.filter((other) => other.id !== list.id && takesTitles(other));
+  const canArrange = !isSmart && sortBy === "manual" && items.length > 1;
   // A ranked list numbers its titles in My order (#1268), when the grid is the
   // whole order: a search or a filter would number what is left instead.
   const showRanks = Boolean(list.ranked) && sortBy === "manual" && !filterQuery.trim() && activeFilters === 0;
@@ -1702,20 +1788,21 @@ function ListView({
             <h2 className={`truncate ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>{listDisplayName(list)}</h2>
             <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
               {loadingItems ? plural(list.itemCount, "title") : plural(items.length, "title")}
+              {isSmart && " · Fills itself from TMDB · refreshed daily"}
             </p>
           </div>
           <div className="flex flex-none items-center gap-2">
             <button
               type="button"
               onClick={() => setEditing(true)}
-              aria-label="Edit list details"
+              aria-label={isSmart ? "Edit list details and rules" : "Edit list details"}
               className={iconButton}
               style={iconButtonStyle}
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
             {/* Custom lists only: the TV's list rows and Stremio's list catalogs serve no other kind. */}
-            {list.kind === "custom" && !isKids && (
+            {isOwnList(list) && !isKids && (
               <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
             )}
             {/* Every kind: a watchlist can be copied into a list of its own
@@ -1727,6 +1814,37 @@ function ListView({
             >
               {(close) => (
                 <>
+                  {isSmart && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        setEditing(true);
+                      }}
+                      className={menuItemClass}
+                      style={{ color: "var(--text-dim)" }}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Edit rules
+                    </button>
+                  )}
+                  {isSmart && (
+                    <button
+                      type="button"
+                      // From the titles already loaded, like the exports.
+                      disabled={!canExport || freezing}
+                      onClick={() => {
+                        close();
+                        void handleFreeze();
+                      }}
+                      className={menuItemClass}
+                      style={{ color: "var(--text-dim)" }}
+                    >
+                      <Snowflake className="h-3.5 w-3.5" />
+                      Freeze as a list
+                    </button>
+                  )}
+                  {!isSmart && (
                   <button
                     type="button"
                     disabled={duplicating}
@@ -1740,6 +1858,7 @@ function ListView({
                     <CopyPlus className="h-3.5 w-3.5" />
                     Duplicate
                   </button>
+                  )}
                   {canMergeFrom && (
                     <button
                       type="button"
@@ -1799,7 +1918,7 @@ function ListView({
                     <Copy className="h-3.5 w-3.5" />
                     Copy as text
                   </button>
-                  {list.kind === "custom" && (
+                  {isOwnList(list) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1817,17 +1936,20 @@ function ListView({
               )}
             </ActionMenu>
             {/* Not while arranging: Save or Cancel first, so a title added
-                mid-arrangement isn't left out of the order being saved (#996). */}
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              disabled={draft !== null}
-              title={draft !== null ? "Save or cancel the order first" : undefined}
-              className="btn-primary flex-none"
-            >
-              <Plus className="h-4 w-4" />
-              Add
-            </button>
+                mid-arrangement isn't left out of the order being saved (#996).
+                Not on a smart list either: its rules choose its titles. */}
+            {!isSmart && (
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                disabled={draft !== null}
+                title={draft !== null ? "Save or cancel the order first" : undefined}
+                className="btn-primary flex-none"
+              >
+                <Plus className="h-4 w-4" />
+                Add
+              </button>
+            )}
           </div>
         </div>
         {list.description && (
@@ -1843,7 +1965,7 @@ function ListView({
           </div>
           <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
             This will remove the list and all its items.
-            {list.link && ` Its ${list.link.provider === "trakt" ? "Trakt" : "MDBList"} list is kept.`}
+            {list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
           </p>
           <DeleteListConsequences uses={uses} sharedNow={Boolean(list.sharePath)} />
           <div className="flex gap-2">
@@ -1873,7 +1995,7 @@ function ListView({
                 Merge into “{mergeConfirm.name}”?
               </p>
               <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
-                This also adds the titles to your linked {mergeConfirm.link?.provider === "trakt" ? "Trakt" : "MDBList"} list.
+                This also adds the titles to your linked {mergeConfirm.link ? LIST_LINK_SERVICE_NAMES[mergeConfirm.link.provider] : ""} list.
               </p>
               <div className="flex gap-2">
                 <button type="button" disabled={merging} onClick={() => void mergeInto(mergeConfirm)} className="btn-primary btn-sm">
@@ -1898,7 +2020,10 @@ function ListView({
                     key={target.id}
                     type="button"
                     disabled={merging}
-                    onClick={() => (target.link ? setMergeConfirm(target) : void mergeInto(target))}
+                    onClick={() =>
+                      // A TMDB link only pulls (#1279): nothing is passed on, so nothing to confirm.
+                      target.link && target.link.provider !== "tmdb" ? setMergeConfirm(target) : void mergeInto(target)
+                    }
                     className="btn-secondary btn-sm max-w-full"
                   >
                     <span className="truncate">{target.name}</span>
@@ -1971,17 +2096,19 @@ function ListView({
               <GripVertical className="h-4 w-4" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => (selecting ? endSelecting() : setSelecting(true))}
-            aria-pressed={selecting}
-            aria-label="Select"
-            title="Select"
-            className={`${iconButton} ${selecting ? "bg-accent-500/15 text-accent-text" : ""}`}
-            style={selecting ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
-          >
-            <CheckSquare className="h-4 w-4" />
-          </button>
+          {!isSmart && (
+            <button
+              type="button"
+              onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+              aria-pressed={selecting}
+              aria-label="Select"
+              title="Select"
+              className={`${iconButton} ${selecting ? "bg-accent-500/15 text-accent-text" : ""}`}
+              style={selecting ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
+            >
+              <CheckSquare className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
 
@@ -2019,9 +2146,15 @@ function ListView({
           {Array.from({ length: 8 }).map((_, i) => <PosterCardSkeleton key={i} />)}
         </PosterGrid>
       ) : items.length === 0 ? (
-        <EmptyState title="This list is empty">
-          Use <span className="font-semibold text-accent-text">Add</span> to search for titles and put them here.
-        </EmptyState>
+        isSmart ? (
+          <EmptyState title="Nothing matches these rules yet">
+            TMDB has no titles for this list's filters. Edit the rules to widen them.
+          </EmptyState>
+        ) : (
+          <EmptyState title="This list is empty">
+            Use <span className="font-semibold text-accent-text">Add</span> to search for titles and put them here.
+          </EmptyState>
+        )
       ) : draft ? (
         <PosterGrid>
           {draft.slice(0, draftRenderLimit).map((item, index) => {
@@ -2206,7 +2339,7 @@ function ListView({
 
       {/* The link to Trakt or MDBList is set up once and rarely looked at, so it
           sits under the posters rather than between them and the header. */}
-      {list.kind !== "collection" && (
+      {list.kind !== "collection" && !isSmart && (
         <div className="mt-6">
           <ListSharePanel list={list} onMessage={showToast} onChanged={() => void onListsChanged()} />
         </div>
@@ -2294,6 +2427,7 @@ function ListView({
               ? { coverUrl: list.coverUrl ?? null, backdropUrl: list.backdropUrl ?? null, load: loadArt }
               : undefined
           }
+          initialRules={isSmart ? (list.rules ?? undefined) : undefined}
           onSubmit={saveDetails}
           onClose={() => setEditing(false)}
         />
@@ -2308,6 +2442,8 @@ function ListView({
  */
 export function ListsPage() {
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:all", []);
+  // A smart list pulls whatever TMDB's Discover gives, past a kids profile's limits.
+  const isKids = useIsKidsProfile();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedListId = searchParams.get("list");
   // Deliberately false even when the cache seeded `lists`: this flag gates
@@ -2464,8 +2600,10 @@ export function ListsPage() {
   // (`isShownList`, shared so the two can't drift).
   const shownLists = useMemo(() => lists.filter(isShownList), [lists]);
 
-  const createList = async ({ name, description }: { name: string; description: string }) => {
-    const { list } = await api.createList(name, description || undefined);
+  const createList = async ({ name, description, rules }: { name: string; description: string; rules?: SmartListRules }) => {
+    const { list } = rules
+      ? await api.createList(name, description || undefined, rules)
+      : await api.createList(name, description || undefined);
     // In right away rather than after the reload (#1002): the list opens below
     // before the index's answer lands, and it stays open if that answer never
     // comes — a fresh list would otherwise read as "no longer exists" on a
@@ -2483,12 +2621,12 @@ export function ListsPage() {
     const placed = new Set(ids);
     const byId = new Map(lists.map((list) => [list.id, list]));
     setLists([
-      ...lists.filter((list) => list.kind !== "custom"),
+      ...lists.filter((list) => !isOwnList(list)),
       ...ids.flatMap((id, position) => {
         const list = byId.get(id);
         return list ? [{ ...list, position }] : [];
       }),
-      ...lists.filter((list) => list.kind === "custom" && !placed.has(list.id)),
+      ...lists.filter((list) => isOwnList(list) && !placed.has(list.id)),
     ]);
     try {
       await api.reorderLists(ids);
@@ -2564,6 +2702,8 @@ export function ListsPage() {
           submitLabel="Create"
           // #1000: the lists are already loaded; the hint needs nothing new.
           otherNames={lists.map((other) => other.name)}
+          // #1277: a list that fills itself from Discover rules.
+          offerSmart={!isKids}
           onSubmit={createList}
           onClose={() => setCreating(false)}
         />

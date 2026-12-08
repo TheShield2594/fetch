@@ -2,6 +2,9 @@ package com.fetch.tv.ui.screens.library
 
 import com.fetch.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
 import com.fetch.tv.data.local.CachedNextUpItem
+import com.fetch.tv.data.website.FetchWebsiteLibraryProjection
+import com.fetch.tv.data.website.FetchWebsiteTrackingSnapshot
+import com.fetch.tv.data.website.WebsiteList
 import com.fetch.tv.domain.model.LibraryListTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +82,44 @@ class LibrarySelectionTest {
         val tabs = listOf(watchlist, personal, readOnly)
         assertEquals(listOf(personal), libraryBulkDestinations(tabs, "trakt:watchlist", "Library"))
         assertEquals(listOf(watchlist, personal), libraryBulkDestinations(tabs, null, "Library"))
+    }
+
+    @Test
+    fun `a website smart list is never a destination for adding or moving titles (#1276)`() {
+        val snapshot = FetchWebsiteTrackingSnapshot(
+            slot = 1,
+            websiteProfileId = "p1",
+            lists = listOf(
+                WebsiteList("w", "Watchlist", "watchlist"),
+                WebsiteList("c", "Weekend", "custom"),
+                WebsiteList("s", "Top horror", "smart")
+            )
+        )
+        val tabs = FetchWebsiteLibraryProjection(snapshot).tabs
+
+        assertEquals(
+            listOf("fetch:list:w", "fetch:list:c"),
+            libraryBulkDestinations(tabs, null, "Library").map { it.key }
+        )
+        assertNull(libraryBulkMembership(emptyMap(), tabs, "movie", addTo = "fetch:list:s", removeFrom = null))
+    }
+
+    @Test
+    fun `from a website smart list titles are added to another list, not moved off it (#1276)`() {
+        val snapshot = FetchWebsiteTrackingSnapshot(
+            slot = 1,
+            websiteProfileId = "p1",
+            lists = listOf(
+                WebsiteList("c", "Weekend", "custom"),
+                WebsiteList("s", "Top horror", "smart")
+            )
+        )
+        val tabs = FetchWebsiteLibraryProjection(snapshot).tabs
+
+        assertNull(libraryBulkRemoveFrom(tabs, "fetch:list:s"))
+        assertEquals("fetch:list:c", libraryBulkRemoveFrom(tabs, "fetch:list:c"))
+        assertEquals(LOCAL_LIBRARY_LIST_KEY, libraryBulkRemoveFrom(tabs, LOCAL_LIBRARY_LIST_KEY))
+        assertNull(libraryBulkRemoveFrom(tabs, null))
     }
 
     @Test

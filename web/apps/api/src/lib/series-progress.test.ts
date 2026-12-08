@@ -47,6 +47,33 @@ describe("upsertSeriesProgressIfNewer", () => {
     vi.clearAllMocks();
   });
 
+  // #1308
+  it("never moves progress for a special (season 0)", async () => {
+    const { upsertSeriesProgressIfNewer, batchUpsertSeriesProgressIfNewer } = await import("./series-progress.js");
+    const special = { lastSeason: 0, lastEpisode: 1, lastWatchedAt: new Date("2026-01-01T00:00:00Z") };
+
+    await upsertSeriesProgressIfNewer("profile-1", "tt123", special);
+    await batchUpsertSeriesProgressIfNewer("profile-1", [{ seriesImdbId: "tt123", incoming: special }]);
+
+    expect(prismaMock.seriesProgress.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.seriesProgress.createMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a series' newest regular episode when a later special is in the same batch", async () => {
+    prismaMock.seriesProgress.updateMany.mockResolvedValue({ count: 1 });
+    const { batchUpsertSeriesProgressIfNewer } = await import("./series-progress.js");
+    const regular = { lastSeason: 2, lastEpisode: 3, lastWatchedAt: new Date("2026-01-01T00:00:00Z") };
+    const special = { lastSeason: 0, lastEpisode: 1, lastWatchedAt: new Date("2026-02-01T00:00:00Z") };
+
+    await batchUpsertSeriesProgressIfNewer("profile-1", [
+      { seriesImdbId: "tt123", incoming: regular },
+      { seriesImdbId: "tt123", incoming: special },
+    ]);
+
+    expect(prismaMock.seriesProgress.updateMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.seriesProgress.updateMany.mock.calls[0]![0].data).toMatchObject({ lastSeason: 2, lastEpisode: 3 });
+  });
+
   it("does not create a row when the update matched an existing newer-or-equal row", async () => {
     prismaMock.seriesProgress.updateMany.mockResolvedValue({ count: 1 });
     const { upsertSeriesProgressIfNewer } = await import("./series-progress.js");

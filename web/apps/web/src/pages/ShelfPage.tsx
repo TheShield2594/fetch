@@ -1297,7 +1297,8 @@ export function ShelfPage() {
                     style={{ color: "var(--text-dim)" }}
                   >
                     <option value="">All saved titles</option>
-                    {lists.map((list) => (
+                    {/* Smart lists aren't part of the library (#1277). */}
+                    {lists.filter((list) => list.kind !== "smart").map((list) => (
                       <option key={list.id} value={list.id}>
                         {list.name}
                       </option>

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
+import { Film, FolderTree, Lock, LogOut, MonitorSmartphone, Palette, Search, Settings, Tv, UserRound, Users } from "lucide-react";
 import { api, type ListItemWithMeta, type SearchResult } from "../api";
 import { readCache } from "../utils/dataCache";
 import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
@@ -14,7 +14,9 @@ import { useVisualViewport } from "../hooks/useVisualViewport";
 import { MICRO_LABEL } from "./typography";
 import { NAV_DESTINATIONS } from "./navDestinations";
 import { CARD_SHORTCUTS } from "../utils/cardKeys";
-import { useIsKidsProfile } from "../hooks/useProfile";
+import { lockActiveProfile, ProfileContext, useIsKidsProfile } from "../hooks/useProfile";
+import { THEMES, ThemeContext, type ThemeChoiceId } from "../hooks/useTheme";
+import { signOut } from "../utils/signOut";
 import { useAccount } from "../hooks/useAccount";
 import { matchedSettings, matchesSearch, SETTINGS_INDEX, settingsHref } from "../pages/settingsIndex";
 
@@ -27,6 +29,15 @@ type Action = {
   icon: React.ElementType;
   run: () => void;
 };
+
+/** A theme as the palette matches it: its name, and words a query might use for it. */
+type ThemeRow = { id: ThemeChoiceId; label: string; words: string };
+
+/** The menu's picker's choices: the five themes, then "Match system" (#1078). */
+const themeRows: ThemeRow[] = [
+  ...THEMES.map((t): ThemeRow => ({ id: t.id, label: t.label, words: `${t.description} ${t.id === "light" ? "light" : "dark"}` })),
+  { id: "system", label: "Match system", words: "light dark device" },
+];
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -221,8 +232,45 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },
     { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: go("/settings?section=profile"), adultOnly: true },
   ];
+  /*
+   * What the profile menu does, after the destinations (#1291). A kids profile
+   * keeps all of these: the menu offers it switch, lock, theme and sign out too.
+   * Read from the contexts directly rather than through their hooks, which
+   * throw outside the shell — the palette has no use for that strictness.
+   */
+  const profileContext = useContext(ProfileContext);
+  const activeProfile = profileContext?.profile;
+  const run = (fn: () => void) => () => { requestClose(); fn(); };
+  if (profileContext) {
+    allActions.push({ id: "profile-switch", label: "Switch profile", icon: Users, run: run(profileContext.openSwitcher) });
+  }
+  // Only a PIN profile has anything to lock, as in the menu.
+  if (activeProfile?.hasPin) {
+    allActions.push({ id: "profile-lock", label: `Lock ${activeProfile.name}`, icon: Lock, run: run(lockActiveProfile) });
+  }
+  allActions.push({ id: "sign-out", label: "Sign out", icon: LogOut, run: run(() => void signOut()) });
   // A kids profile is kept out of Settings and the TV (see KidsGate), so none of the ways in.
   const actions = isKids ? allActions.filter((a) => !a.adultOnly) : allActions;
+
+  /*
+   * The themes, as the menu's picker offers them, only for a query that names
+   * one ("theme", "dark", "midnight"): six rows on every open would bury the
+   * rest. The current one says so.
+   */
+  const themeContext = useContext(ThemeContext);
+  const q = query.trim().toLowerCase();
+  const themeMatches: Action[] =
+    !themeContext || !q
+      ? []
+      : themeRows
+          .filter((t) => `theme ${t.label} ${t.words}`.toLowerCase().includes(q))
+          .map((t) => ({
+            id: `theme-${t.id}`,
+            label: `Theme: ${t.label}`,
+            ...(themeContext.theme === t.id ? { hint: "Current" } : {}),
+            icon: Palette,
+            run: run(() => themeContext.chooseTheme(t.id)),
+          }));
 
   /*
    * Settings, searched by what is in them (#1165): "two-factor", "trakt" or
@@ -251,7 +299,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           });
 
   const visibleActions = query.trim()
-    ? [...actions.filter((a) => a.label.toLowerCase().includes(query.toLowerCase())), ...settingsMatches]
+    ? [...actions.filter((a) => a.label.toLowerCase().includes(q)), ...themeMatches, ...settingsMatches]
     : actions;
 
   /*

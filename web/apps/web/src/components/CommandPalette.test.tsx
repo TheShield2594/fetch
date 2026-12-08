@@ -8,7 +8,9 @@ import { SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
 import { loadRecentTitles, rememberTitle } from "../utils/recentTitles";
 import type { SearchResult } from "../api";
 import { ToastProvider } from "../hooks/useToast";
-import { ProfileContext } from "../hooks/useProfile";
+import { lockActiveProfile, ProfileContext } from "../hooks/useProfile";
+import { ThemeContext } from "../hooks/useTheme";
+import { signOut } from "../utils/signOut";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
 import { NAV_DESTINATIONS } from "./navDestinations";
@@ -43,6 +45,13 @@ vi.mock("./MediaDetailPanel", async () => {
     },
   };
 });
+
+// What the profile menu's controls do, checked from here by being called (#1291).
+vi.mock("../hooks/useProfile", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../hooks/useProfile")>();
+  return { ...actual, lockActiveProfile: vi.fn() };
+});
+vi.mock("../utils/signOut", () => ({ signOut: vi.fn().mockResolvedValue(undefined) }));
 
 const { api } = await import("../api");
 const search = vi.mocked(api.search);
@@ -744,6 +753,148 @@ describe("CommandPalette", () => {
 
       expect(recentGroup()).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Clear recent titles" })).not.toBeInTheDocument();
+    });
+  });
+
+  // #1291: what the profile menu does, from the palette.
+  describe("profile actions", () => {
+    function renderWithProfile({ hasPin = false, kids = false } = {}) {
+      const openSwitcher = vi.fn();
+      const chooseTheme = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <ProfileContext.Provider
+            value={{
+              profile: {
+                id: "p1",
+                name: "Sam",
+                hasPin,
+                ...(kids ? { parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE" as const, allowUnrated: false } } : {}),
+              },
+              setProfile: vi.fn(),
+              patchProfile: vi.fn(),
+              setProfileLoadFailed: vi.fn(),
+              switcherOpen: false,
+              openSwitcher,
+              closeSwitcher: vi.fn(),
+            }}
+          >
+            <ThemeContext.Provider value={{ theme: "midnight", chooseTheme }}>
+              <ToastProvider>
+                <TitlePanelProvider pageTitle="Shelf" appName="Fetch">
+                  <CommandPalette open onClose={onClose} />
+                </TitlePanelProvider>
+              </ToastProvider>
+            </ThemeContext.Provider>
+          </ProfileContext.Provider>
+        </MemoryRouter>
+      );
+      return { openSwitcher, chooseTheme, onClose };
+    }
+
+    beforeEach(() => {
+      vi.mocked(lockActiveProfile).mockClear();
+      vi.mocked(signOut).mockClear();
+    });
+
+    it("switches profile, closing the palette", async () => {
+      const user = userEvent.setup();
+      const { openSwitcher, onClose } = renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "switch");
+      await user.click(screen.getByRole("option", { name: "Switch profile" }));
+
+      expect(openSwitcher).toHaveBeenCalledOnce();
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+
+    it("locks a profile that has a PIN", async () => {
+      const user = userEvent.setup();
+      renderWithProfile({ hasPin: true });
+
+      await user.type(screen.getByLabelText("Search everything"), "lock");
+      await user.click(screen.getByRole("option", { name: "Lock Sam" }));
+
+      expect(lockActiveProfile).toHaveBeenCalledOnce();
+    });
+
+    it("offers no lock without a PIN", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "lock");
+
+      expect(screen.queryByRole("option", { name: /^Lock/ })).not.toBeInTheDocument();
+    });
+
+    it("signs out", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "sign out");
+      await user.click(screen.getByRole("option", { name: "Sign out" }));
+
+      expect(signOut).toHaveBeenCalledOnce();
+    });
+
+    it("keeps switch, lock, theme and sign out for a kids profile", async () => {
+      const user = userEvent.setup();
+      renderWithProfile({ hasPin: true, kids: true });
+      const input = screen.getByLabelText("Search everything");
+
+      for (const [query, name] of [["switch", "Switch profile"], ["lock", "Lock Sam"], ["sign out", "Sign out"], ["light", /Theme: Light/]] as const) {
+        await user.clear(input);
+        await user.type(input, query);
+        expect(screen.getByRole("option", { name })).toBeInTheDocument();
+      }
+    });
+
+    it("lists no themes until the query asks for one", () => {
+      renderWithProfile();
+
+      expect(screen.queryByRole("option", { name: /^Theme:/ })).not.toBeInTheDocument();
+    });
+
+    it("offers every theme for \"theme\", marking the current one", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "theme");
+
+      const themes = screen.getAllByRole("option", { name: /^Theme:/ }).map((option) => option.textContent);
+      expect(themes).toEqual([
+        "Theme: Fetch",
+        "Theme: Light",
+        "Theme: Glass",
+        "Theme: Midnight CinemaCurrent",
+        "Theme: Matinee",
+        "Theme: Match system",
+      ]);
+    });
+
+    it.each([
+      ["midnight", /Theme: Midnight Cinema/, "midnight"],
+      ["matinee", /Theme: Matinee/, "matinee"],
+      ["match system", /Theme: Match system/, "system"],
+    ])("goes from %j to choosing that theme", async (query, name, id) => {
+      const user = userEvent.setup();
+      const { chooseTheme } = renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), query);
+      await user.click(screen.getByRole("option", { name }));
+
+      expect(chooseTheme).toHaveBeenCalledWith(id);
+    });
+
+    it("finds the dark themes for \"dark\", and not Light", async () => {
+      const user = userEvent.setup();
+      renderWithProfile();
+
+      await user.type(screen.getByLabelText("Search everything"), "dark");
+
+      expect(screen.getByRole("option", { name: /Theme: Fetch/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /Theme: Light/ })).not.toBeInTheDocument();
     });
   });
 

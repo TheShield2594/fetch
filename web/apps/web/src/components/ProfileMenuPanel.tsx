@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { ChevronRight, Download, Lock, LogOut, Palette, Users, UserCog, Keyboard } from "lucide-react";
-import { api } from "../api";
 import { lockActiveProfile, useIsKidsProfile, useProfile } from "../hooks/useProfile";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useExitAnimation } from "../hooks/useExitAnimation";
@@ -12,6 +11,7 @@ import { MANUAL_INSTALL_HINT, useInstallOffer } from "../hooks/useInstallOffer";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { ThemePicker } from "./ThemePicker";
 import { KidsChip } from "./profile/ProfileBadges";
+import { signOut } from "../utils/signOut";
 
 const ROW =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:bg-[var(--surface-strong)] focus-visible:ring-2 focus-visible:ring-focus";
@@ -173,16 +173,9 @@ export function ProfileMenuPanel({
     };
   }, [triggerRef, close, panelRef]);
 
-  const signOut = async () => {
+  const confirmSignOut = () => {
     setSigningOut(true);
-    try {
-      await api.logout();
-    } catch {
-      // Signed out on this device regardless; the server forgets the session
-      // when it next expires.
-    } finally {
-      window.dispatchEvent(new Event("fetch:unauthorized"));
-    }
+    void signOut();
   };
 
   const canInstall = installState === "prompt" || installState === "ios";
@@ -337,7 +330,7 @@ export function ProfileMenuPanel({
         <div role="group" aria-label="Sign out?" className="space-y-2 px-3 py-2">
           <p className="text-sm" style={{ color: "var(--text)" }}>Sign out?</p>
           <div className="flex gap-2">
-            <button type="button" className="btn-danger btn-sm" disabled={signingOut} onClick={() => void signOut()}>
+            <button type="button" className="btn-danger btn-sm" disabled={signingOut} onClick={confirmSignOut}>
               <LogOut size={14} aria-hidden="true" /> Sign out
             </button>
             <button

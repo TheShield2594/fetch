@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedListPage } from "./SharedListPage";
 
@@ -128,6 +129,63 @@ describe("SharedListPage", () => {
     expect(solaris).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.queryByRole("link", { name: "Solaris on TMDB" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /on IMDb$/ })).toHaveLength(3);
+  });
+
+  describe("search and sort (#1262)", () => {
+    // In the owner's order, as the server sends it.
+    const nine = [
+      { name: "Stalker", year: 1979, rating: 8.1 },
+      { name: "Alien", year: 1979, rating: 8.2 },
+      { name: "Dune", year: 2021, rating: 7.8 },
+      { name: "Solaris", year: 1972, rating: 7.6 },
+      { name: "Arrival", year: 2016, rating: 7.6 },
+      { name: "Brazil", year: 1985, rating: 7.7 },
+      { name: "Gattaca", year: 1997, rating: 7.5 },
+      { name: "Moon", year: 2009, rating: 7.6 },
+      { name: "Primer", year: 2004, rating: null },
+    ].map((title, index) => ({ type: "movie", imdbId: `tt${index}`, poster: null, genres: [], ...title }));
+    const listOrder = nine.map((item) => item.name);
+
+    const titles = () =>
+      screen.queryAllByRole("link", { name: / on IMDb$/ }).map((el) => el.getAttribute("aria-label")!.replace(" on IMDb", ""));
+
+    it("narrows by name and reorders, with List order back to the owner's", async () => {
+      const user = userEvent.setup();
+      answer(200, { list: { name: "Space", description: null, itemCount: 9 }, items: nine });
+      render(<SharedListPage listId={ID} shareKey={KEY} />);
+      await screen.findByRole("heading", { name: "Space" });
+      expect(titles()).toEqual(listOrder);
+
+      const sort = within(screen.getByRole("group", { name: "Sort by" }));
+      await user.click(sort.getByRole("button", { name: "Name" }));
+      expect(titles()).toEqual([...listOrder].sort((a, b) => a.localeCompare(b)));
+
+      await user.click(sort.getByRole("button", { name: "Year" }));
+      expect(titles()).toEqual(["Dune", "Arrival", "Moon", "Primer", "Gattaca", "Brazil", "Stalker", "Alien", "Solaris"]);
+
+      await user.click(sort.getByRole("button", { name: "Rating" }));
+      expect(titles()).toEqual(["Alien", "Stalker", "Dune", "Brazil", "Solaris", "Arrival", "Moon", "Gattaca", "Primer"]);
+
+      await user.click(sort.getByRole("button", { name: "List order" }));
+      expect(titles()).toEqual(listOrder);
+
+      await user.type(screen.getByRole("searchbox", { name: "Search within list" }), "ARR");
+      expect(titles()).toEqual(["Arrival"]);
+      await user.type(screen.getByRole("searchbox", { name: "Search within list" }), "xyz");
+      expect(titles()).toEqual([]);
+      expect(screen.getByText("No titles match")).toBeInTheDocument();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers neither for a short list", async () => {
+      answer(200, { list: { name: "Few", description: null, itemCount: 8 }, items: nine.slice(0, 8) });
+      render(<SharedListPage listId={ID} shareKey={KEY} />);
+      await screen.findByRole("heading", { name: "Few" });
+
+      expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Sort by" })).not.toBeInTheDocument();
+    });
   });
 
   it("says when it shows only the first part of a long list (#998)", async () => {

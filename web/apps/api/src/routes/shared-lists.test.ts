@@ -256,7 +256,7 @@ describe("shared lists", () => {
 
       expect(response.statusCode).toBe(201);
       expect(prismaMock.listItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { listId: LIST_ID }, take: 5000 })
+        expect.objectContaining({ where: { listId: LIST_ID }, take: 5001 })
       );
       expect(prismaMock.list.create).toHaveBeenCalledWith({
         data: {
@@ -339,6 +339,18 @@ describe("shared lists", () => {
       expect(response.json().code).toBe("list_too_long");
       expect(prismaMock.list.create).not.toHaveBeenCalled();
       expect(prismaMock.listItem.findMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses a list that grew past the cap after it was counted", async () => {
+      source({ _count: { items: 5000 } });
+      prismaMock.listItem.findMany.mockResolvedValue(
+        Array.from({ length: 5001 }, (_, i) => ({ type: "movie", imdbId: `tt${i}` }))
+      );
+
+      const response = await copy();
+
+      expect(response.statusCode).toBe(422);
+      expect(prismaMock.list.create).not.toHaveBeenCalled();
     });
 
     it("keeps a numbered name within the 100-character cap", async () => {

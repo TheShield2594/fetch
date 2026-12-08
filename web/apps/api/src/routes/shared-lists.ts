@@ -230,12 +230,12 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
       });
       if (!source || !shareKeyMatches(key, "list", listId, source.shareGeneration)) return notFound();
       // All of it or nothing: a copy cut short would look complete.
-      if (source._count.items > MAX_COPIED_ITEMS) {
-        return reply.code(422).send({
+      const tooLong = () =>
+        reply.code(422).send({
           error: `This list has more than ${MAX_COPIED_ITEMS.toLocaleString("en-US")} titles, too many to copy.`,
           code: "list_too_long",
         });
-      }
+      if (source._count.items > MAX_COPIED_ITEMS) return tooLong();
 
       // The order the shared page shows (#1190), the whole list up to the cap.
       const orderBy = listItemOrderBy(source.sortMode);
@@ -243,10 +243,12 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
         ? await prisma.listItem.findMany({
             where: { listId },
             orderBy,
-            take: MAX_COPIED_ITEMS,
+            // One past the cap: a title added since the count still shows.
+            take: MAX_COPIED_ITEMS + 1,
             select: { type: true, imdbId: true },
           })
-        : await orderedListItemKeys(listId, source.sortMode, { limit: MAX_COPIED_ITEMS });
+        : await orderedListItemKeys(listId, source.sortMode, { limit: MAX_COPIED_ITEMS + 1 });
+      if (items.length > MAX_COPIED_ITEMS) return tooLong();
 
       const profileId = request.profileId!;
       const list = await prisma.$transaction(async (tx) => {

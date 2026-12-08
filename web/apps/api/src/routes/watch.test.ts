@@ -1224,6 +1224,18 @@ describe("watch routes", () => {
       expect(metadataQuery).toContain("LIMIT 10");
     });
 
+    // #1308: a show seen only through its specials isn't one of the shows watched.
+    it("leaves specials out of the watched shows behind genres and top rated", async () => {
+      const app = await buildApp();
+      await app.inject({ method: "GET", url: "/watch/stats/detailed" });
+
+      const metadataQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => rawQueryText(call[0]))
+        .find((text) => text.includes("watched_metadata"))!;
+      const watched = metadataQuery.slice(0, metadataQuery.indexOf("watched_metadata AS"));
+      expect(watched).toContain(`"seriesImdbId" IS NOT NULL AND "season" IS DISTINCT FROM 0`);
+    });
+
     it("answers no networks, and no coverage, for a profile with nothing known", async () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/watch/stats/detailed" });

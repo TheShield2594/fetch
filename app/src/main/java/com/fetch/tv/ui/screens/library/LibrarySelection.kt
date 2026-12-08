@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.library
 import com.fetch.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
 import com.fetch.tv.core.tracking.supportsMembershipFor
 import com.fetch.tv.data.local.CachedNextUpItem
+import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID
 import com.fetch.tv.domain.model.LibraryListTab
 
 /**
@@ -79,6 +80,20 @@ internal fun libraryFocusKeyAfterRemoval(
 /** The list key the Saved grid is showing, which Remove takes titles off. */
 internal fun libraryCurrentListKey(selectedListKey: String?): String =
     selectedListKey ?: LOCAL_LIBRARY_LIST_KEY
+
+/**
+ * The list a bulk list action takes titles off: [currentListKey] for a "Move to list", or null
+ * for an "Add to list" that leaves them where they are. A website smart list (#1276) fills itself
+ * on the server and takes no removals, so from one the titles are only added to the other list.
+ */
+internal fun libraryBulkRemoveFrom(listTabs: List<LibraryListTab>, currentListKey: String?): String? {
+    if (currentListKey == null) return null
+    val current = listTabs.firstOrNull { it.key == currentListKey }
+    val readOnlyWebsiteList = current != null &&
+        current.trackingProviderId == FETCH_WEBSITE_PROVIDER_STORAGE_ID &&
+        !current.isMembershipDestination
+    return if (readOnlyWebsiteList) null else currentListKey
+}
 
 /**
  * The lists a bulk "Move to list" / "Add to list" can put titles on: those that take titles,

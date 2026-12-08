@@ -55,6 +55,13 @@ describe("TmdbClient", () => {
 
       expect((await TmdbClient.fromKey("key").getSeasonList(1)).specials).toBeNull();
     });
+
+    it("says it failed when TMDB doesn't answer, rather than that there are none", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
+      const { TmdbClient } = await import("./tmdb.js");
+
+      expect(await TmdbClient.fromKey("key").getSeasonList(1)).toEqual({ seasons: [], specials: null, failed: true });
+    });
   });
 
   describe("catalog fan-out", () => {
@@ -1046,7 +1053,7 @@ describe("TmdbClient people (#1300)", () => {
         if (input.pathname === "/3/person/287/combined_credits") {
           return json({
             cast: [
-              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", character: "Tyler" },
+              { id: 1, media_type: "movie", title: "Old Film", release_date: "1999-10-15", character: " " },
               { id: 2, media_type: "movie", title: "New Film", release_date: "2019-07-26", character: "Cliff" },
               { id: 3, media_type: "movie", title: "No IMDb", release_date: "2020-01-01", character: "Someone" },
               { id: 10, media_type: "tv", name: "A Show", first_air_date: "2005-01-01", character: "Guest" },
@@ -1075,12 +1082,13 @@ describe("TmdbClient people (#1300)", () => {
       knownForDepartment: "Acting",
     });
     expect(person.films).toEqual([
-      { imdbId: "tt0000002", type: "movie", name: "New Film", year: 2019, poster: null, character: "Cliff", job: null },
-      { imdbId: "tt0000001", type: "movie", name: "Old Film", year: 1999, poster: null, character: "Tyler", job: "Director" },
+      { imdbId: "tt0000002", type: "movie", name: "New Film", year: 2019, poster: null, character: "Cliff", job: null, acted: true },
+      // In the cast with no character name, and its director: still a cast credit.
+      { imdbId: "tt0000001", type: "movie", name: "Old Film", year: 1999, poster: null, character: null, job: "Director", acted: true },
     ]);
-    expect(person.shows.map((s) => [s.imdbId, s.type, s.character, s.job])).toEqual([
-      ["tt0000011", "series", null, "Creator"],
-      ["tt0000010", "series", "Guest", null],
+    expect(person.shows.map((s) => [s.imdbId, s.type, s.character, s.job, s.acted])).toEqual([
+      ["tt0000011", "series", null, "Creator", false],
+      ["tt0000010", "series", "Guest", null, true],
     ]);
   });
 

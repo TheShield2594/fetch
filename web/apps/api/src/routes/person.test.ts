@@ -19,8 +19,8 @@ const person = {
   birthday: "1963-12-18",
   deathday: null,
   knownForDepartment: "Acting",
-  films: [{ imdbId: "tt7131622", type: "movie", name: "Once Upon a Time in Hollywood", year: 2019, poster: null, character: "Cliff Booth", job: null }],
-  shows: [{ imdbId: "tt0108778", type: "series", name: "Friends", year: 1994, poster: null, character: "Will Colbert", job: null }],
+  films: [{ imdbId: "tt7131622", type: "movie", name: "Once Upon a Time in Hollywood", year: 2019, poster: null, character: "Cliff Booth", job: null, acted: true }],
+  shows: [{ imdbId: "tt0108778", type: "series", name: "Friends", year: 1994, poster: null, character: "Will Colbert", job: null, acted: true }],
 };
 
 describe("GET /person/:tmdbId (#1300)", () => {

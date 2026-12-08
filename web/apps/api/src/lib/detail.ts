@@ -100,9 +100,15 @@ export function loadCast(
   );
 }
 
-/** One `/tv/{id}` read fills both the seasons and the specials caches. */
+/**
+ * One `/tv/{id}` read fills both the seasons and the specials caches. A read
+ * that failed throws instead, so neither cache keeps "none" for a show TMDB
+ * just didn't answer for: the caller serves its fallback and the next open
+ * asks again.
+ */
 async function fetchSeasonList(tmdbId: number, imdbId: string) {
   const list = await (await getTmdb()).getSeasonList(tmdbId);
+  if (list.failed) throw new Error("TMDB's season list couldn't be read");
   specialsCache.set(`specials:${imdbId}`, list.specials?.episodeCount ?? 0);
   seasonsCache.set(`seasons:${imdbId}`, list.seasons);
   return list;

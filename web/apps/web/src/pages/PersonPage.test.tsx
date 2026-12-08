@@ -7,7 +7,7 @@ import { ToastProvider } from "../hooks/useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";
 import { CastSection } from "../components/media-detail/CastSection";
 import { TitlePanelProvider } from "../components/media-detail/titlePanel";
-import { PersonPage, splitCredits } from "./PersonPage";
+import { PersonPage, isLongBiography, splitCredits } from "./PersonPage";
 
 // The person page (#1301): reached from a cast member in the title panel, and
 // left by Back to the same panel.
@@ -130,6 +130,24 @@ describe("splitCredits", () => {
     const { acting, directing } = splitCredits(person);
     expect(acting.map((c) => c.name)).toEqual(["Larry Crowne", "Forrest Gump"]);
     expect(directing.map((c) => c.name)).toEqual(["Larry Crowne", "That Thing You Do!"]);
+  });
+
+  it("keeps a cast credit with no character name under acting when they also directed it", () => {
+    const { acting, directing } = splitCredits({
+      films: [{ imdbId: "tt-cameo", type: "movie", name: "Cameo", year: 2000, poster: null, character: null, job: "Director", acted: true }],
+      shows: [{ imdbId: "tt-made", type: "series", name: "Made", year: 2001, poster: null, character: null, job: "Director", acted: false }],
+    });
+    expect(acting.map((c) => c.name)).toEqual(["Cameo"]);
+    expect(directing.map((c) => c.name)).toEqual(["Made", "Cameo"]);
+  });
+});
+
+describe("isLongBiography", () => {
+  it("is long past the length, or past four lines however short", () => {
+    expect(isLongBiography("An actor.")).toBe(false);
+    expect(isLongBiography("x".repeat(321))).toBe(true);
+    expect(isLongBiography("One\nTwo\nThree\nFour")).toBe(false);
+    expect(isLongBiography("One\nTwo\nThree\nFour\nFive")).toBe(true);
   });
 });
 

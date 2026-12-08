@@ -374,6 +374,8 @@ export type PersonCredit = {
   character: string | null;
   /** "Director", "Writer" or "Creator" (joined when more than one), when they were on the crew. */
   job: string | null;
+  /** Whether they were in the cast, character name or not. Missing from an older server. */
+  acted?: boolean;
 };
 
 /** A person and their filmography, as `GET /person/:tmdbId` returns it (#1300). */

@@ -105,6 +105,24 @@ class LibrarySelectionTest {
     }
 
     @Test
+    fun `from a website smart list titles are added to another list, not moved off it (#1276)`() {
+        val snapshot = FetchWebsiteTrackingSnapshot(
+            slot = 1,
+            websiteProfileId = "p1",
+            lists = listOf(
+                WebsiteList("c", "Weekend", "custom"),
+                WebsiteList("s", "Top horror", "smart")
+            )
+        )
+        val tabs = FetchWebsiteLibraryProjection(snapshot).tabs
+
+        assertNull(libraryBulkRemoveFrom(tabs, "fetch:list:s"))
+        assertEquals("fetch:list:c", libraryBulkRemoveFrom(tabs, "fetch:list:c"))
+        assertEquals(LOCAL_LIBRARY_LIST_KEY, libraryBulkRemoveFrom(tabs, LOCAL_LIBRARY_LIST_KEY))
+        assertNull(libraryBulkRemoveFrom(tabs, null))
+    }
+
+    @Test
     fun `with no lists the activity tabs can still add to this TV's library`() {
         val destinations = libraryBulkDestinations(emptyList(), null, "Library")
         assertEquals(listOf(LOCAL_LIBRARY_LIST_KEY), destinations.map { it.key })

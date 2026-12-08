@@ -289,9 +289,11 @@ internal fun LibrarySelectionOverlay(
         libraryBulkDestinations(uiState.listTabs, currentListKey, localLibraryTitle)
     }
     val destinationTitles = destinations.associate { it.key to it.localizedTitle() }
+    // Null from a website smart list (#1276): titles can't leave it, so they are added, not moved.
+    val removeFrom = libraryBulkRemoveFrom(uiState.listTabs, currentListKey)
     val listActionLabel = when {
         destinations.isEmpty() -> null
-        savedGrid -> stringResource(R.string.library_selection_move_to_list)
+        removeFrom != null -> stringResource(R.string.library_selection_move_to_list)
         else -> stringResource(R.string.library_selection_add_to_list)
     }
     val placeName = when (tab) {
@@ -388,8 +390,8 @@ internal fun LibrarySelectionOverlay(
             destinations = destinations,
             onPick = { destination ->
                 val title = destinationTitles[destination.key] ?: destination.title
-                finish(removes = savedGrid) { chosen ->
-                    onBulkAction(chosen, LibraryBulkOperation.AddToList(destination.key, removeFrom = currentListKey), title)
+                finish(removes = removeFrom != null) { chosen ->
+                    onBulkAction(chosen, LibraryBulkOperation.AddToList(destination.key, removeFrom = removeFrom), title)
                 }
             },
             onDismiss = {

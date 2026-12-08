@@ -224,6 +224,8 @@ export type PersonCredit = {
   character: string | null;
   /** "Director", "Writer" or "Creator", joined when they held more than one, when they were on the crew. */
   job: string | null;
+  /** Whether they were in the cast, character name or not (TMDB often has none). */
+  acted: boolean;
 };
 
 /** A person and what they've been in (#1300), newest first. */
@@ -1375,14 +1377,16 @@ export class TmdbClient {
     ]);
 
     // One entry per title: a cast role wins the `character`, crew jobs are joined.
-    const byTitle = new Map<string, { result: TmdbPersonCredit; character: string | null; jobs: string[] }>();
+    const byTitle = new Map<string, { result: TmdbPersonCredit; character: string | null; acted: boolean; jobs: string[] }>();
     const add = (credit: TmdbPersonCredit, role: "cast" | "crew") => {
       if (!credit.id || (credit.media_type !== "movie" && credit.media_type !== "tv")) return;
       if (role === "crew" && !PERSON_CREW_JOBS.has(credit.job ?? "")) return;
       const key = `${credit.media_type}:${credit.id}`;
-      const entry = byTitle.get(key) ?? { result: credit, character: null, jobs: [] };
-      if (role === "cast") entry.character ??= credit.character?.trim() || null;
-      else if (credit.job && !entry.jobs.includes(credit.job)) entry.jobs.push(credit.job);
+      const entry = byTitle.get(key) ?? { result: credit, character: null, acted: false, jobs: [] };
+      if (role === "cast") {
+        entry.acted = true;
+        entry.character ??= credit.character?.trim() || null;
+      } else if (credit.job && !entry.jobs.includes(credit.job)) entry.jobs.push(credit.job);
       byTitle.set(key, entry);
     };
     for (const credit of credits.cast ?? []) add(credit, "cast");
@@ -1423,6 +1427,7 @@ export class TmdbClient {
         poster: payload.poster,
         character: role?.character ?? null,
         job: role?.jobs.length ? role.jobs.join(", ") : null,
+        acted: role?.acted ?? false,
       };
       (payload.type === MetadataType.movie ? films : shows).push(credit);
     }
@@ -1593,7 +1598,9 @@ export class TmdbClient {
    * specials as season 0; they are never one of `seasons`, so nothing that
    * counts seasons — progress, "N of M", the TV — ever meets them.
    */
-  async getSeasonList(tmdbId: number): Promise<{ seasons: SeasonInfo[]; specials: { episodeCount: number } | null }> {
+  async getSeasonList(
+    tmdbId: number
+  ): Promise<{ seasons: SeasonInfo[]; specials: { episodeCount: number } | null; failed?: true }> {
     try {
       const data = await this.request<{ seasons?: TmdbDetailsResult["seasons"] }>(`/tv/${tmdbId}`);
       const all = data.seasons ?? [];
@@ -1611,7 +1618,8 @@ export class TmdbClient {
         specials: zero && zero.episode_count > 0 ? { episodeCount: zero.episode_count } : null,
       };
     } catch {
-      return { seasons: [], specials: null };
+      // `failed`: no answer, which a cache must not keep as an answer of none.
+      return { seasons: [], specials: null, failed: true };
     }
   }
 

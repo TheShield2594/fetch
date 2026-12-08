@@ -507,16 +507,29 @@ describe("specials (#1308)", () => {
     expect(watchEventLibMock.recordWatchEvent).toHaveBeenCalledWith(expect.objectContaining({ season: 0, episode: 1 }));
   });
 
-  it("unmarks a special, and moves progress back only to a regular episode", async () => {
+  it("unmarks a special and leaves the show's progress as it is", async () => {
     prismaMock.watchEvent.findMany.mockResolvedValue([
       { id: "a", watchedAt: new Date("2020-05-01T20:00:00.000Z"), dateUnknown: false, plays: 1, note: null, traktHistoryId: null },
     ]);
+    // No regular play backs the progress marker (an import made it): it stays.
     prismaMock.watchEvent.findFirst.mockResolvedValue(null);
     const app = await buildApp();
     const response = await app.inject({ method: "DELETE", url: "/series/tt-office/season/0/episode/1/watch" });
 
     expect(response.statusCode).toBe(200);
-    expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+    expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["a"] } } });
+    expect(prismaMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.seriesProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("doesn't count specials toward a show being fully watched", async () => {
+    prismaMock.seriesProgress.findUnique.mockResolvedValue({ seriesImdbId: "tt-office", lastSeason: 1, lastEpisode: 9 });
+    prismaMock.metadata.findUnique.mockResolvedValue({ tmdbId: 2316, totalEpisodes: 10 });
+    prismaMock.watchEvent.findMany.mockResolvedValue([]);
+    const app = await buildApp();
+    await app.inject({ method: "POST", url: "/series/tt-office/watch-next" });
+
+    expect(prismaMock.watchEvent.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ season: { gt: 0 } }) })
     );
   });

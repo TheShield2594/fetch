@@ -15,6 +15,14 @@ import { NotFoundPage } from "./NotFoundPage";
 
 /** Past about four lines at the page's width, the biography offers Show more. */
 const BIO_CLAMP_CHARS = 320;
+const BIO_CLAMP_LINES = 4;
+
+/**
+ * Whether a biography is clipped to four lines behind Show more. Only one that
+ * offers Show more is clipped, so no line is ever hidden with no way to it.
+ */
+export const isLongBiography = (text: string) =>
+  text.length > BIO_CLAMP_CHARS || text.split("\n").filter((line) => line.trim()).length > BIO_CLAMP_LINES;
 
 type State =
   | { status: "loading" }
@@ -38,8 +46,9 @@ function byYear(credits: PersonCredit[]): PersonCredit[] {
 
 /**
  * Acting and directing, apart (#1301). The API gives one entry per title, a
- * cast role's `character` and the crew jobs joined in `job`: a title with no
- * job was a cast credit even when TMDB had no character name for it.
+ * cast role's `character`, the crew jobs joined in `job`, and `acted` when it
+ * was a cast credit, character name or not. An older server sends no `acted`:
+ * then a title with no job counts as a cast credit.
  */
 export function splitCredits(person: Pick<PersonDetail, "films" | "shows">): {
   acting: PersonCredit[];
@@ -47,7 +56,7 @@ export function splitCredits(person: Pick<PersonDetail, "films" | "shows">): {
 } {
   const all = byYear([...person.films, ...person.shows]);
   return {
-    acting: all.filter((c) => c.character !== null || c.job === null),
+    acting: all.filter((c) => c.acted ?? (c.character !== null || c.job === null)),
     directing: all.filter((c) => c.job?.split(", ").includes("Director") === true),
   };
 }
@@ -189,6 +198,7 @@ export function PersonPage() {
 
   const { person } = state;
   const bioOpen = bioOpenFor === person.id;
+  const bioLong = person.biography ? isLongBiography(person.biography) : false;
   const dates = lifeDates(person);
   const summary = [person.knownForDepartment, dates].filter(Boolean).join(" · ");
 
@@ -218,8 +228,8 @@ export function PersonPage() {
           <PageHeader title={person.name} summary={summary || undefined} className="mb-3" />
           {person.biography && (
             <div className="max-w-prose text-sm" style={{ color: "var(--text-dim)" }}>
-              <p className={`whitespace-pre-line ${bioOpen ? "" : "line-clamp-4"}`}>{person.biography}</p>
-              {person.biography.length > BIO_CLAMP_CHARS && (
+              <p className={`whitespace-pre-line ${bioLong && !bioOpen ? "line-clamp-4" : ""}`}>{person.biography}</p>
+              {bioLong && (
               <button
                 type="button"
                 onClick={() => setBioOpenFor(bioOpen ? null : person.id)}

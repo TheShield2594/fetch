@@ -976,7 +976,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           UNION
           SELECT DISTINCT "seriesImdbId"
           FROM "WatchEvent"
-          WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL
+          WHERE "profileId" = ${profileId}::uuid AND type = 'episode' AND "seriesImdbId" IS NOT NULL AND ${NOT_SPECIAL_SQL}
         ),
         watched_metadata AS (
           SELECT m."imdbId", m.name, m.type, m.rating, m.poster, m.genres

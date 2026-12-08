@@ -103,6 +103,10 @@ async function removeEpisodePlays(
   // Nothing went, so progress has nothing to follow.
   if (doomed.length === 0) return doomed;
   await tx.watchEvent.deleteMany({ where: { id: { in: doomed.map((e) => e.id) } } });
+  // Specials (season 0) never set progress (#1308), so taking one away leaves
+  // it as it is: recomputing would drop a marker no regular play backs, such
+  // as one an import made.
+  if (where.season === 0) return doomed;
 
   const latest = await tx.watchEvent.findFirst({
     where: {
@@ -412,7 +416,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
       if (meta?.totalEpisodes != null) {
         const watchedEpisodes = await prisma.watchEvent.findMany({
-          where: { profileId, type: "episode", seriesImdbId: imdbId, season: { not: null }, episode: { not: null } },
+          // Specials (season 0) aren't in TMDB's episode count (#1308).
+          where: { profileId, type: "episode", seriesImdbId: imdbId, season: { gt: 0 }, episode: { not: null } },
           select: { season: true, episode: true },
           distinct: ["season", "episode"],
         });

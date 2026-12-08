@@ -80,20 +80,23 @@ describe("StatsPage — Year in Review", () => {
   });
 
   const yearPicker = () => screen.getByLabelText("Year in review: year") as HTMLSelectElement;
+  // The picker renders after the request for the year resolves, a tick after the call
+  // itself, so a test that just waited for the call waits for the picker too.
+  const findYearPicker = async () => (await screen.findByLabelText("Year in review: year")) as HTMLSelectElement;
 
   it("opens on the year you are in, not the one that just ended", async () => {
     renderPage();
 
     await waitFor(() => expect(getYearInReview).toHaveBeenCalled());
     expect(getYearInReview).toHaveBeenCalledWith(CURRENT_YEAR);
-    expect(yearPicker().value).toBe(String(CURRENT_YEAR));
+    expect((await findYearPicker()).value).toBe(String(CURRENT_YEAR));
   });
 
   it("lists the current year first and still offers the earlier ones", async () => {
     renderPage();
 
     await waitFor(() => expect(getYearInReview).toHaveBeenCalled());
-    const options = Array.from(yearPicker().options).map((option) => option.value);
+    const options = Array.from((await findYearPicker()).options).map((option) => option.value);
     expect(options[0]).toBe(String(CURRENT_YEAR));
     expect(options).toContain(String(CURRENT_YEAR - 1));
   });
@@ -124,7 +127,7 @@ describe("StatsPage — Year in Review", () => {
     renderPage();
     await waitFor(() => expect(getYearInReview).toHaveBeenCalled());
 
-    await userEvent.selectOptions(yearPicker(), String(CURRENT_YEAR - 1));
+    await userEvent.selectOptions(await findYearPicker(), String(CURRENT_YEAR - 1));
 
     await waitFor(() => expect(getYearInReview).toHaveBeenCalledWith(CURRENT_YEAR - 1));
     expect(yearPicker().value).toBe(String(CURRENT_YEAR - 1));

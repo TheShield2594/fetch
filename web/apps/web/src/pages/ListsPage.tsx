@@ -10,7 +10,9 @@ import {
   Check,
   CheckSquare,
   Clapperboard,
+  Copy,
   CopyPlus,
+  Download,
   Film,
   FolderOpen,
   GripVertical,
@@ -64,6 +66,8 @@ import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reor
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { inBulkChunks } from "../utils/bulkChunks";
+import { copyText } from "../utils/copyText";
+import { downloadFile, exportFileName, toImdbCsv, toLetterboxdCsv, toPlainText } from "../utils/listExport";
 import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
 import { request } from "../api/client";
 import { currentIdentity } from "../api/runtime";
@@ -916,6 +920,23 @@ function ListView({
     }
   };
 
+  // ─── Export (#1264) ───
+
+  // The whole list in the order it is sorted, whatever the search or the
+  // filters narrow the grid to: an export is of the list, not of a view of it.
+  const exportItems = () => sortItems(items, sortBy, sortReversed);
+  const canExport = !loadingItems && items.length > 0;
+  const exportCsv = (build: (rows: readonly ListItemWithMeta[]) => string) =>
+    downloadFile(build(exportItems()), exportFileName(listDisplayName(list), "csv"), "text/csv;charset=utf-8");
+  const copyAsText = async () => {
+    try {
+      await copyText(toPlainText(exportItems()));
+      showToast(`Copied ${plural(items.length, "title")} from ${listDisplayName(list)}`, "success");
+    } catch {
+      showToast("Couldn't copy the list", "error");
+    }
+  };
+
   // The art goes only when it changed: a choice whose title has since left
   // the list is kept by the server but would no longer pass its check.
   const saveDetails = async ({
@@ -1210,7 +1231,7 @@ function ListView({
               <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
             )}
             {/* Every kind: a watchlist can be copied into a list of its own
-                (#1263). Only a custom list can be deleted. */}
+                (#1263) or exported (#1264). Only a custom list can be deleted. */}
             <ActionMenu
               label="More list actions"
               trigger={<MoreHorizontal className="h-4 w-4" />}
@@ -1230,6 +1251,46 @@ function ListView({
                   >
                     <CopyPlus className="h-3.5 w-3.5" />
                     Duplicate
+                  </button>
+                  {/* Built from the titles already loaded, so not before they are. */}
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      exportCsv(toImdbCsv);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export as IMDb CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      exportCsv(toLetterboxdCsv);
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export as Letterboxd CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canExport}
+                    onClick={() => {
+                      close();
+                      void copyAsText();
+                    }}
+                    className={menuItemClass}
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy as text
                   </button>
                   {list.kind === "custom" && (
                     <button

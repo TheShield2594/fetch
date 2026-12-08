@@ -1423,6 +1423,101 @@ describe("ListsPage duplicating a list (#1263)", () => {
   });
 });
 
+describe("ListsPage exporting a list (#1264)", () => {
+  const items = () => ({
+    items: [
+      { ...itemIn(WATCHLIST, "Alien"), imdbId: "tt0078748", addedAt: "2026-01-01T00:00:00.000Z" },
+      {
+        ...itemIn(WATCHLIST, "Crouching Tiger, Hidden Dragon"),
+        imdbId: "tt0190332",
+        type: "series" as const,
+        addedAt: "2026-01-02T00:00:00.000Z",
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    getListItems.mockImplementation(async () => items());
+  });
+
+  it("offers the CSV exports and Copy as text on the watchlist", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Export as IMDb CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Export as Letterboxd CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Copy as text" })).toBeEnabled();
+  });
+
+  it("downloads the whole list in its sort as an IMDb CSV named after the list", async () => {
+    const user = userEvent.setup();
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return "blob:export";
+    });
+    // jsdom has no object URLs.
+    const { createObjectURL: hadCreate, revokeObjectURL: hadRevoke } = URL;
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    let downloaded = "";
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    try {
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+      // A search narrows the grid, not the export.
+      await user.type(screen.getByLabelText("Search within list"), "alien");
+
+      await user.click(screen.getByRole("button", { name: "More list actions" }));
+      await user.click(screen.getByRole("button", { name: "Export as IMDb CSV" }));
+
+      expect(downloaded).toBe("Watchlist.csv");
+      expect(await blobs[0]!.text()).toBe(
+        "Position,Const,Title,Title Type,Year\r\n" +
+          '1,tt0190332,"Crouching Tiger, Hidden Dragon",tvSeries,2001\r\n' +
+          "2,tt0078748,Alien,movie,2001\r\n"
+      );
+    } finally {
+      click.mockRestore();
+      Object.assign(URL, { createObjectURL: hadCreate, revokeObjectURL: hadRevoke });
+    }
+  });
+
+  it("copies the list as text and says so", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+
+      await user.click(screen.getByRole("button", { name: "More list actions" }));
+      await user.click(screen.getByRole("button", { name: "Copy as text" }));
+
+      expect(await screen.findByText("Copied 2 titles from Watchlist")).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith("Crouching Tiger, Hidden Dragon (2001)\nAlien (2001)");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("offers no export of an empty list", async () => {
+    const user = userEvent.setup();
+    getListItems.mockImplementation(async () => ({ items: [] }));
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("This list is empty");
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+
+    expect(screen.getByRole("button", { name: "Export as IMDb CSV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Copy as text" })).toBeDisabled();
+  });
+});
+
 describe("ListsPage filters inside a list (#1267)", () => {
   const titled = (
     name: string,

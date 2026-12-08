@@ -12,8 +12,11 @@ let profileId = "";
 
 vi.mock("../lib/profile.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/profile.js")>()),
-  resolveProfile: async (request: { profileId?: string }) => {
-    request.profileId = profileId;
+  // A request can name its caller in a header, for two callers' requests in
+  // flight at once; otherwise it is whoever `as` last named.
+  resolveProfile: async (request: { profileId?: string; headers: Record<string, unknown> }) => {
+    const caller = request.headers["x-test-profile"];
+    request.profileId = typeof caller === "string" ? caller : profileId;
   },
 }));
 
@@ -411,5 +414,75 @@ describe("a linked list", () => {
     await vi.waitFor(() => expect(mdblist.changeMdbListListItems).toHaveBeenCalledTimes(2));
     expect(mdblist.changeMdbListListItems).toHaveBeenCalledWith(s.owner.id, "77", "add", [{ type: "movie", imdbId: "tt900" }]);
     expect(mdblist.changeMdbListListItems).toHaveBeenCalledWith(s.owner.id, "77", "remove", [{ type: "movie", imdbId: "tt1" }]);
+  });
+});
+
+describe("arranging a shared list", () => {
+  const orderOf = async (listId: string) =>
+    (await prisma.listItem.findMany({ where: { listId }, orderBy: [{ position: "asc" }] })).map((row) => row.imdbId);
+  const move = (s: Seeded, by: { id: string }, from: number, imdbIds: string[]) =>
+    app.inject({
+      method: "PUT",
+      url: `/lists/${s.list.id}/order`,
+      headers: { "x-test-profile": by.id },
+      payload: { from, items: imdbIds.map((imdbId) => ({ type: "movie", imdbId })) },
+    });
+
+  it("keeps both of two disjoint moves the owner and an editor save at once", async () => {
+    const s = await seed();
+    as(s.owner);
+    const arranged = await inject("PUT", `/lists/${s.list.id}/order`, {
+      items: ITEMS.map((imdbId) => ({ type: "movie", imdbId })),
+    });
+    expect(arranged.statusCode).toBe(204);
+
+    // A transaction of the test's holds the list's titles, so neither move can
+    // write until both have started: a plain read isn't blocked by it, so
+    // without the list taking one move at a time both would read tt1..tt8,
+    // and the later write would put the other's pair back.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holding!: () => void;
+    const held = new Promise<void>((resolve) => {
+      holding = resolve;
+    });
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "ListItem" WHERE "listId" = ${s.list.id}::uuid FOR UPDATE`;
+        holding();
+        await released;
+      },
+      { timeout: 20_000 }
+    );
+    await held;
+    const moves = Promise.all([move(s, s.owner, 0, ["tt2", "tt1"]), move(s, s.editor, 2, ["tt4", "tt3"])]);
+    // Both moves are waiting on a lock: the holder's, or one on the other's.
+    await vi.waitFor(
+      async () => {
+        const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `;
+        expect(row?.waiting).toBe(2);
+      },
+      { timeout: 10_000, interval: 20 }
+    );
+    release();
+    await holder;
+    const [byOwner, byEditor] = await moves;
+    expect(byOwner.statusCode).toBe(204);
+    expect(byEditor.statusCode).toBe(204);
+    expect(await orderOf(s.list.id)).toEqual(["tt2", "tt1", "tt4", "tt3", ...ITEMS.slice(4)]);
+  });
+
+  it("still applies one move after another", async () => {
+    const s = await seed();
+    as(s.owner);
+    await inject("PUT", `/lists/${s.list.id}/order`, { items: ITEMS.map((imdbId) => ({ type: "movie", imdbId })) });
+    expect((await move(s, s.owner, 0, ["tt2", "tt1"])).statusCode).toBe(204);
+    expect((await move(s, s.editor, 2, ["tt4", "tt3"])).statusCode).toBe(204);
+    expect(await orderOf(s.list.id)).toEqual(["tt2", "tt1", "tt4", "tt3", ...ITEMS.slice(4)]);
   });
 });

@@ -865,8 +865,12 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Every title of the list at its index in `ordered`, in one UPDATE. The
   // values go as three arrays rather than a VALUES row per title: a bound
   // parameter per value would hit Postgres's 65,535 limit on a large list.
-  const writePositions = (listId: string, ordered: readonly ListItemRef[]) =>
-    prisma.$executeRaw(Prisma.sql`
+  // Takes the List row's lock for the rest of the transaction: reorders of
+  // one list run one at a time (#1016).
+  const lockList = (db: Prisma.TransactionClient, listId: string) =>
+    db.$queryRaw(Prisma.sql`SELECT 1 FROM "List" WHERE id = ${listId}::uuid FOR UPDATE`);
+  const writePositions = (db: Prisma.TransactionClient, listId: string, ordered: readonly ListItemRef[]) =>
+    db.$executeRaw(Prisma.sql`
       UPDATE "ListItem" li
       SET position = v.position
       FROM unnest(
@@ -901,22 +905,35 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // outside it stays where it is. A move only touches the titles between
     // where one left and where it landed, so a list of any size saves with a
     // body the size of the change rather than of the list.
+    //
+    // The read, the check and the write run under a row lock on the List, so
+    // two moves of one list (the owner and an editor, or two tabs) take turns:
+    // the second reads the order the first wrote and moves within it, rather
+    // than both reading the same order and the later write undoing the
+    // earlier move (#1016).
     if (typeof from === "number") {
-      const current = await prisma.listItem.findMany({
-        where: { listId: list.id },
-        orderBy: LIST_ITEMS_ORDER_BY,
-        select: { type: true, imdbId: true },
+      const moved = await prisma.$transaction(async (tx) => {
+        await lockList(tx, list.id);
+        const current = await tx.listItem.findMany({
+          where: { listId: list.id },
+          orderBy: LIST_ITEMS_ORDER_BY,
+          select: { type: true, imdbId: true },
+        });
+        const segment = current.slice(from, from + refs.length);
+        const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
+        const segmentKeys = new Set(segment.map(keyOf));
+        if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
+          return false;
+        }
+        const ordered = [...current.slice(0, from), ...refs, ...current.slice(from + refs.length)];
+        await writePositions(tx, list.id, ordered);
+        return true;
       });
-      const segment = current.slice(from, from + refs.length);
-      const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
-      const segmentKeys = new Set(segment.map(keyOf));
-      if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
+      if (!moved) {
         // The list moved under the caller (another tab, a sync): its stretch
         // no longer holds these titles, so the move has no single meaning.
         return reply.code(409).send({ error: "The list changed; reload it and arrange again" });
       }
-      const ordered = [...current.slice(0, from), ...refs, ...current.slice(from + refs.length)];
-      await writePositions(list.id, ordered);
       return reply.code(204).send();
     }
 
@@ -937,6 +954,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       refs.map((ref, position) => Prisma.sql`(${ref.type}, ${ref.imdbId}, ${position}::int)`)
     );
     await prisma.$transaction(async (tx) => {
+      await lockList(tx, list.id);
       await tx.listItem.updateMany({ where: { listId: list.id }, data: { position: null } });
       await tx.$executeRaw(Prisma.sql`
         UPDATE "ListItem" li

@@ -1,0 +1,12 @@
+{
+  "playabilityStatus": {
+    "status": "LOGIN_REQUIRED",
+    "reason": "Melde dich an, um dein Alter zu bestätigen",
+    "desktopLegacyAgeGateReason": 1,
+    "errorScreen": {
+      "playerErrorMessageRenderer": {
+        "reason": { "simpleText": "Melde dich an, um dein Alter zu bestätigen" }
+      }
+    }
+  }
+}

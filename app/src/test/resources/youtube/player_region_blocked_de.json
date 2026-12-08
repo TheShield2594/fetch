@@ -1,0 +1,11 @@
+{
+  "playabilityStatus": {
+    "status": "UNPLAYABLE",
+    "reason": "Der Uploader hat dieses Video in deinem Land nicht verfügbar gemacht"
+  },
+  "microformat": {
+    "playerMicroformatRenderer": {
+      "availableCountries": ["US", "CA", "GB"]
+    }
+  }
+}

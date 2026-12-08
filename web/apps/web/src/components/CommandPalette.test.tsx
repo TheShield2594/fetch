@@ -286,11 +286,9 @@ describe("CommandPalette", () => {
     }
   });
 
-  // Whatever aria-activedescendant names has to be in the document. Two ways it
-  // could stop being: a search that leaves the previous titles in state while it
-  // runs (the title rows come off screen, but the row count they contributed
-  // doesn't), and a list that empties under a highlight the arrow keys have
-  // already moved.
+  // Whatever aria-activedescendant names has to be in the document — through a
+  // search that keeps the previous titles on screen while it runs, and a list
+  // that shrinks under a highlight the arrow keys have already moved.
   const activeDescendantIsRendered = (input: HTMLElement) => {
     const id = input.getAttribute("aria-activedescendant");
     if (id === null) return;
@@ -309,48 +307,128 @@ describe("CommandPalette", () => {
     await screen.findByRole("option", { name: /Solaris/ });
     activeDescendantIsRendered(input);
 
-    // A second search, held open. The Solaris row is gone from the screen while
-    // it runs, but it is still in `results`. One shared promise, so releasing it
-    // settles every call the debounce made rather than only the last.
+    // A second search, held open. One shared promise, so releasing it settles
+    // every call the debounce made rather than only the last.
     let release: () => void = () => {};
     const pending = new Promise<SearchResult[]>((r) => { release = () => r([]); });
     search.mockImplementation((type) => (type === "movie" ? pending : Promise.resolve([])));
     await user.type(input, "a");
-
-    // The visible line spells it with three dots; the live region uses an
-    // ellipsis, so an exact string picks out the one on screen.
-    await waitFor(() => {
-      expect(screen.getByText("Searching…", { selector: "p:not([role=status])" })).toBeInTheDocument();
-      expect(screen.queryByRole("option", { name: /Solaris/ })).not.toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "true"));
     activeDescendantIsRendered(input);
 
-    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     activeDescendantIsRendered(input);
 
     release();
-    await waitFor(() => expect(screen.queryByText("Searching…", { selector: "p:not([role=status])" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Solaris/ })).not.toBeInTheDocument());
     activeDescendantIsRendered(input);
   });
 
   it("points at nothing when there are no options to point at", async () => {
     const user = userEvent.setup();
-    search.mockResolvedValue([]);
     renderPalette();
 
     const input = screen.getByLabelText("Search everything");
-    // A query no title and no action label matches, so the listbox is empty.
     await user.type(input, "zzzz");
-
-    await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
-    expect(input).not.toHaveAttribute("aria-activedescendant");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-
-    await user.keyboard("{ArrowDown}");
-    expect(input).not.toHaveAttribute("aria-activedescendant");
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));
+    await user.clear(input);
+    // Nothing but the "See all" row was left, and it went with the query; the
+    // destinations are back, and the highlight is on the first of them.
     activeDescendantIsRendered(input);
+    expect(input).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[0]!.id);
   });
 
+  // #1292: the list held still while a search runs, and a fixed way on to Search.
+  describe("while searching", () => {
+    it("keeps the earlier titles on screen, dimmed, until the new ones replace them", async () => {
+      const user = userEvent.setup();
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+      renderPalette();
+
+      const input = screen.getByLabelText("Search everything");
+      await user.type(input, "s");
+      await waitFor(() => expect(screen.getByRole("listbox")).not.toHaveAttribute("aria-busy"));
+      expect(screen.getByRole("option", { name: /Solaris/ })).not.toHaveClass("opacity-60");
+
+      let release: () => void = () => {};
+      const pending = new Promise<SearchResult[]>((r) => { release = () => r([result("Solaris 2")]); });
+      search.mockImplementation((type) => (type === "movie" ? pending : Promise.resolve([])));
+      await user.type(input, "o");
+
+      await waitFor(() => expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "true"));
+      expect(screen.getByRole("option", { name: /Solaris/ })).toHaveClass("opacity-60");
+      // Something is on screen, so no bare "Searching…" line in its place.
+      expect(screen.queryByText("Searching…", { selector: "p:not([role=status])" })).not.toBeInTheDocument();
+
+      await act(async () => {
+        release();
+      });
+      await waitFor(() => expect(screen.getByRole("listbox")).not.toHaveAttribute("aria-busy"));
+      expect(screen.getByRole("option", { name: /Solaris 2/ })).not.toHaveClass("opacity-60");
+    });
+
+    it("ends the list with \"See all results\", reachable by the arrow keys", async () => {
+      const user = userEvent.setup();
+      search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+      renderPalette();
+
+      await user.type(screen.getByLabelText("Search everything"), "sol");
+      await screen.findByRole("option", { name: /Solaris/ });
+      const options = screen.getAllByRole("option");
+      expect(options.at(-1)).toHaveAccessibleName("See all results for “sol”");
+
+      // Past the last row there is nowhere to go; Enter runs the row.
+      await user.keyboard("{ArrowDown}".repeat(options.length + 2));
+      expect(options.at(-1)).toHaveAttribute("aria-selected", "true");
+      await user.keyboard("{Enter}");
+
+      await waitFor(() => expect(path()).toBe("/search?q=sol"));
+    });
+
+    it("goes to Search on Enter during the debounce, whatever is highlighted", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+        renderPalette();
+        const input = screen.getByLabelText("Search everything");
+
+        await user.type(input, "sol");
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(300);
+        });
+        expect(screen.getByRole("option", { name: /Solaris/ })).toHaveAttribute("aria-selected", "true");
+
+        // A new letter, and Enter before the debounce has run the search.
+        await user.type(input, "a");
+        await user.keyboard("{Enter}");
+
+        await waitFor(() => expect(path()).toBe("/search?q=sola"));
+        expect(screen.queryByText("Detail panel: Solaris")).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("opens the highlighted row on Enter once the results are in", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+        renderPalette();
+
+        await user.type(screen.getByLabelText("Search everything"), "sol");
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(300);
+        });
+        await user.keyboard("{Enter}");
+
+        expect(await screen.findByText("Detail panel: Solaris")).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
   it("says search is unavailable instead of reporting no matches", async () => {
     const user = userEvent.setup();
     search.mockRejectedValue(new Error("TMDB is not configured"));

@@ -40,6 +40,9 @@ export function useContrast() {
   const [choice, setChoice] = useState<ContrastChoice>(readChoice);
 
   useEffect(() => {
+    // Read by public/theme-init.js when the device's setting changes, so the
+    // choice holds for this visit even if it can't be saved below.
+    (window as Window & { __fetchContrast?: ContrastChoice }).__fetchContrast = choice;
     try {
       window.localStorage.setItem(STORAGE_KEY, choice);
     } catch {

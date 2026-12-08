@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { api, runtimeConfig } from "../../api";
@@ -95,22 +95,29 @@ export function WebhookSettings() {
   // Set when a check found nothing new, so the click still visibly did something.
   const [unchanged, setUnchanged] = useState(false);
 
+  // Bumped when a link is made or removed, so a check still in flight from
+  // before can't write back the old link's status over the new answer.
+  const generation = useRef(0);
+
   const check = async () => {
+    const started = generation.current;
     setChecking(true);
     setError(null);
     setUnchanged(false);
     try {
       const loaded = await api.getWebhookKey();
+      if (generation.current !== started) return;
       setUnchanged(loaded.lastUsedAt === status?.lastUsedAt);
       setStatus(loaded);
     } catch {
-      setError("Couldn't check for deliveries.");
+      if (generation.current === started) setError("Couldn't check for deliveries.");
     } finally {
       setChecking(false);
     }
   };
 
   const create = async () => {
+    generation.current += 1;
     setConfirming(null);
     setBusy(true);
     setError(null);
@@ -127,6 +134,7 @@ export function WebhookSettings() {
   };
 
   const remove = async () => {
+    generation.current += 1;
     setConfirming(null);
     setBusy(true);
     setError(null);

@@ -71,10 +71,12 @@
   // for it (Settings → Appearance has its own while it is open).
   var contrastQuery = "(prefers-contrast: more)";
   function applyContrast() {
-    var choice = null;
+    // Settings → Appearance also leaves this visit's choice here, so a device
+    // change still follows it when the browser refused to save it.
+    var choice = window.__fetchContrast || null;
     var more = false;
     try {
-      choice = localStorage.getItem("fetch:contrast");
+      if (!choice) choice = localStorage.getItem("fetch:contrast");
     } catch (e) {
       // As above: no saved choice, so Off.
     }

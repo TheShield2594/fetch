@@ -129,6 +129,25 @@ describe("WebhookSettings", () => {
       expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
     });
 
+    it("doesn't let a check still in flight bring back a link removed meanwhile", async () => {
+      let answer: (value: { configured: boolean; createdAt: string | null; lastUsedAt: string | null }) => void = () => {};
+      getWebhookKey
+        .mockResolvedValueOnce({ configured: true, createdAt: made, lastUsedAt: daysAgo })
+        .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      const user = userEvent.setup();
+      render(<WebhookSettings />);
+
+      await user.click(await screen.findByRole("button", { name: "Check now" }));
+      await user.click(screen.getByRole("button", { name: "Remove link" }));
+      await user.click(within(screen.getByRole("alertdialog", { name: "Remove the webhook link?" })).getByRole("button", { name: "Remove link" }));
+      expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
+
+      answer({ configured: true, createdAt: made, lastUsedAt: minutesAgo });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.getByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remove link" })).not.toBeInTheDocument();
+    });
+
     it("is not offered while a new link's URLs are being shown", async () => {
       const user = userEvent.setup();
       render(<WebhookSettings />);

@@ -58,14 +58,19 @@ function ratio(a: Rgba, b: Rgba): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-/** The page, the raised ground, and the two card fills on the page. */
+/**
+ * The page, the raised ground, the two card fills on the page, and a strong
+ * fill nested in a card (a hovered row inside a Settings panel).
+ */
 function grounds(tokens: Record<string, string>): Record<string, Rgba> {
   const bg0 = parse(tokens["--bg-0"]!);
+  const surface = over(parse(tokens["--surface"]!), bg0);
   return {
     "--bg-0": bg0,
     "--bg-1": parse(tokens["--bg-1"]!),
-    "--surface over --bg-0": over(parse(tokens["--surface"]!), bg0),
+    "--surface over --bg-0": surface,
     "--surface-strong over --bg-0": over(parse(tokens["--surface-strong"]!), bg0),
+    "--surface-strong over --surface": over(parse(tokens["--surface-strong"]!), surface),
   };
 }
 
@@ -199,6 +204,7 @@ describe("public/theme-init.js contrast", () => {
     vi.unstubAllGlobals();
     html.removeAttribute("data-contrast");
     html.removeAttribute("data-theme");
+    delete (window as Window & { __fetchContrast?: string }).__fetchContrast;
   });
 
   it("paints nothing extra by default", () => {
@@ -223,6 +229,19 @@ describe("public/theme-init.js contrast", () => {
     setDevice(false);
     expect(html).not.toHaveAttribute("data-contrast");
     setDevice(true);
+    expect(html).toHaveAttribute("data-contrast", "more");
+  });
+
+  it("keeps this visit's choice through a device change when it couldn't be saved", () => {
+    const setDevice = mockMedia(false);
+    run();
+    expect(html).not.toHaveAttribute("data-contrast");
+
+    // Appearance chose On, but the browser refused to store it.
+    (window as Window & { __fetchContrast?: string }).__fetchContrast = "on";
+    html.setAttribute("data-contrast", "more");
+    setDevice(true);
+    setDevice(false);
     expect(html).toHaveAttribute("data-contrast", "more");
   });
 });

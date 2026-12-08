@@ -1,6 +1,31 @@
 import type { MouseEvent } from "react";
 
 /*
+ * Reduce motion (#1327): whether to hold motion back, from Settings →
+ * Appearance's per-browser choice, or the device's setting while that is
+ * Match system. The choice lives on `<html data-motion>` — "reduce" or
+ * "full", absent for Match system — which public/theme-init.js sets before
+ * the first paint and hooks/useMotionPreference.ts sets when it changes;
+ * index.css reads the same attribute, so CSS and script agree.
+ *
+ * This is the one place script asks the `prefers-reduced-motion` query
+ * (reducedMotionChecks.test.ts holds it to that). It lives here, beside the
+ * transitions that are its first reader, because the app shell already loads
+ * this file: a module of its own would be one more file on every cold start.
+ * The reactive form, useReducedMotion, is in hooks/useMotionPreference.ts.
+ */
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/** Fired on `window` when Appearance changes the choice. */
+export const MOTION_CHANGE_EVENT = "fetch:motion";
+
+export function prefersReducedMotion(): boolean {
+  const choice = document.documentElement.getAttribute("data-motion");
+  if (choice) return choice === "reduce";
+  return typeof window.matchMedia === "function" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/*
  * Poster-to-panel continuity when a title opens.
  *
  * Opening a title was a hard cut: a scrim faded and a card popped from 0.97,
@@ -86,10 +111,6 @@ function markEntered(): void {
   });
 }
 
-export function reducedMotion(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 /** Resolves once an element carrying the panel's art marker is in the document, or after `WAIT_MS`. */
 const waitForTarget = () => waitFor(() => document.querySelector(`[${TITLE_ART_ATTR}]`) !== null);
 
@@ -105,7 +126,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
   // Kept for the way back (#1087), weakly: a card that unmounts while the
   // panel is up is not held on to for it.
   if (source && !panelOpen) transitionState.source = typeof WeakRef === "function" ? new WeakRef(source) : null;
-  if (!source || transitionState.running || panelOpen || typeof doc.startViewTransition !== "function" || reducedMotion()) {
+  if (!source || transitionState.running || panelOpen || typeof doc.startViewTransition !== "function" || prefersReducedMotion()) {
     open();
     return;
   }
@@ -153,7 +174,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
  */
 export function handOffWithTransition(update: () => void): void {
   const doc = document as ViewTransitionDocument;
-  if (transitionState.running || typeof doc.startViewTransition !== "function" || reducedMotion()) {
+  if (transitionState.running || typeof doc.startViewTransition !== "function" || prefersReducedMotion()) {
     update();
     return;
   }
@@ -195,7 +216,7 @@ export function navigateWithTransition(to: string, go: () => void): void {
     panelOpen ||
     to === window.location.pathname ||
     typeof doc.startViewTransition !== "function" ||
-    reducedMotion()
+    prefersReducedMotion()
   ) {
     go();
     return;

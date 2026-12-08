@@ -28,6 +28,13 @@ export const notificationsApi = {
       body: JSON.stringify({ endpoint }),
     });
   },
+  /** One test notification to this browser's subscription only. `expired`: the push service dropped it. */
+  pushTest(endpoint: string) {
+    return request<{ sent: boolean; expired?: boolean }>("/push/test", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
+    });
+  },
   pushUnsubscribe(endpoint: string) {
     return request<{ subscribed: boolean }>("/push/unsubscribe", {
       method: "POST",

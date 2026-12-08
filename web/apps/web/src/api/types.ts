@@ -770,6 +770,8 @@ export type JobRun = {
   /** Ran past its own interval, so the tick that followed was dropped. */
   overran: boolean;
   at: string;
+  /** Scheduled on this server, so "Run now" can start it. Absent from servers before #1322. */
+  runnable?: boolean | undefined;
 };
 
 /** `source` says which key is in use: one saved here, or `TMDB_API_KEY`. */

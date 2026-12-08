@@ -17,6 +17,7 @@ import { aiRecsCacheClear, trendingCache } from "../lib/cache.js";
 import { deleteSecretKv, writeSecretKv } from "../lib/secret-store.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { failuresFrom, getJobRuns } from "../lib/job-status.js";
+import { isJobRunnable, runJobNow } from "../lib/job-registry.js";
 const settingsRoutes: FastifyPluginAsync = async (app) => {
   // Region and spoiler protection are the caller's account's; the metadata
   // language is the install's, so only the admin changes it (lib/settings.ts).
@@ -237,10 +238,27 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
   // took: a job that outlasts its own interval has its next tick dropped by the
   // scheduler, which is invisible from a list of failures because nothing
   // failed.
+  //
+  // `runnable` says the job is scheduled on this server, so "Run now" can start it.
   app.get("/settings/job-status", { preHandler: requireAdmin }, async () => {
-    const runs = await getJobRuns();
+    const runs = (await getJobRuns()).map((run) => ({ ...run, runnable: isJobRunnable(run.job) }));
     return { failures: failuresFrom(runs), runs };
   });
+
+  // Starts a job's scheduled tick now. The whole tick runs — the jobs that
+  // share it run too — and under the scheduler's no-overlap rule, so a press
+  // while that tick is already running starts nothing (409).
+  app.post<{ Params: { name: string } }>(
+    "/settings/jobs/:name/run",
+    { preHandler: requireAdmin, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const status = runJobNow(request.params.name);
+      if (status === "unknown") {
+        return reply.code(404).send({ error: "That job isn't scheduled on this server" });
+      }
+      return reply.code(status === "started" ? 202 : 409).send({ status });
+    }
+  );
 };
 
 export default settingsRoutes;

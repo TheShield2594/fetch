@@ -77,6 +77,42 @@ export type PushPayload = {
   url?: string | undefined;
 };
 
+type StoredSubscription = { id: string; endpoint: string; p256dh: string; auth: string };
+
+/**
+ * What became of one send: delivered to the push service, or the push service
+ * said the subscription is gone (404/410), in which case the row is deleted.
+ * Any other failure is thrown.
+ */
+export type PushSendResult = "sent" | "expired";
+
+// Assumes `getPushPublicKey` has configured web-push already.
+const sendToSubscription = async (sub: StoredSubscription, json: string): Promise<PushSendResult> => {
+  try {
+    await webpush.sendNotification(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      json
+    );
+    return "sent";
+  } catch (error) {
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    if (statusCode === 404 || statusCode === 410) {
+      // Subscription expired or was unregistered on the browser side.
+      await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+      return "expired";
+    }
+    throw error;
+  }
+};
+
+export const sendPushToSubscription = async (
+  sub: StoredSubscription,
+  payload: PushPayload
+): Promise<PushSendResult> => {
+  await getPushPublicKey();
+  return sendToSubscription(sub, JSON.stringify(payload));
+};
+
 export const sendPushToAllSubscriptions = async (
   payload: PushPayload,
   profileId?: string
@@ -89,24 +125,7 @@ export const sendPushToAllSubscriptions = async (
   if (subscriptions.length === 0) return;
 
   const json = JSON.stringify(payload);
-  const results = await Promise.allSettled(
-    subscriptions.map(async (sub) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          json
-        );
-      } catch (error) {
-        const statusCode = (error as { statusCode?: number }).statusCode;
-        if (statusCode === 404 || statusCode === 410) {
-          // Subscription expired or was unregistered on the browser side.
-          await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
-        } else {
-          throw error;
-        }
-      }
-    })
-  );
+  const results = await Promise.allSettled(subscriptions.map((sub) => sendToSubscription(sub, json)));
 
   const failures = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failures.length > 0) {

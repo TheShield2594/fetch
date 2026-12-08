@@ -1,9 +1,9 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
-import { AlertTriangle, Timer } from "lucide-react";
-import { api, type JobFailure, type JobRun } from "../../api";
+import { AlertTriangle, Play, Timer } from "lucide-react";
+import { api, ApiError, type JobFailure, type JobRun } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 import { timeAgo } from "../../utils/timeAgo";
 
@@ -23,6 +23,12 @@ const JOB_LABELS: Record<string, string> = {
 };
 
 const jobLabel = (job: string) => JOB_LABELS[job] ?? job;
+
+// Long enough for most ticks to finish and record their run; a slow one shows
+// its new time on the next visit.
+const REFRESH_AFTER_RUN_MS = 5000;
+
+type RunState = { kind: "starting" } | { kind: "started" | "running" | "error"; text: string };
 
 const formatDuration = (ms: number): string => {
   if (ms < 1000) return `${ms} ms`;
@@ -44,19 +50,46 @@ export function JobStatusSettings() {
   // A failed load can be tried again (#1161): each attempt re-runs the effect.
   const [attempt, setAttempt] = useState(0);
 
+  const load = useCallback(async () => {
+    const result = await api.getJobStatus();
+    setFailures(result.failures);
+    setRuns(result.runs ?? []);
+  }, []);
+
   useEffect(() => {
     void (async () => {
       try {
-        const result = await api.getJobStatus();
-        setFailures(result.failures);
-        setRuns(result.runs ?? []);
+        await load();
       } catch (err) {
         setError(userMessage(err, "Failed to load job status"));
       } finally {
         setLoading(false);
       }
     })();
-  }, [attempt]);
+  }, [attempt, load]);
+
+  // "Run now" (#1322): what each press did, by job, and the timer that
+  // re-reads the status once the run has had time to record itself.
+  const [runStates, setRunStates] = useState<Record<string, RunState>>({});
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+
+  const runNow = async (job: string) => {
+    setRunStates((prev) => ({ ...prev, [job]: { kind: "starting" } }));
+    let next: RunState;
+    try {
+      await api.runJobNow(job);
+      next = { kind: "started", text: "Started. It runs with the others in its group." };
+      clearTimeout(refreshTimer.current);
+      // A failed re-read leaves the times as they were; the next visit catches up.
+      refreshTimer.current = setTimeout(() => void load().catch(() => {}), REFRESH_AFTER_RUN_MS);
+    } catch (err) {
+      next = err instanceof ApiError && err.status === 409
+        ? { kind: "running", text: "Already running." }
+        : { kind: "error", text: userMessage(err, "Couldn't start this job") };
+    }
+    setRunStates((prev) => ({ ...prev, [job]: next }));
+  };
 
   // Back to the checking state, then a fresh attempt (#1161).
   const retry = () => {
@@ -84,7 +117,9 @@ export function JobStatusSettings() {
   // list of failures can't show because nothing failed. A first-run Trakt
   // backfill against a large account is the case this exists for.
   const overrunning = runs.filter((run) => run.overran);
-  const timed = runs.filter((run) => run.durationMs !== null);
+  // Runnable jobs are listed even without a duration (a run recorded before
+  // durations were), so each has its "Run now".
+  const timed = runs.filter((run) => run.durationMs !== null || run.runnable);
 
   return (
     <div className="space-y-3">
@@ -139,14 +174,40 @@ export function JobStatusSettings() {
 
       {timed.length > 0 && (
         <dl className="space-y-1 text-xs" style={{ color: "var(--text-mute)" }}>
-          {timed.map((run) => (
-            <div key={`run-${run.job}`} className="flex items-baseline gap-2">
-              <dt className="truncate">{jobLabel(run.job)}</dt>
-              <dd className="ml-auto flex-none">
-                {run.durationMs !== null && formatDuration(run.durationMs)} · {timeAgo(run.at)}
-              </dd>
-            </div>
-          ))}
+          {timed.map((run) => {
+            const state = runStates[run.job];
+            return (
+              <div key={`run-${run.job}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <dt className="min-w-0 truncate">{jobLabel(run.job)}</dt>
+                <dd className="ml-auto flex flex-none items-center gap-2">
+                  <span>
+                    {run.durationMs !== null && <>{formatDuration(run.durationMs)} · </>}
+                    {timeAgo(run.at)}
+                  </span>
+                  {run.runnable && (
+                    <button
+                      type="button"
+                      onClick={() => void runNow(run.job)}
+                      disabled={state?.kind === "starting"}
+                      aria-label={`Run ${jobLabel(run.job)} now`}
+                      className="btn-secondary px-2 py-1 text-xs"
+                    >
+                      {state?.kind === "starting" ? <DotSpinner size={12} /> : <Play size={12} aria-hidden="true" />}
+                      Run now
+                    </button>
+                  )}
+                </dd>
+                {state && state.kind !== "starting" && (
+                  <dd
+                    role={state.kind === "error" ? "alert" : "status"}
+                    className={`basis-full${state.kind === "error" ? " text-danger" : ""}`}
+                  >
+                    {state.text}
+                  </dd>
+                )}
+              </div>
+            );
+          })}
         </dl>
       )}
     </div>

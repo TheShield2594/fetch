@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "../utils/viewTransition";
 
 /* ─── Poster fallback helpers ─── */
 
@@ -92,8 +93,7 @@ export function useHorizontalScroll() {
     const el = ref.current;
     if (!el) return;
     const amount = el.clientWidth * 0.75;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollBy({ left: direction === "left" ? -amount : amount, behavior: reduceMotion ? "auto" : "smooth" });
+    el.scrollBy({ left: direction === "left" ? -amount : amount, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, []);
 
   return { ref: setRef, canScrollLeft, canScrollRight, scroll, checkScroll };

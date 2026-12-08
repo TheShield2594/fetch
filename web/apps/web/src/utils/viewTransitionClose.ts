@@ -1,4 +1,4 @@
-import { NAME, reducedMotion, settle, TITLE_ART_ATTR, transitionState, waitFor, type ViewTransitionDocument } from "./viewTransition";
+import { NAME, prefersReducedMotion, settle, TITLE_ART_ATTR, transitionState, waitFor, type ViewTransitionDocument } from "./viewTransition";
 
 /** On screen, with some of it inside the viewport: a card scrolled away has nowhere to morph back to. */
 function visibleInViewport(element: HTMLElement): boolean {
@@ -31,7 +31,7 @@ export function closeWithTransition(close: () => void, fallback: () => void = cl
     !panelArt ||
     transitionState.running ||
     typeof doc.startViewTransition !== "function" ||
-    reducedMotion() ||
+    prefersReducedMotion() ||
     !visibleInViewport(source)
   ) {
     fallback();

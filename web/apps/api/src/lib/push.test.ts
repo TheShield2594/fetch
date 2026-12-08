@@ -10,11 +10,12 @@ vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
 
 const generateVAPIDKeys = vi.fn();
 const setVapidDetails = vi.fn();
+const sendNotification = vi.fn();
 // Shaped like web-push 4: named exports, no default.
 vi.mock("web-push", () => ({
   generateVAPIDKeys: () => generateVAPIDKeys(),
   setVapidDetails: (...args: unknown[]) => setVapidDetails(...args),
-  sendNotification: vi.fn(),
+  sendNotification: (...args: unknown[]) => sendNotification(...args),
 }));
 
 const KEYS = { publicKey: "vapid-public", privateKey: "vapid-private" };
@@ -81,5 +82,44 @@ describe("getPushPublicKey", () => {
     await expect(getPushPublicKey()).rejects.toThrow(/could not be decrypted/);
     expect(generateVAPIDKeys).not.toHaveBeenCalled();
     expect(prismaMock.kV.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendPushToSubscription", () => {
+  const SUB = { id: "sub-1", endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "p", auth: "a" };
+  const PAYLOAD = { title: "Fetch", body: "Hello", url: "/settings" };
+
+  beforeEach(() => {
+    prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify(KEYS) });
+    prismaMock.pushSubscription.delete.mockResolvedValue({});
+  });
+
+  it("sends to that one subscription and nothing else", async () => {
+    sendNotification.mockResolvedValue({ statusCode: 201 });
+    const { sendPushToSubscription } = await import("./push.js");
+
+    expect(await sendPushToSubscription(SUB, PAYLOAD)).toBe("sent");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification).toHaveBeenCalledWith(
+      { endpoint: SUB.endpoint, keys: { p256dh: "p", auth: "a" } },
+      JSON.stringify(PAYLOAD)
+    );
+    expect(prismaMock.pushSubscription.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 410])("deletes the subscription when the push service answers %i", async (statusCode) => {
+    sendNotification.mockRejectedValue(Object.assign(new Error("gone"), { statusCode }));
+    const { sendPushToSubscription } = await import("./push.js");
+
+    expect(await sendPushToSubscription(SUB, PAYLOAD)).toBe("expired");
+    expect(prismaMock.pushSubscription.delete).toHaveBeenCalledWith({ where: { id: "sub-1" } });
+  });
+
+  it("throws any other failure and keeps the subscription", async () => {
+    sendNotification.mockRejectedValue(Object.assign(new Error("boom"), { statusCode: 500 }));
+    const { sendPushToSubscription } = await import("./push.js");
+
+    await expect(sendPushToSubscription(SUB, PAYLOAD)).rejects.toThrow("boom");
+    expect(prismaMock.pushSubscription.delete).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PushSettings } from "./PushSettings";
 
-const pushApi = vi.hoisted(() => ({ pushSubscribe: vi.fn(), pushStatus: vi.fn() }));
+const pushApi = vi.hoisted(() => ({ pushSubscribe: vi.fn(), pushStatus: vi.fn(), pushTest: vi.fn() }));
 vi.mock("../../api", () => ({ api: pushApi }));
 
 // jsdom has neither, which is also the state a browser reports on an insecure
@@ -166,5 +166,67 @@ describe("PushSettings and the profile this browser's alerts go to (#1152)", () 
 
     expect(await screen.findByText("Enabled")).toBeInTheDocument();
     expect(pushApi.pushSubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe("PushSettings test notification", () => {
+  const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
+  const makeSubscription = () =>
+    ({
+      endpoint: ENDPOINT,
+      unsubscribe: vi.fn().mockResolvedValue(true),
+      toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: "p", auth: "a" } }),
+    }) as unknown as PushSubscription;
+
+  it("offers no test while this browser's alerts go to another profile", async () => {
+    setSecureContext(true);
+    installPushApis("granted", makeSubscription());
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: false, profileName: "Sam" });
+
+    render(<PushSettings />);
+
+    expect(await screen.findByText("Another profile")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Send a test notification/ })).not.toBeInTheDocument();
+  });
+
+  it("sends a test to this browser's endpoint and says so", async () => {
+    setSecureContext(true);
+    installPushApis("granted", makeSubscription());
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: true, profileName: "Alex" });
+    pushApi.pushTest.mockResolvedValue({ sent: true });
+
+    render(<PushSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: /Send a test notification/ }));
+
+    expect(pushApi.pushTest).toHaveBeenCalledWith(ENDPOINT);
+    expect(await screen.findByText(/Sent\. It should appear/)).toBeInTheDocument();
+  });
+
+  it("tells you to turn push on again when the subscription had expired", async () => {
+    setSecureContext(true);
+    const subscription = makeSubscription();
+    installPushApis("granted", subscription);
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: true, profileName: "Alex" });
+    pushApi.pushTest.mockResolvedValue({ sent: false, expired: true });
+
+    render(<PushSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: /Send a test notification/ }));
+
+    expect(await screen.findByText(/Turn notifications on again/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Enable Notifications/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Send a test notification/ })).not.toBeInTheDocument();
+    expect(subscription.unsubscribe).toHaveBeenCalled();
+  });
+
+  it("shows the error when the send fails", async () => {
+    setSecureContext(true);
+    installPushApis("granted", makeSubscription());
+    pushApi.pushStatus.mockResolvedValue({ registered: true, thisProfile: true, profileName: "Alex" });
+    pushApi.pushTest.mockRejectedValue(new Error("The push service didn't accept the notification."));
+
+    render(<PushSettings />);
+    await userEvent.click(await screen.findByRole("button", { name: /Send a test notification/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/push service didn't accept/);
   });
 });

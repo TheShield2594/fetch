@@ -1,13 +1,25 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JobStatusSettings } from "./JobStatusSettings";
 
 const getJobStatus = vi.fn();
+const runJobNow = vi.fn();
 
-vi.mock("../../api", () => ({ api: { getJobStatus: () => getJobStatus() } }));
+const { ApiError } = vi.hoisted(() => ({
+  ApiError: class ApiError extends Error {
+    constructor(message: string, public readonly status: number) {
+      super(message);
+    }
+  },
+}));
 
-const run = (overrides: Partial<{ job: string; status: string; message: string | null; durationMs: number | null; overran: boolean; at: string }>) => ({
+vi.mock("../../api", () => ({
+  api: { getJobStatus: () => getJobStatus(), runJobNow: (job: string) => runJobNow(job) },
+  ApiError,
+}));
+
+const run = (overrides: Partial<{ job: string; status: string; message: string | null; durationMs: number | null; overran: boolean; at: string; runnable: boolean }>) => ({
   job: "simkl-sync",
   status: "ok",
   message: null,
@@ -19,6 +31,7 @@ const run = (overrides: Partial<{ job: string; status: string; message: string |
 
 beforeEach(() => {
   getJobStatus.mockReset().mockResolvedValue({ failures: [], runs: [] });
+  runJobNow.mockReset();
 });
 
 describe("JobStatusSettings", () => {
@@ -92,5 +105,66 @@ describe("JobStatusSettings", () => {
 
     expect(await screen.findByText(/all scheduled jobs healthy/i)).toBeInTheDocument();
     expect(getJobStatus).toHaveBeenCalledTimes(2);
+  });
+
+  describe("Run now (#1322)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("offers Run now only for jobs scheduled on this server", async () => {
+      getJobStatus.mockResolvedValue({
+        failures: [],
+        runs: [run({ job: "simkl-sync", runnable: true }), run({ job: "scrobble-cleanup", runnable: false })],
+      });
+
+      render(<JobStatusSettings />);
+
+      expect(await screen.findByRole("button", { name: "Run Simkl sync now" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Run Scrobble session cleanup now/ })).not.toBeInTheDocument();
+    });
+
+    it("starts the job, says so, and re-reads the status a few seconds later", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      getJobStatus.mockResolvedValue({ failures: [], runs: [run({ job: "simkl-sync", runnable: true })] });
+      runJobNow.mockResolvedValue({ status: "started" });
+
+      render(<JobStatusSettings />);
+      await user.click(await screen.findByRole("button", { name: "Run Simkl sync now" }));
+
+      expect(runJobNow).toHaveBeenCalledWith("simkl-sync");
+      expect(await screen.findByText("Started. It runs with the others in its group.")).toBeInTheDocument();
+      expect(getJobStatus).toHaveBeenCalledTimes(1);
+
+      getJobStatus.mockResolvedValue({
+        failures: [],
+        runs: [run({ job: "simkl-sync", runnable: true, durationMs: 77, at: new Date().toISOString() })],
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(getJobStatus).toHaveBeenCalledTimes(2);
+      expect(await screen.findByText(/77 ms/)).toBeInTheDocument();
+    });
+
+    it("says when the job is already running", async () => {
+      getJobStatus.mockResolvedValue({ failures: [], runs: [run({ job: "simkl-sync", runnable: true })] });
+      runJobNow.mockRejectedValue(new ApiError("The server couldn't do that.", 409));
+
+      render(<JobStatusSettings />);
+      await userEvent.click(await screen.findByRole("button", { name: "Run Simkl sync now" }));
+
+      expect(await screen.findByText("Already running.")).toBeInTheDocument();
+    });
+
+    it("shows any other failure", async () => {
+      getJobStatus.mockResolvedValue({ failures: [], runs: [run({ job: "simkl-sync", runnable: true })] });
+      runJobNow.mockRejectedValue(new ApiError("You don't have access to that.", 403));
+
+      render(<JobStatusSettings />);
+      await userEvent.click(await screen.findByRole("button", { name: "Run Simkl sync now" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("You don't have access to that.");
+    });
   });
 });

@@ -55,7 +55,17 @@ export type ScheduleOptions = {
   onError: (error: unknown, message: string) => void;
 };
 
-export type ScheduledJob = { stop: () => void };
+/** What asking for a run out of schedule did: started one, or found one already running. */
+export type RunNowResult = "started" | "running";
+
+export type ScheduledJob = {
+  stop: () => void;
+  /**
+   * Runs the tick now, in the background, under the same no-overlap rule as
+   * the timer: while a tick is in flight it starts nothing and says so.
+   */
+  runNow: () => RunNowResult;
+};
 
 /**
  * Runs `tick` on an interval, never concurrently with itself.
@@ -149,6 +159,13 @@ export function everyInterval({
   }
 
   return {
+    runNow: () => {
+      if (inFlight) return "running";
+      // `runTick` sets `inFlight` before its first await, so a second press
+      // arriving straight after this one already sees it.
+      void runTick();
+      return "started";
+    },
     stop: () => {
       // Held apart so each is cancelled by its own function. Node treats the two
       // as interchangeable, but a scheduler that says which kind of timer it is

@@ -20,6 +20,7 @@ vi.mock("../../api", async (importOriginal) => {
       getItemLists: vi.fn(),
       getRating: vi.fn(),
       getItemTags: vi.fn(),
+      getTags: vi.fn(),
       getWatchHistory: vi.fn(),
       deleteWatchEvent: vi.fn(),
       updateWatchEvent: vi.fn(),
@@ -108,6 +109,7 @@ beforeEach(() => {
   getItemLists.mockResolvedValue({ lists: [] });
   getRating.mockResolvedValue({ rating: { rating: null } } as never);
   getItemTags.mockResolvedValue({ tags: [] });
+  vi.mocked(api.getTags).mockResolvedValue({ tags: [] });
   vi.mocked(api.getWatchedEpisodes).mockResolvedValue({ episodes: [] } as never);
   vi.mocked(api.getTitleRatings).mockResolvedValue({ ratings: [] } as never);
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });

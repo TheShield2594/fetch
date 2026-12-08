@@ -77,6 +77,8 @@ const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) =>
 const ShelfSelectionToolbar = lazy(() =>
   import("../components/ShelfSelectionToolbar").then((m) => ({ default: m.ShelfSelectionToolbar }))
 );
+// Only `?tag=` draws it, and it does the fetching (#1117).
+const ShelfTagChip = lazy(() => import("../components/ShelfTagChip").then((m) => ({ default: m.ShelfTagChip })));
 
 /*
  * The Shelf.
@@ -364,6 +366,10 @@ export function ShelfPage() {
   // A show counts as seen once any episode is (that is what `watchedTitles`
   // holds), so it means films never watched and shows never started.
   const unwatchedOnly = searchParams.get("unwatched") === "1";
+  // `/?tag=<id>` (#1117): the same, for the titles with one tag. The chip
+  // fetches which those are; until it answers, nothing matches.
+  const tagParam = searchParams.get("tag") || null;
+  const [tagged, setTagged] = useState<{ id: string; keys: ReadonlySet<string> } | null>(null);
 
   const [items, setItems, itemsMeta] = useCachedState<ListItemWithMeta[]>(SHELF_ITEMS_CACHE_KEY, []);
   const [lists, setLists] = useCachedState<CatalogList[]>(LISTS_CACHE_KEY, []);
@@ -524,7 +530,7 @@ export function ShelfPage() {
 
   // A narrowed Library (a genre, a list) is a question about the whole
   // library, so Up Next steps aside while it is on — see `rest` below.
-  const narrowed = genre !== null || listParam !== null;
+  const narrowed = genre !== null || listParam !== null || tagParam !== null;
 
   /* ── Everything else ── */
 
@@ -596,6 +602,7 @@ export function ShelfPage() {
     // is on (it comes from feeds that carry neither), and a title that would
     // have been up there is counted here instead of nowhere.
     if (listParam) ofKind = ofKind.filter((entry) => entry.lists.includes(listParam));
+    if (tagParam) ofKind = ofKind.filter((entry) => tagged?.id === tagParam && tagged.keys.has(entry.key));
     if (genre) {
       // In the one taxonomy (utils/genres): Stats' "Science Fiction" finds a
       // show TMDB files under "Sci-Fi & Fantasy".
@@ -615,7 +622,7 @@ export function ShelfPage() {
       ? unpinned.filter((entry) => !(entry.item && watchedSet.has(entry.item.imdbId)))
       : unpinned;
     return { rest: sortShelf(shown, sort, ratings ?? undefined), watchedHidden: unpinned.length - shown.length };
-  }, [shelf, filter, titleNeedle, genre, listParam, narrowed, inProgressKeys, unwatchedOnly, watchedSet, sort, ratings]);
+  }, [shelf, filter, titleNeedle, genre, listParam, tagParam, tagged, narrowed, inProgressKeys, unwatchedOnly, watchedSet, sort, ratings]);
 
   // The ruler for a part-watched title, for a narrowed library, which keeps
   // those in the grid. Unnarrowed they are pinned above and never reach it.
@@ -1296,6 +1303,11 @@ export function ShelfPage() {
                       </option>
                     ))}
                   </SelectField>
+                )}
+                {tagParam && (
+                  <Suspense fallback={null}>
+                    <ShelfTagChip tagId={tagParam} onTagged={setTagged} />
+                  </Suspense>
                 )}
                 {(selecting || rest.length > 0) && (
                   <button

@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
 import { Link as RouterLink, Navigate, useNavigate, useSearchParams } from "react-router";
-import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn, Lock } from "lucide-react";
+import { Link, Database, Info, Clapperboard, Film, Image, Globe, Star, Sparkles, Bell, Users, Activity, Search, X, ChevronLeft, ChevronRight, UserCircle, UserPlus, ListChecks, Server, Palette, KeyRound, CalendarPlus, LogIn, Lock, Tags } from "lucide-react";
 import { healthDotClass, healthSummary, type SectionHealth } from "../components/settings/health";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -27,6 +27,7 @@ import { PushSettings } from "../components/settings/PushSettings";
 import { NotificationChannelsSettings } from "../components/settings/NotificationChannelsSettings";
 import { ProfileSettings } from "../components/settings/ProfileSettings";
 import { AppearanceSettings } from "../components/settings/AppearanceSettings";
+import { TagsSettings } from "../components/settings/TagsSettings";
 import { JobStatusSettings } from "../components/settings/JobStatusSettings";
 import { MetadataSyncSettings } from "../components/settings/MetadataSyncSettings";
 import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
@@ -104,6 +105,7 @@ const SECTION_PARTS: Record<string, { icon: ReactNode; content: ReactNode }> = {
   omdb: { icon: <Star size={20} />, content: <OmdbSettings /> },
   rpdb: { icon: <Image size={20} />, content: <RpdbSettings /> },
   appearance: { icon: <Palette size={20} />, content: <AppearanceSettings /> },
+  tags: { icon: <Tags size={20} />, content: <TagsSettings /> },
   notifications: {
     icon: <Bell size={20} />,
     content: (

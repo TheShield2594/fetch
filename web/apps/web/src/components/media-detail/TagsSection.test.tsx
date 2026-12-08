@@ -1,0 +1,68 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TagsSection } from "./TagsSection";
+
+vi.mock("../../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api")>();
+  return {
+    ...actual,
+    api: { getTags: vi.fn(), getItemTags: vi.fn(), assignTag: vi.fn(), removeTag: vi.fn() },
+  };
+});
+
+const { api } = await import("../../api");
+const getTags = vi.mocked(api.getTags);
+const getItemTags = vi.mocked(api.getItemTags);
+const assignTag = vi.mocked(api.assignTag);
+
+const createdAt = "2026-01-01T00:00:00.000Z";
+const tag = (id: string, name: string) => ({ id, name, createdAt });
+
+/** The suggestions the field offers, by the `<datalist>` it names. */
+const suggestions = () => {
+  const field = screen.getByRole("combobox", { name: "Add tag" });
+  const list = document.getElementById(field.getAttribute("list")!);
+  return [...(list?.querySelectorAll("option") ?? [])].map((o) => o.value);
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  getTags.mockResolvedValue({
+    tags: [
+      { ...tag("a", "comfort"), itemCount: 3 },
+      { ...tag("b", "noir"), itemCount: 1 },
+      { ...tag("c", "rewatch"), itemCount: 2 },
+    ],
+  });
+  getItemTags.mockResolvedValue({ tags: [tag("b", "noir")] });
+});
+
+describe("TagsSection", () => {
+  it("suggests the profile's tags, leaving out the ones the title already has", async () => {
+    render(<TagsSection imdbId="tt1" type="movie" />);
+
+    await screen.findByText("noir");
+    await waitFor(() => expect(suggestions()).toEqual(["comfort", "rewatch"]));
+  });
+
+  it("still makes a new tag from a name nobody has used, and suggests it afterwards", async () => {
+    const user = userEvent.setup();
+    assignTag.mockResolvedValue({ tag: tag("d", "cosy") });
+    const { rerender } = render(<TagsSection imdbId="tt1" type="movie" />);
+    await waitFor(() => expect(suggestions()).toEqual(["comfort", "rewatch"]));
+
+    getItemTags.mockResolvedValue({ tags: [tag("b", "noir"), tag("d", "cosy")] });
+    await user.type(screen.getByRole("combobox", { name: "Add tag" }), "cosy{Enter}");
+
+    expect(assignTag).toHaveBeenCalledWith("cosy", "movie", "tt1");
+    expect(await screen.findByText("cosy")).toBeInTheDocument();
+    expect(suggestions()).toEqual(["comfort", "rewatch"]);
+
+    // The panel moves to another title without remounting (#1086).
+    getItemTags.mockResolvedValue({ tags: [] });
+    rerender(<TagsSection imdbId="tt2" type="movie" />);
+    await waitFor(() => expect(suggestions()).toEqual(["comfort", "noir", "rewatch", "cosy"]));
+    expect(getTags).toHaveBeenCalledTimes(1);
+  });
+});

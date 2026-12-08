@@ -64,6 +64,12 @@ updates:
       # own builds but can crash in the decoders at run time. Media3 moves by hand, together
       # with rebuilt AARs (app/libs/README.md).
       - dependency-name: "androidx.media3:*"
+      # The app's compileOnly checker-qual has to match the one Guava puts on the
+      # runtime classpath: Gradle's consistent resolution pins it there, so a major ahead of
+      # Guava can't resolve. Guava's own updates move it.
+      - dependency-name: "org.checkerframework:checker-qual"
+        update-types:
+          - "version-update:semver-major"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -1,12 +1,16 @@
 plugins {
     alias(libs.plugins.android.test)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
     namespace = "com.fetch.tv.baselineprofile"
-    compileSdk = 36
+    // 37.1, not 37: the Compose libraries from BOM 2026.12 require Android 37.1 APIs.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         minSdk = 28

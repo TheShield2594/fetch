@@ -2722,4 +2722,84 @@ describe("ListsPage with shared lists", () => {
     expect(vi.mocked(listMembersApi.setListMember)).toHaveBeenCalledWith(SCIFI.id, "p-kim", "edit");
     await waitFor(() => expect(within(panel).getByLabelText("Sharing with Kim")).toHaveValue("edit"));
   });
+
+  it("makes each shared card a link to the list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const group = await screen.findByRole("region", { name: "Shared with you" });
+    const card = within(group).getByRole("link", { name: /Sam's favourites/ });
+    expect(card).toHaveAttribute("href", `/lists?list=${SHARED_VIEW.id}`);
+
+    await user.click(card);
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+    expect(currentSearch()).toBe(`?list=${SHARED_VIEW.id}`);
+  });
+
+  it("drops a list left while the user went on to another, without leaving that one", async () => {
+    const user = userEvent.setup();
+    let finishLeave!: () => void;
+    vi.mocked(listMembersApi.leaveList).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLeave = resolve;
+      })
+    );
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: /leave list/i }));
+    expect(vi.mocked(listMembersApi.leaveList)).toHaveBeenCalledWith(SHARED_VIEW.id);
+
+    // On to the other shared list while the Leave is out.
+    await user.click(screen.getByRole("button", { name: "All lists" }));
+    await user.click(within(await screen.findByRole("region", { name: "Shared with you" })).getByRole("link", { name: /Movie night/ }));
+    expect(await screen.findByText(/Shared by Sam · Can edit/)).toBeInTheDocument();
+
+    // The server no longer shares it with this profile.
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [SHARED_EDIT] });
+    await act(async () => finishLeave());
+
+    expect(currentSearch()).toBe(`?list=${SHARED_EDIT.id}`);
+    expect(screen.getByText(/Shared by Sam · Can edit/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "history back" }));
+    const group = await screen.findByRole("region", { name: "Shared with you" });
+    expect(within(group).queryByText("Sam's favourites")).not.toBeInTheDocument();
+  });
+
+  it("says the shared lists didn't load, rather than that the list is gone, and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.getSharedLists).mockRejectedValueOnce(new Error("Network down"));
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText("Couldn't load the lists shared with you")).toBeInTheDocument();
+    expect(screen.queryByText(/no longer exists/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+  });
+
+  it("still calls a shared link missing once the shared lists answered without it", async () => {
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText(/no longer exists/i)).toBeInTheDocument();
+  });
+
+  it("says when it couldn't load who the owner's list is shared with, and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+    vi.mocked(listMembersApi.getListMembers)
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce({ members: [], available: [{ profileId: "p-kim", name: "Kim" }] });
+    renderPage(`/lists?list=${SCIFI.id}`);
+
+    expect(await screen.findByText("Couldn't load who this list is shared with.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    const panel = await screen.findByRole("region", { name: "Share with profiles" });
+    expect(within(panel).getByLabelText("Sharing with Kim")).toHaveValue("none");
+    expect(vi.mocked(listMembersApi.getListMembers)).toHaveBeenCalledTimes(2);
+  });
 });

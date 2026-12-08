@@ -1,6 +1,6 @@
 import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, type To, useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -48,6 +48,7 @@ import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { SectionError } from "../components/SectionError";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components/PosterCard";
 import { ListLinkPanel, LIST_LINK_SERVICE_NAMES } from "../components/ListLinkPanel";
@@ -730,6 +731,7 @@ function ListsIndex({
   shared,
   loading,
   onOpen,
+  listHref,
   onCreate,
   onArranged,
 }: {
@@ -738,6 +740,8 @@ function ListsIndex({
   shared: readonly CatalogList[];
   loading: boolean;
   onOpen: (listId: string) => void;
+  /** The address `onOpen` goes to, for a card that is a link. */
+  listHref: (listId: string) => To;
   onCreate: () => void;
   /** Saves the custom lists' new order; rejects when the server refuses it. */
   onArranged: (ordered: CatalogList[]) => Promise<void>;
@@ -878,10 +882,11 @@ function ListsIndex({
             Shared with you
           </h2>
           <PosterGrid className="content-in">
+            {/* A link, so it opens in a new tab and has the browser's link menu. */}
             {shared.map((list) => (
-              <button key={list.id} type="button" onClick={() => onOpen(list.id)} className={cardClass}>
+              <Link key={list.id} to={listHref(list.id)} className={`block ${cardClass}`}>
                 <ListCardBody list={list} />
-              </button>
+              </Link>
             ))}
           </PosterGrid>
         </section>
@@ -2561,10 +2566,12 @@ export function ListsPage() {
   const listsRequestRef = useRef(0);
   // The lists shared with this profile (#1016), beside its own and on their
   // own terms: a failure leaves the "Shared with you" group as it was rather
-  // than failing the page. Answered either way, so a link to a shared list
-  // can then be judged missing.
+  // than failing the page. Only a successful answer can judge a link to a
+  // shared list missing, as with the profile's own; a failed one is said as
+  // that, with a retry, wherever it leaves a link unresolved.
   const sharedRequestRef = useRef(0);
   const [sharedLoaded, setSharedLoaded] = useState(() => isFresh("lists:shared"));
+  const [sharedFailed, setSharedFailed] = useState(false);
   const loadShared = useCallback(
     async (signal?: AbortSignal) => {
       const request = ++sharedRequestRef.current;
@@ -2572,10 +2579,12 @@ export function ListsPage() {
         const { lists: shared } = await listMembersApi.getSharedLists(signal, { covers: true });
         if (signal?.aborted || request !== sharedRequestRef.current) return;
         setSharedLists(shared);
+        setSharedLoaded(true);
+        setSharedFailed(false);
       } catch {
-        /* the group stays as it was */
+        // The group stays as it was.
+        if (!signal?.aborted && request === sharedRequestRef.current) setSharedFailed(true);
       }
-      if (!signal?.aborted && request === sharedRequestRef.current) setSharedLoaded(true);
     },
     [setSharedLists]
   );
@@ -2694,7 +2703,23 @@ export function ListsPage() {
   });
 
   const selectedList = lists.find((l) => l.id === selectedListId) ?? sharedLists.find((l) => l.id === selectedListId);
-  const listNotFound = listsLoaded && sharedLoaded && selectedListId !== null && !selectedList;
+  // Not among the profile's own, and the shared lists didn't answer: it may
+  // well be one of those, so that is what's said, not that it's gone.
+  const sharedUnresolved = listsLoaded && sharedFailed && selectedListId !== null && !selectedList;
+  const listNotFound = !sharedUnresolved && listsLoaded && sharedLoaded && selectedListId !== null && !selectedList;
+  // Read by a Leave that lands after the view has moved on (#1016).
+  const selectedListIdRef = useRef(selectedListId);
+  useEffect(() => {
+    selectedListIdRef.current = selectedListId;
+  }, [selectedListId]);
+  const listHref = useCallback(
+    (listId: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set("list", listId);
+      return { search: `?${next.toString()}` };
+    },
+    [searchParams]
+  );
 
   // The built-in collection is a list nobody made; empty, it is a card of
   // nothing on the index. It turns up once something is in it — and a link
@@ -2751,6 +2776,7 @@ export function ListsPage() {
           shared={isKids ? [] : sharedLists}
           loading={!listsLoaded && lists.length === 0 && !error}
           onOpen={(listId) => selectList(listId)}
+          listHref={listHref}
           onCreate={() => setCreating(true)}
           onArranged={arrangeLists}
         />
@@ -2776,11 +2802,26 @@ export function ListsPage() {
             void loadLists();
           }}
           onLeft={() => {
-            setSharedLists((prev) => prev.filter((l) => l.id !== selectedList.id));
-            selectList(null, { replace: true });
+            const left = selectedList.id;
+            setSharedLists((prev) => prev.filter((l) => l.id !== left));
+            // A Leave can land after the user went on to another list: it
+            // drops the list it left, but only takes the user off that one.
+            if (selectedListIdRef.current === left) selectList(null, { replace: true });
             void loadLists();
           }}
         />
+      ) : sharedUnresolved ? (
+        <>
+          <h1 className="sr-only">Lists</h1>
+          <SectionError
+            variant="page"
+            message="Couldn't load the lists shared with you"
+            onRetry={() => {
+              setSharedFailed(false);
+              void loadShared();
+            }}
+          />
+        </>
       ) : listNotFound ? (
         <>
           <h1 className="sr-only">Lists</h1>

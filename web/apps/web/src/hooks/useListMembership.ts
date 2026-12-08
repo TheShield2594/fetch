@@ -71,14 +71,22 @@ const alreadyThere = (error: unknown, member: boolean) =>
  * (already there / already gone) and a failure both never call this: the
  * count the rail is already showing is the true one in both cases, and the
  * cache stays dropped for the next mount to refill.
+ *
+ * The rail's "Shared with you" rows (#1016) read "lists:shared" the same way,
+ * so a list shared with this profile gets the same patch there.
  */
-const adjustCachedListCount = (before: CatalogList[] | undefined, scope: string, listId: string, delta: number) => {
-  if (!before?.some((list) => list.id === listId)) return;
-  writeCacheForScope(
-    scope,
-    "lists:all",
-    before.map((list) => (list.id === listId ? { ...list, itemCount: Math.max(0, list.itemCount + delta) } : list))
-  );
+const RAIL_KEYS = ["lists:all", "lists:shared"];
+type RailBases = [key: string, before: CatalogList[] | undefined][];
+const readRailBases = (): RailBases => RAIL_KEYS.map((key) => [key, readCache<CatalogList[]>(key)]);
+const adjustCachedListCount = (bases: RailBases, scope: string, listId: string, delta: number) => {
+  for (const [key, before] of bases) {
+    if (!before?.some((list) => list.id === listId)) continue;
+    writeCacheForScope(
+      scope,
+      key,
+      before.map((list) => (list.id === listId ? { ...list, itemCount: Math.max(0, list.itemCount + delta) } : list))
+    );
+  }
 };
 
 // A list made through a panel joins the rail's rows the same way (#1063),
@@ -112,11 +120,11 @@ export function useListMembership(notify: ShowToast) {
         setPending((current) => ({ ...current, [key]: true }));
         apply(want);
         // #1063: the base for the count patch has to be taken now — the api
-        // layer drops "lists:all" as the write lands, so after the `await`
-        // there is nothing left to read. The scope rides with it so a write
-        // that lands after a profile switch never files one identity's rows
-        // under another's key.
-        const railLists = readCache<CatalogList[]>("lists:all");
+        // layer drops "lists:all" and "lists:shared" as the write lands, so
+        // after the `await` there is nothing left to read. The scope rides
+        // with it so a write that lands after a profile switch never files
+        // one identity's rows under another's key.
+        const railBases = readRailBases();
         const scope = getCacheScope();
         try {
           try {
@@ -130,7 +138,7 @@ export function useListMembership(notify: ShowToast) {
               // #1063: confirmed add — the rail's count moves with it. A 409
               // never reaches here; it jumps to the catch below, where the
               // count the rail already shows stays as true as it was.
-              adjustCachedListCount(railLists, scope, list.id, 1);
+              adjustCachedListCount(railBases, scope, list.id, 1);
               // An undo on an arranged list also puts the title back in its
               // place. Best-effort, like the page's own undo: the title is
               // back either way, and a reorder that fails must not read as
@@ -145,7 +153,7 @@ export function useListMembership(notify: ShowToast) {
             } else {
               await api.removeFromList(list.id, { type: title.type, imdbId: title.imdbId });
               // #1063: confirmed removal — the count moves the other way.
-              adjustCachedListCount(railLists, scope, list.id, -1);
+              adjustCachedListCount(railBases, scope, list.id, -1);
             }
           } catch (error) {
             if (!alreadyThere(error, want)) throw error;

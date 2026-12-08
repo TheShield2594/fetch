@@ -4,6 +4,7 @@ import type { CatalogList, ListMemberRole, ListMembersResponse } from "../api";
 import { listMembersApi } from "../api/listMembers";
 import type { ShowToast } from "../hooks/useToast";
 import { userMessage } from "../utils/userMessage";
+import { SectionError } from "./SectionError";
 import { SelectField } from "./SelectField";
 
 type Choice = ListMemberRole | "none";
@@ -23,6 +24,9 @@ const CHOICES: { value: Choice; label: string }[] = [
  */
 export function ListMembersPanel({ list, onMessage }: { list: CatalogList; onMessage: ShowToast }) {
   const [data, setData] = useState<ListMembersResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Bumped by Retry, so the same list's request runs again.
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const headingId = useId();
 
@@ -33,10 +37,25 @@ export function ListMembersPanel({ list, onMessage }: { list: CatalogList; onMes
       .then((loaded) => {
         if (!controller.signal.aborted) setData(loaded);
       })
-      // Best-effort: without the answer the section stays away.
-      .catch(() => {});
+      .catch(() => {
+        // A failed read isn't "no one to share with": say so and offer a
+        // retry, rather than hiding the section as if there were nobody.
+        if (!controller.signal.aborted) setFailed(true);
+      });
     return () => controller.abort();
-  }, [list.id]);
+  }, [list.id, attempt]);
+
+  if (failed && !data) {
+    return (
+      <SectionError
+        message="Couldn't load who this list is shared with."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   if (!data || data.members.length + data.available.length === 0) return null;
 

@@ -91,6 +91,32 @@ describe("useListMembership", () => {
     await waitFor(() => expect(countOf("l-watch")).toBe(4));
   });
 
+  // #1016: the rail's "Shared with you" rows keep their own copy of the count.
+  it("moves a shared list's count in the rail's shared rows too", async () => {
+    const user = userEvent.setup();
+    const SHARED: CatalogList = {
+      id: "l-shared",
+      name: "Movie night",
+      kind: "custom",
+      itemCount: 7,
+      role: "edit",
+      owner: { profileId: "p-sam", name: "Sam" },
+    };
+    writeCache("lists:shared", [SHARED]);
+    asTheApiLayerWould(addToList);
+    asTheApiLayerWould(removeFromList);
+    render(<Harness list={SHARED} />);
+    const sharedCount = () => readCache<CatalogList[]>("lists:shared")?.[0]?.itemCount;
+
+    await user.click(screen.getByRole("button", { name: "add" }));
+    await waitFor(() => expect(sharedCount()).toBe(8));
+    // Not one of the profile's own lists, so no row of it is filed under those.
+    expect(cachedLists()?.some((list) => list.id === SHARED.id) ?? false).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "remove" }));
+    await waitFor(() => expect(sharedCount()).toBe(7));
+  });
+
   it("leaves the count alone when the title was already there", async () => {
     const user = userEvent.setup();
     addToList.mockRejectedValue(new ApiError("Item already exists in this list", 409));

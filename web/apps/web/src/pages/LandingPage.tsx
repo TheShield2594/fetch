@@ -16,6 +16,7 @@ import { DOT_RADIUS } from "../components/dotMatrix";
 import { lockoutEnd, RECOVERY_GUIDE_URL, SecondFactorStep, SignInLockout } from "../components/auth/SignInParts";
 import { clearBootLanding } from "../utils/bootLanding";
 import { handOffWithTransition } from "../utils/viewTransition";
+import { useReducedMotion } from "../hooks/useMotionPreference";
 import { afterSignIn } from "../utils/sharedCopy";
 import {
   DotDisplay,
@@ -23,7 +24,6 @@ import {
   MosaicCandidate,
   TravellingRing,
   TypedLine,
-  usePrefersReducedMotion,
   useRowEntrance,
 } from "./LandingDisplay";
 
@@ -622,7 +622,7 @@ export function LandingPage({
   const usernameRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const onKeyDown = useRowNavigation();
-  const reduced = usePrefersReducedMotion();
+  const reduced = useReducedMotion();
   useRowEntrance(rootRef, reduced);
   // Takes over from index.html's static first screen before this paints.
   useLayoutEffect(clearBootLanding, []);

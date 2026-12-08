@@ -174,4 +174,69 @@ describe("AppearanceSettings", () => {
       expect(html).not.toHaveAttribute("data-contrast");
     });
   });
+
+  describe("Reduce motion (#1327)", () => {
+    const html = document.documentElement;
+
+    const renderAppearance = () =>
+      render(
+        <ThemeContext.Provider value={{ theme: "fetch", chooseTheme: vi.fn() }}>
+          <AppearanceSettings />
+        </ThemeContext.Provider>
+      );
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      html.removeAttribute("data-motion");
+      window.localStorage.removeItem("fetch:motion");
+    });
+
+    it("matches the system by default; On and Off set data-motion and save it to this browser", async () => {
+      const user = userEvent.setup();
+      renderAppearance();
+
+      const select = screen.getByLabelText("Reduce motion");
+      expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Match system",
+        "On",
+        "Off",
+      ]);
+      expect(select).toHaveValue("system");
+      expect(html).not.toHaveAttribute("data-motion");
+      expect(screen.getByText(/Applies to this browser/)).toBeInTheDocument();
+
+      await user.selectOptions(select, "reduce");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("reduce");
+      expect(html).toHaveAttribute("data-motion", "reduce");
+
+      await user.selectOptions(select, "full");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("full");
+      expect(html).toHaveAttribute("data-motion", "full");
+
+      await user.selectOptions(select, "system");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("system");
+      expect(html).not.toHaveAttribute("data-motion");
+    });
+
+    it("shows the choice the page loaded with", () => {
+      // What public/theme-init.js leaves behind from a saved On.
+      html.setAttribute("data-motion", "reduce");
+      renderAppearance();
+      expect(screen.getByLabelText("Reduce motion")).toHaveValue("reduce");
+    });
+
+    it("still applies for this visit when the browser won't save it", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
+      const user = userEvent.setup();
+      const first = renderAppearance();
+      await user.selectOptions(screen.getByLabelText("Reduce motion"), "full");
+      expect(html).toHaveAttribute("data-motion", "full");
+      first.unmount();
+
+      renderAppearance();
+      expect(screen.getByLabelText("Reduce motion")).toHaveValue("full");
+    });
+  });
 });

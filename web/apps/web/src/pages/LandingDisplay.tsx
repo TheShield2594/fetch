@@ -20,20 +20,6 @@ import {
 const DURATION_FAST = 120;
 const DURATION_SLOW = 480;
 
-export function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
-  return reduced;
-}
-
 // ── SVG dot type: the fallback, and the small row labels ────────────────────
 
 /**

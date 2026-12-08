@@ -6,7 +6,7 @@ import type { TrendingMeta, WatchProvider } from "../../api";
 import { Poster } from "../Poster";
 import { metaRun, kindWord } from "../PosterCard";
 import { formatRating } from "../../utils/rating";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useReducedMotion } from "../../hooks/useMotionPreference";
 import { HERO_BACKDROP_SIZES } from "./hero";
 
 /**
@@ -117,7 +117,7 @@ export function DiscoverFeature<T extends TrendingMeta>({
   const [hovered, setHovered] = useState(false);
   const [focusedWithin, setFocusedWithin] = useState(false);
   const hidden = useDocumentHidden();
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduceMotion = useReducedMotion();
 
   const index = Math.min(active, Math.max(count - 1, 0));
   const autoAdvance = count > 1 && !reduceMotion;

@@ -4,6 +4,7 @@ import { ThemePicker } from "../ThemePicker";
 import { SelectField } from "../SelectField";
 import { MANUAL_INSTALL_HINT, useInstallOffer } from "../../hooks/useInstallOffer";
 import { CONTRAST_OPTIONS, type ContrastChoice, useContrast } from "../../hooks/useContrast";
+import { MOTION_OPTIONS, type MotionChoice, useMotionPreference } from "../../hooks/useMotionPreference";
 import {
   WEEK_START_OPTIONS,
   setWeekStartOverride,
@@ -12,8 +13,8 @@ import {
 } from "../../utils/weekStart";
 
 /**
- * Settings → Appearance: the theme, higher contrast, the week's first day, and
- * installing the app.
+ * Settings → Appearance: the theme, higher contrast, reduce motion, the week's
+ * first day, and installing the app.
  *
  * The theme picker used to be a palette button in the header of every page,
  * on every viewport — the most prominent control on a phone, for a choice most
@@ -24,14 +25,15 @@ import {
  * The week-start select is deliberately not that: the day a week begins on is
  * a property of the reader and their device's locale, not of a media profile
  * two people might share, so it is stored device-locally and follows the
- * locale unless the reader pins a day (#1127). Higher contrast is per browser
- * for the same reason (#1326).
+ * locale unless the reader pins a day (#1127). Higher contrast and reduce
+ * motion are per browser for the same reason (#1326, #1327).
  */
 export function AppearanceSettings() {
   const { state, install } = useInstallOffer();
   const [hint, setHint] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<WeekStartOverride>(() => weekStartOverride());
   const [contrast, setContrast] = useContrast();
+  const [motion, setMotion] = useMotionPreference();
 
   return (
     <div className="space-y-6">
@@ -62,6 +64,30 @@ export function AppearanceSettings() {
         </SelectField>
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
           Stronger text and borders in every theme. Saved in this browser.
+        </p>
+      </div>
+
+      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+        <label htmlFor="appearance_motion" className="text-xs font-medium">
+          Reduce motion
+        </label>
+        <SelectField
+          id="appearance_motion"
+          value={motion}
+          onChange={(e) => setMotion(e.target.value as MotionChoice)}
+          className="rounded-xl px-4 py-2.5 text-sm"
+          wrapperClassName="w-full"
+          chevronSize={16}
+        >
+          {MOTION_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          On stills carousels, page transitions and animations; Off keeps them even if your device asks for less
+          motion. Applies to this browser.
         </p>
       </div>
 

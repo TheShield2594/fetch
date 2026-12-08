@@ -94,4 +94,16 @@
   } catch (e) {
     // No matchMedia (or no change events): the choice still applies on each load.
   }
+
+  // Reduce motion (#1327), per browser: "reduce" or "full" as data-motion,
+  // nothing for Match system (index.css then follows the device's setting).
+  // Mirrors applyMotionChoice() in src/hooks/useMotionPreference.ts. Set before
+  // the first paint, so a reload never shows one animated frame.
+  var motion = null;
+  try {
+    motion = localStorage.getItem("fetch:motion");
+  } catch (e) {
+    // As above: Match system.
+  }
+  if (motion === "reduce" || motion === "full") document.documentElement.setAttribute("data-motion", motion);
 })();

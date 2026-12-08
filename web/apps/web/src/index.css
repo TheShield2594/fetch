@@ -2,6 +2,33 @@
 @config "../tailwind.config.ts";
 
 /*
+ * Reduce motion (#1327) is the device's setting unless Settings → Appearance
+ * says otherwise for this browser: `html[data-motion="reduce"]` reduces it
+ * whatever the device asks, `"full"` keeps it. Tailwind's own motion-reduce
+ * and motion-safe variants read only the media query, so they follow both.
+ */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    &:where(html:not([data-motion="full"]) *) {
+      @slot;
+    }
+  }
+  &:where(html[data-motion="reduce"] *) {
+    @slot;
+  }
+}
+@custom-variant motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(html:not([data-motion="reduce"]) *) {
+      @slot;
+    }
+  }
+  &:where(html[data-motion="full"] *) {
+    @slot;
+  }
+}
+
+/*
  * Schibsted Grotesk, self-hosted. The TV app's own face (OFL; licence beside
  * the file in /fonts), converted from app/src/main/res/font to WOFF2 (70 KB).
  * Every theme names it in --font-ui: themes differ in colour, not in whether
@@ -1782,7 +1809,9 @@ body {
  *
  * The prefers-reduced-motion block below collapses all of this to 0.001ms
  * automatically — entrances and exits both become instant, and the
- * animationend that drives unmounting still fires.
+ * animationend that drives unmounting still fires. It follows Settings →
+ * Appearance's Reduce motion too: `html[data-motion="reduce"]` applies it
+ * whatever the device says, `"full"` keeps motion whatever it says (#1327).
  */
 
 .overlay-scrim {
@@ -2028,9 +2057,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :where(html:not([data-motion="full"])),
+  :where(html:not([data-motion="full"])) *,
+  :where(html:not([data-motion="full"])) *::before,
+  :where(html:not([data-motion="full"])) *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -2041,15 +2071,39 @@ body {
     scroll-behavior: auto !important;
   }
 
-  .star-fill-in {
+  :where(html:not([data-motion="full"])) .star-fill-in {
     animation: none;
   }
 
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
+  :where(html:not([data-motion="full"]))::view-transition-group(*),
+  :where(html:not([data-motion="full"]))::view-transition-old(*),
+  :where(html:not([data-motion="full"]))::view-transition-new(*) {
     animation: none !important;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]),
+:where(html[data-motion="reduce"]) *,
+:where(html[data-motion="reduce"]) *::before,
+:where(html[data-motion="reduce"]) *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  /* The rail's labels wait a beat before fading in (#1094); instant means no wait either. */
+  transition-delay: 0s !important;
+  /* Nor does a staggered grid hold its last cards back (#1092). */
+  animation-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+:where(html[data-motion="reduce"]) .star-fill-in {
+  animation: none;
+}
+
+:where(html[data-motion="reduce"])::view-transition-group(*),
+:where(html[data-motion="reduce"])::view-transition-old(*),
+:where(html[data-motion="reduce"])::view-transition-new(*) {
+  animation: none !important;
 }
 
 /*
@@ -2175,11 +2229,17 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .feature-slide .card-art,
-  .feature-slide:hover .card-art,
-  .feature-slide.card-pressable:has(> .card-hit:active) .card-art {
+  :where(html:not([data-motion="full"])) .feature-slide .card-art,
+  :where(html:not([data-motion="full"])) .feature-slide:hover .card-art,
+  :where(html:not([data-motion="full"])) .feature-slide.card-pressable:has(> .card-hit:active) .card-art {
     transform: none;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .feature-slide .card-art,
+:where(html[data-motion="reduce"]) .feature-slide:hover .card-art,
+:where(html[data-motion="reduce"]) .feature-slide.card-pressable:has(> .card-hit:active) .card-art {
+  transform: none;
 }
 
 /*
@@ -2251,11 +2311,17 @@ body {
 }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    .title-hero-art {
+    :where(html:not([data-motion="reduce"])) .title-hero-art {
       animation: title-hero-scale linear both;
       animation-timeline: scroll(nearest block);
       animation-range: 0 26rem;
     }
+  }
+  /* Reduce motion set to Off in Settings → Appearance (#1327): motion whatever the device says. */
+  :where(html[data-motion="full"]) .title-hero-art {
+    animation: title-hero-scale linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 26rem;
   }
 }
 /*
@@ -2348,9 +2414,13 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .card-focus-ring {
+  :where(html:not([data-motion="full"])) .card-focus-ring {
     transition: opacity var(--duration-fast) ease-out;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .card-focus-ring {
+  transition: opacity var(--duration-fast) ease-out;
 }
 
 /* DotSpinner: one lit dot walking a ring of eight (components/DotSpinner.tsx).
@@ -2371,10 +2441,15 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
   25% { opacity: 0.2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dot-spinner circle {
+  :where(html:not([data-motion="full"])) .dot-spinner circle {
     animation: none;
     opacity: 0.55;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .dot-spinner circle {
+  animation: none;
+  opacity: 0.55;
 }
 
 .fetch-loader circle {
@@ -2406,11 +2481,17 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
    * resting tint — and the loader as a ghost of a word. Drop the sweep and
    * draw the wordmark still and whole instead.
    */
-  .fetch-loader circle {
+  :where(html:not([data-motion="full"])) .fetch-loader circle {
     animation: none;
     fill: var(--text-dim);
     opacity: 1;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .fetch-loader circle {
+  animation: none;
+  fill: var(--text-dim);
+  opacity: 1;
 }
 
 /*
@@ -2447,15 +2528,25 @@ html.vt-title-open .overlay-panel:not(.overlay-exit),
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .banner-reveal {
+  :where(html:not([data-motion="full"])) .banner-reveal {
     transition: none;
   }
 
   /* No transition, so no transitionend: settled the moment it opens, rather
      than clipped until the hook's fallback timer. */
-  .banner-reveal[data-open="true"] > * {
+  :where(html:not([data-motion="full"])) .banner-reveal[data-open="true"] > * {
     overflow: visible;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .banner-reveal {
+  transition: none;
+}
+
+/* No transition, so no transitionend: settled the moment it opens, rather
+   than clipped until the hook's fallback timer. */
+:where(html[data-motion="reduce"]) .banner-reveal[data-open="true"] > * {
+  overflow: visible;
 }
 
 /*

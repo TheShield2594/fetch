@@ -28,6 +28,7 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useExitAnimation } from "../../hooks/useExitAnimation";
 import { useDragToDismiss } from "../../hooks/useDragToDismiss";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { prefersReducedMotion } from "../../utils/viewTransition";
 import type { ShowToast } from "../../hooks/useToast";
 import { endCheckinOrToast } from "../../utils/checkout";
 import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
@@ -179,7 +180,7 @@ export function DetailPanel({
     if (
       hopped &&
       typeof content?.animate === "function" &&
-      !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      !prefersReducedMotion()
     ) {
       content.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     }

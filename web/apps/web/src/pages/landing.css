@@ -618,14 +618,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-candidate,
-  .landing-candidate-picture,
-  .landing-candidate-mosaic,
-  .landing-play-button,
-  .landing-ring,
-  .landing-tile {
+  :where(html:not([data-motion="full"])) .landing-candidate,
+  :where(html:not([data-motion="full"])) .landing-candidate-picture,
+  :where(html:not([data-motion="full"])) .landing-candidate-mosaic,
+  :where(html:not([data-motion="full"])) .landing-play-button,
+  :where(html:not([data-motion="full"])) .landing-ring,
+  :where(html:not([data-motion="full"])) .landing-tile {
     transition: none;
   }
+}
+/* The same, chosen in Settings → Appearance (#1327). */
+:where(html[data-motion="reduce"]) .landing-candidate,
+:where(html[data-motion="reduce"]) .landing-candidate-picture,
+:where(html[data-motion="reduce"]) .landing-candidate-mosaic,
+:where(html[data-motion="reduce"]) .landing-play-button,
+:where(html[data-motion="reduce"]) .landing-ring,
+:where(html[data-motion="reduce"]) .landing-tile {
+  transition: none;
 }
 
 /* ── Quiet row, last row, footer ─────────────────────────────────────────── */

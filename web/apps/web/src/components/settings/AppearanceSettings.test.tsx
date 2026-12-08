@@ -16,13 +16,36 @@ describe("AppearanceSettings", () => {
     );
 
     const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(5);
+    expect(radios).toHaveLength(6);
     expect(screen.getByRole("radio", { name: "Fetch" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Midnight Cinema" })).toHaveAccessibleDescription("Deep navy and marquee gold");
 
     await user.click(screen.getByRole("radio", { name: "Matinee" }));
     expect(chooseTheme).toHaveBeenCalledWith("matinee");
     expect(screen.getByText(/Saved to this profile/)).toBeInTheDocument();
+  });
+
+  it("offers Match system, and shows it as the choice once picked (#1078)", async () => {
+    const user = userEvent.setup();
+    const chooseTheme = vi.fn();
+    const { rerender } = render(
+      <ThemeContext.Provider value={{ theme: "fetch", chooseTheme }}>
+        <AppearanceSettings />
+      </ThemeContext.Provider>
+    );
+
+    const system = screen.getByRole("radio", { name: "Match system" });
+    expect(system).toHaveAccessibleDescription("Light or Fetch, following your device");
+    await user.click(system);
+    expect(chooseTheme).toHaveBeenCalledWith("system");
+
+    rerender(
+      <ThemeContext.Provider value={{ theme: "system", chooseTheme }}>
+        <AppearanceSettings />
+      </ThemeContext.Provider>
+    );
+    expect(screen.getByRole("radio", { name: "Match system" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Light" })).not.toBeChecked();
   });
 
   it("offers the week-start choice and saves it to this device (#1127)", async () => {

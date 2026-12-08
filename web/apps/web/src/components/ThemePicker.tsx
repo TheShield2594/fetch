@@ -1,13 +1,29 @@
 import { useId } from "react";
 import { Check } from "lucide-react";
-import { THEMES, type ThemeOption, useThemeChoice } from "../hooks/useTheme";
+import { THEMES, type ThemeChoiceId, type ThemeOption, useThemeChoice } from "../hooks/useTheme";
+
+type PickerOption = Omit<ThemeOption, "id"> & { id: ThemeChoiceId };
+
+/*
+ * The five themes, then the opt-in "Match system" (#1078): Light's ground with
+ * a Fetch card on it, so the dot reads as half light, half dark.
+ */
+const OPTIONS: PickerOption[] = [
+  ...THEMES,
+  {
+    id: "system",
+    label: "Match system",
+    description: "Light or Fetch, following your device",
+    swatch: { bg: "#f2f2f7", card: "#0a0a0b", accent: "#dc2b33", text: "#ffffff" },
+  },
+];
 
 /**
  * A theme, drawn as a small page of itself: its ground, a card on it, a line
  * of its text and a pill of its accent. Painted from fixed colours rather than
  * the live tokens, so every swatch shows its own theme whichever one is on.
  */
-function Swatch({ theme, size }: { theme: ThemeOption; size: "card" | "dot" }) {
+function Swatch({ theme, size }: { theme: PickerOption; size: "card" | "dot" }) {
   const { bg, card, accent, text } = theme.swatch;
   if (size === "dot") {
     return (
@@ -37,7 +53,7 @@ function Swatch({ theme, size }: { theme: ThemeOption; size: "card" | "dot" }) {
 
 /**
  * The theme choice, as swatches. A radio group under the hood — native radios,
- * so arrow keys move the choice and a screen reader says "1 of 5" — with each
+ * so arrow keys move the choice and a screen reader says "1 of 6" — with each
  * option drawn as its theme rather than named in a list of words.
  *
  * `cards` is the Settings → Appearance layout, a preview and a line about each;
@@ -53,7 +69,7 @@ export function ThemePicker({ layout }: { layout: "cards" | "dots" }) {
       aria-label="Theme"
       className={layout === "cards" ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "flex flex-wrap gap-2"}
     >
-      {THEMES.map((theme) => {
+      {OPTIONS.map((theme) => {
         const checked = theme.id === current;
         return (
           <label

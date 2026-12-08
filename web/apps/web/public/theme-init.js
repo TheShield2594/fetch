@@ -38,11 +38,21 @@
     // As above.
   }
 
-  // Mirrors resolveInitialTheme() in useTheme.ts, so the first paint matches
-  // what React mounts: no stored choice, or a light/dark the app saved itself
-  // before anyone picked one, starts on Fetch.
+  // Mirrors resolveInitialTheme() and appliedTheme() in useTheme.ts, so the
+  // first paint matches what React mounts: no stored choice, or a light/dark
+  // the app saved itself before anyone picked one, starts on Fetch; "Match
+  // system" is Light on a device in light mode and Fetch otherwise.
   var autoSaved = (stored === "light" || stored === "dark") && picked !== "1";
   if (Object.prototype.hasOwnProperty.call(renamed, stored)) stored = renamed[stored];
+  if (stored === "system") {
+    var prefersLight = false;
+    try {
+      prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+    } catch (e) {
+      // No matchMedia: Fetch, as on a dark device.
+    }
+    stored = prefersLight ? "light" : "fetch";
+  }
   var known = Object.prototype.hasOwnProperty.call(themeBg, stored);
   var theme = known && !autoSaved ? stored : "fetch";
   document.documentElement.setAttribute("data-theme", theme);

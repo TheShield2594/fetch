@@ -12,6 +12,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Changed
+
+- **The database is Postgres 19.** It uses a new `postgres-data` volume, and an existing install starts empty until its data is copied across from the old `pgdata` volume, which is left untouched: see [Upgrading from Postgres 16](docs/backup-restore.md#upgrading-from-postgres-16).
+
 ## [1.9.9] - 2026-12-03
 
 ### Fixed

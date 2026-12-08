@@ -33,7 +33,7 @@ services:
     # Digest-pinned so a rebuild pulls the exact image this stack was tested
     # against; the tag is kept alongside it for readability. Dependabot bumps
     # the pair together (see .github/dependabot.yml).
-    image: postgres:16@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fetch}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -47,8 +47,13 @@ services:
     # Remove this block entirely if you never need host-side DB access.
     ports:
       - "127.0.0.1:5432:5432"
+    # Postgres 18 and later keep their data in a folder named for the major
+    # version (/var/lib/postgresql/19/docker) and refuse to start with a volume
+    # at the old /var/lib/postgresql/data. This is a new volume: the Postgres 16
+    # data in `pgdata` can't be opened by 19, so it is left untouched for the
+    # dump-and-restore in docs/backup-restore.md and for going back.
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     restart: unless-stopped
     # The database entrypoint still needs the capabilities it uses to chown
     # the data directory and drop to the postgres user at init, so only the
@@ -373,7 +378,7 @@ services:
       - fetch
 
 volumes:
-  pgdata:
+  postgres-data:
 
 networks:
   fetch:

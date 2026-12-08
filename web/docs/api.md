@@ -449,7 +449,8 @@ Trakt.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/lists` | Each list with its item count and its `sortMode`. |
+| `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged). In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
+| `PUT` | `/lists/order` | `{ ids }`: the profile's custom list ids in the order they should appear; any custom list left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom lists. `204`. |
 | `POST` | `/lists` | `{ name, kind }`. `400` for a kind that isn't one of the three; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` can be created here. |
 | `PATCH` | `/lists/:id` | Any of `{ name, description, sortMode }`. Renaming a default list is allowed — both defaults are looked up by kind, not by name. `sortMode` is one of `manual` ("My order", the default), `added`, `name`, `year`, `rating`: how the list is served everywhere it is read — `GET /lists/:listId/items`, the TV's list row, the list's Stremio catalog, Home-folder rows and the shared page. |
 | `POST` | `/lists/:id/share` | Shares the list read-only, or replaces its link (the old one stops working): `{ sharePath }`, the path of `GET /shared/lists/…` below. `GET /lists` reports it as `sharePath` on each list, `null` while unshared. |

@@ -13,6 +13,7 @@ const prismaMock = {
     findMany: vi.fn(),
     findFirst: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
   listItem: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
@@ -512,6 +513,92 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(404);
       expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("PUT /lists/order", () => {
+    const THIRD_LIST_ID = "55555555-5555-4555-8555-555555555555";
+
+    it("asks for the profile's lists in their arranged order, then creation order", async () => {
+      prismaMock.list.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      await app.inject({ method: "GET", url: "/lists?fields=summary" });
+
+      expect(prismaMock.list.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ position: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
+        })
+      );
+    });
+
+    it("returns each list's position, null when never arranged", async () => {
+      prismaMock.list.findMany.mockResolvedValue([
+        { ...listRow({ id: OTHER_LIST_ID, kind: "custom", name: "Horror", position: 0 }), _count: { items: 1 } },
+        { ...listRow(), _count: { items: 0 } },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/lists?fields=summary" });
+
+      expect(res.json().lists.map((list: { position: number | null }) => list.position)).toEqual([0, null]);
+    });
+
+    it("writes the named custom lists' positions in one transaction and unarranges the rest", async () => {
+      prismaMock.list.findMany.mockResolvedValue([{ id: LIST_ID }, { id: OTHER_LIST_ID }, { id: THIRD_LIST_ID }]);
+      prismaMock.list.updateMany.mockResolvedValue({ count: 1 });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PUT", url: "/lists/order", payload: { ids: [OTHER_LIST_ID, LIST_ID] } });
+
+      expect(res.statusCode).toBe(204);
+      // Only this profile's custom lists can be named.
+      expect(prismaMock.list.findMany).toHaveBeenCalledWith({
+        where: { profileId: PROFILE_ID, kind: "custom" },
+        select: { id: true },
+      });
+      expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+      expect(prismaMock.list.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { profileId: PROFILE_ID, kind: "custom", id: { notIn: [OTHER_LIST_ID, LIST_ID] } },
+        data: { position: null },
+      });
+      expect(prismaMock.list.updateMany).toHaveBeenNthCalledWith(2, {
+        where: { id: OTHER_LIST_ID, profileId: PROFILE_ID },
+        data: { position: 0 },
+      });
+      expect(prismaMock.list.updateMany).toHaveBeenNthCalledWith(3, {
+        where: { id: LIST_ID, profileId: PROFILE_ID },
+        data: { position: 1 },
+      });
+    });
+
+    it("refuses another profile's list, or a built-in one, and changes nothing", async () => {
+      // THIRD_LIST_ID is not among this profile's custom lists: another
+      // profile's list, or this profile's watchlist, reads the same here.
+      prismaMock.list.findMany.mockResolvedValue([{ id: LIST_ID }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PUT", url: "/lists/order", payload: { ids: [LIST_ID, THIRD_LIST_ID] } });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toContain(THIRD_LIST_ID);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.list.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no ids", {}],
+      ["ids that aren't an array", { ids: LIST_ID }],
+      ["an id that isn't a uuid", { ids: ["nope"] }],
+      ["a list named twice", { ids: [LIST_ID, LIST_ID] }],
+    ])("refuses %s", async (_label, payload) => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PUT", url: "/lists/order", payload });
+
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.list.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
   });
 

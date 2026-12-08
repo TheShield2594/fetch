@@ -46,7 +46,14 @@ export const listsApi = {
       body: JSON.stringify(changes),
     });
   },
-  /** The list's manual order: `items` in the order they should appear. */
+  /**
+   * The order of the profile's own lists (#1005): custom list ids in the order
+   * they should appear. Any custom list left out sorts after them; the
+   * watchlist and the collection always come first and aren't named.
+   */
+  reorderLists(ids: string[]) {
+    return request<void>("/lists/order", { method: "PUT", body: JSON.stringify({ ids }) });
+  },
   /**
    * The list's manual order. With `from`, `items` is only the stretch of the
    * current order starting there, rearranged (a move); the rest stays put. A

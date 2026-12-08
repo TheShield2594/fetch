@@ -7,6 +7,7 @@ import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { isShownList, listDisplayName, listTint, orderListsForRail } from "./sidebar-data";
+import { SharedRailLists } from "./SidebarSharedLists";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh } from "../utils/dataCache";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -194,6 +195,9 @@ export function Sidebar({
   // How the household's sign-ins and keys are doing is one dot on Settings,
   // shown only when something wants a look: not a section of every page.
   const worst = worstHealthTone(health);
+  // #1016: lists shared with this profile. Their rows ask for them once the
+  // rail opens (see SidebarSharedLists); this reads what they wrote.
+  const [sharedRailLists] = useCachedState<CatalogList[]>("lists:shared", []);
 
 
   useEffect(() => {
@@ -253,7 +257,8 @@ export function Sidebar({
   const openListId = onListsRoute ? new URLSearchParams(location.search).get("list") : null;
   // The open list's own row only exists while the rail is open and the list is
   // in it; otherwise the Lists row is where you are.
-  const openListRowShown = expanded && openListId !== null && railLists.some((list) => list.id === openListId);
+  const openListRowShown =
+    expanded && openListId !== null && [...railLists, ...sharedRailLists].some((list) => list.id === openListId);
   const listsRowCurrent = onListsRoute && !openListRowShown;
   const [marker, setMarker] = useState<{ top: number; height: number; instant: boolean } | null>(null);
   // The rail opening or closing moves rows (the list rows come and go); the
@@ -285,7 +290,7 @@ export function Sidebar({
     //
     // `touch` because the rows are 44px under a coarse pointer and 30px under
     // a fine one (#1076): a pointer change moves every row.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids, touch]);
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, sharedRailLists.length, isKids, touch]);
 
   useEffect(() => {
     // #1064: a read that cannot happen at all counts as seen — the alternative
@@ -522,6 +527,13 @@ export function Sidebar({
                 );
               })}
             </>
+          )}
+          {expanded && railVisible && !isKids && (
+            <SharedRailLists
+              openListId={openListId}
+              rowClassName={RAIL_ROW}
+              heading={(text) => <RailSectionLabel expanded={expanded}>{text}</RailSectionLabel>}
+            />
           )}
           {/* The page where lists are made, renamed and deleted — and, while
               the rail is collapsed, the only list row there is. Current on the

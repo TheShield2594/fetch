@@ -44,10 +44,16 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+// #1016: the lists shared with the profile, for Add to list.
+vi.mock("../../api/listMembers", () => ({
+  listMembersApi: { getSharedLists: vi.fn(), getItemListsWithShared: vi.fn() },
+}));
+
 const { api } = await import("../../api");
+const { listMembersApi } = await import("../../api/listMembers");
 const getCheckin = vi.mocked(api.getCheckin);
 const getLists = vi.mocked(api.getLists);
-const getItemLists = vi.mocked(api.getItemLists);
+const getItemLists = vi.mocked(listMembersApi.getItemListsWithShared);
 const getRating = vi.mocked(api.getRating);
 const getItemTags = vi.mocked(api.getItemTags);
 const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
@@ -108,6 +114,7 @@ beforeEach(() => {
   getCheckin.mockResolvedValue({ checkin: null });
   getLists.mockResolvedValue({ lists: [] });
   getItemLists.mockResolvedValue({ lists: [] });
+  vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
   getRating.mockResolvedValue({ rating: { rating: null } } as never);
   getItemTags.mockResolvedValue({ tags: [] });
   vi.mocked(api.getTags).mockResolvedValue({ tags: [] });
@@ -955,6 +962,32 @@ describe("DetailPanel list membership", () => {
     expect(await screen.findByRole("button", { name: "Remove from Watchlist" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add Solaris to Watchlist" })).toBeNull();
     expect(getItemLists).toHaveBeenCalledWith(MOVIE.imdbId);
+  });
+
+  // #1016: a list shared to edit is somewhere to add a title; one shared to view isn't.
+  it("offers the lists shared with the profile to edit, under Shared with you", async () => {
+    const user = userEvent.setup();
+    getLists.mockResolvedValue({
+      lists: [
+        { id: "wl", name: "Watchlist", kind: "watchlist", itemCount: 0 },
+        { id: "mine", name: "Mine", kind: "custom", itemCount: 0 },
+      ],
+    });
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({
+      lists: [
+        { id: "ed", name: "Movie night", kind: "custom", itemCount: 1, role: "edit", owner: { profileId: "p", name: "Sam" } },
+        { id: "vw", name: "Sam's picks", kind: "custom", itemCount: 1, role: "view", owner: { profileId: "p", name: "Sam" } },
+      ],
+    });
+    getItemLists.mockResolvedValue({ lists: [] });
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Add to list" }));
+    const panel = screen.getByRole("group", { name: "Add Solaris to a list" });
+    const rows = within(panel).getAllByRole("button").map((button) => button.textContent);
+    expect(rows.slice(0, 2)).toEqual(["Mine", "Movie night"]);
+    expect(within(panel).getByText("Shared with you")).toBeInTheDocument();
+    expect(within(panel).queryByText("Sam's picks")).toBeNull();
   });
 
   it("offers the Watchlist as an outline pill, not a red button, when the title is not on it", async () => {

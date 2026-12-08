@@ -8,6 +8,7 @@
  * `api/lists.ts`, `api/watch.ts` and the rest.
  */
 
+import type { ListMemberRole } from "@fetch/shared/contracts";
 import type { RATING_LEVELS } from "./ratingLevels";
 
 /**
@@ -17,6 +18,7 @@ import type { RATING_LEVELS } from "./ratingLevels";
  * for why these three and not the other ~87.
  */
 export type { CalendarEntry, SeriesProgress, WatchEvent } from "@fetch/shared/contracts";
+export type { ListMember, ListMemberRole, ListMembersResponse } from "@fetch/shared/contracts";
 
 export type MediaType = "movie" | "series";
 
@@ -85,6 +87,14 @@ export type CatalogList = {
   name: string;
   kind: "watchlist" | "custom" | "collection" | "smart";
   itemCount: number;
+  /**
+   * A list another profile in the account shared with this one (#1016): what
+   * this profile may do to it. Absent on the profile's own lists, which only
+   * `GET /lists` returns; `GET /lists/shared` returns these.
+   */
+  role?: ListMemberRole;
+  /** Whose a shared list is (#1016). Only alongside `role`. */
+  owner?: { profileId: string; name: string };
   /** A smart list's rules (#1277): it fills itself from TMDB Discover with them. Only on `kind: "smart"`. */
   rules?: SmartListRules | null;
   /** When a smart list's titles were last filled from its rules; null until the first time. */
@@ -491,6 +501,8 @@ export type ItemListMembership = {
   listKind: string;
   type: string;
   addedAt: string;
+  /** A list shared with this profile rather than one of its own (#1016). */
+  shared?: boolean;
 };
 
 /** A step on the TV's age ladder; see `RATING_LEVELS` in `./ratingLevels`. */

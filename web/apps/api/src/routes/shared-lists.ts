@@ -12,6 +12,7 @@ import {
   shareKeyMatches,
 } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { refuseCollaborator } from "../lib/list-access.js";
 
 /*
  * A list as a read-only page for someone with no account here: a friend sent a
@@ -65,7 +66,13 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   // taken back without unsharing.
   app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
     const list = await ownList(request.profileId!, request.params.id);
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    if (!list) {
+      // A public link is the owner's to make or take back (#1016).
+      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, request.profileId!))) {
+        return reply;
+      }
+      return reply.code(404).send({ error: "List not found" });
+    }
     // Not in v1 (#1274): a smart list is a moving set of TMDB results.
     if (list.kind === ListKind.smart) return reply.code(409).send({ error: "Smart lists can't be shared" });
 
@@ -76,7 +83,13 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
     const list = await ownList(request.profileId!, request.params.id);
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    if (!list) {
+      // A public link is the owner's to make or take back (#1016).
+      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, request.profileId!))) {
+        return reply;
+      }
+      return reply.code(404).send({ error: "List not found" });
+    }
 
     if (isLiveGeneration(list.shareGeneration)) {
       await prisma.list.update({

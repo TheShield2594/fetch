@@ -1,0 +1,70 @@
+import { type ReactNode, useEffect } from "react";
+import { Link } from "react-router";
+import type { CatalogList } from "../api";
+import { request } from "../api/client";
+import { useCachedState } from "../hooks/useCachedState";
+import { isFresh } from "../utils/dataCache";
+import { listTint } from "./sidebar-data";
+
+/*
+ * The rail's "Shared with you" rows (#1016): lists other profiles in the
+ * account shared with this one, each with whose it is in its tooltip.
+ *
+ * Drawn only while the rail is open, since the collapsed rail draws no list
+ * rows, so it asks for them only then, and not again while the cache is
+ * fresh. The summary has no covers; the Lists page, which shares the key,
+ * asks for them again whenever it opens. The rail reads the same key to know
+ * which row is current.
+ */
+export function SharedRailLists({
+  openListId,
+  rowClassName,
+  heading,
+}: {
+  openListId: string | null;
+  rowClassName: string;
+  /** The group's label, drawn the way the rail draws its other labels. */
+  heading: (text: string) => ReactNode;
+}) {
+  const [lists, setLists] = useCachedState<CatalogList[]>("lists:shared", []);
+  useEffect(() => {
+    if (isFresh("lists:shared")) return;
+    const controller = new AbortController();
+    // Silent on failure, as the rail's own lists are: an absent group, not an error.
+    // The call itself rather than `listMembersApi`, so the rail, which is in
+    // the cold start, carries one line of it rather than the whole module.
+    void request<{ lists: CatalogList[] }>("/lists/shared?fields=summary", { signal: controller.signal })
+      .then((res) => setLists(res.lists))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [setLists]);
+
+  if (lists.length === 0) return null;
+  return (
+    <>
+      {heading("Shared with you")}
+      {lists.map((list) => {
+        const isCurrent = openListId === list.id;
+        return (
+          <Link
+            key={list.id}
+            to={`/lists?list=${encodeURIComponent(list.id)}`}
+            aria-current={isCurrent ? "page" : undefined}
+            className={`${rowClassName} ${isCurrent ? "font-medium" : "hover:bg-[var(--surface)]"}`}
+            style={{ color: isCurrent ? "var(--text)" : "var(--text-dim)" }}
+            // Whose it is: the owner's profile name.
+            title={list.owner?.name}
+          >
+            <span className="flex h-[1.0625rem] w-[1.0625rem] flex-none items-center justify-center">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: listTint(list) }} />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{list.name}</span>
+            <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
+              {list.itemCount}
+            </span>
+          </Link>
+        );
+      })}
+    </>
+  );
+}

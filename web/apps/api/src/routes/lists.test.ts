@@ -28,6 +28,7 @@ const prismaMock = {
   item: { upsert: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
   metadata: { findMany: vi.fn() },
   listLink: { findFirst: vi.fn(), findUnique: vi.fn() },
+  listMember: { findUnique: vi.fn() },
   profileCollections: { findUnique: vi.fn(), updateMany: vi.fn() },
   profileDocument: { findUnique: vi.fn() },
   kV: { findUnique: vi.fn() },
@@ -2367,6 +2368,88 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().lists[0]).toMatchObject({ kind: "smart", rules: RULES, itemCount: 3 });
+    });
+  });
+
+  // #1016: a list another profile in the account shared with this one.
+  describe("a shared list", () => {
+    const OWNER_ID = "55555555-5555-4555-8555-555555555555";
+    const adult = { accountId: "66666666-6666-4666-8666-666666666666", isKidsProfile: false };
+    const sharedAs = (role: "view" | "edit") => {
+      // Not this profile's own list, so the share is what is read.
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      prismaMock.listMember.findUnique.mockResolvedValue({
+        listId: LIST_ID,
+        profileId: PROFILE_ID,
+        role,
+        list: { ...listRow({ kind: "custom", name: "Movie night", profileId: OWNER_ID }), profile: adult },
+        profile: adult,
+      });
+    };
+
+    it("passes an editor's add on to the owner's linked list", async () => {
+      sharedAs("edit");
+      prismaMock.item.upsert.mockResolvedValue({});
+      prismaMock.listItem.create.mockResolvedValue({ listId: LIST_ID, type: "movie", imdbId: "tt1" });
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/lists/${LIST_ID}/items`,
+        payload: { type: "movie", imdbId: "tt1", title: "One" },
+      });
+
+      expect(res.statusCode).toBe(201);
+      // pushListLinkChange pushes with the link's own profile, the owner's.
+      expect(listLinks.pushListLinkChange).toHaveBeenCalledWith(
+        LIST_ID,
+        "add",
+        { type: "movie", imdbId: "tt1" },
+        expect.anything()
+      );
+    });
+
+    it("403s a viewer's add, remove and reorder without touching the list", async () => {
+      sharedAs("view");
+      const app = await buildApp();
+
+      const ref = { type: "movie", imdbId: "tt1" };
+      const responses = await Promise.all([
+        app.inject({ method: "POST", url: `/lists/${LIST_ID}/items`, payload: ref }),
+        app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/add`, payload: { items: [ref] } }),
+        app.inject({ method: "POST", url: `/lists/${LIST_ID}/items/remove`, payload: { items: [ref] } }),
+        app.inject({ method: "DELETE", url: `/lists/${LIST_ID}/items/movie/tt1` }),
+        app.inject({ method: "PUT", url: `/lists/${LIST_ID}/order`, payload: { items: [ref] } }),
+      ]);
+
+      expect(responses.map((res) => res.statusCode)).toEqual([403, 403, 403, 403, 403]);
+      expect(prismaMock.listItem.create).not.toHaveBeenCalled();
+      expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it("403s an editor's rename and delete", async () => {
+      sharedAs("edit");
+      const app = await buildApp();
+
+      const rename = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { name: "Mine now" } });
+      const remove = await app.inject({ method: "DELETE", url: `/lists/${LIST_ID}` });
+
+      expect(rename.statusCode).toBe(403);
+      expect(remove.statusCode).toBe(403);
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+      expect(prismaMock.list.delete).not.toHaveBeenCalled();
+    });
+
+    it("lets a viewer read the items", async () => {
+      sharedAs("view");
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/items` });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ items: [] });
     });
   });
 });

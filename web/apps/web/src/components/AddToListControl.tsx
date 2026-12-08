@@ -1,5 +1,5 @@
 import { DotSpinner } from "./DotSpinner";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, ListPlus, Plus } from "lucide-react";
 import type { CatalogList } from "../api";
 import { type ListMembership, type ListTitle, useListMembership } from "../hooks/useListMembership";
@@ -132,7 +132,11 @@ export function useAddToList({
   };
 
   // A smart list fills itself (#1277): never somewhere to add a title by hand.
-  const offered = lists.filter((list) => takesTitles(list) && !hiddenListIds?.includes(list.id));
+  // The profile's own lists, then the ones shared with it (#1016), wherever a
+  // list made from this panel was appended.
+  const offered = lists
+    .filter((list) => takesTitles(list) && !hiddenListIds?.includes(list.id))
+    .sort((a, b) => Number(a.role !== undefined) - Number(b.role !== undefined));
 
   const toggle = (list: CatalogList) => {
     if (membership.isPending(list.id, title)) return;
@@ -212,32 +216,40 @@ export function useAddToList({
           No lists yet — create one below.
         </p>
       )}
-      {offered.map((list) => {
+      {offered.map((list, index) => {
         const member = memberIds.includes(list.id);
         const pending = membership.isPending(list.id, title);
+        // #1016: lists shared with this profile follow its own, under a label.
+        const firstShared = list.role !== undefined && offered[index - 1]?.role === undefined;
         return (
-          <button
-            key={list.id}
-            type="button"
-            // aria-disabled rather than disabled: a disabled button drops the
-            // focus it holds, and with it the panel (see handlePanelBlur),
-            // while the panel now stays open for the next toggle. `toggle`
-            // ignores a press while the row is saving.
-            aria-disabled={pending || undefined}
-            aria-pressed={member}
-            onClick={() => toggle(list)}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] aria-disabled:opacity-50"
-          >
-            {member ? (
-              <Check className="h-3.5 w-3.5 flex-none text-success" aria-hidden="true" />
-            ) : (
-              <Plus className="h-3.5 w-3.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+          <Fragment key={list.id}>
+            {firstShared && (
+              <p className="px-3 pb-1 pt-2.5 text-2xs font-semibold" style={{ color: "var(--text-mute)", ...(index > 0 ? divider : {}) }}>
+                Shared with you
+              </p>
             )}
-            <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text-dim)" }}>{list.name}</span>
-            {pending && (
-              <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
-            )}
-          </button>
+            <button
+              type="button"
+              // aria-disabled rather than disabled: a disabled button drops the
+              // focus it holds, and with it the panel (see handlePanelBlur),
+              // while the panel now stays open for the next toggle. `toggle`
+              // ignores a press while the row is saving.
+              aria-disabled={pending || undefined}
+              aria-pressed={member}
+              onClick={() => toggle(list)}
+              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] aria-disabled:opacity-50"
+            >
+              {member ? (
+                <Check className="h-3.5 w-3.5 flex-none text-success" aria-hidden="true" />
+              ) : (
+                <Plus className="h-3.5 w-3.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text-dim)" }}>{list.name}</span>
+              {pending && (
+                <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
+              )}
+            </button>
+          </Fragment>
         );
       })}
       {creating ? (

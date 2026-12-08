@@ -468,8 +468,30 @@ leaving the list. Every item write
 smart list can't be shared or linked (`409`). `GET /lists/items` leaves smart
 lists out.
 
+**Collaborative lists** (#1016). A custom list can be shared with other
+profiles in the owner's account, each to `view` it or to `edit` it. Edit means
+adding, removing and arranging titles (single and bulk add and remove, both
+deletes, `PUT /lists/:id/order`); view means `GET /lists/:listId/items` only.
+Everything else about the list is the owner's alone: `PATCH`, `DELETE`, its
+art (`GET /lists/:id/art`), `GET /lists/:id/uses`, linking (`PUT`/`DELETE
+/lists/:id/link`, `POST /lists/:id/link/sync`), its public link (`POST`/`DELETE
+/lists/:id/share`) and its members. A collaborator gets `403` where their role
+isn't enough; a profile the list isn't shared with gets `404`, as before. Any
+collaborator can duplicate the list into one of their own. A share only counts
+while both profiles are in the same account and neither is a kids profile, so a
+kids profile neither shares nor receives. A collaborator's add or remove on a
+linked list is pushed through the owner's link, as the owner's are. Shared
+lists are not in the collaborator's `GET /lists`, `GET /lists/items`, Stremio
+catalogs, TV Home folders or export: only `GET /lists/shared` lists them.
+Deleting the owner's profile deletes the list and its shares.
+
 | Method | Path | Notes |
 | --- | --- | --- |
+| `GET` | `/lists/shared` | The lists other profiles in the account share with this one: `{ lists: [{ id, name, description, kind, sortMode, ranked, createdAt, itemCount, covers, coverUrl, backdropUrl, role, owner: { profileId, name } }] }`, oldest share first. `?fields=summary` leaves `covers` empty. Always empty for a kids profile. |
+| `DELETE` | `/lists/:id/membership` | Leaves a list shared with this profile. `204`; `404` when it isn't shared with it. |
+| `GET` | `/lists/:id/members` | Owner only. `{ members: [{ profileId, name, role, createdAt }], available: [{ profileId, name }] }`: who it is shared with, and the other non-kids profiles in the account it could be. Both empty for a list that can't be shared. |
+| `PUT` | `/lists/:id/members/:profileId` | Owner only. `{ role: "view" \| "edit" }`: shares the list with the profile, or changes its role: `{ member }`. `409` for a list that isn't custom, `403` from a kids profile, `400` for the owner itself, a kids profile or a bad role, `404` for a profile not in the owner's account. |
+| `DELETE` | `/lists/:id/members/:profileId` | Owner only. Stops sharing with the profile. `204`; `404` when it wasn't shared with it. |
 | `GET` | `/lists` | Each list with its item count, its `sortMode` and its `position` among the profile's lists (`null` until arranged); a smart list also has `rules` and `rulesResolvedAt`. In that order: arranged lists first, then the rest (the watchlist, the collection and any list never arranged) oldest first. |
 | `PUT` | `/lists/order` | `{ ids }`: the profile's custom and smart list ids in the order they should appear; any left out goes after them, unarranged. `400`, changing nothing, for an id that isn't one of this profile's custom or smart lists. `204`. |
 | `POST` | `/lists` | `{ name, kind, description?, rules? }`. `400` for a kind that isn't one of the four; `409` for `watchlist` or `collection`, which are per-profile singletons the app creates for you — only `custom` and `smart` can be created here. `smart` needs `rules` (`400` without valid ones, `503 tmdb_not_configured` with no TMDB key) and is resolved before the `201`; `rules` on any other kind is a `400`. |
@@ -487,7 +509,7 @@ lists out.
 | `POST` | `/lists/:listId/items` | `{ type, imdbId, title? }`. `409` if already present. |
 | `DELETE` | `/lists/:listId/items/:type/:imdbId` | |
 | `DELETE` | `/lists/:listId/items/:imdbId?type=` | **Deprecated**: use `DELETE /lists/:listId/items/:type/:imdbId`. Infers the type when only one item matches; `400` asking for `?type=` when a movie and a series share the id. |
-| `GET` | `/items/:imdbId/lists?type=` | Which of your lists hold this title. |
+| `GET` | `/items/:imdbId/lists?type=&include=` | Which of your lists hold this title. `include=shared` adds the lists shared with you that hold it, each with `shared: true`. |
 
 ### Tags
 

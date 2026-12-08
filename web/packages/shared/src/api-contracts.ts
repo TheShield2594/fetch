@@ -152,6 +152,48 @@ export const parseListsResponse = (value: unknown): { lists: FetchList[] } => {
   return { lists };
 };
 
+// ─── Collaborative lists (#1016) ───
+//
+// Types only: the web app is the one client of these routes, and it is built
+// from the same tree as the API.
+
+/** What a profile a custom list is shared with may do: read it, or also add, remove and arrange its titles. */
+export type ListMemberRole = "view" | "edit";
+
+/** `GET /lists/:id/members`, `PUT /lists/:id/members/:profileId`: one profile a list is shared with. */
+export type ListMember = {
+  profileId: string;
+  name: string;
+  role: ListMemberRole;
+  createdAt: string;
+};
+
+/** `GET /lists/:id/members`: who the list is shared with, and the other profiles in the account it could be. */
+export type ListMembersResponse = {
+  members: ListMember[];
+  available: { profileId: string; name: string }[];
+};
+
+/** One entry of `GET /lists/shared`: a list another profile in the account shared with this one. */
+export type SharedListSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: "custom";
+  sortMode: "manual" | "added" | "name" | "year" | "rating";
+  ranked: boolean;
+  createdAt: string;
+  itemCount: number;
+  /** Empty with `?fields=summary`. */
+  covers: string[];
+  coverUrl: string | null;
+  backdropUrl: string | null;
+  role: ListMemberRole;
+  owner: { profileId: string; name: string };
+};
+
+export type SharedListsResponse = { lists: SharedListSummary[] };
+
 export type FetchListItem = {
   imdbId: string;
   type: string;

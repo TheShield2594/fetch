@@ -9,11 +9,20 @@ import { PIN_KEY, SIDEBAR_MANAGE_ITEMS, SIDEBAR_NAV_ITEMS, Sidebar, initialPinne
 // fetches itself (they are on screen long before anyone visits /lists), and the
 // shell's health report, which the Settings page shares. Both are stubbed here
 // so this file stays about the rail.
-const lists = vi.hoisted(() => ({ value: [] as CatalogList[] }));
+const lists = vi.hoisted(() => ({ value: [] as CatalogList[], shared: [] as CatalogList[] }));
 vi.mock("../api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api")>()),
   api: { getLists: vi.fn(async () => ({ lists: lists.value })) },
 }));
+// #1016: the rail's "Shared with you" rows ask the client directly.
+vi.mock("../api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/client")>();
+  return {
+    ...actual,
+    request: (path: string, init?: RequestInit) =>
+      path === "/lists/shared?fields=summary" ? Promise.resolve({ lists: lists.shared }) : actual.request(path, init),
+  };
+});
 
 const health = vi.hoisted(() => ({
   value: {} as Record<string, { tone: "ok" | "warn" | "bad" | "idle"; label: string }>,
@@ -35,6 +44,7 @@ const list = (over: Partial<CatalogList> = {}): CatalogList => ({
 // unmatched, which would be a phone — where there is no rail to hint about.
 beforeEach(() => {
   lists.value = [];
+  lists.shared = [];
   health.value = {};
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(min-width: 640px)",
@@ -97,6 +107,23 @@ describe("Sidebar", () => {
 
     expect(currentRows()).toHaveLength(1);
     expect(within(nav).getByRole("link", { name: /Movie Night/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  // #1016: lists shared with this profile have a group of their own, and the
+  // open one is the row you are on.
+  it("lists the lists shared with the profile under Shared with you", async () => {
+    lists.value = [list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 })];
+    lists.shared = [
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount: 4, role: "view", owner: { profileId: "p", name: "Sam" } }),
+    ];
+    renderSidebar(true, "/lists?list=s");
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const row = await within(nav).findByRole("link", { name: /Sam's picks/ });
+
+    expect(within(nav).getByText("Shared with you")).toBeInTheDocument();
+    expect(row).toHaveAttribute("title", "Sam");
+    expect(currentRows()).toEqual(["Sam's picks4"]);
   });
 
   // The bare page is its own destination: with no `?list=`, the row that

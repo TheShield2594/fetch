@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.youtube
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.data.local.YouTubeAuthDataStore
@@ -26,6 +27,10 @@ import com.fetch.tv.data.youtube.YouTubeCaptionTrack
 import com.fetch.tv.data.youtube.pickDefaultCaptionTrack
 import com.fetch.tv.data.trailer.YouTubeAudioTrack
 import com.fetch.tv.core.di.YouTubeSectionExtractor
+import com.fetch.tv.core.parental.ParentalControls
+import com.fetch.tv.core.parental.ScreenTimeManager
+import com.fetch.tv.core.parental.ScreenTimeStatus
+import com.fetch.tv.ui.screens.player.effectiveStillWatching
 import com.fetch.tv.data.trailer.InAppYouTubeExtractor
 import com.fetch.tv.data.youtube.SponsorBlockService
 import com.fetch.tv.data.youtube.YouTubeBrowseTarget
@@ -56,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -105,9 +111,15 @@ data class YouTubePlaybackState(
     val autoplayStreak: Int = 0,
     /**
      * After how many autoplayed videos the end card asks "Are you still watching?" instead of
-     * counting down: the player's own setting (Playback › Are You Still Watching?); null when off.
+     * counting down: the player's own setting (Playback › Are You Still Watching?), or a kids
+     * profile's autoplay cap when that is lower or the setting is off; null when off.
      */
     val stillWatchingAfter: Int? = null,
+    /**
+     * A kids profile's screen time ran out or it's bedtime: the limit dialog shows over the
+     * player. Set instead of starting a video, or mid-video when the parent chose "stop right away".
+     */
+    val screenTimeBlock: ScreenTimeStatus? = null,
     /** The like and subscribe state, once the watch page has loaded. */
     val actions: YouTubeVideoActions? = null,
     /** YouTube refused the last like or subscribe; the change was undone. */
@@ -277,10 +289,18 @@ class YouTubeViewModel @Inject constructor(
     private val returnDislike: ReturnYouTubeDislikeService,
     private val playRequests: YouTubePlayRequests,
     private val queueStore: YouTubeQueueStore,
+    private val screenTime: ScreenTimeManager,
+    private val parentalControls: ParentalControls,
     authDataStore: YouTubeAuthDataStore
 ) : ViewModel() {
     // Videos the end card's countdown started in a row; a video picked by hand resets it.
     private var autoplayStreak = 0
+    /** The video screen time refused to start, with its autoplay streak: it starts if a parent adds time. */
+    private var refusedStart: Pair<YouTubeVideo, Int>? = null
+    private var screenTimeJob: Job? = null
+    private var lastScreenTimeTickMs = 0L
+    /** The monotonic clock screen time is counted with; tests replace it. */
+    internal var elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() }
 
     internal companion object {
         /**
@@ -309,6 +329,9 @@ class YouTubeViewModel @Inject constructor(
 
         /** How many pages in a row the feed filter may hide entirely before loading stops for now. */
         const val MAX_HIDDEN_PAGES = 3
+
+        /** How often playing time is counted against a kids profile's screen time, as in the main player. */
+        const val SCREEN_TIME_TICK_MS = 5_000L
     }
 
     private val _uiState = MutableStateFlow(YouTubeUiState(queue = queueStore.get()))
@@ -584,11 +607,22 @@ class YouTubeViewModel @Inject constructor(
 
     /** Plays a video picked by hand: the autoplay streak starts over. */
     fun play(video: YouTubeVideo) {
-        autoplayStreak = 0
-        startPlayback(video)
+        startPlayback(video, streak = 0)
     }
 
-    private fun startPlayback(video: YouTubeVideo) {
+    /**
+     * Starts [video], [streak] being the autoplay streak it plays with. A kids profile out of
+     * screen time (or at bedtime) gets the limit dialog instead, and the video is kept to start
+     * if a parent adds time.
+     */
+    private fun startPlayback(video: YouTubeVideo, streak: Int) {
+        val status = screenTime.status()
+        if (status.isBlocked) {
+            refuseForScreenTime(video, streak, status)
+            return
+        }
+        refusedStart = null
+        autoplayStreak = streak
         qualityJob?.cancel()
         detailsJob?.cancel()
         playbackJob?.cancel()
@@ -682,12 +716,14 @@ class YouTubeViewModel @Inject constructor(
             if (source != null) orNull { setUpCaptions(video, source.captionsJson, info?.captions) }
             val next = watchNext.await()?.let { feedFilter.apply(it) }
             val autoplayEnabled = autoplay.await()
-            val stillWatchingAfter = setting<Int?>(null) {
-                playerSettings.playerSettings.first()
-                    .takeIf { it.stillWatchingEnabled }
-                    ?.stillWatchingEpisodeThreshold
-                    ?.coerceAtLeast(1)
+            val playerStillWatching = setting<Pair<Boolean, Int>?>(null) {
+                playerSettings.playerSettings.first().let { it.stillWatchingEnabled to it.stillWatchingEpisodeThreshold }
             }
+            val stillWatchingAfter = youTubeStillWatchingAfter(
+                settingEnabled = playerStillWatching?.first ?: false,
+                threshold = playerStillWatching?.second ?: Int.MAX_VALUE,
+                kidsAutoplayCap = parentalControls.autoplayEpisodeCap()
+            )
             updatePlayback(video) {
                 it.copy(
                     suggestedNext = next?.next,
@@ -923,10 +959,12 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun retryPlayback() {
-        _uiState.value.playback?.video?.let(::startPlayback)
+        _uiState.value.playback?.video?.let { startPlayback(it, autoplayStreak) }
     }
 
     fun closePlayback() {
+        stopScreenTimeTracking()
+        refusedStart = null
         qualityJob?.cancel()
         detailsJob?.cancel()
         playbackJob?.cancel()
@@ -1230,15 +1268,75 @@ class YouTubeViewModel @Inject constructor(
     /** A video picked on the end card: the autoplay streak starts over. */
     fun playNext(next: YouTubeVideo) {
         markProgressOnCard()
-        autoplayStreak = 0
-        startPlayback(next)
+        startPlayback(next, streak = 0)
     }
 
     /** Up Next, started by the end card's countdown. */
     fun autoplayNext(next: YouTubeVideo) {
         markProgressOnCard()
-        autoplayStreak += 1
-        startPlayback(next)
+        startPlayback(next, streak = autoplayStreak + 1)
+    }
+
+    /**
+     * The player started or stopped actually playing. While it plays, the time counts against a
+     * kids profile's screen time every [SCREEN_TIME_TICK_MS], as the main player's does; when it
+     * stops, what was counted is saved.
+     */
+    fun onPlayingChanged(playing: Boolean) {
+        if (playing) startScreenTimeTracking() else stopScreenTimeTracking()
+    }
+
+    private fun startScreenTimeTracking() {
+        if (screenTimeJob?.isActive == true) return
+        lastScreenTimeTickMs = elapsedRealtimeMs()
+        screenTimeJob = viewModelScope.launch {
+            while (isActive) {
+                delay(SCREEN_TIME_TICK_MS)
+                countScreenTime()
+                // At the limit or bedtime with "stop right away", the video pauses under the
+                // dialog; otherwise it plays to its end and the next one is refused.
+                if (!screenTime.hardStop() || _uiState.value.playback?.screenTimeBlock != null) continue
+                val status = screenTime.status()
+                if (status.isBlocked) {
+                    _uiState.update { state -> state.copy(playback = state.playback?.copy(screenTimeBlock = status)) }
+                }
+            }
+        }
+    }
+
+    private fun stopScreenTimeTracking() {
+        val job = screenTimeJob ?: return
+        job.cancel()
+        screenTimeJob = null
+        countScreenTime()
+        screenTime.save()
+    }
+
+    private fun countScreenTime() {
+        val now = elapsedRealtimeMs()
+        screenTime.recordPlayback(now - lastScreenTimeTickMs)
+        lastScreenTimeTickMs = now
+    }
+
+    private fun refuseForScreenTime(video: YouTubeVideo, streak: Int, status: ScreenTimeStatus) {
+        refusedStart = video to streak
+        _uiState.update { state ->
+            // Over the video that was playing (its end card), or an empty player for one picked from the feeds.
+            val playback = state.playback ?: YouTubePlaybackState(video, isLoading = false, autoplayStreak = streak)
+            state.copy(playback = playback.copy(screenTimeBlock = status))
+        }
+    }
+
+    /** "That's all for today" was acknowledged: leave the player. */
+    fun onScreenTimeExit() {
+        closePlayback()
+    }
+
+    /** A parent added time: start the video that was refused, or carry on with the one that paused. */
+    fun onScreenTimeGranted() {
+        val refused = refusedStart
+        _uiState.update { state -> state.copy(playback = state.playback?.copy(screenTimeBlock = null)) }
+        if (refused != null) startPlayback(refused.first, refused.second)
     }
 
     /** Sends the last position to history and shows it on the video's card, without reloading the feed. */
@@ -1265,6 +1363,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        stopScreenTimeTracking()
         saveResumePoint()
         finishWatchSession()
         super.onCleared()
@@ -1487,6 +1586,16 @@ class YouTubeViewModel @Inject constructor(
  * Adds the next page to a feed. Titled rows are new rows; untitled videos continue the feed's
  * untitled row (subscriptions and history are one long untitled row), or the only row there is.
  */
+/**
+ * After how many autoplayed videos in a row the end card asks "Are you still watching?", or null
+ * when it never does: the player's setting, with a kids profile's autoplay cap turning it on
+ * whatever the setting, at the cap or the setting's threshold, whichever is lower.
+ */
+internal fun youTubeStillWatchingAfter(settingEnabled: Boolean, threshold: Int, kidsAutoplayCap: Int?): Int? {
+    val (enabled, after) = effectiveStillWatching(settingEnabled, threshold, kidsAutoplayCap)
+    return if (enabled) after.coerceAtLeast(1) else null
+}
+
 internal fun appendPage(shelves: List<YouTubeShelf>, page: YouTubePage): List<YouTubeShelf> {
     val result = shelves.toMutableList()
     page.shelves.forEach { shelf ->

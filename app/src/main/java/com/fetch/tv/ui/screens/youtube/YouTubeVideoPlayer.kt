@@ -65,6 +65,8 @@ internal fun YouTubeVideoPlayer(
     onError: (PlaybackException) -> Unit,
     /** Play or pause asked from outside the remote's keys (the MediaSession: a voice assistant, a phone). */
     onPlayPauseRequest: (play: Boolean) -> Unit,
+    /** Video started or stopped actually playing (not buffering, paused or ended); counts kids screen time. */
+    onPlayingChanged: (playing: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -79,6 +81,7 @@ internal fun YouTubeVideoPlayer(
     val currentOnEnded by rememberUpdatedState(onEnded)
     val currentOnError by rememberUpdatedState(onError)
     val currentOnPlayPauseRequest by rememberUpdatedState(onPlayPauseRequest)
+    val currentOnPlayingChanged by rememberUpdatedState(onPlayingChanged)
 
     val player = remember(context) { buildYouTubeExoPlayer(context) }
     val seek = remember(player) { SeekState() }
@@ -186,6 +189,7 @@ internal fun YouTubeVideoPlayer(
                 // Hold the screen only while video plays, so a paused video lets the TV's
                 // screensaver come on.
                 playerViewHolder[0]?.keepScreenOn = isPlaying
+                currentOnPlayingChanged(isPlaying)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -212,6 +216,8 @@ internal fun YouTubeVideoPlayer(
         onDispose {
             runCatching { activityLifecycleOwner.lifecycle.removeObserver(observer) }
             runCatching { player.removeListener(listener) }
+            // The player goes with this composable: whatever it was doing, it no longer plays.
+            currentOnPlayingChanged(false)
         }
     }
 

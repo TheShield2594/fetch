@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
@@ -783,7 +784,7 @@ describe("CommandPalette", () => {
             <ThemeContext.Provider value={{ theme: "midnight", chooseTheme }}>
               <ToastProvider>
                 <TitlePanelProvider pageTitle="Shelf" appName="Fetch">
-                  <CommandPalette open onClose={onClose} />
+                  <ClosingPalette onClose={onClose} />
                 </TitlePanelProvider>
               </ToastProvider>
             </ThemeContext.Provider>
@@ -791,6 +792,12 @@ describe("CommandPalette", () => {
         </MemoryRouter>
       );
       return { openSwitcher, chooseTheme, onClose };
+    }
+
+    // The shell's part: onClose drops `open`, as popping the palette's history entry does.
+    function ClosingPalette({ onClose }: { onClose: () => void }) {
+      const [open, setOpen] = useState(true);
+      return <CommandPalette open={open} onClose={() => { onClose(); setOpen(false); }} />;
     }
 
     beforeEach(() => {
@@ -805,18 +812,23 @@ describe("CommandPalette", () => {
       await user.type(screen.getByLabelText("Search everything"), "switch");
       await user.click(screen.getByRole("option", { name: "Switch profile" }));
 
-      expect(openSwitcher).toHaveBeenCalledOnce();
-      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      // Only once the palette has closed, so its focus trap has let go first.
+      await waitFor(() => expect(openSwitcher).toHaveBeenCalledOnce());
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(openSwitcher.mock.invocationCallOrder[0]);
     });
 
     it("locks a profile that has a PIN", async () => {
       const user = userEvent.setup();
-      renderWithProfile({ hasPin: true });
+      const { onClose } = renderWithProfile({ hasPin: true });
 
       await user.type(screen.getByLabelText("Search everything"), "lock");
       await user.click(screen.getByRole("option", { name: "Lock Sam" }));
 
-      expect(lockActiveProfile).toHaveBeenCalledOnce();
+      // After the palette has closed (and dropped its history entry), so it
+      // doesn't come back when the shell returns from the profile picker.
+      await waitFor(() => expect(lockActiveProfile).toHaveBeenCalledOnce());
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(lockActiveProfile).mock.invocationCallOrder[0]);
     });
 
     it("offers no lock without a PIN", async () => {

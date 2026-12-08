@@ -516,6 +516,28 @@ describe("HomeFoldersSettings", () => {
       expect((await addedSource(user)).filters).toEqual({ watchRegion: "US", withWatchProviders: "337" });
     });
 
+    it("names US for saved services with no region, as the TV reads them", async () => {
+      const user = userEvent.setup();
+      getRegionWatchProviders.mockResolvedValue({ region: "GB", providers: SERVICES });
+      const saved = {
+        provider: "tmdb" as const,
+        tmdbSourceType: "DISCOVER" as const,
+        title: "No region",
+        mediaType: "MOVIE" as const,
+        sortBy: "popularity.desc",
+        filters: { withWatchProviders: "8" },
+      };
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [saved] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB/ }));
+      expect(await screen.findByText(/Region: US, as saved/)).toHaveTextContent("uses yours, GB");
+    });
+
     it("updates the source that was opened even when an Undo shifts it to another place", async () => {
       const user = userEvent.setup();
       const discover = (title: string) => ({ provider: "tmdb" as const, tmdbSourceType: "DISCOVER" as const, title, mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: {} });

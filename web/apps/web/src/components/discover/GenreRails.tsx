@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { api, type DetailedWatchStats, type SearchResult, type TrendingMeta } from "../../api";
 import { useDiscoverSection } from "../../hooks/useDiscoverSection";
+import { useOnTitleClose } from "../media-detail/titlePanel";
 import { browseGenre } from "../../utils/genres";
 import { DiscoverRail } from "./DiscoverRail";
 import { interleave } from "./interleave";
@@ -82,12 +83,19 @@ export function GenreRails({ exclude, unseen, onSelect, cardState }: RailContext
     [],
     useCallback(async () => {
       const stats = await api.getWatchStats();
-      if (stats.totalMovies + stats.totalEpisodes < MIN_WATCHES_FOR_GENRES) return [];
+      // Plays, not rows: same-day rewatches share one watch-event row.
+      if (stats.totalPlays < MIN_WATCHES_FOR_GENRES) return [];
       const { genreDistribution } = await api.getDetailedStats();
       return pickGenres(genreDistribution ?? []);
     }, []),
   );
   useLoadIfStale(picks.loadIfStale);
+  // A watch logged from the title panel can take the history past the
+  // threshold, or change which genres lead: ask again.
+  const loadPicks = picks.load;
+  useOnTitleClose(({ wrote }) => {
+    if (wrote) void loadPicks();
+  });
   const [firstPick, secondPick] = picks.value;
   // Two slots rather than a rail component per genre, so the second can
   // leave out what the first is showing.
@@ -106,7 +114,7 @@ export function GenreRails({ exclude, unseen, onSelect, cardState }: RailContext
         reason={`Because you watch a lot of ${pick.genre.toLowerCase()}`}
         items={items}
         loading={section.loading && section.value.length === 0}
-        failed={section.failed && section.value.length === 0}
+        failed={section.failed}
         onRetry={() => void section.load()}
         onSelect={onSelect}
         cardState={cardState}

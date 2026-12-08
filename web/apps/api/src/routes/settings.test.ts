@@ -124,7 +124,7 @@ describe("settings routes", () => {
   // keys, the account's own like the region.
   describe("streaming services for Discover", () => {
     it("answers with the account's own choice, leaving out keys no longer in the catalog", async () => {
-      getStreamingProvidersSetting.mockResolvedValue(["netflix", "gone", "hulu"]);
+      getStreamingProvidersSetting.mockResolvedValue(["netflix", "gone", "toString", "hulu"]);
       const app = await buildApp();
 
       const res = await app.inject({ method: "GET", url: "/settings/preferences" });
@@ -170,7 +170,7 @@ describe("settings routes", () => {
       expect(setStreamingProvidersSetting).not.toHaveBeenCalled();
     });
 
-    it.each([[["netflix", "blockbuster"]], [["netflix", 8]], ["netflix"]])(
+    it.each([[["netflix", "blockbuster"]], [["netflix", 8]], ["netflix"], [["constructor", "toString", "__proto__"]]])(
       "rejects %j, saving nothing else from the post",
       async (streamingProviders) => {
         const app = await buildApp();

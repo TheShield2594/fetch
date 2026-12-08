@@ -613,7 +613,12 @@ function SourceBuilder({
     if (!discoverOpen) return;
     const controller = new AbortController();
     api.getRegionWatchProviders(providerType, controller.signal).then(
-      ({ region, providers }) => { setProviderList({ type: providerType, region, providers }); setProviderError(null); },
+      ({ region, providers }) => {
+        // The body can finish after this effect was cleaned up (the type changed).
+        if (controller.signal.aborted) return;
+        setProviderList({ type: providerType, region, providers });
+        setProviderError(null);
+      },
       (err: unknown) => { if (!controller.signal.aborted) setProviderError(userMessage(err, "Could not load the streaming services.")); }
     );
     return () => controller.abort();
@@ -930,7 +935,13 @@ function SourceBuilder({
                       <p role="alert" className="text-xs text-danger">{providerError}</p>
                     ) : (
                       <RegionNote
-                        region={providersTouched || !was.watchRegion ? providerList?.region : was.watchRegion}
+                        region={
+                          providersTouched
+                            ? providerList?.region
+                            : was.watchRegion ??
+                              // The TV resolves saved services without a region as US.
+                              (was.withWatchProviders || was.withoutWatchProviders ? "US" : providerList?.region)
+                        }
                         accountRegion={providerList?.region}
                       />
                     )}

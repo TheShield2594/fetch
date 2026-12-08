@@ -38,7 +38,7 @@ const readPreferences = async (owner: IntegrationOwner) => {
     language,
     region,
     spoilerProtection,
-    streamingProviders: streamingProviders.filter((key) => key in STREAMING_PROVIDERS),
+    streamingProviders: streamingProviders.filter((key) => Object.hasOwn(STREAMING_PROVIDERS, key)),
   };
 };
 
@@ -66,7 +66,7 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
     let streamingProviders: string[] | undefined;
     if (body.streamingProviders !== undefined) {
       const raw: unknown = body.streamingProviders;
-      if (!Array.isArray(raw) || !raw.every((key) => typeof key === "string" && key in STREAMING_PROVIDERS)) {
+      if (!Array.isArray(raw) || !raw.every((key) => typeof key === "string" && Object.hasOwn(STREAMING_PROVIDERS, key))) {
         return reply.code(400).send({
           error: `streamingProviders must be a list of: ${Object.keys(STREAMING_PROVIDERS).join(", ")}`,
         });

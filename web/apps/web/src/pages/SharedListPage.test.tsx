@@ -38,6 +38,30 @@ describe("SharedListPage", () => {
     expect(init.credentials).toBe("omit");
   });
 
+  it("draws the backdrop its owner chose behind the header (#1006)", async () => {
+    const backdrop = "https://image.tmdb.org/t/p/original/dune-bg.jpg";
+    answer(200, {
+      list: { name: "Dunes", description: null, itemCount: 0, coverUrl: null, backdropUrl: backdrop },
+      items: [],
+    });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    await screen.findByRole("heading", { name: "Dunes" });
+    const banner = screen.getByTestId("list-backdrop");
+    expect(banner.closest("header")).toBeInTheDocument();
+    expect(banner.querySelector("img")?.getAttribute("src")).toContain("dune-bg.jpg");
+  });
+
+  it("draws no backdrop when none was chosen", async () => {
+    answer(200, { list: { name: "Plain", description: null, itemCount: 0, backdropUrl: null }, items: [] });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    await screen.findByRole("heading", { name: "Plain" });
+    expect(screen.queryByTestId("list-backdrop")).not.toBeInTheDocument();
+  });
+
   it("says when it shows only the first part of a long list (#998)", async () => {
     answer(200, {
       list: { name: "Everything", description: null, itemCount: 1500, truncated: true },

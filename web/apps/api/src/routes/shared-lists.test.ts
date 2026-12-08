@@ -89,12 +89,40 @@ describe("shared lists", () => {
 
       expect(response.statusCode).toBe(200);
       const body = response.json();
-      expect(body.list).toEqual({ name: "Films to watch together", description: null, itemCount: 2, truncated: false });
+      expect(body.list).toEqual({
+        name: "Films to watch together",
+        description: null,
+        itemCount: 2,
+        truncated: false,
+        // No art chosen (#1006): automatic.
+        coverUrl: null,
+        backdropUrl: null,
+      });
       expect(body.items).toEqual([
         { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8 },
         { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null },
       ]);
       expect(JSON.stringify(body)).not.toContain(PROFILE_ID);
+    });
+
+    it("carries the cover and backdrop the owner chose (#1006)", async () => {
+      prismaMock.list.findUnique.mockResolvedValue({
+        id: LIST_ID,
+        name: "Films to watch together",
+        description: null,
+        shareGeneration: 1,
+        coverUrl: "https://image.tmdb.org/t/p/w500/dune.jpg",
+        backdropUrl: "https://image.tmdb.org/t/p/original/dune-bg.jpg",
+        _count: { items: 0 },
+      });
+      prismaMock.listItem.findMany.mockResolvedValue([]);
+
+      const response = await (await buildApp()).inject({ method: "GET", url: `/shared/lists/${LIST_ID}/${await keyFor(1)}` });
+
+      expect(response.json().list).toMatchObject({
+        coverUrl: "https://image.tmdb.org/t/p/w500/dune.jpg",
+        backdropUrl: "https://image.tmdb.org/t/p/original/dune-bg.jpg",
+      });
     });
 
     // #998: the owner's view falls back to the stored title; so does the link's.

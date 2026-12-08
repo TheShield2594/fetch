@@ -140,6 +140,25 @@ describe("arranging the lists themselves", () => {
   });
 });
 
+describe("a list's chosen cover (#1006)", () => {
+  it("takes a member's poster, offers it, and refuses one from another list", async () => {
+    const other = await seedList(["tt9"]);
+    const list = await seedList(["tt1", "tt2"]);
+
+    const art = await app.inject({ method: "GET", url: `/lists/${list.id}/art` });
+    expect(art.json().posters.map((choice: { url: string }) => choice.url)).toEqual(["tt2", "tt1"].map(poster));
+
+    const ok = await app.inject({ method: "PATCH", url: `/lists/${list.id}`, payload: { coverUrl: poster("tt1") } });
+    expect(ok.statusCode).toBe(200);
+    expect((await prisma.list.findUnique({ where: { id: list.id } }))!.coverUrl).toBe(poster("tt1"));
+
+    const refused = await app.inject({ method: "PATCH", url: `/lists/${list.id}`, payload: { coverUrl: poster("tt9") } });
+    expect(refused.statusCode).toBe(400);
+    expect((await prisma.list.findUnique({ where: { id: list.id } }))!.coverUrl).toBe(poster("tt1"));
+    expect(other.id).not.toBe(list.id);
+  });
+});
+
 describe("removing several titles at once", () => {
   it("removes exactly the named ones and reports them", async () => {
     const list = await seedList(["tt1", "tt2", "tt3"]);

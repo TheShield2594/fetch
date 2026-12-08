@@ -22,6 +22,7 @@ vi.mock("../api", async (importOriginal) => {
       updateList: vi.fn(),
       reorderList: vi.fn(),
       reorderLists: vi.fn(),
+      getListArt: vi.fn(),
       removeFromListBulk: vi.fn(),
       addToListBulk: vi.fn(),
       addToList: vi.fn(),
@@ -1003,6 +1004,92 @@ describe("ListsPage inside a list", () => {
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
     expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "Three films" });
+  });
+});
+
+describe("ListsPage cover and backdrop (#1006)", () => {
+  const POSTER = "https://image.tmdb.org/t/p/w500/solaris.jpg";
+  const OTHER_POSTER = "https://image.tmdb.org/t/p/w500/stalker.jpg";
+  const BACKDROP = "https://image.tmdb.org/t/p/original/solaris-bg.jpg";
+
+  beforeEach(() => {
+    vi.mocked(api.getListArt).mockResolvedValue({
+      posters: [
+        { url: POSTER, name: "Solaris" },
+        { url: OTHER_POSTER, name: "Stalker" },
+      ],
+      backdrops: [{ url: BACKDROP, name: "Solaris" }],
+    });
+    vi.mocked(api.updateList).mockResolvedValue({ list: SCIFI });
+  });
+
+  it("shows a chosen cover as one poster on the index, and the 2×2 otherwise", async () => {
+    getLists.mockResolvedValue({
+      lists: [
+        { ...WATCHLIST, covers: ["https://image.tmdb.org/t/p/w342/a.jpg"] },
+        { ...SCIFI, covers: ["https://image.tmdb.org/t/p/w342/b.jpg"], coverUrl: POSTER },
+      ],
+    });
+    renderPage();
+
+    const chosen = await screen.findByRole("button", { name: /^sci-fi night/i });
+    expect(within(chosen).getByTestId("list-cover-chosen").querySelector("img")?.getAttribute("src")).toContain("solaris.jpg");
+    const automatic = screen.getByRole("button", { name: /^watchlist/i });
+    expect(within(automatic).queryByTestId("list-cover-chosen")).not.toBeInTheDocument();
+    expect(automatic.querySelector(".grid-cols-2")).toBeInTheDocument();
+  });
+
+  it("draws a chosen backdrop behind the list's header, and none without one", async () => {
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, backdropUrl: BACKDROP }] });
+    const { unmount } = renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    expect(screen.getByTestId("list-backdrop").querySelector("img")?.getAttribute("src")).toContain("solaris-bg.jpg");
+    unmount();
+
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI] });
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+    expect(screen.queryByTestId("list-backdrop")).not.toBeInTheDocument();
+  });
+
+  it("picks a member's poster as the cover and its background as the backdrop", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Edit list details" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+    const cover = within(dialog.getByRole("group", { name: "Cover" }));
+    expect(await cover.findByRole("radio", { name: "Automatic" })).toBeChecked();
+    await user.click(cover.getByRole("radio", { name: "Poster of Stalker" }));
+    await user.click(within(dialog.getByRole("group", { name: "Backdrop" })).getByRole("radio", { name: "Backdrop of Solaris" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(api.getListArt).toHaveBeenCalledWith(SCIFI.id, expect.any(AbortSignal));
+    expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, {
+      name: "Sci-Fi Night",
+      description: "",
+      coverUrl: OTHER_POSTER,
+      backdropUrl: BACKDROP,
+    });
+  });
+
+  it("goes back to the automatic cover, sending only what changed", async () => {
+    const user = userEvent.setup();
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, coverUrl: POSTER, backdropUrl: BACKDROP }] });
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Edit list details" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Edit list" }));
+    const cover = within(dialog.getByRole("group", { name: "Cover" }));
+    expect(await cover.findByRole("radio", { name: "Poster of Solaris" })).toBeChecked();
+    await user.click(cover.getByRole("radio", { name: "Automatic" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    // The backdrop is unchanged, so it isn't sent to be checked again.
+    expect(api.updateList).toHaveBeenCalledWith(SCIFI.id, { name: "Sci-Fi Night", description: "", coverUrl: null });
   });
 });
 

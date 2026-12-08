@@ -417,6 +417,129 @@ describe("lists routes", () => {
     });
   });
 
+  describe("a list's cover and backdrop (#1006)", () => {
+    const POSTER = "https://image.tmdb.org/t/p/w500/solaris.jpg";
+    const BACKDROP = "https://image.tmdb.org/t/p/original/solaris-bg.jpg";
+
+    it("sets a member's poster as the cover and its background as the backdrop", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom", coverUrl: POSTER, backdropUrl: BACKDROP }));
+      prismaMock.$queryRaw.mockResolvedValue([{ found: 1 }]);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/lists/${LIST_ID}`,
+        payload: { coverUrl: POSTER, backdropUrl: BACKDROP },
+      });
+
+      expect(res.statusCode).toBe(200);
+      // Each checked against the list's own titles, by the right column.
+      const [coverSql, backdropSql] = prismaMock.$queryRaw.mock.calls.map(([sql]) => sql as { sql: string; values: unknown[] });
+      expect(coverSql!.sql).toContain("m.poster =");
+      expect(coverSql!.values).toEqual([LIST_ID, POSTER]);
+      expect(backdropSql!.sql).toContain("m.background =");
+      expect(backdropSql!.values).toEqual([LIST_ID, BACKDROP]);
+      expect(prismaMock.list.update).toHaveBeenCalledWith({
+        where: { id: LIST_ID },
+        data: { coverUrl: POSTER, backdropUrl: BACKDROP },
+      });
+    });
+
+    it("goes back to automatic on null, with nothing to check", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom" }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { coverUrl: null, backdropUrl: null } });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+      expect(prismaMock.list.update).toHaveBeenCalledWith({
+        where: { id: LIST_ID },
+        data: { coverUrl: null, backdropUrl: null },
+      });
+    });
+
+    it("refuses art that isn't a member title's", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.$queryRaw.mockResolvedValue([]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { coverUrl: POSTER } });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("coverUrl must be the poster of a title in this list");
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["an http address", { coverUrl: "http://image.tmdb.org/t/p/w500/a.jpg" }],
+      ["something that isn't a URL", { backdropUrl: "not a url" }],
+      ["a number", { coverUrl: 7 }],
+      ["a data URL", { backdropUrl: "data:image/png;base64,AAAA" }],
+    ])("refuses %s before looking the list up", async (_label, payload) => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload });
+
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
+      expect(prismaMock.list.update).not.toHaveBeenCalled();
+    });
+
+    it("returns both from GET /lists, null when automatic, in a summary too", async () => {
+      prismaMock.list.findMany.mockResolvedValue([
+        { ...listRow({ kind: "custom", name: "Picked", coverUrl: POSTER, backdropUrl: BACKDROP }), _count: { items: 1 } },
+        { ...listRow({ id: OTHER_LIST_ID }), _count: { items: 0 } },
+      ]);
+      const app = await buildApp();
+
+      for (const url of ["/lists", "/lists?fields=summary"]) {
+        const res = await app.inject({ method: "GET", url });
+        expect(res.json().lists).toEqual([
+          expect.objectContaining({ coverUrl: POSTER, backdropUrl: BACKDROP }),
+          expect.objectContaining({ coverUrl: null, backdropUrl: null }),
+        ]);
+      }
+    });
+
+    it("offers the list's posters and backgrounds once each, with their titles' names", async () => {
+      prismaMock.list.findFirst.mockResolvedValue({ id: LIST_ID });
+      prismaMock.$queryRaw.mockResolvedValue([
+        { name: "Solaris", poster: POSTER, background: BACKDROP },
+        { name: "Stalker", poster: "https://image.tmdb.org/t/p/w500/stalker.jpg", background: null },
+        // The same art twice, and art that PATCH would refuse: neither offered again.
+        { name: "Solaris (again)", poster: POSTER, background: "http://insecure.example/bg.jpg" },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/art` });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.list.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: LIST_ID, profileId: PROFILE_ID } })
+      );
+      expect(res.json()).toEqual({
+        posters: [
+          { url: POSTER, name: "Solaris" },
+          { url: "https://image.tmdb.org/t/p/w500/stalker.jpg", name: "Stalker" },
+        ],
+        backdrops: [{ url: BACKDROP, name: "Solaris" }],
+      });
+    });
+
+    it("404s the art of another profile's list", async () => {
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/lists/${LIST_ID}/art` });
+
+      expect(res.statusCode).toBe(404);
+      expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
   describe("PATCH /lists/:id", () => {
     it("renames a list the profile owns", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow());

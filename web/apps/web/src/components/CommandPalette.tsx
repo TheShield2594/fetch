@@ -86,15 +86,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setShown(false);
     onClose();
   });
-  // An action held until the palette is gone (runAfterClose, below): run once
-  // `open` has dropped with its history entry and the focus trap has let go.
-  const afterCloseRef = useRef<(() => void) | undefined>(undefined);
+  // An action held until the palette is gone (closeThen): run once `open`
+  // has dropped with its history entry and the focus trap has let go. Kept
+  // in state, cleared on the next open; the ref only stops a second run.
+  const [afterClose, setAfterClose] = useState<{ run: () => void }>();
+  const ranAfterCloseRef = useRef<{ run: () => void }>(undefined);
   useEffect(() => {
-    if (open || shown) return;
-    const fn = afterCloseRef.current;
-    afterCloseRef.current = undefined;
-    fn?.();
-  }, [open, shown]);
+    if (open || shown || !afterClose || ranAfterCloseRef.current === afterClose) return;
+    ranAfterCloseRef.current = afterClose;
+    afterClose.run();
+  }, [open, shown, afterClose]);
+  const closeThen = useCallback(
+    (fn: () => void) => {
+      setAfterClose({ run: fn });
+      requestClose();
+    },
+    [requestClose]
+  );
 
   // A DetailPanel opened from a result is drawn over a scrim this palette
   // already faded in, and hands it back on close. Holding the scrim still
@@ -130,7 +138,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       // has to clear the previous close's exit state — and a fresh open means
       // a fresh scrim, which should fade in again.
       reset();
-      afterCloseRef.current = undefined;
+      setAfterClose(undefined);
       setScrimHandedBack(false);
       setTimeout(() => inputRef.current?.focus(), 10);
     } else if (shownRef.current) {
@@ -260,13 +268,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
    * palette's exit has popped its history entry, so it would reopen after
    * the profile is picked.
    */
-  const runAfterClose = (fn: () => void) => () => { afterCloseRef.current = fn; requestClose(); };
   if (profileContext) {
-    allActions.push({ id: "profile-switch", label: "Switch profile", icon: Users, run: runAfterClose(profileContext.openSwitcher) });
+    allActions.push({ id: "profile-switch", label: "Switch profile", icon: Users, run: () => closeThen(profileContext.openSwitcher) });
   }
   // Only a PIN profile has anything to lock, as in the menu.
   if (activeProfile?.hasPin) {
-    allActions.push({ id: "profile-lock", label: `Lock ${activeProfile.name}`, icon: Lock, run: runAfterClose(lockActiveProfile) });
+    allActions.push({ id: "profile-lock", label: `Lock ${activeProfile.name}`, icon: Lock, run: () => closeThen(lockActiveProfile) });
   }
   allActions.push({ id: "sign-out", label: "Sign out", icon: LogOut, run: run(() => void signOut()) });
   // A kids profile is kept out of Settings and the TV (see KidsGate), so none of the ways in.

@@ -815,7 +815,7 @@ describe("CommandPalette", () => {
       // Only once the palette has closed, so its focus trap has let go first.
       await waitFor(() => expect(openSwitcher).toHaveBeenCalledOnce());
       expect(onClose).toHaveBeenCalledOnce();
-      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(openSwitcher.mock.invocationCallOrder[0]);
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(openSwitcher.mock.invocationCallOrder[0]!);
     });
 
     it("locks a profile that has a PIN", async () => {
@@ -828,7 +828,7 @@ describe("CommandPalette", () => {
       // After the palette has closed (and dropped its history entry), so it
       // doesn't come back when the shell returns from the profile picker.
       await waitFor(() => expect(lockActiveProfile).toHaveBeenCalledOnce());
-      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(lockActiveProfile).mock.invocationCallOrder[0]);
+      expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(lockActiveProfile).mock.invocationCallOrder[0]!);
     });
 
     it("offers no lock without a PIN", async () => {

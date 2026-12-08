@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from "react-router";
@@ -18,6 +18,7 @@ vi.mock("../api", async (importOriginal) => {
       deleteWatchEvent: vi.fn(),
       deleteWatchEvents: vi.fn(),
       updateWatchEventNote: vi.fn(),
+      updateWatchEvent: vi.fn(),
       logWatch: vi.fn(),
     },
   };
@@ -44,6 +45,7 @@ const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
 const deleteWatchEvents = vi.mocked(api.deleteWatchEvents);
 const logWatch = vi.mocked(api.logWatch);
 const updateWatchEventNote = vi.mocked(api.updateWatchEventNote);
+const updateWatchEvent = vi.mocked(api.updateWatchEvent);
 
 function watched(name: string, over: Partial<WatchEvent> = {}): WatchEvent {
   return {
@@ -809,6 +811,54 @@ describe("HistoryPage notes", () => {
 
     expect(screen.queryByLabelText(/^note on alien$/i)).not.toBeInTheDocument();
     expect(updateWatchEventNote).not.toHaveBeenCalled();
+  });
+});
+
+describe("HistoryPage Edit date (#1303)", () => {
+  it("moves a watch to the date entered and shows it straight away", async () => {
+    const user = userEvent.setup();
+    const when = new Date(2025, 11, 24, 21, 30);
+    updateWatchEvent.mockResolvedValue({ watchEvent: { ...ALIEN, watchedAt: when.toISOString(), dateUnknown: false } });
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: /edit date of alien/i }));
+    fireEvent.change(screen.getByLabelText(/when you watched alien/i), { target: { value: "2025-12-24T21:30" } });
+    await user.click(screen.getByRole("button", { name: /save date/i }));
+
+    expect(updateWatchEvent).toHaveBeenCalledWith(ALIEN.id, { watchedAt: when.toISOString(), dateUnknown: false });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /save date/i })).not.toBeInTheDocument());
+    // The row now carries the new date: its time, under the day it moved to.
+    const time = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(document.querySelector(`time[datetime="${when.toISOString()}"]`)).toHaveTextContent(time);
+    expect(await screen.findByText("Date changed")).toBeInTheDocument();
+  });
+
+  it("closes on Escape without saving", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: /edit date of alien/i }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByLabelText(/when you watched alien/i)).not.toBeInTheDocument();
+    expect(updateWatchEvent).not.toHaveBeenCalled();
+  });
+
+  it("marks a date unknown, and keeps the form when the save fails", async () => {
+    const user = userEvent.setup();
+    updateWatchEvent.mockRejectedValueOnce(new Error("Server said no"));
+    renderPage();
+    await screen.findByText("Alien");
+
+    await user.click(screen.getByRole("button", { name: /edit date of alien/i }));
+    await user.click(screen.getByRole("checkbox", { name: "Date unknown" }));
+    await user.click(screen.getByRole("button", { name: /save date/i }));
+
+    expect(updateWatchEvent).toHaveBeenCalledWith(ALIEN.id, { dateUnknown: true });
+    expect(await screen.findByText("Server said no")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save date/i })).toBeInTheDocument();
   });
 });
 

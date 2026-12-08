@@ -22,6 +22,7 @@ vi.mock("../../api", async (importOriginal) => {
       getItemTags: vi.fn(),
       getWatchHistory: vi.fn(),
       deleteWatchEvent: vi.fn(),
+      updateWatchEvent: vi.fn(),
       logWatch: vi.fn(),
       dropShow: vi.fn(),
       undropShow: vi.fn(),
@@ -286,6 +287,57 @@ describe("DetailPanel watch history", () => {
       expect(props.onShowToast).toHaveBeenCalledWith("Failed to remove watch event", "error")
     );
     expect(props.onHistoryChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("DetailPanel watch history: Edit date (#1303)", () => {
+  it("saves the new date and reloads the history", async () => {
+    const user = userEvent.setup();
+    const moved = { ...WATCH, watchedAt: new Date(2025, 11, 24, 21, 30).toISOString() };
+    vi.mocked(api.updateWatchEvent).mockResolvedValue({ watchEvent: moved });
+    vi.mocked(api.getWatchHistory).mockResolvedValue([moved]);
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Edit date of Solaris" }));
+    const field = screen.getByLabelText("When you watched Solaris");
+    fireEvent.change(field, { target: { value: "2025-12-24T21:30" } });
+    await user.click(screen.getByRole("button", { name: "Save date" }));
+
+    await waitFor(() => expect(props.onHistoryChange).toHaveBeenCalledWith([moved]));
+    expect(api.updateWatchEvent).toHaveBeenCalledWith(WATCH.id, {
+      watchedAt: new Date(2025, 11, 24, 21, 30).toISOString(),
+      dateUnknown: false,
+    });
+    expect(api.getWatchHistory).toHaveBeenCalledWith(50, 0, { imdbId: MOVIE.imdbId });
+    expect(props.onShowToast).toHaveBeenCalledWith("Date changed", "success");
+    expect(screen.queryByRole("button", { name: "Save date" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the form open when the save fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateWatchEvent).mockRejectedValue(new Error("Nope"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Edit date of Solaris" }));
+    await user.click(screen.getByRole("checkbox", { name: "Date unknown" }));
+    await user.click(screen.getByRole("button", { name: "Save date" }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Nope", "error"));
+    expect(api.updateWatchEvent).toHaveBeenCalledWith(WATCH.id, { dateUnknown: true });
+    expect(screen.getByRole("button", { name: "Save date" })).toBeInTheDocument();
+    expect(props.onHistoryChange).not.toHaveBeenCalled();
+  });
+
+  it("refuses a date in the future without asking the server", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Edit date of Solaris" }));
+    fireEvent.change(screen.getByLabelText("When you watched Solaris"), { target: { value: "2999-01-01T10:00" } });
+    await user.click(screen.getByRole("button", { name: "Save date" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That's in the future.");
+    expect(api.updateWatchEvent).not.toHaveBeenCalled();
   });
 });
 

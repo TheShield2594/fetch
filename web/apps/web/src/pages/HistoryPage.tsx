@@ -1,9 +1,10 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { CheckSquare, ChevronDown, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
+import { CheckSquare, ChevronDown, Clock, Film, NotebookPen, Search, Trash2, Tv, X } from "lucide-react";
 import { api, type SearchResult, type WatchEvent } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
+import { WatchDateEditor, type WatchDateChange } from "../components/media-detail/WatchDateEditor";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -184,6 +185,8 @@ export function HistoryPage() {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  // The watch whose date is being edited (#1303); one editor open at a time, note or date.
+  const [editingDateId, setEditingDateId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
   const { openTitle } = useTitlePanel();
@@ -609,6 +612,7 @@ export function HistoryPage() {
   // through `PATCH /watch/:eventId` and takes the row the server sends back
   // rather than the draft, so what's on screen is what was stored.
   const openNoteEditor = (event: WatchEvent) => {
+    setEditingDateId(null);
     setEditingNoteId(event.id);
     setNoteDraft(event.note ?? "");
   };
@@ -641,6 +645,46 @@ export function HistoryPage() {
       setSavingNote(false);
     }
   };
+
+  // Moving a watch (#1303). The row takes the date the server sends back and
+  // goes where that date sorts; a move can change the server's order, so a
+  // page in flight is reading old numbering, as after a delete.
+  const openDateEditor = (event: WatchEvent) => {
+    closeNoteEditor();
+    setEditingDateId(event.id);
+  };
+
+  const handleSaveDate = async (event: WatchEvent, change: WatchDateChange) => {
+    try {
+      const { watchEvent } = await api.updateWatchEvent(event.id, change);
+      const byDate = (a: WatchEvent, b: WatchEvent) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime();
+      const applyDate = (list: WatchEvent[]) =>
+        list.some((e) => e.id === event.id)
+          ? list
+              .map((e) => (e.id === event.id ? { ...e, watchedAt: watchEvent.watchedAt, dateUnknown: watchEvent.dateUnknown } : e))
+              .sort(byDate)
+          : list;
+      setFirstPage(applyDate);
+      setExtraPages(applyDate);
+      generation.current++;
+      setEditingDateId(null);
+      showToast(change.dateUnknown ? "Date marked unknown" : "Date changed", "success");
+    } catch (err) {
+      showToast(userMessage(err, "Failed to change the date"), "error");
+    }
+  };
+
+  const dateEditor = (event: WatchEvent) =>
+    editingDateId === event.id && (
+      <div className="px-3 pb-3">
+        <WatchDateEditor
+          event={event}
+          label={watchEventLabel(event)}
+          onSave={(change) => handleSaveDate(event, change)}
+          onCancel={() => setEditingDateId(null)}
+        />
+      </div>
+    );
 
   const days = useMemo(() => groupHistory(events), [events]);
 
@@ -703,6 +747,15 @@ export function HistoryPage() {
   // sibling, so nothing bubbles from here to it.
   const rowActions = (event: WatchEvent) => (
     <>
+      <button
+        type="button"
+        onClick={() => openDateEditor(event)}
+        className={`${ROW_ACTION} hover:bg-[var(--surface-strong)] focus-visible:ring-focus`}
+        aria-label={`Edit date of ${watchEventLabel(event)}`}
+        title="Edit date"
+      >
+        <Clock aria-hidden="true" className="h-4 w-4" style={{ color: "var(--text-mute)" }} />
+      </button>
       <button
         type="button"
         onClick={() => openNoteEditor(event)}
@@ -812,6 +865,7 @@ export function HistoryPage() {
         {/* Outside the row: a field inside the click target would open the
             title on every click into it. */}
         {noteEditor(event)}
+        {dateEditor(event)}
       </div>
     );
   };
@@ -833,8 +887,8 @@ export function HistoryPage() {
     // and open separately.
     const key = `${dayKey}:${latest.seriesImdbId ?? latest.imdbId}:${run[run.length - 1]!.id}`;
     const panelId = `run-${key}`;
-    // Opened by hand, or because a note inside it is being written.
-    const open = expandedRuns.has(key) || run.some((e) => e.id === editingNoteId);
+    // Opened by hand, or because a note or date inside it is being edited.
+    const open = expandedRuns.has(key) || run.some((e) => e.id === editingNoteId || e.id === editingDateId);
     const first = timeOf(run[run.length - 1]!);
     const last = timeOf(latest);
     const notes = run.filter((e) => e.note).length;
@@ -907,6 +961,7 @@ export function HistoryPage() {
                   {rowActions(event)}
                 </div>
                 {editingNoteId === event.id && <div className="pl-[3.75rem] sm:pl-[4.25rem]">{noteEditor(event)}</div>}
+                {editingDateId === event.id && <div className="pl-[3.75rem] sm:pl-[4.25rem]">{dateEditor(event)}</div>}
               </li>
             ))}
           </ul>

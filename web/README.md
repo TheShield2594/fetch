@@ -433,6 +433,12 @@ Deleting is careful, as with `TRAKT_WATCHLIST_MIRROR_DELETES`: deleting the Fetc
 
 A list can also take its titles from a **public TMDB list**, pasted as its `themoviedb.org/list/…` link or its number. That link is read-only: it uses the server's TMDB key (there is no TMDB sign-in), titles added or removed on TMDB are added or removed here on the next sync (on the MDBList interval, `MDBLIST_POLL_INTERVAL_SEC`, or **Sync now**), and nothing is ever sent to TMDB. Titles you add here stay; titles you remove here stay removed.
 
+### Smart lists
+
+A **smart list** fills itself from TMDB Discover filters instead of by hand (**Lists → New list → Smart list**): films or shows, a sort, and the same filters as a Home folder's Discover row (genres, years, rating, language, studios, keywords, streaming services and the rest), with a preview of the first titles while you choose. It holds the first 100 titles TMDB gives, in TMDB's order, and refreshes them once a day, when the list is next opened anywhere. Its titles can't be added, removed or arranged by hand; edit the rules instead. **Freeze as a list** keeps a copy of its titles as they are now, as an ordinary list.
+
+A smart list shows up on the TV and as a Stremio catalog like any other list, but it is never offered as a place to add titles, it can't be shared or linked to another service, and its titles don't count as in your library on the Shelf. Exporting it and importing that file back gives an ordinary list.
+
 ### Trakt is optional
 
 Trakt is supported but is not a system of record, and nothing depends on it. Each Fetch profile connects its own Trakt account, as on the TV; a play is sent to the Trakt account of the profile it is in, and the scheduled poll runs once per connected profile, into that profile. The website's connection is separate from the TV's: each signs in on its own, and both record into the same Fetch history.

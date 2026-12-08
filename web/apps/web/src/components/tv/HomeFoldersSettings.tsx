@@ -1,11 +1,10 @@
 import { userMessage } from "../../utils/userMessage";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { AlertCircle, Check, ChevronRight, Eye, Pencil, FolderPlus, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, Eye, Pencil, FolderPlus, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import {
   api,
   type CatalogList,
-  type CatalogMeta,
   type Collection,
   type CollectionFolder,
   type CollectionSource,
@@ -13,31 +12,29 @@ import {
   type TmdbCollectionFilters,
   type TmdbSourceType,
 } from "../../api";
-import type { AddonManifestSummary, RegionWatchProvider, TmdbEntity, TmdbEntityKind } from "../../api/collections";
-import { Link, useInRouterContext } from "react-router";
-import { Poster } from "../Poster";
+import type { AddonManifestSummary, TmdbEntityKind } from "../../api/collections";
 import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
 import { useToast } from "../../hooks/useToast";
 import { useProfile } from "../../hooks/useProfile";
 import {
-  addonBaseUrl,
   describeSource,
   idFromPaste,
   newCollection,
   newFolder,
   rememberAddonUrl,
-  rememberedAddonUrl,
-  TMDB_GENRES,
   TMDB_NETWORKS,
   TMDB_SOURCE_LABELS,
 } from "../../utils/collections";
-import { languageLabel, regionOptions } from "../../utils/locales";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeCollections } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { ReorderControls, inputClass, inputStyle, labelClass, labelStyle, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { DiscoverFilterEditor, type DiscoverRules, EntityPicker, Field, NO_FILTERS } from "../DiscoverFilterEditor";
+import { SourcePreview } from "./SourcePreview";
+
+const isDiscover = (source: CollectionSource) => source.provider === "tmdb" && (source.tmdbSourceType ?? "DISCOVER") === "DISCOVER";
 
 /*
  * Home folders: custom rows on the TV's Home screen.
@@ -91,18 +88,7 @@ const ENTITY_KIND: Partial<Record<TmdbSourceType, TmdbEntityKind>> = {
   COLLECTION: "collection",
 };
 
-const ENTITY_NOUN: Record<TmdbEntityKind, string> = { person: "person", company: "studio", collection: "film collection", keyword: "keyword" };
-
 const iconButton = "rounded-lg p-1.5 hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-
-function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className={labelClass} style={labelStyle}>{label}</span>
-      {children}
-    </label>
-  );
-}
 
 /** An absolute http(s) address with a host; `https://?` and the like are not. */
 const isHttpUrl = (value: string) => {
@@ -193,357 +179,6 @@ function ArtworkUrlField({
 }
 
 /** A row of posters standing in for a loading one, the same height. */
-function PreviewSkeleton({ count = 8 }: { count?: number }) {
-  return (
-    <div aria-hidden="true" className="flex gap-2 overflow-hidden">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="skeleton aspect-[2/3] w-[4.5rem] flex-none rounded-lg" />
-      ))}
-    </div>
-  );
-}
-
-// ─── Preview ───
-
-/**
- * What one source yields, drawn as the row it will be on the TV. Used inline
- * under each folder (its first source, so the folder's shape is visible while
- * it is edited) and on demand for a source that hasn't been added yet.
- */
-function SourcePreview({ source, compact = false }: { source: CollectionSource; compact?: boolean }) {
-  const [metas, setMetas] = useState<CatalogMeta[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [addonUrl, setAddonUrl] = useState(() => rememberedAddonUrl(source.addonId) ?? "");
-  const [attempt, setAttempt] = useState(0);
-
-  // A source made by a current TV or this page carries its addon's address; an
-  // older one only has the id, and needs the address typed once.
-  const knownAddonUrl = source.addonUrl ?? rememberedAddonUrl(source.addonId);
-  const needsAddonUrl = source.provider === "addon" && !knownAddonUrl;
-  const sourceKey = JSON.stringify(source);
-
-  useEffect(() => {
-    if (needsAddonUrl || source.provider === "local") return;
-    let cancelled = false;
-    const request = source.provider === "addon" ? { ...source, addonUrl: knownAddonUrl! } : source;
-    api.previewCollectionSource(request).then(
-      (result) => { if (!cancelled) setMetas(result.metas); },
-      (err: unknown) => { if (!cancelled) setError(userMessage(err, "Could not load a preview.")); }
-    );
-    return () => { cancelled = true; };
-    // `sourceKey` stands for `source`, which a parent rebuilds every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceKey, needsAddonUrl, knownAddonUrl, attempt]);
-
-  if (source.provider === "local") {
-    return <p className="text-xs" style={{ color: "var(--text-mute)" }}>Kept on the TV — it can only be previewed there.</p>;
-  }
-  if (needsAddonUrl) {
-    return (
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!addonUrl.trim() || !source.addonId) return;
-          rememberAddonUrl(source.addonId, addonBaseUrl(addonUrl));
-          setMetas(null);
-          setError(null);
-          setAttempt((n) => n + 1);
-        }}
-      >
-        <input
-          value={addonUrl}
-          onChange={(e) => setAddonUrl(e.target.value)}
-          placeholder={`Manifest URL for ${source.addonId}`}
-          aria-label="Addon manifest URL"
-          className={inputClass}
-          style={inputStyle}
-        />
-        <button type="submit" className="btn-secondary btn-sm">Load</button>
-      </form>
-    );
-  }
-  if (error) {
-    return <p role="alert" className="flex items-center gap-1.5 text-sm text-danger"><AlertCircle size={14} /> {error}</p>;
-  }
-  if (!metas) return <PreviewSkeleton count={compact ? 6 : 8} />;
-  if (metas.length === 0) {
-    return <p className="text-xs" style={{ color: "var(--text-mute)" }}>Nothing yet — this would be an empty row.</p>;
-  }
-  return (
-    <ul aria-label={`Preview of ${describeSource(source)}`} className="scrollbar-hide content-in flex gap-2 overflow-x-auto pb-1">
-      {metas.map((meta) => (
-        <li
-          key={`${meta.type}:${meta.id}`}
-          title={meta.year ? `${meta.name} (${meta.year})` : meta.name}
-          className={`flex-none ${compact ? "w-[4.5rem]" : "w-[5.5rem]"}`}
-        >
-          <Poster src={meta.poster} alt={meta.name} sizes="96px" className="aspect-[2/3] w-full rounded-lg" />
-          {!compact && <p className="mt-1 truncate text-2xs" style={{ color: "var(--text-dim)" }}>{meta.name}</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// ─── Picking a TMDB person, studio or collection ───
-
-/**
- * Search in place of a typed TMDB id. A listbox of results under a search
- * field; picking one sets both the id and the row's title, which is what the
- * two typed fields used to ask for separately.
- */
-function EntityPicker({
-  kind,
-  value,
-  onPick,
-  label,
-}: {
-  kind: TmdbEntityKind;
-  value: { id: number; name: string } | null;
-  onPick: (entity: { id: number; name: string } | null) => void;
-  /** The search field's name, where more than one picker is on screen. */
-  label?: string;
-}) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<TmdbEntity[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const listId = useId();
-  const noun = ENTITY_NOUN[kind];
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      api.searchTmdbEntities(kind, q, controller.signal).then(
-        ({ results: found }) => { setResults(found); setError(null); setSearching(false); },
-        (err: unknown) => {
-          if (controller.signal.aborted) return;
-          setError(userMessage(err, "Search failed."));
-          setSearching(false);
-        }
-      );
-    }, 250);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [kind, query]);
-
-  if (value) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border px-3 py-2" style={rowStyle}>
-        <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{value.name}</span>
-        <button type="button" onClick={() => onPick(null)} className="btn-secondary btn-sm">Change</button>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <div className="relative">
-        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search for a ${noun}…`}
-          aria-label={label ?? `Search TMDB for a ${noun}`}
-          aria-controls={listId}
-          className={`${inputClass} pl-9`}
-          style={inputStyle}
-        />
-      </div>
-      {error && <p role="alert" className="mt-1.5 text-xs text-danger">{error}</p>}
-      {searching && results.length === 0 && <p className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>Searching…</p>}
-      {!searching && query.trim().length >= 2 && results.length === 0 && !error && (
-        <p className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>No {noun} by that name.</p>
-      )}
-      {results.length > 0 && (
-        <ul id={listId} aria-label={`${noun} results`} className="mt-1.5 max-h-56 space-y-0.5 overflow-y-auto">
-          {results.map((entity) => (
-            <li key={entity.id}>
-              <button
-                type="button"
-                onClick={() => onPick({ id: entity.id, name: entity.name })}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-fast hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                <span className="h-8 w-8 flex-none overflow-hidden rounded-md" style={{ background: "var(--surface-strong)" }}>
-                  {entity.image && <img src={entity.image} alt="" loading="lazy" className="h-full w-full object-cover" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm" style={{ color: "var(--text)" }}>{entity.name}</span>
-                  {entity.detail && <span className="block truncate text-2xs" style={{ color: "var(--text-mute)" }}>{entity.detail}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-// ─── Discover filters ───
-
-/**
- * The Discover filters this page has controls for; the rest (anything newer)
- * are kept as given. `watchRegion` is kept too, and replaced only when the
- * services are changed here.
- */
-const EDITED_FILTERS = [
-  "withGenres", "withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageGte", "voteAverageLte",
-  "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks", "year",
-  "withKeywords", "withoutKeywords", "withWatchProviders", "withoutWatchProviders",
-] as const satisfies readonly (keyof TmdbCollectionFilters)[];
-
-/** Original languages people build rows from, as ISO 639-1 codes. */
-const COMMON_LANGUAGES = ["en", "es", "fr", "de", "it", "pt", "ja", "ko", "zh", "hi", "ta", "te", "ru", "sv", "da", "no", "fi", "nl", "pl", "tr", "th", "id", "ar", "he"];
-
-const NO_FILTERS: TmdbCollectionFilters = {};
-
-const isDiscover = (source: CollectionSource) => source.provider === "tmdb" && (source.tmdbSourceType ?? "DISCOVER") === "DISCOVER";
-
-/** TMDB ids from the TV's `"12,34"` (all of) or `"12|34"` (any of). */
-const splitIds = (value: string | null | undefined): number[] =>
-  (value ?? "").split(/[,|]/).map((id) => Number(id.trim())).filter((id) => Number.isInteger(id) && id > 0);
-
-/** Joined the way the value being replaced was, so an "any of" set on the TV stays one. */
-const joinIds = (ids: number[], was: string | null | undefined) => ids.join(was?.includes("|") ? "|" : ",");
-
-/** Watch providers: any of them (`|`), as the TV joins them, unless the value being replaced asked for all. */
-const joinAnyOf = (ids: number[], was: string | null | undefined) => ids.join(was?.includes(",") ? "," : "|");
-
-const numberOrNull = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-
-/** A select's options with the saved value kept, so a value set on the TV shows as itself. */
-const withSaved = (options: { value: string; label: string }[], saved: string, label = saved) =>
-  saved === "" || options.some((o) => o.value === saved) ? options : [...options, { value: saved, label }];
-
-const chipClass = (on: boolean) =>
-  `rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "bg-accent-500/15 text-accent-text" : "hover:bg-[var(--surface-strong)]"}`;
-const chipStyle = (on: boolean) => ({ borderColor: on ? "rgb(var(--accent-rgb) / 0.4)" : "var(--border)", ...(on ? {} : { color: "var(--text-dim)" }) });
-
-type Picked = { id: number; name: string; logo?: string | null };
-
-/** What is picked, each removable by its own button. */
-function PickedChips({ label, value, onChange }: { label: string; value: Picked[]; onChange: (value: Picked[]) => void }) {
-  if (value.length === 0) return null;
-  return (
-    <ul aria-label={label} className="mb-1.5 flex flex-wrap gap-1.5">
-      {value.map((item) => (
-        <li key={item.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
-          {item.logo && <img src={item.logo} alt="" loading="lazy" className="-ml-1.5 h-4 w-4 rounded-full object-cover" />}
-          {item.name}
-          <button
-            type="button"
-            onClick={() => onChange(value.filter((c) => c.id !== item.id))}
-            aria-label={`Remove ${item.name} from ${label.toLowerCase()}`}
-            className={`${iconButton} p-0.5`}
-            style={{ color: "var(--text-mute)" }}
-          >
-            <X size={12} />
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Studios or keywords picked by search: Discover's "from"/"not from" companies and "with"/"without" keywords. */
-function EntityChipsPicker({
-  kind,
-  label,
-  value,
-  onChange,
-}: {
-  kind: "company" | "keyword";
-  label: string;
-  value: Picked[];
-  onChange: (value: Picked[]) => void;
-}) {
-  return (
-    <fieldset className="min-w-0">
-      <legend className={labelClass} style={labelStyle}>{label}</legend>
-      <PickedChips label={label} value={value} onChange={onChange} />
-      {/* Keyed on what is picked, so a pick clears the search for the next one. */}
-      <EntityPicker
-        key={value.map((c) => c.id).join(",")}
-        kind={kind}
-        value={null}
-        label={`Search for a ${ENTITY_NOUN[kind]}: ${label.toLowerCase()}`}
-        onPick={(picked) => {
-          if (picked && !value.some((c) => c.id === picked.id)) onChange([...value, picked]);
-        }}
-      />
-    </fieldset>
-  );
-}
-
-/**
- * Streaming services from the list TMDB has for the account's region: the
- * picked ones as chips with their logos, the rest in a select. `taken` are the
- * other list's picks, left out so one service isn't both wanted and not.
- */
-function ProviderPicker({
-  label,
-  providers,
-  value,
-  taken,
-  onChange,
-}: {
-  label: string;
-  providers: RegionWatchProvider[] | null;
-  value: number[];
-  taken: number[];
-  onChange: (value: number[]) => void;
-}) {
-  const picked = value.map((id) => providers?.find((p) => p.id === id) ?? { id, name: `Service ${id}`, logo: null });
-  return (
-    <fieldset className="min-w-0">
-      <legend className={labelClass} style={labelStyle}>{label}</legend>
-      <PickedChips label={label} value={picked} onChange={(next) => onChange(next.map((p) => p.id))} />
-      <SelectField
-        value=""
-        onChange={(e) => { if (e.target.value) onChange([...value, Number(e.target.value)]); }}
-        disabled={!providers}
-        aria-label={`Add a service: ${label.toLowerCase()}`}
-        className={inputClass}
-        style={inputStyle}
-        chevronSize={16}
-      >
-        <option value="">{providers ? "Add a service…" : "Loading services…"}</option>
-        {providers?.filter((p) => !value.includes(p.id) && !taken.includes(p.id)).map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
-        ))}
-      </SelectField>
-    </fieldset>
-  );
-}
-
-/**
- * Which region's services the folder asks for. A source saved for another
- * region keeps it until its services are changed here, which uses the
- * account's.
- */
-function RegionNote({ region, accountRegion }: { region: string | null | undefined; accountRegion: string | undefined }) {
-  const inRouter = useInRouterContext();
-  if (!region) return null;
-  const settings = inRouter
-    ? <Link to="/settings?section=preferences" className="underline underline-offset-2">change in Settings</Link>
-    : "change in Settings";
-  return (
-    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-      {accountRegion && accountRegion !== region
-        ? <>Region: {region}, as saved. Changing a service here uses yours, {accountRegion} ({settings}).</>
-        : <>Region: {region} ({settings})</>}
-    </p>
-  );
-}
-
 // ─── Adding a source ───
 
 function SourceBuilder({
@@ -574,57 +209,13 @@ function SourceBuilder({
   const [networkId, setNetworkId] = useState(String(TMDB_NETWORKS[0]!.id));
   const [pastedId, setPastedId] = useState("");
   const [rowTitle, setRowTitle] = useState(initial?.title ?? "");
-  const [genres, setGenres] = useState<number[]>(() => splitIds(was.withGenres));
-  const [withoutGenres, setWithoutGenres] = useState<number[]>(() => splitIds(was.withoutGenres));
-  const [year, setYear] = useState(was.year ? String(was.year) : "");
-  const [minRating, setMinRating] = useState(numberOrNull(was.voteAverageGte)?.toString() ?? "");
-  const [maxRating, setMaxRating] = useState(numberOrNull(was.voteAverageLte)?.toString() ?? "");
-  const [minVotes, setMinVotes] = useState(numberOrNull(was.voteCountGte)?.toString() ?? "");
-  const [releasedFrom, setReleasedFrom] = useState(was.releaseDateGte ?? "");
-  const [releasedTo, setReleasedTo] = useState(was.releaseDateLte ?? "");
-  const [language, setLanguage] = useState(was.withOriginalLanguage ?? "");
-  const [country, setCountry] = useState(was.withOriginCountry ?? "");
-  const [companies, setCompanies] = useState(() => splitIds(was.withCompanies).map((id) => ({ id, name: `Studio ${id}` })));
-  const [withoutCompanies, setWithoutCompanies] = useState(() => splitIds(was.withoutCompanies).map((id) => ({ id, name: `Studio ${id}` })));
-  const [networks, setNetworks] = useState<number[]>(() => splitIds(was.withNetworks));
-  const [keywords, setKeywords] = useState<Picked[]>(() => splitIds(was.withKeywords).map((id) => ({ id, name: `Keyword ${id}` })));
-  const [withoutKeywords, setWithoutKeywords] = useState<Picked[]>(() => splitIds(was.withoutKeywords).map((id) => ({ id, name: `Keyword ${id}` })));
-  const [watchProviders, setWatchProviders] = useState<number[]>(() => splitIds(was.withWatchProviders));
-  const [withoutWatchProviders, setWithoutWatchProviders] = useState<number[]>(() => splitIds(was.withoutWatchProviders));
-  // Until one is picked or dropped here, a source keeps the region it was saved with.
-  const [providersTouched, setProvidersTouched] = useState(false);
-  const [providerList, setProviderList] = useState<{ type: "movie" | "tv"; region: string; providers: RegionWatchProvider[] } | null>(null);
-  const [providerError, setProviderError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState(initial?.sortBy ?? "popularity.desc");
-  const languageChoices = useMemo(
-    () => withSaved(
-      COMMON_LANGUAGES.map((code) => ({ value: code, label: languageLabel(code) })).sort((a, b) => a.label.localeCompare(b.label)),
-      language,
-      languageLabel(language)
-    ),
-    [language]
-  );
-  const countryChoices = useMemo(() => withSaved(regionOptions().map((o) => ({ value: o.code, label: o.label })), country), [country]);
-
-  // The services for the account's region, for "Streaming on" and "Not on".
-  const providerType = mediaType === "TV" ? "tv" : "movie";
-  const discoverOpen = provider === "tmdb" && tmdbType === "DISCOVER";
-  useEffect(() => {
-    if (!discoverOpen) return;
-    const controller = new AbortController();
-    api.getRegionWatchProviders(providerType, controller.signal).then(
-      ({ region, providers }) => {
-        // The body can finish after this effect was cleaned up (the type changed).
-        if (controller.signal.aborted) return;
-        setProviderList({ type: providerType, region, providers });
-        setProviderError(null);
-      },
-      (err: unknown) => { if (!controller.signal.aborted) setProviderError(userMessage(err, "Could not load the streaming services.")); }
-    );
-    return () => controller.abort();
-  }, [discoverOpen, providerType]);
-  const providersForType = providerList?.type === providerType ? providerList.providers : null;
-  const pickProviders = (set: (ids: number[]) => void) => (ids: number[]) => { setProvidersTouched(true); set(ids); };
+  // Discover's sort and filters, from its editor (DiscoverFilterEditor). The
+  // sort also applies to the person and studio sources, as it always has.
+  const [discoverRules, setDiscoverRules] = useState<DiscoverRules>(() => ({
+    sortBy: initial?.sortBy ?? "popularity.desc",
+    filters: was,
+  }));
+  const sortBy = discoverRules.sortBy;
 
   // Trakt
   const [traktId, setTraktId] = useState("");
@@ -645,31 +236,7 @@ function SourceBuilder({
       }
       case "tmdb": {
         if (tmdbType === "DISCOVER") {
-          // What this page doesn't edit (watchRegion until the services change, anything newer) goes back as it came.
-          const kept = Object.fromEntries(Object.entries(was).filter(([key]) => !(EDITED_FILTERS as readonly string[]).includes(key)));
-          const votes = /^\d+$/.test(minVotes) ? Number(minVotes) : minRating ? 50 : null;
-          const filters: TmdbCollectionFilters = {
-            ...kept,
-            ...(genres.length ? { withGenres: joinIds(genres, was.withGenres) } : {}),
-            ...(withoutGenres.length ? { withoutGenres: joinIds(withoutGenres, was.withoutGenres) } : {}),
-            ...(/^\d{4}$/.test(year) ? { year: Number(year) } : {}),
-            ...(releasedFrom ? { releaseDateGte: releasedFrom } : {}),
-            ...(releasedTo ? { releaseDateLte: releasedTo } : {}),
-            ...(minRating ? { voteAverageGte: Number(minRating) } : {}),
-            ...(maxRating ? { voteAverageLte: Number(maxRating) } : {}),
-            ...(votes !== null ? { voteCountGte: votes } : {}),
-            ...(language ? { withOriginalLanguage: language } : {}),
-            ...(country ? { withOriginCountry: country } : {}),
-            ...(companies.length ? { withCompanies: joinIds(companies.map((c) => c.id), was.withCompanies) } : {}),
-            ...(withoutCompanies.length ? { withoutCompanies: joinIds(withoutCompanies.map((c) => c.id), was.withoutCompanies) } : {}),
-            ...(mediaType === "TV" && networks.length ? { withNetworks: joinIds(networks, was.withNetworks) } : {}),
-            ...(keywords.length ? { withKeywords: joinIds(keywords.map((k) => k.id), was.withKeywords) } : {}),
-            ...(withoutKeywords.length ? { withoutKeywords: joinIds(withoutKeywords.map((k) => k.id), was.withoutKeywords) } : {}),
-            // Any of the services, as the TV joins them; ids only mean something with a region.
-            ...(watchProviders.length ? { withWatchProviders: joinAnyOf(watchProviders, was.withWatchProviders) } : {}),
-            ...(withoutWatchProviders.length ? { withoutWatchProviders: joinAnyOf(withoutWatchProviders, was.withoutWatchProviders) } : {}),
-            ...(providersTouched && providerList && (watchProviders.length || withoutWatchProviders.length) ? { watchRegion: providerList.region } : {}),
-          };
+          const filters = discoverRules.filters;
           return { ...initial, provider: "tmdb", tmdbSourceType: "DISCOVER", title: rowTitle.trim() || "Discover", mediaType, sortBy, filters };
         }
         let picked: { id: number; name: string } | null;
@@ -719,9 +286,7 @@ function SourceBuilder({
       }
     }
   }, [
-    provider, lists, listId, listMedia, tmdbType, entity, networkId, pastedId, rowTitle, initial, was, genres, withoutGenres, year,
-    releasedFrom, releasedTo, minRating, maxRating, minVotes, language, country, companies, withoutCompanies, networks, sortBy,
-    keywords, withoutKeywords, watchProviders, withoutWatchProviders, providersTouched, providerList,
+    provider, lists, listId, listMedia, tmdbType, entity, networkId, pastedId, rowTitle, initial, discoverRules, sortBy,
     mediaType, traktId, manifest, catalogKey,
   ]);
 
@@ -741,13 +306,6 @@ function SourceBuilder({
       setLoadingManifest(false);
     }
   };
-
-  // Open on a source whose filters are already in there, so nothing set on the TV is out of sight.
-  const [moreFiltersSet] = useState(() =>
-    (["withoutGenres", "releaseDateGte", "releaseDateLte", "voteAverageLte", "voteCountGte", "withOriginalLanguage", "withOriginCountry", "withCompanies", "withoutCompanies", "withNetworks",
-      "withKeywords", "withoutKeywords", "withWatchProviders", "withoutWatchProviders"] as const)
-      .some((key) => was[key] !== null && was[key] !== undefined && was[key] !== "")
-  );
 
   const mediaPicker = <SegmentedControl label="Type" options={MEDIA} value={mediaType} onChange={setMediaType} className="max-w-[12rem]" />;
   const titleField = (
@@ -808,171 +366,11 @@ function SourceBuilder({
           </div>
           {tmdbType === "DISCOVER" ? (
             <>
-              <fieldset>
-                <legend className={labelClass} style={labelStyle}>Genres</legend>
-                <p className="mb-1.5 text-xs" style={{ color: "var(--text-mute)" }}>Select a genre once to include it, again to leave it out.</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {TMDB_GENRES[mediaType].map((genre) => {
-                    const included = genres.includes(genre.id);
-                    const excluded = withoutGenres.includes(genre.id);
-                    return (
-                      <button
-                        key={genre.id}
-                        type="button"
-                        onClick={() => {
-                          // Off, then included, then left out, then off again.
-                          setGenres((g) => (included ? g.filter((id) => id !== genre.id) : excluded ? g : [...g, genre.id]));
-                          setWithoutGenres((g) => (excluded ? g.filter((id) => id !== genre.id) : included ? [...g, genre.id] : g));
-                        }}
-                        className={`${chipClass(included)} ${excluded ? "line-through" : ""}`}
-                        style={excluded ? { borderColor: "var(--border-strong)", color: "var(--text-mute)" } : chipStyle(included)}
-                      >
-                        {genre.name}
-                        {included && <span className="sr-only">, included</span>}
-                        {excluded && <span className="sr-only">, left out</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Year">
-                  <input value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="Any" className={inputClass} style={inputStyle} />
-                </Field>
-                <Field label="Rated at least">
-                  <SelectField value={minRating} onChange={(e) => setMinRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                    <option value="">Any rating</option>
-                    {withSaved([5, 6, 7, 8].map((r) => ({ value: String(r), label: `${r}+` })), minRating, `${minRating}+`).map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </SelectField>
-                </Field>
-                <Field label="Sort">
-                  <SelectField value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                    {withSaved(
-                      [
-                        { value: "popularity.desc", label: "Most popular" },
-                        { value: "vote_average.desc", label: "Highest rated" },
-                        { value: "vote_count.desc", label: "Most voted" },
-                        { value: mediaType === "TV" ? "first_air_date.desc" : "primary_release_date.desc", label: "Newest" },
-                      ],
-                      sortBy
-                    ).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </SelectField>
-                </Field>
-              </div>
-              <details className="group" open={moreFiltersSet || undefined}>
-                <summary
-                  className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
-                  style={{ color: "var(--text-dim)" }}
-                >
-                  <ChevronRight aria-hidden="true" size={14} className="transition-transform duration-fast group-open:rotate-90" />
-                  More filters
-                </summary>
-                <div className="mt-2 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Released from">
-                      <input type="date" value={releasedFrom} onChange={(e) => setReleasedFrom(e.target.value)} className={inputClass} style={inputStyle} />
-                    </Field>
-                    <Field label="Released to">
-                      <input type="date" value={releasedTo} onChange={(e) => setReleasedTo(e.target.value)} className={inputClass} style={inputStyle} />
-                    </Field>
-                    <Field label="Rated at most">
-                      <SelectField value={maxRating} onChange={(e) => setMaxRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                        <option value="">Any rating</option>
-                        {withSaved([5, 6, 7, 8, 9].map((r) => ({ value: String(r), label: `Up to ${r}` })), maxRating, `Up to ${maxRating}`).map((o) => (
-                          <option key={o.value} value={o.value}>{o.label}</option>
-                        ))}
-                      </SelectField>
-                    </Field>
-                    <Field label="At least this many votes">
-                      <input
-                        value={minVotes}
-                        onChange={(e) => setMinVotes(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                        inputMode="numeric"
-                        placeholder={minRating ? "50" : "Any"}
-                        className={inputClass}
-                        style={inputStyle}
-                      />
-                    </Field>
-                    <Field label="Original language">
-                      <SelectField value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                        <option value="">Any language</option>
-                        {languageChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </SelectField>
-                    </Field>
-                    <Field label="Country of origin">
-                      <SelectField value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
-                        <option value="">Any country</option>
-                        {countryChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </SelectField>
-                    </Field>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <EntityChipsPicker kind="company" label="From studios" value={companies} onChange={setCompanies} />
-                    <EntityChipsPicker kind="company" label="Not from studios" value={withoutCompanies} onChange={setWithoutCompanies} />
-                    <EntityChipsPicker kind="keyword" label="With keywords" value={keywords} onChange={setKeywords} />
-                    <EntityChipsPicker kind="keyword" label="Without keywords" value={withoutKeywords} onChange={setWithoutKeywords} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <ProviderPicker
-                        label="Streaming on"
-                        providers={providersForType}
-                        value={watchProviders}
-                        taken={withoutWatchProviders}
-                        onChange={pickProviders(setWatchProviders)}
-                      />
-                      <ProviderPicker
-                        label="Not on"
-                        providers={providersForType}
-                        value={withoutWatchProviders}
-                        taken={watchProviders}
-                        onChange={pickProviders(setWithoutWatchProviders)}
-                      />
-                    </div>
-                    {providerError ? (
-                      <p role="alert" className="text-xs text-danger">{providerError}</p>
-                    ) : (
-                      <RegionNote
-                        region={
-                          providersTouched
-                            ? providerList?.region
-                            : was.watchRegion ??
-                              // The TV resolves saved services without a region as US.
-                              (was.withWatchProviders || was.withoutWatchProviders ? "US" : providerList?.region)
-                        }
-                        accountRegion={providerList?.region}
-                      />
-                    )}
-                  </div>
-                  {mediaType === "TV" && (
-                    <fieldset>
-                      <legend className={labelClass} style={labelStyle}>Networks</legend>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          ...TMDB_NETWORKS,
-                          ...networks.filter((id) => !TMDB_NETWORKS.some((n) => n.id === id)).map((id) => ({ id, name: `Network ${id}` })),
-                        ].map((network) => {
-                          const on = networks.includes(network.id);
-                          return (
-                            <button
-                              key={network.id}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => setNetworks((n) => (on ? n.filter((id) => id !== network.id) : [...n, network.id]))}
-                              className={chipClass(on)}
-                              style={chipStyle(on)}
-                            >
-                              {network.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  )}
-                </div>
-              </details>
+              <DiscoverFilterEditor
+                mediaType={mediaType}
+                initial={discoverRules}
+                onChange={setDiscoverRules}
+              />
               {titleField}
             </>
           ) : ENTITY_KIND[tmdbType] ? (

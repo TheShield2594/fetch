@@ -7,7 +7,7 @@ import { userMessage } from "../utils/userMessage";
 import type { ShelfEntry } from "../pages/shelf";
 import { ACTION_MENU_ITEM, ActionMenu } from "./ActionMenu";
 import { SelectionToolbar } from "./SelectionToolbar";
-import { listDisplayName } from "./sidebar-data";
+import { listDisplayName, takesTitles } from "./sidebar-data";
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -197,7 +197,7 @@ export function ShelfSelectionToolbar({
           triggerClassName="btn-secondary btn-sm disabled:opacity-50"
         >
           {(close) =>
-            lists.map((list) => (
+            lists.filter(takesTitles).map((list) => (
               <button
                 key={list.id}
                 type="button"

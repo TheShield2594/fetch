@@ -16,6 +16,7 @@ import type {
   ListSortMode,
   ListUses,
   MediaType,
+  SmartListRules,
 } from "./types";
 
 export const listsApi = {
@@ -27,10 +28,16 @@ export const listsApi = {
   getLists(signal?: AbortSignal, options?: { covers?: boolean }) {
     return request<{ lists: CatalogList[] }>(options?.covers ? "/lists" : "/lists?fields=summary", { signal });
   },
-  createList(name: string, description?: string) {
+  /** A custom list, or with `rules` a smart one (#1277), filled from TMDB before this answers. */
+  createList(name: string, description?: string, rules?: SmartListRules) {
     return request<{ list: CatalogList }>("/lists", {
       method: "POST",
-      body: JSON.stringify(description ? { name, kind: "custom", description } : { name, kind: "custom" })
+      body: JSON.stringify({
+        name,
+        kind: rules ? "smart" : "custom",
+        ...(description ? { description } : {}),
+        ...(rules ? { rules } : {}),
+      }),
     });
   },
   deleteList(listId: string) {
@@ -58,6 +65,8 @@ export const listsApi = {
       ranked?: boolean;
       coverUrl?: string | null;
       backdropUrl?: string | null;
+      /** A smart list's new rules (#1277); it is filled again before this answers. */
+      rules?: SmartListRules;
     }
   ) {
     return request<{ list: CatalogList }>(`/lists/${encodeURIComponent(listId)}`, {

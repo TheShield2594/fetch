@@ -4,6 +4,7 @@ import { Check, ListPlus, Plus } from "lucide-react";
 import type { CatalogList } from "../api";
 import { type ListMembership, type ListTitle, useListMembership } from "../hooks/useListMembership";
 import type { ShowToast } from "../hooks/useToast";
+import { takesTitles } from "./sidebar-data";
 
 /**
  * The add-to-list control: a trigger and a panel listing the profile's lists,
@@ -130,7 +131,8 @@ export function useAddToList({
     });
   };
 
-  const offered = hiddenListIds ? lists.filter((list) => !hiddenListIds.includes(list.id)) : lists;
+  // A smart list fills itself (#1277): never somewhere to add a title by hand.
+  const offered = lists.filter((list) => takesTitles(list) && !hiddenListIds?.includes(list.id));
 
   const toggle = (list: CatalogList) => {
     if (membership.isPending(list.id, title)) return;

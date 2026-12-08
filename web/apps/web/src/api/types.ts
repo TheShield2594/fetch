@@ -83,8 +83,12 @@ export type ListItemWithMeta = ListItem & {
 export type CatalogList = {
   id: string;
   name: string;
-  kind: "watchlist" | "custom" | "collection";
+  kind: "watchlist" | "custom" | "collection" | "smart";
   itemCount: number;
+  /** A smart list's rules (#1277): it fills itself from TMDB Discover with them. Only on `kind: "smart"`. */
+  rules?: SmartListRules | null;
+  /** When a smart list's titles were last filled from its rules; null until the first time. */
+  rulesResolvedAt?: string | null;
   /** A line or two the user wrote about the list; null or absent when there is none. */
   description?: string | null;
   /** Up to four poster URLs from the top of the list's manual order, for its cover. */
@@ -614,6 +618,13 @@ export type CollectionSource = {
 };
 
 export type TmdbSourceType = "LIST" | "COLLECTION" | "COMPANY" | "NETWORK" | "DISCOVER" | "PERSON" | "DIRECTOR";
+
+/** A smart list's rules (#1274): a TMDB Discover source, as Home folders keep one. */
+export type SmartListRules = {
+  mediaType: "MOVIE" | "TV";
+  sortBy?: string;
+  filters?: TmdbCollectionFilters;
+};
 
 /** The TV's `TmdbCollectionFilters`; id lists are comma-separated strings, as TMDB takes them. */
 export type TmdbCollectionFilters = {

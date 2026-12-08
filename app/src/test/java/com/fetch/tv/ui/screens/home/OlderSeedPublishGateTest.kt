@@ -2,6 +2,11 @@ package com.fetch.tv.ui.screens.home
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,5 +68,39 @@ class OlderSeedPublishGateTest {
         // The old pass's next publication is refused, so it can't restore the dropped card.
         assertFalse(gate.publishIfCurrent(generation) { cards += "out-of-window" })
         assertEquals(emptyList<String>(), cards)
+    }
+
+    @Test
+    fun `an old pass's delayed snapshot save cannot overwrite the new window's snapshot`() = runBlocking {
+        val gate = OlderSeedPublishGate()
+        val generation = gate.generation.get()
+        var snapshot = "initial"
+
+        // The old pass has passed its check and is mid-save when the window narrows.
+        val saving = CompletableDeferred<Unit>()
+        val releaseSave = CompletableDeferred<Unit>()
+        val oldSave = async(Dispatchers.Default) {
+            gate.persistIfCurrent(generation) {
+                saving.complete(Unit)
+                releaseSave.await()
+                snapshot = "old-window"
+            }
+        }
+        saving.await()
+        gate.bump()
+
+        // The new window's save waits for the write already under way instead of racing it.
+        val newSave = async(Dispatchers.Default) {
+            gate.persistIfCurrent(expected = null) { snapshot = "new-window" }
+        }
+        assertEquals(null, withTimeoutOrNull(200) { newSave.await() })
+        releaseSave.complete(Unit)
+        assertTrue(oldSave.await())
+        assertTrue(newSave.await())
+        assertEquals("new-window", snapshot)
+
+        // A save the old pass starts after the change is refused outright.
+        assertFalse(gate.persistIfCurrent(generation) { snapshot = "old-window" })
+        assertEquals("new-window", snapshot)
     }
 }

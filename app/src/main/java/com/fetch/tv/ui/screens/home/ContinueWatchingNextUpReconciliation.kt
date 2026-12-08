@@ -76,13 +76,14 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
     if (!published || !persistSnapshot) return
     withContext(Dispatchers.IO) {
         if (profileManager.activeProfileId.value != pipelineProfileId) return@withContext
-        if (olderSeedGeneration != null && cwOlderSeedGeneration.get() != olderSeedGeneration) {
-            return@withContext
-        }
-        val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
-            .toCachedNextUpSnapshot(com.fetch.tv.ui.components.brokenImageUrls)
-        runCatching {
-            cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, origin = snapshotOrigin)
+        // The generation is checked inside the save lock, so this pass can't overwrite the
+        // snapshot of a window that changed after it started.
+        cwOlderSeedPublishGate.persistIfCurrent(olderSeedGeneration) {
+            val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
+                .toCachedNextUpSnapshot(com.fetch.tv.ui.components.brokenImageUrls)
+            runCatching {
+                cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, origin = snapshotOrigin)
+            }
         }
     }
 }

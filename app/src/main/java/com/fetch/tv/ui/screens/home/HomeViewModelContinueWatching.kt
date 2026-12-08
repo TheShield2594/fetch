@@ -1194,7 +1194,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     )
                 }
                 if (profileManager.activeProfileId.value == pipelineProfileId) {
-                    runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, origin = pipelineSnapshotOrigin) }
+                    cwOlderSeedPublishGate.persistIfCurrent(expected = null) {
+                        runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, origin = pipelineSnapshotOrigin) }
+                    }
                     runCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true, origin = pipelineSnapshotOrigin) }
                 }
             }
@@ -2644,7 +2646,9 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         if (profileManager.activeProfileId.value != pipelineProfileId) return@launch
         // The pipeline's origin, captured with its profile id before any of this data was built.
         if (nextUpSnapshot.isNotEmpty()) {
-            runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, origin = snapshotOrigin) }
+            cwOlderSeedPublishGate.persistIfCurrent(expected = null) {
+                runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, origin = snapshotOrigin) }
+            }
         }
         if (inProgressSnapshot.isNotEmpty()) {
             runCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true, origin = snapshotOrigin) }

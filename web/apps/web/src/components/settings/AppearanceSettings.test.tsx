@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -172,6 +174,135 @@ describe("AppearanceSettings", () => {
       expect(html).toHaveAttribute("data-contrast", "more");
       act(() => setDevice(false));
       expect(html).not.toHaveAttribute("data-contrast");
+    });
+  });
+
+  describe("Reduce motion (#1327)", () => {
+    const html = document.documentElement;
+
+    const renderAppearance = () =>
+      render(
+        <ThemeContext.Provider value={{ theme: "fetch", chooseTheme: vi.fn() }}>
+          <AppearanceSettings />
+        </ThemeContext.Provider>
+      );
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      html.removeAttribute("data-motion");
+      window.localStorage.removeItem("fetch:motion");
+    });
+
+    it("matches the system by default; On and Off set data-motion and save it to this browser", async () => {
+      const user = userEvent.setup();
+      renderAppearance();
+
+      const select = screen.getByLabelText("Reduce motion");
+      expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Match system",
+        "On",
+        "Off",
+      ]);
+      expect(select).toHaveValue("system");
+      expect(html).not.toHaveAttribute("data-motion");
+      expect(screen.getByText(/even if your device asks for less motion\. Applies to this browser/)).toBeInTheDocument();
+
+      await user.selectOptions(select, "reduce");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("reduce");
+      expect(html).toHaveAttribute("data-motion", "reduce");
+
+      await user.selectOptions(select, "full");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("full");
+      expect(html).toHaveAttribute("data-motion", "full");
+
+      await user.selectOptions(select, "system");
+      expect(window.localStorage.getItem("fetch:motion")).toBe("system");
+      expect(html).not.toHaveAttribute("data-motion");
+    });
+
+    it("shows the choice the page loaded with", () => {
+      // What public/theme-init.js leaves behind from a saved On.
+      html.setAttribute("data-motion", "reduce");
+      renderAppearance();
+      expect(screen.getByLabelText("Reduce motion")).toHaveValue("reduce");
+    });
+
+    it("still applies for this visit when the browser won't save it", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
+      const user = userEvent.setup();
+      const first = renderAppearance();
+      await user.selectOptions(screen.getByLabelText("Reduce motion"), "full");
+      expect(html).toHaveAttribute("data-motion", "full");
+      first.unmount();
+
+      renderAppearance();
+      expect(screen.getByLabelText("Reduce motion")).toHaveValue("full");
+    });
+  });
+
+  describe("Text size (#1328)", () => {
+    const html = document.documentElement;
+    const source = readFileSync(resolve(__dirname, "../../../public/theme-init.js"), "utf8");
+
+    const renderAppearance = () =>
+      render(
+        <ThemeContext.Provider value={{ theme: "fetch", chooseTheme: vi.fn() }}>
+          <AppearanceSettings />
+        </ThemeContext.Provider>
+      );
+
+    afterEach(() => {
+      html.removeAttribute("data-text-size");
+      html.removeAttribute("data-theme");
+      html.removeAttribute("data-contrast");
+      window.localStorage.removeItem("fetch:text-size");
+    });
+
+    it("is Default to start with; Large sets data-text-size and saves it to this browser", async () => {
+      const user = userEvent.setup();
+      renderAppearance();
+
+      const group = screen.getByRole("group", { name: "Text size" });
+      const buttons = within(group).getAllByRole("button");
+      expect(buttons.map((button) => button.textContent)).toEqual(["Default", "Large", "Larger"]);
+      expect(within(group).getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true");
+      expect(html).not.toHaveAttribute("data-text-size");
+      expect(screen.getByText(/quick brown fox/)).toBeInTheDocument();
+
+      await user.click(within(group).getByRole("button", { name: "Large" }));
+      expect(window.localStorage.getItem("fetch:text-size")).toBe("large");
+      expect(html).toHaveAttribute("data-text-size", "large");
+      expect(within(group).getByRole("button", { name: "Large" })).toHaveAttribute("aria-pressed", "true");
+
+      await user.click(within(group).getByRole("button", { name: "Default" }));
+      expect(window.localStorage.getItem("fetch:text-size")).toBe("default");
+      expect(html).not.toHaveAttribute("data-text-size");
+    });
+
+    it("reads a saved size back on reload, before the app mounts", async () => {
+      const user = userEvent.setup();
+      const first = renderAppearance();
+      await user.click(within(screen.getByRole("group", { name: "Text size" })).getByRole("button", { name: "Larger" }));
+      first.unmount();
+
+      // A reload: a fresh document, then the pre-paint script, then the app.
+      html.removeAttribute("data-text-size");
+      new Function(source)();
+      expect(html).toHaveAttribute("data-text-size", "larger");
+
+      renderAppearance();
+      expect(within(screen.getByRole("group", { name: "Text size" })).getByRole("button", { name: "Larger" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+    });
+
+    it("ignores a stored size it doesn't know", () => {
+      window.localStorage.setItem("fetch:text-size", "huge");
+      new Function(source)();
+      expect(html).not.toHaveAttribute("data-text-size");
     });
   });
 });

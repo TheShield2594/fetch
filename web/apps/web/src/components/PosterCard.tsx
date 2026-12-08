@@ -239,7 +239,8 @@ export function PosterCard({
       {(quickAction || cornerAction || actions) && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 aspect-poster">
           {cornerAction && <div className="absolute right-2 top-2">{cornerAction}</div>}
-          {actions && <div className="card-actions absolute bottom-2 left-2">{actions}</div>}
+          {/* Inset on both sides and free to wrap, so a larger text size (#1328) can't push the cluster past a narrow card. */}
+          {actions && <div className="card-actions absolute bottom-2 left-2 right-2">{actions}</div>}
           {quickAction && <div className="absolute bottom-2 right-2">{quickAction}</div>}
         </div>
       )}

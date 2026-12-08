@@ -67,6 +67,13 @@ vi.mock("../lib/job-status.js", async (importOriginal) => ({
   getJobRuns: () => getJobRuns(),
 }));
 
+const runJobNow = vi.fn();
+const isJobRunnable = vi.fn();
+vi.mock("../lib/job-registry.js", () => ({
+  runJobNow: (...a: unknown[]) => runJobNow(...a),
+  isJobRunnable: (...a: unknown[]) => isJobRunnable(...a),
+}));
+
 const buildApp = (): Promise<FastifyInstance> =>
   buildRouteApp(() => import("./settings.js"));
 
@@ -477,6 +484,71 @@ describe("settings routes", () => {
       const res = await app.inject({ method: "GET", url: "/settings/job-status" });
 
       expect(res.json()).toEqual({ failures: [], runs: [] });
+    });
+  });
+
+  describe("POST /settings/jobs/:name/run", () => {
+    // The registry (lib/job-registry.ts) as index.ts fills it: the Trakt
+    // poll's tick is scheduled here, Simkl's is not.
+    const runNow = vi.fn();
+    beforeEach(() => {
+      runJobNow.mockImplementation((name: string) => (name.startsWith("trakt-") ? runNow() : "unknown"));
+      isJobRunnable.mockImplementation((name: string) => name.startsWith("trakt-"));
+    });
+
+    it("starts the job's tick and answers 202", async () => {
+      runNow.mockReturnValue("started");
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/settings/jobs/trakt-watchlist-sync/run" });
+
+      expect(res.statusCode).toBe(202);
+      expect(res.json()).toEqual({ status: "started" });
+      expect(runNow).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 409 when that tick is already running", async () => {
+      runNow.mockReturnValue("running");
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/settings/jobs/trakt-history-poll/run" });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ status: "running" });
+    });
+
+    it("answers 404 for a job that isn't scheduled on this server", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/settings/jobs/simkl-sync/run" });
+
+      expect(res.statusCode).toBe(404);
+      expect(runNow).not.toHaveBeenCalled();
+    });
+
+    it("is admin-only", async () => {
+      const friend = { kind: "session", sessionId: "s1", accountId: "owner-1", isAdmin: false } as const;
+      const app = await buildRouteApp(() => import("./settings.js"), {}, friend);
+
+      const res = await app.inject({ method: "POST", url: "/settings/jobs/trakt-history-poll/run" });
+
+      expect(res.statusCode).toBe(403);
+      expect(runNow).not.toHaveBeenCalled();
+    });
+
+    it("marks which runs can be started in the job status", async () => {
+      getJobRuns.mockResolvedValue([
+        { job: "trakt-history-poll", status: "ok", message: null, durationMs: 10, overran: false, at: "2026-01-01T00:00:00.000Z" },
+        { job: "simkl-sync", status: "ok", message: null, durationMs: 10, overran: false, at: "2026-01-01T00:00:00.000Z" },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/settings/job-status" });
+
+      expect(res.json().runs).toEqual([
+        expect.objectContaining({ job: "trakt-history-poll", runnable: true }),
+        expect.objectContaining({ job: "simkl-sync", runnable: false }),
+      ]);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { reducedMotion } from "../utils/viewTransition";
+import { prefersReducedMotion } from "../utils/viewTransition";
 
 /** How far a finger moves before it is a drag rather than a tap. */
 const SLOP_PX = 8;
@@ -98,7 +98,7 @@ export function useDragToDismiss<T extends HTMLElement>(
           return;
         }
         dragging = true;
-        follow = !reducedMotion();
+        follow = !prefersReducedMotion();
         if (follow) el.style.transition = "none";
       }
       const offset = Math.max(0, dy);

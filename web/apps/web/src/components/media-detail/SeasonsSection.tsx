@@ -11,6 +11,7 @@ import {
   type WatchedEpisode,
 } from "../../api";
 import type { ShowToastOptions } from "../../hooks/useToast";
+import { prefersReducedMotion } from "../../utils/viewTransition";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { ConfirmReview } from "../ConfirmReview";
 import { ProgressRuler } from "../ProgressRuler";
@@ -534,8 +535,7 @@ export function SeasonsSection({
     const row = targetRowRef.current;
     if (!row || !targetKey || scrolledToRef.current === targetKey) return;
     scrolledToRef.current = targetKey;
-    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    row.scrollIntoView?.({ block: "center", behavior: reduce ? "instant" : "smooth" });
+    row.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "instant" : "smooth" });
     setTargetFlash(true);
   }, [targetKey, targetEpisodes, expanded]);
   useEffect(() => {

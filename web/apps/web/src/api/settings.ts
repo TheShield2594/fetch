@@ -53,6 +53,10 @@ export const settingsApi = {
   getJobStatus() {
     return request<{ failures: JobFailure[]; runs?: JobRun[] | undefined }>("/settings/job-status");
   },
+  /** Starts a scheduled job's tick now. A 409 means that tick is already running. */
+  runJobNow(job: string) {
+    return request<{ status: "started" }>(`/settings/jobs/${encodeURIComponent(job)}/run`, { method: "POST" });
+  },
   getAddonConfig() {
     return request<{
       config: AddonConfig;

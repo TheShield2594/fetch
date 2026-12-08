@@ -121,6 +121,53 @@ describe("everyInterval", () => {
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
+  describe("runNow", () => {
+    it("starts a tick at once, without waiting for the interval", async () => {
+      const tick = vi.fn(async () => undefined);
+      const job = everyInterval({ label: "Simkl sync", intervalMs: 60_000, tick, log, onError });
+
+      expect(job.runNow()).toBe("started");
+      await settle();
+      expect(tick).toHaveBeenCalledTimes(1);
+
+      job.stop();
+    });
+
+    it("starts nothing while a tick is in flight, and says it is running", async () => {
+      const run = deferred();
+      const tick = vi.fn(() => run.promise);
+      const job = everyInterval({ label: "Trakt poll", intervalMs: 1000, tick, log, onError });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(tick).toHaveBeenCalledTimes(1);
+
+      expect(job.runNow()).toBe("running");
+      await settle();
+      expect(tick).toHaveBeenCalledTimes(1);
+
+      run.resolve();
+      await settle();
+      expect(job.runNow()).toBe("started");
+      expect(tick).toHaveBeenCalledTimes(2);
+
+      job.stop();
+    });
+
+    it("blocks the timer's tick while a run it started is in flight", async () => {
+      const run = deferred();
+      const tick = vi.fn(() => run.promise);
+      const job = everyInterval({ label: "Trakt poll", intervalMs: 1000, tick, log, onError });
+
+      expect(job.runNow()).toBe("started");
+      expect(job.runNow()).toBe("running");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(tick).toHaveBeenCalledTimes(1);
+
+      run.resolve();
+      job.stop();
+    });
+  });
+
   describe("startAfterMs", () => {
     it("defers the first run, then settles onto the interval", async () => {
       const tick = vi.fn(async () => undefined);

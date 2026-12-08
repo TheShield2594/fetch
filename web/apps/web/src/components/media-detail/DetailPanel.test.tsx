@@ -157,6 +157,29 @@ describe("DetailPanel section degradation", () => {
     });
   });
 
+  // #1121: a cold `?title=` link knows only the id.
+  describe("for a title known only by its id", () => {
+    const COLD: SearchResult = { ...MOVIE, name: MOVIE.imdbId, description: null, year: null, genres: [], rating: null };
+
+    it("shows a skeleton, not the id, while the bundle is out", async () => {
+      renderPanel({ item: COLD, history: [], detailLoading: true });
+
+      expect(await screen.findByRole("dialog", { name: "Loading title" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Loading title" })).toBeInTheDocument();
+      expect(screen.getByTestId("detail-title-skeleton")).toBeInTheDocument();
+      expect(screen.queryByText(MOVIE.imdbId)).not.toBeInTheDocument();
+    });
+
+    it("says the title is unknown, with Retry, when the bundle failed", async () => {
+      const onRetryDetail = vi.fn();
+      renderPanel({ item: COLD, history: [], detailFailed: true, onRetryDetail });
+
+      expect(await screen.findByRole("heading", { level: 2, name: "Unknown title" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+      expect(screen.queryByText(MOVIE.imdbId)).not.toBeInTheDocument();
+    });
+  });
+
   it("draws the bundle's sections once it does arrive", async () => {
     renderPanel({ detail: FULL_DETAIL });
 

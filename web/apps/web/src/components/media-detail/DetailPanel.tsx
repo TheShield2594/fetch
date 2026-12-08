@@ -192,6 +192,18 @@ export function DetailPanel({
    * Gone as soon as the bundle answers or fails.
    */
   const factsPending = detailLoading && !item.year && (item.genres ?? []).length === 0;
+  /*
+   * A title opened cold from its address (`?title=movie:tt…`) has nothing but
+   * its id until the bundle lands, and the API answers with the id as the name
+   * when TMDB has no title for it either. An id is not a title: while the
+   * bundle is out the heading is a skeleton bar, and once it has answered
+   * without a name, or failed, the heading says so in words (#1121).
+   */
+  const nameUnknown = !item.name || item.name === item.imdbId;
+  const titlePending = nameUnknown && detailLoading;
+  const displayName = nameUnknown ? (titlePending ? "Loading title" : "Unknown title") : item.name;
+  // The same title in a sentence ("Watching … now").
+  const spokenName = nameUnknown ? "this title" : item.name;
   const overviewPending = detailLoading && !item.description;
   // Key art if the record carries it, the poster cropped to the frame if not.
   // See the hero's own note.
@@ -324,7 +336,7 @@ export function DetailPanel({
       : { type: "episode" as const, imdbId: item.imdbId, seriesImdbId: item.imdbId, name: item.name, poster: item.poster ?? undefined, season, episode, runtime };
     const res = await api.startCheckin(payload);
     setActiveCheckin(res.checkin);
-    onShowToast(`Watching ${item.name} now`, "info");
+    onShowToast(`Watching ${spokenName} now`, "info");
   };
 
   // The buttons and the failure toast's Retry share one guard (#1107).
@@ -481,7 +493,7 @@ export function DetailPanel({
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label={item.name}
+          aria-label={displayName}
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
           onAnimationEnd={onExitAnimationEnd}
@@ -603,7 +615,14 @@ export function DetailPanel({
                 * obvious. The status stays, in the fact row — "Returning" and
                 * "Ended" are the one thing here a reader cannot infer.
                 */}
-              <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{item.name}</h2>
+              {titlePending ? (
+                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                  <span className="sr-only">{displayName}</span>
+                  <span aria-hidden="true" data-testid="detail-title-skeleton" className="skeleton block h-8 w-2/3 max-w-sm rounded-lg lg:h-12" />
+                </h2>
+              ) : (
+                <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{displayName}</h2>
+              )}
 
               {/* One line of facts, and the certification as a badge at the end
                   of it — see `buildMetaLine` for why that one leaves the run. */}
@@ -671,7 +690,7 @@ export function DetailPanel({
               and a poster beside the title there is the layout this panel was
               redesigned away from. */}
           <div className="vt-title-poster hidden overflow-hidden rounded-xl shadow-e3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:self-end">
-            <Poster src={item.poster ?? undefined} alt={item.name} className="aspect-[2/3] w-full" sizes="208px" />
+            <Poster src={item.poster ?? undefined} alt={displayName} className="aspect-[2/3] w-full" sizes="208px" />
           </div>
 
           {/*
@@ -710,7 +729,7 @@ export function DetailPanel({
                 disabled={checkinLoading || !!activeCheckin || !progressionReady}
                 // Said in words: a check here meant "check in" while every
                 // other check in the app means "mark watched".
-                aria-label={activeCheckin ? "Already watching something" : `Watching ${item.name} now`}
+                aria-label={activeCheckin ? "Already watching something" : `Watching ${spokenName} now`}
                 aria-describedby="watching-now-hint"
                 // What it does, for a pointer that hovers; the line under the
                 // row says the same for everyone else.
@@ -857,7 +876,7 @@ export function DetailPanel({
                 initialListIds={item.lists}
                 showToast={onShowToast}
               />
-              <StarRating imdbId={item.imdbId} type={item.type} subject={item.name} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
+              <StarRating imdbId={item.imdbId} type={item.type} subject={spokenName} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
               <TagsSection imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
             </section>
 

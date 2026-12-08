@@ -992,6 +992,58 @@ describe("ListsPage inside a list", () => {
     expect(window.localStorage.getItem(`fetch:list-sort:${SCIFI.id}`)).toBeNull();
   });
 
+  // #1266: the direction is this browser's, per list, and never sent to the server.
+  it("reverses Name and Year with the direction toggle, and remembers it per list", async () => {
+    const user = userEvent.setup();
+    getListItems.mockImplementation(async () => {
+      const { items } = three();
+      return {
+        items: [
+          { ...items[0]!, metadata: { ...items[0]!.metadata!, year: 1972 } },
+          { ...items[1]!, metadata: { ...items[1]!.metadata!, year: 1979 } },
+          { ...items[2]!, metadata: { ...items[2]!.metadata!, year: 1975 } },
+        ],
+      };
+    });
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "name" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
+    vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "year" } });
+    const first = renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(titlesInOrder()).toEqual(["Open details for Mirror", "Open details for Solaris", "Open details for Stalker"]);
+
+    const toggle = screen.getByRole("button", { name: "Reverse order" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(titlesInOrder()).toEqual(["Open details for Stalker", "Open details for Solaris", "Open details for Mirror"]);
+    expect(api.updateList).not.toHaveBeenCalled();
+
+    // The direction stays when the key changes: Year, oldest first.
+    await user.selectOptions(screen.getByLabelText("Sort by"), "year");
+    expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"]);
+    expect(api.updateList).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "year" }] });
+    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "year" }]);
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(screen.getByRole("button", { name: "Reverse order" })).toHaveAttribute("aria-pressed", "true");
+    expect(titlesInOrder()).toEqual(["Open details for Solaris", "Open details for Mirror", "Open details for Stalker"]);
+
+    await user.click(screen.getByRole("button", { name: "Reverse order" }));
+    expect(titlesInOrder()).toEqual(["Open details for Stalker", "Open details for Mirror", "Open details for Solaris"]);
+    expect(window.localStorage.getItem(`fetch:list-sort-dir:${SCIFI.id}`)).toBeNull();
+  });
+
+  it("offers no direction toggle in My order", async () => {
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+    expect(screen.getByLabelText("Sort by")).toHaveValue("manual");
+    expect(screen.queryByRole("button", { name: "Reverse order" })).not.toBeInTheDocument();
+  });
+
   it("saves a description from the edit dialog", async () => {
     const user = userEvent.setup();
     vi.mocked(api.updateList).mockResolvedValue({ list: SCIFI });
@@ -1177,5 +1229,90 @@ describe("ListsPage on the TV", () => {
     renderPage(`/lists?list=${WATCHLIST.id}`);
     expect(await screen.findAllByText("Alien")).not.toHaveLength(0);
     expect(screen.getAllByRole("button", { name: "Show on TV" })).toHaveLength(1);
+  });
+});
+
+// #1258: the shared page's "Copy to my Fetch" lands here.
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn() }));
+vi.mock("../api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/client")>();
+  return {
+    ...actual,
+    request: (path: string, init?: RequestInit) => {
+      const match = /^\/shared\/lists\/([^/]+)\/([^/]+)\/copy$/.exec(path);
+      return match && init?.method === "POST"
+        ? sharedCopyApi.copySharedList(match[1], match[2])
+        : actual.request(path, init);
+    },
+  };
+});
+
+describe("ListsPage copying a shared list", () => {
+  const SHARED_ID = "22222222-2222-4222-8222-222222222222";
+  const KEY = "k".repeat(43);
+  const COPY: CatalogList = { id: "l-copy", name: "Films to watch together", kind: "custom", itemCount: 1 };
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    sharedCopyApi.copySharedList.mockReset();
+  });
+
+  it("copies once, drops the request from the address, and opens the copy", async () => {
+    sharedCopyApi.copySharedList.mockResolvedValue({ list: COPY });
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+    window.sessionStorage.setItem("fetch:pending-shared-copy", `${SHARED_ID}/${KEY}`);
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    expect(await screen.findByText("Copied “Films to watch together” to your lists")).toBeInTheDocument();
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-copy"));
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1);
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledWith(SHARED_ID, KEY);
+    expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBeNull();
+  });
+
+  it("takes the request off the address before the answer comes, so a reload can't copy twice", async () => {
+    let finish: (value: { list: CatalogList }) => void = () => {};
+    sharedCopyApi.copySharedList.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    await waitFor(() => expect(currentSearch()).toBe(""));
+    expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1);
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, COPY] });
+    act(() => finish({ list: COPY }));
+    await waitFor(() => expect(currentSearch()).toBe("?list=l-copy"));
+  });
+
+  it("says nothing when the profile changed while the copy was out", async () => {
+    const { runtimeConfig } = await import("../api/runtime");
+    let finish: (value: { list: CatalogList }) => void = () => {};
+    sharedCopyApi.copySharedList.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+    await waitFor(() => expect(sharedCopyApi.copySharedList).toHaveBeenCalledTimes(1));
+
+    const before = runtimeConfig.getProfileId();
+    runtimeConfig.setProfileId("p-someone-else");
+    try {
+      await act(async () => finish({ list: COPY }));
+      expect(screen.queryByText(/Copied “Films to watch together”/)).not.toBeInTheDocument();
+      expect(currentSearch()).toBe("");
+    } finally {
+      if (before) runtimeConfig.setProfileId(before);
+      else runtimeConfig.clearProfileId();
+    }
+  });
+
+  it("says so when the list isn't shared any more", async () => {
+    sharedCopyApi.copySharedList.mockRejectedValue(new ApiError("gone", 404));
+    renderPage(`/lists?copyShared=${SHARED_ID}/${KEY}`);
+
+    expect(await screen.findByText("This list isn't shared any more")).toBeInTheDocument();
+    await waitFor(() => expect(currentSearch()).toBe(""));
+  });
+
+  it("ignores a malformed request", async () => {
+    renderPage("/lists?copyShared=nonsense");
+
+    await waitFor(() => expect(currentSearch()).toBe(""));
+    expect(sharedCopyApi.copySharedList).not.toHaveBeenCalled();
   });
 });

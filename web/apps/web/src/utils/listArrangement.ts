@@ -33,7 +33,16 @@ function compareManual(a: ListItemWithMeta, b: ListItemWithMeta): number {
   );
 }
 
-export function sortItems(items: readonly ListItemWithMeta[], sortBy: ListSortMode): ListItemWithMeta[] {
+/**
+ * `reversed` flips the key's default direction (name A→Z; year, rating and
+ * date added newest or highest first). My order has no direction.
+ */
+export function sortItems(
+  items: readonly ListItemWithMeta[],
+  sortBy: ListSortMode,
+  reversed = false
+): ListItemWithMeta[] {
+  if (reversed && sortBy !== "manual") return sortItems(items, sortBy).reverse();
   const sorted = [...items];
   switch (sortBy) {
     case "name":

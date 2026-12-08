@@ -531,3 +531,144 @@ describe("configuration", () => {
     expect(() => parseHeaderConfig('{"headers":[{"source":"/assets/**","headers":[]}]}')).toThrow(/source/);
   });
 });
+
+// #1261: a crawler doesn't run the app, so a shared list's link preview has to
+// be in the HTML the server sends.
+describe("shared-list link previews", () => {
+  const LIST_ID = "22222222-2222-4222-8222-222222222222";
+  const KEY = "A".repeat(43);
+  const PAGE = `/shared/list/${LIST_ID}/${KEY}`;
+  const SHELL = [
+    "<!doctype html><html><head>",
+    '<meta property="og:title" content="Fetch: movies &amp; shows, on your TV" />',
+    '<meta property="og:description" content="Press Play and it plays." />',
+    '<meta property="og:image" content="https://fetch.example/og.png" />',
+    '<meta name="twitter:title" content="Fetch: movies &amp; shows, on your TV" />',
+    '<meta name="twitter:description" content="Press Play and it plays." />',
+    "<title>Fetch</title>",
+    "</head><body><div id=root></div></body></html>",
+  ].join("\n");
+
+  let previewRoot;
+  beforeAll(async () => {
+    previewRoot = await mkdtemp(join(tmpdir(), "fetch-web-preview-"));
+    await writeFile(join(previewRoot, "index.html"), SHELL);
+  });
+  afterAll(async () => {
+    await rm(previewRoot, { recursive: true, force: true });
+  });
+
+  /** A stub API that records what it was asked and answers with `respond`. */
+  const startPreviewStack = async (respond) => {
+    const calls = [];
+    const api = await listen(
+      http.createServer((req, res) => {
+        calls.push({ url: req.url, headers: req.headers });
+        respond(req, res);
+      })
+    );
+    const base = await listen(
+      createWebServer({ root: previewRoot, headers: HEADERS, upstreams: [{ prefix: "/api", target: new URL(api) }], log: () => {} })
+    );
+    return { base, calls };
+  };
+
+  const summary = (list) => (req, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ list }));
+  };
+
+  it("puts the list's name and count in the og: and twitter: tags, escaped, and leaves the image alone", async () => {
+    const { base, calls } = await startPreviewStack(summary({ name: 'Films <b>"we"</b> & co', itemCount: 12 }));
+    const response = await request(base, PAGE);
+    const html = response.body.toString();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('<meta property="og:title" content="Films &lt;b&gt;&quot;we&quot;&lt;/b&gt; &amp; co" />');
+    expect(html).toContain('<meta name="twitter:title" content="Films &lt;b&gt;&quot;we&quot;&lt;/b&gt; &amp; co" />');
+    expect(html).toContain('<meta property="og:description" content="12 titles · A list shared on Fetch" />');
+    expect(html).toContain('<meta name="twitter:description" content="12 titles · A list shared on Fetch" />');
+    expect(html).toContain("<title>Films &lt;b&gt;&quot;we&quot;&lt;/b&gt; &amp; co · Fetch</title>");
+    expect(html).toContain('<meta property="og:image" content="https://fetch.example/og.png" />');
+    expect(html).not.toContain("<b>");
+    expectSecurityHeaders(response);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(`/api/shared/lists/${LIST_ID}/${KEY}?fields=summary`);
+    expect(calls[0].headers.accept).toBe("application/json");
+  });
+
+  it("says 1 title for a list of one", async () => {
+    const { base } = await startPreviewStack(summary({ name: "One", itemCount: 1 }));
+    expect((await request(base, `${PAGE}/`)).body.toString()).toContain('content="1 title · A list shared on Fetch"');
+  });
+
+  it("gives the templated page its own ETag, and answers it with a 304", async () => {
+    const { base, calls } = await startPreviewStack(summary({ name: "Dune night", itemCount: 3 }));
+    const first = await request(base, PAGE);
+    const plainEtag = `"${createHash("sha1").update(".html").update("-").update(SHELL).digest("hex")}"`;
+
+    expect(first.headers.etag).toBe(`"${createHash("sha1").update(".html").update("-").update(first.body).digest("hex")}"`);
+    expect(first.headers.etag).not.toBe(plainEtag);
+    const second = await request(base, PAGE, { headers: { "If-None-Match": first.headers.etag } });
+    expect(second.status).toBe(304);
+    // Kept for a minute: the second request didn't reach the API.
+    expect(calls).toHaveLength(1);
+  });
+
+  it("serves the generic page when the link is wrong or the API fails", async () => {
+    for (const respond of [
+      (req, res) => {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end('{"error":"nope"}');
+      },
+      (req, res) => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end("not json");
+      },
+      summary({ name: 42, itemCount: "many" }),
+    ]) {
+      const { base } = await startPreviewStack(respond);
+      const response = await request(base, PAGE);
+      expect(response.status).toBe(200);
+      expect(response.body.toString()).toBe(SHELL);
+    }
+  });
+
+  it("serves the generic page quickly when the API is slow", async () => {
+    const { base } = await startPreviewStack(() => {
+      // Never answers.
+    });
+    const started = Date.now();
+    const response = await request(base, PAGE);
+
+    expect(response.body.toString()).toBe(SHELL);
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  // The API checks the key against the id as spelled, so two spellings are two links.
+  it("keeps differently cased spellings of one id apart", async () => {
+    const lower = "abcdef12-2222-4222-8222-222222222222";
+    const upper = lower.toUpperCase();
+    for (const order of [[upper, lower], [lower, upper]]) {
+      const { base, calls } = await startPreviewStack((req, res) => {
+        if (req.url.includes(lower)) return summary({ name: "Real list", itemCount: 2 })(req, res);
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end("{}");
+      });
+      for (const id of order) {
+        const html = (await request(base, `/shared/list/${id}/${KEY}`)).body.toString();
+        if (id === lower) expect(html).toContain('content="Real list"');
+        else expect(html).toBe(SHELL);
+      }
+      expect(calls).toHaveLength(2);
+    }
+  });
+
+  it("never asks the API about any other page", async () => {
+    const { base, calls } = await startPreviewStack(summary({ name: "x", itemCount: 1 }));
+    for (const path of ["/", "/lists", `/shared/list/${LIST_ID}`, `/shared/list/not-a-uuid/${KEY}`, `/shared/list/${LIST_ID}/short`]) {
+      expect((await request(base, path)).body.toString()).toBe(SHELL);
+    }
+    expect(calls).toHaveLength(0);
+  });
+});

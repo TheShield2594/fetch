@@ -9,6 +9,7 @@
 // ./client and ./runtime directly: importing those from a lazy chunk splits
 // them out of the API chunk into requests of their own on every cold start.
 import { api, runtimeConfig } from "../api";
+import { resumeSharedCopyAddress } from "../utils/sharedCopy";
 
 /** Single sign-on as Settings shows it: whether the server has it, and what this account linked. */
 export type SsoStatus = {
@@ -93,6 +94,9 @@ export async function finishSsoSignIn(): Promise<void> {
     if (typeof body?.sessionId === "string" && body.sessionId) {
       runtimeConfig.clearProfileId();
       runtimeConfig.setSessionId(body.sessionId);
+      // A shared list's "Copy to my Fetch" that sent them to sign in (#1258):
+      // the app opens on its Lists page, once a profile is picked.
+      resumeSharedCopyAddress();
     }
   } catch {
     // Unreachable: the sign-in screen shows, and signing in again works.

@@ -83,6 +83,44 @@ const CONTENT_TYPES = {
   ".wasm": "application/wasm",
 };
 
+// A shared list's page (#1261), as src/utils/shareLinks.ts spells it.
+const SHARED_LIST_PAGE_PATH = /^\/shared\/list\/([0-9a-f-]{36})\/([A-Za-z0-9_-]{43})\/?$/i;
+// How long a link preview waits on the API before the generic card goes out,
+// how long one answer is kept, and how many are kept: a crawler opening the
+// same link a few times must not spend the route's 60 a minute.
+const PREVIEW_TIMEOUT_MS = 1500;
+const PREVIEW_TTL_MS = 60_000;
+const PREVIEW_CACHE_MAX = 500;
+
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/**
+ * The app shell with a shared list's link preview (#1261): its name in the
+ * title tags, its count in the description tags. The image and everything
+ * else stay the app's.
+ *
+ * @param {string} html index.html
+ * @param {{ name: string, itemCount: number }} summary
+ * @returns {string}
+ */
+export const templateSharedListHtml = (html, { name, itemCount }) => {
+  const title = escapeHtml(name);
+  const description = `${itemCount} ${itemCount === 1 ? "title" : "titles"} · A list shared on Fetch`;
+  const setMeta = (doc, attr, key, value) =>
+    doc.replace(
+      new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`, "i"),
+      (_match, before, after) => `${before}${value}${after}`
+    );
+  let out = html;
+  out = setMeta(out, "property", "og:title", title);
+  out = setMeta(out, "name", "twitter:title", title);
+  out = setMeta(out, "property", "og:description", description);
+  out = setMeta(out, "name", "twitter:description", description);
+  out = out.replace(/<title>[^<]*<\/title>/i, () => `<title>${title} · Fetch</title>`);
+  return out;
+};
+
 const COMPRESSIBLE = /^(text\/|application\/(javascript|json|manifest\+json|xml)|image\/(svg\+xml|x-icon))/;
 
 // Hop-by-hop headers (RFC 9110 §7.6.1) belong to one connection and are never
@@ -166,6 +204,26 @@ const acceptsGzip = (header) =>
   });
 
 /**
+ * What a static response needs to know about a body: serve's ETag (sha1 over
+ * the extension, a dash and the contents), its type, and a gzipped copy when
+ * it is worth one.
+ *
+ * @param {Buffer} body
+ * @param {string} ext lower-case, with the dot
+ */
+const fileEntry = (body, ext) => {
+  const contentType = CONTENT_TYPES[ext];
+  const compressible = Boolean(contentType && COMPRESSIBLE.test(contentType));
+  return {
+    body,
+    etag: `"${createHash("sha1").update(ext).update("-").update(body).digest("hex")}"`,
+    contentType,
+    compressible,
+    gzipped: compressible && body.length >= GZIP_THRESHOLD_BYTES ? gzipSync(body) : null,
+  };
+};
+
+/**
  * @param {{
  *   root: string,
  *   headers?: [string, string][],
@@ -233,23 +291,110 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     const cached = files.get(absolutePath);
     if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) return cached;
 
-    const body = await readFile(absolutePath);
-    const ext = path.extname(absolutePath).toLowerCase();
-    // serve's ETag: sha1 over the extension, a dash and the contents.
-    const etag = `"${createHash("sha1").update(ext).update("-").update(body).digest("hex")}"`;
-    const contentType = CONTENT_TYPES[ext];
-    const compressible = Boolean(contentType && COMPRESSIBLE.test(contentType));
     const entry = {
       mtimeMs: stats.mtimeMs,
       size: stats.size,
-      body,
-      etag,
-      contentType,
-      compressible,
-      gzipped: compressible && body.length >= GZIP_THRESHOLD_BYTES ? gzipSync(body) : null,
+      ...fileEntry(await readFile(absolutePath), path.extname(absolutePath).toLowerCase()),
     };
     files.set(absolutePath, entry);
     return entry;
+  };
+
+  // ─── Link previews for shared lists (#1261) ───
+  //
+  // A crawler doesn't run the app, so the page's own og: tags are all a
+  // Slack or iMessage card can show. For a shared list's page the shell goes
+  // out with the list's name and count in them, read from the API's public
+  // route the page itself reads. Anything short of a clean answer serves the
+  // shell as it is: the generic card, which says nothing about whether the
+  // list exists.
+  const apiUpstream = upstreams.find(({ prefix }) => prefix === "/api")?.target ?? null;
+  /** path → { at, indexEtag, file | null } */
+  const previews = new Map();
+
+  const fetchSharedListSummary = (req, listId, key) =>
+    new Promise((resolve) => {
+      const transport = apiUpstream.protocol === "https:" ? https : http;
+      // The same per-client accounting as the proxy: the API's rate limit
+      // counts the crawler, not this server.
+      const remote = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+      const priorFor = req.headers["x-forwarded-for"];
+      const upstreamRequest = transport.request(
+        {
+          protocol: apiUpstream.protocol,
+          hostname: apiUpstream.hostname.replace(/^\[|\]$/g, ""),
+          port: apiUpstream.port || undefined,
+          method: "GET",
+          path: `${apiUpstream.pathname.replace(/\/+$/, "")}/api/shared/lists/${listId}/${key}?fields=summary`,
+          headers: {
+            accept: "application/json",
+            "x-forwarded-for": priorFor ? `${priorFor}, ${remote}` : remote,
+            ...(req.headers.host ? { host: req.headers.host } : {}),
+          },
+          agent: agents[apiUpstream.protocol],
+          timeout: PREVIEW_TIMEOUT_MS,
+        },
+        (response) => {
+          if (response.statusCode !== 200) {
+            response.resume();
+            resolve(null);
+            return;
+          }
+          const chunks = [];
+          let length = 0;
+          response.on("data", (chunk) => {
+            length += chunk.length;
+            // A summary is a name and a number; anything much bigger isn't one.
+            if (length > 64 * 1024) upstreamRequest.destroy();
+            else chunks.push(chunk);
+          });
+          response.on("error", () => resolve(null));
+          response.on("end", () => {
+            try {
+              const list = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.list;
+              const valid =
+                typeof list?.name === "string" &&
+                list.name.trim() !== "" &&
+                Number.isInteger(list.itemCount) &&
+                list.itemCount >= 0;
+              resolve(valid ? { name: list.name, itemCount: list.itemCount } : null);
+            } catch {
+              resolve(null);
+            }
+          });
+        }
+      );
+      // The whole answer, not just the connection, within the budget.
+      const timer = setTimeout(() => upstreamRequest.destroy(), PREVIEW_TIMEOUT_MS);
+      upstreamRequest.on("timeout", () => upstreamRequest.destroy());
+      upstreamRequest.on("error", () => resolve(null));
+      upstreamRequest.on("close", () => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+      upstreamRequest.end();
+    });
+
+  /** The shell with this shared list's preview in it, or null to serve the shell as it is. */
+  const sharedListShell = async (req, decoded, index) => {
+    if (!apiUpstream) return null;
+    const match = SHARED_LIST_PAGE_PATH.exec(decoded);
+    if (!match) return null;
+    // Exactly as asked: the API checks the key against the id as spelled, so
+    // two spellings of one id are two links, one of which may not work.
+    const cacheKey = `${match[1]}/${match[2]}`;
+    const cached = previews.get(cacheKey);
+    if (cached && cached.indexEtag === index.etag && Date.now() - cached.at < PREVIEW_TTL_MS) return cached.file;
+
+    const summary = await fetchSharedListSummary(req, match[1], match[2]);
+    const file = summary
+      ? fileEntry(Buffer.from(templateSharedListHtml(index.body.toString("utf8"), summary)), ".html")
+      : null;
+    previews.delete(cacheKey);
+    previews.set(cacheKey, { at: Date.now(), indexEtag: index.etag, file });
+    // Oldest first out: a Map iterates in insertion order.
+    while (previews.size > PREVIEW_CACHE_MAX) previews.delete(previews.keys().next().value);
+    return file;
   };
 
   const sendFile = (req, res, file, servedPath) => {
@@ -331,6 +476,7 @@ export const createWebServer = ({ root, headers = [], upstreams = [], log = (m) 
     if (!file) {
       servedPath = path.join(rootDir, "index.html");
       file = await loadFile(servedPath);
+      if (file) file = (await sharedListShell(req, decoded, file)) ?? file;
     }
     if (!file) {
       sendText(res, 404, "Not Found");

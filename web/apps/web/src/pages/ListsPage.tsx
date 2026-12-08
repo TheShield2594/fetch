@@ -4,7 +4,9 @@ import { useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowDownUp,
   ArrowRightLeft,
+  ArrowUpDown,
   Check,
   CheckSquare,
   Clapperboard,
@@ -51,6 +53,9 @@ import { moveItem, ReorderControls, useDragReorder } from "../components/tv/reor
 import { ACTION_MENU_ITEM as menuItemClass, ActionMenu } from "../components/ActionMenu";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { inBulkChunks } from "../utils/bulkChunks";
+import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
+import { request } from "../api/client";
+import { currentIdentity } from "../api/runtime";
 
 /*
  * Lists.
@@ -120,9 +125,39 @@ function forgetLegacySort(listId: string): boolean {
   }
 }
 
+// The direction of the sort (#1266) is this browser's own, per list: the list
+// keeps its sort key, and the TV row, Stremio and the shared page serve that
+// key in its default direction. Only a flipped direction is stored.
+const SORT_DIRECTION_PREFIX = "fetch:list-sort-dir:";
+
+function readSortReversed(listId: string): boolean {
+  try {
+    return window.localStorage.getItem(SORT_DIRECTION_PREFIX + listId) === "reversed";
+  } catch {
+    return false;
+  }
+}
+
+function writeSortReversed(listId: string, reversed: boolean): void {
+  try {
+    if (reversed) window.localStorage.setItem(SORT_DIRECTION_PREFIX + listId, "reversed");
+    else window.localStorage.removeItem(SORT_DIRECTION_PREFIX + listId);
+  } catch {
+    // Storage unavailable: the direction lasts for this visit only.
+  }
+}
+
 // Metadata rows are backfilled in the background, so an item can arrive without
 // one. Fall back to the title captured when it was added before showing the bare
 // IMDb ID, which is never what the user is looking for.
+// Copies a shared list into the current profile, in the shared list's order
+// (#1258). Here rather than with the other list calls in api/lists.ts, which
+// every page's first load carries, because only this page makes it.
+const copySharedList = (listId: string, key: string) =>
+  request<{ list: CatalogList }>(`/shared/lists/${encodeURIComponent(listId)}/${encodeURIComponent(key)}/copy`, {
+    method: "POST",
+  });
+
 const itemKey = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
 
 /**
@@ -615,6 +650,7 @@ function ListView({
   const [sortOverride, setSortOverride] = useState<SortOption | null>(
     legacySort && legacySort !== DEFAULT_SORT ? legacySort : null
   );
+  const [sortReversed, setSortReversed] = useState(() => readSortReversed(list.id));
   const [filterQuery, setFilterQuery] = useState("");
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
   // Reorder mode: the order being arranged, or null when not arranging.
@@ -654,6 +690,12 @@ function ListView({
     setSortOverride(sort);
     setRenderLimit(RENDER_PAGE_SIZE);
     void saveSort(sort, previous);
+  };
+  const toggleSortDirection = () => {
+    const next = !sortReversed;
+    setSortReversed(next);
+    setRenderLimit(RENDER_PAGE_SIZE);
+    writeSortReversed(list.id, next);
   };
 
   // A sort picked in this browser before the list kept its own goes to the
@@ -742,8 +784,8 @@ function ListView({
   const displayedItems = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
     const matching = q ? items.filter((item) => itemName(item).toLowerCase().includes(q)) : items;
-    return sortItems(matching, sortBy);
-  }, [items, filterQuery, sortBy]);
+    return sortItems(matching, sortBy, sortReversed);
+  }, [items, filterQuery, sortBy, sortReversed]);
 
   // What the grid is a window onto: the arrangement while arranging (all of
   // it, filter or not), the sorted and filtered titles otherwise. Arranging
@@ -1161,6 +1203,19 @@ function ListView({
               <option key={value} value={value}>{label}</option>
             ))}
           </SelectField>
+          {sortBy !== "manual" && (
+            <button
+              type="button"
+              onClick={toggleSortDirection}
+              aria-pressed={sortReversed}
+              aria-label="Reverse order"
+              title={sortReversed ? "Back to the usual order" : "Reverse order"}
+              className={`${iconButton} ${sortReversed ? "bg-accent-500/15 text-accent-text" : ""}`}
+              style={sortReversed ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
+            >
+              {sortReversed ? <ArrowDownUp className="h-4 w-4" /> : <ArrowUpDown className="h-4 w-4" />}
+            </button>
+          )}
           {canArrange && !selecting && (
             <button type="button" onClick={startArranging} aria-label="Reorder" title="Reorder" className={iconButton} style={iconButtonStyle}>
               <GripVertical className="h-4 w-4" />
@@ -1480,6 +1535,78 @@ export function ListsPage() {
     void loadLists(controller.signal);
     return () => controller.abort();
   }, [loadLists]);
+
+  // "Copy to my Fetch" from a shared list's page (#1258): the copy is made
+  // once, then the address drops the request and the copy opens. The ref
+  // keeps StrictMode's second effect, and a re-render, from copying again.
+  const copyValue = searchParams.get(COPY_SHARED_PARAM);
+  const copyStartedRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const { showToast } = useToast();
+  useEffect(() => {
+    if (copyValue === null || copyStartedRef.current === copyValue) return;
+    copyStartedRef.current = copyValue;
+    forgetSharedCopy();
+    const dropParam = () =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(COPY_SHARED_PARAM);
+          return next;
+        },
+        { replace: true }
+      );
+    const target = parseCopyShared(copyValue);
+    if (!target) {
+      dropParam();
+      return;
+    }
+    // Off the address before the request goes out, so a reload while it is
+    // out can't send a second one and make a second copy.
+    dropParam();
+    // Whose copy it is: after a profile switch (or a sign-out) the answer is
+    // about someone else's lists, so it says nothing here.
+    const identity = currentIdentity();
+    void (async () => {
+      try {
+        const { list } = await copySharedList(target.listId, target.key);
+        if (currentIdentity() !== identity) return;
+        // Left for another page meanwhile: the copy is made and the toast says
+        // so, but the user stays where they went.
+        if (!mountedRef.current) {
+          showToast(`Copied “${list.name}” to your lists`, "success");
+          return;
+        }
+        setLists((prev) => (prev.some((l) => l.id === list.id) ? prev : [...prev, list]));
+        // From the request's own render: the address it read, less the request.
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete(COPY_SHARED_PARAM);
+            next.set("list", list.id);
+            return next;
+          },
+          { replace: true }
+        );
+        showToast(`Copied “${list.name}” to your lists`, "success");
+        void loadLists();
+      } catch (err) {
+        if (currentIdentity() !== identity) return;
+        showToast(
+          err instanceof ApiError && err.status === 404
+            ? "This list isn't shared any more"
+            : `Couldn't copy the list (${reasonOf(err, "unknown error")})`,
+          "error"
+        );
+      }
+    })();
+  }, [copyValue, loadLists, setLists, setSearchParams, showToast]);
 
   // A title added to or taken off a list in the panel moves that list's count
   // and maybe its cover, on the index and in the header of an open list.

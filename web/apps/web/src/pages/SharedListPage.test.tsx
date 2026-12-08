@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedListPage } from "./SharedListPage";
 
@@ -36,6 +36,26 @@ describe("SharedListPage", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain(`/shared/lists/${ID}/${KEY}`);
     expect(init.credentials).toBe("omit");
+  });
+
+  // #1258: a plain link into the signed-in app; the page itself still makes one request.
+  it("links to the app to copy the list, without asking anything more", async () => {
+    answer(200, { list: { name: "Dunes", description: null, itemCount: 0 }, items: [] });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    const link = await screen.findByRole("link", { name: "Copy to my Fetch" });
+    expect(link).toHaveAttribute("href", `/lists?copyShared=${ID}/${KEY}`);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Noted for this tab, so a sign-in that lands elsewhere still makes the copy.
+    link.addEventListener("click", (event) => event.preventDefault());
+    // A new tab notes it there instead, so nothing is left here to replay.
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBeNull();
+    fireEvent.click(link);
+    expect(window.sessionStorage.getItem("fetch:pending-shared-copy")).toBe(`${ID}/${KEY}`);
   });
 
   it("draws the backdrop its owner chose behind the header (#1006)", async () => {

@@ -6,6 +6,7 @@ import { PosterGrid } from "../components/PosterGrid";
 import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
 import { copySharedHref, rememberSharedCopy } from "../utils/sharedCopy";
+import { formatRating, ratingLabel } from "../utils/rating";
 
 type SharedItem = {
   type: "movie" | "series";
@@ -13,6 +14,9 @@ type SharedItem = {
   name: string;
   year: number | null;
   poster: string | null;
+  /** TMDB's genres and score (#1260); absent from an older API, read as none. */
+  genres?: string[];
+  rating?: number | null;
 };
 
 type SharedList = {
@@ -140,7 +144,21 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
                     <p className="truncate text-sm font-medium">{item.name}</p>
                     <p className="text-xs" style={{ color: "var(--text-mute)" }}>
                       {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
+                      {/* TMDB's score, labelled as the signed-in cards label it (#1260). */}
+                      {item.rating != null && item.rating > 0 && (
+                        <>
+                          {" · "}
+                          <span role="img" aria-label={`TMDB: ${ratingLabel(item.rating)}`}>
+                            <span aria-hidden="true">TMDB {formatRating(item.rating)}</span>
+                          </span>
+                        </>
+                      )}
                     </p>
+                    {item.genres && item.genres.length > 0 && (
+                      <p className="truncate text-xs" style={{ color: "var(--text-dim)" }}>
+                        {item.genres.slice(0, 2).join(", ")}
+                      </p>
+                    )}
                   </figcaption>
                 </figure>
               ))}

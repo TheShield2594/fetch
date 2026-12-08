@@ -82,6 +82,28 @@ describe("SharedListPage", () => {
     expect(screen.queryByTestId("list-backdrop")).not.toBeInTheDocument();
   });
 
+  it("shows each title's TMDB rating and first two genres (#1260)", async () => {
+    answer(200, {
+      list: { name: "Dunes", description: null, itemCount: 2 },
+      items: [
+        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: null, genres: ["Science Fiction", "Adventure", "Drama"], rating: 7.83 },
+        { type: "series", imdbId: "tt2", name: "Severance", year: 2022, poster: null, genres: [], rating: null },
+      ],
+    });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    await screen.findByRole("heading", { name: "Dunes" });
+    expect(screen.getByRole("img", { name: "TMDB: Rated 7.8 out of 10" })).toBeInTheDocument();
+    expect(screen.getByText("TMDB 7.8")).toBeInTheDocument();
+    expect(screen.getByText("Science Fiction, Adventure")).toBeInTheDocument();
+    expect(screen.queryByText(/Drama/)).not.toBeInTheDocument();
+    // No rating and no genres: the caption as it was.
+    const plain = screen.getByText("Series · 2022");
+    expect(plain.textContent).toBe("Series · 2022");
+    expect(plain.closest("figcaption")?.querySelectorAll("p")).toHaveLength(2);
+  });
+
   it("says when it shows only the first part of a long list (#998)", async () => {
     answer(200, {
       list: { name: "Everything", description: null, itemCount: 1500, truncated: true },

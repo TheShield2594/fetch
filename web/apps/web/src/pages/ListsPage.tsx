@@ -26,7 +26,7 @@ import {
   Trash2,
   Tv,
 } from "lucide-react";
-import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
+import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -1464,6 +1464,76 @@ function ListView({
     }
   };
 
+  // Mark watched (#1273): the films in the selection, each logged once with
+  // its date unknown. Shows are skipped (a show is watched an episode at a
+  // time), and so are films already watched: this is not a rewatch. One
+  // after another, stopping at the first that fails (a 429 says to slow
+  // down, not to try the rest). The server takes a logged film off the
+  // watchlist when that setting is on, as it does for a single mark.
+  const markWatchedSelected = async () => {
+    const chosen = selectedItems;
+    if (chosen.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const films = chosen.filter((item) => item.type === "movie");
+      const showsSkipped = chosen.length - films.length;
+      let watched: { movies: string[]; series: string[] };
+      try {
+        watched = await api.getWatchedTitles();
+      } catch (err) {
+        showToast(`Couldn't mark them watched (${reasonOf(err, "unknown error")})`, "error");
+        return;
+      }
+      const seen = new Set(watched.movies);
+      const toLog = films.filter((item) => !seen.has(item.imdbId));
+      const alreadyWatched = films.length - toLog.length;
+      const logged: string[] = [];
+      let failure: unknown = null;
+      for (const film of toLog) {
+        try {
+          await api.logWatch({ type: "movie", imdbId: film.imdbId, watchedAt: new Date().toISOString(), dateUnknown: true });
+          logged.push(film.imdbId);
+        } catch (err) {
+          failure = err;
+          break;
+        }
+      }
+      const notes = [
+        showsSkipped > 0 ? `${plural(showsSkipped, "show")} skipped` : null,
+        alreadyWatched > 0 ? `${alreadyWatched} already watched` : null,
+      ]
+        .filter((note) => note !== null)
+        .map((note) => ` · ${note}`)
+        .join("");
+      if (logged.length > 0) {
+        // What the watched filter, Discover and the Shelf read, with these in it.
+        setWatchedTitles([...new Set([...watched.movies, ...watched.series, ...logged])]);
+        setWatchedKnown(true);
+        markWatchStateStale();
+        // Off the watchlist on the server, so off it here too.
+        if (list.kind === "watchlist") {
+          void loadItems({ quiet: true });
+          void onListsChanged();
+        }
+      }
+      if (failure !== null) {
+        // The selection stays, to try again: what was logged is skipped as watched then.
+        showToast(
+          `Marked ${logged.length} of ${plural(toLog.length, "film")} watched; couldn't mark the rest (${reasonOf(failure, "unknown error")})${notes}`,
+          "error"
+        );
+        return;
+      }
+      endSelecting();
+      showToast(
+        logged.length > 0 ? `Marked ${plural(logged.length, "film")} watched${notes}` : `Nothing to mark watched${notes}`,
+        logged.length > 0 ? "success" : "info"
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   // ─── Merge into… (#1265) ───
 
   // Only a list someone made takes the titles: the watchlist and the
@@ -2052,6 +2122,15 @@ function ListView({
               }
             </ActionMenu>
           )}
+          <button
+            type="button"
+            onClick={() => void markWatchedSelected()}
+            disabled={selected.size === 0 || bulkBusy}
+            className="btn-secondary btn-sm"
+          >
+            <Check className="h-3.5 w-3.5" />
+            Mark watched
+          </button>
           <button
             type="button"
             onClick={() => void removeSelected()}

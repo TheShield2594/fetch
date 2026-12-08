@@ -33,6 +33,7 @@ vi.mock("../api", async (importOriginal) => {
       getAddonConfig: vi.fn(),
       updateAddonConfig: vi.fn(),
       getWatchedTitles: vi.fn(),
+      logWatch: vi.fn(),
     },
   };
 });
@@ -1037,6 +1038,88 @@ describe("ListsPage inside a list", () => {
 
     expect(await screen.findByText("Couldn't copy to Watchlist (server down)")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Select Stalker" })).toBeChecked();
+  });
+
+  describe("Mark watched (#1273)", () => {
+    const logWatch = vi.mocked(api.logWatch);
+    const getWatchedTitles = vi.mocked(api.getWatchedTitles);
+
+    beforeEach(() => {
+      logWatch.mockReset();
+      logWatch.mockResolvedValue({ watchEvent: { id: "w1" } });
+      getWatchedTitles.mockReset();
+      getWatchedTitles.mockResolvedValue({ movies: ["tt-stalker"], series: [] });
+      getListItems.mockImplementation(async () => ({
+        items: [...three().items, { ...itemIn(SCIFI, "Dark"), type: "series" as const, addedAt: "2025-12-31T00:00:00.000Z" }],
+      }));
+    });
+
+    it("logs each unwatched film once with its date unknown, and counts what it skipped", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(await screen.findByText("Marked 2 films watched · 1 show skipped · 1 already watched")).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledTimes(2);
+      expect(logWatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "movie", imdbId: "tt-solaris", dateUnknown: true, watchedAt: expect.any(String) })
+      );
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ type: "movie", imdbId: "tt-mirror", dateUnknown: true }));
+      expect(logWatch).not.toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-stalker" }));
+      expect(logWatch).not.toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-dark" }));
+      // Select mode is over, and the list is unchanged.
+      expect(screen.queryByRole("checkbox", { name: "Select Solaris" })).not.toBeInTheDocument();
+      expect(screen.getByText("Solaris")).toBeInTheDocument();
+    });
+
+    it("stops at the first failure and says how many were logged, keeping the selection", async () => {
+      logWatch.mockResolvedValueOnce({ watchEvent: { id: "w1" } }).mockRejectedValueOnce(new Error("slow down"));
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(
+        await screen.findByText("Marked 1 of 3 films watched; couldn't mark the rest (slow down) · 1 show skipped")
+      ).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("checkbox", { name: "Select Solaris" })).toBeChecked();
+    });
+
+    it("is disabled with nothing selected", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      expect(screen.getByRole("button", { name: "Mark watched" })).toBeDisabled();
+    });
+
+    it("on the watchlist, reloads it so the films the server took off it leave", async () => {
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      getListItems.mockImplementation(async () => ({ items: [itemIn(WATCHLIST, "Alien")] }));
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Alien" }));
+      getListItems.mockImplementation(async () => ({ items: [] }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(await screen.findByText("Marked 1 film watched")).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-alien", dateUnknown: true }));
+      await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+    });
   });
 
   describe("range selection (#1272)", () => {

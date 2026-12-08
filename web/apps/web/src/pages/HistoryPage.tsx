@@ -631,7 +631,7 @@ export function HistoryPage() {
     }
     setSavingNote(true);
     try {
-      const { watchEvent } = await api.updateWatchEventNote(event.id, note);
+      const { watchEvent } = await api.updateWatchEvent(event.id, { note });
       const applyNote = (list: WatchEvent[]) =>
         list.map((e) => (e.id === event.id ? { ...e, note: watchEvent.note ?? null } : e));
       setFirstPage(applyNote);

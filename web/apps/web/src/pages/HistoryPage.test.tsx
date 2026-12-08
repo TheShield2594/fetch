@@ -17,7 +17,6 @@ vi.mock("../api", async (importOriginal) => {
       getWatchHistoryMonths: vi.fn(),
       deleteWatchEvent: vi.fn(),
       deleteWatchEvents: vi.fn(),
-      updateWatchEventNote: vi.fn(),
       updateWatchEvent: vi.fn(),
       logWatch: vi.fn(),
     },
@@ -44,7 +43,6 @@ const getWatchHistoryMonths = vi.mocked(api.getWatchHistoryMonths);
 const deleteWatchEvent = vi.mocked(api.deleteWatchEvent);
 const deleteWatchEvents = vi.mocked(api.deleteWatchEvents);
 const logWatch = vi.mocked(api.logWatch);
-const updateWatchEventNote = vi.mocked(api.updateWatchEventNote);
 const updateWatchEvent = vi.mocked(api.updateWatchEvent);
 
 function watched(name: string, over: Partial<WatchEvent> = {}): WatchEvent {
@@ -744,7 +742,7 @@ describe("HistoryPage notes", () => {
 
   it("adds a note to a watch that had none", async () => {
     const user = userEvent.setup();
-    updateWatchEventNote.mockResolvedValue({ watchEvent: watched("Alien", { note: "Saw it at the BFI" }) });
+    updateWatchEvent.mockResolvedValue({ watchEvent: watched("Alien", { note: "Saw it at the BFI" }) });
     renderPage();
     await screen.findByText("Alien");
 
@@ -753,13 +751,13 @@ describe("HistoryPage notes", () => {
     await user.click(screen.getByRole("button", { name: /save note/i }));
 
     expect(await screen.findByText("Saw it at the BFI")).toBeInTheDocument();
-    expect(updateWatchEventNote).toHaveBeenCalledWith(ALIEN.id, "Saw it at the BFI");
+    expect(updateWatchEvent).toHaveBeenCalledWith(ALIEN.id, { note: "Saw it at the BFI" });
     expect(screen.queryByRole("button", { name: /save note/i })).not.toBeInTheDocument();
   });
 
   it("clears a note when the field is emptied, rather than saving a blank one", async () => {
     const user = userEvent.setup();
-    updateWatchEventNote.mockResolvedValue({ watchEvent: watched("Solaris", { note: null }) });
+    updateWatchEvent.mockResolvedValue({ watchEvent: watched("Solaris", { note: null }) });
     renderPage();
     await screen.findByText("Rewatch — still holds up");
 
@@ -767,7 +765,7 @@ describe("HistoryPage notes", () => {
     await user.clear(screen.getByLabelText(/^note on solaris$/i));
     await user.click(screen.getByRole("button", { name: /save note/i }));
 
-    expect(updateWatchEventNote).toHaveBeenCalledWith(SOLARIS.id, null);
+    expect(updateWatchEvent).toHaveBeenCalledWith(SOLARIS.id, { note: null });
     await waitFor(() =>
       expect(screen.queryByText("Rewatch — still holds up")).not.toBeInTheDocument()
     );
@@ -777,7 +775,7 @@ describe("HistoryPage notes", () => {
   // typed, and the row would go on showing the old note as if nothing happened.
   it("keeps the draft open when the save fails", async () => {
     const user = userEvent.setup();
-    updateWatchEventNote.mockRejectedValue(new Error("Save failed"));
+    updateWatchEvent.mockRejectedValue(new Error("Save failed"));
     renderPage();
     await screen.findByText("Alien");
 
@@ -797,7 +795,7 @@ describe("HistoryPage notes", () => {
     await user.click(screen.getByRole("button", { name: /edit note on solaris/i }));
     await user.click(screen.getByRole("button", { name: /save note/i }));
 
-    expect(updateWatchEventNote).not.toHaveBeenCalled();
+    expect(updateWatchEvent).not.toHaveBeenCalled();
     expect(screen.getByText("Rewatch — still holds up")).toBeInTheDocument();
   });
 
@@ -810,7 +808,7 @@ describe("HistoryPage notes", () => {
     await user.type(screen.getByLabelText(/^note on alien$/i), "Never mind{Escape}");
 
     expect(screen.queryByLabelText(/^note on alien$/i)).not.toBeInTheDocument();
-    expect(updateWatchEventNote).not.toHaveBeenCalled();
+    expect(updateWatchEvent).not.toHaveBeenCalled();
   });
 });
 

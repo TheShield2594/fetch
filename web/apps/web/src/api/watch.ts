@@ -181,8 +181,9 @@ export const watchApi = {
     });
   },
   /**
-   * Changes a watch that already exists (#1303): its note, its date, or
-   * whether its date is known. Only the fields given are sent and changed;
+   * Changes a watch that already exists: its note — the only way to change
+   * one, since the note travels with the event at creation time — or (#1303)
+   * its date, or whether its date is known. Only the fields given are sent and changed;
    * `dateUnknown: true` alone keeps the date as it is.
    */
   updateWatchEvent(eventId: string, changes: { note?: string | null; watchedAt?: string; dateUnknown?: boolean }) {
@@ -190,11 +191,6 @@ export const watchApi = {
       method: "PATCH",
       body: JSON.stringify(changes),
     });
-  },
-  // Sets or clears the note on a watch that already exists — the only way to
-  // change one, since the note travels with the event at creation time.
-  updateWatchEventNote(eventId: string, note: string | null) {
-    return watchApi.updateWatchEvent(eventId, { note });
   },
   logWatch(payload: { type: "movie" | "episode"; imdbId: string; seriesImdbId?: string | undefined; season?: number | undefined; episode?: number | undefined; watchedAt: string; dateUnknown?: boolean | undefined; note?: string | null | undefined; plays?: number | undefined }) {
     return request<{ watchEvent: { id: string } }>("/watch", { method: "POST", body: JSON.stringify(payload) });

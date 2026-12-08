@@ -47,7 +47,16 @@ const BUDGET_KB = {
   // adds about 73 bytes to the entry chunk. Everything else in that batch (the
   // palette, the panel, the parsing) stays in lazy chunks. It fits in the room
   // 151 left, so the budget is not raised again.
-  initial: 151,
+  // 171: the website's translation layer (#1175) adds the approved i18next
+  // and react-i18next, and they have to be on the cold start: the shell —
+  // rail, top bar, tab bar — renders its words through t() on the first
+  // paint. main measured 150.73 kB (154,349 B), the batch 169.75 kB
+  // (173,827 B): i18next's core is 15.5 kB on its own, and the entry grew
+  // 3.5 kB for useTranslation, the English catalogue and the calls. Already
+  // the lean setup — the catalogue imported statically, initReactI18next and
+  // useTranslation only, no detector or backend plugin. Raised with room for
+  // one more shell-sized change.
+  initial: 171,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

@@ -62,4 +62,34 @@
 
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", themeBg[theme]);
+
+  // Higher contrast (#1326), per browser: "on", or "system" while the device
+  // asks for more contrast. Mirrors contrastIsMore() in src/hooks/useContrast.ts.
+  // Set here so the first paint already has the stronger tokens, and kept in
+  // step here when the device setting changes: this script runs on every
+  // page, so "Match system" follows it without the app shell carrying a hook
+  // for it (Settings → Appearance has its own while it is open).
+  var contrastQuery = "(prefers-contrast: more)";
+  function applyContrast() {
+    var choice = null;
+    var more = false;
+    try {
+      choice = localStorage.getItem("fetch:contrast");
+    } catch (e) {
+      // As above: no saved choice, so Off.
+    }
+    try {
+      more = choice === "on" || (choice === "system" && window.matchMedia(contrastQuery).matches);
+    } catch (e) {
+      more = false;
+    }
+    if (more) document.documentElement.setAttribute("data-contrast", "more");
+    else document.documentElement.removeAttribute("data-contrast");
+  }
+  applyContrast();
+  try {
+    window.matchMedia(contrastQuery).addEventListener("change", applyContrast);
+  } catch (e) {
+    // No matchMedia (or no change events): the choice still applies on each load.
+  }
 })();

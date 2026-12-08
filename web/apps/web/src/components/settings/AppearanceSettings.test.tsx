@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeContext } from "../../hooks/useTheme";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { WEEK_START_OPTIONS } from "../../utils/weekStart";
@@ -59,7 +59,7 @@ describe("AppearanceSettings", () => {
     // Labels are the select's own options, so screen-reader users hear what
     // the issue spells out: locale default, Sunday, Monday, Saturday.
     const select = screen.getByLabelText("Week starts on");
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(
       WEEK_START_OPTIONS.map((option) => option.label),
     );
     expect(select).toHaveValue("locale");
@@ -68,5 +68,93 @@ describe("AppearanceSettings", () => {
     expect(select).toHaveValue("monday");
     expect(window.localStorage.getItem("fetch_week_start")).toBe("monday");
     expect(screen.getByText(/Saved to this device/)).toBeInTheDocument();
+  });
+
+  describe("Higher contrast (#1326)", () => {
+    const html = document.documentElement;
+    const MORE = "(prefers-contrast: more)";
+
+    // A matchMedia the test can flip, with working change listeners.
+    function mockMedia(matches: boolean) {
+      const state = { matches };
+      const listeners = new Set<() => void>();
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        get matches() {
+          return query === MORE && state.matches;
+        },
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener: (_type: string, fn: () => void) => {
+          if (query === MORE) listeners.add(fn);
+        },
+        removeEventListener: (_type: string, fn: () => void) => {
+          listeners.delete(fn);
+        },
+        dispatchEvent: () => false,
+      }));
+      return (next: boolean) => {
+        state.matches = next;
+        for (const fn of listeners) fn();
+      };
+    }
+
+    const renderAppearance = () =>
+      render(
+        <ThemeContext.Provider value={{ theme: "fetch", chooseTheme: vi.fn() }}>
+          <AppearanceSettings />
+        </ThemeContext.Provider>
+      );
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      html.removeAttribute("data-contrast");
+    });
+
+    it("is off by default, and On sets data-contrast and saves it to this browser", async () => {
+      const user = userEvent.setup();
+      renderAppearance();
+
+      const select = screen.getByLabelText("Higher contrast");
+      expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Off",
+        "On",
+        "Match system",
+      ]);
+      expect(select).toHaveValue("off");
+      expect(html).not.toHaveAttribute("data-contrast");
+      expect(screen.getByText(/Saved in this browser/)).toBeInTheDocument();
+
+      await user.selectOptions(select, "on");
+      expect(window.localStorage.getItem("fetch:contrast")).toBe("on");
+      expect(html).toHaveAttribute("data-contrast", "more");
+
+      await user.selectOptions(select, "off");
+      expect(window.localStorage.getItem("fetch:contrast")).toBe("off");
+      expect(html).not.toHaveAttribute("data-contrast");
+    });
+
+    it("keeps a saved choice", () => {
+      window.localStorage.setItem("fetch:contrast", "on");
+      renderAppearance();
+      expect(screen.getByLabelText("Higher contrast")).toHaveValue("on");
+      expect(html).toHaveAttribute("data-contrast", "more");
+    });
+
+    it("Match system follows the device's contrast setting as it changes", async () => {
+      const setDevice = mockMedia(false);
+      const user = userEvent.setup();
+      renderAppearance();
+
+      await user.selectOptions(screen.getByLabelText("Higher contrast"), "system");
+      expect(window.localStorage.getItem("fetch:contrast")).toBe("system");
+      expect(html).not.toHaveAttribute("data-contrast");
+
+      act(() => setDevice(true));
+      expect(html).toHaveAttribute("data-contrast", "more");
+      act(() => setDevice(false));
+      expect(html).not.toHaveAttribute("data-contrast");
+    });
   });
 });

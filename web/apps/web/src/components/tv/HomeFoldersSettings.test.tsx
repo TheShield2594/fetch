@@ -15,6 +15,7 @@ vi.mock("../../api", async (importOriginal) => {
       saveCollections: vi.fn(),
       previewCollectionSource: vi.fn(),
       searchTmdbEntities: vi.fn(),
+      getRegionWatchProviders: vi.fn(),
       getLists: vi.fn(),
     },
   };
@@ -25,6 +26,12 @@ const getCollections = vi.mocked(api.getCollections);
 const saveCollections = vi.mocked(api.saveCollections);
 const previewCollectionSource = vi.mocked(api.previewCollectionSource);
 const searchTmdbEntities = vi.mocked(api.searchTmdbEntities);
+const getRegionWatchProviders = vi.mocked(api.getRegionWatchProviders);
+const SERVICES = [
+  { id: 8, name: "Netflix", logo: "https://image.tmdb.org/t/p/w92/n.jpg" },
+  { id: 9, name: "Amazon Prime Video", logo: null },
+  { id: 337, name: "Disney Plus", logo: null },
+];
 
 const LIST_ID = "44444444-4444-4444-8444-444444444444";
 // Made on the TV, with a field this version of the website doesn't know.
@@ -57,6 +64,7 @@ beforeEach(() => {
   });
   saveCollections.mockImplementation(async (collections, version) => ({ collections, updatedAt: "2026-10-26T11:00:00.000Z", version: version + 1 }));
   previewCollectionSource.mockResolvedValue({ metas: [] });
+  getRegionWatchProviders.mockResolvedValue({ region: "US", providers: SERVICES });
 });
 
 describe("HomeFoldersSettings", () => {
@@ -425,6 +433,12 @@ describe("HomeFoldersSettings", () => {
       expect(screen.getByRole("list", { name: "Not from studios" })).toHaveTextContent("Studio 2");
       expect(screen.getByRole("button", { name: "Netflix" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("button", { name: "Network 9999" })).toHaveAttribute("aria-pressed", "true");
+      // Keyword names aren't stored, so they show by id; services are named from the region's list.
+      expect(screen.getByRole("list", { name: "With keywords" })).toHaveTextContent("Keyword 9715Keyword 818");
+      expect(screen.getByRole("list", { name: "Without keywords" })).toHaveTextContent("Keyword 210024");
+      expect(await screen.findByRole("list", { name: "Streaming on" })).toHaveTextContent("NetflixService 119");
+      expect(screen.getByRole("list", { name: "Not on" })).toHaveTextContent("Disney Plus");
+      expect(getRegionWatchProviders).toHaveBeenCalledWith("tv", expect.anything());
 
       await user.selectOptions(screen.getByRole("combobox", { name: "Original language" }), "ja");
       await user.click(screen.getByRole("button", { name: "Update source" }));
@@ -436,6 +450,72 @@ describe("HomeFoldersSettings", () => {
       delete filters.year;
       expect(await addedSource(user)).toEqual({ ...fromTv, filters });
     });
+    it("picks keywords by name and services from the account region's list", async () => {
+      const user = userEvent.setup();
+      getRegionWatchProviders.mockResolvedValue({ region: "GB", providers: SERVICES });
+      searchTmdbEntities.mockImplementation(async (kind, q) => ({
+        results: kind !== "keyword" ? [] : q.startsWith("super") ? [{ id: 9715, name: "superhero", image: null, detail: null }] : [{ id: 210024, name: "anime", image: null, detail: null }],
+      }));
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: "Add source" }));
+      await user.click(screen.getByRole("button", { name: "TMDB" }));
+      await user.click(screen.getByText("More filters"));
+      await user.type(screen.getByLabelText("Search for a keyword: with keywords"), "superhero");
+      await user.click(await screen.findByRole("button", { name: /superhero/ }));
+      await user.type(screen.getByLabelText("Search for a keyword: without keywords"), "anime");
+      await user.click(await screen.findByRole("button", { name: /anime/ }));
+      expect(searchTmdbEntities).toHaveBeenCalledWith("keyword", "superhero", expect.anything());
+
+      const streamingOn = await screen.findByRole("combobox", { name: "Add a service: streaming on" });
+      await waitFor(() => expect(streamingOn).toBeEnabled());
+      await user.selectOptions(streamingOn, "8");
+      await user.selectOptions(streamingOn, "9");
+      // A service wanted isn't offered as one to leave out.
+      const notOn = screen.getByRole("combobox", { name: "Add a service: not on" });
+      expect(within(notOn).getAllByRole("option").map((o) => o.textContent)).toEqual(["Add a service…", "Disney Plus"]);
+      await user.selectOptions(notOn, "337");
+      expect(screen.getByRole("list", { name: "Streaming on" })).toHaveTextContent("NetflixAmazon Prime Video");
+      expect(screen.getByText(/Region: GB/)).toBeInTheDocument();
+      await user.click(screen.getAllByRole("button", { name: "Add source" })[0]!);
+
+      expect((await addedSource(user)).filters).toEqual({
+        withKeywords: "9715",
+        withoutKeywords: "210024",
+        watchRegion: "GB",
+        withWatchProviders: "8|9",
+        withoutWatchProviders: "337",
+      });
+      expect(getRegionWatchProviders).toHaveBeenCalledWith("movie", expect.anything());
+    });
+
+    it("keeps a saved source's region until its services are changed, then uses the account's", async () => {
+      const user = userEvent.setup();
+      const saved = {
+        provider: "tmdb" as const,
+        tmdbSourceType: "DISCOVER" as const,
+        title: "Swedish streaming",
+        mediaType: "MOVIE" as const,
+        sortBy: "popularity.desc",
+        filters: { watchRegion: "SE", withWatchProviders: "8" },
+      };
+      getCollections.mockResolvedValue({
+        collections: [{ ...FROM_TV, folders: [{ ...FROM_TV.folders[0]!, sources: [saved] }] }],
+        updatedAt: "2026-10-26T10:00:00.000Z",
+        version: 3,
+      });
+      await renderSection();
+
+      await user.click(screen.getByRole("button", { name: /^Edit TMDB/ }));
+      expect(await screen.findByText(/Region: SE, as saved/)).toHaveTextContent("uses yours, US");
+      await user.click(screen.getByRole("button", { name: "Remove Netflix from streaming on" }));
+      await user.selectOptions(screen.getByRole("combobox", { name: "Add a service: streaming on" }), "337");
+      expect(screen.getByText(/Region: US/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Update source" }));
+
+      expect((await addedSource(user)).filters).toEqual({ watchRegion: "US", withWatchProviders: "337" });
+    });
+
     it("updates the source that was opened even when an Undo shifts it to another place", async () => {
       const user = userEvent.setup();
       const discover = (title: string) => ({ provider: "tmdb" as const, tmdbSourceType: "DISCOVER" as const, title, mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: {} });

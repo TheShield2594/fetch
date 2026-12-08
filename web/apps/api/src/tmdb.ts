@@ -579,9 +579,11 @@ const titleMatchScore = (title: string | undefined, normalisedQuery: string): nu
 };
 
 /** What the Home folders builder can search TMDB for by name. */
-export type TmdbEntityKind = "person" | "company" | "collection";
-export const TMDB_ENTITY_KINDS: readonly TmdbEntityKind[] = ["person", "company", "collection"];
+export type TmdbEntityKind = "person" | "company" | "collection" | "keyword";
+export const TMDB_ENTITY_KINDS: readonly TmdbEntityKind[] = ["person", "company", "collection", "keyword"];
 export type TmdbEntity = { id: number; name: string; image: string | null; detail: string | null };
+/** A streaming service TMDB lists for a region, for the Home folders builder's Discover filters. */
+export type TmdbRegionProvider = { id: number; name: string; logo: string | null };
 
 export class TmdbClient {
   private static readonly baseUrl = "https://api.themoviedb.org/3";
@@ -1006,6 +1008,26 @@ export class TmdbClient {
         detail: detail || null,
       }];
     }).slice(0, 12);
+  }
+
+  /**
+   * Every service TMDB has watch data for in `region`, in TMDB's display order
+   * for that region, for the Home folders builder's "Streaming on" picker: the
+   * whole list, not the few the TV's own editor offers. Throws on a TMDB error,
+   * so the route can tell "none" from "didn't answer".
+   */
+  async regionWatchProviders(mediaType: TmdbMediaType, region: string): Promise<TmdbRegionProvider[]> {
+    type Entry = { provider_id?: number; provider_name?: string; logo_path?: string | null; display_priority?: number; display_priorities?: Record<string, number> };
+    const response = await this.request<{ results?: Entry[] }>(`/watch/providers/${mediaType}`, { watch_region: region });
+    const rank = (p: Entry) => p.display_priorities?.[region] ?? p.display_priority ?? Number.MAX_SAFE_INTEGER;
+    return (response.results ?? [])
+      .flatMap((p) => {
+        const name = p.provider_name?.trim();
+        if (!p.provider_id || !name) return [];
+        return [{ id: p.provider_id, name, logo: p.logo_path ? `${TmdbClient.logoBaseUrl}${p.logo_path}` : null, rank: rank(p) }];
+      })
+      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+      .map(({ id, name, logo }) => ({ id, name, logo }));
   }
 
   async collectionSourcePage(source: TmdbCollectionSourceQuery): Promise<MetadataPayload[]> {

@@ -1017,3 +1017,58 @@ describe("TmdbClient people (#1300)", () => {
     await expect(TmdbClient.fromKey("key").getPerson(999999999)).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe("TmdbClient Home folders pickers (#1283)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("searches keywords at /search/keyword, which have no image", async () => {
+    const fetchMock = vi.fn(async (input: URL) =>
+      input.pathname === "/3/search/keyword" ? json({ results: [{ id: 9715, name: "superhero" }, { id: 0, name: "dropped" }] }) : json({}, 404)
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { TmdbClient } = await import("./tmdb.js");
+
+    const results = await TmdbClient.fromKey("key").searchEntities("keyword", "super");
+
+    expect(results).toEqual([{ id: 9715, name: "superhero", image: null, detail: null }]);
+    expect(first(fetchMock.mock.calls, "TMDB request")[0].searchParams.get("query")).toBe("super");
+  });
+
+  it("lists a region's services in TMDB's display order for that region", async () => {
+    const fetchMock = vi.fn(async (input: URL) =>
+      input.pathname === "/3/watch/providers/tv"
+        ? json({
+            results: [
+              { provider_id: 337, provider_name: "Disney Plus", logo_path: "/d.jpg", display_priority: 1, display_priorities: { GB: 3 } },
+              { provider_id: 8, provider_name: "Netflix", logo_path: "/n.jpg", display_priority: 5, display_priorities: { GB: 1 } },
+              { provider_id: 9, provider_name: "Amazon Prime Video", logo_path: null, display_priority: 2 },
+              { provider_name: "No id" },
+            ],
+          })
+        : json({}, 404)
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { TmdbClient } = await import("./tmdb.js");
+
+    const providers = await TmdbClient.fromKey("key").regionWatchProviders("tv", "GB");
+
+    expect(providers).toEqual([
+      { id: 8, name: "Netflix", logo: "https://image.tmdb.org/t/p/w92/n.jpg" },
+      { id: 9, name: "Amazon Prime Video", logo: null },
+      { id: 337, name: "Disney Plus", logo: "https://image.tmdb.org/t/p/w92/d.jpg" },
+    ]);
+    expect(first(fetchMock.mock.calls, "TMDB request")[0].searchParams.get("watch_region")).toBe("GB");
+  });
+
+  it("throws when TMDB refuses the provider list", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ status_message: "nope" }, 401)));
+    const { TmdbClient } = await import("./tmdb.js");
+    await expect(TmdbClient.fromKey("key").regionWatchProviders("movie", "US")).rejects.toMatchObject({ status: 401 });
+  });
+});

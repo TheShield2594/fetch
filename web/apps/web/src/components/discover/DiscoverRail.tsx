@@ -32,6 +32,7 @@ export function DiscoverRail({
   marker,
   action,
   empty,
+  what,
   onSelect,
   cardState,
 }: {
@@ -48,6 +49,8 @@ export function DiscoverRail({
   action?: ReactNode | undefined;
   /** What to say when the rail loaded and came back empty; omitted hides the rail. */
   empty?: ReactNode | undefined;
+  /** What the failure lines call the rail's titles: "what's on Netflix". Its title, in lower case, by default. */
+  what?: string | undefined;
   onSelect: (item: DiscoveryItem) => void;
   /** Each card's marks and quick actions — watched, on the watchlist. */
   cardState?: ((item: TrendingMeta) => DiscoveryCardState) | undefined;
@@ -59,6 +62,7 @@ export function DiscoverRail({
   }, [items.length, loading, checkScroll]);
 
   if (!loading && !failed && items.length === 0 && !empty) return null;
+  const named = what ?? title.toLowerCase();
 
   return (
     <section>
@@ -82,13 +86,13 @@ export function DiscoverRail({
           a failed one — with the Retry above it rather than in its place. */}
       {failed && items.length > 0 && (
         <div className="mb-3">
-          <SectionError message={`Couldn't refresh ${title.toLowerCase()}.`} onRetry={onRetry ?? noop} />
+          <SectionError message={`Couldn't refresh ${named}.`} onRetry={onRetry ?? noop} />
         </div>
       )}
       {items.length === 0 && loading ? (
         <CarouselSkeleton />
       ) : items.length === 0 && failed ? (
-        <SectionError message={`Couldn't load ${title.toLowerCase()}.`} onRetry={onRetry ?? noop} />
+        <SectionError message={`Couldn't load ${named}.`} onRetry={onRetry ?? noop} />
       ) : items.length === 0 ? (
         empty
       ) : (

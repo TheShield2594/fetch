@@ -75,9 +75,10 @@ export const outboundScopeForProfile = async (profileId: string): Promise<Outbou
 // than renamed (`adoptLegacyAiConfig`).
 const CLAIMABLE_KV_KEYS = [AI_LAST_RECS_GENERATED_AT_KEY];
 
-// Region and spoiler protection, per account (lib/settings.ts). Not claimed:
-// the unsuffixed values stay as the default every account starts from.
-const ACCOUNT_PREFERENCE_KV_KEYS = ["settings:region", "settings:spoilerProtection"];
+// Region, spoiler protection and Discover's streaming services, per account
+// (lib/settings.ts). Not claimed: the unsuffixed values stay as the default
+// every account starts from.
+const ACCOUNT_PREFERENCE_KV_KEYS = ["settings:region", "settings:spoilerProtection", "settings:streamingProviders"];
 
 const OWNER_KV_KEYS = [...CLAIMABLE_KV_KEYS, AI_CONFIG_KEY, ...ACCOUNT_PREFERENCE_KV_KEYS];
 

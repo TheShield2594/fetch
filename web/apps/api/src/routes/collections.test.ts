@@ -21,9 +21,25 @@ vi.mock("../lib/stremio-helpers.js", () => ({
   buildMetasFromIds: vi.fn(),
 }));
 const tmdbEntities = vi.fn();
-vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: async () => ({ collectionSourcePage: tmdbPage, searchEntities: tmdbEntities }) }));
+const tmdbRegionProviders = vi.fn();
+vi.mock("../lib/tmdb-client.js", () => ({
+  getTmdb: async () => ({
+    collectionSourcePage: tmdbPage,
+    searchEntities: tmdbEntities,
+    regionWatchProviders: tmdbRegionProviders,
+    getLanguage: () => "en-US",
+  }),
+}));
 vi.mock("../lib/trakt-client.js", () => ({ isTraktConnected: async () => false, getTraktClient: vi.fn() }));
-vi.mock("../lib/integration-owner.js", () => ({ outboundScopeForProfile: async () => ({ allowPrivateNetwork: false }) }));
+vi.mock("../lib/integration-owner.js", () => ({
+  outboundScopeForProfile: async () => ({ allowPrivateNetwork: false }),
+  ownerForRequest: async () => "account-1",
+}));
+const regionSetting = vi.fn();
+vi.mock("../lib/settings.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/settings.js")>()),
+  getRegionSetting: (...args: unknown[]) => regionSetting(...args),
+}));
 
 // The addon's side of the conversation: what the server fetched, and what it answers.
 const guardedFetch = vi.fn();
@@ -481,5 +497,63 @@ describe("collections routes", () => {
     expect(badKind.statusCode).toBe(400);
     expect(noQuery.statusCode).toBe(400);
     expect(tmdbEntities).not.toHaveBeenCalled();
+  });
+
+  it("searches TMDB keywords by name", async () => {
+    tmdbEntities.mockResolvedValue([{ id: 9715, name: "superhero", image: null, detail: null }]);
+    const app = await buildApp();
+
+    const response = await app.inject({ method: "GET", url: "/collections/tmdb-search?kind=keyword&q=superhero", headers });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().results).toEqual([{ id: 9715, name: "superhero", image: null, detail: null }]);
+    expect(tmdbEntities).toHaveBeenCalledWith("keyword", "superhero");
+  });
+
+  describe("watch providers", () => {
+    const providers = [{ id: 8, name: "Netflix", logo: "https://image.tmdb.org/t/p/w92/n.jpg" }];
+
+    it("lists the account region's services and keeps them for the next ask", async () => {
+      // A region no other test uses, so the module-level cache starts empty for it.
+      regionSetting.mockResolvedValue("SE");
+      tmdbRegionProviders.mockResolvedValue(providers);
+      const app = await buildApp();
+
+      const first = await app.inject({ method: "GET", url: "/collections/watch-providers?type=tv", headers });
+      const second = await app.inject({ method: "GET", url: "/collections/watch-providers?type=tv", headers });
+
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({ region: "SE", providers });
+      expect(second.json()).toEqual({ region: "SE", providers });
+      expect(regionSetting).toHaveBeenCalledWith("account-1");
+      expect(tmdbRegionProviders).toHaveBeenCalledTimes(1);
+      expect(tmdbRegionProviders).toHaveBeenCalledWith("tv", "SE");
+    });
+
+    it("keeps each media type and region apart", async () => {
+      regionSetting.mockResolvedValueOnce("NO").mockResolvedValueOnce("NO").mockResolvedValueOnce("DK");
+      tmdbRegionProviders.mockResolvedValue(providers);
+      const app = await buildApp();
+
+      await app.inject({ method: "GET", url: "/collections/watch-providers?type=movie", headers });
+      await app.inject({ method: "GET", url: "/collections/watch-providers?type=tv", headers });
+      await app.inject({ method: "GET", url: "/collections/watch-providers?type=movie", headers });
+
+      expect(tmdbRegionProviders.mock.calls).toEqual([["movie", "NO"], ["tv", "NO"], ["movie", "DK"]]);
+    });
+
+    it("refuses an unknown type and answers 502 when TMDB fails, keeping nothing", async () => {
+      regionSetting.mockResolvedValue("FI");
+      tmdbRegionProviders.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce(providers);
+      const app = await buildApp();
+
+      const badType = await app.inject({ method: "GET", url: "/collections/watch-providers?type=series", headers });
+      const failed = await app.inject({ method: "GET", url: "/collections/watch-providers?type=movie", headers });
+      const retried = await app.inject({ method: "GET", url: "/collections/watch-providers?type=movie", headers });
+
+      expect(badType.statusCode).toBe(400);
+      expect(failed.statusCode).toBe(502);
+      expect(retried.json()).toEqual({ region: "FI", providers });
+    });
   });
 });

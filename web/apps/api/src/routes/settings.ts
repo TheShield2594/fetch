@@ -2,13 +2,17 @@ import { STREAMING_PROVIDERS } from "../tmdb.js";
 import type { FastifyPluginAsync } from "fastify";
 import { isAdminRequest, requireAdmin } from "../lib/request-auth.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
+import type { IntegrationOwner } from "../lib/owner-keys.js";
 import {
+  MAX_DISCOVER_PROVIDERS,
   getLanguageSetting,
   getRegionSetting,
   getSpoilerProtection,
+  getStreamingProvidersSetting,
   setLanguageSetting,
   setRegionSetting,
   setSpoilerProtection,
+  setStreamingProvidersSetting,
 } from "../lib/settings.js";
 import { OMDB_API_KEY_KV, getOmdbApiKey } from "../lib/omdb.js";
 import { TMDB_API_KEY_KV, getTmdbApiKey } from "../lib/tmdb-client.js";
@@ -18,23 +22,34 @@ import { deleteSecretKv, writeSecretKv } from "../lib/secret-store.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { failuresFrom, getJobRuns } from "../lib/job-status.js";
 import { isJobRunnable, runJobNow } from "../lib/job-registry.js";
+/**
+ * The account's preferences as both routes answer with them. Discover's
+ * streaming services are read back through the catalog, so a key dropped from
+ * `STREAMING_PROVIDERS` since it was saved is simply not there.
+ */
+const readPreferences = async (owner: IntegrationOwner) => {
+  const [language, region, spoilerProtection, streamingProviders] = await Promise.all([
+    getLanguageSetting(),
+    getRegionSetting(owner),
+    getSpoilerProtection(owner),
+    getStreamingProvidersSetting(owner),
+  ]);
+  return {
+    language,
+    region,
+    spoilerProtection,
+    streamingProviders: streamingProviders.filter((key) => key in STREAMING_PROVIDERS),
+  };
+};
+
 const settingsRoutes: FastifyPluginAsync = async (app) => {
-  // Region and spoiler protection are the caller's account's; the metadata
-  // language is the install's, so only the admin changes it (lib/settings.ts).
-  app.get("/settings/preferences", async (request) => {
-    const owner = await ownerForRequest(request);
-    const [language, region, spoilerProtection] = await Promise.all([
-      getLanguageSetting(),
-      getRegionSetting(owner),
-      getSpoilerProtection(owner),
-    ]);
-    return {
-      language,
-      region,
-      spoilerProtection,
-      availableProviders: Object.entries(STREAMING_PROVIDERS).map(([key, val]) => ({ key, ...val })),
-    };
-  });
+  // Region, spoiler protection and Discover's streaming services (#1298) are
+  // the caller's account's, shared by its profiles; the metadata language is
+  // the install's, so only the admin changes it (lib/settings.ts).
+  app.get("/settings/preferences", async (request) => ({
+    ...(await readPreferences(await ownerForRequest(request))),
+    availableProviders: Object.entries(STREAMING_PROVIDERS).map(([key, val]) => ({ key, ...val })),
+  }));
 
   app.post<{ Body: unknown }>("/settings/preferences", async (request, reply) => {
     const owner = await ownerForRequest(request);
@@ -42,8 +57,25 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
       language?: unknown;
       region?: unknown;
       spoilerProtection?: unknown;
+      streamingProviders?: unknown;
     } | null;
     if (!body) return reply.code(400).send({ error: "Body is required" });
+
+    // Checked before anything is written, so a bad list fails the whole post
+    // rather than landing after the fields beside it were saved.
+    let streamingProviders: string[] | undefined;
+    if (body.streamingProviders !== undefined) {
+      const raw: unknown = body.streamingProviders;
+      if (!Array.isArray(raw) || !raw.every((key) => typeof key === "string" && key in STREAMING_PROVIDERS)) {
+        return reply.code(400).send({
+          error: `streamingProviders must be a list of: ${Object.keys(STREAMING_PROVIDERS).join(", ")}`,
+        });
+      }
+      streamingProviders = [...new Set(raw as string[])];
+      if (streamingProviders.length > MAX_DISCOVER_PROVIDERS) {
+        return reply.code(400).send({ error: `Choose at most ${MAX_DISCOVER_PROVIDERS} streaming services` });
+      }
+    }
 
     const LANGUAGE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
     const REGION_PATTERN = /^[A-Z]{2}$/;
@@ -91,12 +123,9 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
       await setSpoilerProtection(body.spoilerProtection, owner);
     }
 
-    const [language, region, spoilerProtection] = await Promise.all([
-      getLanguageSetting(),
-      getRegionSetting(owner),
-      getSpoilerProtection(owner),
-    ]);
-    return { language, region, spoilerProtection };
+    if (streamingProviders) await setStreamingProvidersSetting(streamingProviders, owner);
+
+    return readPreferences(owner);
   });
 
   // ─── TMDB ───

@@ -1,7 +1,7 @@
 import { userMessage } from "../../utils/userMessage";
 import { useEffect, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { api } from "../../api";
+import { api, type UserPreferences } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { CalendarClock, Shield } from "lucide-react";
 import { AutoSaveStatus } from "./AutoSaveStatus";
@@ -34,6 +34,9 @@ function LocaleFilter({ id, label, value, onChange }: { id: string; label: strin
   );
 }
 
+/** How many services Discover gives a rail to; the API refuses a fourth. */
+const MAX_DISCOVER_PROVIDERS = 3;
+
 export function PreferencesSettings() {
   // Region and spoiler protection are each account's; the metadata language
   // is the server's, since everyone shares the same fetched metadata.
@@ -45,6 +48,10 @@ export function PreferencesSettings() {
   const [language, setLanguage] = useState("en-US");
   const [region, setRegion] = useState("US");
   const [spoilerProtection, setSpoilerProtection] = useState(false);
+  // The services Discover gives an "On <service>" rail (#1298), and every one
+  // there is to choose from. The account's, like the region.
+  const [streamingProviders, setStreamingProviders] = useState<string[]>([]);
+  const [availableProviders, setAvailableProviders] = useState<NonNullable<UserPreferences["availableProviders"]>>([]);
   // A failed load must not leave an editable form showing the defaults: a
   // change would then post them over the real values (for the admin, resetting
   // the server-wide metadata language and clearing every cache).
@@ -66,6 +73,8 @@ export function PreferencesSettings() {
         setLanguage(prefs.language);
         setRegion(prefs.region);
         setSpoilerProtection(prefs.spoilerProtection);
+        setStreamingProviders(prefs.streamingProviders ?? []);
+        setAvailableProviders(prefs.availableProviders ?? []);
       } catch (err) {
         if (!cancelled) setLoadError(loadErrorMessage(err, "your preferences"));
       } finally {
@@ -89,7 +98,9 @@ export function PreferencesSettings() {
    * metadata language (admin-only) back, and nothing stale overwrites a value
    * another tab changed meanwhile.
    */
-  const save = async (patch: Partial<{ language: string; region: string; spoilerProtection: boolean }>) => {
+  const save = async (
+    patch: Partial<Pick<UserPreferences, "language" | "region" | "spoilerProtection" | "streamingProviders">>
+  ) => {
     setSaving(true);
     setError(null);
     try {
@@ -97,6 +108,7 @@ export function PreferencesSettings() {
       setLanguage(updated.language);
       setRegion(updated.region);
       setSpoilerProtection(updated.spoilerProtection);
+      if (updated.streamingProviders) setStreamingProviders(updated.streamingProviders);
       setSaved(true);
     } catch (err) {
       setError(userMessage(err, "Failed to save preferences"));
@@ -168,6 +180,48 @@ export function PreferencesSettings() {
           Streaming service catalogs (Netflix, Disney+, etc.) show content available in this region.
         </p>
       </div>
+
+      {/* Discover's "On <service>" rails (#1298). Checkboxes rather than a
+          select: several can be on at once, up to three, and the rest are
+          disabled rather than refused after the click. */}
+      {availableProviders.length > 0 && (
+        <fieldset>
+          <legend className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Show on Discover</legend>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+            {availableProviders.map((provider) => {
+              const checked = streamingProviders.includes(provider.key);
+              const full = !checked && streamingProviders.length >= MAX_DISCOVER_PROVIDERS;
+              return (
+                <label
+                  key={provider.key}
+                  className={`flex items-center gap-2 py-1 text-sm [@media(pointer:coarse)]:min-h-11 ${full ? "opacity-60" : "cursor-pointer"}`}
+                  style={{ color: "var(--text)" }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={saving || full}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...streamingProviders, provider.key]
+                        : streamingProviders.filter((key) => key !== provider.key);
+                      setStreamingProviders(next);
+                      void save({ streamingProviders: next });
+                    }}
+                  />
+                  {provider.name}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+            {streamingProviders.length >= MAX_DISCOVER_PROVIDERS
+              ? `Up to ${MAX_DISCOVER_PROVIDERS}. Untick one to choose another.`
+              : `Up to ${MAX_DISCOVER_PROVIDERS}.`}{" "}
+            Each gets a row on Discover of what it carries in your streaming region.
+          </p>
+        </fieldset>
+      )}
 
       {/* Spoiler Protection — a switch rather than a checkbox: it governs an
           ongoing behaviour in Stremio, not a value being submitted. */}

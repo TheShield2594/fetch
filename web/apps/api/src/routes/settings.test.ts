@@ -20,6 +20,8 @@ const getSpoilerProtection = vi.fn();
 const setLanguageSetting = vi.fn();
 const setRegionSetting = vi.fn();
 const setSpoilerProtection = vi.fn();
+const getStreamingProvidersSetting = vi.fn();
+const setStreamingProvidersSetting = vi.fn();
 const getOmdbApiKey = vi.fn();
 const getTmdbApiKey = vi.fn();
 const getRpdbApiKey = vi.fn();
@@ -36,12 +38,15 @@ vi.mock("../lib/settings.js", () => ({
   LANGUAGE_KV_KEY: "settings:language",
   REGION_KV_KEY: "settings:region",
   SPOILER_PROTECTION_KV_KEY: "settings:spoilerProtection",
+  MAX_DISCOVER_PROVIDERS: 3,
   getLanguageSetting: () => getLanguageSetting(),
   getRegionSetting: (...a: unknown[]) => getRegionSetting(...a),
   getSpoilerProtection: (...a: unknown[]) => getSpoilerProtection(...a),
   setLanguageSetting: (...a: unknown[]) => setLanguageSetting(...a),
   setRegionSetting: (...a: unknown[]) => setRegionSetting(...a),
   setSpoilerProtection: (...a: unknown[]) => setSpoilerProtection(...a),
+  getStreamingProvidersSetting: (...a: unknown[]) => getStreamingProvidersSetting(...a),
+  setStreamingProvidersSetting: (...a: unknown[]) => setStreamingProvidersSetting(...a),
 }));
 vi.mock("../lib/omdb.js", () => ({
   OMDB_API_KEY_KV: "omdb:apiKey",
@@ -83,6 +88,8 @@ describe("settings routes", () => {
     getLanguageSetting.mockResolvedValue("en-US");
     getRegionSetting.mockResolvedValue("US");
     getSpoilerProtection.mockResolvedValue(false);
+    getStreamingProvidersSetting.mockResolvedValue([]);
+    setStreamingProvidersSetting.mockResolvedValue(undefined);
     getTmdbApiKey.mockResolvedValue({ apiKey: null, source: "none" });
     getOmdbApiKey.mockResolvedValue(null);
     getRpdbApiKey.mockResolvedValue(null);
@@ -106,10 +113,86 @@ describe("settings routes", () => {
 
       expect(res.statusCode).toBe(200);
       const body = res.json();
-      expect(body).toMatchObject({ language: "en-US", region: "US", spoilerProtection: false });
+      expect(body).toMatchObject({ language: "en-US", region: "US", spoilerProtection: false, streamingProviders: [] });
       expect(body.availableProviders).toEqual(
         expect.arrayContaining([expect.objectContaining({ key: "netflix", name: "Netflix" })])
       );
+    });
+  });
+
+  // Discover's "On <service>" rails (#1298): up to three of the catalog's
+  // keys, the account's own like the region.
+  describe("streaming services for Discover", () => {
+    it("answers with the account's own choice, leaving out keys no longer in the catalog", async () => {
+      getStreamingProvidersSetting.mockResolvedValue(["netflix", "gone", "hulu"]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/settings/preferences" });
+
+      expect(getStreamingProvidersSetting).toHaveBeenCalledWith("owner-1");
+      expect(res.json().streamingProviders).toEqual(["netflix", "hulu"]);
+    });
+
+    it("stores up to three, deduplicated, for the caller's account", async () => {
+      getStreamingProvidersSetting.mockResolvedValue(["netflix", "hulu"]);
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/settings/preferences",
+        payload: { streamingProviders: ["netflix", "hulu", "netflix"] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(setStreamingProvidersSetting).toHaveBeenCalledWith(["netflix", "hulu"], "owner-1");
+      expect(res.json()).toMatchObject({ streamingProviders: ["netflix", "hulu"] });
+    });
+
+    it("stores an empty list, which turns the rails off", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/settings/preferences", payload: { streamingProviders: [] } });
+
+      expect(res.statusCode).toBe(200);
+      expect(setStreamingProvidersSetting).toHaveBeenCalledWith([], "owner-1");
+    });
+
+    it("rejects a fourth service", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/settings/preferences",
+        payload: { streamingProviders: ["netflix", "hulu", "disney", "max"] },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(setStreamingProvidersSetting).not.toHaveBeenCalled();
+    });
+
+    it.each([[["netflix", "blockbuster"]], [["netflix", 8]], ["netflix"]])(
+      "rejects %j, saving nothing else from the post",
+      async (streamingProviders) => {
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "POST",
+          url: "/settings/preferences",
+          payload: { region: "GB", streamingProviders },
+        });
+
+        expect(res.statusCode).toBe(400);
+        expect(setStreamingProvidersSetting).not.toHaveBeenCalled();
+        expect(setRegionSetting).not.toHaveBeenCalled();
+      }
+    );
+
+    it("leaves the choice alone when a post doesn't mention it", async () => {
+      const app = await buildApp();
+
+      await app.inject({ method: "POST", url: "/settings/preferences", payload: { region: "GB" } });
+
+      expect(setStreamingProvidersSetting).not.toHaveBeenCalled();
     });
   });
 

@@ -923,11 +923,14 @@ class HomeViewModel @Inject constructor(
      */
     private fun observeProgressSourceChanges() {
         viewModelScope.launch {
-            var previousSource: com.fetch.tv.data.local.WatchProgressSource? = null
+            var previousSource: Pair<com.fetch.tv.data.local.WatchProgressSource,
+                com.fetch.tv.data.local.WatchProgressSource>? = null
             var previousProfileId: Int? = null
-            // The source this device uses, not only the synced choice: signing a provider out
-            // here falls back without changing the choice, and must clear the CW caches too.
-            traktSettingsDataStore.activeWatchProgressSource
+            // Both the synced choice and the source this device uses: signing a provider out here
+            // falls back without changing the choice, and profile sync can change the choice
+            // without this device reconciling (moving the applied source); either must clear the
+            // CW caches.
+            traktSettingsDataStore.watchProgressSourceState
                 .collect { source ->
                     val currentProfileId = profileManager.activeProfileId.value
                     val profileChanged = previousProfileId != null && previousProfileId != currentProfileId

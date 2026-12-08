@@ -785,8 +785,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val reconsiderResolvedOlderSeeds = cwOlderSeedReprocessPending
             val olderSeedGeneration = cwOlderSeedGeneration.get()
             val uncachedOlderSeedIds = olderSeedContentIds.filter { contentId ->
-                // Skip series validated recently — no new episodes expected within TTL.
-                if (olderSeedValidationFresh(contentId)) return@filter false
+                // Skip series validated recently — no new episodes expected within TTL. After a
+                // window change a cached positive resolution is re-judged regardless: its
+                // validation can last indefinitely, and the wider window may now include it.
+                if (olderSeedSkippedAsFresh(contentId, reconsiderResolvedOlderSeeds)) return@filter false
                 if (reconsiderResolvedOlderSeeds) return@filter true
                 // Allow series in disk cache to be re-resolved when their
                 // validation TTL has expired — otherwise stale badge flags
@@ -844,7 +846,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             cwProcessedOlderSeedContentIds += seed.contentId
                             // Re-check freshness — badge pipeline may have validated
                             // this series while we were processing earlier seeds.
-                            if (olderSeedValidationFresh(seed.contentId)) {
+                            if (olderSeedSkippedAsFresh(seed.contentId, reconsiderResolvedOlderSeeds)) {
                                 kotlinx.coroutines.yield()
                                 continue
                             }
@@ -893,7 +895,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                     } else {
                                         discoveredNextUpItems.toList()
                                     }
-                                    if (partialToInject.isNotEmpty()) {
+                                    // buildNextUpItem suspended: skip publishing with the old
+                                    // cutoff if the window changed meanwhile.
+                                    if (partialToInject.isNotEmpty() &&
+                                        cwOlderSeedGeneration.get() == olderSeedGeneration
+                                    ) {
                                         applyConclusiveOlderNextUpResults(
                                             resolvedItems = partialToInject,
                                             conclusivelyProcessedContentIds =
@@ -930,16 +936,18 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                     } else {
                                         discoveredNextUpItems.toList()
                                     }
-                                    applyConclusiveOlderNextUpResults(
-                                        resolvedItems = resolvedItemsToRetain,
-                                        conclusivelyProcessedContentIds =
-                                            conclusivelyProcessedOlderContentIds.toSet(),
-                                        dismissedNextUps = dismissedNextUp,
-                                        sortMode = continueWatchingSortMode,
-                                        pipelineProfileId = pipelineProfileId,
-                                        snapshotOrigin = pipelineSnapshotOrigin,
-                                        persistSnapshot = false
-                                    )
+                                    if (cwOlderSeedGeneration.get() == olderSeedGeneration) {
+                                        applyConclusiveOlderNextUpResults(
+                                            resolvedItems = resolvedItemsToRetain,
+                                            conclusivelyProcessedContentIds =
+                                                conclusivelyProcessedOlderContentIds.toSet(),
+                                            dismissedNextUps = dismissedNextUp,
+                                            sortMode = continueWatchingSortMode,
+                                            pipelineProfileId = pipelineProfileId,
+                                            snapshotOrigin = pipelineSnapshotOrigin,
+                                            persistSnapshot = false
+                                        )
+                                    }
                                     val nextContentMs = cwBadgeNextSeasonMs[seed.contentId]
                                     val deadline = nextContentMs
                                         ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000)
@@ -964,7 +972,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                         // Seeds checked above have new deadlines.
                         scheduleOlderSeedRecheck()
 
-                        if (conclusivelyProcessedOlderContentIds.isNotEmpty()) {
+                        // Re-checked after the suspending calls above.
+                        if (conclusivelyProcessedOlderContentIds.isNotEmpty() &&
+                            cwOlderSeedGeneration.get() == olderSeedGeneration
+                        ) {
                             val itemsToInject = if (cutoffMs != null) {
                                 discoveredNextUpItems.filter { item ->
                                     item.info.sortTimestamp >= cutoffMs || item.info.isReleaseAlert
@@ -3117,6 +3128,37 @@ internal fun HomeViewModel.releaseRestoredNextUpDismissals(current: NextUpDismis
 /** The older-seed pass's freshness skip, except for shows restored and not yet tried. */
 internal fun HomeViewModel.olderSeedValidationFresh(contentId: String): Boolean =
     olderSeedValidationFresh(contentId, cwRestoredNextUpIds, fullyWatchedSeriesIds::isSeriesValidationFresh)
+
+/**
+ * Whether the older-seed pass skips [contentId] as freshly validated. While reconsidering after a
+ * window change, a show with a cached positive (non-null) resolution is never skipped: its
+ * validation may last indefinitely, and the new cutoff may include it. Confirmed negative
+ * resolutions keep the freshness skip.
+ */
+internal fun HomeViewModel.olderSeedSkippedAsFresh(
+    contentId: String,
+    reconsiderResolvedOlderSeeds: Boolean
+): Boolean = olderSeedSkippedAsFresh(
+    reconsiderResolvedOlderSeeds = reconsiderResolvedOlderSeeds,
+    hasPositiveCachedResolution = {
+        synchronized(cwNextUpResolutionCache) {
+            // Through entries: a get would reorder the LRU map.
+            cwNextUpResolutionCache.entries.any { (key, value) ->
+                value != null && key.startsWith("$contentId|")
+            }
+        }
+    },
+    isValidationFresh = { olderSeedValidationFresh(contentId) }
+)
+
+internal fun olderSeedSkippedAsFresh(
+    reconsiderResolvedOlderSeeds: Boolean,
+    hasPositiveCachedResolution: () -> Boolean,
+    isValidationFresh: () -> Boolean
+): Boolean {
+    if (reconsiderResolvedOlderSeeds && hasPositiveCachedResolution()) return false
+    return isValidationFresh()
+}
 
 internal fun olderSeedValidationFresh(
     contentId: String,

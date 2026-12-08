@@ -1,5 +1,6 @@
 package com.fetch.tv.data.local
 
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -128,12 +129,26 @@ class TraktSettingsDataStore @Inject constructor(
      * also changes when a provider signs out or in here, which leaves the synced choice alone.
      */
     val activeWatchProgressSource: Flow<WatchProgressSource> = profileManager.activeProfileId.flatMapLatest { pid ->
-        factory.get(pid, FEATURE).data.map { prefs ->
-            prefs[appliedWatchProgressSourceKey]
-                ?.let { applied -> WatchProgressSource.entries.firstOrNull { it.name == applied } }
-                ?: WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
-        }
+        factory.get(pid, FEATURE).data.map { prefs -> activeSourceOf(prefs) }
     }.distinctUntilChanged()
+
+    /**
+     * The profile's stored choice paired with [activeWatchProgressSource]. The applied source only
+     * moves when this device reconciles (Tracking settings), so a stored choice changed by profile
+     * sync on a device that never reconciles would leave [activeWatchProgressSource] unchanged;
+     * observers that must react to either kind of change collect this instead.
+     */
+    val watchProgressSourceState: Flow<Pair<WatchProgressSource, WatchProgressSource>> =
+        profileManager.activeProfileId.flatMapLatest { pid ->
+            factory.get(pid, FEATURE).data.map { prefs ->
+                WatchProgressSource.fromStorage(prefs[watchProgressSourceKey]) to activeSourceOf(prefs)
+            }
+        }.distinctUntilChanged()
+
+    private fun activeSourceOf(prefs: Preferences): WatchProgressSource =
+        prefs[appliedWatchProgressSourceKey]
+            ?.let { applied -> WatchProgressSource.entries.firstOrNull { it.name == applied } }
+            ?: WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
 
     suspend fun getWatchProgressSource(profileId: Int): WatchProgressSource =
         WatchProgressSource.fromStorage(store(profileId).data.first()[watchProgressSourceKey])

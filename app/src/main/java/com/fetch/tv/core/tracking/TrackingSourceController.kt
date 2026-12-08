@@ -81,6 +81,9 @@ class TrackingSourceController @Inject constructor(
             } ?: stored.librarySourceMode
         )
         val effective = effectiveTrackingSourceSelection(requested, connectedProviderIds)
+        // What this device was using before any restoration below: the baseline when no applied
+        // source has been recorded yet (first run with this build).
+        val previouslyEffective = effectiveTrackingSourceSelection(stored, connectedProviderIds)
         if (profileManager.activeProfileId.value != profileId) return@withLock effective
 
         if (requested.watchProgressSource != stored.watchProgressSource) {
@@ -88,11 +91,15 @@ class TrackingSourceController @Inject constructor(
             settingsDataStore.setWatchProgressSource(requested.watchProgressSource, profileId)
         }
         val appliedProgress = settingsDataStore.getAppliedWatchProgressSource(profileId)
-        when (appliedProgress) {
-            // First run with this build: take what is in use now as the baseline, clearing nothing.
-            null -> settingsDataStore.setAppliedWatchProgressSource(effective.watchProgressSource, profileId)
-            effective.watchProgressSource -> Unit
-            else -> switchLocalWatchProgressSource(effective.watchProgressSource, profileId)
+        // First run with this build: the source in use before this reconcile is the baseline, so
+        // restoring an older build's fallback still switches (and clears) the local caches.
+        val baselineProgress = appliedProgress ?: previouslyEffective.watchProgressSource
+        if (baselineProgress == effective.watchProgressSource) {
+            if (appliedProgress == null) {
+                settingsDataStore.setAppliedWatchProgressSource(effective.watchProgressSource, profileId)
+            }
+        } else {
+            switchLocalWatchProgressSource(effective.watchProgressSource, profileId)
         }
 
         if (requested.librarySourceMode != stored.librarySourceMode) {
@@ -100,10 +107,13 @@ class TrackingSourceController @Inject constructor(
             settingsDataStore.setLibrarySourceMode(requested.librarySourceMode, profileId)
         }
         val appliedLibrary = settingsDataStore.getAppliedLibrarySourceMode(profileId)
-        when (appliedLibrary) {
-            null -> settingsDataStore.setAppliedLibrarySourceMode(effective.librarySourceMode, profileId)
-            effective.librarySourceMode -> Unit
-            else -> switchLocalLibrarySourceMode(effective.librarySourceMode, profileId)
+        val baselineLibrary = appliedLibrary ?: previouslyEffective.librarySourceMode
+        if (baselineLibrary == effective.librarySourceMode) {
+            if (appliedLibrary == null) {
+                settingsDataStore.setAppliedLibrarySourceMode(effective.librarySourceMode, profileId)
+            }
+        } else {
+            switchLocalLibrarySourceMode(effective.librarySourceMode, profileId)
         }
         effective
     }

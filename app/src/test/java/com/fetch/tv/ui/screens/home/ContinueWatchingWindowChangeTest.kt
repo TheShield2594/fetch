@@ -37,6 +37,46 @@ class ContinueWatchingWindowChangeTest {
         assertTrue(nextUp(sortTimestamp = 1L, isReleaseAlert = false).isWithinContinueWatchingWindow(cutoffMs = null))
     }
 
+    @Test
+    fun `a window change reconsiders a freshly validated show with a cached next up`() {
+        assertFalse(
+            olderSeedSkippedAsFresh(
+                reconsiderResolvedOlderSeeds = true,
+                hasPositiveCachedResolution = { true },
+                isValidationFresh = { true }
+            )
+        )
+    }
+
+    @Test
+    fun `a window change keeps skipping a freshly validated show with no next up`() {
+        assertTrue(
+            olderSeedSkippedAsFresh(
+                reconsiderResolvedOlderSeeds = true,
+                hasPositiveCachedResolution = { false },
+                isValidationFresh = { true }
+            )
+        )
+    }
+
+    @Test
+    fun `without a window change a freshly validated show is skipped`() {
+        assertTrue(
+            olderSeedSkippedAsFresh(
+                reconsiderResolvedOlderSeeds = false,
+                hasPositiveCachedResolution = { true },
+                isValidationFresh = { true }
+            )
+        )
+        assertFalse(
+            olderSeedSkippedAsFresh(
+                reconsiderResolvedOlderSeeds = true,
+                hasPositiveCachedResolution = { false },
+                isValidationFresh = { false }
+            )
+        )
+    }
+
     private fun nextUp(sortTimestamp: Long, isReleaseAlert: Boolean) = NextUpInfo(
         contentId = "series",
         contentType = "series",

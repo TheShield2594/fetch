@@ -4,7 +4,9 @@ import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.WatchProgressSource
 import com.fetch.tv.domain.model.LibrarySourceMode
+import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +88,41 @@ class TrackingSourceMemoryTest {
     }
 
     @Test
+    fun `a fallback stored by an older build switches local caches when no source was applied yet`() = runTest {
+        // Upgrade from a build without the applied keys: this device was on Fetch sync.
+        val stored = Stored(
+            WatchProgressSource.FETCH_SYNC,
+            LibrarySourceMode.LOCAL,
+            rememberedProgress = WatchProgressSource.TRAKT,
+            rememberedLibrary = LibrarySourceMode.TRAKT
+        )
+        val cache = mockk<ContinueWatchingEnrichmentCache>(relaxed = true)
+
+        controller(stored, cache).reconcileConnectedProviders(setOf(TrackingProviderId.TRAKT))
+
+        assertEquals(WatchProgressSource.TRAKT, stored.progress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.library)
+        assertEquals(WatchProgressSource.TRAKT, stored.appliedProgress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.appliedLibrary)
+        // Fetch sync's local progress must not mix into Trakt's.
+        coVerify(exactly = 1) { cache.saveInProgressSnapshot(emptyList(), true, any()) }
+        coVerify(exactly = 1) { cache.saveNextUpSnapshot(emptyList(), true, any()) }
+    }
+
+    @Test
+    fun `the first reconcile without an applied source only records the baseline`() = runTest {
+        val stored = Stored(WatchProgressSource.TRAKT, LibrarySourceMode.TRAKT)
+        val cache = mockk<ContinueWatchingEnrichmentCache>(relaxed = true)
+
+        controller(stored, cache).reconcileConnectedProviders(setOf(TrackingProviderId.TRAKT))
+
+        assertEquals(WatchProgressSource.TRAKT, stored.appliedProgress)
+        assertEquals(LibrarySourceMode.TRAKT, stored.appliedLibrary)
+        coVerify(exactly = 0) { cache.saveInProgressSnapshot(any(), any(), any()) }
+        coVerify(exactly = 0) { cache.saveNextUpSnapshot(any(), any(), any()) }
+    }
+
+    @Test
     fun `another provider connecting keeps the fallback and the remembered choice`() = runTest {
         val stored = Stored(
             WatchProgressSource.FETCH_SYNC,
@@ -122,7 +159,10 @@ class TrackingSourceMemoryTest {
         assertNull(stored.rememberedLibrary)
     }
 
-    private fun controller(stored: Stored): TrackingSourceController {
+    private fun controller(
+        stored: Stored,
+        enrichmentCache: ContinueWatchingEnrichmentCache = mockk(relaxed = true)
+    ): TrackingSourceController {
         val settings = mockk<TraktSettingsDataStore>(relaxed = true)
         coEvery { settings.getWatchProgressSource(1) } answers { stored.progress }
         coEvery { settings.getLibrarySourceMode(1) } answers { stored.library }
@@ -139,7 +179,7 @@ class TrackingSourceMemoryTest {
         return TrackingSourceController(
             settings, TrackingProgressProviderRegistry(emptySet()), TrackingLibraryProviderRegistry(emptySet()),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk<ProfileManager> { every { activeProfileId } returns MutableStateFlow(1) }
+            enrichmentCache, mockk<ProfileManager> { every { activeProfileId } returns MutableStateFlow(1) }
         )
     }
 }

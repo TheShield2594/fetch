@@ -355,6 +355,25 @@ describe("DataSettings", () => {
       expect(screen.getByRole("alertdialog", { name: "Import second.json?" })).toBeInTheDocument();
     });
 
+    it("ignores a file whose read finishes after a later pick", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      let finishFirstRead: (text: string) => void = () => {};
+      const slow = file("", "first.json", "application/json");
+      slow.text = () => new Promise<string>((resolve) => (finishFirstRead = resolve));
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, slow);
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "second.json", "application/json"));
+      await screen.findByRole("alertdialog", { name: "Import second.json?" });
+
+      finishFirstRead(JSON.stringify(ACCOUNT_FILE));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(accountDataMock.previewAccountImport).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("alertdialog", { name: "Import first.json?" })).not.toBeInTheDocument();
+      expect(screen.getByRole("alertdialog", { name: "Import second.json?" })).toBeInTheDocument();
+    });
+
     it("starts each file's review from its own matches", async () => {
       accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
       const user = userEvent.setup();

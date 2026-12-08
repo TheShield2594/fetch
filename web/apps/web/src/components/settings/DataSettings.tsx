@@ -280,7 +280,10 @@ export function DataSettings() {
   // Picking a file only reads it: nothing is sent until the preview is confirmed.
   const pickJsonFile = async (file: File) => {
     clearMessages();
+    // A later pick bumps the counter while this file is still being read.
+    const selection = reviewRequest.current;
     const text = await file.text();
+    if (selection !== reviewRequest.current) return;
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(text);
@@ -303,7 +306,10 @@ export function DataSettings() {
 
   const pickCsvFile = async (file: File) => {
     clearMessages();
+    // A later pick bumps the counter while this file is still being read.
+    const selection = reviewRequest.current;
     const csv = await file.text();
+    if (selection !== reviewRequest.current) return;
     const read = previewHistoryCsv(csv);
     if ("error" in read) {
       setPreview(null);
@@ -315,7 +321,10 @@ export function DataSettings() {
 
   const pickExternalFile = async (file: File) => {
     clearMessages();
+    // A later pick bumps the counter while this file is still being read.
+    const selection = reviewRequest.current;
     const csv = await file.text();
+    if (selection !== reviewRequest.current) return;
     // Each tracker's columns are its own, and the server knows them; the
     // preview only needs to say how much is in the file.
     const rows = Math.max(0, csvRecords(csv).length - 1);

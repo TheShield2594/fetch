@@ -1629,9 +1629,10 @@ function ListView({
           if (from >= current.length) return true;
           const window = current.slice(from, from + MAX_REORDER_ITEMS);
           const moved = window.filter((item) => added.has(itemKey(item)));
-          // Every window has to let at least one older title past the new ones.
-          if (moved.length >= MAX_REORDER_ITEMS) throw new Error("too many to place");
           const last = from + window.length >= current.length;
+          // A window before the last has to let at least one older title past
+          // the new ones, or the walk would never get any further.
+          if (!last && moved.length >= MAX_REORDER_ITEMS) throw new Error("too many to place");
           const stretch = last
             ? wanted.slice(from)
             : [...window.filter((item) => !added.has(itemKey(item))), ...moved.sort((a, b) => rank(a) - rank(b))];

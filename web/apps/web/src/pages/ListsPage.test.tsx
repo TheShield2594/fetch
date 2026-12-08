@@ -1953,6 +1953,56 @@ describe("ListsPage merging a list into another (#1265)", () => {
     expect(reorderList.mock.calls[0]![2]).toBe(4999);
   });
 
+  // What the server does with a move: refuse it unless it names the stretch
+  // at `from` (at most 5,000 titles), then write the whole order.
+  const serverMove = async (_listId: string, items: { type: string; imdbId: string }[], from?: number) => {
+    const current = sortItems(horrorItems, "manual");
+    const key = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
+    const segment = new Set(current.slice(from!, from! + items.length).map(key));
+    if (items.length > 5000 || items.some((item) => !segment.has(key(item)))) {
+      throw new ApiError("The list changed; reload it and arrange again", 409);
+    }
+    const byKey = new Map(current.map((item) => [key(item), item]));
+    const ordered = [...current.slice(0, from), ...items.map((item) => byKey.get(key(item))!), ...current.slice(from! + items.length)];
+    horrorItems = ordered.map((item, position) => ({ ...item, position }));
+  };
+
+  it("places a merge of exactly 5,000 titles in this list's order with one move", async () => {
+    // Oldest first, so the server's newest-first order for them is reversed.
+    scifiItems = Array.from({ length: 5000 }, (_, i) => ({
+      ...itemIn(SCIFI, `Film${String(i).padStart(4, "0")}`),
+      position: i,
+      addedAt: new Date(Date.UTC(2025, 0, 1) + i * 60_000).toISOString(),
+    }));
+    horrorItems = horrorItems.map((item, i) => ({ ...item, addedAt: new Date(Date.UTC(2024, 0, 1) + i).toISOString() }));
+    addToListBulk.mockImplementation(async (listId, items) => {
+      if (listId === HORROR.id) {
+        horrorItems = [
+          ...horrorItems,
+          ...items.map((item, i) => ({
+            ...itemIn(HORROR, item.title ?? item.imdbId),
+            addedAt: new Date(Date.UTC(2026, 1, 1) + horrorItems.length * 1000 + i).toISOString(),
+          })),
+        ];
+      }
+      return { added: items };
+    });
+    reorderList.mockImplementation(serverMove);
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0000");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    // Not findByText: querying a page of 5,000 titles over and over is slower
+    // than the toast stays up.
+    await waitFor(() => expect(reorderList).toHaveBeenCalledTimes(1), { timeout: 20_000 });
+    const order = sortItems(horrorItems, "manual").map((item) => item.imdbId);
+    expect(order.slice(0, 2)).toEqual(["tt-stalker", "tt-alien"]);
+    expect(order.slice(2)).toEqual(scifiItems.map((item) => item.imdbId));
+  }, 30_000);
+
   it("walks a changed stretch longer than the 5,000-title cap in windows, each a move the server takes", async () => {
     // One arranged title, then 5,000 older never-arranged ones: the new titles
     // land between them, so the stretch to rearrange is 5,003 long.
@@ -1963,19 +2013,7 @@ describe("ListsPage merging a list into another (#1265)", () => {
         addedAt: new Date(Date.UTC(2025, 0, 1) - i * 60_000).toISOString(),
       })),
     ];
-    // What the server does with a move: refuse it unless it names the stretch
-    // at `from`, then write the whole order.
-    reorderList.mockImplementation(async (_listId, items, from) => {
-      const current = sortItems(horrorItems, "manual");
-      const key = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
-      const segment = new Set(current.slice(from!, from! + items.length).map(key));
-      if (items.length > 5000 || items.some((item) => !segment.has(key(item)))) {
-        throw new ApiError("The list changed; reload it and arrange again", 409);
-      }
-      const byKey = new Map(current.map((item) => [key(item), item]));
-      const ordered = [...current.slice(0, from), ...items.map((item) => byKey.get(key(item))!), ...current.slice(from! + items.length)];
-      horrorItems = ordered.map((item, position) => ({ ...item, position }));
-    });
+    reorderList.mockImplementation(serverMove);
     const user = userEvent.setup();
     renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");

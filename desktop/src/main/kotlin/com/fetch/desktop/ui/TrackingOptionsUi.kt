@@ -55,11 +55,11 @@ fun TrackingOptionsSection(state: AppState) {
             SettingsChoice(
                 "Watch progress source",
                 "Whose resume points fill Continue Watching, besides what you play here.",
-                o.progress.takeIf { it in progress } ?: progress.first(),
+                state.watchProgressSource,
                 WatchProgressSourceOption.entries.filter { it in progress }.map { DropdownOption(it, it.label) }
             ) { v ->
+                // Saving a new source drops the old one's resume points and syncs (AppState.updateSettings).
                 state.updateTracking { it.copy(watchProgressSource = v.name) }
-                state.syncTracking()
             }
         }
         SettingsStepper(

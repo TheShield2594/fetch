@@ -96,28 +96,39 @@ class SimklClient(
     }
 
     /**
-     * Everything watched, from `sync/all-items` for movies, shows and anime: movies that are
-     * completed or have a last-watched time, and every episode with a watched time.
+     * Everything watched, from `sync/all-items` for movies, shows and anime: movies Simkl lists
+     * as completed (a movie being watched has a last-watched time too, so that alone isn't
+     * enough), and every episode with a watched time, which is kept for Next Up.
      */
     suspend fun watched(tokens: TrackingTokens): RemoteWatched {
         val movies = mutableSetOf<String>()
         val episodes = mutableMapOf<String, MutableSet<Pair<Int, Int>>>()
+        val watchedAt = mutableMapOf<String, Long>()
+        val showTitles = mutableMapOf<String, String>()
         for (type in MEDIA_TYPES) {
             for (entry in allItems(tokens, type, status = null)) {
                 val imdb = entry.media?.imdb() ?: continue
                 if (entry.isMovie(type)) {
-                    if (entry.lastWatchedAt != null || entry.status == "completed") movies += imdb
+                    if (entry.status == "completed") {
+                        movies += imdb
+                        parseIsoEpochMs(entry.lastWatchedAt)?.let { watchedAt[imdb] = it }
+                    }
                     continue
                 }
+                entry.media?.title?.takeIf { it.isNotBlank() }?.let { showTitles.putIfAbsent(imdb, it) }
                 for (season in entry.seasons.orEmpty()) for (ep in season.episodes.orEmpty()) {
                     if (ep.watchedAt == null) continue
                     val s = ep.tvdb?.season ?: season.number ?: continue
                     val e = ep.tvdb?.episode ?: ep.number ?: continue
                     episodes.getOrPut(imdb) { mutableSetOf() } += s to e
+                    parseIsoEpochMs(ep.watchedAt)?.let { at ->
+                        val id = "$imdb:$s:$e"
+                        watchedAt[id] = maxOf(at, watchedAt[id] ?: 0L)
+                    }
                 }
             }
         }
-        return RemoteWatched(movies, episodes)
+        return RemoteWatched(movies, episodes, watchedAt, showTitles)
     }
 
     /**

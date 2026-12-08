@@ -340,7 +340,10 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
     },
     "trakt_settings": {
       "dynamicKeys": false,
-      "keptOnDevice": [],
+      "keptOnDevice": [
+        "applied_library_source_mode",
+        "applied_watch_progress_source"
+      ],
       "keys": {
         "continue_watching_days_cap": "int",
         "dismissed_next_up_keys": "string_set",

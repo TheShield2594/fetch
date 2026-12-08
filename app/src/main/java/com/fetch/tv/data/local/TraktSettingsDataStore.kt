@@ -1,5 +1,6 @@
 package com.fetch.tv.data.local
 
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -15,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -51,6 +53,8 @@ class TraktSettingsDataStore @Inject constructor(
 ) {
     companion object {
         const val FEATURE = "trakt_settings"
+        const val APPLIED_WATCH_PROGRESS_SOURCE_KEY = "applied_watch_progress_source"
+        const val APPLIED_LIBRARY_SOURCE_MODE_KEY = "applied_library_source_mode"
         const val CONTINUE_WATCHING_DAYS_CAP_ALL = 0
         const val DEFAULT_CONTINUE_WATCHING_DAYS_CAP = 60
         const val DEFAULT_SHOW_UNAIRED_NEXT_UP = true
@@ -76,6 +80,8 @@ class TraktSettingsDataStore @Inject constructor(
     private val librarySourceModeKey = stringPreferencesKey("library_source_mode")
     private val rememberedWatchProgressSourceKey = stringPreferencesKey("remembered_watch_progress_source")
     private val rememberedLibrarySourceModeKey = stringPreferencesKey("remembered_library_source_mode")
+    private val appliedWatchProgressSourceKey = stringPreferencesKey(APPLIED_WATCH_PROGRESS_SOURCE_KEY)
+    private val appliedLibrarySourceModeKey = stringPreferencesKey(APPLIED_LIBRARY_SOURCE_MODE_KEY)
     private val moreLikeThisSourceKey = stringPreferencesKey("more_like_this_source")
     private val simklAnimeIdPreferenceKey = stringPreferencesKey("simkl_anime_id_preference")
 
@@ -116,6 +122,33 @@ class TraktSettingsDataStore @Inject constructor(
             WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
         }
     }.stateIn(scope, SharingStarted.Eagerly, DEFAULT_WATCH_PROGRESS_SOURCE)
+
+    /**
+     * The source this device's progress caches are switched to: the applied source once this
+     * device has reconciled one, else the profile's stored choice. Unlike [watchProgressSource] it
+     * also changes when a provider signs out or in here, which leaves the synced choice alone.
+     */
+    val activeWatchProgressSource: Flow<WatchProgressSource> = profileManager.activeProfileId.flatMapLatest { pid ->
+        factory.get(pid, FEATURE).data.map { prefs -> activeSourceOf(prefs) }
+    }.distinctUntilChanged()
+
+    /**
+     * The profile's stored choice paired with [activeWatchProgressSource]. The applied source only
+     * moves when this device reconciles (Tracking settings), so a stored choice changed by profile
+     * sync on a device that never reconciles would leave [activeWatchProgressSource] unchanged;
+     * observers that must react to either kind of change collect this instead.
+     */
+    val watchProgressSourceState: Flow<Pair<WatchProgressSource, WatchProgressSource>> =
+        profileManager.activeProfileId.flatMapLatest { pid ->
+            factory.get(pid, FEATURE).data.map { prefs ->
+                WatchProgressSource.fromStorage(prefs[watchProgressSourceKey]) to activeSourceOf(prefs)
+            }
+        }.distinctUntilChanged()
+
+    private fun activeSourceOf(prefs: Preferences): WatchProgressSource =
+        prefs[appliedWatchProgressSourceKey]
+            ?.let { applied -> WatchProgressSource.entries.firstOrNull { it.name == applied } }
+            ?: WatchProgressSource.fromStorage(prefs[watchProgressSourceKey])
 
     suspend fun getWatchProgressSource(profileId: Int): WatchProgressSource =
         WatchProgressSource.fromStorage(store(profileId).data.first()[watchProgressSourceKey])
@@ -220,6 +253,30 @@ class TraktSettingsDataStore @Inject constructor(
         store(profileId).edit { prefs ->
             prefs[librarySourceModeKey] = mode.name
         }
+    }
+
+    /**
+     * The watch progress source this device last switched its local caches to. Kept on the device
+     * (not in the synced settings): the stored choice is the profile's, shared with the website and
+     * other devices, while what this device can use depends on what is signed in here.
+     */
+    suspend fun getAppliedWatchProgressSource(profileId: Int): WatchProgressSource? {
+        val stored = store(profileId).data.first()[appliedWatchProgressSourceKey]
+        return WatchProgressSource.entries.firstOrNull { it.name == stored }
+    }
+
+    suspend fun setAppliedWatchProgressSource(source: WatchProgressSource, profileId: Int) {
+        store(profileId).edit { prefs -> prefs[appliedWatchProgressSourceKey] = source.name }
+    }
+
+    /** The library source this device last refreshed for; kept on the device, as above. */
+    suspend fun getAppliedLibrarySourceMode(profileId: Int): LibrarySourceMode? {
+        val stored = store(profileId).data.first()[appliedLibrarySourceModeKey]
+        return LibrarySourceMode.entries.firstOrNull { it.name == stored }
+    }
+
+    suspend fun setAppliedLibrarySourceMode(mode: LibrarySourceMode, profileId: Int) {
+        store(profileId).edit { prefs -> prefs[appliedLibrarySourceModeKey] = mode.name }
     }
 
     suspend fun getRememberedWatchProgressSource(profileId: Int): WatchProgressSource? {

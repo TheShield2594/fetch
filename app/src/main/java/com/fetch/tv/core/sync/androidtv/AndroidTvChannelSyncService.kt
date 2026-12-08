@@ -15,7 +15,9 @@ import com.fetch.tv.data.local.hides
 import com.fetch.tv.data.local.ContinueWatchingEnrichmentCache
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.data.local.TraktSettingsDataStore
+import com.fetch.tv.core.tracking.isNextUpWithinContinueWatchingWindow
 import com.fetch.tv.domain.model.WatchProgress
+import com.fetch.tv.domain.repository.WatchProgressRepository
 import com.fetch.tv.ui.screens.home.ContinueWatchingItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +59,8 @@ class AndroidTvChannelSyncService @Inject constructor(
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val tvRecommendationManager: TvRecommendationManager,
     private val launcherExposureGate: LauncherExposureGate,
-    private val profileManager: com.fetch.tv.core.profile.ProfileManager
+    private val profileManager: com.fetch.tv.core.profile.ProfileManager,
+    private val watchProgressRepository: WatchProgressRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -194,45 +197,13 @@ class AndroidTvChannelSyncService @Inject constructor(
         nextUp: List<CachedNextUpItem>,
         settings: ChannelSettingsSnapshot
     ): List<WatchProgress> {
-        val cutoffMs = if (settings.daysCap == TraktSettingsDataStore.CONTINUE_WATCHING_DAYS_CAP_ALL) {
-            null
-        } else {
-            val windowMs = settings.daysCap.toLong() * 24L * 60L * 60L * 1000L
-            System.currentTimeMillis() - windowMs
-        }
-
-        // Filter in-progress items by days cap
-        val filteredInProgress = inProgress
-            .filter { cutoffMs == null || it.lastWatched >= cutoffMs }
-
-        // Filter next-up items: exclude unaired (launcher should only show playable content),
-        // respect days cap and dismissed keys
-        val filteredNextUp = nextUp
-            .filter { it.hasAired }  // Never show unaired in launcher — can't be played
-            .filter { cutoffMs == null || it.lastWatched >= cutoffMs }
-            .filter { !settings.dismissedNextUp.hides(it) }
-
-        // Deduplicate: in-progress wins over next-up for same contentId
-        val inProgressContentIds = filteredInProgress.mapTo(mutableSetOf()) { it.contentId }
-        val deduplicatedNextUp = filteredNextUp.filter { it.contentId !in inProgressContentIds }
-
-        // Sort: in-progress by lastWatched, next-up by sortTimestamp (which is
-        // releaseTimestamp for release alerts, lastWatched for regular next-up).
-        // This mirrors the in-app CW order for aired content in both sort modes.
-        data class SortableItem(val watchProgress: WatchProgress, val sortKey: Long)
-
-        val inProgressSorted = filteredInProgress.map { item ->
-            SortableItem(item.toWatchProgress(settings.useEpisodeThumbnails), item.lastWatched)
-        }
-
-        val nextUpSorted = deduplicatedNextUp.map { item ->
-            SortableItem(item.toWatchProgress(settings.useEpisodeThumbnails), item.sortTimestamp)
-        }
-
-        return (inProgressSorted + nextUpSorted)
-            .sortedByDescending { it.sortKey }
-            .map { it.watchProgress }
-            .distinctBy { it.contentId }
+        // The same window as Home's row: the active tracking provider's cutoff (only Trakt has
+        // one; null means no window).
+        val cutoffMs = watchProgressRepository.activeProviderContinueWatchingCutoffEpochMs(
+            daysCap = settings.daysCap,
+            nowEpochMs = System.currentTimeMillis()
+        )
+        return buildLauncherChannelItems(inProgress, nextUp, settings, cutoffMs)
     }
 
     data class ChannelSettingsSnapshot(
@@ -240,6 +211,51 @@ class AndroidTvChannelSyncService @Inject constructor(
         val dismissedNextUp: com.fetch.tv.data.local.NextUpDismissals,
         val useEpisodeThumbnails: Boolean
     )
+}
+
+/**
+ * Pure part of [AndroidTvChannelSyncService.buildChannelItems], with the window's
+ * [cutoffMs] (null = no window) already resolved.
+ */
+internal fun buildLauncherChannelItems(
+    inProgress: List<CachedInProgressItem>,
+    nextUp: List<CachedNextUpItem>,
+    settings: AndroidTvChannelSyncService.ChannelSettingsSnapshot,
+    cutoffMs: Long?
+): List<WatchProgress> {
+    // Filter in-progress items by the window (as Home does, by last watched)
+    val filteredInProgress = inProgress
+        .filter { cutoffMs == null || it.lastWatched >= cutoffMs }
+
+    // Filter next-up items: exclude unaired (launcher should only show playable content),
+    // respect the window and dismissed keys. As on Home, a next-up is judged by its sort
+    // timestamp and release alerts are kept whatever the window.
+    val filteredNextUp = nextUp
+        .filter { it.hasAired }  // Never show unaired in launcher — can't be played
+        .filter { isNextUpWithinContinueWatchingWindow(it.sortTimestamp, it.isReleaseAlert, cutoffMs) }
+        .filter { !settings.dismissedNextUp.hides(it) }
+
+    // Deduplicate: in-progress wins over next-up for same contentId
+    val inProgressContentIds = filteredInProgress.mapTo(mutableSetOf()) { it.contentId }
+    val deduplicatedNextUp = filteredNextUp.filter { it.contentId !in inProgressContentIds }
+
+    // Sort: in-progress by lastWatched, next-up by sortTimestamp (which is
+    // releaseTimestamp for release alerts, lastWatched for regular next-up).
+    // This mirrors the in-app CW order for aired content in both sort modes.
+    data class SortableItem(val watchProgress: WatchProgress, val sortKey: Long)
+
+    val inProgressSorted = filteredInProgress.map { item ->
+        SortableItem(item.toWatchProgress(settings.useEpisodeThumbnails), item.lastWatched)
+    }
+
+    val nextUpSorted = deduplicatedNextUp.map { item ->
+        SortableItem(item.toWatchProgress(settings.useEpisodeThumbnails), item.sortTimestamp)
+    }
+
+    return (inProgressSorted + nextUpSorted)
+        .sortedByDescending { it.sortKey }
+        .map { it.watchProgress }
+        .distinctBy { it.contentId }
 }
 
 /**

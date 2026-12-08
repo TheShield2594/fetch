@@ -43,6 +43,9 @@ vi.mock("../lib/watch-event.js", () => watchEventMock);
 const droppedMock = { getDroppedSeriesIds: vi.fn(async () => new Set<string>()) };
 vi.mock("../lib/dropped-shows.js", () => droppedMock);
 
+const traktClientMock = { removeTraktHistory: vi.fn() };
+vi.mock("../lib/trakt-client.js", () => traktClientMock);
+
 const buildApp = (): Promise<FastifyInstance> =>
   buildRouteApp(() => import("./watch.js"));
 
@@ -317,12 +320,11 @@ describe("watch routes", () => {
         episodes: [{ imdbId: "kitsu:1376", season: 1, episode: 5, name: "Cowboy Bebop" }],
       });
 
-      prismaMock.watchEvent.deleteMany.mockResolvedValue({ count: 1 });
+      prismaMock.$queryRaw.mockResolvedValue([{ traktHistoryId: null }]);
       const removed = await app.inject({ method: "DELETE", url: `/watch/movie/${encodeURIComponent("tmdb:603")}` });
       expect(removed.statusCode).toBe(204);
-      expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tmdb:603" },
-      });
+      const [, ...values] = prismaMock.$queryRaw.mock.calls.at(-1)!;
+      expect(values).toEqual([PROFILE_ID, "tmdb:603"]);
       await app.close();
     });
   });
@@ -419,7 +421,7 @@ describe("watch routes", () => {
     });
 
     it("deletes a movie watch event without touching series progress", async () => {
-      txMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, type: "movie", seriesImdbId: null });
+      txMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, type: "movie", seriesImdbId: null, traktHistoryId: null });
       const app = await buildApp();
       const response = await app.inject({ method: "DELETE", url: `/watch/${EVENT_ID}` });
 
@@ -427,6 +429,24 @@ describe("watch routes", () => {
       expect(txMock.watchEvent.delete).toHaveBeenCalledWith({ where: { id: EVENT_ID } });
       expect(txMock.seriesProgress.upsert).not.toHaveBeenCalled();
       expect(txMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("removes a Trakt-linked play from Trakt's history too, after the delete", async () => {
+      txMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, type: "movie", seriesImdbId: null, traktHistoryId: 987n });
+      const app = await buildApp();
+      const response = await app.inject({ method: "DELETE", url: `/watch/${EVENT_ID}` });
+
+      expect(response.statusCode).toBe(204);
+      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [987n], expect.anything());
+    });
+
+    it("sends nothing to Trakt when the watch event isn't there", async () => {
+      txMock.watchEvent.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+      const response = await app.inject({ method: "DELETE", url: `/watch/${EVENT_ID}` });
+
+      expect(response.statusCode).toBe(404);
+      expect(traktClientMock.removeTraktHistory).not.toHaveBeenCalled();
     });
 
     it("rewinds series progress to the next-latest episode after deleting an episode event", async () => {
@@ -506,7 +526,7 @@ describe("watch routes", () => {
       expect(response.json()).toEqual({ deleted: 1 });
       expect(txMock.watchEvent.findMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
-        select: { type: true, seriesImdbId: true },
+        select: { type: true, seriesImdbId: true, traktHistoryId: true },
       });
       expect(txMock.watchEvent.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
@@ -514,6 +534,20 @@ describe("watch routes", () => {
       // Only a film among the rows: no series progress to recompute.
       expect(txMock.seriesProgress.upsert).not.toHaveBeenCalled();
       expect(txMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("removes the picked plays that came from Trakt from Trakt's history", async () => {
+      txMock.watchEvent.findMany.mockResolvedValue([
+        { type: "movie", seriesImdbId: null, traktHistoryId: 11n },
+        { type: "movie", seriesImdbId: null, traktHistoryId: null },
+      ]);
+      txMock.watchEvent.deleteMany.mockResolvedValue({ count: 2 });
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/watch/delete", payload: { ids: [EVENT_ID, OTHER_ID] } });
+
+      expect(response.json()).toEqual({ deleted: 2 });
+      // The helper skips the unlinked row; the route hands it every row's id.
+      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [11n, null], expect.anything());
     });
 
     it("winds series progress back once per series, not once per row", async () => {
@@ -576,16 +610,19 @@ describe("watch routes", () => {
   });
 
   describe("DELETE /watch/movie/:imdbId", () => {
-    it("removes every play of the film in this profile", async () => {
-      prismaMock.watchEvent.deleteMany.mockResolvedValue({ count: 2 });
+    it("removes every play of the film in this profile, on Trakt as well", async () => {
+      prismaMock.$queryRaw.mockResolvedValue([{ traktHistoryId: 5n }, { traktHistoryId: null }]);
       const app = await buildApp();
 
       const response = await app.inject({ method: "DELETE", url: "/watch/movie/tt1" });
 
       expect(response.statusCode).toBe(204);
-      expect(prismaMock.watchEvent.deleteMany).toHaveBeenCalledWith({
-        where: { profileId: PROFILE_ID, type: "movie", imdbId: "tt1" },
-      });
+      // One DELETE … RETURNING, bound to this profile and film.
+      const [sql, ...values] = prismaMock.$queryRaw.mock.calls[0]!;
+      expect((sql as string[]).join("?")).toMatch(/DELETE FROM "WatchEvent"[\s\S]*RETURNING "traktHistoryId"/);
+      expect(values).toEqual([PROFILE_ID, "tt1"]);
+      // The Trakt removals are the ids of exactly the rows removed.
+      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [5n, null], expect.anything());
       await app.close();
     });
   });

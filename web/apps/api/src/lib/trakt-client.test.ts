@@ -15,13 +15,17 @@ const makeLogger = (): FastifyBaseLogger =>
   }) as unknown as FastifyBaseLogger;
 
 const prismaMock = {
-  traktToken: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
+  traktToken: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+  $executeRaw: vi.fn(),
   kV: { findUnique: vi.fn(), upsert: vi.fn() },
   item: { upsert: vi.fn() },
   listItem: { findMany: vi.fn(), create: vi.fn(), delete: vi.fn() },
   watchEvent: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   playbackProgress: { findMany: vi.fn(), upsert: vi.fn() },
-  $transaction: vi.fn(async (operations: unknown[]) => Promise.all(operations)),
+  profile: { findUnique: vi.fn() },
+  $transaction: vi.fn(async (operations: unknown): Promise<unknown> =>
+    typeof operations === "function" ? (operations as (tx: unknown) => unknown)(prismaMock) : Promise.all(operations as unknown[])
+  ),
 };
 
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -158,7 +162,7 @@ describe("trakt-client", () => {
         accessToken: "stale-token",
         refreshToken: "refresh-token",
       });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       let callCount = 0;
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init?: RequestInit) => {
@@ -191,7 +195,7 @@ describe("trakt-client", () => {
 
       expect(result).toBe(1n);
       // Into the profile's own row, and only if it still exists.
-      expect(prismaMock.traktToken.updateMany).toHaveBeenCalledWith(
+      expect(prismaMock.traktToken.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "p1" },
           data: expect.objectContaining({ accessToken: "fresh-token", refreshToken: "fresh-refresh" }),
@@ -207,7 +211,7 @@ describe("trakt-client", () => {
         accessToken: "stale-token",
         refreshToken: "refresh-token",
       });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       const fetchMock = vi.fn().mockImplementation(async (url: URL | string) => {
         const href = url.toString();
@@ -247,7 +251,7 @@ describe("trakt-client", () => {
     it("sends Trakt the decrypted access token, and re-encrypts a refreshed pair", async () => {
       const { SECRET_CONTEXT, decryptSecret, accessToken, refreshToken } = await encrypted();
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken, refreshToken });
-      prismaMock.traktToken.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.traktToken.update.mockResolvedValue({});
 
       let seenAuth: string | undefined;
       let scrobbled = false;
@@ -274,7 +278,7 @@ describe("trakt-client", () => {
       await pushTraktScrobble("stop", { type: "movie", imdbId: "tt1", progress: 100, profileId: "p1" }, makeLogger());
 
       expect(seenAuth).toBe("Bearer fresh-at");
-      const stored = first(prismaMock.traktToken.updateMany.mock.calls, "prismaMock.traktToken.updateMany call")[0].data;
+      const stored = first(prismaMock.traktToken.update.mock.calls, "prismaMock.traktToken.update call")[0].data;
       expect(stored.accessToken).not.toBe("fresh-at");
       expect(decryptSecret(SECRET_CONTEXT.traktAccessToken, stored.accessToken)).toBe("fresh-at");
       expect(decryptSecret(SECRET_CONTEXT.traktRefreshToken, stored.refreshToken)).toBe("fresh-rt");
@@ -346,8 +350,9 @@ describe("trakt-client", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it("warns and stops at the configured max pages even if more pages are reported", async () => {
+    it("warns, stops at the configured max pages and says the walk was cut short", async () => {
       process.env.TRAKT_POLL_MAX_PAGES = "1";
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "3";
       vi.resetModules();
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
 
@@ -364,11 +369,39 @@ describe("trakt-client", () => {
       const logger = makeLogger();
       const result = await client.fetchMovieHistory(logger, "2020-01-01T00:00:00Z");
 
-      expect(result).toHaveLength(1);
+      // Past the poll cap the walk carries on, as far as the backfill cap.
+      expect(result.items).toHaveLength(3);
+      expect(result.truncated).toBe(true);
+      const pages = fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("page"));
+      expect(pages).toEqual(["1", "2", "3"]);
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ path: "/sync/history/movies" }),
         "Reached maximum Trakt pagination limit"
       );
+    });
+
+    it("reads a window longer than the poll cap in full rather than dropping its oldest plays", async () => {
+      process.env.TRAKT_POLL_MAX_PAGES = "1";
+      // Set here, not inherited from the test before: the 3 pages must fit under it.
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "3";
+      vi.resetModules();
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "x-pagination-page-count": "3" }),
+        json: async () => [{ movie: { ids: { imdb: "tt1" } } }],
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      const result = await client.fetchMovieHistory(makeLogger(), "2020-01-01T00:00:00Z");
+
+      expect(result.items).toHaveLength(3);
+      expect(result.truncated).toBe(false);
+      for (const [url] of fetchMock.mock.calls) expect(String(url)).toContain("start_at=");
     });
 
     it("refuses to hand a linked list's sync only the first pages of a list", async () => {
@@ -1251,6 +1284,615 @@ describe("trakt-client", () => {
 
       expect(result.importedWatchEvents.episodes).toBe(3);
       expect(prismaMock.item.upsert).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("token refresh — one at a time", () => {
+    const ok = (body: unknown) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
+    const unauthorized = () => ({ ok: false, status: 401, headers: new Headers(), text: async () => "unauthorized" });
+
+    it("spends the refresh token once when parallel requests 401 together", async () => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "stale", refreshToken: "rt-1" });
+      prismaMock.traktToken.update.mockResolvedValue({});
+      let releaseRefresh: () => void = () => {};
+      const refreshGate = new Promise<void>((resolve) => (releaseRefresh = resolve));
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
+        if (String(url).includes("/oauth/token")) {
+          await refreshGate;
+          return { ok: true, status: 200, json: async () => ({ access_token: "fresh", refresh_token: "rt-2" }) };
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === "Bearer fresh" ? ok([]) : unauthorized();
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient, traktNeedsReconnect } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      const logger = makeLogger();
+      const all = Promise.all([
+        client.fetchWatchedMovies(logger),
+        client.fetchWatchedShows(logger),
+        client.fetchWatchlistMovies(logger),
+        client.fetchWatchlistShows(logger),
+      ]);
+      // Let every request reach its 401 before the one refresh answers.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      releaseRefresh();
+      await expect(all).resolves.toHaveLength(4);
+
+      const refreshes = fetchMock.mock.calls.filter(([url]) => String(url).includes("/oauth/token"));
+      expect(refreshes).toHaveLength(1);
+      expect(prismaMock.traktToken.update).toHaveBeenCalledTimes(1);
+      expect(traktNeedsReconnect("p1")).toBe(false);
+    });
+
+    it("retries with the current token, without refreshing, a request sent before a refresh landed", async () => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "stale", refreshToken: "rt-1" });
+      prismaMock.traktToken.update.mockResolvedValue({});
+      let slowSent = false;
+      let releaseSlow: () => void = () => {};
+      const slowGate = new Promise<void>((resolve) => (releaseSlow = resolve));
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
+        const href = String(url);
+        if (href.includes("/oauth/token")) {
+          return { ok: true, status: 200, json: async () => ({ access_token: "fresh", refresh_token: "rt-2" }) };
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        if (href.includes("/sync/watched/shows") && !slowSent) {
+          // Sent with the stale token; its 401 comes back after the refresh.
+          slowSent = true;
+          await slowGate;
+          return unauthorized();
+        }
+        return auth === "Bearer fresh" ? ok([]) : unauthorized();
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      const slow = client.fetchWatchedShows(makeLogger());
+      await client.fetchWatchedMovies(makeLogger());
+      releaseSlow();
+      await expect(slow).resolves.toEqual([]);
+
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/oauth/token"))).toHaveLength(1);
+    });
+
+    it("fails the request without a sign-in alert, and without adopting the stored pair, when invalid_grant means the row was replaced", async () => {
+      prismaMock.traktToken.findUnique
+        // The client is built from the old pair…
+        .mockResolvedValueOnce({ accessToken: "stale", refreshToken: "rt-1" })
+        // …and by the time Trakt refuses it, another process has stored a new one.
+        .mockResolvedValue({ accessToken: "fresh", refreshToken: "rt-2" });
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
+        if (String(url).includes("/oauth/token")) {
+          return { ok: false, status: 400, text: async () => '{"error":"invalid_grant"}' };
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === "Bearer fresh" ? ok([{ movie: { ids: { imdb: "tt1" } } }]) : unauthorized();
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient, traktNeedsReconnect } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      await expect(client.fetchWatchedMovies(makeLogger())).rejects.toThrow(/replaced while this request/);
+
+      expect(traktNeedsReconnect("p1")).toBe(false);
+      expect(prismaMock.traktToken.update).not.toHaveBeenCalled();
+      // Nothing was sent with the stored pair by this client.
+      expect(
+        fetchMock.mock.calls.some(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === "Bearer fresh")
+      ).toBe(false);
+    });
+
+    it("doesn't store or use a refreshed pair once the row holds a different connection's token", async () => {
+      prismaMock.traktToken.findUnique
+        // The client is built from account A's pair…
+        .mockResolvedValueOnce({ accessToken: "stale", refreshToken: "rt-a" })
+        // …and by the time A's refresh lands, account B is connected on the row.
+        .mockResolvedValue({ accessToken: "b-at", refreshToken: "rt-b" });
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string) =>
+        String(url).includes("/oauth/token")
+          ? { ok: true, status: 200, json: async () => ({ access_token: "a-fresh", refresh_token: "rt-a2" }) }
+          : unauthorized()
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { getTraktClient, traktNeedsReconnect } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      await expect(client.fetchWatchedMovies(makeLogger())).rejects.toThrow(/connection changed/);
+
+      // B's tokens stay, nobody is asked to sign in, and nothing was retried with A's new pair.
+      expect(prismaMock.traktToken.update).not.toHaveBeenCalled();
+      expect(traktNeedsReconnect("p1")).toBe(false);
+      expect(
+        fetchMock.mock.calls.some(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === "Bearer a-fresh")
+      ).toBe(false);
+    });
+
+    it("doesn't let a request for the old account join a refresh of the new account's token", async () => {
+      // Two clients on one row: A's built first, B's after a reconnect.
+      prismaMock.traktToken.findUnique.mockResolvedValueOnce({ accessToken: "a-at", refreshToken: "rt-a" });
+      const { TraktClient } = await import("../trakt.js");
+      const clientA = await TraktClient.create(prismaMock as never, "p1");
+      prismaMock.traktToken.findUnique.mockResolvedValueOnce({ accessToken: "b-at", refreshToken: "rt-b" });
+      const clientB = await TraktClient.create(prismaMock as never, "p1");
+      // B is what's stored now, so A's refresh can't be persisted.
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "b-at", refreshToken: "rt-b" });
+
+      let releaseRefresh: () => void = () => {};
+      const gate = new Promise<void>((resolve) => (releaseRefresh = resolve));
+      const spent: string[] = [];
+      const fetchMock = vi.fn().mockImplementation(async (url: URL | string, init: RequestInit) => {
+        if (String(url).includes("/oauth/token")) {
+          const token = (JSON.parse(init.body as string) as { refresh_token: string }).refresh_token;
+          spent.push(token);
+          await gate;
+          return { ok: true, status: 200, json: async () => ({ access_token: `${token}-fresh`, refresh_token: `${token}-next` }) };
+        }
+        const auth = (init.headers as Record<string, string>).Authorization;
+        return auth === "Bearer rt-b-fresh" ? ok([]) : unauthorized();
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const b = clientB.fetchWatchedMovies(makeLogger());
+      const a = clientA.fetchWatchedMovies(makeLogger());
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      releaseRefresh();
+
+      await expect(b).resolves.toEqual([]);
+      // A spent its own token rather than joining B's, and wasn't served B's pair.
+      await expect(a).rejects.toThrow(/connection changed/);
+      expect(spent.sort()).toEqual(["rt-a", "rt-b"]);
+    });
+
+    it("still flags the profile for sign-in when the stored token is the one Trakt refused", async () => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "stale", refreshToken: "rt-1" });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: URL | string) =>
+          String(url).includes("/oauth/token")
+            ? { ok: false, status: 400, text: async () => '{"error":"invalid_grant"}' }
+            : unauthorized()
+        )
+      );
+
+      const { getTraktClient, traktNeedsReconnect } = await import("./trakt-client.js");
+      const client = await getTraktClient("p1");
+      await expect(client.fetchWatchedMovies(makeLogger())).rejects.toThrow(/Reconnect Trakt/);
+      expect(traktNeedsReconnect("p1")).toBe(true);
+    });
+  });
+
+  describe("pollTraktHistory — cut short by the page cap", () => {
+    const stubKv = (rows: { lastPolledAt?: string; backfilledAt?: string; activities?: string }) => {
+      prismaMock.kV.findUnique.mockImplementation(async ({ where }: { where: { key: string } }) => {
+        const value = {
+          "trakt:lastPolledAt:profile-1": rows.lastPolledAt,
+          "trakt:historyBackfilledAt:profile-1": rows.backfilledAt,
+          "trakt:lastActivities:profile-1": rows.activities,
+        }[where.key];
+        return value ? { value } : null;
+      });
+    };
+    const upsertedKeys = () =>
+      prismaMock.kV.upsert.mock.calls.map(([args]) => (args as { where: { key: string } }).where.key);
+    const upsertedValue = (key: string) =>
+      (prismaMock.kV.upsert.mock.calls.find(([args]) => (args as { where: { key: string } }).where.key === key)?.[0] as
+        | { create: { value: string } }
+        | undefined)?.create.value;
+
+    // Every history page claims more pages follow.
+    const stubEndlessHistory = () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: URL) => {
+        const href = String(url);
+        if (href.includes("/sync/history/movies")) {
+          const page = Number(new URL(href).searchParams.get("page"));
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({ "x-pagination-page-count": "9" }),
+            json: async () => [{ id: 1000 + page, watched_at: "2026-01-02T00:00:00Z", movie: { ids: { imdb: `tt${page}` } } }],
+          };
+        }
+        return { ok: true, status: 200, headers: new Headers(), json: async () => [] };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+
+    beforeEach(() => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+      prismaMock.watchEvent.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+    });
+
+    it("keeps the watermark where it was after an incremental poll that couldn't reach its oldest plays", async () => {
+      process.env.TRAKT_POLL_MAX_PAGES = "1";
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "2";
+      vi.resetModules();
+      stubKv({ lastPolledAt: "2026-01-01T00:00:00.000Z", backfilledAt: "2026-01-01T00:00:00.000Z" });
+      stubEndlessHistory();
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const logger = makeLogger();
+      const result = await pollTraktHistory(logger, "profile-1");
+
+      expect(result.truncated).toBe(true);
+      // What did arrive is stored (and re-polling it is a no-op, by history id)…
+      expect(prismaMock.watchEvent.create).toHaveBeenCalledTimes(2);
+      // …but the window is not recorded as covered.
+      expect(upsertedKeys()).not.toContain("trakt:lastPolledAt:profile-1");
+      expect(logger.warn).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("keeping the watermark"));
+    });
+
+    it("records a cut-short backfill as partial, not complete, and says so", async () => {
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "2";
+      vi.resetModules();
+      stubKv({});
+      stubEndlessHistory();
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const logger = makeLogger();
+      const result = await pollTraktHistory(logger, "profile-1");
+
+      expect(result).toMatchObject({ fullBackfill: true, truncated: true });
+      expect(upsertedKeys()).toContain("trakt:lastPolledAt:profile-1");
+      expect(JSON.parse(upsertedValue("trakt:historyBackfilledAt:profile-1")!)).toMatchObject({ partial: true, maxPages: 2 });
+      expect(logger.warn).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("oldest plays were not imported"));
+    });
+
+    it("doesn't re-walk a partial backfill under the same cap, but does once the cap is raised", async () => {
+      const partial = JSON.stringify({ partial: true, at: "2026-01-01T00:00:00.000Z", maxPages: 2 });
+      const startAts = async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => [] });
+        vi.stubGlobal("fetch", fetchMock);
+        const { pollTraktHistory } = await import("./trakt-client.js");
+        return (await pollTraktHistory(makeLogger(), "profile-1")).fullBackfill;
+      };
+
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "2";
+      vi.resetModules();
+      stubKv({ lastPolledAt: "2026-01-01T00:00:00.000Z", backfilledAt: partial });
+      expect(await startAts()).toBe(false);
+
+      process.env.TRAKT_BACKFILL_MAX_PAGES = "10";
+      vi.resetModules();
+      expect(await startAts()).toBe(true);
+    });
+  });
+
+  describe("pollTraktHistory — backdated plays (last_activities)", () => {
+    const WATERMARK = "2026-03-01T00:00:00.000Z";
+    const stubKv = (activities?: {
+      movies: string | null;
+      episodes: string | null;
+      moviePlays?: number;
+      episodePlays?: number;
+    }) => {
+      prismaMock.kV.findUnique.mockImplementation(async ({ where }: { where: { key: string } }) => {
+        if (where.key === "trakt:lastPolledAt:profile-1" || where.key === "trakt:historyBackfilledAt:profile-1") {
+          return { value: WATERMARK };
+        }
+        if (where.key === "trakt:lastActivities:profile-1" && activities) return { value: JSON.stringify(activities) };
+        return null;
+      });
+    };
+    const stubTrakt = (options: {
+      activities: { movies: string; episodes: string };
+      windowMovies?: unknown[];
+      allMovies?: unknown[];
+      plays?: { movies: number; episodes: number };
+    }) => {
+      const fetchMock = vi.fn().mockImplementation(async (url: URL) => {
+        const href = String(url);
+        const body = href.includes("/sync/last_activities")
+          ? { movies: { watched_at: options.activities.movies }, episodes: { watched_at: options.activities.episodes } }
+          : href.includes("/users/me/stats")
+            ? options.plays
+              ? { movies: { plays: options.plays.movies }, episodes: { plays: options.plays.episodes } }
+              : {}
+          : href.includes("/sync/history/movies")
+            ? href.includes("start_at=")
+              ? (options.windowMovies ?? [])
+              : (options.allMovies ?? [])
+            : [];
+        return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+    const wideHistoryCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
+      fetchMock.mock.calls.map(([url]) => String(url)).filter((href) => href.includes("/sync/history/") && !href.includes("start_at="));
+
+    const backdated = { id: 77, watched_at: "2025-06-01T20:00:00.000Z", movie: { ids: { imdb: "tt77" } } };
+
+    beforeEach(() => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+      prismaMock.watchEvent.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+    });
+
+    it("walks the movie history when its activity moved but the window shows nothing new, and imports the backdated play", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" });
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        allMovies: [backdated],
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const result = await pollTraktHistory(makeLogger(), "profile-1");
+
+      // Only the kind whose activity moved.
+      expect(wideHistoryCalls(fetchMock)).toEqual([expect.stringContaining("/sync/history/movies")]);
+      expect(result.importedWatchEvents.movies).toBe(1);
+      expect(prismaMock.watchEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ imdbId: "tt77", traktHistoryId: 77n, watchedAt: new Date(backdated.watched_at) }),
+      });
+      expect(prismaMock.kV.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { key: "trakt:lastActivities:profile-1" },
+          create: expect.objectContaining({
+            value: JSON.stringify({
+              movies: "2026-03-02T00:00:00.000Z",
+              episodes: "2026-03-01T00:00:00.000Z",
+              moviePlays: null,
+              episodePlays: null,
+            }),
+          }),
+        })
+      );
+    });
+
+    it("stays in the window when a play watched since the last change explains the activity", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" });
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        windowMovies: [{ id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } }],
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+    });
+
+    it("walks the history when a backdated play lands beside a live one (more plays than the window shows)", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z", moviePlays: 10, episodePlays: 50 });
+      const live = { id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } };
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        windowMovies: [live],
+        allMovies: [live, backdated],
+        // Two new plays; the window shows one.
+        plays: { movies: 12, episodes: 50 },
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const result = await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([expect.stringContaining("/sync/history/movies")]);
+      expect(result.importedWatchEvents.movies).toBe(2);
+      expect(prismaMock.kV.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { key: "trakt:lastActivities:profile-1" },
+          create: expect.objectContaining({ value: expect.stringContaining('"moviePlays":12') }),
+        })
+      );
+    });
+
+    it("keeps the last activity seen when stats can't be read, so the next poll judges the change again", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z", moviePlays: 10, episodePlays: 50 });
+      const live = { id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } };
+      const fetchMock = vi.fn().mockImplementation(async (url: URL) => {
+        const href = String(url);
+        if (href.includes("/users/me/stats")) return { ok: false, status: 503, headers: new Headers(), text: async () => "down" };
+        const body = href.includes("/sync/last_activities")
+          ? { movies: { watched_at: "2026-03-02T00:00:00.000Z" }, episodes: { watched_at: "2026-03-01T00:00:00.000Z" } }
+          : href.includes("/sync/history/movies")
+            ? [live]
+            : [];
+        return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+      expect(prismaMock.kV.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { key: "trakt:lastActivities:profile-1" },
+          create: expect.objectContaining({
+            value: JSON.stringify({
+              movies: "2026-03-01T00:00:00.000Z",
+              episodes: "2026-03-01T00:00:00.000Z",
+              moviePlays: 10,
+              episodePlays: 50,
+            }),
+          }),
+        })
+      );
+    });
+
+    it("takes off the watchlist only titles a reconcile brought a new play for", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" });
+      const old = { id: 5, watched_at: "2020-01-01T20:00:00.000Z", movie: { ids: { imdb: "tt5" } } };
+      stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        allMovies: [old, backdated],
+      });
+      // The old play is already stored; the backdated one is new.
+      prismaMock.watchEvent.findUnique.mockImplementation(async ({ where }: { where: { traktHistoryId: bigint } }) =>
+        where.traktHistoryId === 5n ? { id: "w5", traktHistoryId: 5n, plays: 1 } : null
+      );
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(watchlistWatchedMock.removeWatchedFromWatchlist).toHaveBeenCalledWith(
+        "profile-1",
+        [{ type: "movie", imdbId: "tt77" }],
+        expect.anything()
+      );
+    });
+
+    it("stays in the window when the play totals match the new plays it shows, or lag behind them", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z", moviePlays: 10, episodePlays: 50 });
+      const fetchMock = stubTrakt({
+        activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" },
+        windowMovies: [{ id: 80, watched_at: "2026-03-02T00:00:00.000Z", movie: { ids: { imdb: "tt80" } } }],
+        // Stats cached by Trakt: not yet counting the live play.
+        plays: { movies: 10, episodes: 50 },
+      });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+    });
+
+    it("costs one request when nothing changed, and only records the activity the first time", async () => {
+      stubKv();
+      const fetchMock = stubTrakt({ activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-02T00:00:00.000Z" } });
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      // No previous activity to compare against: nothing to widen for.
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+      expect(prismaMock.kV.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { key: "trakt:lastActivities:profile-1" } })
+      );
+
+      vi.resetModules();
+      vi.clearAllMocks();
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+      stubKv({ movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-02T00:00:00.000Z" });
+      const again = stubTrakt({ activities: { movies: "2026-03-02T00:00:00.000Z", episodes: "2026-03-02T00:00:00.000Z" } });
+      const { pollTraktHistory: pollAgain } = await import("./trakt-client.js");
+      await pollAgain(makeLogger(), "profile-1");
+      expect(wideHistoryCalls(again)).toEqual([]);
+    });
+
+    it("polls the window as before when last_activities can't be read", async () => {
+      stubKv({ movies: "2026-03-01T00:00:00.000Z", episodes: "2026-03-01T00:00:00.000Z" });
+      const fetchMock = vi.fn().mockImplementation(async (url: URL) =>
+        String(url).includes("/sync/last_activities")
+          ? { ok: false, status: 503, headers: new Headers(), text: async () => "down" }
+          : { ok: true, status: 200, headers: new Headers(), json: async () => [] }
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const result = await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(result.since).toBe(WATERMARK);
+      expect(wideHistoryCalls(fetchMock)).toEqual([]);
+      expect(prismaMock.kV.upsert).not.toHaveBeenCalledWith(
+        expect.objectContaining({ where: { key: "trakt:lastActivities:profile-1" } })
+      );
+    });
+  });
+
+  describe("syncWatchEventToTrakt — keeping the watch date", () => {
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const okFetch = () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => ({ id: 31 }) });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+
+    beforeEach(() => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+    });
+
+    it("scrobbles a play that just ended and links the row to the history id", async () => {
+      const fetchMock = okFetch();
+      const { syncWatchEventToTrakt } = await import("./trakt-client.js");
+      syncWatchEventToTrakt(
+        { id: "we-1", traktHistoryId: null, watchedAt: new Date(Date.now() - 60_000) },
+        { type: "movie", imdbId: "tt1", profileId: "p1" },
+        makeLogger()
+      );
+      await vi.waitFor(() => expect(prismaMock.watchEvent.update).toHaveBeenCalled());
+
+      expect(String(fetchMock.mock.calls[0]![0])).toContain("/scrobble/stop");
+      expect(prismaMock.watchEvent.update).toHaveBeenCalledWith({ where: { id: "we-1" }, data: { traktHistoryId: 31n } });
+    });
+
+    it("adds an older play to history with its own date, leaving the row for the poll to link", async () => {
+      const fetchMock = okFetch();
+      const watchedAt = new Date("2025-11-20T21:30:00.000Z");
+      const { syncWatchEventToTrakt } = await import("./trakt-client.js");
+      syncWatchEventToTrakt(
+        { id: "we-2", traktHistoryId: null, watchedAt },
+        { type: "episode", imdbId: "tt5", seriesImdbId: "tt5", season: 2, episode: 3, profileId: "p1" },
+        makeLogger()
+      );
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await flush();
+
+      const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+      expect(String(url)).toBe("https://api.trakt.tv/sync/history");
+      expect(JSON.parse(init.body as string)).toEqual({
+        shows: [
+          {
+            ids: { imdb: "tt5" },
+            seasons: [{ number: 2, episodes: [{ number: 3, watched_at: "2025-11-20T21:30:00.000Z" }] }],
+          },
+        ],
+      });
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/scrobble"))).toBe(false);
+      expect(prismaMock.watchEvent.update).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing for a row already linked to a Trakt play", async () => {
+      const fetchMock = okFetch();
+      const { syncWatchEventToTrakt } = await import("./trakt-client.js");
+      syncWatchEventToTrakt(
+        { id: "we-3", traktHistoryId: 5n, watchedAt: new Date("2025-01-01T00:00:00Z") },
+        { type: "movie", imdbId: "tt1", profileId: "p1" },
+        makeLogger()
+      );
+      await flush();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("removeTraktHistory", () => {
+    it("removes the linked plays from Trakt's history by id, once each", async () => {
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => ({}) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { removeTraktHistory } = await import("./trakt-client.js");
+      removeTraktHistory("p1", [12n, null, 13n, 12n], makeLogger());
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+      const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+      expect(String(url)).toBe("https://api.trakt.tv/sync/history/remove");
+      expect(init.method).toBe("POST");
+      expect(JSON.parse(init.body as string)).toEqual({ ids: [12, 13] });
+    });
+
+    it("does nothing without a linked play, or without Trakt connected, and never throws", async () => {
+      const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
+      vi.stubGlobal("fetch", fetchMock);
+      const { removeTraktHistory } = await import("./trakt-client.js");
+
+      removeTraktHistory("p1", [null], makeLogger());
+      expect(prismaMock.traktToken.findUnique).not.toHaveBeenCalled();
+
+      prismaMock.traktToken.findUnique.mockResolvedValue(null);
+      removeTraktHistory("p1", [1n], makeLogger());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+      const logger = makeLogger();
+      removeTraktHistory("p1", [1n], logger);
+      await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledWith(expect.anything(), "Trakt history removal failed"));
     });
   });
 });

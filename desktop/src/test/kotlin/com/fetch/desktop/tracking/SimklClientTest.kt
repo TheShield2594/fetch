@@ -111,7 +111,10 @@ class SimklClientTest {
                 else -> "null"
             }
         }
-        assertEquals(RemoteWatched(setOf("tt1"), mapOf("tt3" to setOf(1 to 1))), client(fake).watched(testTokens))
+        assertEquals(
+            RemoteWatched(setOf("tt1"), mapOf("tt3" to setOf(1 to 1)), mapOf("tt3:1:1" to 1_704_067_200_000L), mapOf("tt3" to "S")),
+            client(fake).watched(testTokens)
+        )
         assertEquals(
             listOf(RemoteListItem("tt2", "movie", "B", 1999, 1_704_067_200_000L)),
             client(fake).watchlist(testTokens)
@@ -142,5 +145,20 @@ class SimklClientTest {
         assertEquals("/sync/history/remove", fake.sent[1].request.url.encodedPath)
         assertEquals(json("""{"shows":[{"ids":{"imdb":"tt2"}}]}"""), json(fake.sent[1].body))
         assertTrue(fake.sent.all { it.request.url.queryParameter("client_id") == "simkl-id" })
+    }
+
+    @Test
+    fun `a movie being watched isn't watched yet`() = runBlocking {
+        val fake = FakeHttp { request ->
+            200 to when (request.url.encodedPath) {
+                "/sync/all-items/movies" ->
+                    """{"movies":[{"status":"watching","last_watched_at":"2024-01-01T00:00:00Z","movie":{"ids":{"imdb":"tt1"}}},
+                                  {"status":"completed","last_watched_at":"2024-01-02T00:00:00Z","movie":{"ids":{"imdb":"tt2"}}}]}"""
+                else -> "null"
+            }
+        }
+        val watched = client(fake).watched(testTokens)
+        assertEquals(setOf("tt2"), watched.movies)
+        assertEquals(mapOf("tt2" to 1_704_153_600_000L), watched.watchedAt)
     }
 }

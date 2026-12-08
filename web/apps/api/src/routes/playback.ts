@@ -2,7 +2,12 @@ import { MetadataType, WatchEventType } from "@prisma/client";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
-import { MAX_PLAYBACK_SECONDS, resolvePlaybackTarget, savePlaybackProgress } from "../lib/playback.js";
+import {
+  MAX_PLAYBACK_SECONDS,
+  resolvePlaybackTarget,
+  savePlaybackProgress,
+  withoutOvertakenPlayback,
+} from "../lib/playback.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import { MAX_IMDB_ID_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH, NON_BLANK, nullable } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
@@ -96,11 +101,30 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
     // Truncated because Prisma rejects a fractional `take`, which made `?limit=1.5` a 500.
     const limit = Math.min(Math.max(Math.trunc(Number(request.query.limit)) || 50, 1), 200);
 
-    const rows = await prisma.playbackProgress.findMany({
-      where: { profileId: request.profileId!, ...(type ? { type } : {}) },
-      orderBy: { pausedAt: "desc" },
-      take: limit,
-    });
+    const where = { profileId: request.profileId!, ...(type ? { type } : {}) };
+    // Resume points for something watched since (e.g. finished on Trakt) are
+    // dropped and cleared; further reads refill the page they left. Paging is
+    // by a (pausedAt, id) cursor, so it moves on whether or not a clear landed.
+    type Row = Awaited<ReturnType<typeof prisma.playbackProgress.findMany>>[number];
+    const rows: Row[] = [];
+    let after: { pausedAt: Date; id: string } | null = null;
+    for (let page = 0; page < 5 && rows.length < limit; page++) {
+      const fetched: Row[] = await prisma.playbackProgress.findMany({
+        where: after
+          ? {
+              ...where,
+              OR: [{ pausedAt: { lt: after.pausedAt } }, { pausedAt: after.pausedAt, id: { lt: after.id } }],
+            }
+          : where,
+        orderBy: [{ pausedAt: "desc" as const }, { id: "desc" as const }],
+        take: limit,
+      });
+      const kept = await withoutOvertakenPlayback(request.profileId!, fetched, request.log);
+      rows.push(...kept.slice(0, limit - rows.length));
+      const last: Row | undefined = fetched[fetched.length - 1];
+      if (fetched.length < limit || !last) break;
+      after = { pausedAt: last.pausedAt, id: last.id };
+    }
     if (rows.length === 0) return { playback: [] };
 
     // Episodes are stored against the series, so one lookup covers both.
@@ -152,7 +176,9 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
       const row = await prisma.playbackProgress.findUnique({
         where: { profileId_key: { profileId: request.profileId!, key: target.key } },
       });
-      return { playback: row ? toPlaybackData(row) : null };
+      if (!row) return { playback: null };
+      const [kept] = await withoutOvertakenPlayback(request.profileId!, [row], request.log);
+      return { playback: kept ? toPlaybackData(kept) : null };
     }
   );
 

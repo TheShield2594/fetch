@@ -203,7 +203,13 @@ internal val profileSettingsSyncedFeatures: List<String> = listOf(
 internal val profileSettingsKeysKeptOnDevice: Map<String, Set<String>> = mapOf(
     LAYOUT_SETTINGS_FEATURE to catalogKeysExcludedFromProfileSettingsBlob + localOnlyLayoutProfileSettingsKeys,
     PLAYER_SETTINGS_FEATURE to localOnlyPlayerProfileSettingsKeys,
-    TrailerSettingsDataStore.FEATURE to localOnlyTrailerProfileSettingsKeys
+    TrailerSettingsDataStore.FEATURE to localOnlyTrailerProfileSettingsKeys,
+    // Which source this device's caches were last switched to: what is signed in here, not the
+    // profile's choice, so another device never reads it.
+    TraktSettingsDataStore.FEATURE to setOf(
+        TraktSettingsDataStore.APPLIED_WATCH_PROGRESS_SOURCE_KEY,
+        TraktSettingsDataStore.APPLIED_LIBRARY_SOURCE_MODE_KEY
+    )
 ) + credentialProfileSettingsKeys
 
 /** The old Discover switch, which an import turns into a location instead of keeping. */

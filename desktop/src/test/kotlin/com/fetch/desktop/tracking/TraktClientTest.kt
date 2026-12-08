@@ -143,6 +143,21 @@ class TraktClientTest {
     }
 
     @Test
+    fun `watched keeps when each was last watched, and show titles`() = runBlocking {
+        val fake = FakeHttp { request ->
+            200 to when (request.url.encodedPath) {
+                "/sync/watched/movies" -> """[{"last_watched_at":"2024-01-01T00:00:00.000Z","movie":{"ids":{"imdb":"tt1"}}}]"""
+                else -> """[{"last_watched_at":"2024-01-03T00:00:00.000Z","show":{"title":"Show","ids":{"imdb":"tt2"}},
+                    "seasons":[{"number":1,"episodes":[{"number":1,"last_watched_at":"2024-01-02T00:00:00.000Z"},{"number":2}]}]}]"""
+            }
+        }
+        val watched = client(fake).watched(testTokens)
+        assertEquals(mapOf("tt2" to setOf(1 to 1, 1 to 2)), watched.episodes)
+        assertEquals(mapOf("tt1" to 1_704_067_200_000L, "tt2:1:1" to 1_704_153_600_000L), watched.watchedAt)
+        assertEquals(mapOf("tt2" to "Show"), watched.showTitles)
+    }
+
+    @Test
     fun `watchlist toggles post to add and remove`() = runBlocking {
         val fake = FakeHttp.always(201)
         client(fake).setWatchlisted(testTokens, TrackedItem("tt1", "movie"), on = true)

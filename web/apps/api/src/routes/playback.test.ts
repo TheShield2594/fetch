@@ -8,6 +8,7 @@ const ROW_ID = "22222222-2222-4222-8222-222222222222";
 const prismaMock = {
   playbackProgress: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   metadata: { findMany: vi.fn(), upsert: vi.fn() },
+  watchEvent: { findMany: vi.fn() },
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -40,6 +41,7 @@ const buildApp = (): Promise<FastifyInstance> => buildRouteApp(() => import("./p
 describe("playback routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.watchEvent.findMany.mockResolvedValue([]);
     prismaMock.playbackProgress.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) =>
       row(create)
     );
@@ -59,7 +61,11 @@ describe("playback routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(prismaMock.playbackProgress.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { profileId: PROFILE_ID }, orderBy: { pausedAt: "desc" }, take: 50 })
+        expect.objectContaining({
+          where: { profileId: PROFILE_ID },
+          orderBy: [{ pausedAt: "desc" }, { id: "desc" }],
+          take: 50,
+        })
       );
       expect(response.json()).toEqual({
         playback: [
@@ -108,6 +114,112 @@ describe("playback routes", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/playback?type=series" });
       expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe("resume points overtaken by a later watch", () => {
+    const watch = (overrides: Record<string, unknown>) => ({
+      type: "episode",
+      imdbId: "tt0903747",
+      seriesImdbId: "tt0903747",
+      season: 2,
+      episode: 7,
+      watchedAt: new Date(PAUSED_AT.getTime() + 60_000),
+      ...overrides,
+    });
+
+    it("drops and clears an episode watched since it was paused (e.g. finished on Trakt)", async () => {
+      prismaMock.playbackProgress.findMany.mockResolvedValue([
+        row({ type: "episode", imdbId: "tt0903747", season: 2, episode: 7, key: "episode:tt0903747:2:7" }),
+      ]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([watch({})]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback" });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ playback: [] });
+      expect(prismaMock.playbackProgress.deleteMany).toHaveBeenCalledWith({
+        where: { profileId: PROFILE_ID, OR: [{ id: ROW_ID, pausedAt: { lte: PAUSED_AT } }] },
+      });
+    });
+
+    it("drops an episode once a later episode of the series was watched after the pause", async () => {
+      prismaMock.playbackProgress.findMany.mockResolvedValue([
+        row({ type: "episode", imdbId: "tt0903747", season: 2, episode: 7, key: "episode:tt0903747:2:7" }),
+      ]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([watch({ season: 5, episode: 16 })]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback" });
+
+      expect(response.json()).toEqual({ playback: [] });
+    });
+
+    it("keeps a pause newer than the watch (a rewatch) and one an earlier episode can't overtake", async () => {
+      prismaMock.playbackProgress.findMany.mockResolvedValue([
+        row({ type: "episode", imdbId: "tt0903747", season: 2, episode: 7, key: "episode:tt0903747:2:7" }),
+      ]);
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([
+        watch({ watchedAt: new Date(PAUSED_AT.getTime() - 60_000) }),
+        watch({ season: 2, episode: 6 }),
+        watch({ season: 0, episode: 1 }),
+      ]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback" });
+
+      expect(response.json().playback).toHaveLength(1);
+      expect(prismaMock.playbackProgress.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("pages on past a full page of cleared points, even when the clear fails", async () => {
+      // Page 1 is two finished episodes; page 2 holds the one still to resume.
+      const finished = (id: string, minutes: number) =>
+        row({
+          id,
+          type: "episode",
+          imdbId: "tt0903747",
+          season: 2,
+          episode: 7,
+          key: `episode:tt0903747:2:7:${id}`,
+          pausedAt: new Date(PAUSED_AT.getTime() - minutes * 60_000),
+        });
+      const firstPage = [finished("a", 0), finished("b", 1)];
+      const film = row({ id: "c", pausedAt: new Date(PAUSED_AT.getTime() - 2 * 60_000) });
+      prismaMock.playbackProgress.findMany.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([film]);
+      prismaMock.playbackProgress.deleteMany.mockRejectedValue(new Error("db down"));
+      prismaMock.metadata.findMany.mockResolvedValue([]);
+      prismaMock.watchEvent.findMany.mockResolvedValue([watch({})]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback?limit=2" });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().playback.map((p: { id: string }) => p.id)).toEqual(["c"]);
+      // The second read starts after the last row of the first, not at the top again.
+      expect(prismaMock.playbackProgress.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: {
+            profileId: PROFILE_ID,
+            OR: [{ pausedAt: { lt: firstPage[1]!.pausedAt } }, { pausedAt: firstPage[1]!.pausedAt, id: { lt: "b" } }],
+          },
+        })
+      );
+    });
+
+    it("drops a film watched since it was paused", async () => {
+      prismaMock.playbackProgress.findUnique.mockResolvedValue(row());
+      prismaMock.watchEvent.findMany.mockResolvedValue([
+        watch({ type: "movie", imdbId: "tt0111161", seriesImdbId: null, season: null, episode: null }),
+      ]);
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback/tt0111161" });
+
+      expect(response.json()).toEqual({ playback: null });
     });
   });
 

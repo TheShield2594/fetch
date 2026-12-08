@@ -62,7 +62,7 @@ export const importTrackerItems = async (
 ): Promise<ImportSummary> => {
   const summary: ImportSummary = { movies: 0, episodes: 0, watchlist: 0, skipped: 0 };
   const upserted = new Set<string>();
-  const progress = new Map<string, SeriesProgressCandidate>();
+  const progress = new Map<string, SeriesProgressCandidate & { undated: boolean }>();
   const touched: { imdbId: string; type: MetadataType }[] = [];
 
   const ensureItem = async (type: ItemType, imdbId: string, title: string | null | undefined) => {
@@ -141,19 +141,37 @@ export const importTrackerItems = async (
     } else {
       summary.episodes += 1;
       const current = progress.get(imdbId);
+      const undated = watch.undated === true;
+      // An undated play carries the import's own time, which says nothing about
+      // order: it never outranks a dated play, and a dated one always beats it.
       const later =
         !current ||
-        watch.watchedAt > current.lastWatchedAt ||
+        (current.undated && !undated) ||
+        (current.undated === undated && watch.watchedAt > current.lastWatchedAt) ||
         (watch.watchedAt.getTime() === current.lastWatchedAt.getTime() &&
           (watch.season > current.lastSeason ||
             (watch.season === current.lastSeason && watch.episode > current.lastEpisode)));
       if (later) {
-        progress.set(imdbId, { lastSeason: watch.season, lastEpisode: watch.episode, lastWatchedAt: watch.watchedAt });
+        progress.set(imdbId, {
+          lastSeason: watch.season,
+          lastEpisode: watch.episode,
+          lastWatchedAt: watch.watchedAt,
+          undated,
+        });
       }
     }
   }
 
-  for (const [seriesImdbId, candidate] of progress) {
+  for (const [seriesImdbId, { undated, ...candidate }] of progress) {
+    // Only undated plays of this show: they seed its progress when it has
+    // none, but never move progress a dated play already set.
+    if (undated) {
+      const existing = await prisma.seriesProgress.findUnique({
+        where: { profileId_seriesImdbId: { profileId, seriesImdbId } },
+        select: { seriesImdbId: true },
+      });
+      if (existing) continue;
+    }
     await upsertSeriesProgressIfNewer(profileId, seriesImdbId, candidate);
   }
 

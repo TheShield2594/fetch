@@ -520,6 +520,14 @@ class HomeViewModel @Inject constructor(
     internal val discoveredOlderNextUpItems = Collections.synchronizedList(mutableListOf<ContinueWatchingItem.NextUp>())
     internal val cwLastProcessedNextUpContentIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal val cwProcessedOlderSeedContentIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Days cap the CW pipeline last ran with; a change makes older seeds be reconsidered. */
+    @Volatile internal var cwLastDaysCap: Int? = null
+    /** Set on a days-cap change: the next older-seed pass reconsiders seeds already resolved. */
+    @Volatile internal var cwOlderSeedReprocessPending: Boolean = false
+    /** Bumped on a days-cap change so an older-seed pass started under the old window stops. */
+    internal val cwOlderSeedPublishGate = OlderSeedPublishGate()
+    internal val cwOlderSeedGeneration: java.util.concurrent.atomic.AtomicInteger
+        get() = cwOlderSeedPublishGate.generation
     /** Shows hidden from Up Next at the last pipeline run, to spot ones restored since. */
     @Volatile internal var cwLastNextUpDismissalIds: Set<String>? = null
     /** Shows restored to Up Next that the older-seed pass hasn't tried yet. */
@@ -658,6 +666,9 @@ class HomeViewModel @Inject constructor(
                     discoveredOlderNextUpItems.clear()
                     cwLastProcessedNextUpContentIds.clear()
                     cwProcessedOlderSeedContentIds.clear()
+                    cwOlderSeedPublishGate.bump()
+                    cwOlderSeedReprocessPending = false
+                    cwLastDaysCap = null
                     cwEvictedNegativeNextUpContentIds.clear()
                     cwRestoredNextUpIds.clear()
                     cwEnrichedNextUpOverlay.clear()
@@ -724,6 +735,9 @@ class HomeViewModel @Inject constructor(
         discoveredOlderNextUpItems.clear()
         cwLastProcessedNextUpContentIds.clear()
         cwProcessedOlderSeedContentIds.clear()
+        cwOlderSeedPublishGate.bump()
+        cwOlderSeedReprocessPending = false
+        cwLastDaysCap = null
         cwEvictedNegativeNextUpContentIds.clear()
         cwRestoredNextUpIds.clear()
         cwEnrichedNextUpOverlay.clear()
@@ -905,30 +919,40 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * When the watch-progress source changes (e.g. Trakt login/logout, or
+     * When the watch-progress source in use changes (e.g. Trakt login/logout, or
      * switching between Trakt and Fetch Sync), clear the CW disk cache and
      * in-memory state so items from the old source don't leak into the new one.
      */
     private fun observeProgressSourceChanges() {
         viewModelScope.launch {
-            var previousSource: com.fetch.tv.data.local.WatchProgressSource? = null
+            var previousSource: Pair<com.fetch.tv.data.local.WatchProgressSource,
+                com.fetch.tv.data.local.WatchProgressSource>? = null
             var previousProfileId: Int? = null
-            traktSettingsDataStore.watchProgressSource
+            // Both the synced choice and the source this device uses: signing a provider out here
+            // falls back without changing the choice, and profile sync can change the choice
+            // without this device reconciling (moving the applied source); either must clear the
+            // CW caches.
+            traktSettingsDataStore.watchProgressSourceState
                 .collect { source ->
                     val currentProfileId = profileManager.activeProfileId.value
                     val profileChanged = previousProfileId != null && previousProfileId != currentProfileId
                     if (previousSource != null && previousSource != source && !profileChanged) {
                         // Genuine in-profile source change — clear CW caches to prevent mixing.
-                        cwMetaCache.clear()
-                        cwEnrichedNextUpOverlay.clear()
-                        cwEnrichedInProgressOverlay.clear()
-                        discoveredOlderNextUpItems.clear()
-                        cwLastProcessedNextUpContentIds.clear()
-                        // Clear disk cache for current profile.
-                        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        // Stop the running pipeline first so it can't publish (or re-save) the
+                        // previous source's rows after the reset.
+                        cwPipelineJob?.cancel()
+                        cwPipelineJob = null
+                        // Clear the disk cache before the reload reads it back.
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             runCatching { cwEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true) }
                             runCatching { cwEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true) }
                         }
+                        // Every in-memory CW cache (processed older seeds, next-up resolutions,
+                        // badge episodes, watched-series validation, ...) and the visible rows.
+                        // Emptying the rows also resets the pipeline's "prevent shrink"
+                        // baseline, so the old source's items aren't held on screen while the
+                        // new source loads.
+                        clearAllCwInMemoryCaches()
                         // Reload CW from fresh source.
                         loadContinueWatching()
                     }

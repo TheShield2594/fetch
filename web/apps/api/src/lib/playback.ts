@@ -1,4 +1,4 @@
-import type { Prisma, WatchEventType } from "@prisma/client";
+import { WatchEventType, type Prisma } from "@prisma/client";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 
@@ -169,6 +169,105 @@ export const latestWatchByKey = async (
     if (!seen || seen < watch.watchedAt) latest.set(key, watch.watchedAt);
   }
   return latest;
+};
+
+/** What [overtakenPlayback] needs of a resume point. */
+export type PlaybackRowRef = {
+  id: string;
+  type: WatchEventType;
+  imdbId: string;
+  season: number | null;
+  episode: number | null;
+  pausedAt: Date;
+};
+
+type WatchRef = {
+  type: WatchEventType;
+  imdbId: string;
+  seriesImdbId: string | null;
+  season: number | null;
+  episode: number | null;
+  watchedAt: Date;
+};
+
+/**
+ * The resume points a later watch has overtaken: the title (or that episode)
+ * was watched at or after the pause, or, for an episode, a later episode of
+ * the same series was. Pure, so the rule is testable on its own.
+ *
+ * Specials (season 0) neither overtake nor are overtaken by the episode
+ * order, which says nothing about them.
+ */
+export const findOvertakenPlayback = <T extends PlaybackRowRef>(rows: T[], watches: WatchRef[]): T[] => {
+  const latestByKey = new Map<string, Date>();
+  // Per series: the watches of regular episodes, to compare positions.
+  const episodesBySeries = new Map<string, { season: number; episode: number; watchedAt: Date }[]>();
+  for (const watch of watches) {
+    const key = resolvePlaybackTarget(watch)?.key;
+    if (key) {
+      const seen = latestByKey.get(key);
+      if (!seen || seen < watch.watchedAt) latestByKey.set(key, watch.watchedAt);
+    }
+    if (watch.type === WatchEventType.episode && watch.season && watch.season > 0 && watch.episode !== null) {
+      const series = watch.seriesImdbId ?? watch.imdbId;
+      const list = episodesBySeries.get(series) ?? [];
+      list.push({ season: watch.season, episode: watch.episode, watchedAt: watch.watchedAt });
+      episodesBySeries.set(series, list);
+    }
+  }
+  return rows.filter((row) => {
+    const key = resolvePlaybackTarget(row)?.key;
+    const watched = key ? latestByKey.get(key) : undefined;
+    if (watched && watched >= row.pausedAt) return true;
+    if (row.type !== WatchEventType.episode || !row.season || row.season <= 0 || row.episode === null) return false;
+    const { season, episode } = row as { season: number; episode: number };
+    return (episodesBySeries.get(row.imdbId) ?? []).some(
+      (w) =>
+        w.watchedAt >= row.pausedAt && (w.season > season || (w.season === season && w.episode > episode))
+    );
+  });
+};
+
+/**
+ * Drops the resume points among `rows` that a later watch has overtaken
+ * ([findOvertakenPlayback]) and returns the rest.
+ *
+ * Watching in Fetch clears a title's resume point as it records the watch,
+ * but watches that arrive by import — Trakt's history poll, a Trakt or Simkl
+ * import, a file — are written in bulk without that step. Checking here, where
+ * Continue Watching is read, covers every path: a show finished on Trakt
+ * leaves Continue Watching the next time it is shown. The overtaken rows are
+ * deleted too (best effort), so the check doesn't repeat.
+ */
+export const withoutOvertakenPlayback = async <T extends PlaybackRowRef>(
+  profileId: string,
+  rows: T[],
+  log?: FastifyBaseLogger
+): Promise<T[]> => {
+  if (rows.length === 0) return rows;
+  const imdbIds = [...new Set(rows.map((row) => row.imdbId))];
+  const earliestPause = rows.reduce((min, row) => (row.pausedAt < min ? row.pausedAt : min), rows[0]!.pausedAt);
+  const watches = await prisma.watchEvent.findMany({
+    // A "date unknown" play carries a placeholder time (when it was imported),
+    // which says nothing about whether it came after the pause.
+    where: { profileId, imdbId: { in: imdbIds }, watchedAt: { gte: earliestPause }, dateUnknown: false },
+    select: { type: true, imdbId: true, seriesImdbId: true, season: true, episode: true, watchedAt: true },
+  });
+  const overtaken = findOvertakenPlayback(rows, watches);
+  if (overtaken.length === 0) return rows;
+  const ids = new Set(overtaken.map((row) => row.id));
+  try {
+    // pausedAt bounds the delete: a pause saved since this read stays.
+    await prisma.playbackProgress.deleteMany({
+      where: {
+        profileId,
+        OR: overtaken.map((row) => ({ id: row.id, pausedAt: { lte: row.pausedAt } })),
+      },
+    });
+  } catch (error) {
+    log?.warn(error, "Failed to clear resume points overtaken by a later watch");
+  }
+  return rows.filter((row) => !ids.has(row.id));
 };
 
 export type PlaybackImportRow = {

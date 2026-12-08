@@ -41,6 +41,20 @@ class TrackingOptionsTest {
     }
 
     @Test
+    fun `the watch progress source in use is the stored one while connected, else the first connected`() {
+        val website = setOf(WatchProgressSourceOption.FETCH_WEBSITE)
+        assertEquals(WatchProgressSourceOption.FETCH_WEBSITE, effectiveProgressSource(WatchProgressSourceOption.TRAKT, website))
+        val several = setOf(WatchProgressSourceOption.FETCH_WEBSITE, WatchProgressSourceOption.SIMKL)
+        assertEquals(WatchProgressSourceOption.SIMKL, effectiveProgressSource(WatchProgressSourceOption.TRAKT, several))
+        assertEquals(WatchProgressSourceOption.FETCH_WEBSITE, effectiveProgressSource(WatchProgressSourceOption.FETCH_WEBSITE, several))
+        assertEquals(WatchProgressSourceOption.TRAKT, effectiveProgressSource(WatchProgressSourceOption.TRAKT, emptySet()))
+        // So the website's resume points are the ones that count, as the menu shows.
+        val playback = listOf(entry("a", 1, "trakt"), entry("w", 1, "fetch_website"))
+        val source = effectiveProgressSource(TrackingOptions().progress, website)
+        assertEquals(listOf("w"), playbackForSource(playback, source, website).map { it.contentId })
+    }
+
+    @Test
     fun `simkl anime ids follow the preference with the TV's fallbacks`() {
         val ids = mapOf("imdb" to "tt1", "mal" to "5", "kitsu" to "7", "tvdb" to "9")
         assertEquals("mal:5", simklContentId(ids, true, SimklAnimeIdOption.MAL))
@@ -123,5 +137,12 @@ class TrackingOptionsTest {
         assertEquals(listOf("mal:55", "tt8"), related.map { it.id })
         assertTrue(related[1].isMovie)
         assertTrue(related[0].poster!!.contains("simkl.in/posters/ab/cd_m.webp"))
+    }
+
+    @Test
+    fun `window focus syncs again only after the minimum gap`() {
+        assertTrue(trackingSyncDueOnFocus(null, 1_000L))
+        assertFalse(trackingSyncDueOnFocus(1_000L, 1_000L + FOCUS_SYNC_MIN_GAP_MS - 1))
+        assertTrue(trackingSyncDueOnFocus(1_000L, 1_000L + FOCUS_SYNC_MIN_GAP_MS))
     }
 }

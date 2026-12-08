@@ -199,38 +199,64 @@ type SimklEntry = {
 };
 type SimklAllItems = { movies?: SimklEntry[] | null; shows?: SimklEntry[] | null; anime?: SimklEntry[] | null } | null;
 
-/** Turns /sync/all-items into the plays and watchlist entries Fetch keeps. Exported for tests. */
+/**
+ * Turns /sync/all-items into the plays and watchlist entries Fetch keeps.
+ * Exported for tests.
+ *
+ * A play Simkl holds without a date (an episode marked watched with no
+ * `watched_at`, a film completed without `last_watched_at`) comes through as
+ * `undated`, dated to `now`, as other trackers' undated plays are. A title
+ * Simkl knows no IMDb id for — common for anime — can't be stored here, and
+ * whatever it would have brought is counted in `skipped` rather than
+ * vanishing without a trace.
+ */
 export const projectSimklLibrary = (
-  items: SimklAllItems
-): { watches: ImportedWatch[]; watchlist: ImportedWatchlistItem[] } => {
+  items: SimklAllItems,
+  now: Date = new Date()
+): { watches: ImportedWatch[]; watchlist: ImportedWatchlistItem[]; skipped: number } => {
   const watches: ImportedWatch[] = [];
   const watchlist: ImportedWatchlistItem[] = [];
+  let skipped = 0;
+  const dated = (at: string | null | undefined): { watchedAt: Date; undated?: true } =>
+    at ? { watchedAt: new Date(at) } : { watchedAt: now, undated: true };
   const movieEntry = (entry: SimklEntry) => {
     const media = entry.movie ?? entry.show;
     const imdbId = media?.ids?.imdb?.trim();
-    if (!imdbId) return;
+    const wanted = entry.status === "plantowatch" || entry.status === "completed";
+    if (!imdbId) {
+      if (wanted) skipped += 1;
+      return;
+    }
     if (entry.status === "plantowatch") watchlist.push({ type: "movie", imdbId, title: media?.title });
-    else if (entry.status === "completed" && entry.last_watched_at) {
-      watches.push({ type: "movie", imdbId, watchedAt: new Date(entry.last_watched_at), title: media?.title });
+    else if (entry.status === "completed") {
+      watches.push({ type: "movie", imdbId, ...dated(entry.last_watched_at), title: media?.title });
     }
   };
   const showEntry = (entry: SimklEntry) => {
     const imdbId = entry.show?.ids?.imdb?.trim();
-    if (!imdbId) return;
+    const episodes = (entry.seasons ?? []).flatMap((season) =>
+      typeof season.number === "number"
+        ? (season.episodes ?? []).flatMap((episode) =>
+            typeof episode.number === "number"
+              ? [{ season: season.number as number, episode: episode.number, watched_at: episode.watched_at }]
+              : []
+          )
+        : []
+    );
+    if (!imdbId) {
+      skipped += episodes.length + (entry.status === "plantowatch" ? 1 : 0);
+      return;
+    }
     if (entry.status === "plantowatch") watchlist.push({ type: "series", imdbId, title: entry.show?.title });
-    for (const season of entry.seasons ?? []) {
-      if (typeof season.number !== "number") continue;
-      for (const episode of season.episodes ?? []) {
-        if (typeof episode.number !== "number" || !episode.watched_at) continue;
-        watches.push({
-          type: "episode",
-          seriesImdbId: imdbId,
-          season: season.number,
-          episode: episode.number,
-          watchedAt: new Date(episode.watched_at),
-          title: entry.show?.title,
-        });
-      }
+    for (const { season, episode, watched_at } of episodes) {
+      watches.push({
+        type: "episode",
+        seriesImdbId: imdbId,
+        season,
+        episode,
+        ...dated(watched_at),
+        title: entry.show?.title,
+      });
     }
   };
 
@@ -242,7 +268,7 @@ export const projectSimklLibrary = (
     if (entry.anime_type === "movie") movieEntry(entry);
     else showEntry(entry);
   }
-  return { watches, watchlist };
+  return { watches, watchlist, skipped };
 };
 
 /**
@@ -269,8 +295,9 @@ export const syncSimkl = async (
       ...(watermark ? { date_from: watermark } : {}),
     },
   });
-  const { watches, watchlist } = projectSimklLibrary(items);
-  const summary = await importTrackerItems(profileId, watches, watchlist, logger);
+  const { watches, watchlist, skipped } = projectSimklLibrary(items, startedAt);
+  const imported = await importTrackerItems(profileId, watches, watchlist, logger);
+  const summary = { ...imported, skipped: imported.skipped + skipped };
 
   // A minute back, so a change Simkl recorded while this ran is read next time.
   const next = new Date(startedAt.getTime() - 60_000).toISOString();

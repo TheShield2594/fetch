@@ -72,6 +72,14 @@ fun withinWindow(file: ProgressFile, days: Int, nowMs: Long): ProgressFile {
 }
 
 /**
+ * The watch progress source in use: the stored [stored] while it is among the [available]
+ * (connected) sources, else the first available one, as Settings › Tracking shows it. With
+ * nothing connected, [stored] as it is.
+ */
+fun effectiveProgressSource(stored: WatchProgressSourceOption, available: Set<WatchProgressSourceOption>): WatchProgressSourceOption =
+    if (stored in available || available.isEmpty()) stored else WatchProgressSourceOption.entries.first { it in available }
+
+/**
  * The resume points from Trakt, Simkl, MDBList or the Fetch website that Continue Watching takes,
  * by the chosen [source]: only that service's when it's connected (entries whose `source` is its
  * name in lower case). When the chosen service isn't connected, everything connected counts, as before there was a choice.
@@ -107,3 +115,13 @@ fun simklContentId(ids: Map<String, String>, isAnime: Boolean, preference: Simkl
         ?: id("anilist")?.let { "anilist:$it" }
         ?: (id("simkl") ?: id("simkl_id"))?.let { "simkl:$it" }
 }
+
+/** The shortest gap between two Trakt/Simkl syncs that window focus starts. */
+const val FOCUS_SYNC_MIN_GAP_MS = 2 * 60 * 1000L
+
+/**
+ * Whether the window getting focus should sync Trakt and Simkl again: never synced yet, or the
+ * last sync is at least [minGapMs] old (focus flickers when dialogs open and close).
+ */
+fun trackingSyncDueOnFocus(lastSyncAtMs: Long?, nowMs: Long, minGapMs: Long = FOCUS_SYNC_MIN_GAP_MS): Boolean =
+    lastSyncAtMs == null || nowMs - lastSyncAtMs >= minGapMs

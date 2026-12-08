@@ -106,4 +106,17 @@
     // As above: Match system.
   }
   if (motion === "reduce" || motion === "full") document.documentElement.setAttribute("data-motion", motion);
+
+  // Text size (#1328), per browser: "large" or "larger" as data-text-size,
+  // nothing for Default. Mirrors applyTextSize() in src/hooks/useTextSize.ts.
+  // Before the first paint, so a reload never flashes the old size.
+  var textSize = null;
+  try {
+    textSize = localStorage.getItem("fetch:text-size");
+  } catch (e) {
+    // As above: Default.
+  }
+  if (textSize === "large" || textSize === "larger") {
+    document.documentElement.setAttribute("data-text-size", textSize);
+  }
 })();

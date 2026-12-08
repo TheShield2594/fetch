@@ -699,6 +699,20 @@ html {
   }
 }
 
+/*
+ * Text size (#1328), per browser from Settings → Appearance: the root font
+ * size, which every rem-based size scales from — Tailwind's type scale, its
+ * spacing, and the breakpoints' text. Default sets nothing, leaving the
+ * browser's own size (and its zoom) in charge. public/theme-init.js sets the
+ * attribute before the first paint.
+ */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+html[data-text-size="larger"] {
+  font-size: 125%;
+}
+
 html[data-display-mode="standalone"] {
   /* Keeps vertical scrolling and the carousels' horizontal panning; drops
      pinch-zoom and double-tap-zoom, which have no way back in an app with no

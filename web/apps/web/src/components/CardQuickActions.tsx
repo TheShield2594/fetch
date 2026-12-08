@@ -200,7 +200,7 @@ export function useCardActions(config: CardActionsConfig | null): {
 
   const cluster = (
     // A group, so the three are announced as belonging to this title.
-    <div ref={clusterRef} role="group" aria-label={`Quick actions for ${title.name}`} className="flex gap-1.5">
+    <div ref={clusterRef} role="group" aria-label={`Quick actions for ${title.name}`} className="flex flex-wrap gap-1.5">
       {watchlist && (
         <button
           type="button"

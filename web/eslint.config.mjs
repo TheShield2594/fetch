@@ -195,6 +195,7 @@ export default [
     files: [
       "apps/web/src/App.tsx",
       "apps/web/src/components/Sidebar.tsx",
+      "apps/web/src/components/SidebarSharedLists.tsx",
       "apps/web/src/components/sidebar-data.ts",
       "apps/web/src/components/MobileTabBar.tsx",
       "apps/web/src/components/ProfileMenu.tsx",

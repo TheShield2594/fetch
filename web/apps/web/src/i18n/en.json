@@ -50,7 +50,8 @@
       "tipTouch": "Tap the pin to keep the labels open.",
       "tipPointer": "Point at an icon for its name, or pin the sidebar open to keep the labels.",
       "tipDismiss": "Got it",
-      "tipDismissLabel": "Got it — dismiss quick tip"
+      "tipDismissLabel": "Got it — dismiss quick tip",
+      "sharedWithYou": "Shared with you"
     },
     "lists": {
       "owned": "Owned"

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import type { CatalogList } from "../api";
 import { request } from "../api/client";
 import { useCachedState } from "../hooks/useCachedState";
@@ -26,6 +27,7 @@ export function SharedRailLists({
   /** The group's label, drawn the way the rail draws its other labels. */
   heading: (text: string) => ReactNode;
 }) {
+  const { t } = useTranslation();
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:shared", []);
   useEffect(() => {
     if (isFresh("lists:shared")) return;
@@ -42,7 +44,7 @@ export function SharedRailLists({
   if (lists.length === 0) return null;
   return (
     <>
-      {heading("Shared with you")}
+      {heading(t("shell.sidebar.sharedWithYou"))}
       {lists.map((list) => {
         const isCurrent = openListId === list.id;
         return (

@@ -120,6 +120,8 @@ type TmdbWatchProvidersResponse = {
       flatrate?: TmdbWatchProviderEntry[];
       free?: TmdbWatchProviderEntry[];
       ads?: TmdbWatchProviderEntry[];
+      rent?: TmdbWatchProviderEntry[];
+      buy?: TmdbWatchProviderEntry[];
     }
   >;
 };
@@ -192,7 +194,21 @@ export type WatchProviders = {
   flatrate: WatchProvider[];
   free: WatchProvider[];
   ads: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+  /** The ISO 3166-1 region these are for — the asking account's region setting; null when not known. */
+  region: string | null;
 };
+
+export const emptyWatchProviders = (region: string | null): WatchProviders => ({
+  link: null,
+  flatrate: [],
+  free: [],
+  ads: [],
+  rent: [],
+  buy: [],
+  region,
+});
 
 export type ShowDetails = {
   /** `still` is the full image URL, resolved here like every other image this client returns. */
@@ -1045,6 +1061,29 @@ export class TmdbClient {
     return { results, page, nextPage: current <= totalPages ? current : null };
   }
 
+  /**
+   * The title's logo art (#1115): the best-voted logo in the client's
+   * language, else English, else one with no language (a logo that is only a
+   * symbol). Null when TMDB has none. Throws on a failed request, so a caller
+   * can tell "no logo" from "couldn't ask".
+   */
+  async getLogo(type: MetadataType, tmdbId: number): Promise<string | null> {
+    const mediaType = this.toMediaType(type);
+    const language = this.language.split("-")[0]!.toLowerCase();
+    const languages = [...new Set([language, "en"])];
+    const data = await this.request<{
+      logos?: { file_path: string; iso_639_1: string | null; vote_average?: number }[];
+    }>(`/${mediaType}/${tmdbId}/images`, { include_image_language: `${languages.join(",")},null` });
+    const rank = (iso: string | null) => {
+      const at = iso === null ? languages.length : languages.indexOf(iso);
+      return at < 0 ? Number.POSITIVE_INFINITY : at;
+    };
+    const best = (data.logos ?? [])
+      .filter((logo) => rank(logo.iso_639_1) !== Number.POSITIVE_INFINITY && logo.file_path)
+      .sort((a, b) => rank(a.iso_639_1) - rank(b.iso_639_1) || (b.vote_average ?? 0) - (a.vote_average ?? 0))[0];
+    return best ? `${TmdbClient.imageBaseUrl}${best.file_path}` : null;
+  }
+
   async getShowDetails(tmdbId: number): Promise<ShowDetails | null> {
     try {
       const data = await this.request<{
@@ -1177,7 +1216,7 @@ export class TmdbClient {
 
   async getWatchProviders(type: MetadataType, tmdbId: number, region: string = "US"): Promise<WatchProviders> {
     const mediaType = this.toMediaType(type);
-    const empty: WatchProviders = { link: null, flatrate: [], free: [], ads: [] };
+    const empty = emptyWatchProviders(region);
     try {
       const data = await this.request<TmdbWatchProvidersResponse>(`/${mediaType}/${tmdbId}/watch/providers`);
       const forRegion = data.results?.[region];
@@ -1194,6 +1233,9 @@ export class TmdbClient {
         flatrate: (forRegion.flatrate ?? []).map(toProvider),
         free: (forRegion.free ?? []).map(toProvider),
         ads: (forRegion.ads ?? []).map(toProvider),
+        rent: (forRegion.rent ?? []).map(toProvider),
+        buy: (forRegion.buy ?? []).map(toProvider),
+        region,
       };
     } catch {
       return empty;

@@ -15,9 +15,10 @@ import { ProvidersSection } from "./ProvidersSection";
 import { CheckInBlock } from "./CheckInBlock";
 import { WatchHistorySection } from "./WatchHistorySection";
 import { MoreActionsMenu } from "./MoreActionsMenu";
+import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { SectionError } from "../SectionError";
-import { buildMetaLine, formatRuntime, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
+import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
 import { formatRating, ratingLabel, RATING_MAX } from "../../utils/rating";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useScrollLock } from "../../hooks/useScrollLock";
@@ -32,6 +33,9 @@ import { relogWatchEvent } from "../../utils/watchEvents";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
 import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
+import { copyText } from "../../utils/copyText";
+import { titleHref } from "./titleAddress";
+import { closeWithTransition } from "../../utils/viewTransitionClose";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -50,6 +54,16 @@ function heroBackdropSources(src: string): { src: string; srcSet?: string; sizes
     srcSet: `${tmdbImageAtWidth(image, 780)} 780w, ${tmdbImageAtWidth(image, 1280)} 1280w`,
     sizes: "(min-width: 1024px) 100vw, (min-width: 640px) 672px, 100vw",
   };
+}
+
+/**
+ * The hero's stand-in while the full image loads: the smallest rendition TMDB
+ * has of the same picture (w92 for a poster, w300 for a backdrop, the smallest
+ * width of each), or null for art that isn't a sized TMDB URL.
+ */
+function heroPlaceholderSource(src: string, isPoster: boolean): string | null {
+  const image = parseSizedTmdbImage(src);
+  return image ? tmdbImageAtWidth(image, isPoster ? 92 : 300) : null;
 }
 
 /* ─── Detail Panel ────────────────────────────────────────── */
@@ -93,6 +107,17 @@ export function DetailPanel({
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const trackingHeadingId = useId();
   const { exiting, requestClose, onExitAnimationEnd } = useExitAnimation(onClose);
+  /*
+   * The scrim, Escape and the close button morph the art back into the card
+   * the title was opened from, where they can (#1087) — not after a hop to
+   * another title, whose card that isn't. Everywhere else, and for the
+   * phone's pull-down, the panel's own exit plays.
+   */
+  const openedAsRef = useRef(`${item.type}:${item.imdbId}`);
+  const closePanel = () => {
+    if (openedAsRef.current !== `${item.type}:${item.imdbId}`) requestClose();
+    else closeWithTransition(onClose, requestClose);
+  };
 
   // Undo runs from a toast that outlives the interaction that raised it: the
   // panel can have moved on to a recommendation, or the history behind it can
@@ -105,7 +130,7 @@ export function DetailPanel({
   historyRef.current = history;
 
   useScrollLock();
-  useEscapeKey(requestClose);
+  useEscapeKey(closePanel);
 
   // Following a recommendation swaps the `item` prop on this same instance, so
   // nothing about the panel resets: the scroll container keeps the offset it had,
@@ -192,6 +217,23 @@ export function DetailPanel({
    * Gone as soon as the bundle answers or fails.
    */
   const factsPending = detailLoading && !item.year && (item.genres ?? []).length === 0;
+  /*
+   * A title opened cold from its address (`?title=movie:tt…`) has nothing but
+   * its id until the bundle lands, and the API answers with the id as the name
+   * when TMDB has no title for it either. An id is not a title: while the
+   * bundle is out the heading is a skeleton bar, and once it has answered
+   * without a name, or failed, the heading says so in words (#1121).
+   */
+  const nameUnknown = !item.name || item.name === item.imdbId;
+  const titlePending = nameUnknown && detailLoading;
+  const displayName = nameUnknown ? (titlePending ? "Loading title" : "Unknown title") : item.name;
+  // Logo art for the heading, unless it has failed to load (#1115). Keyed on
+  // the URL, so the next title's logo gets its own try.
+  const [logoFailed, setLogoFailed] = useState<string | null>(null);
+  const showLogo = !nameUnknown && !!item.logo && logoFailed !== item.logo;
+  const nextEpisodeText = item.type === "series" && item.nextEpisode ? nextEpisodeLine(item.nextEpisode) : null;
+  // The same title in a sentence ("Watching … now").
+  const spokenName = nameUnknown ? "this title" : item.name;
   const overviewPending = detailLoading && !item.description;
   // Key art if the record carries it, the poster cropped to the frame if not.
   // See the hero's own note.
@@ -219,6 +261,9 @@ export function DetailPanel({
   useEffect(() => {
     setIsDropped(detail ? detail.dropped : null);
   }, [detail, item.imdbId]);
+
+  // Where the TV or desktop app paused this title, if it did (#1119).
+  const resume = usePanelResumePoint(item.imdbId, item.type);
 
   // Check-in. Stays a request of its own: it is about the user's current
   // session rather than about this title, and it is what tells the panel
@@ -317,6 +362,33 @@ export function DetailPanel({
     }
   };
 
+  /*
+   * The title's own address (#1111): the page underneath, with this title open
+   * over it. The current path rather than `/`, so an install served under a
+   * prefix links back into itself.
+   */
+  const titleLink = () => `${window.location.origin}${titleHref(window.location.pathname, item)}`;
+
+  const handleCopyLink = async () => {
+    try {
+      await copyText(titleLink());
+      onShowToast("Link copied", "success");
+    } catch {
+      onShowToast("Couldn't copy the link", "error");
+    }
+  };
+
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const handleShare = async () => {
+    try {
+      await navigator.share(nameUnknown ? { url: titleLink() } : { title: item.name, url: titleLink() });
+    } catch (err) {
+      // Closing the share sheet is not a failure.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      onShowToast("Couldn't share the link", "error");
+    }
+  };
+
   const handleCheckin = async (season?: number, episode?: number) => {
     const runtime = item.runtime ?? undefined;
     const payload = item.type === "movie"
@@ -324,7 +396,7 @@ export function DetailPanel({
       : { type: "episode" as const, imdbId: item.imdbId, seriesImdbId: item.imdbId, name: item.name, poster: item.poster ?? undefined, season, episode, runtime };
     const res = await api.startCheckin(payload);
     setActiveCheckin(res.checkin);
-    onShowToast(`Watching ${item.name} now`, "info");
+    onShowToast(`Watching ${spokenName} now`, "info");
   };
 
   // The buttons and the failure toast's Retry share one guard (#1107).
@@ -462,12 +534,16 @@ export function DetailPanel({
   };
 
   const backdrop = item.background ? heroBackdropSources(item.background) : null;
+  const heroPlaceholder = heroArt ? heroPlaceholderSource(heroArt, heroArtIsPoster) : null;
+  // The backdrop URL that has finished loading, so a hop's new backdrop fades
+  // in again rather than inheriting the last one's "loaded".
+  const [heroLoaded, setHeroLoaded] = useState<string | null>(null);
 
   return (
     <>
       <div
         className={`overlay-scrim fixed inset-0 z-overlay flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"} ${exiting ? "overlay-exit" : ""}`}
-        onClick={requestClose}
+        onClick={closePanel}
       >
         {item.background && (
           <img
@@ -481,7 +557,7 @@ export function DetailPanel({
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
-          aria-label={item.name}
+          aria-label={displayName}
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
           onAnimationEnd={onExitAnimationEnd}
@@ -503,7 +579,7 @@ export function DetailPanel({
               white-on-it made the X disappear under the pointer on the one
               theme where it mattered most. */}
           <button
-            type="button" onClick={requestClose}
+            type="button" onClick={closePanel}
             className="tap-target bar-glass absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:text-[var(--text)] lg:right-6 lg:top-6"
             style={{ color: "var(--text-dim)" }}
             aria-label="Close detail panel"
@@ -562,18 +638,34 @@ export function DetailPanel({
                 */}
               {heroArt ? (
                 <>
+                  {/* A small rendition, blurred: it is there within a few
+                      kilobytes, so the frame has the picture's colours before
+                      it has the picture (#1087). */}
                   <img
-                    src={heroArt}
+                    src={heroPlaceholder ?? heroArt}
                     alt=""
+                    data-testid="detail-hero-placeholder"
                     className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
                   />
                   {backdrop ? (
                     <img
+                      key={backdrop.src}
                       src={backdrop.src}
                       srcSet={backdrop.srcSet}
                       sizes={backdrop.sizes}
                       alt=""
-                      className="relative h-full w-full object-cover lg:object-[center_20%]"
+                      data-testid="detail-hero-backdrop"
+                      // Fades in over the placeholder rather than popping in.
+                      // A memory-cached image is complete before its load
+                      // event can fire, as Poster's is, and shows at once.
+                      ref={(el) => {
+                        if (!el) return;
+                        const loaded = () => setHeroLoaded(backdrop.src);
+                        if (el.complete && el.naturalWidth > 0) loaded();
+                        el.addEventListener("load", loaded);
+                        return () => el.removeEventListener("load", loaded);
+                      }}
+                      className={`title-hero-art relative h-full w-full object-cover transition-opacity duration-slow motion-reduce:transition-none lg:object-[center_20%] ${heroLoaded === backdrop.src ? "opacity-100" : "opacity-0"}`}
                     />
                   ) : (
                     heroArtIsPoster && (
@@ -603,7 +695,35 @@ export function DetailPanel({
                 * obvious. The status stays, in the fact row — "Returning" and
                 * "Ended" are the one thing here a reader cannot infer.
                 */}
-              <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{item.name}</h2>
+              {titlePending ? (
+                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                  <span className="sr-only">{displayName}</span>
+                  <span aria-hidden="true" data-testid="detail-title-skeleton" className="skeleton block h-8 w-2/3 max-w-sm rounded-lg lg:h-12" />
+                </h2>
+              ) : showLogo ? (
+                /* The logo art in place of the set title (#1115); the heading
+                   stays, for a screen reader, and comes back into view if the
+                   image cannot load. */
+                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                  <span className="sr-only">{displayName}</span>
+                  <img
+                    src={item.logo!}
+                    alt=""
+                    data-testid="detail-title-logo"
+                    // A listener rather than `onError`: an image is not
+                    // interactive, and the a11y lint holds handlers to that.
+                    ref={(el) => {
+                      if (!el) return;
+                      const failed = () => setLogoFailed(el.getAttribute("src"));
+                      el.addEventListener("error", failed);
+                      return () => el.removeEventListener("error", failed);
+                    }}
+                    className="block h-auto max-h-14 w-auto max-w-[min(100%,22rem)] object-contain object-left drop-shadow-[0_1px_8px_rgb(0_0_0/0.35)] lg:max-h-20 lg:max-w-[28rem]"
+                  />
+                </h2>
+              ) : (
+                <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{displayName}</h2>
+              )}
 
               {/* One line of facts, and the certification as a badge at the end
                   of it — see `buildMetaLine` for why that one leaves the run. */}
@@ -655,6 +775,12 @@ export function DetailPanel({
                 </div>
               )}
 
+              {nextEpisodeText && (
+                <p className="mt-1 text-footnote font-medium lg:text-callout" style={{ color: "var(--text-dim)" }}>
+                  {nextEpisodeText}
+                </p>
+              )}
+
               {/* Its own line rather than another segment of the row above: a
                   person is not the same kind of fact as a year or a genre, and
                   it is the one line here that names someone. */}
@@ -671,7 +797,7 @@ export function DetailPanel({
               and a poster beside the title there is the layout this panel was
               redesigned away from. */}
           <div className="vt-title-poster hidden overflow-hidden rounded-xl shadow-e3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:self-end">
-            <Poster src={item.poster ?? undefined} alt={item.name} className="aspect-[2/3] w-full" sizes="208px" />
+            <Poster src={item.poster ?? undefined} alt={displayName} className="aspect-[2/3] w-full" sizes="208px" />
           </div>
 
           {/*
@@ -710,7 +836,7 @@ export function DetailPanel({
                 disabled={checkinLoading || !!activeCheckin || !progressionReady}
                 // Said in words: a check here meant "check in" while every
                 // other check in the app means "mark watched".
-                aria-label={activeCheckin ? "Already watching something" : `Watching ${item.name} now`}
+                aria-label={activeCheckin ? "Already watching something" : `Watching ${spokenName} now`}
                 aria-describedby="watching-now-hint"
                 // What it does, for a pointer that hovers; the line under the
                 // row says the same for everyone else.
@@ -720,12 +846,19 @@ export function DetailPanel({
                 <Radio aria-hidden="true" className="h-4 w-4" />
                 Watching now
               </button>
-              {/* Series only, and only once the dropped state is known — which
-                  covers both "still loading" and "the bundle failed". Offering
-                  to drop a show that is already dropped is worse than waiting. */}
-              {item.type === "series" && !sectionsLoading && isDropped !== null && (
-                <MoreActionsMenu isDropped={isDropped} onToggleDrop={() => void handleToggleDrop()} />
-              )}
+              {/* Every title, for its link. Dropping is series only, and only
+                  once the dropped state is known — which covers both "still
+                  loading" and "the bundle failed". Offering to drop a show
+                  that is already dropped is worse than waiting. */}
+              <MoreActionsMenu
+                drop={
+                  item.type === "series" && !sectionsLoading && isDropped !== null
+                    ? { isDropped, onToggle: () => void handleToggleDrop() }
+                    : undefined
+                }
+                onCopyLink={() => void handleCopyLink()}
+                onShare={canShare ? () => void handleShare() : undefined}
+              />
             </div>
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
@@ -738,6 +871,22 @@ export function DetailPanel({
               <div className="mt-3 lg:max-w-md">
                 <CheckInBlock activeCheckin={activeCheckin} onCheckout={(logWatch) => void handleCheckout(logWatch)} busy={checkoutBusy.busy} />
               </div>
+            )}
+            {resume.point && (
+              <ResumePointLine
+                point={resume.point}
+                onShowToast={onShowToast}
+                onFinished={() => {
+                  const imdbId = item.imdbId;
+                  resume.clear();
+                  void api
+                    .getWatchHistory(50, 0, { imdbId })
+                    .then((updated) => {
+                      if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+                    })
+                    .catch(() => undefined);
+                }}
+              />
             )}
           </div>
 
@@ -857,7 +1006,7 @@ export function DetailPanel({
                 initialListIds={item.lists}
                 showToast={onShowToast}
               />
-              <StarRating imdbId={item.imdbId} type={item.type} subject={item.name} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
+              <StarRating imdbId={item.imdbId} type={item.type} subject={spokenName} onToast={onShowToast} onError={(msg) => onShowToast(msg, "error")} />
               <TagsSection imdbId={item.imdbId} type={item.type} onError={(msg) => onShowToast(msg, "error")} />
             </section>
 

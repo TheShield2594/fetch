@@ -220,3 +220,21 @@ describe("useDetailPanel pending recommendations", () => {
     expect(view.result.current.detail?.recommendations).toEqual([]);
   });
 });
+
+describe("useDetailPanel header extras (#1115)", () => {
+  it("carries the bundle's logo and next episode onto the item", async () => {
+    enterProfile("profile-a");
+    const base = bundle(false);
+    getDetailBundle.mockResolvedValue({
+      ...base,
+      meta: { ...base.meta, logo: "https://image.tmdb.org/t/p/w500/logo.png", nextEpisode: { season: 2, episode: 5, name: "Next", airDate: "2026-12-20" } },
+    });
+
+    const view = await openSeries();
+
+    expect(view.result.current.selectedItem).toMatchObject({
+      logo: "https://image.tmdb.org/t/p/w500/logo.png",
+      nextEpisode: { season: 2, episode: 5, name: "Next", airDate: "2026-12-20" },
+    });
+  });
+});

@@ -14,6 +14,8 @@ const loadCast = vi.fn();
 const loadSeasons = vi.fn();
 const loadEpisodes = vi.fn();
 const loadProviders = vi.fn();
+const loadLogo = vi.fn();
+const loadNextEpisode = vi.fn();
 const loadRecommendations = vi.fn();
 const syncMetadata = vi.fn();
 const upsertMetadata = vi.fn();
@@ -35,6 +37,8 @@ vi.mock("../lib/detail.js", () => ({
   loadSeasons: (...a: unknown[]) => loadSeasons(...a),
   loadEpisodes: (...a: unknown[]) => loadEpisodes(...a),
   loadProviders: (...a: unknown[]) => loadProviders(...a),
+  loadLogo: (...a: unknown[]) => loadLogo(...a),
+  loadNextEpisode: (...a: unknown[]) => loadNextEpisode(...a),
 }));
 vi.mock("../lib/recommendations.js", () => ({
   loadRecommendations: (...a: unknown[]) => loadRecommendations(...a),
@@ -71,6 +75,8 @@ describe("metadata routes", () => {
     loadEpisodes.mockResolvedValue([{ episode: 1 }]);
     loadProviders.mockResolvedValue({ flatrate: [{ name: "Netflix" }], rent: [], buy: [] });
     loadRecommendations.mockResolvedValue({ metas: [{ id: "tt2" }] });
+    loadLogo.mockResolvedValue(null);
+    loadNextEpisode.mockResolvedValue(null);
     prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.metadata.findMany.mockResolvedValue([]);
     prismaMock.metadata.count.mockResolvedValue(0);
@@ -256,6 +262,32 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" });
 
       expect(res.json().recommendationsPending).toBe(false);
+    });
+
+    // #1115
+    it("adds the logo and, for a series, the next episode to the meta", async () => {
+      loadLogo.mockResolvedValue("https://image.tmdb.org/t/p/w500/logo.png");
+      loadNextEpisode.mockResolvedValue({ season: 2, episode: 5, name: "Next", airDate: "2026-12-20" });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/series/tt1/bundle" });
+
+      expect(res.json().meta).toMatchObject({
+        name: "A Title",
+        logo: "https://image.tmdb.org/t/p/w500/logo.png",
+        nextEpisode: { season: 2, episode: 5, name: "Next", airDate: "2026-12-20" },
+      });
+    });
+
+    it("asks no next episode for a film, and leaves both null when they fail", async () => {
+      loadLogo.mockRejectedValue(new Error("tmdb down"));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().meta).toMatchObject({ logo: null, nextEpisode: null });
+      expect(loadNextEpisode).not.toHaveBeenCalled();
     });
 
     it("404s when the title itself is missing", async () => {

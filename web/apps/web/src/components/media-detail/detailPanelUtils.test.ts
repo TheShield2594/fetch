@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMetaLine, nextEpisodeUp, formatRuntime, statusColor } from "./detailPanelUtils";
+import { buildMetaLine, nextEpisodeLine, nextEpisodeUp, formatRuntime, statusColor } from "./detailPanelUtils";
 
 describe("formatRuntime", () => {
   it("keeps sub-hour runtimes in minutes", () => {
@@ -152,5 +152,25 @@ describe("nextEpisodeUp", () => {
   it("skips history rows that name no episode", () => {
     const history = [{ season: null, episode: null }, { season: 1, episode: 2 }];
     expect(nextEpisodeUp(history, seasons)).toEqual({ season: 1, episode: 3 });
+  });
+});
+
+describe("nextEpisodeLine (#1115)", () => {
+  const NOW = new Date(2026, 11, 8, 15, 0);
+  const next = (airDate: string) => ({ season: 2, episode: 5, name: "Next", airDate });
+
+  it("says today and tomorrow in words", () => {
+    expect(nextEpisodeLine(next("2026-12-08"), NOW)).toBe("Next: S2 E5 airs today");
+    expect(nextEpisodeLine(next("2026-12-09"), NOW)).toBe("Next: S2 E5 airs tomorrow");
+  });
+
+  it("gives a later date as a localised date", () => {
+    const line = nextEpisodeLine(next("2026-12-20"), NOW);
+    expect(line).toMatch(/^Next: S2 E5 airs /);
+    expect(line).toContain("20");
+  });
+
+  it("answers null for a date it cannot read", () => {
+    expect(nextEpisodeLine(next("soon"), NOW)).toBeNull();
   });
 });

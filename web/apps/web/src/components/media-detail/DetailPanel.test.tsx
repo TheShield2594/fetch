@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../../api";
 import type { PanelDetail } from "./useDetailPanel";
 import { DetailPanel } from "./DetailPanel";
+import { copyText } from "../../utils/copyText";
+
+vi.mock("../../utils/copyText", () => ({ copyText: vi.fn() }));
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -24,6 +27,9 @@ vi.mock("../../api", async (importOriginal) => {
       getSeasonEpisodes: vi.fn(),
       getTitleRatings: vi.fn(),
       getMdbListRatings: vi.fn(),
+      getPlayback: vi.fn(),
+      getPlaybackFor: vi.fn(),
+      deletePlayback: vi.fn(),
     },
   };
 });
@@ -95,6 +101,8 @@ beforeEach(() => {
   vi.mocked(api.getWatchedEpisodes).mockResolvedValue({ episodes: [] } as never);
   vi.mocked(api.getTitleRatings).mockResolvedValue({ ratings: [] } as never);
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });
+  vi.mocked(api.getPlayback).mockResolvedValue({ playback: [] });
+  vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
 });
 
 // The API composes cast, providers, recommendations, seasons and dropped state
@@ -157,6 +165,29 @@ describe("DetailPanel section degradation", () => {
     });
   });
 
+  // #1121: a cold `?title=` link knows only the id.
+  describe("for a title known only by its id", () => {
+    const COLD: SearchResult = { ...MOVIE, name: MOVIE.imdbId, description: null, year: null, genres: [], rating: null };
+
+    it("shows a skeleton, not the id, while the bundle is out", async () => {
+      renderPanel({ item: COLD, history: [], detailLoading: true });
+
+      expect(await screen.findByRole("dialog", { name: "Loading title" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Loading title" })).toBeInTheDocument();
+      expect(screen.getByTestId("detail-title-skeleton")).toBeInTheDocument();
+      expect(screen.queryByText(MOVIE.imdbId)).not.toBeInTheDocument();
+    });
+
+    it("says the title is unknown, with Retry, when the bundle failed", async () => {
+      const onRetryDetail = vi.fn();
+      renderPanel({ item: COLD, history: [], detailFailed: true, onRetryDetail });
+
+      expect(await screen.findByRole("heading", { level: 2, name: "Unknown title" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+      expect(screen.queryByText(MOVIE.imdbId)).not.toBeInTheDocument();
+    });
+  });
+
   it("draws the bundle's sections once it does arrive", async () => {
     renderPanel({ detail: FULL_DETAIL });
 
@@ -171,9 +202,12 @@ describe("DetailPanel section degradation", () => {
 
     await screen.findByRole("dialog", { name: "Severance" });
     // A failed bundle leaves `dropped` unknown, and defaulting it to false would
-    // offer to drop a show that is already dropped. Dropping is the overflow's
-    // only item, so there is no overflow either.
-    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    // offer to drop a show that is already dropped. The overflow is there for
+    // the link, without the drop item.
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /drop/i })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
 
     rerender(
       <DetailPanel
@@ -432,6 +466,200 @@ describe("DetailPanel actions", () => {
 
 // A title reached by URL, a recommendation hop or a Stats poster arrives with
 // `lists: []`, whatever lists it is really on.
+// #1111: every title can be passed on.
+describe("DetailPanel share and copy link", () => {
+  it("offers the overflow on a film, and copies a link that reopens the title", async () => {
+    const user = userEvent.setup();
+    vi.mocked(copyText).mockResolvedValue(undefined);
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    expect(copyText).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}?title=movie%3Att-solaris`);
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Link copied", "success"));
+  });
+
+  it("says so when the copy fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(copyText).mockRejectedValue(new Error("Copy failed"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't copy the link", "error"));
+  });
+
+  it("hides Share where the Web Share API is missing", async () => {
+    const user = userEvent.setup();
+    expect("share" in navigator).toBe(false);
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.queryByRole("button", { name: /Share/ })).not.toBeInTheDocument();
+  });
+
+  it("shares the title and its link where the Web Share API exists", async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      renderPanel();
+      await user.click(await screen.findByRole("button", { name: "More actions" }));
+      await user.click(screen.getByRole("button", { name: "Share…" }));
+      expect(share).toHaveBeenCalledWith({ title: "Solaris", url: expect.stringContaining("?title=movie%3Att-solaris") });
+    } finally {
+      delete (navigator as { share?: unknown }).share;
+    }
+  });
+});
+
+// #1115
+describe("DetailPanel logo and next episode", () => {
+  it("shows the logo art in place of the title, keeping the heading and the dialog's name", async () => {
+    renderPanel({ item: { ...MOVIE, logo: "https://image.tmdb.org/t/p/w500/logo.png" } });
+
+    expect(await screen.findByRole("dialog", { name: "Solaris" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Solaris" })).toBeInTheDocument();
+    expect(screen.getByTestId("detail-title-logo")).toHaveAttribute("src", "https://image.tmdb.org/t/p/w500/logo.png");
+  });
+
+  it("falls back to the set title when the logo cannot load", async () => {
+    renderPanel({ item: { ...MOVIE, logo: "https://image.tmdb.org/t/p/w500/broken.png" } });
+
+    const logo = await screen.findByTestId("detail-title-logo");
+    logo.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(screen.queryByTestId("detail-title-logo")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 2, name: "Solaris" })).toHaveTextContent("Solaris");
+  });
+
+  it("says when a series' next episode airs", async () => {
+    const today = new Date();
+    const airDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    renderPanel({ item: { ...SERIES, nextEpisode: { season: 2, episode: 5, name: "Next", airDate } }, history: [] });
+
+    expect(await screen.findByText("Next: S2 E5 airs today")).toBeInTheDocument();
+  });
+
+  it("shows neither for a title without them", async () => {
+    renderPanel({ item: SERIES, history: [] });
+
+    await screen.findByRole("dialog", { name: "Severance" });
+    expect(screen.queryByTestId("detail-title-logo")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Next: /)).not.toBeInTheDocument();
+  });
+});
+
+// #1119
+describe("DetailPanel resume point", () => {
+  const POINT = {
+    id: "pb-1",
+    type: "movie" as const,
+    imdbId: MOVIE.imdbId,
+    season: null,
+    episode: null,
+    progress: 60,
+    positionSeconds: 3600,
+    durationSeconds: 6120,
+    pausedAt: "2026-12-01T20:00:00.000Z",
+    name: "Solaris",
+    poster: null,
+  };
+
+  it("shows a film's time left", async () => {
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: POINT });
+    renderPanel();
+
+    expect(await screen.findByText("42 min left")).toBeInTheDocument();
+    expect(api.getPlaybackFor).toHaveBeenCalledWith(MOVIE.imdbId, undefined, expect.any(AbortSignal));
+  });
+
+  it("shows a series' newest paused episode", async () => {
+    vi.mocked(api.getPlayback).mockResolvedValue({
+      playback: [
+        { ...POINT, id: "other", type: "episode", imdbId: "tt-other", season: 1, episode: 1 },
+        { ...POINT, id: "pb-2", type: "episode", imdbId: SERIES.imdbId, season: 2, episode: 3 },
+        { ...POINT, id: "pb-old", type: "episode", imdbId: SERIES.imdbId, season: 1, episode: 9 },
+      ],
+    });
+    renderPanel({ item: SERIES, history: [] });
+
+    expect(await screen.findByText("Paused at S2 E3 · 42 min left")).toBeInTheDocument();
+  });
+
+  it("falls back to the percentage, and shows nothing when there is no resume point", async () => {
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: { ...POINT, positionSeconds: null, durationSeconds: null } });
+    const { unmount } = renderPanel();
+    expect(await screen.findByText("60% watched")).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
+    renderPanel();
+    await screen.findByRole("dialog", { name: "Solaris" });
+    await waitFor(() => expect(api.getPlaybackFor).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("resume-point")).not.toBeInTheDocument();
+  });
+
+  it("marks an episode as finished: logs it, removes the resume point and refreshes the history", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlayback).mockResolvedValue({
+      playback: [{ ...POINT, id: "pb-2", type: "episode", imdbId: SERIES.imdbId, season: 2, episode: 3 }],
+    });
+    vi.mocked(api.logWatch).mockResolvedValue({ watchEvent: { id: "ev-9" } });
+    vi.mocked(api.deletePlayback).mockResolvedValue(undefined);
+    vi.mocked(api.getWatchHistory).mockResolvedValue([WATCH]);
+    const { props } = renderPanel({ item: SERIES, history: [] });
+
+    await user.click(await screen.findByRole("button", { name: "Mark as finished" }));
+
+    await waitFor(() => expect(api.deletePlayback).toHaveBeenCalledWith("pb-2"));
+    expect(api.logWatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "episode", imdbId: SERIES.imdbId, seriesImdbId: SERIES.imdbId, season: 2, episode: 3 })
+    );
+    await waitFor(() => expect(props.onHistoryChange).toHaveBeenCalledWith([WATCH]));
+    expect(screen.queryByTestId("resume-point")).not.toBeInTheDocument();
+  });
+
+  it("keeps the line and says so when marking fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: POINT });
+    vi.mocked(api.logWatch).mockRejectedValue(new Error("offline"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Mark as finished" }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't mark it as finished", "error"));
+    expect(api.deletePlayback).not.toHaveBeenCalled();
+    expect(screen.getByTestId("resume-point")).toBeInTheDocument();
+  });
+});
+
+// #1087
+describe("DetailPanel hero", () => {
+  it("fades the backdrop in over a small blurred rendition once it loads", async () => {
+    renderPanel({ item: { ...MOVIE, background: "https://image.tmdb.org/t/p/w500/solaris.jpg" } });
+
+    const backdrop = await screen.findByTestId("detail-hero-backdrop");
+    expect(screen.getByTestId("detail-hero-placeholder")).toHaveAttribute("src", "https://image.tmdb.org/t/p/w300/solaris.jpg");
+    expect(backdrop).toHaveClass("opacity-0");
+
+    backdrop.dispatchEvent(new Event("load"));
+
+    await waitFor(() => expect(backdrop).toHaveClass("opacity-100"));
+  });
+
+  it("closes with its own exit where there is nothing to morph back to", async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Close detail panel" }));
+
+    // jsdom runs no animations; the exit's fallback timer closes it.
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+  });
+});
+
 describe("DetailPanel list membership", () => {
   it("asks which lists the title is on rather than trusting what the opener knew", async () => {
     getLists.mockResolvedValue({

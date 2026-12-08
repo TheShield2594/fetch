@@ -31,6 +31,8 @@ export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
+// Logo art changes about as often as a cast list does.
+export const logoCache = new LRUCache<string, { logo: string | null }>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 export const watchProvidersCache = new LRUCache<string, WatchProviders>({
   max: 1000,
   ttl: WATCH_PROVIDERS_CACHE_TTL_MS,

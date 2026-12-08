@@ -12,14 +12,14 @@ import type { MouseEvent } from "react";
  * happens exactly as before and the overlay's own pop plays.
  */
 
-const NAME = "title-art";
+export const NAME = "title-art";
 /** How long the new state may take to draw its art before the morph gives up and crossfades. */
 const WAIT_MS = 400;
 /** The panel marks the art it wants the morph to land on with this attribute. */
 export const TITLE_ART_ATTR = "data-title-art";
 
 type ViewTransition = { finished: Promise<void>; ready?: Promise<void>; updateCallbackDone?: Promise<void> };
-type ViewTransitionDocument = Document & {
+export type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => Promise<void> | void) => ViewTransition;
 };
 
@@ -28,7 +28,7 @@ type ViewTransitionDocument = Document & {
  * `ready` and `updateCallbackDone` as well as `finished`; the page is in its
  * new state either way, so none of them is an error worth surfacing.
  */
-function settle(transition: ViewTransition, done: () => void): void {
+export function settle(transition: ViewTransition, done: () => void): void {
   transition.finished.then(done, done);
   transition.ready?.catch(() => {});
   transition.updateCallbackDone?.catch(() => {});
@@ -43,7 +43,7 @@ function settle(transition: ViewTransition, done: () => void): void {
  * arrive, the page held still for the browser's four-second limit, and the
  * morph was dropped.
  */
-function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<void> {
+export function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<void> {
   return new Promise((resolve) => {
     // `afterChange`: the old state can already pass (one wordmark on screen
     // before the hand-off as after it), so only a change to the page counts.
@@ -61,7 +61,12 @@ function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<vo
   });
 }
 
-let running = false;
+/**
+ * One transition at a time, and the card the open title morphed out of, for
+ * the morph back on close (#1087, viewTransitionClose.ts — kept out of this
+ * module, which is in the first page load, as the panel that uses it is).
+ */
+export const transitionState: { running: boolean; source: WeakRef<HTMLElement> | null } = { running: false, source: null };
 
 /** Overlays that already arrived through the morph carry this, so their own entrance never plays. */
 export const ENTERED_ATTR = "data-vt-entered";
@@ -97,11 +102,14 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
   const doc = document as ViewTransitionDocument;
   // A panel already open is a hop between titles, not a card becoming a page.
   const panelOpen = document.querySelector(`[${TITLE_ART_ATTR}]`) !== null;
-  if (!source || running || panelOpen || typeof doc.startViewTransition !== "function" || reducedMotion()) {
+  // Kept for the way back (#1087), weakly: a card that unmounts while the
+  // panel is up is not held on to for it.
+  if (source && !panelOpen) transitionState.source = typeof WeakRef === "function" ? new WeakRef(source) : null;
+  if (!source || transitionState.running || panelOpen || typeof doc.startViewTransition !== "function" || reducedMotion()) {
     open();
     return;
   }
-  running = true;
+  transitionState.running = true;
   const root = document.documentElement;
   source.style.setProperty("view-transition-name", NAME);
   root.classList.add("vt-title-open");
@@ -119,7 +127,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
     const done = () => {
       source.style.removeProperty("view-transition-name");
       root.classList.remove("vt-title-open");
-      running = false;
+      transitionState.running = false;
     };
     // `finished` rejects when the browser skips the transition; either way the
     // page is in its new state and only the bookkeeping is left.
@@ -127,7 +135,7 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
   } catch {
     source.style.removeProperty("view-transition-name");
     root.classList.remove("vt-title-open");
-    running = false;
+    transitionState.running = false;
     open();
   }
 }
@@ -145,16 +153,16 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
  */
 export function handOffWithTransition(update: () => void): void {
   const doc = document as ViewTransitionDocument;
-  if (running || typeof doc.startViewTransition !== "function" || reducedMotion()) {
+  if (transitionState.running || typeof doc.startViewTransition !== "function" || reducedMotion()) {
     update();
     return;
   }
-  running = true;
+  transitionState.running = true;
   const root = document.documentElement;
   root.classList.add("vt-wordmark-handoff");
   const done = () => {
     root.classList.remove("vt-wordmark-handoff");
-    running = false;
+    transitionState.running = false;
   };
   try {
     const transition = doc.startViewTransition(async () => {
@@ -183,7 +191,7 @@ export function navigateWithTransition(to: string, go: () => void): void {
   const doc = document as ViewTransitionDocument;
   const panelOpen = document.querySelector(`[${TITLE_ART_ATTR}]`) !== null;
   if (
-    running ||
+    transitionState.running ||
     panelOpen ||
     to === window.location.pathname ||
     typeof doc.startViewTransition !== "function" ||
@@ -192,14 +200,14 @@ export function navigateWithTransition(to: string, go: () => void): void {
     go();
     return;
   }
-  running = true;
+  transitionState.running = true;
   const root = document.documentElement;
   // Fast tier, and the page's own `.route-enter` held off: the crossfade is
   // the entrance, and fading the new page in again under it would be two.
   root.classList.add("vt-route");
   const done = () => {
     root.classList.remove("vt-route");
-    running = false;
+    transitionState.running = false;
   };
   try {
     const before = document.querySelector(".route-enter");

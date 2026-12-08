@@ -1,3 +1,6 @@
+import type { NextEpisode } from "../../api";
+import { localDateFromIsoDate } from "../../utils/calendarDate";
+
 export function formatRuntime(minutes: number): string {
   if (minutes < 60) return `${minutes}m`;
   const h = Math.floor(minutes / 60);
@@ -144,4 +147,27 @@ export function nextEpisodeUp(
   // nothing is worse than offering the finale again — the viewer can see it is
   // the finale, and a rewatch is a thing people do.
   return { season, episode: watchedSeason.episodeCount };
+}
+
+/**
+ * "Next: S2 E5 airs Fri 19 Dec" for a series' next scheduled episode, with
+ * "today" and "tomorrow" for those two (#1115). Null for a date it can't read.
+ */
+export function nextEpisodeLine(next: NextEpisode, now: Date = new Date()): string | null {
+  const airs = localDateFromIsoDate(next.airDate);
+  if (!airs) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((airs.getTime() - today.getTime()) / 86_400_000);
+  const when =
+    days === 0
+      ? "today"
+      : days === 1
+        ? "tomorrow"
+        : airs.toLocaleDateString(undefined, {
+            weekday: days > 1 && days < 7 ? "short" : undefined,
+            day: "numeric",
+            month: "short",
+            year: airs.getFullYear() === today.getFullYear() ? undefined : "numeric",
+          });
+  return `Next: S${next.season} E${next.episode} airs ${when}`;
 }

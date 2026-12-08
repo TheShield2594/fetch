@@ -62,8 +62,15 @@ const seed = async () => {
     await prisma.listItem.create({ data: { listId: list.id, type: "movie", imdbId } });
   }
   // One at a time, so the editor's share is the older one.
-  await prisma.listMember.create({ data: { listId: list.id, profileId: editor.id, role: ListMemberRole.edit } });
-  await prisma.listMember.create({ data: { listId: list.id, profileId: viewer.id, role: ListMemberRole.view } });
+  // Explicit share times: two creates can land in the same millisecond, and
+  // members are listed oldest share first.
+  const sharedAt = Date.now();
+  await prisma.listMember.create({
+    data: { listId: list.id, profileId: editor.id, role: ListMemberRole.edit, createdAt: new Date(sharedAt - 1000) },
+  });
+  await prisma.listMember.create({
+    data: { listId: list.id, profileId: viewer.id, role: ListMemberRole.view, createdAt: new Date(sharedAt) },
+  });
   return { account, owner, editor, viewer, stranger, kid, outsider, list };
 };
 

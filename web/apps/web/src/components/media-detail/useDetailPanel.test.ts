@@ -238,3 +238,27 @@ describe("useDetailPanel header extras (#1115)", () => {
     });
   });
 });
+
+// #1015
+describe("useDetailPanel franchise", () => {
+  it("carries the bundle's franchise and whether it is still pending", async () => {
+    enterProfile("profile-a");
+    const franchise = { id: 10, name: "A Collection", parts: [] };
+    getDetailBundle.mockResolvedValue({ ...bundle(false), collection: franchise, collectionPending: false });
+
+    const view = await openSeries();
+
+    await waitFor(() => expect(view.result.current.detail?.collection).toEqual(franchise));
+    expect(view.result.current.detail?.collectionPending).toBe(false);
+  });
+
+  it("passes a pending franchise on for the section to fetch", async () => {
+    enterProfile("profile-a");
+    getDetailBundle.mockResolvedValue({ ...bundle(false), collectionPending: true });
+
+    const view = await openSeries();
+
+    await waitFor(() => expect(view.result.current.detail?.collectionPending).toBe(true));
+    expect(view.result.current.detail?.collection).toBeNull();
+  });
+});

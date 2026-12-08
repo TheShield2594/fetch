@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type DetailBundle, type SearchResult, type WatchEvent } from "../../api";
+import { api, type DetailBundle, type SearchResult, type TitleCollection, type WatchEvent } from "../../api";
 import { getCacheScope } from "../../utils/dataCache";
 import { createScopedMemoCache } from "../../utils/scopedMemoCache";
 
@@ -13,6 +13,13 @@ export type PanelDetail = {
   recommendations: DetailBundle["recommendations"];
   /** The rail is still on its way, as opposed to empty. */
   recommendationsPending: boolean;
+  /** A film's franchise (#1015), null when it is in none or not yet known. */
+  collection: TitleCollection | null;
+  /**
+   * The bundle answered before the franchise was ready: the section asks for
+   * it itself. The API caches it, so a reopen is quick either way.
+   */
+  collectionPending: boolean;
   seasons: DetailBundle["seasons"];
   dropped: boolean;
 };
@@ -45,6 +52,16 @@ export function invalidateDetailBundle(imdbId: string): void {
   // Trailing separator: without it `tt123` would also drop `tt1234`.
   bundleCache.invalidate(`${imdbId}:`);
 }
+
+/*
+ * What the bundle replaces on the open item whenever it carries the field,
+ * null included: a null from the API means "none", which outranks whatever a
+ * list row or card guessed. Absent (an older API) keeps the item's own.
+ */
+const BUNDLE_FIELDS = [
+  "imdbRating", "rtScore", "mcScore", "runtime", "certification", "status", "network",
+  "releaseDate", "tmdbId", "background", "logo", "nextEpisode",
+] as const satisfies readonly (keyof DetailBundle["meta"] & keyof SearchResult)[];
 
 export function useDetailPanel() {
   const [selectedItem, setSelectedItem] = useState<SearchResult | null>(null);
@@ -85,7 +102,7 @@ export function useDetailPanel() {
       setSelectedItem((prev) => {
         if (!prev || prev.imdbId !== imdbId) return prev;
         const hasRealName = !!meta.name && meta.name !== prev.imdbId;
-        return {
+        const next: SearchResult = {
           ...prev,
           name: hasRealName ? meta.name : prev.name,
           year: meta.year ?? prev.year,
@@ -93,19 +110,11 @@ export function useDetailPanel() {
           genres: meta.genres.length > 0 ? meta.genres : prev.genres,
           rating: meta.rating ?? prev.rating,
           poster: meta.poster ?? prev.poster,
-          imdbRating: meta.imdbRating !== undefined ? meta.imdbRating : prev.imdbRating,
-          rtScore: meta.rtScore !== undefined ? meta.rtScore : prev.rtScore,
-          mcScore: meta.mcScore !== undefined ? meta.mcScore : prev.mcScore,
-          runtime: meta.runtime !== undefined ? meta.runtime : prev.runtime,
-          certification: meta.certification !== undefined ? meta.certification : prev.certification,
-          status: meta.status !== undefined ? meta.status : prev.status,
-          network: meta.network !== undefined ? meta.network : prev.network,
-          releaseDate: meta.releaseDate !== undefined ? meta.releaseDate : prev.releaseDate,
-          tmdbId: meta.tmdbId !== undefined ? meta.tmdbId : prev.tmdbId,
-          background: meta.background !== undefined ? meta.background : prev.background,
-          logo: meta.logo !== undefined ? meta.logo : prev.logo,
-          nextEpisode: meta.nextEpisode !== undefined ? meta.nextEpisode : prev.nextEpisode,
         };
+        for (const key of BUNDLE_FIELDS) {
+          if (meta[key] !== undefined) (next as Record<string, unknown>)[key] = meta[key];
+        }
+        return next;
       });
       setDetail({
         cast: bundle.cast,
@@ -113,6 +122,8 @@ export function useDetailPanel() {
         providers: bundle.providers,
         recommendations: bundle.recommendations,
         recommendationsPending: bundle.recommendationsPending === true,
+        collection: bundle.collection ?? null,
+        collectionPending: bundle.collectionPending === true,
         seasons: bundle.seasons,
         dropped: bundle.dropped,
       });

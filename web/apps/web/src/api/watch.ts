@@ -157,6 +157,10 @@ export const watchApi = {
   undropShow(imdbId: string) {
     return request<{ dropped: boolean }>(`/show/${encodeURIComponent(imdbId)}/drop`, { method: "DELETE" });
   },
+  /** Deletes every play of a film (#1112). */
+  unmarkMovie(imdbId: string) {
+    return request<void>(`/watch/movie/${encodeURIComponent(imdbId)}`, { method: "DELETE" });
+  },
   deleteWatchEvent(eventId: string) {
     return request<void>(`/watch/${encodeURIComponent(eventId)}`, { method: "DELETE" });
   },

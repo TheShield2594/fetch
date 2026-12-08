@@ -35,7 +35,7 @@ describe("StarRating's hint", () => {
   it("says tap on a touch screen", async () => {
     pointer(true);
     render(<StarRating imdbId="tt1" type="movie" />);
-    expect(await screen.findByText("Tap your current rating again to remove it.")).toBeInTheDocument();
+    expect(await screen.findByText("Tap a star again for half, or a third time to remove it.")).toBeInTheDocument();
   });
 
   it("says click where there is a mouse", async () => {

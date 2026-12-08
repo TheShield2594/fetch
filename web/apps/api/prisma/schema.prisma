@@ -634,6 +634,9 @@ model Metadata {
   status        String?
   network       String?
   releaseDate   String?
+  // TMDB's `belongs_to_collection` for a film: the franchise it is part of.
+  collectionId   Int?
+  collectionName String?
   updatedAt     DateTime     @updatedAt @db.Timestamptz(6)
 
   // A primary key rather than a unique constraint, for the reason given on

@@ -11,12 +11,14 @@ import { getMetadataType } from "../lib/types.js";
 import {
   EMPTY_PROVIDERS,
   loadCast,
+  loadCollection,
   loadEpisodes,
   loadLogo,
   loadMeta,
   loadNextEpisode,
   loadProviders,
   loadSeasons,
+  loadVideos,
 } from "../lib/detail.js";
 import { loadRecommendations } from "../lib/recommendations.js";
 import { droppedSeriesKey } from "../lib/dropped-shows.js";
@@ -28,6 +30,16 @@ const settled = <T,>(work: Promise<T>, fallback: T): Promise<T> => work.catch(()
 
 /** How long the detail bundle waits on "More like this" before answering without it. */
 const RECOMMENDATIONS_GRACE_MS = 250;
+/** The same for a film's franchise, which is a fan-out like the rail when not cached. */
+const COLLECTION_GRACE_MS = 250;
+
+const withGrace = <T,>(work: Promise<T>, ms: number): Promise<T | undefined> =>
+  Promise.race([
+    work,
+    new Promise<undefined>((resolve) => {
+      setTimeout(() => resolve(undefined), ms).unref();
+    }),
+  ]);
 
 const metadataRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { type: string; imdbId: string } }>(
@@ -101,6 +113,30 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
+  // A title's trailers (#1093). Asked by the panel after the bundle, and only
+  // drawn as a button: nothing from YouTube loads until it is pressed.
+  app.get<{ Params: { type: string; imdbId: string } }>(
+    "/meta/:type/:imdbId/videos",
+    async (request, reply) => {
+      const type = getMetadataType(request.params.type);
+      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const imdbId = request.params.imdbId.trim();
+      if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
+      return { videos: await settled(loadVideos(type, imdbId, request.log), []) };
+    }
+  );
+
+  // A film's franchise (#1015). The bundle carries it when it is quick; when
+  // it isn't, the bundle says `collectionPending` and the panel asks here.
+  app.get<{ Params: { imdbId: string } }>(
+    "/meta/movie/:imdbId/collection",
+    async (request, reply) => {
+      const imdbId = request.params.imdbId.trim();
+      if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
+      return { collection: await settled(loadCollection(imdbId, request.log), null) };
+    }
+  );
+
   // Everything the detail panel needs, in one round trip.
   //
   // Opening a title used to cost six parallel requests — meta, cast, providers,
@@ -139,7 +175,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       // whose row needed a TMDB refetch held every other section back until
       // that had finished.
       const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId), { metas: [] });
-      const [meta, cast, providers, seasons, dropped, recommendations, logo, nextEpisode] = await Promise.all([
+      const [meta, cast, providers, seasons, dropped, recommendations, logo, nextEpisode, collection] = await Promise.all([
         loadMeta(type, imdbId),
         settled(loadCast(type, imdbId, request.log), { cast: [], director: null }),
         settled(
@@ -170,6 +206,10 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
         // The header's extras (#1115). Either failing leaves it as it was.
         settled(loadLogo(type, imdbId, request.log), null),
         isSeries ? settled(loadNextEpisode(imdbId, request.log), null) : Promise.resolve(null),
+        // A film's franchise (#1015), given the same grace as the rail.
+        isSeries
+          ? Promise.resolve(null)
+          : withGrace(settled(loadCollection(imdbId, request.log), null), COLLECTION_GRACE_MS),
       ]);
       if (!meta) return reply.code(404).send({ error: "Metadata not found" });
 
@@ -177,6 +217,8 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
         // Added to the meta rather than beside it: they describe the title,
         // and a client that predates them ignores fields it doesn't read.
         meta: { ...meta, logo, nextEpisode },
+        collection: collection ?? null,
+        collectionPending: collection === undefined,
         cast: cast.cast,
         director: cast.director,
         providers,

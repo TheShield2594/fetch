@@ -8,6 +8,8 @@ export type Toast = {
   message: string;
   type: "success" | "error" | "info";
   action?: ToastAction | undefined;
+  /** A second action, drawn after the first (#1213). */
+  secondaryAction?: ToastAction | undefined;
   /**
    * How many times this same message has been raised while it was on screen.
    * A burst of identical failures — three rate-limited requests landing at
@@ -19,7 +21,11 @@ export type Toast = {
   exiting?: boolean;
 };
 
-export type ShowToastOptions = { action?: ToastAction | undefined; duration?: number | undefined };
+export type ShowToastOptions = {
+  action?: ToastAction | undefined;
+  secondaryAction?: ToastAction | undefined;
+  duration?: number | undefined;
+};
 
 export type ShowToast = (message: string, type?: Toast["type"], options?: ShowToastOptions) => void;
 
@@ -188,26 +194,30 @@ function ToastRegion({
               </span>
             )}
           </span>
-          {toast.action && (
-            <button
-              type="button"
-              // `pointer-events-none` on the toast stops a second *click*, but a
-              // button reached by keyboard is still focused and still fires on
-              // Enter — so an Undo activated twice inside the exit animation
-              // would run its action twice. Disabled closes that, and the guard
-              // closes the gap between the click and the re-render that
-              // disables the button.
-              disabled={toast.exiting}
-              onClick={() => {
-                if (toast.exiting) return;
-                toast.action?.onAction();
-                onDismiss(toast.id);
-              }}
-              className="ml-1 flex flex-none items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            >
-              <Undo2 aria-hidden="true" className="h-3.5 w-3.5" />
-              {toast.action.label}
-            </button>
+          {[toast.action, toast.secondaryAction].map(
+            (action, index) =>
+              action && (
+                <button
+                  key={index}
+                  type="button"
+                  // `pointer-events-none` on the toast stops a second *click*, but a
+                  // button reached by keyboard is still focused and still fires on
+                  // Enter — so an Undo activated twice inside the exit animation
+                  // would run its action twice. Disabled closes that, and the guard
+                  // closes the gap between the click and the re-render that
+                  // disables the button.
+                  disabled={toast.exiting}
+                  onClick={() => {
+                    if (toast.exiting) return;
+                    action.onAction();
+                    onDismiss(toast.id);
+                  }}
+                  className="ml-1 flex flex-none items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+                >
+                  {index === 0 && <Undo2 aria-hidden="true" className="h-3.5 w-3.5" />}
+                  {action.label}
+                </button>
+              )
           )}
           <button
             type="button"
@@ -311,7 +321,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setToasts((prev) => {
         const current = prev.find((t) => t.id === existing);
         if (!current) return prev;
-        const refreshed = { ...current, count: (current.count ?? 1) + 1, action: options?.action ?? current.action };
+        const refreshed = {
+          ...current,
+          count: (current.count ?? 1) + 1,
+          action: options?.action ?? current.action,
+          secondaryAction: options?.secondaryAction ?? current.secondaryAction,
+        };
         return [...prev.filter((t) => t.id !== existing), refreshed];
       });
       return;
@@ -319,7 +334,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     const id = ++toastId;
     live.current.set(key, id);
-    setToasts((prev) => [...prev, { id, message, type, action: options?.action }]);
+    setToasts((prev) => [...prev, { id, message, type, action: options?.action, secondaryAction: options?.secondaryAction }]);
     // A toast raised while the stack is already hovered starts out paused —
     // otherwise it would be the one toast the hover doesn't hold still.
     timers.current.set(id, {

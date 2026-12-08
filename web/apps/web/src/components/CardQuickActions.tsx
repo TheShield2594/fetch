@@ -1,9 +1,8 @@
-import { userMessage } from "../utils/userMessage";
 import { DotSpinner } from "./DotSpinner";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, BookmarkCheck, Check, Star } from "lucide-react";
-import { api, OfflineWriteQueuedError, runtimeConfig, type MediaType } from "../api";
+import type { MediaType } from "../api";
 import { type ListMembership, type ListRef, useListMembership } from "../hooks/useListMembership";
 import { useToast } from "../hooks/useToast";
 import { cardRootOf, rateFromCard, registerCardShortcuts } from "../utils/cardShortcuts";
@@ -12,6 +11,9 @@ import { cardRootOf, rateFromCard, registerCardShortcuts } from "../utils/cardSh
 // Shelf card, they would otherwise sit in the app's first load (its bundle
 // budget is checked in CI).
 const CardActionSheet = lazy(() => import("./CardActionSheet").then((m) => ({ default: m.CardActionSheet })));
+import { askOrLogNow } from "../utils/watchDatePrompt";
+
+const loadCardMarks = () => import("../utils/markWatched");
 const WatchDateModal = lazy(() => import("./media-detail/WatchDateModal").then((m) => ({ default: m.WatchDateModal })));
 
 /*
@@ -121,74 +123,35 @@ export function useCardActions(config: CardActionsConfig | null): {
     });
   }, [membership, title, watchlist]);
 
-  /**
-   * A show's next episode, marked now. A card knows nothing of how far into a
-   * show you are, so there is no episode for the watch dialog to name — the
-   * server picks it (the one after your latest, or S1 E1) and says which, and
-   * the toast names it with an Undo that takes exactly that one back.
-   */
-  const markNextEpisode = useCallback(async () => {
-    if (!title) return;
-    const profileId = runtimeConfig.getProfileId();
-    setMarkingNext(true);
-    try {
-      const marked = await api.markNextEpisodeWatched(title.imdbId);
-      onWatchedRef.current?.();
-      if (!marked) {
-        showToast(`Marked the next episode of ${title.name}`, "success");
-        return;
-      }
-      const episode = `S${marked.season} E${marked.episode}`;
-      showToast(`Marked ${episode} of ${title.name}`, "success", {
-        action: {
-          label: "Undo",
-          onAction: () => {
-            if (runtimeConfig.getProfileId() !== profileId) {
-              showToast(`Couldn't undo: ${episode} of ${title.name} was marked on another profile`, "error");
-              return;
-            }
-            void api
-              .unmarkEpisodeWatched(title.imdbId, marked.season, marked.episode)
-              .then(() => onUnwatchedRef.current?.())
-              .catch((err: unknown) => showToast(userMessage(err, `Couldn't unmark ${episode}`), "error"));
-          },
-        },
-      });
-    } catch (err) {
-      if (err instanceof OfflineWriteQueuedError) {
-        showToast(err.message, "info");
-        // Queued is as good as written for the card, as it is for a film.
-        onWatchedRef.current?.();
-        return;
-      }
-      showToast(userMessage(err, "Couldn't mark that episode"), "error");
-    } finally {
-      if (mounted.current) setMarkingNext(false);
-    }
-  }, [showToast, title]);
-
   const markWatched = useCallback(() => {
     if (!title) return;
-    if (title.type === "movie") setAskingWhen(true);
-    else void markNextEpisode();
-  }, [markNextEpisode, title]);
-
-  const logFilm = useCallback(
-    async (when: { watchedAt: string; dateUnknown?: boolean | undefined }) => {
-      if (!title) return;
-      try {
-        await api.logWatch({ type: "movie", imdbId: title.imdbId, watchedAt: when.watchedAt, dateUnknown: when.dateUnknown });
-      } catch (err) {
-        if (!(err instanceof OfflineWriteQueuedError)) throw err;
-        showToast(err.message, "info");
-        onWatchedRef.current?.();
-        return;
-      }
-      showToast(`Marked ${title.name} watched`, "success");
-      onWatchedRef.current?.();
-    },
-    [showToast, title]
-  );
+    // What a mark needs, for the code in utils/markWatched.ts that does it.
+    const mark = { title, showToast, onWatched: onWatchedRef, onUnwatched: onUnwatchedRef };
+    // A show's next episode, or a film with the dialog turned off (#1213):
+    // marked without asking, by code loaded on the click (utils/markWatched.ts).
+    if (title.type !== "movie") {
+      setMarkingNext(true);
+      void loadCardMarks()
+        .then((m) => m.markNextEpisodeFromCard(mark))
+        .finally(() => {
+          if (mounted.current) setMarkingNext(false);
+        });
+      return;
+    }
+    askOrLogNow(
+      () => setAskingWhen(true),
+      ({ watchedAt }) =>
+        void loadCardMarks().then((m) =>
+          m.quickLogFilm({
+            ...mark,
+            watchedAt,
+            askWhen: () => {
+              if (mounted.current) setAskingWhen(true);
+            },
+          })
+        )
+    );
+  }, [showToast, title]);
 
   const loadReleaseDate = useCallback(async () => {
     if (!title) return null;
@@ -329,7 +292,7 @@ export function useCardActions(config: CardActionsConfig | null): {
             <Suspense fallback={null}>
             <WatchDateModal
               target={{ kind: "movie", imdbId: title.imdbId, releaseDate: undefined, name: title.name }}
-              onLog={logFilm}
+              onLog={(when) => loadCardMarks().then((m) => m.logFilmFromCard({ title, showToast, onWatched: onWatchedRef, onUnwatched: onUnwatchedRef, when }))}
               loadReleaseDate={loadReleaseDate}
               onClose={() => setAskingWhen(false)}
             />

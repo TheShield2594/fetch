@@ -218,7 +218,9 @@ export function StarRating({
       <StarPicker value={userRating} onRate={(value) => void handleRate(value)} disabled={saving} />
       {userRating !== null && (
         <p className="mt-1 text-2xs" style={{ color: "var(--text-mute)" }}>
-          {coarse ? "Tap" : "Click"} your current rating again to remove it.
+          {coarse
+            ? "Tap a star again for half, or a third time to remove it."
+            : "Click your current rating again to remove it."}
         </p>
       )}
       {loadError && (

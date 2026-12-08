@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { Credits, EpisodeInfo, MetadataPayload, SeasonInfo, ShowDetails, WatchProviders } from "../tmdb.js";
+import type { CollectionRef, Credits, EpisodeInfo, MetadataPayload, SeasonInfo, ShowDetails, TitleCollection, TitleVideo, WatchProviders } from "../tmdb.js";
 import type { StremioMetaPreview } from "./types.js";
 
 export type TrendingCacheEntry = { data: StremioMetaPreview[]; reasons?: Record<string, string> };
@@ -31,8 +31,15 @@ export const watchedImdbIdsCache = new LRUCache<string, Set<string>>({
 export const castCache = new LRUCache<string, Credits>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const seasonsCache = new LRUCache<string, SeasonInfo[]>({ max: 500, ttl: CAST_CACHE_TTL_MS });
 export const episodesCache = new LRUCache<string, EpisodeInfo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
+// Trailers are added around a release, not by the minute.
+export const videosCache = new LRUCache<string, TitleVideo[]>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
 // Logo art changes about as often as a cast list does.
 export const logoCache = new LRUCache<string, { logo: string | null }>({ max: 1000, ttl: CAST_CACHE_TTL_MS });
+// A film's franchise (#1015). The ref is only asked of TMDB for a row that
+// predates the stored column, or a film in none; the parts change when a new
+// film is announced, which a day covers.
+export const collectionRefCache = new LRUCache<string, { ref: CollectionRef | null }>({ max: 1000, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
+export const collectionCache = new LRUCache<string, { collection: TitleCollection | null }>({ max: 500, ttl: WATCH_PROVIDERS_CACHE_TTL_MS });
 export const watchProvidersCache = new LRUCache<string, WatchProviders>({
   max: 1000,
   ttl: WATCH_PROVIDERS_CACHE_TTL_MS,

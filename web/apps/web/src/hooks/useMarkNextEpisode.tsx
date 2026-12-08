@@ -1,10 +1,11 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, runtimeConfig, type SeriesProgress } from "../api";
+import { runtimeConfig, type SeriesProgress } from "../api";
 import { useToast } from "./useToast";
 import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
 import { loadEpisodeAirDate } from "../utils/releaseDates";
+import { askOrLogNow } from "../utils/watchDatePrompt";
 
 /**
  * "Mark the next episode watched" — the one implementation of it.
@@ -50,8 +51,11 @@ export function useMarkNextEpisode(
     if (mountedRef.current) await onChangedRef.current();
   }, []);
 
+  /** The show the dialog is open for. */
+  const [asking, setAsking] = useState<SeriesProgress | null>(null);
+
   const logNext = useCallback(
-    async (s: SeriesProgress, when: WatchWhen) => {
+    async (s: SeriesProgress, when: WatchWhen, quick = false) => {
       const { imdbId, name } = s;
       // The profile the mark is recorded against. The toast outlives the page
       // and survives a profile switch, and the Undo's DELETE would otherwise go
@@ -59,38 +63,21 @@ export function useMarkNextEpisode(
       const profileId = runtimeConfig.getProfileId();
       setMarking((prev) => new Set(prev).add(imdbId));
       try {
-        // What the server marked, which is not always what the card showed: a
-        // card can be stale if another device moved the show on. An API from
-        // before the answer had a body (204) can't say, so that toast names no
-        // episode and offers no Undo — one aimed at the card's guess could take
-        // back the wrong episode.
-        const marked = await api.markNextEpisodeWatched(imdbId, {
-          watchedAt: when.watchedAt,
-          dateUnknown: when.dateUnknown,
+        const { markNextEpisodeAt } = await import("../utils/markWatched");
+        await markNextEpisodeAt({
+          imdbId,
+          name,
+          when,
+          profileId,
+          showToast,
+          changed,
+          // Logged as just now without asking (#1213): take it back and ask.
+          onChangeDate: quick
+            ? (season, episode) => {
+                if (mountedRef.current) setAsking({ ...s, nextSeason: season, nextEpisode: episode });
+              }
+            : undefined,
         });
-        if (!marked) {
-          showToast(`Marked the next episode of ${name}`, "success");
-        } else {
-          const { season, episode: episodeNumber } = marked;
-          const episode = `S${season} E${episodeNumber}`;
-          showToast(`Marked ${episode} of ${name}`, "success", {
-            action: {
-              label: "Undo",
-              onAction: () => {
-                if (runtimeConfig.getProfileId() !== profileId) {
-                  showToast(`Couldn't undo: ${episode} of ${name} was marked on another profile`, "error");
-                  return;
-                }
-                void api
-                  .unmarkEpisodeWatched(imdbId, season, episodeNumber)
-                  .then(changed)
-                  .catch((err: unknown) =>
-                    showToast(userMessage(err, `Couldn't unmark ${episode}`), "error")
-                  );
-              },
-            },
-          });
-        }
         // The whole in-progress block moves when an episode lands — the show
         // can finish a season, change position, or leave the list entirely —
         // so the page refetches rather than patching one row.
@@ -115,9 +102,14 @@ export function useMarkNextEpisode(
 
   const isMarking = useCallback((imdbId: string) => marking.has(imdbId), [marking]);
 
-  /** The show the dialog is open for. */
-  const [asking, setAsking] = useState<SeriesProgress | null>(null);
-  const markNext = useCallback((s: SeriesProgress) => setAsking(s), []);
+  const markNext = useCallback(
+    (s: SeriesProgress) =>
+      askOrLogNow(
+        () => setAsking(s),
+        (when) => void logNext(s, when, true)
+      ),
+    [logNext]
+  );
 
   const loadReleaseDate = useCallback(
     async (episode: { season: number; episode: number } | undefined) =>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
-import { api, type CheckIn, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
+import { api, type CheckIn, type CollectionPart, markWatchStateStale, OfflineWriteQueuedError, type SearchResult, type TrendingMeta, type WatchEvent, type WatchProviders } from "../../api";
 import { WatchDateModal } from "./LazyWatchDateModal";
 import { CheckInModal } from "./CheckInModal";
 import { ExternalRatings, StarRating } from "./RatingsSection";
@@ -16,7 +16,9 @@ import { CheckInBlock } from "./CheckInBlock";
 import { WatchHistorySection } from "./WatchHistorySection";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ResumePointLine, usePanelResumePoint } from "./ResumePointLine";
+import { TrailerButton, useTitleVideos } from "./TrailerButton";
 import { RecommendationsSection } from "./RecommendationsSection";
+import { CollectionSection } from "./CollectionSection";
 import { SectionError } from "../SectionError";
 import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
 import { formatRating, ratingLabel, RATING_MAX } from "../../utils/rating";
@@ -36,6 +38,8 @@ import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
 import { closeWithTransition } from "../../utils/viewTransitionClose";
+import { askOrLogNow } from "../../utils/watchDatePrompt";
+import { CHANGE_DATE_LABEL } from "../../utils/markWatched";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -262,6 +266,10 @@ export function DetailPanel({
     setIsDropped(detail ? detail.dropped : null);
   }, [detail, item.imdbId]);
 
+  // Trailers, asked once the bundle has answered (#1093).
+  const videos = useTitleVideos(item.type, item.imdbId, !detailLoading);
+  const trailer = videos[0];
+
   // Where the TV or desktop app paused this title, if it did (#1119).
   const resume = usePanelResumePoint(item.imdbId, item.type);
 
@@ -327,6 +335,51 @@ export function DetailPanel({
     } catch {
       onShowToast("Failed to remove watch event", "error");
     }
+  };
+
+  /*
+   * A film's watched state (#1112): when it was last watched, and the way back
+   * to unwatched. Read from the panel's own history, which for a film is its
+   * plays.
+   */
+  const filmPlays = item.type === "movie" && !historyLoading ? history.filter((e) => e.type === "movie") : [];
+  const lastPlay = filmPlays[0];
+  const watchedLine = lastPlay
+    ? `${
+        lastPlay.dateUnknown
+          ? "Watched, date unknown"
+          : `Watched on ${new Date(lastPlay.watchedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+      }${filmPlays.length > 1 ? ` · ${filmPlays.length} times` : ""}`
+    : null;
+
+  const handleMarkUnwatched = async () => {
+    const imdbId = item.imdbId;
+    const removed = filmPlays;
+    try {
+      await api.unmarkMovie(imdbId);
+    } catch {
+      onShowToast("Couldn't mark it unwatched", "error");
+      return;
+    }
+    if (currentImdbIdRef.current === imdbId) onHistoryChange(historyRef.current.filter((e) => e.type !== "movie"));
+    markWatchStateStale();
+    onShowToast("Marked unwatched", "info", {
+      action: {
+        label: "Undo",
+        onAction: () =>
+          void (async () => {
+            try {
+              // Oldest first, so the plays come back in the order they were made.
+              for (const event of [...removed].reverse()) await relogWatchEvent(event);
+              markWatchStateStale();
+              const updated = await api.getWatchHistory(50, 0, { imdbId });
+              if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+            } catch {
+              onShowToast("Could not restore the plays", "error");
+            }
+          })(),
+      },
+    });
   };
 
   const handleUndrop = async (imdbId: string) => {
@@ -435,42 +488,93 @@ export function DetailPanel({
       }
     });
 
-  const handleLog = async (when: WatchWhen, episodeInfo?: { season: number; episode: number }) => {
-    if (!watchTarget || watchTarget.kind === "season") return;
+  /*
+   * Logs a watch of `target`. From the dialog, `when` is what it was asked;
+   * with the dialog skipped (#1213, `quick`) it is just now, and the toast
+   * offers Undo and Change date — which takes the watch back and asks.
+   */
+  const logTarget = async (
+    target: WatchLogTarget,
+    when: WatchWhen,
+    episodeInfo?: { season: number; episode: number },
+    quick = false
+  ) => {
+    if (target.kind === "season") return;
+    let loggedId: string | undefined;
     try {
-      if (watchTarget.kind === "movie") {
-        await api.logWatch({ type: "movie", imdbId: watchTarget.imdbId, watchedAt: when.watchedAt, dateUnknown: when.dateUnknown });
-      } else {
-        await api.logWatch({
-          type: "episode",
-          imdbId: watchTarget.seriesImdbId,
-          seriesImdbId: watchTarget.seriesImdbId,
-          season: episodeInfo?.season ?? watchTarget.season,
-          episode: episodeInfo?.episode ?? watchTarget.episode,
-          watchedAt: when.watchedAt,
-          dateUnknown: when.dateUnknown,
-        });
-      }
+      const logged =
+        target.kind === "movie"
+          ? await api.logWatch({ type: "movie", imdbId: target.imdbId, watchedAt: when.watchedAt, dateUnknown: when.dateUnknown })
+          : await api.logWatch({
+              type: "episode",
+              imdbId: target.seriesImdbId,
+              seriesImdbId: target.seriesImdbId,
+              season: episodeInfo?.season ?? target.season,
+              episode: episodeInfo?.episode ?? target.episode,
+              watchedAt: when.watchedAt,
+              dateUnknown: when.dateUnknown,
+            });
+      // Without an id (a test double, an odd answer) there is nothing to undo.
+      loggedId = logged?.watchEvent?.id;
     } catch (err) {
       // The service worker has it and will send it (see sw.js). Rethrowing here
       // would leave the modal open under a red "failed" — for a watch that is
       // saved, and that the row below cannot show yet only because the event has
       // no server-minted id until it lands.
-      if (!(err instanceof OfflineWriteQueuedError)) throw err;
+      if (!(err instanceof OfflineWriteQueuedError)) {
+        if (quick) {
+          onShowToast("Couldn't log that watch", "error");
+          return;
+        }
+        throw err;
+      }
       onShowToast(err.message, "info");
       return;
     }
+    const imdbId = item.imdbId;
+    const refreshHistory = async () => {
+      try {
+        const updated = await api.getWatchHistory(50, 0, { imdbId });
+        if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+      } catch { /* best-effort */ }
+    };
+    const undo = async () => {
+      if (!loggedId) return false;
+      try {
+        await api.deleteWatchEvent(loggedId);
+      } catch {
+        onShowToast("Couldn't undo that watch", "error");
+        return false;
+      }
+      markWatchStateStale();
+      void refreshHistory();
+      return true;
+    };
     // The season list holds its ticks in its own state, which the history
     // refresh below does not reach: without this the toast said "logged" over
     // an episode still unticked and a ruler that had not moved (#986).
     markWatchStateStale();
-    onShowToast("Watch logged!", "success");
-    // Refresh history via parent
-    try {
-      const updated = await api.getWatchHistory(50, 0, { imdbId: item.imdbId });
-      onHistoryChange(updated);
-    } catch { /* best-effort */ }
+    onShowToast(
+      "Watch logged!",
+      "success",
+      quick && loggedId
+        ? {
+            action: { label: "Undo", onAction: () => void undo() },
+            secondaryAction: {
+              label: CHANGE_DATE_LABEL,
+              onAction: () =>
+                void undo().then((undone) => {
+                  if (undone && currentImdbIdRef.current === imdbId) setWatchTarget(target);
+                }),
+            },
+          }
+        : undefined
+    );
+    await refreshHistory();
   };
+
+  const handleLog = (when: WatchWhen, episodeInfo?: { season: number; episode: number }) =>
+    watchTarget ? logTarget(watchTarget, when, episodeInfo) : Promise.resolve();
 
   // An episode's air date, for the watch dialog's "Release date".
   const loadReleaseDate = useCallback(
@@ -489,6 +593,21 @@ export function DetailPanel({
       description: rec.description ?? null,
       genres: rec.genres ?? [],
       rating: rec.rating ?? null,
+      inWatchlist: false,
+      lists: [],
+    });
+  };
+
+  const handleSelectCollectionPart = (part: CollectionPart) => {
+    onSelectItem({
+      imdbId: part.imdbId,
+      type: "movie",
+      name: part.name,
+      year: part.year,
+      poster: part.poster,
+      description: null,
+      genres: [],
+      rating: null,
       inWatchlist: false,
       lists: [],
     });
@@ -513,11 +632,14 @@ export function DetailPanel({
 
   const openWatchModal = () => {
     if (!progressionReady) return;
-    if (item.type === "movie" || !nextUp) {
-      setWatchTarget({ kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate, name: item.name });
-    } else {
-      setWatchTarget({ kind: "episode", seriesImdbId: item.imdbId, season: nextUp.season, episode: nextUp.episode });
-    }
+    const target: WatchLogTarget =
+      item.type === "movie" || !nextUp
+        ? { kind: "movie", imdbId: item.imdbId, releaseDate: item.releaseDate, name: item.name }
+        : { kind: "episode", seriesImdbId: item.imdbId, season: nextUp.season, episode: nextUp.episode };
+    askOrLogNow(
+      () => setWatchTarget(target),
+      (when) => void logTarget(target, when, undefined, true)
+    );
   };
 
   /*
@@ -846,6 +968,7 @@ export function DetailPanel({
                 <Radio aria-hidden="true" className="h-4 w-4" />
                 Watching now
               </button>
+              {trailer && <TrailerButton video={trailer} titleName={spokenName} />}
               {/* Every title, for its link. Dropping is series only, and only
                   once the dropped state is known — which covers both "still
                   loading" and "the bundle failed". Offering to drop a show
@@ -856,10 +979,17 @@ export function DetailPanel({
                     ? { isDropped, onToggle: () => void handleToggleDrop() }
                     : undefined
                 }
+                onMarkUnwatched={filmPlays.length > 0 ? () => void handleMarkUnwatched() : undefined}
                 onCopyLink={() => void handleCopyLink()}
                 onShare={canShare ? () => void handleShare() : undefined}
               />
             </div>
+            {watchedLine && (
+              <p className="mt-2 flex items-center gap-1.5 text-footnote font-medium lg:max-w-md" style={{ color: "var(--text-dim)" }}>
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" strokeWidth={2.5} />
+                {watchedLine}
+              </p>
+            )}
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
             {!activeCheckin && (
@@ -974,6 +1104,20 @@ export function DetailPanel({
             <div className="order-5 empty:hidden">
               <CastSection cast={cast} loading={sectionsLoading} />
             </div>
+
+            {/* A film's franchise (#1015), above "More like this": the
+                films most like this one are the rest of its series. */}
+            {item.type === "movie" && (
+              <div className="order-8 empty:hidden">
+                <CollectionSection
+                  collection={detail?.collection ?? null}
+                  pending={detail?.collectionPending === true}
+                  currentImdbId={item.imdbId}
+                  onSelect={handleSelectCollectionPart}
+                  showToast={onShowToast}
+                />
+              </div>
+            )}
 
             <div className="order-8 empty:hidden">
               <RecommendationsSection

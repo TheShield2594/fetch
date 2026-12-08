@@ -39,6 +39,10 @@ export const upsertMetadata = async (metadata: MetadataPayload) => {
     update.network = metadata.network;
     update.releaseDate = metadata.releaseDate;
   }
+  if (metadata.collectionId !== undefined) {
+    update.collectionId = metadata.collectionId;
+    update.collectionName = metadata.collectionName ?? null;
+  }
 
   return prisma.metadata.upsert({
     where: { imdbId_type: { imdbId: metadata.imdbId, type: metadata.type } },

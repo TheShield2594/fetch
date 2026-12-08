@@ -8,10 +8,10 @@ import { isImdbId } from "./content-id.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
 import { getLanguageSetting, getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
-import { castCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, watchProvidersCache } from "./cache.js";
+import { castCache, collectionCache, collectionRefCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, videosCache, watchProvidersCache } from "./cache.js";
 import { getCachedShowDetails } from "./upcoming-episodes.js";
 import { coalesce } from "./coalesce.js";
-import { emptyWatchProviders, type Credits, type EpisodeInfo, type SeasonInfo, type WatchProviders } from "../tmdb.js";
+import { emptyWatchProviders, type CollectionRef, type Credits, type TitleCollection, type EpisodeInfo, type SeasonInfo, type TitleVideo, type WatchProviders } from "../tmdb.js";
 
 /** For an answer given before the region is known (a bad type, a failure). */
 const EMPTY_PROVIDERS: WatchProviders = emptyWatchProviders(null);
@@ -151,6 +151,20 @@ export async function loadProviders(
   );
 }
 
+/** The title's YouTube trailers, best first; none when TMDB has none or can't be asked (#1093). */
+export async function loadVideos(type: MetadataType, imdbId: string, log?: FastifyBaseLogger): Promise<TitleVideo[]> {
+  const language = await getLanguageSetting();
+  return loadCached(
+    videosCache,
+    `videos:${language}:${type}:${imdbId}`,
+    type,
+    imdbId,
+    async (tmdbId) => (await getTmdb()).getVideos(type, tmdbId),
+    [],
+    log
+  );
+}
+
 /** The title's logo art, in the install's language where TMDB has one (#1115). */
 export async function loadLogo(type: MetadataType, imdbId: string, log?: FastifyBaseLogger): Promise<string | null> {
   const language = await getLanguageSetting();
@@ -164,6 +178,60 @@ export async function loadLogo(type: MetadataType, imdbId: string, log?: Fastify
     log
   );
   return logo;
+}
+
+/**
+ * The franchise a film is part of, with its films in release order (#1015);
+ * null for a film in none, or when TMDB can't be asked.
+ *
+ * The franchise is stored on the film's metadata row when its details are
+ * fetched. A row from before that column has none, and a detail-complete row
+ * isn't refetched, so a null there is asked of TMDB once (cached) and written
+ * back.
+ */
+export async function loadCollection(imdbId: string, log?: FastifyBaseLogger): Promise<TitleCollection | null> {
+  const row = await prisma.metadata.findUnique({
+    where: { imdbId_type: { imdbId, type: "movie" } },
+    select: { collectionId: true, collectionName: true },
+  });
+  let ref: CollectionRef | null =
+    row?.collectionId && row.collectionName ? { id: row.collectionId, name: row.collectionName } : null;
+  if (!ref) {
+    ({ ref } = await loadCached(
+      collectionRefCache,
+      `collectionRef:${imdbId}`,
+      "movie",
+      imdbId,
+      async (tmdbId) => ({ ref: await (await getTmdb()).getMovieCollectionRef(tmdbId) }),
+      { ref: null },
+      log
+    ));
+    if (ref) {
+      const found = ref;
+      void prisma.metadata
+        .updateMany({ where: { imdbId, type: "movie" }, data: { collectionId: found.id, collectionName: found.name } })
+        .catch((err: unknown) => log?.warn({ imdbId, err }, "Saving the film's franchise failed"));
+    }
+  }
+  if (!ref) return null;
+
+  const language = await getLanguageSetting();
+  const key = `collection:${language}:${ref.id}`;
+  const cached = collectionCache.get(key);
+  if (cached) return cached.collection;
+  const collectionId = ref.id;
+  return coalesce(key, async () => {
+    const raced = collectionCache.get(key);
+    if (raced) return raced.collection;
+    try {
+      const collection = await (await getTmdb()).getCollection(collectionId);
+      collectionCache.set(key, { collection });
+      return collection;
+    } catch (err) {
+      log?.warn({ imdbId, collectionId, err }, "Franchise fetch failed");
+      return null;
+    }
+  });
 }
 
 export type NextEpisode = { season: number; episode: number; name: string; airDate: string };

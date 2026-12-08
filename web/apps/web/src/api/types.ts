@@ -334,6 +334,14 @@ export type SeasonSummary = {
   seasonNumber: number; name: string; episodeCount: number; airYear: number | null; poster: string | null;
 };
 
+/** A trailer, as `/meta/:type/:imdbId/videos` lists it; `key` is the YouTube video id. */
+export type TitleVideo = { key: string; name: string; site: "YouTube" };
+
+/** One film of a franchise (#1015). */
+export type CollectionPart = { imdbId: string; name: string; year: number | null; poster: string | null; releaseDate?: string | null | undefined };
+/** The franchise a film is part of, its films in release order (#1015). */
+export type TitleCollection = { id: number; name: string; parts: CollectionPart[] };
+
 export type WatchProviders = {
   /** TMDB's watch page for the title in this region (its data comes from JustWatch). */
   link: string | null;
@@ -360,6 +368,10 @@ export type DetailBundle = {
    * separately. Absent from an API that predates it, which always waited.
    */
   recommendationsPending?: boolean | undefined;
+  /** A film's franchise (#1015); null for one in none, for a series, and from an API that predates it. */
+  collection?: TitleCollection | null | undefined;
+  /** As `recommendationsPending`, for the franchise. */
+  collectionPending?: boolean | undefined;
   seasons: SeasonSummary[];
   dropped: boolean;
 };

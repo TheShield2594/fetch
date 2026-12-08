@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAskWatchDate } from "../utils/watchDatePreference";
 import type { SeriesProgress } from "../api";
 import { ToastProvider } from "./useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";
@@ -210,5 +211,28 @@ describe("useMarkNextEpisode", () => {
     });
 
     expect(getSeriesProgress).toHaveBeenCalledTimes(beforeUnmount);
+  });
+});
+
+// #1213
+describe("useMarkNextEpisode with the dialog skipped", () => {
+  beforeEach(() => setAskWatchDate(false));
+  afterEach(() => setAskWatchDate(true));
+
+  it("marks the episode just now without asking, with Undo and Change date", async () => {
+    const user = userEvent.setup();
+    renderDiscover();
+
+    await user.click(await markButton());
+
+    expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt11280740", { watchedAt: expect.any(String) });
+    expect(screen.queryByRole("heading", { name: /When did you watch/ })).toBeNull();
+    expect(await screen.findByText("Marked S1 E4 of Severance")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+    // Change date takes the mark back and asks about the same episode.
+    await user.click(screen.getByRole("button", { name: "Change date" }));
+    expect(api.unmarkEpisodeWatched).toHaveBeenCalledWith("tt11280740", 1, 4);
+    expect(await screen.findByRole("heading", { name: "When did you watch S1 E4?" })).toBeInTheDocument();
   });
 });

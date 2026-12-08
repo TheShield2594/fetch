@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
-import { Shield } from "lucide-react";
+import { CalendarClock, Shield } from "lucide-react";
 import { AutoSaveStatus } from "./AutoSaveStatus";
 import { SelectField } from "../SelectField";
 import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
 import { filterLocaleOptions, languageOptions, regionOptions } from "../../utils/locales";
+import { useAskWatchDate } from "../../utils/watchDatePreference";
 
 /**
  * A text box that narrows the select under it by name or code (#1171). The
@@ -54,6 +55,7 @@ export function PreferencesSettings() {
   const allRegions = useMemo(() => regionOptions(), []);
   const [languageQuery, setLanguageQuery] = useState("");
   const [regionQuery, setRegionQuery] = useState("");
+  const [askWatchDate, setAskWatchDate] = useAskWatchDate();
 
   useEffect(() => {
     let cancelled = false;
@@ -188,6 +190,27 @@ export function PreferencesSettings() {
             Hides series descriptions in Stremio for shows you haven't finished watching yet.
           </p>
         </div>
+      </label>
+
+      {/* This browser's, and saved as it changes, so it needs no request
+          and has no part in the save status below (#1213). */}
+      <label htmlFor="pref-ask-watch-date" className="grid grid-cols-[auto_1fr] items-start gap-x-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 cursor-pointer transition-colors hover:bg-[var(--surface-strong)]">
+        <input
+          id="pref-ask-watch-date"
+          type="checkbox"
+          role="switch"
+          checked={askWatchDate}
+          onChange={(e) => setAskWatchDate(e.target.checked)}
+          className="switch-control row-span-2 mt-0.5"
+        />
+        <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
+          <CalendarClock size={14} className="text-[var(--text-mute)]" aria-hidden="true" />
+          Ask when I watched
+        </span>
+        <span className="col-start-2 mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          Off: Mark watched logs a film or episode as watched just now, with Undo and Change date on the confirmation.
+          A whole season still asks. Saved on this browser.
+        </span>
       </label>
 
       <AutoSaveStatus saving={saving} saved={saved} error={error} />

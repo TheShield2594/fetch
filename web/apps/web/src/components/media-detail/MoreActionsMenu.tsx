@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link2, MoreHorizontal, Share2, Undo2, X, type LucideIcon } from "lucide-react";
+import { EyeOff, Link2, MoreHorizontal, Share2, Undo2, X, type LucideIcon } from "lucide-react";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 /** One row of the menu: an icon, what it does, and a line on what that means. */
@@ -52,10 +52,13 @@ function MenuItem({
  */
 export function MoreActionsMenu({
   drop,
+  onMarkUnwatched,
   onCopyLink,
   onShare,
 }: {
   drop?: { isDropped: boolean; onToggle: () => void } | undefined;
+  /** A watched film's way back to unwatched (#1112). */
+  onMarkUnwatched?: (() => void) | undefined;
   onCopyLink: () => void;
   /** Only where the Web Share API exists. */
   onShare?: (() => void) | undefined;
@@ -113,8 +116,18 @@ export function MoreActionsMenu({
         >
           {onShare && <MenuItem icon={Share2} label="Share…" onSelect={choose(onShare)} />}
           <MenuItem icon={Link2} label="Copy link" onSelect={choose(onCopyLink)} />
-          {/* No confirm: dropping is reversible from the toast the panel raises
-              and from this same item. */}
+          {/* No confirm on either: both are undone from the toast the panel
+              raises, and dropping from this same item too. */}
+          {onMarkUnwatched && (
+            <div style={{ borderTop: "1px solid var(--border)" }}>
+              <MenuItem
+                icon={EyeOff}
+                label="Mark unwatched"
+                hint="Removes every play of this film from your history."
+                onSelect={choose(onMarkUnwatched)}
+              />
+            </div>
+          )}
           {drop && (
             <div style={{ borderTop: "1px solid var(--border)" }}>
               <MenuItem

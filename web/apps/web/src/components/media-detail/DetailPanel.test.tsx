@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../../api";
@@ -30,6 +31,11 @@ vi.mock("../../api", async (importOriginal) => {
       getPlayback: vi.fn(),
       getPlaybackFor: vi.fn(),
       deletePlayback: vi.fn(),
+      unmarkMovie: vi.fn(),
+      getCollectionFor: vi.fn(),
+      getVideos: vi.fn(),
+      createList: vi.fn(),
+      addToListBulk: vi.fn(),
     },
   };
 });
@@ -72,6 +78,8 @@ const FULL_DETAIL: PanelDetail = {
   providers: { flatrate: [{ id: 1, name: "Criterion Channel", logo: null }], free: [], ads: [], link: null },
   recommendations: [],
   recommendationsPending: false,
+  collection: null,
+  collectionPending: false,
   seasons: [],
   dropped: false,
 };
@@ -103,6 +111,7 @@ beforeEach(() => {
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });
   vi.mocked(api.getPlayback).mockResolvedValue({ playback: [] });
   vi.mocked(api.getPlaybackFor).mockResolvedValue({ playback: null });
+  vi.mocked(api.getVideos).mockResolvedValue({ videos: [] });
 });
 
 // The API composes cast, providers, recommendations, seasons and dropped state
@@ -660,6 +669,109 @@ describe("DetailPanel hero", () => {
   });
 });
 
+// #1112
+describe("DetailPanel film watched state", () => {
+  const OLDER: WatchEvent = { ...WATCH, id: "ev-0", watchedAt: "2025-06-01T20:00:00.000Z", note: "With Ana" };
+
+  it("says when a watched film was last watched, and how many times", async () => {
+    renderPanel({ history: [WATCH, OLDER] });
+
+    expect(await screen.findByText(/^Watched on .* · 2 times$/)).toBeInTheDocument();
+  });
+
+  it("shows no line, and no Mark unwatched, for a film never watched", async () => {
+    const user = userEvent.setup();
+    renderPanel({ history: [] });
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.queryByText(/^Watched/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mark unwatched/ })).not.toBeInTheDocument();
+  });
+
+  it("marks it unwatched, and Undo logs every play back", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.unmarkMovie).mockResolvedValue(undefined);
+    vi.mocked(api.logWatch).mockResolvedValue({ watchEvent: { id: "new" } });
+    vi.mocked(api.getWatchHistory).mockResolvedValue([WATCH, OLDER]);
+    const { props } = renderPanel({ history: [WATCH, OLDER] });
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: /Mark unwatched/ }));
+
+    await waitFor(() => expect(api.unmarkMovie).toHaveBeenCalledWith(MOVIE.imdbId));
+    expect(props.onHistoryChange).toHaveBeenCalledWith([]);
+    const [message, kind, options] = vi.mocked(props.onShowToast).mock.lastCall!;
+    expect([message, kind]).toEqual(["Marked unwatched", "info"]);
+
+    options?.action?.onAction();
+    await waitFor(() => expect(api.logWatch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.logWatch).mock.calls.map(([payload]) => [payload.watchedAt, payload.note])).toEqual([
+      [OLDER.watchedAt, "With Ana"],
+      [WATCH.watchedAt, null],
+    ]);
+    await waitFor(() => expect(props.onHistoryChange).toHaveBeenLastCalledWith([WATCH, OLDER]));
+  });
+
+  it("keeps the history and says so when the unmark fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.unmarkMovie).mockRejectedValue(new Error("offline"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: /Mark unwatched/ }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't mark it unwatched", "error"));
+    expect(props.onHistoryChange).not.toHaveBeenCalled();
+  });
+});
+
+// #1093
+describe("DetailPanel trailer", () => {
+  const TRAILER = { key: "official001", name: "Official Trailer", site: "YouTube" as const };
+  const renderInRouter = (over: Partial<Parameters<typeof DetailPanel>[0]> = {}) =>
+    render(
+      <MemoryRouter>
+        <DetailPanel
+          item={MOVIE}
+          history={[]}
+          historyLoading={false}
+          detail={FULL_DETAIL}
+          detailLoading={false}
+          onClose={vi.fn()}
+          onShowToast={vi.fn()}
+          onHistoryChange={vi.fn()}
+          onSelectItem={vi.fn()}
+          {...over}
+        />
+      </MemoryRouter>
+    );
+
+  it("offers no trailer for a title without one, and asks only once the bundle is in", async () => {
+    renderPanel({ detailLoading: true });
+    await screen.findByRole("dialog", { name: "Solaris" });
+    expect(api.getVideos).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Play trailer" })).not.toBeInTheDocument();
+  });
+
+  it("plays the trailer in an overlay only once asked, from YouTube's no-cookie host", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getVideos).mockResolvedValue({ videos: [TRAILER] });
+    const { container } = renderInRouter();
+
+    const button = await screen.findByRole("button", { name: "Play trailer" });
+    expect(container.ownerDocument.querySelector("iframe")).toBeNull();
+
+    await user.click(button);
+    const frame = await screen.findByTitle("Solaris: Official Trailer");
+    expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/official001?autoplay=1");
+
+    // Escape closes the trailer and leaves the panel.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTitle("Solaris: Official Trailer")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "Solaris" })).toBeInTheDocument();
+  });
+});
+
 describe("DetailPanel list membership", () => {
   it("asks which lists the title is on rather than trusting what the opener knew", async () => {
     getLists.mockResolvedValue({
@@ -713,5 +825,108 @@ describe("DetailPanel list membership", () => {
     renderPanel({ item: { ...MOVIE, lists: ["wl"] } });
 
     expect(await screen.findByRole("button", { name: "Remove from Watchlist" })).toBeInTheDocument();
+  });
+});
+
+// #1015
+describe("DetailPanel franchise", () => {
+  const FRANCHISE = {
+    id: 10194,
+    name: "Toy Story Collection",
+    parts: [
+      { imdbId: "tt0114709", name: "Toy Story", year: 1995, poster: null },
+      { imdbId: "tt0120363", name: "Toy Story 2", year: 1999, poster: null },
+      { imdbId: "tt0435761", name: "Toy Story 3", year: 2010, poster: null },
+    ],
+  };
+  const TOY_STORY_2: SearchResult = { ...MOVIE, imdbId: "tt0120363", name: "Toy Story 2", year: 1999 };
+
+  const renderFranchise = (over: Partial<Parameters<typeof DetailPanel>[0]> = {}) => {
+    const props = {
+      item: TOY_STORY_2,
+      history: [],
+      historyLoading: false,
+      detail: { ...FULL_DETAIL, collection: FRANCHISE } as PanelDetail | null,
+      detailLoading: false,
+      onClose: vi.fn(),
+      onShowToast: vi.fn(),
+      onHistoryChange: vi.fn(),
+      onSelectItem: vi.fn(),
+      ...over,
+    };
+    render(
+      <MemoryRouter>
+        <DetailPanel {...props} />
+      </MemoryRouter>
+    );
+    return props;
+  };
+
+  it("shows the franchise's films in order, the open one marked, the others opening their panels", async () => {
+    const props = renderFranchise();
+
+    const section = await screen.findByTestId("collection-section");
+    expect(within(section).getByText("Part of Toy Story Collection")).toBeInTheDocument();
+    const text = section.textContent ?? "";
+    expect(text.indexOf("Toy Story1995")).toBeGreaterThan(-1);
+    expect(text.indexOf("Toy Story1995")).toBeLessThan(text.indexOf("Toy Story 2"));
+    expect(text.indexOf("Toy Story 2")).toBeLessThan(text.indexOf("Toy Story 3"));
+    expect(within(section).getByText(/This film/)).toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: /Toy Story 2$/ })).toBeNull();
+
+    fireEvent.click(within(section).getByRole("button", { name: /Toy Story 3$/ }));
+    expect(props.onSelectItem).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt0435761", type: "movie" }));
+  });
+
+  it("saves the franchise as a new list, in release order, suffixed when the name is taken", async () => {
+    getLists.mockResolvedValue({
+      lists: [{ id: "l1", name: "Toy Story Collection", kind: "custom" }],
+    } as Awaited<ReturnType<typeof api.getLists>>);
+    vi.mocked(api.createList).mockResolvedValue({ list: { id: "l2", name: "Toy Story Collection (2)" } } as never);
+    vi.mocked(api.addToListBulk).mockResolvedValue({ added: [] });
+    const props = renderFranchise();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save franchise as list" }));
+
+    await waitFor(() => expect(api.addToListBulk).toHaveBeenCalled());
+    expect(api.createList).toHaveBeenCalledWith("Toy Story Collection (2)");
+    expect(api.addToListBulk).toHaveBeenCalledWith("l2", [
+      { type: "movie", imdbId: "tt0114709", title: "Toy Story" },
+      { type: "movie", imdbId: "tt0120363", title: "Toy Story 2" },
+      { type: "movie", imdbId: "tt0435761", title: "Toy Story 3" },
+    ]);
+    await waitFor(() =>
+      expect(props.onShowToast).toHaveBeenCalledWith(
+        "Saved 3 films to Toy Story Collection (2)",
+        "success",
+        expect.objectContaining({ action: expect.objectContaining({ label: "Open list" }) })
+      )
+    );
+  });
+
+  it("asks for a franchise the bundle left out", async () => {
+    vi.mocked(api.getCollectionFor).mockResolvedValue({ collection: FRANCHISE });
+    renderFranchise({ detail: { ...FULL_DETAIL, collectionPending: true } });
+
+    expect(await screen.findByText("Part of Toy Story Collection")).toBeInTheDocument();
+    expect(api.getCollectionFor).toHaveBeenCalledWith("tt0120363", expect.any(AbortSignal));
+  });
+
+  it("draws nothing for a film in no franchise", () => {
+    renderFranchise({ detail: FULL_DETAIL });
+    expect(screen.queryByTestId("collection-section")).toBeNull();
+  });
+
+  it("draws nothing for a series even with a franchise", () => {
+    renderFranchise({ item: SERIES });
+    expect(screen.queryByTestId("collection-section")).toBeNull();
+  });
+});
+
+describe("franchiseListName", () => {
+  it("keeps a free name and numbers a taken one", async () => {
+    const { franchiseListName } = await import("./CollectionSection");
+    expect(franchiseListName("Alien Collection", ["Watchlist"])).toBe("Alien Collection");
+    expect(franchiseListName("Alien Collection", ["alien collection", "Alien Collection (2)"])).toBe("Alien Collection (3)");
   });
 });

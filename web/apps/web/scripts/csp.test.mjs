@@ -226,6 +226,11 @@ describe("serve.json rendering", () => {
   // left injected markup free to auto-submit a form carrying the token to any
   // host — the same hole `connect-src` and `img-src` close for their own
   // request types.
+  // #1093: the trailer overlay's player, and nothing else.
+  it("allows frames from YouTube's no-cookie host only", () => {
+    expect(cspOf(renderServeConfig(template, "'self'"))).toContain("frame-src https://www.youtube-nocookie.com;");
+  });
+
   it("restricts where a form on the page can submit", () => {
     expect(cspOf(renderServeConfig(template, "'self'"))).toContain("form-action 'self'");
   });

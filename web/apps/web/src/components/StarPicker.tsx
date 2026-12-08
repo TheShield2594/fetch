@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Star } from "lucide-react";
 import { STARS_MAX, formatStars } from "../utils/rating";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 
 /**
  * Five stars, half a star at a time — the shape every rating the user sets is
@@ -34,6 +35,11 @@ import { STARS_MAX, formatStars } from "../utils/rating";
  * Cells are 48px wide at both sizes, which makes the whole row 240px. That is
  * wider than a dense episode row can spare beside a title, so the rows that
  * hold a `sm` picker wrap it onto its own line when it doesn't fit.
+ *
+ * Under a finger the panel-size picker is one button per star instead (#1205):
+ * a 24x44 half is a target a slightly-off tap misses for its neighbour. The
+ * whole 48x44 cell rates the full star, and tapping the star again steps it
+ * down to the half, then clears it. The `sm` rows keep their halves.
  */
 export function StarPicker({
   value,
@@ -53,17 +59,31 @@ export function StarPicker({
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const wholeStars = coarse && size === "md";
 
   const shown = hover ?? value ?? 0;
   // The one button that carries the tab stop: whichever holds the rating, or
-  // the first when there isn't one yet.
-  const activeValue = value ?? 1;
+  // the first when there isn't one yet. In whole-star mode that is the star
+  // the rating sits in.
+  const activeValue = wholeStars ? Math.ceil((value ?? 1) / 2) : (value ?? 1);
+  const buttonCount = wholeStars ? STARS_MAX : STARS_MAX * 2;
 
   const moveFocus = (from: number, delta: number) => {
-    const next = Math.min(STARS_MAX * 2, Math.max(1, from + delta));
+    const next = Math.min(buttonCount, Math.max(1, from + delta));
     if (next === from) return;
     buttonsRef.current[next - 1]?.focus();
   };
+  const onArrowKeys = (position: number) => (event: KeyboardEvent) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      moveFocus(position, 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      moveFocus(position, -1);
+    }
+  };
+  const prefix = subject ? `${subject}: ` : "Your rating: ";
   // The glyph, unchanged in size.
   const starClass = size === "sm" ? "h-4 w-4" : "h-5 w-5 sm:h-7 sm:w-7";
   // The cell the glyph is centred in, and the two half-buttons split. 48px wide
@@ -104,7 +124,37 @@ export function StarPicker({
                 </span>
               )}
             </span>
-            {([0, 1] as const).map((side) => {
+            {wholeStars ? (
+              (() => {
+                // Full, then half, then cleared: the stored value is 2N for
+                // a full star N and 2N-1 for the half, and picking the current
+                // value again is what callers read as "clear".
+                const full = (i + 1) * 2;
+                const holds = value === full || value === full - 1;
+                const next = value === full ? full - 1 : value === full - 1 ? full - 1 : full;
+                return (
+                  <button
+                    ref={(node) => {
+                      buttonsRef.current[i] = node;
+                    }}
+                    type="button"
+                    disabled={disabled}
+                    tabIndex={i + 1 === activeValue ? 0 : -1}
+                    onClick={() => onRate(next)}
+                    onKeyDown={onArrowKeys(i + 1)}
+                    className="absolute inset-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed"
+                    aria-label={
+                      value === full
+                        ? `${prefix}${formatStars(full)} out of ${STARS_MAX}. Activate for ${formatStars(full - 1)}`
+                        : value === full - 1
+                          ? `${prefix}${formatStars(full - 1)} out of ${STARS_MAX}. Activate to remove it`
+                          : `Rate ${subject ? `${subject} ` : ""}${formatStars(full)} out of ${STARS_MAX}`
+                    }
+                    aria-pressed={holds}
+                  />
+                );
+              })()
+            ) : ([0, 1] as const).map((side) => {
               const target = half(i, side);
               const stars = formatStars(target);
               const isCurrent = value === target;
@@ -121,15 +171,7 @@ export function StarPicker({
                   onMouseEnter={() => setHover(target)}
                   onFocus={() => setHover(target)}
                   onBlur={() => setHover(null)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-                      event.preventDefault();
-                      moveFocus(target, 1);
-                    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-                      event.preventDefault();
-                      moveFocus(target, -1);
-                    }
-                  }}
+                  onKeyDown={onArrowKeys(target)}
                   // Half the cell, which is 24px of the 48 — the SC 2.5.8
                   // minimum, and the reason the cell is that wide.
                   //
@@ -143,7 +185,7 @@ export function StarPicker({
                   // `title` leaves out screen readers and touch users entirely.
                   aria-label={
                     isCurrent
-                      ? `${subject ? `${subject}: ` : "Your rating: "}${stars} out of ${STARS_MAX}. Activate to remove it`
+                      ? `${prefix}${stars} out of ${STARS_MAX}. Activate to remove it`
                       : `Rate ${subject ? `${subject} ` : ""}${stars} out of ${STARS_MAX}`
                   }
                   aria-pressed={isCurrent}

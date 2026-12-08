@@ -16,6 +16,8 @@ const loadEpisodes = vi.fn();
 const loadProviders = vi.fn();
 const loadLogo = vi.fn();
 const loadNextEpisode = vi.fn();
+const loadVideos = vi.fn();
+const loadCollection = vi.fn();
 const loadRecommendations = vi.fn();
 const syncMetadata = vi.fn();
 const upsertMetadata = vi.fn();
@@ -39,6 +41,8 @@ vi.mock("../lib/detail.js", () => ({
   loadProviders: (...a: unknown[]) => loadProviders(...a),
   loadLogo: (...a: unknown[]) => loadLogo(...a),
   loadNextEpisode: (...a: unknown[]) => loadNextEpisode(...a),
+  loadVideos: (...a: unknown[]) => loadVideos(...a),
+  loadCollection: (...a: unknown[]) => loadCollection(...a),
 }));
 vi.mock("../lib/recommendations.js", () => ({
   loadRecommendations: (...a: unknown[]) => loadRecommendations(...a),
@@ -77,6 +81,8 @@ describe("metadata routes", () => {
     loadRecommendations.mockResolvedValue({ metas: [{ id: "tt2" }] });
     loadLogo.mockResolvedValue(null);
     loadNextEpisode.mockResolvedValue(null);
+    loadVideos.mockResolvedValue([]);
+    loadCollection.mockResolvedValue(null);
     prismaMock.kV.findUnique.mockResolvedValue(null);
     prismaMock.metadata.findMany.mockResolvedValue([]);
     prismaMock.metadata.count.mockResolvedValue(0);
@@ -197,6 +203,51 @@ describe("metadata routes", () => {
     });
   });
 
+  // #1093
+  describe("GET /meta/:type/:imdbId/videos", () => {
+    it("returns the title's trailers", async () => {
+      loadVideos.mockResolvedValue([{ key: "abc123XYZ", name: "Official Trailer", site: "YouTube" }]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/videos" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ videos: [{ key: "abc123XYZ", name: "Official Trailer", site: "YouTube" }] });
+      expect(loadVideos).toHaveBeenCalledWith("movie", "tt1", expect.anything());
+    });
+
+    it("answers none when the lookup fails", async () => {
+      loadVideos.mockRejectedValue(new Error("tmdb down"));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/series/tt1/videos" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ videos: [] });
+    });
+
+    it("rejects an unknown type", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "GET", url: "/meta/episode/tt1/videos" });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe("GET /meta/movie/:imdbId/collection", () => {
+    it("returns the film's franchise, or null when the lookup fails", async () => {
+      loadCollection.mockResolvedValue({ id: 10, name: "Toy Story Collection", parts: [] });
+      const app = await buildApp();
+      expect((await app.inject({ method: "GET", url: "/meta/movie/tt0114709/collection" })).json()).toEqual({
+        collection: { id: 10, name: "Toy Story Collection", parts: [] },
+      });
+
+      loadCollection.mockRejectedValue(new Error("tmdb down"));
+      expect((await app.inject({ method: "GET", url: "/meta/movie/tt0114709/collection" })).json()).toEqual({
+        collection: null,
+      });
+    });
+  });
+
   describe("GET /meta/:type/:imdbId/bundle", () => {
     it("returns every section of the detail panel in one response", async () => {
       const app = await buildApp();
@@ -288,6 +339,50 @@ describe("metadata routes", () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().meta).toMatchObject({ logo: null, nextEpisode: null });
       expect(loadNextEpisode).not.toHaveBeenCalled();
+    });
+
+    // #1015
+    it("carries a film's franchise", async () => {
+      const collection = {
+        id: 10,
+        name: "Toy Story Collection",
+        parts: [{ imdbId: "tt0114709", name: "Toy Story", year: 1995, poster: null, releaseDate: "1995-11-22" }],
+      };
+      loadCollection.mockResolvedValue(collection);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt0114709/bundle" });
+
+      expect(res.json()).toMatchObject({ collection, collectionPending: false });
+      expect(loadCollection).toHaveBeenCalledWith("tt0114709", expect.anything());
+    });
+
+    it("has no franchise for a film in none, a failed lookup, or a series", async () => {
+      const app = await buildApp();
+      expect((await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" })).json()).toMatchObject({
+        collection: null,
+        collectionPending: false,
+      });
+
+      loadCollection.mockRejectedValue(new Error("no TMDB key"));
+      expect((await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" })).json()).toMatchObject({
+        collection: null,
+        collectionPending: false,
+      });
+
+      loadCollection.mockClear();
+      expect((await app.inject({ method: "GET", url: "/meta/series/tt1/bundle" })).json().collection).toBeNull();
+      expect(loadCollection).not.toHaveBeenCalled();
+    });
+
+    it("answers without a slow franchise, flagging it as pending", async () => {
+      loadCollection.mockReturnValue(new Promise(() => {}));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/meta/movie/tt1/bundle" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ collection: null, collectionPending: true });
     });
 
     it("404s when the title itself is missing", async () => {

@@ -17,7 +17,7 @@ import { WatchHistorySection } from "./WatchHistorySection";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { SectionError } from "../SectionError";
-import { buildMetaLine, formatRuntime, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
+import { buildMetaLine, formatRuntime, nextEpisodeLine, nextEpisodeUp, statusColor, type WatchLogTarget, type WatchWhen } from "./detailPanelUtils";
 import { formatRating, ratingLabel, RATING_MAX } from "../../utils/rating";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useScrollLock } from "../../hooks/useScrollLock";
@@ -204,6 +204,11 @@ export function DetailPanel({
   const nameUnknown = !item.name || item.name === item.imdbId;
   const titlePending = nameUnknown && detailLoading;
   const displayName = nameUnknown ? (titlePending ? "Loading title" : "Unknown title") : item.name;
+  // Logo art for the heading, unless it has failed to load (#1115). Keyed on
+  // the URL, so the next title's logo gets its own try.
+  const [logoFailed, setLogoFailed] = useState<string | null>(null);
+  const showLogo = !nameUnknown && !!item.logo && logoFailed !== item.logo;
+  const nextEpisodeText = item.type === "series" && item.nextEpisode ? nextEpisodeLine(item.nextEpisode) : null;
   // The same title in a sentence ("Watching … now").
   const spokenName = nameUnknown ? "this title" : item.name;
   const overviewPending = detailLoading && !item.description;
@@ -649,6 +654,20 @@ export function DetailPanel({
                   <span className="sr-only">{displayName}</span>
                   <span aria-hidden="true" data-testid="detail-title-skeleton" className="skeleton block h-8 w-2/3 max-w-sm rounded-lg lg:h-12" />
                 </h2>
+              ) : showLogo ? (
+                /* The logo art in place of the set title (#1115); the heading
+                   stays, for a screen reader, and comes back into view if the
+                   image cannot load. */
+                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                  <span className="sr-only">{displayName}</span>
+                  <img
+                    src={item.logo!}
+                    alt=""
+                    data-testid="detail-title-logo"
+                    onError={() => setLogoFailed(item.logo ?? null)}
+                    className="block h-auto max-h-14 w-auto max-w-[min(100%,22rem)] object-contain object-left drop-shadow-[0_1px_8px_rgb(0_0_0/0.35)] lg:max-h-20 lg:max-w-[28rem]"
+                  />
+                </h2>
               ) : (
                 <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{displayName}</h2>
               )}
@@ -701,6 +720,12 @@ export function DetailPanel({
                     </span>
                   )}
                 </div>
+              )}
+
+              {nextEpisodeText && (
+                <p className="mt-1 text-footnote font-medium lg:text-callout" style={{ color: "var(--text-dim)" }}>
+                  {nextEpisodeText}
+                </p>
               )}
 
               {/* Its own line rather than another segment of the row above: a

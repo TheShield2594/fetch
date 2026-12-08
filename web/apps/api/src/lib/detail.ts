@@ -6,9 +6,10 @@ import { getTmdb } from "./tmdb-client.js";
 import { fetchMetadata } from "./metadata.js";
 import { isImdbId } from "./content-id.js";
 import { getRpdbApiKey, withRpdbPoster } from "./rpdb.js";
-import { getRegionSetting } from "./settings.js";
+import { getLanguageSetting, getRegionSetting } from "./settings.js";
 import type { IntegrationOwner } from "./owner-keys.js";
-import { castCache, detailRefetchCooldownCache, episodesCache, seasonsCache, watchProvidersCache } from "./cache.js";
+import { castCache, detailRefetchCooldownCache, episodesCache, logoCache, seasonsCache, watchProvidersCache } from "./cache.js";
+import { getCachedShowDetails } from "./upcoming-episodes.js";
 import { coalesce } from "./coalesce.js";
 import { emptyWatchProviders, type Credits, type EpisodeInfo, type SeasonInfo, type WatchProviders } from "../tmdb.js";
 
@@ -148,6 +149,33 @@ export async function loadProviders(
     emptyWatchProviders(region),
     log
   );
+}
+
+/** The title's logo art, in the install's language where TMDB has one (#1115). */
+export async function loadLogo(type: MetadataType, imdbId: string, log?: FastifyBaseLogger): Promise<string | null> {
+  const language = await getLanguageSetting();
+  const { logo } = await loadCached(
+    logoCache,
+    `logo:${language}:${type}:${imdbId}`,
+    type,
+    imdbId,
+    async (tmdbId) => ({ logo: await (await getTmdb()).getLogo(type, tmdbId) }),
+    { logo: null },
+    log
+  );
+  return logo;
+}
+
+export type NextEpisode = { season: number; episode: number; name: string; airDate: string };
+
+/** When a series' next episode airs, from TMDB's show details; null when none is scheduled (#1115). */
+export async function loadNextEpisode(imdbId: string, log?: FastifyBaseLogger): Promise<NextEpisode | null> {
+  const tmdbId = await resolveTmdbId("series", imdbId, log);
+  if (!tmdbId) return null;
+  const details = await getCachedShowDetails(await getTmdb(), tmdbId);
+  const next = details?.nextEpisodeToAir;
+  if (!next?.air_date) return null;
+  return { season: next.season_number, episode: next.episode_number, name: next.name, airDate: next.air_date };
 }
 
 /**

@@ -510,6 +510,42 @@ describe("DetailPanel share and copy link", () => {
   });
 });
 
+// #1115
+describe("DetailPanel logo and next episode", () => {
+  it("shows the logo art in place of the title, keeping the heading and the dialog's name", async () => {
+    renderPanel({ item: { ...MOVIE, logo: "https://image.tmdb.org/t/p/w500/logo.png" } });
+
+    expect(await screen.findByRole("dialog", { name: "Solaris" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Solaris" })).toBeInTheDocument();
+    expect(screen.getByTestId("detail-title-logo")).toHaveAttribute("src", "https://image.tmdb.org/t/p/w500/logo.png");
+  });
+
+  it("falls back to the set title when the logo cannot load", async () => {
+    renderPanel({ item: { ...MOVIE, logo: "https://image.tmdb.org/t/p/w500/broken.png" } });
+
+    const logo = await screen.findByTestId("detail-title-logo");
+    logo.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(screen.queryByTestId("detail-title-logo")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 2, name: "Solaris" })).toHaveTextContent("Solaris");
+  });
+
+  it("says when a series' next episode airs", async () => {
+    const today = new Date();
+    const airDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    renderPanel({ item: { ...SERIES, nextEpisode: { season: 2, episode: 5, name: "Next", airDate } }, history: [] });
+
+    expect(await screen.findByText("Next: S2 E5 airs today")).toBeInTheDocument();
+  });
+
+  it("shows neither for a title without them", async () => {
+    renderPanel({ item: SERIES, history: [] });
+
+    await screen.findByRole("dialog", { name: "Severance" });
+    expect(screen.queryByTestId("detail-title-logo")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Next: /)).not.toBeInTheDocument();
+  });
+});
+
 describe("DetailPanel list membership", () => {
   it("asks which lists the title is on rather than trusting what the opener knew", async () => {
     getLists.mockResolvedValue({

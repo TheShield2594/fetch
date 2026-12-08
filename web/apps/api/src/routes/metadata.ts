@@ -12,7 +12,9 @@ import {
   EMPTY_PROVIDERS,
   loadCast,
   loadEpisodes,
+  loadLogo,
   loadMeta,
+  loadNextEpisode,
   loadProviders,
   loadSeasons,
 } from "../lib/detail.js";
@@ -137,7 +139,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       // whose row needed a TMDB refetch held every other section back until
       // that had finished.
       const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId), { metas: [] });
-      const [meta, cast, providers, seasons, dropped, recommendations] = await Promise.all([
+      const [meta, cast, providers, seasons, dropped, recommendations, logo, nextEpisode] = await Promise.all([
         loadMeta(type, imdbId),
         settled(loadCast(type, imdbId, request.log), { cast: [], director: null }),
         settled(
@@ -165,11 +167,16 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
             setTimeout(() => resolve(null), RECOMMENDATIONS_GRACE_MS).unref();
           }),
         ]),
+        // The header's extras (#1115). Either failing leaves it as it was.
+        settled(loadLogo(type, imdbId, request.log), null),
+        isSeries ? settled(loadNextEpisode(imdbId, request.log), null) : Promise.resolve(null),
       ]);
       if (!meta) return reply.code(404).send({ error: "Metadata not found" });
 
       return {
-        meta,
+        // Added to the meta rather than beside it: they describe the title,
+        // and a client that predates them ignores fields it doesn't read.
+        meta: { ...meta, logo, nextEpisode },
         cast: cast.cast,
         director: cast.director,
         providers,

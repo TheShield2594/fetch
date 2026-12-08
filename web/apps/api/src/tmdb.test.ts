@@ -620,3 +620,53 @@ describe("TmdbClient.getWatchProviders (#1114)", () => {
     expect(providers).toEqual({ link: null, flatrate: [], free: [], ads: [], rent: [], buy: [], region: "DE" });
   });
 });
+
+describe("TmdbClient.getLogo (#1115)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const logos = [
+    { file_path: "/none.png", iso_639_1: null, vote_average: 9 },
+    { file_path: "/en-low.png", iso_639_1: "en", vote_average: 3 },
+    { file_path: "/en-high.png", iso_639_1: "en", vote_average: 5 },
+    { file_path: "/fr.png", iso_639_1: "fr", vote_average: 1 },
+    { file_path: "/de.png", iso_639_1: "de", vote_average: 10 },
+  ];
+
+  it("prefers the client's language, asking TMDB for it, English and language-less logos", async () => {
+    const fetchMock = vi.fn(async (_input: URL) => json({ logos }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const logo = await TmdbClient.fromKey("key", "fr-FR").getLogo(MetadataType.movie, 7);
+
+    expect(logo).toBe("https://image.tmdb.org/t/p/w500/fr.png");
+    const url = first(fetchMock.mock.calls, "images request")[0];
+    expect(url.pathname).toBe("/3/movie/7/images");
+    expect(url.searchParams.get("include_image_language")).toBe("fr,en,null");
+  });
+
+  it("falls back to the best-voted English logo, then to one with no language", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ logos })));
+    const { TmdbClient } = await import("./tmdb.js");
+    expect(await TmdbClient.fromKey("key", "ja-JP").getLogo(MetadataType.series, 7)).toBe(
+      "https://image.tmdb.org/t/p/w500/en-high.png"
+    );
+
+    vi.stubGlobal("fetch", vi.fn(async () => json({ logos: [logos[0], logos[4]] })));
+    expect(await TmdbClient.fromKey("key", "ja-JP").getLogo(MetadataType.series, 7)).toBe(
+      "https://image.tmdb.org/t/p/w500/none.png"
+    );
+  });
+
+  it("answers null when TMDB has no logo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ logos: [] })));
+    const { TmdbClient } = await import("./tmdb.js");
+    expect(await TmdbClient.fromKey("key").getLogo(MetadataType.movie, 7)).toBeNull();
+  });
+});

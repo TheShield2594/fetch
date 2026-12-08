@@ -53,7 +53,14 @@ export type SearchResult = {
   releaseDate?: string | null | undefined;
   tmdbId?: number | null | undefined;
   background?: string | null | undefined;
+  /** The title's logo art, from the detail bundle (#1115). */
+  logo?: string | null | undefined;
+  /** A series' next scheduled episode, from the detail bundle (#1115). */
+  nextEpisode?: NextEpisode | null | undefined;
 };
+
+/** A series' next scheduled episode; `airDate` is `YYYY-MM-DD`. */
+export type NextEpisode = { season: number; episode: number; name: string; airDate: string };
 
 export type ListItem = {
   listId: string;
@@ -309,6 +316,9 @@ export type ItemMeta = {
   runtime: number | null; certification: string | null;
   status: string | null; network: string | null; releaseDate: string | null;
   tmdbId: number | null; background: string | null;
+  /** Bundle only, and absent from an API that predates them (#1115). */
+  logo?: string | null | undefined;
+  nextEpisode?: NextEpisode | null | undefined;
 };
 
 export type CastMemberInfo = {

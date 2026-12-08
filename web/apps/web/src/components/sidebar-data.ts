@@ -60,20 +60,19 @@ export function listTint(list: CatalogList): string {
 }
 
 /**
- * The rail's list order: the watchlist, the collection, then everything else by
- * name.
+ * The rail's list order, and the Lists index's: the watchlist, the collection,
+ * then every custom list in the order the server gives them (#1005).
  *
- * Not the order the API returns them in. The two built-in lists are the ones a
- * reader is looking for, and a custom list appearing above them because it was
- * created first is the kind of ordering that makes a source list feel like a
- * dump of rows.
+ * The server's order is the one the user arranged on the Lists index (custom
+ * lists never arranged follow, oldest first), so the rail and the index agree.
+ * The two built-in lists lead regardless: they are the ones a reader is
+ * looking for, and the arranged order is only ever of the custom ones.
+ * `Array.prototype.sort` is stable, so lists of one kind keep their order.
  */
 const KIND_RANK: Record<CatalogList["kind"], number> = { watchlist: 0, collection: 1, custom: 2 };
 
-export function orderListsForRail(lists: CatalogList[]): CatalogList[] {
-  return [...lists].sort(
-    (a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.name.localeCompare(b.name)
-  );
+export function orderListsForRail<T extends Pick<CatalogList, "kind">>(lists: readonly T[]): T[] {
+  return [...lists].sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 }
 
 /**

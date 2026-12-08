@@ -69,6 +69,9 @@ type AiRecommendationsResponse = { metas: TrendingMeta[]; reasons?: Record<strin
 /** The watchlist, if the profile has one, and what is on it. */
 type Watchlist = { list: Pick<CatalogList, "id" | "name"> | null; items: TrendingMeta[] };
 
+/** Every list, and which of them each title (`type:imdbId`) is in, for the cards' add-to-list panel. */
+type ListMembershipState = { lists: CatalogList[]; members: Record<string, string[]> };
+
 /** "Because you watched X": the title the rail is seeded from, and its neighbours. */
 type BecauseYouWatched = { seed: { imdbId: string; type: MediaType; name: string } | null; metas: TrendingMeta[] };
 
@@ -425,6 +428,41 @@ export function DiscoverPage() {
     } catch { /* keep showing the last known list */ }
   }, [setProgress]);
 
+  // Every list and which of them each title is in, for the cards' every-list
+  // control (#1009), read once the way Search's trending reads it: the lists,
+  // and every list row the profile has. Best-effort — without it the cards
+  // keep the watchlist bookmark alone. The watchlist's own membership stays
+  // with the watchlist rail's read (`onWatchlist` below), so the bookmark and
+  // the panel agree.
+  //
+  // Cached like every other section (#976), under a "lists:" key so that any
+  // list write drops it.
+  const [listState, setListState, listStateMeta] = useCachedState<ListMembershipState | null>(
+    "lists:discover-membership",
+    null
+  );
+  const allLists = listState?.lists ?? null;
+  const listMembers = listState?.members;
+  const loadListMembership = useCallback(
+    async (signal?: AbortSignal) => {
+      const scope = getCacheScope();
+      try {
+        const [{ lists }, { items }] = await Promise.all([api.getLists(signal), api.getAllListItems(signal)]);
+        if (signal?.aborted || scope !== getCacheScope()) return;
+        const members: Record<string, string[]> = {};
+        for (const row of items) {
+          const key = `${row.type}:${row.imdbId}`;
+          (members[key] ??= []).push(row.listId);
+        }
+        setListState({ lists, members });
+      } catch {
+        /* the cards keep the watchlist bookmark alone */
+      }
+    },
+    [setListState]
+  );
+  const listStateFresh = listStateMeta.isFresh;
+
   // The panel can mark episodes watched and change lists, which moves the rows
   // on this page.
   const loadWatchlist = watchlistSection.load;
@@ -432,9 +470,18 @@ export function DiscoverPage() {
     if (!wrote) return;
     void refreshProgress();
     void loadWatchlist();
+    void loadListMembership();
   });
 
   const profileId = runtimeConfig.getProfileId();
+
+  // Asked once per profile, unless read moments ago.
+  useEffect(() => {
+    if (listStateFresh()) return;
+    const controller = new AbortController();
+    void loadListMembership(controller.signal);
+    return () => controller.abort();
+  }, [profileId, listStateFresh, loadListMembership]);
 
   // AI config gates both rails: a failure here means neither can be fetched, so
   // it surfaces as a failure on both rather than as two empty rows.
@@ -780,13 +827,51 @@ export function DiscoverPage() {
    * a card taken off the watchlist from its own rail stays put, unmarked,
    * rather than vanishing from under the pointer.
    */
+  const setListMember = (key: string, listId: string, member: boolean) =>
+    setListState((prev) => {
+      if (!prev) return prev;
+      const current = prev.members[key] ?? [];
+      if (current.includes(listId) === member) return prev;
+      return {
+        ...prev,
+        members: { ...prev.members, [key]: member ? [...current, listId] : current.filter((id) => id !== listId) },
+      };
+    });
+
   const cardState = (item: TrendingMeta): DiscoveryCardState => {
     const list = watchlist.list;
     const member = onWatchlist.has(item.id);
     const type = item.type === "series" ? "series" : "movie";
+    const key = `${type}:${item.id}`;
+    // The watchlist from the rail's read and its overlay, every other list
+    // from the membership read and the toggles made since.
+    const otherIds = (listMembers?.[key] ?? []).filter((id) => id !== list?.id);
+    const memberIds = list && member ? [list.id, ...otherIds] : otherIds;
+    const listNames = allLists
+      ? allLists.filter((l) => memberIds.includes(l.id)).map((l) => l.name)
+      : list && member
+        ? [list.name]
+        : [];
     return {
       watched: seen.has(item.id),
-      inLists: list && member ? [list.name] : [],
+      inLists: listNames,
+      addToList: allLists
+        ? {
+            title: { type, imdbId: item.id, name: item.name },
+            lists: allLists,
+            memberIds,
+            onMemberChange: (listId, next) => {
+              if (list && listId === list.id) setOnWatchlist(item.id, next);
+              else setListMember(key, listId, next);
+            },
+            onListCreated: (created) =>
+              setListState((prev) =>
+                prev && !prev.lists.some((l) => l.id === created.id) ? { ...prev, lists: [...prev.lists, created] } : prev
+              ),
+            notify: showToast,
+            membership: listMembership,
+          }
+        : undefined,
       actions: {
         title: { type, imdbId: item.id, name: item.name },
         watchlist: list

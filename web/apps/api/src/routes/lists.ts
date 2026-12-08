@@ -245,7 +245,11 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     const [lists, coverRows, collectionsRow, addonConfig] = await Promise.all([
       prisma.list.findMany({
         where: { profileId: request.profileId! },
-        orderBy: [{ createdAt: "asc" }],
+        // The profile's own order (#1005): arranged lists first, then the
+        // rest (the watchlist, the collection and anything never arranged)
+        // in creation order, as every list was served before. The id breaks a
+        // tie between two lists made in the same instant.
+        orderBy: [{ position: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
         include: { _count: { select: { items: true } }, link: true },
       }),
       // Every list's cover in one query rather than one per list: the first
@@ -296,6 +300,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         kind: list.kind,
         // How every reader sorts it: the list view, the TV row, Stremio (#1190).
         sortMode: list.sortMode,
+        // Its place among the profile's lists (#1005); null until arranged.
+        position: list.position ?? null,
         createdAt: list.createdAt,
         itemCount: list._count.items,
         covers: covers.get(list.id) ?? [],
@@ -308,6 +314,48 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           : {}),
       })),
     };
+  });
+
+  // The order of the profile's own lists (#1005): `{ ids }`, custom list ids
+  // in the order they should appear. They get positions 0..n-1 and any custom
+  // list left out goes back to unarranged (NULL), which sorts after them. The
+  // watchlist and the collection are not ordered here: every client puts them
+  // first. An id that isn't one of this profile's custom lists refuses the
+  // whole order rather than applying part of it.
+  app.put<{ Body: unknown }>("/lists/order", async (request, reply) => {
+    const raw = request.body && typeof request.body === "object" ? (request.body as { ids?: unknown }).ids : undefined;
+    if (!Array.isArray(raw) || raw.some((id) => typeof id !== "string" || !UUID_V4_PATTERN.test(id))) {
+      return reply.code(400).send({ error: "ids must be an array of list ids" });
+    }
+    const ids = raw as string[];
+    if (new Set(ids).size !== ids.length) {
+      return reply.code(400).send({ error: "ids names a list more than once" });
+    }
+    const profileId = request.profileId!;
+
+    const owned = await prisma.list.findMany({
+      where: { profileId, kind: ListKind.custom },
+      select: { id: true },
+    });
+    const ownedIds = new Set(owned.map((list) => list.id));
+    const stranger = ids.find((id) => !ownedIds.has(id));
+    if (stranger) {
+      return reply.code(400).send({ error: `${stranger} isn't one of this profile's custom lists` });
+    }
+
+    // One transaction, so a reader never sees half an order. A profile has
+    // tens of lists, not thousands, so an update per list is fine.
+    await prisma.$transaction(async (tx) => {
+      await tx.list.updateMany({
+        where: { profileId, kind: ListKind.custom, id: { notIn: ids } },
+        data: { position: null },
+      });
+      for (const [position, id] of ids.entries()) {
+        await tx.list.updateMany({ where: { id, profileId }, data: { position } });
+      }
+    });
+
+    return reply.code(204).send();
   });
 
   // ─── Linking a custom list to a Trakt or MDBList list (lib/list-links.ts) ───

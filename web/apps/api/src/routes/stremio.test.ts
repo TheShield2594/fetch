@@ -353,6 +353,32 @@ describe("stremio routes — the list route is profile-scoped", () => {
     });
   });
 
+  // #1013: the watchlist can be a Home-folder source.
+  it("serves the profile's own watchlist", async () => {
+    const app = await buildApp();
+    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "watchlist", sortMode: "added" });
+
+    const response = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie&limit=20` });
+
+    expect(response.statusCode).toBe(200);
+    expect(prismaMock.list.findFirst).toHaveBeenCalledWith({
+      where: { id: OWN_LIST_ID, profileId: PROFILE_ID },
+      select: { id: true, kind: true, sortMode: true },
+    });
+    expect(getCustomListMetas).toHaveBeenCalledWith(OWN_LIST_ID, "movie", 20, 0, "added");
+  });
+
+  it("still 404s the collection", async () => {
+    const app = await buildApp();
+    prismaMock.list.findFirst.mockResolvedValue({ id: OWN_LIST_ID, kind: "collection", sortMode: "manual" });
+
+    const response = await app.inject({ method: "GET", url: `/stremio/list/${OWN_LIST_ID}?type=movie` });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: "List not found" });
+    expect(getCustomListMetas).not.toHaveBeenCalled();
+  });
+
   it("404s a list belonging to a profile other than the resolved one", async () => {
     const app = await buildApp();
     // Out of scope, so the scoped lookup misses — the same answer a genuinely

@@ -10,12 +10,11 @@ vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
 
 const generateVAPIDKeys = vi.fn();
 const setVapidDetails = vi.fn();
+// Shaped like web-push 4: named exports, no default.
 vi.mock("web-push", () => ({
-  default: {
-    generateVAPIDKeys: () => generateVAPIDKeys(),
-    setVapidDetails: (...args: unknown[]) => setVapidDetails(...args),
-    sendNotification: vi.fn(),
-  },
+  generateVAPIDKeys: () => generateVAPIDKeys(),
+  setVapidDetails: (...args: unknown[]) => setVapidDetails(...args),
+  sendNotification: vi.fn(),
 }));
 
 const KEYS = { publicKey: "vapid-public", privateKey: "vapid-private" };

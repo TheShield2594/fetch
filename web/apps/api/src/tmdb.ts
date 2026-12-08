@@ -542,6 +542,8 @@ const SEARCH_PEOPLE_CONSIDERED = 3;
 
 const IMDB_ID_PATTERN = /^tt\d{6,10}$/i;
 const TMDB_URL_PATTERN = /(?:^|\/\/)(?:www\.)?themoviedb\.org\/(movie|tv)\/(\d+)/i;
+/** An IMDb title page, on any of its hosts and language prefixes: `imdb.com/title/tt0133093/`. */
+const IMDB_TITLE_URL_PATTERN = /(?:^|\/\/)(?:[a-z]+\.)?imdb\.com\/(?:[a-z]{2}\/)?title\/(tt\d{6,10})(?:[/?#]|$)/i;
 
 /**
  * Case, accents and punctuation removed, so "wall-e" finds "WALL·E" and
@@ -827,6 +829,21 @@ export class TmdbClient {
       // A search that found titles must not fail because the person lookup did.
       return [];
     }
+  }
+
+  /**
+   * One line pasted into a list's Add dialog (#1271): an IMDb id, an IMDb
+   * title link or a themoviedb.org link, resolved to the titles it names. A
+   * bare IMDb id TMDB knows as both a film and a show answers both.
+   *
+   * Null when the line is none of those: free text is never guessed at, so a
+   * pasted "Pulp Fiction" is the caller's to report rather than a search's
+   * best match. An empty array when it is a reference TMDB doesn't know.
+   */
+  async resolveReference(line: string): Promise<MetadataPayload[] | null> {
+    const trimmed = line.trim();
+    const imdbLink = IMDB_TITLE_URL_PATTERN.exec(trimmed)?.[1];
+    return this.lookupByReference(imdbLink ?? trimmed, [MetadataType.movie, MetadataType.series]);
   }
 
   /**

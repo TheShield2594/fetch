@@ -31,6 +31,8 @@ const prismaMock = {
 const syncMetadata = vi.fn();
 const backfillMissingMetadata = vi.fn();
 const rememberClientMetadata = vi.fn();
+const upsertMetadata = vi.fn();
+const getTmdb = vi.fn();
 const pushTraktWatchlistChange = vi.fn();
 const isTraktConnected = vi.fn();
 const pushWatchlistAddToTrackers = vi.fn();
@@ -40,7 +42,9 @@ vi.mock("../lib/metadata.js", () => ({
   syncMetadata: (...args: unknown[]) => syncMetadata(...args),
   backfillMissingMetadata: (...args: unknown[]) => backfillMissingMetadata(...args),
   rememberClientMetadata: (...args: unknown[]) => rememberClientMetadata(...args),
+  upsertMetadata: (...args: unknown[]) => upsertMetadata(...args),
 }));
+vi.mock("../lib/tmdb-client.js", () => ({ getTmdb: () => getTmdb() }));
 vi.mock("../lib/trakt-client.js", () => ({
   pushTraktWatchlistChange: (...args: unknown[]) => pushTraktWatchlistChange(...args),
   isTraktConnected: (...args: unknown[]) => isTraktConnected(...args),
@@ -994,6 +998,117 @@ describe("lists routes", () => {
 
       expect(res.statusCode).toBe(404);
       expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /lists/resolve (#1271)", () => {
+    const payload = (imdbId: string, type: "movie" | "series", name: string) => ({
+      imdbId,
+      type,
+      tmdbId: 1,
+      name,
+      year: 1999,
+      poster: `https://image.tmdb.org/t/p/w500/${imdbId}.jpg`,
+      background: null,
+      description: `About ${name}`,
+      genres: type === "movie" ? ["Crime"] : ["Drama"],
+      rating: 8.5,
+      voteCount: null,
+      totalSeasons: null,
+      totalEpisodes: null,
+      runtime: null,
+      certification: null,
+      status: null,
+      network: null,
+      releaseDate: null,
+    });
+    const resolveReference = vi.fn(async (line: string) => {
+      if (line === "tt0110912" || line === "imdb.com/title/tt0110912") return [payload("tt0110912", "movie", "Pulp Fiction")];
+      if (line === "https://www.imdb.com/title/tt0133093/") return [payload("tt0133093", "movie", "The Matrix")];
+      if (line === "https://www.themoviedb.org/tv/1399") return [payload("tt0944947", "series", "Game of Thrones")];
+      if (line === "tt9999999") return [];
+      return null;
+    });
+
+    beforeEach(() => {
+      getTmdb.mockResolvedValue({ resolveReference });
+      upsertMetadata.mockResolvedValue(undefined);
+    });
+
+    it("resolves an IMDb id, an IMDb link and a TMDB link, and skips free text and unknown ids", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists/resolve",
+        payload: {
+          lines: [
+            "tt0110912",
+            " https://www.imdb.com/title/tt0133093/ ",
+            "",
+            "https://www.themoviedb.org/tv/1399",
+            "Pulp Fiction",
+            "tt9999999",
+          ],
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      // Genres and rating too, so the list's filters see a pasted title at once.
+      expect(res.json()).toEqual({
+        results: [
+          { line: "tt0110912", type: "movie", imdbId: "tt0110912", name: "Pulp Fiction", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0110912.jpg", description: "About Pulp Fiction", genres: ["Crime"], rating: 8.5 },
+          { line: "https://www.imdb.com/title/tt0133093/", type: "movie", imdbId: "tt0133093", name: "The Matrix", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0133093.jpg", description: "About The Matrix", genres: ["Crime"], rating: 8.5 },
+          { line: "https://www.themoviedb.org/tv/1399", type: "series", imdbId: "tt0944947", name: "Game of Thrones", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0944947.jpg", description: "About Game of Thrones", genres: ["Drama"], rating: 8.5 },
+        ],
+        skipped: [
+          { line: "Pulp Fiction", reason: "not recognised" },
+          { line: "tt9999999", reason: "not found" },
+        ],
+      });
+      // Stored as a search's results are, so an added title has its metadata.
+      expect(upsertMetadata).toHaveBeenCalledTimes(3);
+    });
+
+    it("looks a repeated line up once, and shows a title two lines name once", async () => {
+      resolveReference.mockClear();
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists/resolve",
+        payload: { lines: ["tt0110912", " tt0110912 ", "imdb.com/title/tt0110912"] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(resolveReference).toHaveBeenCalledTimes(2);
+      expect(res.json().results).toEqual([expect.objectContaining({ line: "tt0110912", imdbId: "tt0110912" })]);
+      expect(res.json().skipped).toEqual([]);
+    });
+
+    it("refuses more than 100 lines without asking TMDB", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/lists/resolve",
+        payload: { lines: Array.from({ length: 101 }, (_, i) => `tt${String(1000000 + i)}`) },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("At most 100 lines at a time");
+      expect(getTmdb).not.toHaveBeenCalled();
+    });
+
+    it("refuses a body without lines, or with no line in it", async () => {
+      const app = await buildApp();
+
+      const missing = await app.inject({ method: "POST", url: "/lists/resolve", payload: { lines: "tt0110912" } });
+      const empty = await app.inject({ method: "POST", url: "/lists/resolve", payload: { lines: ["", "  "] } });
+
+      expect(missing.statusCode).toBe(400);
+      expect(empty.statusCode).toBe(400);
+      expect(getTmdb).not.toHaveBeenCalled();
     });
   });
 

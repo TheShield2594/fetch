@@ -7,6 +7,7 @@ import { ApiError } from "../api/client";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
 import { writeCache } from "../utils/dataCache";
+import { sortItems } from "../utils/listArrangement";
 import { ProfileProvider } from "../hooks/useProfile";
 
 vi.mock("../api", async (importOriginal) => {
@@ -33,6 +34,7 @@ vi.mock("../api", async (importOriginal) => {
       getAddonConfig: vi.fn(),
       updateAddonConfig: vi.fn(),
       getWatchedTitles: vi.fn(),
+      logWatch: vi.fn(),
     },
   };
 });
@@ -517,6 +519,101 @@ describe("ListsPage add-item modal", () => {
     });
   });
 
+  describe("pasting ids and links (#1271)", () => {
+    const addToListBulk = vi.mocked(api.addToListBulk);
+    const resolved = (line: string, imdbId: string, name: string, type: "movie" | "series" = "movie") => ({
+      line,
+      type,
+      imdbId,
+      name,
+      year: 1999,
+      poster: null,
+    });
+
+    beforeEach(() => {
+      addToListBulk.mockReset();
+      addToListBulk.mockImplementation(async (_listId, items) => ({ added: items }));
+      sharedCopyApi.resolveReferences.mockReset();
+    });
+
+    const openPaste = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+      const dialog = await openModal(user);
+      await user.click(dialog.getByRole("button", { name: "Paste" }));
+      const box = dialog.getByLabelText("IMDb ids or links, one per line");
+      expect(box).toHaveFocus();
+      await user.paste(text);
+      return dialog;
+    };
+
+    it("shows what the lines resolved to, ticked, lists the junk line as skipped, and adds them in one request", async () => {
+      sharedCopyApi.resolveReferences.mockResolvedValue({
+        results: [
+          resolved("tt0110912", "tt0110912", "Pulp Fiction"),
+          resolved("https://www.imdb.com/title/tt0133093/", "tt0133093", "The Matrix"),
+          resolved("https://www.themoviedb.org/tv/1399", "tt0944947", "Game of Thrones", "series"),
+        ],
+        skipped: [{ line: "Pulp Fiction", reason: "not recognised" }],
+      });
+      const user = userEvent.setup();
+      const dialog = await openPaste(
+        user,
+        "tt0110912\nhttps://www.imdb.com/title/tt0133093/\n\nhttps://www.themoviedb.org/tv/1399\nPulp Fiction\n"
+      );
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      expect(await dialog.findByRole("checkbox", { name: "Select Pulp Fiction" })).toBeChecked();
+      expect(sharedCopyApi.resolveReferences).toHaveBeenCalledWith([
+        "tt0110912",
+        "https://www.imdb.com/title/tt0133093/",
+        "https://www.themoviedb.org/tv/1399",
+        "Pulp Fiction",
+      ]);
+      expect(dialog.getByRole("checkbox", { name: "Select The Matrix" })).toBeChecked();
+      expect(dialog.getByRole("checkbox", { name: "Select Game of Thrones" })).toBeChecked();
+      const skipped = within(dialog.getByRole("list", { name: "Skipped lines" }));
+      expect(skipped.getAllByRole("listitem")).toHaveLength(1);
+      expect(skipped.getByRole("listitem")).toHaveTextContent("Pulp Fiction· not recognised");
+
+      await user.click(dialog.getByRole("button", { name: "Add 3 titles" }));
+
+      expect(await screen.findByText("Added 3 titles to Sci-Fi Night")).toBeInTheDocument();
+      expect(addToListBulk).toHaveBeenCalledTimes(1);
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [
+        { type: "movie", imdbId: "tt0110912", title: "Pulp Fiction" },
+        { type: "movie", imdbId: "tt0133093", title: "The Matrix" },
+        { type: "series", imdbId: "tt0944947", title: "Game of Thrones" },
+      ]);
+    });
+
+    it("leaves a title already in the list unticked, so it isn't added twice", async () => {
+      sharedCopyApi.resolveReferences.mockResolvedValue({
+        results: [resolved("tt-solaris", "tt-solaris", "Solaris"), resolved("tt-moon", "tt-moon", "Moon")],
+        skipped: [],
+      });
+      const user = userEvent.setup();
+      const dialog = await openPaste(user, "tt-solaris\ntt-moon");
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      const solaris = await dialog.findByRole("checkbox", { name: "Select Solaris" });
+      expect(solaris).not.toBeChecked();
+      expect(solaris).toBeDisabled();
+      await user.click(dialog.getByRole("button", { name: "Add 1 title" }));
+
+      await waitFor(() => expect(addToListBulk).toHaveBeenCalledTimes(1));
+      expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [{ type: "movie", imdbId: "tt-moon", title: "Moon" }]);
+    });
+
+    it("refuses more than 100 lines with a message, without asking the server", async () => {
+      const user = userEvent.setup();
+      const many = Array.from({ length: 101 }, (_, i) => `tt${1000000 + i}`).join("\n");
+      const dialog = await openPaste(user, many);
+      await user.click(dialog.getByRole("button", { name: "Find titles" }));
+
+      expect(dialog.getByRole("alert")).toHaveTextContent("That's 101 lines. Paste at most 100 at a time.");
+      expect(sharedCopyApi.resolveReferences).not.toHaveBeenCalled();
+    });
+  });
+
   it("searches only the chosen type once the filter narrows", async () => {
     const user = userEvent.setup();
     const dialog = await openModal(user);
@@ -942,6 +1039,118 @@ describe("ListsPage inside a list", () => {
 
     expect(await screen.findByText("Couldn't copy to Watchlist (server down)")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Select Stalker" })).toBeChecked();
+  });
+
+  describe("Mark watched (#1273)", () => {
+    const logWatch = vi.mocked(api.logWatch);
+    const getWatchedTitles = vi.mocked(api.getWatchedTitles);
+
+    beforeEach(() => {
+      logWatch.mockReset();
+      logWatch.mockResolvedValue({ watchEvent: { id: "w1" } });
+      getWatchedTitles.mockReset();
+      getWatchedTitles.mockResolvedValue({ movies: ["tt-stalker"], series: [] });
+      getListItems.mockImplementation(async () => ({
+        items: [...three().items, { ...itemIn(SCIFI, "Dark"), type: "series" as const, addedAt: "2025-12-31T00:00:00.000Z" }],
+      }));
+    });
+
+    it("logs each unwatched film once with its date unknown, and counts what it skipped", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(await screen.findByText("Marked 2 films watched · 1 show skipped · 1 already watched")).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledTimes(2);
+      expect(logWatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "movie", imdbId: "tt-solaris", dateUnknown: true, watchedAt: expect.any(String) })
+      );
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ type: "movie", imdbId: "tt-mirror", dateUnknown: true }));
+      expect(logWatch).not.toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-stalker" }));
+      expect(logWatch).not.toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-dark" }));
+      // Select mode is over, and the list is unchanged.
+      expect(screen.queryByRole("checkbox", { name: "Select Solaris" })).not.toBeInTheDocument();
+      expect(screen.getByText("Solaris")).toBeInTheDocument();
+    });
+
+    it("stops at the first failure and says how many were logged, keeping the selection", async () => {
+      logWatch.mockResolvedValueOnce({ watchEvent: { id: "w1" } }).mockRejectedValueOnce(new Error("slow down"));
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(
+        await screen.findByText("Marked 1 of 3 films watched; couldn't mark the rest (slow down) · 1 show skipped")
+      ).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("checkbox", { name: "Select Solaris" })).toBeChecked();
+    });
+
+    it("stops logging when the profile changes mid-run, so no film lands on the other profile", async () => {
+      const { runtimeConfig } = await import("../api/runtime");
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      const before = runtimeConfig.getProfileId();
+      // The first write is in flight when the switch happens.
+      logWatch.mockImplementationOnce(async () => {
+        runtimeConfig.setProfileId("p-someone-else");
+        return { watchEvent: { id: "w1" } };
+      });
+      try {
+        const user = userEvent.setup();
+        renderPage(`/lists?list=${SCIFI.id}`);
+        await screen.findByText("Solaris");
+
+        await user.click(screen.getByRole("button", { name: "Select" }));
+        await user.click(screen.getByRole("button", { name: "Select all" }));
+        await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+        await waitFor(() => expect(logWatch).toHaveBeenCalledTimes(1));
+        // Long enough for the next write to go out, had the loop kept on.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+        expect(logWatch).toHaveBeenCalledTimes(1);
+      } finally {
+        if (before) runtimeConfig.setProfileId(before);
+        else runtimeConfig.clearProfileId();
+      }
+    });
+
+    it("is disabled with nothing selected", async () => {
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+
+      expect(screen.getByRole("button", { name: "Mark watched" })).toBeDisabled();
+    });
+
+    it("on the watchlist, reloads it so the films the server took off it leave", async () => {
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      getListItems.mockImplementation(async () => ({ items: [itemIn(WATCHLIST, "Alien")] }));
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${WATCHLIST.id}`);
+      await screen.findByText("Alien");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Alien" }));
+      getListItems.mockImplementation(async () => ({ items: [] }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(await screen.findByText("Marked 1 film watched")).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt-alien", dateUnknown: true }));
+      await waitFor(() => expect(screen.queryByText("Alien")).not.toBeInTheDocument());
+    });
   });
 
   describe("range selection (#1272)", () => {
@@ -1474,7 +1683,7 @@ describe("ListsPage on the TV", () => {
 
 // #1258: the shared page's "Copy to my Fetch" lands here.
 // #1263: and "Duplicate" goes through the same client.
-const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn() }));
+const sharedCopyApi = vi.hoisted(() => ({ copySharedList: vi.fn(), duplicateList: vi.fn(), resolveReferences: vi.fn() }));
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   return {
@@ -1484,6 +1693,9 @@ vi.mock("../api/client", async (importOriginal) => {
       if (match && init?.method === "POST") return sharedCopyApi.copySharedList(match[1], match[2]);
       const duplicate = /^\/lists\/([^/]+)\/duplicate$/.exec(path);
       if (duplicate && init?.method === "POST") return sharedCopyApi.duplicateList(decodeURIComponent(duplicate[1]!));
+      if (path === "/lists/resolve" && init?.method === "POST") {
+        return sharedCopyApi.resolveReferences((JSON.parse(init.body as string) as { lines: string[] }).lines);
+      }
       return actual.request(path, init);
     },
   };
@@ -1606,6 +1818,303 @@ describe("ListsPage duplicating a list (#1263)", () => {
 
     expect(await screen.findByText("Couldn't duplicate the list (server down)")).toBeInTheDocument();
     expect(currentSearch()).toBe(`?list=${SCIFI.id}`);
+  });
+});
+
+describe("ListsPage merging a list into another (#1265)", () => {
+  const HORROR: CatalogList = { id: "l-horror", name: "Horror", kind: "custom", itemCount: 2 };
+  const addToListBulk = vi.mocked(api.addToListBulk);
+  const reorderList = vi.mocked(api.reorderList);
+  let horrorItems: ListItemWithMeta[] = [];
+  let scifiItems: ListItemWithMeta[] = [];
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    addToListBulk.mockReset();
+    // What the server does: the added titles join the target, unplaced, newest.
+    addToListBulk.mockImplementation(async (listId, items) => {
+      if (listId === HORROR.id) {
+        horrorItems = [
+          ...horrorItems,
+          ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), addedAt: "2026-02-01T00:00:00.000Z" })),
+        ];
+      }
+      return { added: items };
+    });
+    reorderList.mockReset();
+    reorderList.mockResolvedValue(undefined as never);
+    vi.mocked(api.removeFromListBulk).mockReset();
+    getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI, HORROR] });
+    // Newest first in My order: Solaris, Stalker, Mirror.
+    scifiItems = [
+      { ...itemIn(SCIFI, "Solaris"), addedAt: "2026-01-03T00:00:00.000Z" },
+      { ...itemIn(SCIFI, "Stalker"), addedAt: "2026-01-02T00:00:00.000Z" },
+      { ...itemIn(SCIFI, "Mirror"), addedAt: "2026-01-01T00:00:00.000Z" },
+    ];
+    // Arranged: Stalker, then Alien.
+    horrorItems = [
+      { ...itemIn(HORROR, "Alien"), position: 1 },
+      { ...itemIn(HORROR, "Stalker"), position: 0 },
+    ];
+    getListItems.mockImplementation(async (listId: string) => ({
+      items: listId === HORROR.id ? horrorItems : listId === SCIFI.id ? scifiItems : [itemIn(WATCHLIST, "Alien")],
+    }));
+  });
+
+  const openMerge = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: "Merge into…" }));
+    return within(screen.getByRole("group", { name: "Merge into another list" }));
+  };
+
+  it("appends this list's new titles to the target in this list's order, after its arranged order", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    expect(addToListBulk).toHaveBeenCalledTimes(1);
+    expect(addToListBulk).toHaveBeenCalledWith(HORROR.id, [
+      { type: "movie", imdbId: "tt-solaris", title: "Solaris" },
+      { type: "movie", imdbId: "tt-mirror", title: "Mirror" },
+    ]);
+    // A move of the stretch after Stalker, Alien: just the new titles, in Sci-Fi Night's order.
+    expect(reorderList).toHaveBeenCalledTimes(1);
+    expect(reorderList.mock.calls[0]![0]).toBe(HORROR.id);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(2);
+    // This list is left as it was.
+    expect(api.removeFromListBulk).not.toHaveBeenCalled();
+    expect(screen.getByText("Solaris")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Merge into another list" })).not.toBeInTheDocument();
+  });
+
+  it("keeps an arrangement saved while the titles were being added, rather than the one read before", async () => {
+    addToListBulk.mockImplementation(async (_listId, items) => {
+      // Another tab puts Alien first meanwhile; the new titles arrive unplaced.
+      horrorItems = [
+        { ...itemIn(HORROR, "Alien"), position: 0 },
+        { ...itemIn(HORROR, "Stalker"), position: 1 },
+        ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), addedAt: "2026-02-01T00:00:00.000Z" })),
+      ];
+      return { added: items };
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    // Only the stretch after the arrangement is sent, so Alien, Stalker stands.
+    expect(reorderList).toHaveBeenCalledTimes(1);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(2);
+  });
+
+  it("reads the order again and moves once more when the list changed under the move (409)", async () => {
+    reorderList.mockRejectedValueOnce(new ApiError("The list changed; reload it and arrange again", 409));
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    expect(reorderList).toHaveBeenCalledTimes(2);
+    expect(reorderList.mock.calls[1]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-mirror"]);
+  });
+
+  it("keeps this list's order for the new titles past the server's 5,000-title cap on a reorder", async () => {
+    horrorItems = Array.from({ length: 4999 }, (_, i) => ({ ...itemIn(HORROR, `Old${i}`), position: i }));
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 3 titles to Horror")).toBeInTheDocument();
+    expect(reorderList).toHaveBeenCalledTimes(1);
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual(["tt-solaris", "tt-stalker", "tt-mirror"]);
+    expect(reorderList.mock.calls[0]![2]).toBe(4999);
+  });
+
+  // What the server does with a move: refuse it unless it names the stretch
+  // at `from` (at most 5,000 titles), then write the whole order.
+  const serverMove = async (_listId: string, items: { type: string; imdbId: string }[], from?: number) => {
+    const current = sortItems(horrorItems, "manual");
+    const key = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
+    const segment = new Set(current.slice(from!, from! + items.length).map(key));
+    if (items.length > 5000 || items.some((item) => !segment.has(key(item)))) {
+      throw new ApiError("The list changed; reload it and arrange again", 409);
+    }
+    const byKey = new Map(current.map((item) => [key(item), item]));
+    const ordered = [...current.slice(0, from), ...items.map((item) => byKey.get(key(item))!), ...current.slice(from! + items.length)];
+    horrorItems = ordered.map((item, position) => ({ ...item, position }));
+  };
+
+  it("places a merge of exactly 5,000 titles in this list's order with one move", async () => {
+    // Oldest first, so the server's newest-first order for them is reversed.
+    scifiItems = Array.from({ length: 5000 }, (_, i) => ({
+      ...itemIn(SCIFI, `Film${String(i).padStart(4, "0")}`),
+      position: i,
+      addedAt: new Date(Date.UTC(2025, 0, 1) + i * 60_000).toISOString(),
+    }));
+    horrorItems = horrorItems.map((item, i) => ({ ...item, addedAt: new Date(Date.UTC(2024, 0, 1) + i).toISOString() }));
+    addToListBulk.mockImplementation(async (listId, items) => {
+      if (listId === HORROR.id) {
+        horrorItems = [
+          ...horrorItems,
+          ...items.map((item, i) => ({
+            ...itemIn(HORROR, item.title ?? item.imdbId),
+            addedAt: new Date(Date.UTC(2026, 1, 1) + horrorItems.length * 1000 + i).toISOString(),
+          })),
+        ];
+      }
+      return { added: items };
+    });
+    reorderList.mockImplementation(serverMove);
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film0000");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    // Not findByText: querying a page of 5,000 titles over and over is slower
+    // than the toast stays up.
+    await waitFor(() => expect(reorderList).toHaveBeenCalledTimes(1), { timeout: 20_000 });
+    const order = sortItems(horrorItems, "manual").map((item) => item.imdbId);
+    expect(order.slice(0, 2)).toEqual(["tt-stalker", "tt-alien"]);
+    expect(order.slice(2)).toEqual(scifiItems.map((item) => item.imdbId));
+  }, 30_000);
+
+  it("walks a changed stretch longer than the 5,000-title cap in windows, each a move the server takes", async () => {
+    // One arranged title, then 5,000 older never-arranged ones: the new titles
+    // land between them, so the stretch to rearrange is 5,003 long.
+    horrorItems = [
+      { ...itemIn(HORROR, "First"), position: 0 },
+      ...Array.from({ length: 5000 }, (_, i) => ({
+        ...itemIn(HORROR, `Old${String(i).padStart(4, "0")}`),
+        addedAt: new Date(Date.UTC(2025, 0, 1) - i * 60_000).toISOString(),
+      })),
+    ];
+    reorderList.mockImplementation(serverMove);
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 3 titles to Horror")).toBeInTheDocument();
+    expect(reorderList).toHaveBeenCalledTimes(2);
+    for (const call of reorderList.mock.calls) expect(call[1].length).toBeLessThanOrEqual(5000);
+    const order = sortItems(horrorItems, "manual").map((item) => item.imdbId);
+    expect(order).toHaveLength(5004);
+    expect(order[0]).toBe("tt-first");
+    expect(order[1]).toBe("tt-old0000");
+    expect(order.slice(-4)).toEqual(["tt-old4999", "tt-solaris", "tt-stalker", "tt-mirror"]);
+  }, 20_000);
+
+  it("adds in chunks of 500, in the list's sort, and leaves a never-arranged target's order alone", async () => {
+    scifiItems = Array.from({ length: 600 }, (_, i) => itemIn(SCIFI, `Film${String(i).padStart(3, "0")}`));
+    horrorItems = [];
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Film000");
+    await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+    await user.click(screen.getByRole("button", { name: "Reverse order" }));
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 600 titles to Horror")).toBeInTheDocument();
+    expect(addToListBulk.mock.calls.map(([, items]) => items.length)).toEqual([500, 100]);
+    expect(addToListBulk.mock.calls[0]![1][0]).toMatchObject({ imdbId: "tt-film599" });
+    expect(addToListBulk.mock.calls[1]![1][99]).toMatchObject({ imdbId: "tt-film000" });
+    expect(reorderList).not.toHaveBeenCalled();
+  });
+
+  it("asks before merging into a linked list, and adds nothing until Merge", async () => {
+    getLists.mockResolvedValue({
+      lists: [
+        WATCHLIST,
+        SCIFI,
+        { ...HORROR, link: { provider: "trakt", remoteId: "1", remoteName: "Horror", lastSyncedAt: null, lastError: null } },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(picker.getByText("This also adds the titles to your linked Trakt list.")).toBeInTheDocument();
+    expect(getListItems).not.toHaveBeenCalledWith(HORROR.id);
+    expect(addToListBulk).not.toHaveBeenCalled();
+
+    await user.click(picker.getByRole("button", { name: "Merge" }));
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+  });
+
+  it("merges nothing when the linked list's confirm is cancelled", async () => {
+    getLists.mockResolvedValue({
+      lists: [
+        WATCHLIST,
+        SCIFI,
+        { ...HORROR, link: { provider: "mdblist", remoteId: "1", remoteName: "Horror", lastSyncedAt: null, lastError: null } },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+    expect(picker.getByText("This also adds the titles to your linked MDBList list.")).toBeInTheDocument();
+    await user.click(picker.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("group", { name: "Merge into another list" })).not.toBeInTheDocument();
+    expect(addToListBulk).not.toHaveBeenCalled();
+  });
+
+  it("merges the watchlist into a list you made", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${WATCHLIST.id}`);
+    await screen.findByText("Alien");
+
+    const picker = await openMerge(user);
+    expect(picker.queryByRole("button", { name: "Watchlist" })).not.toBeInTheDocument();
+    await user.click(picker.getByRole("button", { name: "Sci-Fi Night" }));
+
+    expect(await screen.findByText("Added 1 title to Sci-Fi Night")).toBeInTheDocument();
+    expect(addToListBulk).toHaveBeenCalledWith(SCIFI.id, [{ type: "movie", imdbId: "tt-alien", title: "Alien" }]);
+  });
+
+  it("offers only the other lists you made as targets, not the watchlist", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+
+    expect(picker.getAllByRole("button").map((button) => button.textContent)).toEqual(["Horror", "Cancel"]);
   });
 });
 

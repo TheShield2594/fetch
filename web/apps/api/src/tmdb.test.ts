@@ -381,6 +381,75 @@ describe("TmdbClient", () => {
       expect(listRequests(fetchMock)).toHaveLength(1);
     });
   });
+
+  describe("resolveReference (#1271)", () => {
+    it("resolves a bare IMDb id to both the film and the show TMDB knows it as", async () => {
+      const fetchMock = vi.fn(async (input: URL) => {
+        expect(input.pathname).toBe("/3/find/tt0110912");
+        return json({
+          movie_results: [{ id: 680, title: "Pulp Fiction", release_date: "1994-10-14" }],
+          tv_results: [{ id: 9, name: "Pulp Fiction: The Series", first_air_date: "2001-01-01" }],
+        });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const found = await TmdbClient.fromKey("key").resolveReference(" tt0110912 ");
+
+      expect(found).toEqual([
+        expect.objectContaining({ type: MetadataType.movie, imdbId: "tt0110912", name: "Pulp Fiction" }),
+        expect.objectContaining({ type: MetadataType.series, imdbId: "tt0110912" }),
+      ]);
+    });
+
+    it("takes the id out of an IMDb title link", async () => {
+      const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+        json({ movie_results: [{ id: 603, title: "The Matrix", release_date: "1999-03-31" }], tv_results: [] })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const client = TmdbClient.fromKey("key");
+
+      for (const link of [
+        "https://www.imdb.com/title/tt0133093/",
+        "https://m.imdb.com/title/tt0133093/?ref_=nv_sr_1",
+        "imdb.com/de/title/tt0133093",
+      ]) {
+        expect(await client.resolveReference(link)).toEqual([
+          expect.objectContaining({ type: MetadataType.movie, imdbId: "tt0133093", name: "The Matrix" }),
+        ]);
+      }
+      expect(fetchMock.mock.calls.map(([url]) => url.pathname)).toEqual(Array(3).fill("/3/find/tt0133093"));
+    });
+
+    it("resolves a themoviedb.org show link", async () => {
+      const fetchMock = vi.fn(async (input: URL) => {
+        if (input.pathname.endsWith("/external_ids")) return json({ imdb_id: "tt0944947" });
+        return json({ id: 1399, name: "Game of Thrones", first_air_date: "2011-04-17" });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const found = await TmdbClient.fromKey("key").resolveReference("https://www.themoviedb.org/tv/1399-game-of-thrones");
+
+      expect(found).toEqual([
+        expect.objectContaining({ type: MetadataType.series, imdbId: "tt0944947", name: "Game of Thrones" }),
+      ]);
+    });
+
+    it("answers null for free text, without asking TMDB anything", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const client = TmdbClient.fromKey("key");
+
+      expect(await client.resolveReference("Pulp Fiction")).toBeNull();
+      expect(await client.resolveReference("https://www.imdb.com/name/nm0000233/")).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("discoverParams", () => {

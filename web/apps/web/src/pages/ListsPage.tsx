@@ -15,6 +15,7 @@ import {
   Download,
   Film,
   FolderOpen,
+  GitMerge,
   GripVertical,
   Link2,
   MoreHorizontal,
@@ -25,7 +26,7 @@ import {
   Trash2,
   Tv,
 } from "lucide-react";
-import { api, ApiError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
+import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -239,6 +240,61 @@ const ADD_FILTERS: SegmentedOption<AddFilter>[] = [
 
 const resultKey = (type: string, imdbId: string) => `${type}:${imdbId}`;
 
+// Paste (#1271): IMDb ids and IMDb or TMDB links, one per line, which the
+// server resolves before anything is added. Never free text: a line that
+// isn't a reference is listed back as skipped rather than guessed at. Here
+// rather than in api/lists.ts for the same reason as `copySharedList`.
+const MAX_PASTE_LINES = 100;
+
+type AddMode = "search" | "paste";
+
+const ADD_MODES: SegmentedOption<AddMode>[] = [
+  { value: "search", label: "Search" },
+  { value: "paste", label: "Paste" },
+];
+
+type ResolvedLine = {
+  line: string;
+  type: MediaType;
+  imdbId: string;
+  name: string;
+  year: number | null;
+  poster: string | null;
+  // Absent from a server older than this page.
+  description?: string | null;
+  genres?: string[];
+  rating?: number | null;
+};
+type SkippedLine = { line: string; reason: "not recognised" | "not found" };
+
+const resolveReferences = (lines: string[]) =>
+  request<{ results: ResolvedLine[]; skipped: SkippedLine[] }>("/lists/resolve", {
+    method: "POST",
+    body: JSON.stringify({ lines }),
+  });
+
+// The most titles PUT /lists/:id/order takes (MAX_REORDER_ITEMS in the API).
+const MAX_REORDER_ITEMS = 5000;
+
+const pastedLines = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const fromResolved = (found: ResolvedLine): SearchResult => ({
+  imdbId: found.imdbId,
+  type: found.type,
+  name: found.name,
+  year: found.year,
+  poster: found.poster,
+  description: found.description ?? null,
+  genres: found.genres ?? [],
+  rating: found.rating ?? null,
+  inWatchlist: false,
+  lists: [],
+});
+
 function AddItemModal({
   listId,
   listName,
@@ -264,6 +320,13 @@ function AddItemModal({
   // searches, so several can be found one after another and added once.
   const [ticked, setTicked] = useState<Map<string, SearchResult>>(() => new Map());
   const [addingTicked, setAddingTicked] = useState(false);
+  const [mode, setMode] = useState<AddMode>("search");
+  const [pasteText, setPasteText] = useState("");
+  const [pasted, setPasted] = useState<{ results: SearchResult[]; skipped: SkippedLine[] } | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  const pasteId = useId();
   const { showToast } = useToast();
   // The same add the Search cards and the title panel make, toast and all.
   const membership = useListMembership(showToast);
@@ -316,6 +379,41 @@ function AddItemModal({
       return next;
     });
 
+  // Into Paste, focus goes to the box the lines go in.
+  useEffect(() => {
+    if (mode === "paste") pasteRef.current?.focus();
+  }, [mode]);
+
+  // Counted here first: more than the server takes is refused before it is sent.
+  const findPasted = async () => {
+    const lines = pastedLines(pasteText);
+    if (lines.length === 0 || resolving) return;
+    if (lines.length > MAX_PASTE_LINES) {
+      setPasteError(`That's ${lines.length} lines. Paste at most ${MAX_PASTE_LINES} at a time.`);
+      return;
+    }
+    setPasteError(null);
+    setResolving(true);
+    try {
+      const answer = await resolveReferences(lines);
+      const results = answer.results.map(fromResolved);
+      setPasted({ results, skipped: answer.skipped });
+      // Ready to add: every title found is ticked, except those already in the list.
+      setTicked((prev) => {
+        const next = new Map(prev);
+        for (const result of results) {
+          const key = resultKey(result.type, result.imdbId);
+          if (!isIn(key)) next.set(key, result);
+        }
+        return next;
+      });
+    } catch (err) {
+      setPasteError(`Couldn't look those up (${reasonOf(err, "unknown error")})`);
+    } finally {
+      setResolving(false);
+    }
+  };
+
   const addTicked = async () => {
     const chosen = waiting;
     if (chosen.length === 0 || addingTicked) return;
@@ -351,6 +449,56 @@ function AddItemModal({
     }
   };
 
+  // One row of results, the same whether it was searched for or pasted.
+  const renderRow = (r: SearchResult) => {
+    const key = resultKey(r.type, r.imdbId);
+    const already = isIn(key);
+    const pending = membership.isPending(listId, r);
+    return (
+      <SearchAddResultRow
+        key={key}
+        disabled={pending || already}
+        muted={already}
+        onAdd={() => handleAdd(r)}
+        selection={
+          <input
+            type="checkbox"
+            checked={!already && ticked.has(key)}
+            disabled={already || pending || addingTicked}
+            onChange={() => toggleTicked(r)}
+            aria-label={`Select ${r.name}`}
+            className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
+          />
+        }
+        thumbnail={
+          r.poster ? (
+            <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4" style={{ color: "var(--text-mute)" }} /></div>
+          )
+        }
+        title={r.name}
+        subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
+        trailing={
+          pending ? (
+            <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
+              <DotSpinner size={16} />
+            </span>
+          ) : already ? (
+            <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
+              <Check className="h-4 w-4 text-success" />
+              Added
+            </span>
+          ) : (
+            <Plus className="h-4 w-4 flex-none text-accent-text" />
+          )
+        }
+      />
+    );
+  };
+
+  const pasteLineCount = pastedLines(pasteText).length;
+
   return (
     <SearchAddDialog
       title={`Add to ${listName}`}
@@ -360,6 +508,39 @@ function AddItemModal({
       placeholder="Search films & shows…"
       inputLabel="Search films and shows"
       onClose={onClose}
+      field={
+        mode === "paste" ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void findPasted();
+            }}
+          >
+            <label htmlFor={pasteId} className="sr-only">IMDb ids or links, one per line</label>
+            <textarea
+              ref={pasteRef}
+              id={pasteId}
+              value={pasteText}
+              onChange={(event) => {
+                setPasteText(event.target.value);
+                setPasteError(null);
+              }}
+              rows={4}
+              placeholder={"tt0110912\nhttps://www.imdb.com/title/tt0133093/\nhttps://www.themoviedb.org/tv/1399"}
+              className="w-full resize-y rounded-2xl border px-3 py-2 font-mono text-xs field-control"
+              style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--text-mute)" }}>
+                IMDb ids, IMDb links or TMDB links, one per line, up to {MAX_PASTE_LINES}.
+              </p>
+              <button type="submit" disabled={pasteLineCount === 0 || resolving} className="btn-secondary btn-sm flex-none">
+                {resolving ? "Finding…" : "Find titles"}
+              </button>
+            </div>
+          </form>
+        ) : undefined
+      }
       footer={
         waiting.length > 0 ? (
           <>
@@ -376,68 +557,49 @@ function AddItemModal({
         ) : undefined
       }
       filters={
-        <SegmentedControl
-          label="Filter by type"
-          options={ADD_FILTERS}
-          value={filter}
-          onChange={setFilter}
-          className="mt-2.5 w-56"
-        />
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <SegmentedControl label="Add by" options={ADD_MODES} value={mode} onChange={setMode} className="w-40" />
+          {mode === "search" && (
+            <SegmentedControl label="Filter by type" options={ADD_FILTERS} value={filter} onChange={setFilter} className="w-56" />
+          )}
+        </div>
       }
     >
-      {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
-      {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
-      {!searching && query.trim() && results.length === 0 && (
-        <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
+      {mode === "paste" ? (
+        <>
+          {pasteError && (
+            <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{pasteError}</p>
+          )}
+          {pasted && pasted.results.length === 0 && (
+            <p className="py-4 text-center text-sm" style={{ color: "var(--text-mute)" }}>No titles found.</p>
+          )}
+          {pasted && <div className="space-y-1">{pasted.results.map(renderRow)}</div>}
+          {pasted && pasted.skipped.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1 text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+                Skipped {plural(pasted.skipped.length, "line")}
+              </p>
+              <ul aria-label="Skipped lines" className="space-y-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+                {pasted.skipped.map(({ line, reason }) => (
+                  <li key={line} className="flex gap-2">
+                    <span className="min-w-0 truncate font-mono">{line}</span>
+                    <span className="flex-none">· {reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
+          {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
+          {!searching && query.trim() && results.length === 0 && (
+            <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
+          )}
+          <div className="space-y-1">{results.map(renderRow)}</div>
+        </>
       )}
-      <div className="space-y-1">
-        {results.map((r) => {
-          const key = resultKey(r.type, r.imdbId);
-          const already = isIn(key);
-          const pending = membership.isPending(listId, r);
-          return (
-            <SearchAddResultRow
-              key={key}
-              disabled={pending || already}
-              muted={already}
-              onAdd={() => handleAdd(r)}
-              selection={
-                <input
-                  type="checkbox"
-                  checked={!already && ticked.has(key)}
-                  disabled={already || pending || addingTicked}
-                  onChange={() => toggleTicked(r)}
-                  aria-label={`Select ${r.name}`}
-                  className="h-5 w-5 flex-none cursor-pointer accent-accent-500 disabled:cursor-default disabled:opacity-40"
-                />
-              }
-              thumbnail={
-                r.poster ? (
-                  <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4" style={{ color: "var(--text-mute)" }} /></div>
-                )
-              }
-              title={r.name}
-              subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
-              trailing={
-                pending ? (
-                  <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
-                    <DotSpinner size={16} />
-                  </span>
-                ) : already ? (
-                  <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
-                    <Check className="h-4 w-4 text-success" />
-                    Added
-                  </span>
-                ) : (
-                  <Plus className="h-4 w-4 flex-none text-accent-text" />
-                )
-              }
-            />
-          );
-        })}
-      </div>
     </SearchAddDialog>
   );
 }
@@ -745,6 +907,12 @@ function ListView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  // Merge into… (#1265): the picker is open, the linked list waiting on a
+  // confirm, and a merge under way.
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeConfirm, setMergeConfirm] = useState<CatalogList | null>(null);
+  const [merging, setMerging] = useState(false);
+  const mergePanelRef = useRef<HTMLDivElement>(null);
   // A sort picked in this browser before the list kept its own (see
   // LEGACY_SORT_PREFIX), while the list is still in the default order.
   const [legacySort] = useState(() =>
@@ -1310,6 +1478,198 @@ function ListView({
     }
   };
 
+  // Mark watched (#1273): the films in the selection, each logged once with
+  // its date unknown. Shows are skipped (a show is watched an episode at a
+  // time), and so are films already watched: this is not a rewatch. One
+  // after another, stopping at the first that fails (a 429 says to slow
+  // down, not to try the rest). The server takes a logged film off the
+  // watchlist when that setting is on, as it does for a single mark.
+  const markWatchedSelected = async () => {
+    const chosen = selectedItems;
+    if (chosen.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    // Every write goes to whichever profile is current when it is sent, so a
+    // switch mid-run would log the rest of this profile's films to the other
+    // one: stop at the first sign of it.
+    const identity = currentIdentity();
+    try {
+      const films = chosen.filter((item) => item.type === "movie");
+      const showsSkipped = chosen.length - films.length;
+      let watched: { movies: string[]; series: string[] };
+      try {
+        watched = await api.getWatchedTitles();
+      } catch (err) {
+        showToast(`Couldn't mark them watched (${reasonOf(err, "unknown error")})`, "error");
+        return;
+      }
+      if (currentIdentity() !== identity) return;
+      const seen = new Set(watched.movies);
+      const toLog = films.filter((item) => !seen.has(item.imdbId));
+      const alreadyWatched = films.length - toLog.length;
+      const logged: string[] = [];
+      let failure: unknown = null;
+      for (const film of toLog) {
+        if (currentIdentity() !== identity) return;
+        try {
+          await api.logWatch({ type: "movie", imdbId: film.imdbId, watchedAt: new Date().toISOString(), dateUnknown: true });
+          logged.push(film.imdbId);
+        } catch (err) {
+          failure = err;
+          break;
+        }
+      }
+      const notes = [
+        showsSkipped > 0 ? `${plural(showsSkipped, "show")} skipped` : null,
+        alreadyWatched > 0 ? `${alreadyWatched} already watched` : null,
+      ]
+        .filter((note) => note !== null)
+        .map((note) => ` · ${note}`)
+        .join("");
+      if (logged.length > 0) {
+        // What the watched filter, Discover and the Shelf read, with these in it.
+        setWatchedTitles([...new Set([...watched.movies, ...watched.series, ...logged])]);
+        setWatchedKnown(true);
+        markWatchStateStale();
+        // Off the watchlist on the server, so off it here too.
+        if (list.kind === "watchlist") {
+          void loadItems({ quiet: true });
+          void onListsChanged();
+        }
+      }
+      if (failure !== null) {
+        // The selection stays, to try again: what was logged is skipped as watched then.
+        showToast(
+          `Marked ${logged.length} of ${plural(toLog.length, "film")} watched; couldn't mark the rest (${reasonOf(failure, "unknown error")})${notes}`,
+          "error"
+        );
+        return;
+      }
+      endSelecting();
+      showToast(
+        logged.length > 0 ? `Marked ${plural(logged.length, "film")} watched${notes}` : `Nothing to mark watched${notes}`,
+        logged.length > 0 ? "success" : "info"
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // ─── Merge into… (#1265) ───
+
+  // Only a list someone made takes the titles: the watchlist and the
+  // collection each mean something of their own. The source can be the
+  // watchlist too; the collection is what is owned, not a list to fold away.
+  const mergeTargets = lists.filter((other) => other.kind === "custom" && other.id !== list.id);
+  const canMergeFrom = list.kind === "custom" || list.kind === "watchlist";
+  const closeMerge = () => {
+    setMergeOpen(false);
+    setMergeConfirm(null);
+  };
+
+  // Focus follows the picker in, and the confirm that replaces it.
+  useEffect(() => {
+    if (mergeOpen) mergePanelRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [mergeOpen, mergeConfirm]);
+
+  // This list's titles, in the order it is sorted, onto the end of the
+  // target: titles already there are skipped, and this list is left as it
+  // is. The adds are the same bulk path Copy to… takes; a target that was
+  // arranged then gets its order back with the new titles after it, in one
+  // call. One never arranged sorts new titles first by date added, which is
+  // where they belong there.
+  const mergeInto = async (target: CatalogList) => {
+    if (merging) return;
+    setMerging(true);
+    try {
+      let theirs: ListItemWithMeta[];
+      try {
+        ({ items: theirs } = await api.getListItems(target.id));
+      } catch (err) {
+        showToast(`Couldn't merge into ${target.name} (${reasonOf(err, "unknown error")})`, "error");
+        return;
+      }
+      const theirKeys = new Set(theirs.map(itemKey));
+      const ours = exportItems();
+      const fresh = ours.filter((item) => !theirKeys.has(itemKey(item)));
+      const already = ours.length - fresh.length;
+      const alreadyNote = already > 0 ? `; ${already} ${already === 1 ? "was" : "were"} already there` : "";
+      closeMerge();
+      if (fresh.length === 0) {
+        showToast(`Nothing to add: every title here is already in ${target.name}`, "info");
+        return;
+      }
+      const { done, failed, error } = await addToTarget(target, fresh);
+      if (done.length === 0) {
+        showToast(`Couldn't merge into ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        return;
+      }
+      // An arranged target's new titles have no place in it yet (the server
+      // sorts them after the arranged ones), so they're moved to the end of
+      // its order, in this list's order. Each move (`from`) names only the
+      // stretch from the first title out of place, at most MAX_REORDER_ITEMS
+      // of them: a longer stretch (thousands of older, never-arranged titles
+      // after the new ones, say) is walked in windows, each moving the new
+      // titles in it to its end. The order is read again before every move,
+      // and the server refuses one (409) if another tab changed that stretch
+      // meanwhile rather than overwriting it; then it's read and tried again.
+      let orderNote = "";
+      if (arrangementOf(theirs)) {
+        const added = new Map(done.map((item, i) => [itemKey(item), i]));
+        const rank = (item: Parameters<typeof itemKey>[0]) => added.get(itemKey(item)) ?? -1;
+        const moveOnce = async (): Promise<boolean> => {
+          const { items: now } = await api.getListItems(target.id);
+          const current = sortItems(now, "manual");
+          const present = new Set(current.map(itemKey));
+          const wanted = [
+            ...current.filter((item) => !added.has(itemKey(item))),
+            ...done.filter((item) => present.has(itemKey(item))),
+          ];
+          let from = 0;
+          while (from < current.length && itemKey(current[from]!) === itemKey(wanted[from]!)) from += 1;
+          if (from >= current.length) return true;
+          const window = current.slice(from, from + MAX_REORDER_ITEMS);
+          const moved = window.filter((item) => added.has(itemKey(item)));
+          const last = from + window.length >= current.length;
+          // A window before the last has to let at least one older title past
+          // the new ones, or the walk would never get any further.
+          if (!last && moved.length >= MAX_REORDER_ITEMS) throw new Error("too many to place");
+          const stretch = last
+            ? wanted.slice(from)
+            : [...window.filter((item) => !added.has(itemKey(item))), ...moved.sort((a, b) => rank(a) - rank(b))];
+          await api.reorderList(target.id, stretch, from);
+          return last;
+        };
+        try {
+          let retried = false;
+          for (;;) {
+            try {
+              if (await moveOnce()) break;
+            } catch (err) {
+              if (retried || !(err instanceof ApiError && err.status === 409)) throw err;
+              retried = true;
+            }
+          }
+        } catch {
+          orderNote = "; couldn't put them at the end of its order";
+        }
+      }
+      void onListsChanged();
+      if (failed.length > 0) {
+        showToast(
+          `Added ${plural(done.length, "title")} to ${target.name}; couldn't add ${failed.length} (${reasonOf(error, "unknown error")})${alreadyNote}${orderNote}`,
+          "error"
+        );
+      } else {
+        showToast(
+          `Added ${plural(done.length, "title")} to ${target.name}${alreadyNote}${orderNote}`,
+          orderNote ? "error" : "success"
+        );
+      }
+    } finally {
+      setMerging(false);
+    }
+  };
+
   const moveTargets = lists.filter((other) => other.id !== list.id);
   const canArrange = sortBy === "manual" && items.length > 1;
   // A ranked list numbers its titles in My order (#1268), when the grid is the
@@ -1380,6 +1740,25 @@ function ListView({
                     <CopyPlus className="h-3.5 w-3.5" />
                     Duplicate
                   </button>
+                  {canMergeFrom && (
+                    <button
+                      type="button"
+                      // From the titles already loaded, like the exports.
+                      disabled={!canExport || merging || mergeTargets.length === 0}
+                      title={mergeTargets.length === 0 ? "Make another list to merge into first" : undefined}
+                      onClick={() => {
+                        close();
+                        setConfirmDelete(false);
+                        setMergeConfirm(null);
+                        setMergeOpen(true);
+                      }}
+                      className={menuItemClass}
+                      style={{ color: "var(--text-dim)" }}
+                    >
+                      <GitMerge className="h-3.5 w-3.5" />
+                      Merge into…
+                    </button>
+                  )}
                   {/* Built from the titles already loaded, so not before they are. */}
                   <button
                     type="button"
@@ -1425,6 +1804,7 @@ function ListView({
                       type="button"
                       onClick={() => {
                         close();
+                        closeMerge();
                         setConfirmDelete(true);
                       }}
                       className={`${menuItemClass} text-danger`}
@@ -1474,6 +1854,62 @@ function ListView({
               Cancel
             </button>
           </div>
+        </div>
+      )}
+
+      {mergeOpen && (
+        <div
+          ref={mergePanelRef}
+          role="group"
+          aria-label="Merge into another list"
+          className="mb-4 rounded-xl border px-4 py-3"
+          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        >
+          {mergeConfirm ? (
+            // A linked list passes what it gains on to Trakt or MDBList, so
+            // that is said before anything is added.
+            <>
+              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+                Merge into “{mergeConfirm.name}”?
+              </p>
+              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                This also adds the titles to your linked {mergeConfirm.link?.provider === "trakt" ? "Trakt" : "MDBList"} list.
+              </p>
+              <div className="flex gap-2">
+                <button type="button" disabled={merging} onClick={() => void mergeInto(mergeConfirm)} className="btn-primary btn-sm">
+                  {merging ? "Merging…" : "Merge"}
+                </button>
+                <button type="button" onClick={closeMerge} className="btn-secondary btn-sm">
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+                Merge “{listDisplayName(list)}” into…
+              </p>
+              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                Its titles go on the end of the list you pick, in this list's order. Titles already there are skipped, and this list stays as it is.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {mergeTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    disabled={merging}
+                    onClick={() => (target.link ? setMergeConfirm(target) : void mergeInto(target))}
+                    className="btn-secondary btn-sm max-w-full"
+                  >
+                    <span className="truncate">{target.name}</span>
+                  </button>
+                ))}
+                <button type="button" onClick={closeMerge} className="btn-secondary btn-sm">
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1747,6 +2183,15 @@ function ListView({
               }
             </ActionMenu>
           )}
+          <button
+            type="button"
+            onClick={() => void markWatchedSelected()}
+            disabled={selected.size === 0 || bulkBusy}
+            className="btn-secondary btn-sm"
+          >
+            <Check className="h-3.5 w-3.5" />
+            Mark watched
+          </button>
           <button
             type="button"
             onClick={() => void removeSelected()}

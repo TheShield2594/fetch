@@ -2,7 +2,10 @@ import { ItemType, ListItemType, ListKind, type ListSortMode, MetadataType, Pris
 import { isListSortMode, listItemOrderBy, MANUAL_ORDER_BY, orderedListItemKeys } from "../lib/list-sort.js";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { prisma } from "../lib/prisma.js";
-import { backfillMissingMetadata, rememberClientMetadata, syncMetadata } from "../lib/metadata.js";
+import { backfillMissingMetadata, rememberClientMetadata, syncMetadata, upsertMetadata } from "../lib/metadata.js";
+import { getTmdb } from "../lib/tmdb-client.js";
+import { rethrowIfTmdbNotConfigured } from "../lib/tmdb-errors.js";
+import { mapWithConcurrency } from "../lib/concurrency.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { markDeprecated } from "../lib/deprecation.js";
 import { isTraktConnected, pushTraktWatchlistChange } from "../lib/trakt-client.js";
@@ -63,6 +66,11 @@ const MAX_LIST_NAME = 100;
 // selection as several bulk calls of at most this many.
 const MAX_BULK_ITEMS = 500;
 const MAX_REORDER_ITEMS = 5000;
+
+// What one paste into a list's Add dialog may hold (#1271), and how many of
+// its lines are looked up on TMDB at once.
+const MAX_RESOLVE_LINES = 100;
+const RESOLVE_CONCURRENCY = 5;
 
 // How many posters make a list's cover on the lists index (a 2×2 grid).
 const LIST_COVER_POSTERS = 4;
@@ -906,6 +914,97 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       return { removed };
+    }
+  );
+
+  // IMDb ids and IMDb or TMDB links pasted into a list's Add dialog (#1271),
+  // one per line, resolved to the titles they name so the dialog can show
+  // them before anything is added. Free text is never searched for: a line
+  // that isn't a reference comes back skipped as "not recognised", and one
+  // TMDB doesn't know as "not found". A bare IMDb id that is both a film and
+  // a show answers both. What resolves is stored as metadata, as a search's
+  // results are, so a title added from here has its name and poster.
+  app.post<{ Body: unknown }>(
+    "/lists/resolve",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const raw = (request.body as { lines?: unknown } | null)?.lines;
+      if (!Array.isArray(raw) || raw.some((line) => typeof line !== "string")) {
+        return reply.code(400).send({ error: "lines must be an array of strings" });
+      }
+      const lines = [...new Set((raw as string[]).map((line) => line.trim()).filter(Boolean))];
+      if (lines.length === 0) return reply.code(400).send({ error: "lines must hold at least one line" });
+      if ((raw as string[]).filter((line) => line.trim()).length > MAX_RESOLVE_LINES) {
+        return reply.code(400).send({ error: `At most ${MAX_RESOLVE_LINES} lines at a time` });
+      }
+
+      let tmdb: Awaited<ReturnType<typeof getTmdb>>;
+      try {
+        tmdb = await getTmdb();
+      } catch (error) {
+        rethrowIfTmdbNotConfigured(error);
+        request.log.error(error, "TMDB client initialization failed");
+        return reply.code(500).send({ error: "TMDB integration is not configured" });
+      }
+
+      const answers = await mapWithConcurrency(lines, RESOLVE_CONCURRENCY, async (line) => {
+        try {
+          return { line, found: await tmdb.resolveReference(line) };
+        } catch (err) {
+          // A link to a TMDB page that doesn't exist answers 404; either way
+          // there is nothing to add for this line.
+          request.log.warn({ err, line }, "Resolving a pasted reference failed");
+          return { line, found: [] };
+        }
+      });
+
+      // Each title as a search result has it, genres and rating included, so
+      // the list's filters see a pasted title before the list reloads.
+      const results: {
+        line: string;
+        type: MetadataType;
+        imdbId: string;
+        name: string;
+        year: number | null;
+        poster: string | null;
+        description: string | null;
+        genres: string[];
+        rating: number | null;
+      }[] = [];
+      const skipped: { line: string; reason: "not recognised" | "not found" }[] = [];
+      const seen = new Set<string>();
+      const stored: Parameters<typeof upsertMetadata>[0][] = [];
+      for (const { line, found } of answers) {
+        if (found === null) {
+          skipped.push({ line, reason: "not recognised" });
+          continue;
+        }
+        if (found.length === 0) {
+          skipped.push({ line, reason: "not found" });
+          continue;
+        }
+        for (const title of found) {
+          // Two lines naming one title (its id and its link) show it once.
+          const key = `${title.type}:${title.imdbId}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          stored.push(title);
+          results.push({
+            line,
+            type: title.type,
+            imdbId: title.imdbId,
+            name: title.name,
+            year: title.year,
+            poster: title.poster,
+            description: title.description,
+            genres: title.genres,
+            rating: title.rating,
+          });
+        }
+      }
+      await Promise.allSettled(stored.map((title) => upsertMetadata(title)));
+
+      return { results, skipped };
     }
   );
 

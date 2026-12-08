@@ -48,8 +48,12 @@ import {
  * episode you have not seen, and the title panel is one click away for anyone
  * who wants to read ahead.
  *
- * The view, the kind of entry on show, the agenda's range and the month on
- * screen are all in the URL, so
+ * Between the two, the week view (#1315): seven days side by side from the
+ * first day of the week the reader's locale or setting names, stacked one
+ * above another on a phone.
+ *
+ * The view, the kind of entry on show, the agenda's range and the month or
+ * week on screen are all in the URL, so
  * a reload, a shared link and Back all land where you were.
  *
  * One look back: above the agenda, what aired in the last week and is still
@@ -58,11 +62,12 @@ import {
  * caught up with it.
  */
 
-type ViewMode = "agenda" | "month";
+type ViewMode = "agenda" | "week" | "month";
 const AGENDA_RANGES = [14, 30, 60, 90] as const;
 type AgendaRange = (typeof AGENDA_RANGES)[number];
 const DEFAULT_RANGE: AgendaRange = 30;
-// How far the month grid pages either way: the API answers a year each side.
+// How far the month grid, and the week view, page either way: the API
+// answers a year each side.
 const MONTHS_EACH_WAY = 12;
 // Tailwind's `sm`. Below it a day cell is ~50px wide: room for one poster.
 const COMPACT_QUERY = "(max-width: 639px)";
@@ -76,6 +81,7 @@ const MONTH_CELL_THUMBS_COMPACT = 1;
 
 const VIEW_OPTIONS: SegmentedOption<ViewMode>[] = [
   { value: "agenda", label: "Agenda" },
+  { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ];
 
@@ -128,6 +134,16 @@ function startOfMonth(d: Date): Date {
 
 function addMonths(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth() + n, 1);
+}
+
+/** `n` days on, by the calendar rather than by 24-hour steps, which a DST change would skew. */
+function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+/** The week-start day (0 = Sunday … 6 = Saturday) on or before `d` (#1127). */
+function startOfWeek(d: Date, weekStart: number): Date {
+  return addDays(d, -((d.getDay() - weekStart + 7) % 7));
 }
 
 function dateKey(d: Date): string {
@@ -335,18 +351,30 @@ function EntryCard({
   );
 }
 
-/** A row in the day list: the same art, small, beside the words. */
-function EntryRow({ entry, onSelect }: { entry: CalendarEntry; onSelect: (entry: CalendarEntry) => void }) {
+/**
+ * A row in the day list: the same art, small, beside the words. In a week
+ * column (`stackFromSm`) the art sits over the words from `sm` up instead,
+ * the column being too narrow for both side by side (#1315).
+ */
+function EntryRow({
+  entry,
+  onSelect,
+  stackFromSm = false,
+}: {
+  entry: CalendarEntry;
+  onSelect: (entry: CalendarEntry) => void;
+  stackFromSm?: boolean;
+}) {
   const { art, isBackdrop } = entryArt(entry);
   const badge = calendarEntryBadge(entry);
   return (
     <button
       type="button"
       onClick={() => onSelect(entry)}
-      className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-[background-color,transform] duration-base active:scale-[0.99] active:duration-fast hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+      className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-[background-color,transform] duration-base active:scale-[0.99] active:duration-fast hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${stackFromSm ? "sm:flex-col sm:items-stretch sm:gap-1.5 sm:p-1" : ""}`}
     >
       <div
-        className="w-24 flex-none overflow-hidden rounded-lg"
+        className={`w-24 flex-none overflow-hidden rounded-lg ${stackFromSm ? "sm:w-full" : ""}`}
         style={{ aspectRatio: "16 / 9", background: "var(--surface)" }}
       >
         <Poster
@@ -358,7 +386,7 @@ function EntryRow({ entry, onSelect }: { entry: CalendarEntry; onSelect: (entry:
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-2">
+        <p className={`flex min-w-0 items-center gap-2 ${stackFromSm ? "sm:flex-wrap sm:gap-1" : ""}`}>
           <span className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{entry.seriesName}</span>
           {badge && (
             <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-2xs font-semibold text-accent-on">
@@ -474,7 +502,8 @@ function bucketFor(diff: number): string {
  */
 export function CalendarPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const view: ViewMode = searchParams.get("view") === "month" ? "month" : "agenda";
+  const viewParam = searchParams.get("view");
+  const view: ViewMode = viewParam === "month" || viewParam === "week" ? viewParam : "agenda";
   const agendaDays = parseRange(searchParams.get("days"));
   // `?type=movie` / `?type=series` narrow both views to one kind of entry.
   // Only the two values the filter knows are read; anything else is All, the
@@ -512,6 +541,22 @@ export function CalendarPage() {
         ? latestMonth
         : requestedMonth;
 
+  // The week on screen (#1315): `?week=YYYY-MM-DD`, its first day. A date
+  // that isn't one is read as the week it falls in, so a link made before the
+  // reader changed their first day of the week still opens on that week. It
+  // pages as far as the month grid does.
+  const thisWeek = startOfWeek(today, weekStart);
+  const earliestWeek = startOfWeek(earliestMonth, weekStart);
+  const latestWeek = startOfWeek(new Date(latestMonth.getFullYear(), latestMonth.getMonth() + 1, 0), weekStart);
+  const requestedWeek = startOfWeek(parseDayParam(searchParams.get("week")) ?? today, weekStart);
+  const weekCursor =
+    requestedWeek.getTime() < earliestWeek.getTime()
+      ? earliestWeek
+      : requestedWeek.getTime() > latestWeek.getTime()
+        ? latestWeek
+        : requestedWeek;
+  const weekKey = dateKey(weekCursor);
+
   const setParams = useCallback(
     (changes: Record<string, string | null>) =>
       setSearchParams(
@@ -537,6 +582,7 @@ export function CalendarPage() {
   const setType = (next: EntryFilter) => setParams({ type: next === "all" ? null : next });
   const setMonth = (next: Date) =>
     setParams({ month: next.getTime() === startOfMonth(today).getTime() ? null : monthParam(next), [DAY_PARAM]: null });
+  const setWeek = (next: Date) => setParams({ week: next.getTime() === thisWeek.getTime() ? null : dateKey(next) });
 
   // The question asked of the API. The agenda is the selected range from
   // today. A month is that month with a day of margin either side: the API
@@ -547,18 +593,32 @@ export function CalendarPage() {
   // The agenda sends the reader's own date too (see `agendaWindow`): left to
   // the server, "today" began at UTC midnight and evening viewers west of UTC
   // lost tonight's episodes.
+  // A week is asked for the same way as a month: its seven days and one of
+  // margin either side (#1315).
   const agenda = agendaWindow(agendaDays, today);
   const queryStart =
-    view === "month" ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0)) : agenda.start;
+    view === "month"
+      ? dateKey(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 0))
+      : view === "week"
+        ? dateKey(addDays(weekCursor, -1))
+        : agenda.start;
   const queryDays =
-    view === "month" ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2 : agenda.days;
+    view === "month"
+      ? new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate() + 2
+      : view === "week"
+        ? 9
+        : agenda.days;
 
   // Keyed by the question, because seeding one window's answer into another's
   // view would paint the wrong thing for a frame. The agenda's question
   // includes the day it starts on: across midnight the same range is a new
   // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
-    view === "month" ? `calendar:entries:month:${queryStart}` : calendarAgendaCacheKey(agendaDays, today),
+    view === "month"
+      ? `calendar:entries:month:${queryStart}`
+      : view === "week"
+        ? `calendar:entries:week:${queryStart}`
+        : calendarAgendaCacheKey(agendaDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);
@@ -587,6 +647,8 @@ export function CalendarPage() {
     }
   }, [pastStart, setPastEntries]);
 
+  const atEarliestWeek = weekCursor.getTime() <= earliestWeek.getTime();
+  const atLatestWeek = weekCursor.getTime() >= latestWeek.getTime();
   const atEarliestMonth = monthCursor.getTime() <= earliestMonth.getTime();
   const atLatestMonth = monthCursor.getTime() >= latestMonth.getTime();
   const pastMonth = monthCursor.getTime() < startOfMonth(today).getTime();
@@ -838,13 +900,28 @@ export function CalendarPage() {
     return result;
   }, [filteredEntries, today, lastAgendaDay]);
 
+  // The week view's seven days, each with its entries in airing order: the
+  // per-day map is by local day already, and under the kind filter (#1315).
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(weekCursor, i);
+        const dayEntries = [...(entriesByDate.get(dateKey(date)) ?? [])].sort((a, b) =>
+          (a.airsAt ?? "").localeCompare(b.airsAt ?? "")
+        );
+        return { date, entries: dayEntries };
+      }),
+    // Keyed on the week's string, as the month grid is on its month's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [weekKey, entriesByDate]
+  );
+
   const monthWeeks = useMemo(() => {
     const first = monthCursor;
     // The grid begins on the week-start day on or before the 1st, and ends on
     // the week-start day on or after the month's last day — wherever that
     // day falls, per the locale or the reader's choice (#1127).
-    const gridStart = new Date(first);
-    gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() - weekStart + 7) % 7));
+    const gridStart = startOfWeek(first, weekStart);
     const lastDayOfMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     const gridEnd = new Date(lastDayOfMonth);
     gridEnd.setDate(gridEnd.getDate() + ((weekStart - gridEnd.getDay() + 7) % 7));
@@ -868,6 +945,15 @@ export function CalendarPage() {
   const handleSelect = (entry: CalendarEntry) => openTitle(toSearchResult(entry));
   const retry = () => void load(queryDays, queryStart);
   const monthTitle = monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  // "2–8 Dec", in the reader's own order; with the year once it isn't this one.
+  const weekEnd = addDays(weekCursor, 6);
+  const weekTitle = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(weekCursor.getFullYear() !== today.getFullYear() || weekEnd.getFullYear() !== today.getFullYear()
+      ? { year: "numeric" as const }
+      : {}),
+  }).formatRange(weekCursor, weekEnd);
   const thumbsPerCell = compact ? MONTH_CELL_THUMBS_COMPACT : MONTH_CELL_THUMBS;
   let cardIndex = 0;
 
@@ -882,7 +968,7 @@ export function CalendarPage() {
                 to require knowing it lived in Settings (#1128). The feed's
                 address is per-profile, so the link goes to its settings
                 section rather than copying the address here. */}
-            <SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-44" />
+            <SegmentedControl label="Calendar view" options={VIEW_OPTIONS} value={view} onChange={setView} className="w-56" />
             <Link to="/settings?section=calendar-feed" className="btn-secondary btn-sm">
               <CalendarPlus size={14} /> Subscribe
             </Link>
@@ -1038,6 +1124,91 @@ export function CalendarPage() {
                 );
               })}
             </div>
+          )}
+        </>
+      ) : view === "week" ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={atEarliestWeek}
+                onClick={() => setWeek(addDays(weekCursor, -7))}
+                aria-label="Previous week"
+                aria-describedby={atEarliestWeek ? "calendar-range-note" : undefined}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={atLatestWeek}
+                onClick={() => setWeek(addDays(weekCursor, 7))}
+                aria-label="Next week"
+                aria-describedby={atLatestWeek ? "calendar-range-note" : undefined}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeek(thisWeek)}
+                className="ml-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)]"
+                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+              >
+                This week
+              </button>
+            </div>
+            <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>{weekTitle}</h2>
+          </div>
+
+          {(atEarliestWeek || atLatestWeek) && (
+            <p id="calendar-range-note" className="-mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+              The calendar reaches a year either way from this month.
+            </p>
+          )}
+
+          {/* Seven columns from `sm` up; below it the same seven days stack,
+              one under another, so a phone never scrolls sideways. One list
+              either way: the order is the week's whatever the layout. */}
+          {loading ? (
+            <div aria-busy="true" className="grid grid-cols-1 gap-3 sm:grid-cols-7">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="skeleton h-24 rounded-xl sm:h-48" aria-hidden="true" />
+              ))}
+            </div>
+          ) : (
+            <ol aria-label={`The week of ${weekTitle}`} className="grid grid-cols-1 gap-x-2 gap-y-4 sm:grid-cols-7">
+              {weekDays.map(({ date, entries: dayEntries }) => {
+                const isToday = date.getTime() === today.getTime();
+                return (
+                  <li key={dateKey(date)} className="min-w-0 space-y-1.5">
+                    <h3 className="flex items-baseline gap-1.5 sm:flex-col sm:items-center sm:gap-0.5 sm:pb-1" style={{ borderBottom: "1px solid var(--border)" }}>
+                      <span className="sr-only">{longDate(date)}{isToday ? " (today)" : ""}</span>
+                      <span aria-hidden="true" className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+                        {date.toLocaleDateString(undefined, { weekday: "short" })}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`meta mb-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-semibold ${isToday ? "bg-accent-500 text-accent-on" : ""}`}
+                        style={isToday ? undefined : { color: "var(--text)" }}
+                      >
+                        {date.getDate()}
+                      </span>
+                    </h3>
+                    {dayEntries.length === 0 ? (
+                      <p className="meta px-1 sm:text-center" style={{ color: "var(--text-mute)" }}>Nothing</p>
+                    ) : (
+                      dayEntries.map((entry) => (
+                        <EntryRow key={entryKey(entry)} entry={entry} onSelect={handleSelect} stackFromSm />
+                      ))
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
           )}
         </>
       ) : (

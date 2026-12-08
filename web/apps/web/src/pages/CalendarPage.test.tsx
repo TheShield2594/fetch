@@ -1056,3 +1056,92 @@ describe("CalendarPage aired, not watched (#1313)", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });
+
+describe("CalendarPage week view (#1315)", () => {
+  const keyOf = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  /** The `weekday` (0 = Sunday) on or before today, `weeks` weeks on. */
+  const weekFrom = (weekday: number, weeks = 0) => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - weekday + 7) % 7) + weeks * 7);
+  };
+  const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const longDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const week = () => screen.getByRole("list", { name: /^The week of/ });
+  const days = () => within(week()).getAllByRole("listitem");
+  const dayHeading = (i: number) => within(days()[i]!).getByRole("heading");
+
+  it("shows seven days from the first day of the week the reader chose", async () => {
+    setWeekStartOverride("monday");
+    const monday = weekFrom(1);
+    getCalendar.mockResolvedValue({ calendar: [] });
+    renderPage("/calendar?view=week");
+
+    await screen.findByRole("list", { name: /^The week of/ });
+    expect(days()).toHaveLength(7);
+    expect(dayHeading(0)).toHaveAccessibleName(new RegExp(`^${longDay(monday)}`));
+    expect(dayHeading(6)).toHaveAccessibleName(/^Sunday/);
+    // An empty day says so, rather than leaving a blank.
+    expect(within(week()).getAllByText("Nothing")).toHaveLength(7);
+    // The week and a day of margin either side.
+    expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(monday, -1)));
+    expect(screen.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("pages a week at a time in the URL, asking for each week", async () => {
+    const user = userEvent.setup();
+    const sunday = weekFrom(0);
+    renderPage("/calendar?view=week");
+    await screen.findByRole("list", { name: /^The week of/ });
+
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    const next = plusDays(sunday, 7);
+    expect(currentSearch()).toBe(`?view=week&week=${keyOf(next)}`);
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(next, -1))));
+    expect(await screen.findByRole("heading", { name: new RegExp(`^${longDay(next)}`) })).toBeInTheDocument();
+    // Replaced, as the month paging is: one Back leaves the calendar.
+    expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE");
+
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    const prev = plusDays(sunday, -7);
+    expect(currentSearch()).toBe(`?view=week&week=${keyOf(prev)}`);
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(prev, -1))));
+
+    await user.click(screen.getByRole("button", { name: "This week" }));
+    expect(currentSearch()).toBe("?view=week");
+  });
+
+  it("opens on the week the URL names, read from any day in it", async () => {
+    const start = weekFrom(0, 3);
+    renderPage(`/calendar?view=week&week=${keyOf(plusDays(start, 2))}`);
+
+    await screen.findByRole("list", { name: /^The week of/ });
+    expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(start, -1)));
+    expect(dayHeading(0)).toHaveAccessibleName(new RegExp(`^${longDay(start)}`));
+  });
+
+  it("puts an entry on its local day, and follows the kind filter", async () => {
+    const user = userEvent.setup();
+    const sunday = weekFrom(0);
+    // Dated Monday, airing at 01:00 on Tuesday here.
+    const at = plusDays(sunday, 2);
+    at.setHours(1, 0, 0, 0);
+    getCalendar.mockResolvedValue({
+      calendar: [
+        { ...episode("Andor", 3, keyOf(plusDays(sunday, 1))), airsAt: at.toISOString() },
+        film("Dune", keyOf(plusDays(sunday, 4))),
+      ],
+    });
+    renderPage("/calendar?view=week");
+
+    await screen.findByText("Andor");
+    expect(within(days()[2]!).getByText("Andor")).toBeInTheDocument();
+    expect(within(days()[1]!).queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(days()[4]!).getByText("Dune")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+    expect(screen.queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(days()[4]!).getByText("Dune")).toBeInTheDocument();
+  });
+});

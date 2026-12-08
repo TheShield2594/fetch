@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WebhookSettings, webhookUrl } from "./WebhookSettings";
+import { timeAgo } from "../../utils/timeAgo";
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -77,5 +78,70 @@ describe("WebhookSettings", () => {
 
     expect(await screen.findByRole("button", { name: /make a new link/i })).toBeInTheDocument();
     expect(createWebhookKey).not.toHaveBeenCalled();
+  });
+
+  describe("Check now (#1323)", () => {
+    const made = "2026-10-01T00:00:00.000Z";
+    const daysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const minutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+
+    it("re-reads the link's status and shows a newer last delivery", async () => {
+      getWebhookKey
+        .mockResolvedValueOnce({ configured: true, createdAt: made, lastUsedAt: daysAgo })
+        .mockResolvedValueOnce({ configured: true, createdAt: made, lastUsedAt: minutesAgo });
+      const user = userEvent.setup();
+      render(<WebhookSettings />);
+
+      const status = await screen.findByRole("status");
+      expect(status).toHaveTextContent(`Last delivery ${timeAgo(daysAgo)}.`);
+
+      await user.click(screen.getByRole("button", { name: "Check now" }));
+
+      expect(await screen.findByText(new RegExp(`Last delivery ${timeAgo(minutesAgo)}`))).toBeInTheDocument();
+      expect(screen.getByRole("status")).not.toHaveTextContent(/checked just now/i);
+      expect(getWebhookKey).toHaveBeenCalledTimes(2);
+      expect(createWebhookKey).not.toHaveBeenCalled();
+      expect(removeWebhookKey).not.toHaveBeenCalled();
+    });
+
+    it("says it checked when nothing new has arrived", async () => {
+      getWebhookKey.mockResolvedValue({ configured: true, createdAt: made, lastUsedAt: null });
+      const user = userEvent.setup();
+      render(<WebhookSettings />);
+
+      await user.click(await screen.findByRole("button", { name: "Check now" }));
+
+      expect(await screen.findByText(/checked just now/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/nothing has arrived through it yet/i);
+    });
+
+    it("keeps the old status on screen when the check fails", async () => {
+      getWebhookKey
+        .mockResolvedValueOnce({ configured: true, createdAt: made, lastUsedAt: daysAgo })
+        .mockRejectedValueOnce(new Error("offline"));
+      const user = userEvent.setup();
+      render(<WebhookSettings />);
+
+      await user.click(await screen.findByRole("button", { name: "Check now" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't check for deliveries.");
+      expect(screen.getByRole("status")).toHaveTextContent(`Last delivery ${timeAgo(daysAgo)}.`);
+      expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
+    });
+
+    it("is not offered while a new link's URLs are being shown", async () => {
+      const user = userEvent.setup();
+      render(<WebhookSettings />);
+
+      await user.click(await screen.findByRole("button", { name: /make a webhook link/i }));
+      expect(await screen.findByLabelText("Plex webhook URL")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
+    });
+
+    it("is not offered when there is no link", async () => {
+      render(<WebhookSettings />);
+      expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
+    });
   });
 });

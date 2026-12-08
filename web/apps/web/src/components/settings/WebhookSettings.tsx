@@ -88,10 +88,33 @@ export function WebhookSettings() {
   // old link stops working at once, and the media server pointed at it with it.
   const [confirming, setConfirming] = useState<"replace" | "remove" | null>(null);
 
+  // "Check now" (#1323): after pointing a media server at the link and playing
+  // something, re-read the last delivery without reloading the page. Only
+  // `GET /auth/webhook-key` again; nothing is sent to the webhook itself.
+  const [checking, setChecking] = useState(false);
+  // Set when a check found nothing new, so the click still visibly did something.
+  const [unchanged, setUnchanged] = useState(false);
+
+  const check = async () => {
+    setChecking(true);
+    setError(null);
+    setUnchanged(false);
+    try {
+      const loaded = await api.getWebhookKey();
+      setUnchanged(loaded.lastUsedAt === status?.lastUsedAt);
+      setStatus(loaded);
+    } catch {
+      setError("Couldn't check for deliveries.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const create = async () => {
     setConfirming(null);
     setBusy(true);
     setError(null);
+    setUnchanged(false);
     try {
       const made = await api.createWebhookKey();
       setNewKey(made.key);
@@ -156,6 +179,7 @@ export function WebhookSettings() {
               that exists and one that works. */}
           {" "}
           {status.lastUsedAt ? `Last delivery ${timeAgo(status.lastUsedAt)}.` : "Nothing has arrived through it yet."}
+          {unchanged && " Checked just now."}
         </p>
       ) : null}
 
@@ -188,6 +212,11 @@ export function WebhookSettings() {
             {busy ? <DotSpinner size={16} /> : <KeyRound size={16} />}
             {status.configured ? " Make a new link" : " Make a webhook link"}
           </button>
+          {status.configured && !newKey && (
+            <button type="button" onClick={() => void check()} disabled={busy || checking} className="btn-secondary">
+              {checking ? <DotSpinner size={16} /> : <RefreshCw size={16} />} Check now
+            </button>
+          )}
           {status.configured && (
             <button type="button" onClick={() => setConfirming("remove")} disabled={busy} className="btn-secondary">
               <Trash2 size={16} /> Remove link

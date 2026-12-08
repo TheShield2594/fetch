@@ -2,8 +2,13 @@
 """Fetch real YouTube TV (TVHTML5) responses and save them, trimmed, as parser test fixtures.
 
 Signed out, this saves search, a search continuation, a channel page and its tab pages, a
-playlist, `next`, and `next` for a video played from that playlist. With YT_ACCESS_TOKEN set to a signed-in TV access token it also saves the
-home, subscriptions and history feeds.
+playlist, `next`, and `next` for a video played from that playlist. It also saves the YouTube
+Kids home feed (`kids_home`, browsed with the TV kids referer and never signed in) and, when that
+feed has tabs, its first tab (`kids_home_tab`). With YT_ACCESS_TOKEN set to a signed-in TV access
+token it also saves the home, subscriptions and history feeds.
+
+A failing kids request is printed and skipped; the other fixtures are still written. The script
+exits non-zero only if nothing was written.
 
     scripts/youtube_fixtures.py                        # write to shared/src/test/resources/youtube
     scripts/youtube_fixtures.py --out /tmp/youtube     # write elsewhere (the scheduled check does)
@@ -29,6 +34,10 @@ USER_AGENT = (
     "Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
 )
 
+REFERER = "https://www.youtube.com/tv"
+KIDS_REFERER = "https://www.youtube.com/tv/kids"
+KIDS_HOME = "FEkids_home"
+
 SEARCH_QUERY = "nasa"
 CHANNEL_ID = "UCLA_DiR1FfKNvjuUpBHmylQ"  # NASA
 
@@ -45,7 +54,7 @@ DROPPED_KEYS = {
 LIST_HEAD = 5
 
 
-def innertube(endpoint, params, token=None):
+def innertube(endpoint, params, token=None, referer=REFERER):
     body = {
         "context": {
             "client": {
@@ -72,7 +81,7 @@ def innertube(endpoint, params, token=None):
         "X-YouTube-Client-Name": CLIENT_NAME_ID,
         "X-YouTube-Client-Version": CLIENT_VERSION,
         "Origin": "https://www.youtube.com",
-        "Referer": "https://www.youtube.com/tv",
+        "Referer": referer,
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -146,6 +155,33 @@ def channel_tabs(response):
     return tabs
 
 
+def kids_tab_params(response):
+    """The `params` of the kids home feed's first tab, or None when it has no tabs."""
+    for endpoint in find_all(response, "browseEndpoint"):
+        if isinstance(endpoint, dict) and endpoint.get("browseId") == KIDS_HOME and endpoint.get("params"):
+            return endpoint["params"]
+    return None
+
+
+def fetch_kids(out):
+    """Adds the YouTube Kids home feed and its first tab to [out]. Always signed out: no token is
+    passed, so no Authorization header is sent even when YT_ACCESS_TOKEN is set."""
+    try:
+        kids_home = innertube("browse", {"browseId": KIDS_HOME}, referer=KIDS_REFERER)
+    except Exception as e:  # noqa: BLE001 - a kids failure must not lose the other fixtures
+        print(f"kids_home: failed: {e}", file=sys.stderr)
+        return
+    out["kids_home"] = kids_home
+    params = kids_tab_params(kids_home)
+    if not params:
+        print("kids_home: no tabs, skipping kids_home_tab", file=sys.stderr)
+        return
+    try:
+        out["kids_home_tab"] = innertube("browse", {"browseId": KIDS_HOME, "params": params}, referer=KIDS_REFERER)
+    except Exception as e:  # noqa: BLE001
+        print(f"kids_home_tab: failed: {e}", file=sys.stderr)
+
+
 def first_playlist(response):
     for endpoint in find_all(response, "browseEndpoint"):
         browse_id = endpoint.get("browseId", "")
@@ -185,6 +221,7 @@ def fetch_all(token=None):
     video_id = first_video(channel) or first_video(search)
     if video_id:
         out["next"] = innertube("next", {"videoId": video_id})
+    fetch_kids(out)
     if token:
         out["home"] = innertube("browse", {"browseId": "default"}, token)
         out["subscriptions"] = innertube("browse", {"browseId": "FEsubscriptions"}, token)

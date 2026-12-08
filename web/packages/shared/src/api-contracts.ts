@@ -341,7 +341,7 @@ export const parseSeriesProgressResponse = (value: unknown): SeriesProgressRespo
 
 // ─── Seasons and episodes ───
 
-/** `GET /meta/series/:imdbId/seasons`. Season 0 (specials) may be among them. */
+/** `GET /meta/series/:imdbId/seasons`. Seasons 1 and up: specials (season 0) are never among them (#1308). */
 export type SeasonsResponse = {
   seasons: { seasonNumber: number; name: string; episodeCount: number; airYear: number | null; poster: string | null }[];
 };

@@ -32,6 +32,8 @@ import { relogWatchEvent } from "../../utils/watchEvents";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
 import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
+import { copyText } from "../../utils/copyText";
+import { titleHref } from "./titleAddress";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -326,6 +328,33 @@ export function DetailPanel({
       invalidateDetailBundle(imdbId);
     } catch {
       onShowToast("Failed to update drop status", "error");
+    }
+  };
+
+  /*
+   * The title's own address (#1111): the page underneath, with this title open
+   * over it. The current path rather than `/`, so an install served under a
+   * prefix links back into itself.
+   */
+  const titleLink = () => `${window.location.origin}${titleHref(window.location.pathname, item)}`;
+
+  const handleCopyLink = async () => {
+    try {
+      await copyText(titleLink());
+      onShowToast("Link copied", "success");
+    } catch {
+      onShowToast("Couldn't copy the link", "error");
+    }
+  };
+
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const handleShare = async () => {
+    try {
+      await navigator.share(nameUnknown ? { url: titleLink() } : { title: item.name, url: titleLink() });
+    } catch (err) {
+      // Closing the share sheet is not a failure.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      onShowToast("Couldn't share the link", "error");
     }
   };
 
@@ -739,12 +768,19 @@ export function DetailPanel({
                 <Radio aria-hidden="true" className="h-4 w-4" />
                 Watching now
               </button>
-              {/* Series only, and only once the dropped state is known — which
-                  covers both "still loading" and "the bundle failed". Offering
-                  to drop a show that is already dropped is worse than waiting. */}
-              {item.type === "series" && !sectionsLoading && isDropped !== null && (
-                <MoreActionsMenu isDropped={isDropped} onToggleDrop={() => void handleToggleDrop()} />
-              )}
+              {/* Every title, for its link. Dropping is series only, and only
+                  once the dropped state is known — which covers both "still
+                  loading" and "the bundle failed". Offering to drop a show
+                  that is already dropped is worse than waiting. */}
+              <MoreActionsMenu
+                drop={
+                  item.type === "series" && !sectionsLoading && isDropped !== null
+                    ? { isDropped, onToggle: () => void handleToggleDrop() }
+                    : undefined
+                }
+                onCopyLink={() => void handleCopyLink()}
+                onShare={canShare ? () => void handleShare() : undefined}
+              />
             </div>
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}

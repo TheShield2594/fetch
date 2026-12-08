@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type SearchResult, WATCH_STATE_STALE_EVENT, type WatchEvent } from "../../api";
 import type { PanelDetail } from "./useDetailPanel";
 import { DetailPanel } from "./DetailPanel";
+import { copyText } from "../../utils/copyText";
+
+vi.mock("../../utils/copyText", () => ({ copyText: vi.fn() }));
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
@@ -194,9 +197,12 @@ describe("DetailPanel section degradation", () => {
 
     await screen.findByRole("dialog", { name: "Severance" });
     // A failed bundle leaves `dropped` unknown, and defaulting it to false would
-    // offer to drop a show that is already dropped. Dropping is the overflow's
-    // only item, so there is no overflow either.
-    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    // offer to drop a show that is already dropped. The overflow is there for
+    // the link, without the drop item.
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /drop/i })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
 
     rerender(
       <DetailPanel
@@ -455,6 +461,55 @@ describe("DetailPanel actions", () => {
 
 // A title reached by URL, a recommendation hop or a Stats poster arrives with
 // `lists: []`, whatever lists it is really on.
+// #1111: every title can be passed on.
+describe("DetailPanel share and copy link", () => {
+  it("offers the overflow on a film, and copies a link that reopens the title", async () => {
+    const user = userEvent.setup();
+    vi.mocked(copyText).mockResolvedValue(undefined);
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    expect(copyText).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}?title=movie%3Att-solaris`);
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Link copied", "success"));
+  });
+
+  it("says so when the copy fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(copyText).mockRejectedValue(new Error("Copy failed"));
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() => expect(props.onShowToast).toHaveBeenCalledWith("Couldn't copy the link", "error"));
+  });
+
+  it("hides Share where the Web Share API is missing", async () => {
+    const user = userEvent.setup();
+    expect("share" in navigator).toBe(false);
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.queryByRole("button", { name: /Share/ })).not.toBeInTheDocument();
+  });
+
+  it("shares the title and its link where the Web Share API exists", async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      renderPanel();
+      await user.click(await screen.findByRole("button", { name: "More actions" }));
+      await user.click(screen.getByRole("button", { name: "Share…" }));
+      expect(share).toHaveBeenCalledWith({ title: "Solaris", url: expect.stringContaining("?title=movie%3Att-solaris") });
+    } finally {
+      delete (navigator as { share?: unknown }).share;
+    }
+  });
+});
+
 describe("DetailPanel list membership", () => {
   it("asks which lists the title is on rather than trusting what the opener knew", async () => {
     getLists.mockResolvedValue({

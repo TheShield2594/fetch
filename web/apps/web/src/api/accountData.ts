@@ -4,6 +4,7 @@
  */
 
 import { request } from "./client";
+import { currentIdentity } from "./runtime";
 import type { AccountExportFile, AccountImportMapping, AccountImportPreview, AccountImportResult } from "./types";
 
 /** What the server takes per import request when its preview doesn't say. */
@@ -90,7 +91,14 @@ export async function importAccountInBatches(
 ): Promise<AccountImportResult> {
   const size = Math.max(1, batchSize);
   const profiles: AccountImportResult["profiles"] = [];
+  // Each request goes as whoever is signed in when it is sent. A sign-out or a
+  // switch while an earlier batch runs would send the rest as someone else,
+  // making their profiles from this file, so the rest stop there instead.
+  const identity = currentIdentity();
   for (let start = 0; start < mapping.length; start += size) {
+    if (currentIdentity() !== identity) {
+      throw new Error("The profile changed while importing, so the rest of the file wasn't sent.");
+    }
     const result = await accountDataApi.importAccount(file, mapping.slice(start, start + size));
     profiles.push(...result.profiles);
   }

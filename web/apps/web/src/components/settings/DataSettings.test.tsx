@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runtimeConfig } from "../../api/runtime";
 import { csvRecords, DataSettings, previewHistoryCsv, previewJsonExport, slugify } from "./DataSettings";
 
 vi.mock("../../api", async (importOriginal) => {
@@ -486,6 +487,27 @@ describe("DataSettings", () => {
       expect(batches[0]![0]!.importKey).toMatch(/^[0-9a-f]{32}$/);
     });
 
+    it("sends no more batches once the profile changes during an import", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue({ ...PREVIEW, maxEntriesPerImport: 1 });
+      accountDataMock.importAccount.mockImplementationOnce(async () => {
+        // Someone else signs in while the first batch runs.
+        runtimeConfig.setProfileId("someone-else");
+        return { status: "imported", profiles: [IMPORTED_ALEX] };
+      });
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      try {
+        await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+        const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+        await user.click(within(review).getByRole("button", { name: "Import" }));
+        expect(await within(review).findByText(/The profile changed while importing/)).toBeInTheDocument();
+        expect(accountDataMock.importAccount).toHaveBeenCalledTimes(1);
+      } finally {
+        runtimeConfig.setProfileId("");
+      }
+    });
+
     it("sends the same import keys when the same file is picked again, and others for another file", async () => {
       accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
       // The first import times out with the server maybe still at work on it.
@@ -513,6 +535,22 @@ describe("DataSettings", () => {
       await importFile({ ...ACCOUNT_FILE, exportedAt: "2026-12-09T00:00:00.000Z" }, "later.json");
       await waitFor(() => expect(accountDataMock.importAccount).toHaveBeenCalledTimes(3));
       expect(keysOf(2)[0]).not.toBe(keysOf(0)[0]);
+    });
+
+    it("opens no account review that was still loading when the file's review was cancelled", async () => {
+      let answer: (value: unknown) => void = () => {};
+      accountDataMock.previewAccountImport.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(EXPORT), "backup.json", "application/json"));
+      const single = await screen.findByRole("alertdialog", { name: "Import backup.json?" });
+      await user.click(within(single).getByRole("button", { name: "Choose another profile for it" }));
+      await user.click(within(single).getByRole("button", { name: "Cancel" }));
+
+      await act(async () => answer({ ...PREVIEW, kind: "profile", entries: [PREVIEW.entries[0]], skipped: [] }));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(screen.queryByText("Reading the file…")).not.toBeInTheDocument();
     });
 
     it("keeps the single-profile flow, and can send the file through the account review", async () => {

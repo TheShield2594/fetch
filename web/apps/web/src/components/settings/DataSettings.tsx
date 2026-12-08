@@ -434,7 +434,12 @@ export function DataSettings() {
         icon={<Upload size={14} />}
         tone="primary"
         onConfirm={() => void runImport()}
-        onCancel={() => setPreview(null)}
+        onCancel={() => {
+          // An account review it asked for, still loading, is cancelled with it.
+          reviewRequest.current += 1;
+          setReviewing(false);
+          setPreview(null);
+        }}
         busy={importing}
         disabled={preview.kind === "json" ? preview.parts.length === 0 : preview.rows === 0}
         className="space-y-3 rounded-xl border p-3"

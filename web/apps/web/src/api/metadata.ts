@@ -63,4 +63,24 @@ export const metadataApi = {
       body: JSON.stringify({ tagId, type, imdbId }),
     });
   },
+  /** Every tag on the profile, with how many titles carry it (#1117). */
+  getTags() {
+    return request<{ tags: { id: string; name: string; createdAt: string; itemCount: number }[] }>("/tags");
+  },
+  /** `409` when another of the profile's tags already has the name. */
+  renameTag(tagId: string, name: string) {
+    return request<{ tag: { id: string; name: string; createdAt: string } }>(`/tags/${tagId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    });
+  },
+  deleteTag(tagId: string) {
+    return request<void>(`/tags/${tagId}`, { method: "DELETE" });
+  },
+  /** The titles carrying a tag, episodes included. `404` for a tag that isn't the profile's. */
+  getTagItems(tagId: string) {
+    return request<{ items: { type: "movie" | "series" | "episode"; imdbId: string }[] }>(
+      `/tags/${encodeURIComponent(tagId)}/items`
+    );
+  },
 };

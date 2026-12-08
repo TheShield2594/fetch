@@ -16,7 +16,7 @@ vi.mock("../../api", async (importOriginal) => {
 });
 
 const { api } = await import("../../api");
-const { invalidateDetailBundle, useDetailPanel } = await import("./useDetailPanel");
+const { invalidateDetailBundle, PANEL_HISTORY_PAGE_SIZE, useDetailPanel } = await import("./useDetailPanel");
 const getDetailBundle = vi.mocked(api.getDetailBundle);
 const getWatchHistory = vi.mocked(api.getWatchHistory);
 const getRecommendationsFor = vi.mocked(api.getRecommendationsFor);
@@ -84,6 +84,16 @@ beforeEach(() => {
 afterEach(() => {
   resetDataCacheForTests();
   vi.clearAllMocks();
+});
+
+describe("useDetailPanel history (#1305)", () => {
+  it("asks for one page of the title's history", async () => {
+    enterProfile("profile-a");
+    const view = await openSeries();
+    await waitFor(() => expect(view.result.current.panelHistoryLoading).toBe(false));
+    expect(getWatchHistory).toHaveBeenCalledWith(PANEL_HISTORY_PAGE_SIZE, 0, expect.objectContaining({ imdbId: SERIES.imdbId }));
+    expect(PANEL_HISTORY_PAGE_SIZE).toBe(50);
+  });
 });
 
 describe("useDetailPanel bundle cache", () => {

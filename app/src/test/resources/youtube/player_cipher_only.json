@@ -1,0 +1,31 @@
+{
+  "playabilityStatus": { "status": "OK", "playableInEmbed": true },
+  "streamingData": {
+    "expiresInSeconds": "21540",
+    "formats": [
+      {
+        "itag": 18,
+        "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+        "width": 640,
+        "height": 360,
+        "qualityLabel": "360p",
+        "signatureCipher": "s=AOq0QJ8wRAIg&sp=sig&url=https://rr1---sn-abc.googlevideo.com/videoplayback%3Fitag%3D18"
+      }
+    ],
+    "adaptiveFormats": [
+      {
+        "itag": 137,
+        "mimeType": "video/mp4; codecs=\"avc1.640028\"",
+        "width": 1920,
+        "height": 1080,
+        "qualityLabel": "1080p",
+        "signatureCipher": "s=AOq0QJ8wRgIh&sp=sig&url=https://rr1---sn-abc.googlevideo.com/videoplayback%3Fitag%3D137"
+      },
+      {
+        "itag": 140,
+        "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+        "cipher": "s=AOq0QJ8wRQIh&sp=sig&url=https://rr1---sn-abc.googlevideo.com/videoplayback%3Fitag%3D140"
+      }
+    ]
+  }
+}

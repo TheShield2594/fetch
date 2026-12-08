@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Tag as TagIcon, X } from "lucide-react";
 import { api } from "../../api";
 import { KICKER } from "../typography";
@@ -16,8 +16,25 @@ export function TagsSection({
   onError?: (msg: string) => void;
 }) {
   const [tags, setTags] = useState<Tag[]>([]);
+  // Every tag on the profile, for the field's suggestions (#1117). Loaded once
+  // per panel rather than per title: the set is the profile's, not the title's.
+  const [known, setKnown] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const listId = useId();
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getTags()
+      .then((res) => {
+        if (!cancelled) setKnown(res.tags.map((t) => t.name));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +62,8 @@ export function TagsSection({
       const res = await api.getItemTags(type, imdbId);
       setTags(res.tags);
       setInput("");
+      // A new name made a new tag: suggest it on the next title too.
+      setKnown((prev) => (prev.includes(name) ? prev : [...prev, name]));
     } catch (err) {
       onError?.(userMessage(err, "Failed to add tag"));
     } finally {
@@ -60,6 +79,9 @@ export function TagsSection({
       onError?.(userMessage(err, "Failed to remove tag"));
     }
   };
+
+  // What the title already carries is no suggestion.
+  const suggestions = known.filter((name) => !tags.some((t) => t.name === name));
 
   return (
     <div className="space-y-2">
@@ -82,6 +104,9 @@ export function TagsSection({
             </button>
           </span>
         ))}
+        {/* The suggestions are a native <datalist>: the browser narrows it as
+            the user types and the arrow keys walk it. A name that matches none
+            of it still makes a new tag on Enter, as before. */}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -91,11 +116,18 @@ export function TagsSection({
               void addTag();
             }
           }}
+          list={listId}
+          autoComplete="off"
           placeholder="Add tag…"
           aria-label="Add tag"
           className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control [@media(pointer:coarse)]:min-h-11"
           style={{ border: "1px solid var(--border-field)", color: "var(--text)" }}
         />
+        <datalist id={listId}>
+          {suggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
       </div>
     </div>
   );

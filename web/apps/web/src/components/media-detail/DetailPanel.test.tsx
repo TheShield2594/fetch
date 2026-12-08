@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
@@ -20,6 +21,7 @@ vi.mock("../../api", async (importOriginal) => {
       getItemLists: vi.fn(),
       getRating: vi.fn(),
       getItemTags: vi.fn(),
+      getTags: vi.fn(),
       getWatchHistory: vi.fn(),
       deleteWatchEvent: vi.fn(),
       updateWatchEvent: vi.fn(),
@@ -108,6 +110,7 @@ beforeEach(() => {
   getItemLists.mockResolvedValue({ lists: [] });
   getRating.mockResolvedValue({ rating: { rating: null } } as never);
   getItemTags.mockResolvedValue({ tags: [] });
+  vi.mocked(api.getTags).mockResolvedValue({ tags: [] });
   vi.mocked(api.getWatchedEpisodes).mockResolvedValue({ episodes: [] } as never);
   vi.mocked(api.getTitleRatings).mockResolvedValue({ ratings: [] } as never);
   vi.mocked(api.getMdbListRatings).mockResolvedValue({ ratings: [] });
@@ -346,6 +349,112 @@ describe("DetailPanel watch history: Edit date (#1303)", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That's in the future.");
     expect(api.updateWatchEvent).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The panel with its history held in state, as `useDetailPanel` holds it, so
+ * what the panel hands back through `onHistoryChange` is what it draws next.
+ */
+function HistoryHarness({ initial, onShowToast }: { initial: WatchEvent[]; onShowToast: () => void }) {
+  const [history, setHistory] = useState(initial);
+  return (
+    <DetailPanel
+      item={MOVIE}
+      history={history}
+      historyLoading={false}
+      detail={null}
+      detailLoading={false}
+      onClose={() => undefined}
+      onShowToast={onShowToast}
+      onHistoryChange={setHistory}
+      onSelectItem={() => undefined}
+    />
+  );
+}
+
+const plays = (from: number, count: number): WatchEvent[] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...WATCH,
+    id: `ev-${from + i}`,
+    watchedAt: new Date(Date.UTC(2026, 0, 1) - (from + i) * 86_400_000).toISOString(),
+  }));
+
+describe("DetailPanel history notes and paging (#1305)", () => {
+  it("adds a note to a play and shows it on the row", async () => {
+    const user = userEvent.setup();
+    const onShowToast = vi.fn();
+    vi.mocked(api.updateWatchEvent).mockResolvedValue({ watchEvent: { ...WATCH, note: "Slow and great" } });
+    render(<HistoryHarness initial={[WATCH]} onShowToast={onShowToast} />);
+
+    await user.click(await screen.findByRole("button", { name: "Add note to Solaris" }));
+    await user.type(screen.getByLabelText("Note on Solaris"), "  Slow and great ");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    expect(await screen.findByText("Slow and great")).toBeInTheDocument();
+    expect(api.updateWatchEvent).toHaveBeenCalledWith(WATCH.id, { note: "Slow and great" });
+    expect(onShowToast).toHaveBeenCalledWith("Note saved", "success");
+    expect(screen.queryByLabelText("Note on Solaris")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit note on Solaris" })).toBeInTheDocument();
+  });
+
+  it("removes a note by saving it empty", async () => {
+    const user = userEvent.setup();
+    const onShowToast = vi.fn();
+    vi.mocked(api.updateWatchEvent).mockResolvedValue({ watchEvent: { ...WATCH, note: null } });
+    render(<HistoryHarness initial={[{ ...WATCH, note: "Too long" }]} onShowToast={onShowToast} />);
+
+    expect(await screen.findByText("Too long")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit note on Solaris" }));
+    await user.clear(screen.getByLabelText("Note on Solaris"));
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+
+    await waitFor(() => expect(screen.queryByText("Too long")).not.toBeInTheDocument());
+    expect(api.updateWatchEvent).toHaveBeenCalledWith(WATCH.id, { note: null });
+    expect(onShowToast).toHaveBeenCalledWith("Note removed", "success");
+  });
+
+  it("offers Show more after a full page, fetches the next one, and stops at a short page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getWatchHistory).mockResolvedValue(plays(50, 12));
+    render(<HistoryHarness initial={plays(0, 50)} onShowToast={vi.fn()} />);
+
+    expect(await screen.findAllByRole("button", { name: "Remove watch of Solaris" })).toHaveLength(50);
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Remove watch of Solaris" })).toHaveLength(62));
+    expect(api.getWatchHistory).toHaveBeenCalledWith(50, 50, { imdbId: MOVIE.imdbId });
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  it("does not list a play twice when the next page overlaps the last", async () => {
+    const user = userEvent.setup();
+    // A play logged elsewhere moved everything down one.
+    vi.mocked(api.getWatchHistory).mockResolvedValue(plays(49, 50));
+    render(<HistoryHarness initial={plays(0, 50)} onShowToast={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Remove watch of Solaris" })).toHaveLength(99));
+    expect(screen.getByRole("button", { name: "Show more" })).toBeInTheDocument();
+  });
+
+  it("keeps Show more after a play is deleted from a full first page", async () => {
+    const user = userEvent.setup();
+    deleteWatchEvent.mockResolvedValue(undefined as never);
+    render(<HistoryHarness initial={plays(0, 50)} onShowToast={vi.fn()} />);
+
+    const rows = await screen.findAllByRole("button", { name: "Remove watch of Solaris" });
+    await user.click(rows[0]!);
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Remove watch of Solaris" })).toHaveLength(49));
+    expect(screen.getByRole("button", { name: "Show more" })).toBeInTheDocument();
+  });
+
+  it("has no Show more when the first page was short", async () => {
+    render(<HistoryHarness initial={plays(0, 3)} onShowToast={vi.fn()} />);
+    expect(await screen.findAllByRole("button", { name: "Remove watch of Solaris" })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 });
 

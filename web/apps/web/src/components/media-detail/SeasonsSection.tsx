@@ -7,6 +7,7 @@ import {
   markWatchStateStale,
   OfflineWriteQueuedError,
   type RemovedEpisodePlay,
+  type RemovedSeasonPlay,
   WATCH_STATE_STALE_EVENT,
   type WatchedEpisode,
 } from "../../api";
@@ -271,6 +272,8 @@ export function SeasonsSection({
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
   /** The episode whose "remove all its plays?" panel is open. */
   const [confirmingUntick, setConfirmingUntick] = useState<string | null>(null);
+  /** The season whose "unmark it all?" panel is open (#1309). */
+  const [confirmingSeasonUnmark, setConfirmingSeasonUnmark] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, EpisodeInfo[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState<Record<number, boolean>>({});
@@ -347,6 +350,7 @@ export function SeasonsSection({
     setWatched(null);
     setPlayCounts({});
     setConfirmingUntick(null);
+    setConfirmingSeasonUnmark(null);
     setExpanded(null);
     setEpisodesBySeason({});
     setEpisodesFailed({});
@@ -616,18 +620,20 @@ export function SeasonsSection({
   /**
    * The Undo on an untick: logs each removed play again at its own date, with
    * its note and its count, so the history reads as it did before.
+   */
+  const restoreEpisode = (showImdbId: string, seasonNumber: number, ep: EpisodeInfo, removed: RemovedEpisodePlay[]) =>
+    restorePlays(showImdbId, seasonNumber, removed.map((play) => ({ ...play, episode: ep.episodeNumber })), ep.name);
+
+  /**
+   * Logs removed plays of a season's episodes again, each at its own date,
+   * with its note and its count — an untick's Undo, and an unmarked season's
+   * (#1309) — then ticks them back on.
    *
    * Run from a toast that outlives the click, so it is written against the
    * show it was raised for rather than whatever the panel shows now, and only
    * touches this section's state if that is still the show on screen.
    */
-  const restoreEpisode = async (
-    showImdbId: string,
-    seasonNumber: number,
-    ep: EpisodeInfo,
-    removed: RemovedEpisodePlay[]
-  ) => {
-    const k = episodeKey(seasonNumber, ep.episodeNumber);
+  const restorePlays = async (showImdbId: string, seasonNumber: number, removed: RemovedSeasonPlay[], name: string) => {
     let queued = false;
     try {
       // One at a time: rows on the same day fold into one on the server, and
@@ -640,7 +646,7 @@ export function SeasonsSection({
             imdbId: showImdbId,
             seriesImdbId: showImdbId,
             season: seasonNumber,
-            episode: ep.episodeNumber,
+            episode: play.episode,
             watchedAt: play.watchedAt,
             dateUnknown: play.dateUnknown,
             note: play.note,
@@ -654,7 +660,7 @@ export function SeasonsSection({
         }
       }
     } catch {
-      onError?.(`Could not restore ${ep.name}`);
+      onError?.(`Could not restore ${name}`);
       // Some of the plays may have gone back before the one that failed; the
       // server knows which.
       markWatchStateStale();
@@ -666,10 +672,23 @@ export function SeasonsSection({
     // Not for a queued restore, which the server can't confirm yet.
     if (!queued) markWatchStateStale();
     if (!mountedRef.current || imdbIdRef.current !== showImdbId) return;
-    setWatched((prev) => new Set(prev ?? []).add(k));
+    const playsByKey: Record<string, number> = {};
+    for (const play of removed) {
+      const k = episodeKey(seasonNumber, play.episode);
+      playsByKey[k] = (playsByKey[k] ?? 0) + play.plays;
+    }
+    setWatched((prev) => {
+      const next = new Set(prev ?? []);
+      for (const k of Object.keys(playsByKey)) next.add(k);
+      return next;
+    });
     // Online, the re-read above settles the count: a play logged again since
     // the untick is the server's to add up. Until it lands, what is known.
-    setPlayCounts((prev) => ({ ...prev, [k]: (queued ? 0 : (prev[k] ?? 0)) + totalPlays(removed) }));
+    setPlayCounts((prev) => {
+      const next = { ...prev };
+      for (const [k, plays] of Object.entries(playsByKey)) next[k] = (queued ? 0 : (prev[k] ?? 0)) + plays;
+      return next;
+    });
     onWatched?.();
   };
 
@@ -783,6 +802,60 @@ export function SeasonsSection({
   const markSeasonWatched = (season: SeasonInfo) => {
     if (pendingSeason[season.seasonNumber]) return;
     setLogTarget({ kind: "season", seriesImdbId: imdbId, season: season.seasonNumber, name: season.name });
+  };
+
+  /** Every play of a season's watched episodes, which is what unmarking it removes. */
+  const seasonPlays = (seasonNumber: number) => {
+    let plays = 0;
+    for (const k of watchedSet) {
+      if (k.startsWith(`${seasonNumber}:`)) plays += playCounts[k] ?? 1;
+    }
+    return plays;
+  };
+
+  /**
+   * "Unmark" on a season (#1309): every play of its episodes goes, in one
+   * request. More than one play is asked about first, as unticking a rewatched
+   * episode is; the toast's Undo logs each play back at its own date, with its
+   * note and its count.
+   */
+  const requestUnmarkSeason = (season: SeasonInfo) => {
+    if (pendingSeason[season.seasonNumber]) return;
+    if (seasonPlays(season.seasonNumber) > 1) {
+      setConfirmingSeasonUnmark(season.seasonNumber);
+      return;
+    }
+    void unmarkSeason(season);
+  };
+
+  const unmarkSeason = async (season: SeasonInfo) => {
+    const seasonNumber = season.seasonNumber;
+    setConfirmingSeasonUnmark(null);
+    const requestImdbId = imdbId;
+    setPendingSeason((p) => ({ ...p, [seasonNumber]: true }));
+    try {
+      const { removed } = await api.unmarkSeasonWatched(imdbId, seasonNumber);
+      // As in `untickEpisode`: only this show's state is guarded, and the Undo
+      // still puts the original show's plays back.
+      if (imdbIdRef.current === requestImdbId) {
+        const inSeason = (k: string) => k.startsWith(`${seasonNumber}:`);
+        const cleared = [...watchedSet].filter(inSeason);
+        setWatched((prev) => new Set([...(prev ?? [])].filter((k) => !inSeason(k))));
+        setPlayCounts((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !inSeason(k))));
+        markDrawn(cleared, false);
+        onWatched?.();
+      }
+      const episodes = new Set(removed.map((play) => play.episode)).size;
+      if (episodes > 0) {
+        onToast?.(`Unmarked ${episodes} episode${episodes === 1 ? "" : "s"}`, "info", {
+          action: { label: "Undo", onAction: () => void restorePlays(requestImdbId, seasonNumber, removed, season.name) },
+        });
+      }
+    } catch (err) {
+      onError?.(userMessage(err, "Failed to unmark the season"));
+    } finally {
+      setPendingSeason((p) => ({ ...p, [seasonNumber]: false }));
+    }
   };
 
   /** As `logEpisode`, for every episode of a season. */
@@ -1113,7 +1186,28 @@ export function SeasonsSection({
                     >
                       Mark watched
                     </button>
+                    {watchedCount > 0 && confirmingSeasonUnmark !== s.seasonNumber && (
+                      <button
+                        type="button"
+                        onClick={() => requestUnmarkSeason(s)}
+                        disabled={pendingSeason[s.seasonNumber]}
+                        className="btn-secondary btn-xs flex-none"
+                        aria-label={`Unmark ${s.name}`}
+                      >
+                        Unmark
+                      </button>
+                    )}
                   </div>
+                )}
+                {isExpanded && confirmingSeasonUnmark === s.seasonNumber && (
+                  <ConfirmReview
+                    label={`Unmark ${s.name}?`}
+                    message={`Remove all ${seasonPlays(s.seasonNumber)} plays of ${s.name}? Their dates and notes go too.`}
+                    confirmLabel="Unmark season"
+                    onConfirm={() => void unmarkSeason(s)}
+                    onCancel={() => setConfirmingSeasonUnmark(null)}
+                    className="mt-3 space-y-2"
+                  />
                 )}
               </div>
 

@@ -6,8 +6,8 @@ const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const TAG_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
-  tag: { findMany: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
-  itemTag: { upsert: vi.fn(), deleteMany: vi.fn() },
+  tag: { findMany: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  itemTag: { upsert: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -146,6 +146,112 @@ describe("tags routes", () => {
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe("tagId must be a valid UUID");
       expect(prismaMock.tag.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("PATCH /tags/:tagId", () => {
+    it("renames the profile's tag to the trimmed name", async () => {
+      prismaMock.tag.findFirst.mockResolvedValueOnce(tagRow()).mockResolvedValueOnce(null);
+      prismaMock.tag.update.mockResolvedValue(tagRow({ name: "cosy" }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "  cosy " } });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.tag.findFirst).toHaveBeenNthCalledWith(1, { where: { id: TAG_ID, profileId: PROFILE_ID } });
+      expect(prismaMock.tag.update).toHaveBeenCalledWith({ where: { id: TAG_ID }, data: { name: "cosy" } });
+      expect(res.json().tag).toMatchObject({ id: TAG_ID, name: "cosy" });
+    });
+
+    it("409s when another of the profile's tags has the name", async () => {
+      prismaMock.tag.findFirst
+        .mockResolvedValueOnce(tagRow())
+        .mockResolvedValueOnce(tagRow({ id: "33333333-3333-4333-8333-333333333333", name: "cosy" }));
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "cosy" } });
+
+      expect(res.statusCode).toBe(409);
+      expect(prismaMock.tag.update).not.toHaveBeenCalled();
+    });
+
+    it("409s when the name is taken between the check and the write", async () => {
+      const { Prisma } = await import("@prisma/client");
+      prismaMock.tag.findFirst.mockResolvedValueOnce(tagRow()).mockResolvedValueOnce(null);
+      prismaMock.tag.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" })
+      );
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "cosy" } });
+
+      expect(res.statusCode).toBe(409);
+    });
+
+    it("404s on a tag that isn't the profile's", async () => {
+      prismaMock.tag.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "cosy" } });
+
+      expect(res.statusCode).toBe(404);
+      expect(prismaMock.tag.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects an empty name, a name over 50 characters and a malformed id", async () => {
+      const app = await buildApp();
+
+      const empty = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "  " } });
+      const long = await app.inject({ method: "PATCH", url: `/tags/${TAG_ID}`, payload: { name: "a".repeat(51) } });
+      const badId = await app.inject({ method: "PATCH", url: "/tags/not-a-uuid", payload: { name: "cosy" } });
+
+      expect(empty.statusCode).toBe(400);
+      expect(long.statusCode).toBe(400);
+      expect(badId.statusCode).toBe(400);
+      expect(prismaMock.tag.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /tags/:tagId/items", () => {
+    it("lists the tag's titles, looking the tag up within the profile", async () => {
+      prismaMock.tag.findFirst.mockResolvedValue({ id: TAG_ID });
+      prismaMock.itemTag.findMany.mockResolvedValue([
+        { type: "movie", imdbId: "tt1" },
+        { type: "episode", imdbId: "tt2" },
+      ]);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/tags/${TAG_ID}/items` });
+
+      expect(res.statusCode).toBe(200);
+      expect(prismaMock.tag.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: TAG_ID, profileId: PROFILE_ID } })
+      );
+      expect(prismaMock.itemTag.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tagId: TAG_ID } }));
+      expect(res.json()).toEqual({
+        items: [
+          { type: "movie", imdbId: "tt1" },
+          { type: "episode", imdbId: "tt2" },
+        ],
+      });
+    });
+
+    it("404s on another profile's tag without reading its items", async () => {
+      prismaMock.tag.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/tags/${TAG_ID}/items` });
+
+      expect(res.statusCode).toBe(404);
+      expect(prismaMock.itemTag.findMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects a malformed id", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/tags/not-a-uuid/items" });
+
+      expect(res.statusCode).toBe(400);
     });
   });
 

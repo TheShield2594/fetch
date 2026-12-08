@@ -1,4 +1,4 @@
-import { MetadataType } from "@prisma/client";
+import { MetadataType, type Prisma } from "@prisma/client";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
@@ -81,6 +81,72 @@ const nextUpAnchor = (
   furthest: { season: number; episode: number } | null | undefined,
   last: { season: number; episode: number }
 ) => (fromFurthest && furthest && isLaterEpisode(furthest, last) ? furthest : last);
+
+/**
+ * Deletes a show's episode plays matching `where` — one episode's, or a whole
+ * season's — and moves the show's progress back to the latest episode play
+ * left, or clears it when none is. Run inside the caller's transaction, and
+ * answers with the rows it deleted: read first and deleted by id, so what is
+ * returned is exactly what went.
+ */
+async function removeEpisodePlays(
+  tx: Prisma.TransactionClient,
+  profileId: string,
+  imdbId: string,
+  where: { season: number; episode: number | { not: null } }
+) {
+  const doomed = await tx.watchEvent.findMany({
+    where: { profileId, type: "episode", seriesImdbId: imdbId, ...where },
+    select: { id: true, episode: true, watchedAt: true, dateUnknown: true, plays: true, note: true, traktHistoryId: true },
+    orderBy: [{ episode: "asc" }, { watchedAt: "asc" }],
+  });
+  // Nothing went, so progress has nothing to follow.
+  if (doomed.length === 0) return doomed;
+  await tx.watchEvent.deleteMany({ where: { id: { in: doomed.map((e) => e.id) } } });
+
+  const latest = await tx.watchEvent.findFirst({
+    where: {
+      profileId,
+      seriesImdbId: imdbId,
+      type: "episode",
+      season: { not: null },
+      episode: { not: null },
+    },
+    orderBy: { watchedAt: "desc" },
+  });
+
+  if (latest && latest.season != null && latest.episode != null) {
+    await tx.seriesProgress.upsert({
+      where: { profileId_seriesImdbId: { profileId, seriesImdbId: imdbId } },
+      update: {
+        lastSeason: latest.season,
+        lastEpisode: latest.episode,
+        lastWatchedAt: latest.watchedAt,
+        updatedAt: new Date(),
+      },
+      create: {
+        profileId,
+        seriesImdbId: imdbId,
+        lastSeason: latest.season,
+        lastEpisode: latest.episode,
+        lastWatchedAt: latest.watchedAt,
+        updatedAt: new Date(),
+      },
+    });
+  } else {
+    await tx.seriesProgress.deleteMany({ where: { profileId, seriesImdbId: imdbId } });
+  }
+
+  return doomed;
+}
+
+/** What a removed play needs to be put back: its date, play count and note. */
+const removedPlay = (e: { watchedAt: Date; dateUnknown: boolean; plays: number; note: string | null }) => ({
+  watchedAt: e.watchedAt.toISOString(),
+  dateUnknown: e.dateUnknown,
+  plays: e.plays,
+  note: e.note,
+});
 
 const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -473,65 +539,46 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const profileId = request.profileId!;
-      const where = { profileId, type: "episode" as const, seriesImdbId: imdbId, season: seasonNumber, episode: episodeNumber };
 
       // Every play of the episode goes, so the answer says what went: the
       // client offers Undo, and re-creating the plays needs each one's date,
-      // play count and note. Read inside the transaction and deleted by id, so
-      // what is returned is exactly what was deleted.
-      const removed = await prisma.$transaction(async (tx) => {
-        const doomed = await tx.watchEvent.findMany({
-          where,
-          select: { id: true, watchedAt: true, dateUnknown: true, plays: true, note: true, traktHistoryId: true },
-          orderBy: { watchedAt: "asc" },
-        });
-        await tx.watchEvent.deleteMany({ where: { id: { in: doomed.map((e) => e.id) } } });
-
-        const latest = await tx.watchEvent.findFirst({
-          where: {
-            profileId,
-            seriesImdbId: imdbId,
-            type: "episode",
-            season: { not: null },
-            episode: { not: null },
-          },
-          orderBy: { watchedAt: "desc" },
-        });
-
-        if (latest && latest.season != null && latest.episode != null) {
-          await tx.seriesProgress.upsert({
-            where: { profileId_seriesImdbId: { profileId, seriesImdbId: imdbId } },
-            update: {
-              lastSeason: latest.season,
-              lastEpisode: latest.episode,
-              lastWatchedAt: latest.watchedAt,
-              updatedAt: new Date(),
-            },
-            create: {
-              profileId,
-              seriesImdbId: imdbId,
-              lastSeason: latest.season,
-              lastEpisode: latest.episode,
-              lastWatchedAt: latest.watchedAt,
-              updatedAt: new Date(),
-            },
-          });
-        } else {
-          await tx.seriesProgress.deleteMany({ where: { profileId, seriesImdbId: imdbId } });
-        }
-
-        return doomed;
-      });
+      // play count and note.
+      const removed = await prisma.$transaction((tx) =>
+        removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: episodeNumber })
+      );
       // Off Trakt too, or the next full import would mark it watched again.
       removeTraktHistory(profileId, removed.map((e) => e.traktHistoryId), request.log);
 
+      return reply.send({ removed: removed.map(removedPlay) });
+    }
+  );
+
+  /*
+   * Unmarks a whole season (#1309): every play of every one of its episodes,
+   * for this profile. Answers like the episode DELETE, with each removed play
+   * naming its episode, so the client's Undo can put them all back; an empty
+   * `removed` when nothing of the season was watched.
+   */
+  app.delete<{ Params: { imdbId: string; seasonNumber: string } }>(
+    "/series/:imdbId/season/:seasonNumber/watched",
+    async (request, reply) => {
+      const { imdbId } = request.params;
+      const seasonNumber = Number(request.params.seasonNumber);
+      if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
+        return reply.code(400).send({ error: "seasonNumber must be a positive integer" });
+      }
+
+      const profileId = request.profileId!;
+      const removed = await prisma.$transaction((tx) =>
+        removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: { not: null } })
+      );
+      removeTraktHistory(profileId, removed.map((e) => e.traktHistoryId), request.log);
+
       return reply.send({
-        removed: removed.map((e) => ({
-          watchedAt: e.watchedAt.toISOString(),
-          dateUnknown: e.dateUnknown,
-          plays: e.plays,
-          note: e.note,
-        })),
+        removed: removed
+          // Never null, by the query; this tells the type so.
+          .filter((e): e is typeof e & { episode: number } => e.episode != null)
+          .map((e) => ({ episode: e.episode, ...removedPlay(e) })),
       });
     }
   );

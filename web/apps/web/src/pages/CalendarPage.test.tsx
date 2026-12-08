@@ -9,12 +9,22 @@ import { agendaWindow } from "../utils/calendarDate";
 import { setWeekStartOverride } from "../utils/weekStart";
 import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 
+// The agenda also asks for the week behind it, for "Aired, not watched"
+// (#1313): eight days, a length no other window has. That question goes to a
+// mock of its own, so the cases about the agenda's and the month's windows
+// count and queue answers for those alone.
+const calendarMocks = vi.hoisted(() => ({
+  window: vi.fn<(days?: number, start?: string) => Promise<{ calendar: CalendarEntry[] }>>(),
+  past: vi.fn<(days?: number, start?: string) => Promise<{ calendar: CalendarEntry[] }>>(),
+}));
+
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
     api: {
-      getCalendar: vi.fn(),
+      getCalendar: (days?: number, start?: string) =>
+        days === 8 ? calendarMocks.past(days, start) : calendarMocks.window(days, start),
       markEpisodeWatched: vi.fn(),
       unmarkEpisodeWatched: vi.fn(),
       logWatch: vi.fn(),
@@ -47,7 +57,8 @@ vi.mock("../components/media-detail/titlePanel", async (importOriginal) => ({
 }));
 
 const { api } = await import("../api");
-const getCalendar = vi.mocked(api.getCalendar);
+const getCalendar = calendarMocks.window;
+const getPastCalendar = calendarMocks.past;
 const markEpisodeWatched = vi.mocked(api.markEpisodeWatched);
 const unmarkEpisodeWatched = vi.mocked(api.unmarkEpisodeWatched);
 const logWatch = vi.mocked(api.logWatch);
@@ -149,6 +160,7 @@ async function renderMonthView(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   vi.restoreAllMocks();
   getCalendar.mockResolvedValue({ calendar: CROWDED_DAY });
+  getPastCalendar.mockResolvedValue({ calendar: [] });
 });
 
 describe("CalendarPage agenda", () => {
@@ -917,5 +929,219 @@ describe("CalendarPage kind filter (#1314)", () => {
 
     expect(await screen.findByText("No shows in this range")).toBeInTheDocument();
     expect(screen.queryByText("Nothing coming up")).not.toBeInTheDocument();
+  });
+});
+
+describe("CalendarPage aired, not watched (#1313)", () => {
+  beforeEach(() => {
+    getCalendar.mockResolvedValue({ calendar: [episode("Silo", 5, daysFromToday(2))] });
+    markEpisodeWatched.mockResolvedValue(undefined);
+    unmarkEpisodeWatched.mockResolvedValue(undefined);
+  });
+
+  const section = () => screen.queryByRole("region", { name: "Aired, not watched" });
+
+  it("asks for the week behind, from a week ago", async () => {
+    renderPage();
+    await waitFor(() => expect(getPastCalendar).toHaveBeenCalledWith(8, daysFromToday(-7)));
+  });
+
+  it("lists an unwatched entry from three days ago, but not a watched one or one from ten days ago", async () => {
+    getPastCalendar.mockResolvedValue({
+      calendar: [
+        episode("Severance", 3, daysFromToday(-3)),
+        { ...episode("Andor", 4, daysFromToday(-2)), watched: true },
+        episode("Foundation", 6, daysFromToday(-10)),
+      ],
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByRole("button", { name: /^Severance, S2 E3/ })).toBeInTheDocument();
+    expect(within(aired).queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(aired).queryByText("Foundation")).not.toBeInTheDocument();
+    // The agenda below is still the agenda.
+    expect(screen.getByRole("button", { name: /^Silo, S2 E5/ })).toBeInTheDocument();
+  });
+
+  it("puts the newest first and counts past ten behind Show all", async () => {
+    const user = userEvent.setup();
+    getPastCalendar.mockResolvedValue({
+      calendar: Array.from({ length: 12 }, (_, i) => episode(`Show${i}`, 2, daysFromToday(-1 - (i % 7)))),
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    const cards = () => within(aired).getAllByRole("button", { name: /^Show\d+, S2 E2/ });
+    expect(cards()).toHaveLength(10);
+    // Yesterday's lead.
+    expect(cards()[0]).toHaveAccessibleName(/^Show0,/);
+    await user.click(within(aired).getByRole("button", { name: "Show all 12" }));
+    expect(cards()).toHaveLength(12);
+  });
+
+  it("counts today only once it has aired", async () => {
+    const earlier = new Date(Date.now() - 60_000);
+    getPastCalendar.mockResolvedValue({
+      calendar: [
+        { ...episode("Severance", 3, daysFromToday(0)), airsAt: earlier.toISOString() },
+        episode("Andor", 4, daysFromToday(0)),
+      ],
+    });
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByText("Severance")).toBeInTheDocument();
+    expect(within(aired).queryByText("Andor")).not.toBeInTheDocument();
+  });
+
+  it("follows the kind filter", async () => {
+    getPastCalendar.mockResolvedValue({
+      calendar: [episode("Severance", 3, daysFromToday(-1)), film("Dune", daysFromToday(-2))],
+    });
+    renderPage("/calendar?type=movie");
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(aired).getByText("Dune")).toBeInTheDocument();
+    expect(within(aired).queryByText("Severance")).not.toBeInTheDocument();
+  });
+
+  it("takes a ticked entry out, and Undo brings it back", async () => {
+    const user = userEvent.setup();
+    const base = episode("Severance", 3, daysFromToday(-1));
+    getPastCalendar.mockImplementation(async () => ({
+      calendar:
+        unmarkEpisodeWatched.mock.calls.length > 0
+          ? [base]
+          : markEpisodeWatched.mock.calls.length > 0
+            ? [{ ...base, watched: true }]
+            : [base],
+    }));
+    renderPage();
+
+    const aired = await screen.findByRole("region", { name: "Aired, not watched" });
+    await user.click(within(aired).getByRole("button", { name: "Mark watched: Severance S2 E3" }));
+    expect(markEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 3);
+    // Its only entry gone, the section goes with it.
+    await waitFor(() => expect(section()).not.toBeInTheDocument());
+
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(unmarkEpisodeWatched).toHaveBeenCalledWith("tt-severance", 2, 3));
+    const back = await screen.findByRole("region", { name: "Aired, not watched" });
+    expect(within(back).getByRole("button", { name: "Mark watched: Severance S2 E3" })).toBeInTheDocument();
+  });
+
+  it("is absent when there is nothing to show, and in the month view", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("button", { name: /^Silo, S2 E5/ });
+    expect(section()).not.toBeInTheDocument();
+
+    getPastCalendar.mockResolvedValue({ calendar: [episode("Severance", 3, daysFromToday(-1))] });
+    getPastCalendar.mockClear();
+    await user.click(screen.getByRole("button", { name: /^month$/i }));
+    await screen.findAllByRole("columnheader");
+    expect(section()).not.toBeInTheDocument();
+    expect(getPastCalendar).not.toHaveBeenCalled();
+  });
+
+  it("leaves the agenda working when the week behind fails", async () => {
+    getPastCalendar.mockRejectedValue(new Error("Server unavailable"));
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: /^Silo, S2 E5/ })).toBeInTheDocument();
+    await waitFor(() => expect(getPastCalendar).toHaveBeenCalled());
+    expect(section()).not.toBeInTheDocument();
+    expect(screen.queryByText("Server unavailable")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+});
+
+describe("CalendarPage week view (#1315)", () => {
+  const keyOf = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  /** The `weekday` (0 = Sunday) on or before today, `weeks` weeks on. */
+  const weekFrom = (weekday: number, weeks = 0) => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - weekday + 7) % 7) + weeks * 7);
+  };
+  const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const longDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const week = () => screen.getByRole("list", { name: /^The week of/ });
+  const days = () => within(week()).getAllByRole("listitem");
+  const dayHeading = (i: number) => within(days()[i]!).getByRole("heading");
+
+  it("shows seven days from the first day of the week the reader chose", async () => {
+    setWeekStartOverride("monday");
+    const monday = weekFrom(1);
+    getCalendar.mockResolvedValue({ calendar: [] });
+    renderPage("/calendar?view=week");
+
+    await screen.findByRole("list", { name: /^The week of/ });
+    expect(days()).toHaveLength(7);
+    expect(dayHeading(0)).toHaveAccessibleName(new RegExp(`^${longDay(monday)}`));
+    expect(dayHeading(6)).toHaveAccessibleName(/^Sunday/);
+    // An empty day says so, rather than leaving a blank.
+    expect(within(week()).getAllByText("Nothing")).toHaveLength(7);
+    // The week and a day of margin either side.
+    expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(monday, -1)));
+    expect(screen.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("pages a week at a time in the URL, asking for each week", async () => {
+    const user = userEvent.setup();
+    const sunday = weekFrom(0);
+    renderPage("/calendar?view=week");
+    await screen.findByRole("list", { name: /^The week of/ });
+
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    const next = plusDays(sunday, 7);
+    expect(currentSearch()).toBe(`?view=week&week=${keyOf(next)}`);
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(next, -1))));
+    expect(await screen.findByRole("heading", { name: new RegExp(`^${longDay(next)}`) })).toBeInTheDocument();
+    // Replaced, as the month paging is: one Back leaves the calendar.
+    expect(screen.getByTestId("nav-type")).toHaveTextContent("REPLACE");
+
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    const prev = plusDays(sunday, -7);
+    expect(currentSearch()).toBe(`?view=week&week=${keyOf(prev)}`);
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(prev, -1))));
+
+    await user.click(screen.getByRole("button", { name: "This week" }));
+    expect(currentSearch()).toBe("?view=week");
+  });
+
+  it("opens on the week the URL names, read from any day in it", async () => {
+    const start = weekFrom(0, 3);
+    renderPage(`/calendar?view=week&week=${keyOf(plusDays(start, 2))}`);
+
+    await screen.findByRole("list", { name: /^The week of/ });
+    expect(getCalendar).toHaveBeenCalledWith(9, keyOf(plusDays(start, -1)));
+    expect(dayHeading(0)).toHaveAccessibleName(new RegExp(`^${longDay(start)}`));
+  });
+
+  it("puts an entry on its local day, and follows the kind filter", async () => {
+    const user = userEvent.setup();
+    const sunday = weekFrom(0);
+    // Dated Monday, airing at 01:00 on Tuesday here.
+    const at = plusDays(sunday, 2);
+    at.setHours(1, 0, 0, 0);
+    getCalendar.mockResolvedValue({
+      calendar: [
+        { ...episode("Andor", 3, keyOf(plusDays(sunday, 1))), airsAt: at.toISOString() },
+        film("Dune", keyOf(plusDays(sunday, 4))),
+      ],
+    });
+    renderPage("/calendar?view=week");
+
+    await screen.findByText("Andor");
+    expect(within(days()[2]!).getByText("Andor")).toBeInTheDocument();
+    expect(within(days()[1]!).queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(days()[4]!).getByText("Dune")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Films" }));
+    expect(screen.queryByText("Andor")).not.toBeInTheDocument();
+    expect(within(days()[4]!).getByText("Dune")).toBeInTheDocument();
   });
 });

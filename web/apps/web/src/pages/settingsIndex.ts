@@ -205,6 +205,15 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     keywords: "theme themes dark light colour color glass midnight matinee install app pwa home screen week starts day sunday monday saturday calendar grid",
     settings: ["Theme", "Week starts on", "Install the app"],
   },
+  // The profile's tags, made from the title panel and tidied here (#1117).
+  {
+    id: "tags",
+    group: "profile",
+    scope: "profile",
+    title: "Tags",
+    keywords: "tags tag labels label rename delete organise organize browse filter",
+    settings: ["Rename a tag", "Delete a tag"],
+  },
   {
     id: "notifications",
     group: "profile",

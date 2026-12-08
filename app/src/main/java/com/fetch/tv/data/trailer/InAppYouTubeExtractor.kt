@@ -1,6 +1,5 @@
 package com.fetch.tv.data.trailer
 
-import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
 import com.fetch.tv.core.network.SharedHttpClient
@@ -17,9 +16,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
@@ -71,6 +72,13 @@ enum class YouTubeExtractionFailure {
     /** YouTube is refusing requests from this device for a while (bot check or 429). */
     RATE_LIMITED,
 
+    /**
+     * Every format needs YouTube's JavaScript player to unscramble it (a `signatureCipher`, or an
+     * `n` parameter that the CDN refuses untransformed). Fetch has no JavaScript interpreter, by
+     * decision (#953), so these videos can't be played in the app.
+     */
+    CIPHER_ONLY,
+
     /** YouTube answered, but no stream it gave could be played here. */
     NO_PLAYABLE_STREAM,
 
@@ -85,15 +93,63 @@ sealed interface YouTubeExtractionResult {
 }
 
 /**
- * Why a client's player response refuses the video, from its `playabilityStatus` [status] and
- * [reason]; null when it is playable. The reasons are English, as the clients ask with `hl=en`.
+ * What a player response says about whether the video plays: its `playabilityStatus` [status]
+ * and [reason] text, and the structured hints that don't depend on the language.
  */
-internal fun failureForPlayability(status: String?, reason: String?): YouTubeExtractionFailure? {
-    val text = reason.orEmpty()
-    return when (status) {
-        null, "OK" -> null
-        "LIVE_STREAM_OFFLINE" -> YouTubeExtractionFailure.LIVE_NOT_STARTED
-        "LOGIN_REQUIRED" -> when {
+internal data class PlayabilitySignals(
+    val status: String?,
+    val reason: String? = null,
+    /** `desktopLegacyAgeGateReason` is set, or the error screen is an age gate. */
+    val ageGated: Boolean = false,
+    /** The video lists the countries it plays in, and the requested country isn't one of them. */
+    val notInCountry: Boolean = false
+)
+
+/** The [PlayabilitySignals] of [playerResponse], asked for with `gl` = [country]. */
+internal fun playabilitySignals(playerResponse: Map<*, *>, country: String): PlayabilitySignals {
+    val playability = playerResponse.mapValue("playabilityStatus")
+    val ageGateReason = playability?.numberValue("desktopLegacyAgeGateReason") ?: 0.0
+    val errorScreen = playability?.mapValue("errorScreen")
+    val availableCountries = playerResponse.mapValue("microformat")
+        ?.mapValue("playerMicroformatRenderer")
+        ?.get("availableCountries") as? List<*>
+    return PlayabilitySignals(
+        status = playability?.stringValue("status"),
+        reason = playability?.stringValue("reason"),
+        ageGated = ageGateReason > 0.0 || errorScreen?.containsKey("playerAgeGateRenderer") == true,
+        notInCountry = !availableCountries.isNullOrEmpty() &&
+            availableCountries.none { it?.toString().equals(country, ignoreCase = true) }
+    )
+}
+
+/**
+ * Why a client's player response refuses the video, from its `playabilityStatus` [status] and
+ * [reason]; null when it is playable. See the [PlayabilitySignals] overload.
+ */
+internal fun failureForPlayability(status: String?, reason: String?): YouTubeExtractionFailure? =
+    failureForPlayability(PlayabilitySignals(status = status, reason = reason))
+
+/**
+ * Why a client's player response refuses the video; null when it is playable.
+ *
+ * The clients ask with the device language (#953), so the `reason` text is localised. The
+ * `status` and the structured hints in [signals] decide first. The English patterns on the
+ * reason are only a fallback, for devices that still get English text: a localised reason they
+ * can't read ends as [YouTubeExtractionFailure.SIGN_IN_REQUIRED] for `LOGIN_REQUIRED` and as
+ * [YouTubeExtractionFailure.UNAVAILABLE] otherwise. The bot check has no structured marker, so
+ * on a non-English device it reads as a sign-in refusal.
+ */
+internal fun failureForPlayability(signals: PlayabilitySignals): YouTubeExtractionFailure? {
+    val status = signals.status
+    val text = signals.reason.orEmpty()
+    return when {
+        status == null || status == "OK" -> null
+        status == "LIVE_STREAM_OFFLINE" -> YouTubeExtractionFailure.LIVE_NOT_STARTED
+        status == "AGE_CHECK_REQUIRED" || status == "AGE_VERIFICATION_REQUIRED" ->
+            YouTubeExtractionFailure.AGE_RESTRICTED
+        signals.ageGated -> YouTubeExtractionFailure.AGE_RESTRICTED
+        signals.notInCountry -> YouTubeExtractionFailure.REGION_BLOCKED
+        status == "LOGIN_REQUIRED" -> when {
             BOT_CHECK_REGEX.containsMatchIn(text) -> YouTubeExtractionFailure.RATE_LIMITED
             AGE_CHECK_REGEX.containsMatchIn(text) -> YouTubeExtractionFailure.AGE_RESTRICTED
             else -> YouTubeExtractionFailure.SIGN_IN_REQUIRED
@@ -110,7 +166,9 @@ internal fun failureForPlayability(status: String?, reason: String?): YouTubeExt
 
 /**
  * The reason to report when every client refused: the most specific one any of them gave. A
- * property of the video (age, region, sign-in) beats a vague "unavailable".
+ * property of the video (age, region, sign-in) beats a vague "unavailable". Ciphered formats
+ * come after those, as the video would fail for them anyway, but before "unavailable": a client
+ * that offered formats shows the video exists.
  */
 internal fun mostSpecificFailure(failures: Collection<YouTubeExtractionFailure>): YouTubeExtractionFailure? =
     listOf(
@@ -118,8 +176,55 @@ internal fun mostSpecificFailure(failures: Collection<YouTubeExtractionFailure>)
         YouTubeExtractionFailure.REGION_BLOCKED,
         YouTubeExtractionFailure.SIGN_IN_REQUIRED,
         YouTubeExtractionFailure.LIVE_NOT_STARTED,
+        YouTubeExtractionFailure.CIPHER_ONLY,
         YouTubeExtractionFailure.UNAVAILABLE
     ).firstOrNull { it in failures }
+
+/** The formats in [streamingData] that have no `url`, only a `signatureCipher` (or the older `cipher`). */
+internal fun cipheredFormatCount(streamingData: Map<*, *>): Int =
+    (streamingData.listMapValue("formats") + streamingData.listMapValue("adaptiveFormats"))
+        .count { it.isCiphered() }
+
+private fun Map<*, *>.isCiphered(): Boolean =
+    stringValue("url") == null && (stringValue("signatureCipher") != null || stringValue("cipher") != null)
+
+/** The reason to report when no client returned a stream; null when none gave one. */
+internal fun failureWithoutStreams(
+    refusals: Collection<YouTubeExtractionFailure>,
+    cipheredFormats: Int
+): YouTubeExtractionFailure? =
+    mostSpecificFailure(if (cipheredFormats > 0) refusals + YouTubeExtractionFailure.CIPHER_ONLY else refusals)
+
+/**
+ * Whether nothing played because the streams need YouTube's JavaScript player: there is no HLS
+ * manifest, and either every video format was ciphered, or every stream with a `url` carries an
+ * `n` parameter (which the CDN refuses until the player transforms it). Only asked once no
+ * source could be picked.
+ */
+internal fun needsJavaScriptPlayer(
+    videoCandidates: List<StreamCandidate>,
+    audioCandidates: List<StreamCandidate>,
+    hasManifest: Boolean,
+    cipheredFormats: Int
+): Boolean = when {
+    hasManifest -> false
+    videoCandidates.isEmpty() -> cipheredFormats > 0
+    else -> (videoCandidates + audioCandidates).all { it.hasN }
+}
+
+/** The language and country the Innertube clients ask with (#953). */
+internal data class InnertubeLocale(val hl: String, val gl: String, val acceptLanguage: String)
+
+/**
+ * The device's language and country for player requests, falling back to `en` and `US` when
+ * either is missing, as `YouTubeApiClient` does.
+ */
+internal fun innertubeLocale(locale: Locale): InnertubeLocale {
+    val hl = locale.language.ifBlank { "en" }
+    val gl = locale.country.ifBlank { "US" }
+    val acceptLanguage = if (locale.country.isBlank()) hl else "$hl-${locale.country},$hl;q=0.9"
+    return InnertubeLocale(hl = hl, gl = gl, acceptLanguage = acceptLanguage)
+}
 
 /** Extraction ended on a known [reason]; carried out of the client loop to [InAppYouTubeExtractor.extract]. */
 private class ExtractionFailedException(val reason: YouTubeExtractionFailure) : Exception(reason.name)
@@ -248,6 +353,9 @@ private class ClientStreams {
      */
     var isLive: Boolean = false
 
+    /** Formats skipped because they have only a `signatureCipher`; see [cipheredFormatCount]. */
+    var cipheredFormats: Int = 0
+
     fun isEmpty(): Boolean =
         manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()
 
@@ -262,11 +370,14 @@ private class ClientStreams {
     }
 }
 
+// English for the watch page, which is only read for the API key and visitor id. Player requests
+// ask in the device language instead (#953).
 private val DEFAULT_HEADERS = mapOf(
     "accept-language" to "en-US,en;q=0.9",
     "user-agent" to DEFAULT_USER_AGENT
 )
 
+// The clients' fixed context. `hl` and `gl` are added per request from the device locale (#953).
 private val CLIENTS = listOf(
     YouTubeClient(
         key = "visionos",
@@ -280,9 +391,7 @@ private val CLIENTS = listOf(
             "deviceMake" to "Apple",
             "deviceModel" to "RealityDevice17,1",
             "osName" to "visionOS",
-            "osVersion" to "26.5.23O471",
-            "hl" to "en",
-            "gl" to "US"
+            "osVersion" to "26.5.23O471"
         ),
         priority = 0
     ),
@@ -297,9 +406,7 @@ private val CLIENTS = listOf(
             "osName" to "Android",
             "osVersion" to "14",
             "platform" to "MOBILE",
-            "androidSdkVersion" to 34,
-            "hl" to "en",
-            "gl" to "US"
+            "androidSdkVersion" to 34
         ),
         priority = 1
     ),
@@ -314,9 +421,7 @@ private val CLIENTS = listOf(
             "deviceModel" to "iPhone16,2",
             "osName" to "iPhone",
             "osVersion" to "17.4.0.21E219",
-            "platform" to "MOBILE",
-            "hl" to "en",
-            "gl" to "US"
+            "platform" to "MOBILE"
         ),
         priority = 2
     )
@@ -324,10 +429,12 @@ private val CLIENTS = listOf(
 
 @Singleton
 class InAppYouTubeExtractor internal constructor(
+    /** The device locale, read per request for `hl`, `gl` and `accept-language` (#953). */
+    private val locale: () -> Locale = { Locale.getDefault() },
     private val canDecodeVideo: (codecs: String, width: Int, height: Int, fps: Int) -> Boolean
 ) {
     @Inject
-    constructor() : this(VideoDecoderSupport::canDecode)
+    constructor() : this(canDecodeVideo = VideoDecoderSupport::canDecode)
 
     private val gson = Gson()
 
@@ -562,6 +669,7 @@ class InAppYouTubeExtractor internal constructor(
         Log.d(TAG, "Using config: apiKey=${config.apiKey.take(10)}... visitor=${!config.visitorData.isNullOrBlank()}")
 
         val streams = ClientStreams()
+        val country = innertubeLocale(locale()).gl
         val pendingClients = CLIENTS.iterator()
         var loginRequiredCount = 0
         var botCheckCount = 0
@@ -580,19 +688,18 @@ class InAppYouTubeExtractor internal constructor(
                 )
 
                 answeredCount++
-                val playabilityStatus = playerResponse.mapValue("playabilityStatus")
-                val status = playabilityStatus?.stringValue("status")
-                failureForPlayability(status, playabilityStatus?.stringValue("reason"))?.let { refusals += it }
+                val signals = playabilitySignals(playerResponse, country)
+                val status = signals.status
+                val refusal = failureForPlayability(signals)?.also { refusals += it }
                 if (status == "LOGIN_REQUIRED") {
-                    val reason = playabilityStatus?.stringValue("reason").orEmpty()
-                    when {
+                    when (refusal) {
                         // "Sign in to confirm you're not a bot": YouTube is throttling this IP.
-                        BOT_CHECK_REGEX.containsMatchIn(reason) -> {
+                        YouTubeExtractionFailure.RATE_LIMITED -> {
                             botCheckCount++
-                            Log.w(TAG, "Client ${client.key}: bot check ($reason)")
+                            Log.w(TAG, "Client ${client.key}: bot check (${signals.reason})")
                         }
                         // Age-restricted: a property of the video, a fresh config won't help.
-                        AGE_CHECK_REGEX.containsMatchIn(reason) ->
+                        YouTubeExtractionFailure.AGE_RESTRICTED ->
                             Log.d(TAG, "Client ${client.key}: age restricted")
                         else -> {
                             loginRequiredCount++
@@ -642,22 +749,34 @@ class InAppYouTubeExtractor internal constructor(
                 invalidateConfig()
                 throw StaleConfigException()
             }
-            // Every client that answered refused the video: say why. With no answer at all, the
-            // requests themselves failed.
-            mostSpecificFailure(refusals)?.let { throw ExtractionFailedException(it) }
+            // Every client that answered refused the video, or offered only ciphered formats:
+            // say why. With no answer at all, the requests themselves failed.
+            failureWithoutStreams(refusals, streams.cipheredFormats)?.let { throw ExtractionFailedException(it) }
             if (answeredCount == 0) throw ExtractionFailedException(YouTubeExtractionFailure.FAILED)
             return null
         }
 
         // A silent video is only settled for once every client has been asked.
         pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = !pendingClients.hasNext(), audioTrackId = audioTrackId)?.let { return it.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec) }
-        if (!pendingClients.hasNext()) return null
-
-        Log.d(TAG, "No playable source from the first clients, asking the rest")
-        while (pendingClients.hasNext()) {
-            queryNextClient()
+        if (pendingClients.hasNext()) {
+            Log.d(TAG, "No playable source from the first clients, asking the rest")
+            while (pendingClients.hasNext()) {
+                queryNextClient()
+            }
+            pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = true, audioTrackId = audioTrackId)
+                ?.let { return it.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec) }
         }
-        return pickPlaybackSource(streams, singleUrl, maxVideoHeight, allowVideoOnly = true, audioTrackId = audioTrackId)?.copy(captionsJson = streams.captionsJson, storyboardSpec = streams.storyboardSpec)
+        if (
+            needsJavaScriptPlayer(
+                videoCandidates = streams.progressive + streams.adaptiveVideo,
+                audioCandidates = streams.adaptiveAudio,
+                hasManifest = streams.manifestUrls.isNotEmpty(),
+                cipheredFormats = streams.cipheredFormats
+            )
+        ) {
+            throw ExtractionFailedException(YouTubeExtractionFailure.CIPHER_ONLY)
+        }
+        return null
     }
 
     private fun addClientStreams(client: YouTubeClient, streamingData: Map<*, *>, streams: ClientStreams) {
@@ -665,6 +784,10 @@ class InAppYouTubeExtractor internal constructor(
         if (!hlsManifestUrl.isNullOrBlank()) {
             streams.manifestUrls += hlsManifestUrl
         }
+
+        // Formats with only a signatureCipher need YouTube's JavaScript player to unscramble,
+        // which Fetch doesn't run (#953). They are counted so the failure can say so.
+        streams.cipheredFormats += cipheredFormatCount(streamingData)
 
         for (format in streamingData.listMapValue("formats")) {
             val url = format.stringValue("url") ?: continue
@@ -898,16 +1021,30 @@ class InAppYouTubeExtractor internal constructor(
         return WatchConfig(apiKey = apiKey, visitorData = visitorData)
     }
 
-    private fun fetchPlayerResponse(
-        apiKey: String,
-        videoId: String,
-        client: YouTubeClient,
-        visitorData: String?
-    ): Map<*, *> {
-        val endpoint = "https://www.youtube.com/youtubei/v1/player?key=${Uri.encode(apiKey)}"
+    /** The player request [fetchPlayerResponse] sends for the client named [clientKey]; for tests. */
+    internal fun playerRequest(apiKey: String, videoId: String, clientKey: String, visitorData: String?): Request =
+        playerRequest(apiKey, videoId, CLIENTS.first { it.key == clientKey }, visitorData)
+
+    /** The keys of the clients asked, in order; for tests. */
+    internal fun clientKeys(): List<String> = CLIENTS.map { it.key }
+
+    /**
+     * Player requests are anonymous by design (#953): no `Authorization` header and no cookies,
+     * so the signed-in account or OAuth token never reaches them (the HTTP client has no cookie
+     * jar either). Age-restricted and members-only videos fail with their own reason rather than
+     * being unlocked with the user's account.
+     */
+    private fun playerRequest(apiKey: String, videoId: String, client: YouTubeClient, visitorData: String?): Request {
+        val endpoint = "https://www.youtube.com/youtubei/v1/player".toHttpUrl().newBuilder()
+            .addQueryParameter("key", apiKey)
+            .build()
+            .toString()
+        // Read per request, so a language change applies without restarting the app.
+        val requestLocale = innertubeLocale(locale())
 
         val headers = buildMap {
             putAll(DEFAULT_HEADERS)
+            put("accept-language", requestLocale.acceptLanguage)
             put("content-type", "application/json")
             put("origin", "https://www.youtube.com")
             put("x-youtube-client-name", client.id)
@@ -916,22 +1053,27 @@ class InAppYouTubeExtractor internal constructor(
             if (!visitorData.isNullOrBlank()) put("x-goog-visitor-id", visitorData)
         }
 
+        val clientContext = client.context + mapOf("hl" to requestLocale.hl, "gl" to requestLocale.gl)
         val payload = buildMap<String, Any> {
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
-            put("context", mapOf("client" to client.context))
+            put("context", mapOf("client" to clientContext))
             put("playbackContext", mapOf(
                 "contentPlaybackContext" to mapOf("html5Preference" to "HTML5_PREF_WANTS")
             ))
         }
 
-        val response = performRequest(
-            url = endpoint,
-            method = "POST",
-            headers = headers,
-            body = gson.toJson(payload)
-        )
+        return newRequest(url = endpoint, method = "POST", headers = headers, body = gson.toJson(payload))
+    }
+
+    private fun fetchPlayerResponse(
+        apiKey: String,
+        videoId: String,
+        client: YouTubeClient,
+        visitorData: String?
+    ): Map<*, *> {
+        val response = performRequest(playerRequest(apiKey, videoId, client, visitorData))
         if (response.status == HTTP_TOO_MANY_REQUESTS) {
             throw RateLimitedException("player API ${client.key} returned 429")
         }
@@ -1241,7 +1383,14 @@ class InAppYouTubeExtractor internal constructor(
         method: String,
         headers: Map<String, String>,
         body: String? = null
-    ): RequestResponse {
+    ): RequestResponse = performRequest(newRequest(url, method, headers, body))
+
+    private fun newRequest(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        body: String? = null
+    ): Request {
         val requestBuilder = Request.Builder()
             .url(url)
             .headers(buildHeaders(headers))
@@ -1250,8 +1399,11 @@ class InAppYouTubeExtractor internal constructor(
             "POST" -> requestBuilder.post((body ?: "").toRequestBody())
             else -> requestBuilder.get()
         }
+        return requestBuilder.build()
+    }
 
-        httpClient.newCall(requestBuilder.build()).execute().use { response ->
+    private fun performRequest(request: Request): RequestResponse {
+        httpClient.newCall(request).execute().use { response ->
             return RequestResponse(
                 ok = response.isSuccessful,
                 status = response.code,

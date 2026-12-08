@@ -453,6 +453,9 @@ export type RemovedEpisodePlay = {
   note: string | null;
 };
 
+/** A play removed by unmarking a whole season (#1309): which episode it was a play of, too. */
+export type RemovedSeasonPlay = RemovedEpisodePlay & { episode: number };
+
 export type ItemListMembership = {
   listId: string;
   listName: string;

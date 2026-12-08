@@ -1068,6 +1068,7 @@ internal fun youTubeFailureMessage(reason: YouTubeExtractionFailure?): Int = whe
     YouTubeExtractionFailure.UNAVAILABLE -> R.string.youtube_play_failed_unavailable
     YouTubeExtractionFailure.RATE_LIMITED -> R.string.youtube_play_failed_rate_limited
     YouTubeExtractionFailure.FAILED -> R.string.youtube_play_failed_network
+    YouTubeExtractionFailure.CIPHER_ONLY -> R.string.youtube_play_failed_cipher
     YouTubeExtractionFailure.NO_PLAYABLE_STREAM, null -> R.string.youtube_play_failed
 }
 

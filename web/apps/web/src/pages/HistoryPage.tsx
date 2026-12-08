@@ -20,6 +20,7 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { PAGE_SIZE } from "./history-paging";
 import { SectionError } from "../components/SectionError";
 import { Poster } from "../components/Poster";
+import { WatchNoteEditor } from "../components/WatchNoteEditor";
 import { MyRating } from "../components/MyRating";
 import { SelectField } from "../components/SelectField";
 import {
@@ -184,8 +185,6 @@ export function HistoryPage() {
   const [pendingDeletes, setPendingDeletes] = useState(0);
   const pendingDeletesRef = useRef(0);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
-  const [savingNote, setSavingNote] = useState(false);
   // The watch whose date is being edited (#1303); one editor open at a time, note or date.
   const [editingDateId, setEditingDateId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -608,43 +607,19 @@ export function HistoryPage() {
     selecting
   );
 
-  // A note is written when the watch is logged and was unreachable afterwards —
-  // there was no way to correct or remove one from the app. Editing here writes
-  // through `PATCH /watch/:eventId` and takes the row the server sends back
-  // rather than the draft, so what's on screen is what was stored.
+  // Notes are edited in place through the shared editor, which takes the row
+  // the server sends back rather than the draft (#1305).
   const openNoteEditor = (event: WatchEvent) => {
     setEditingDateId(null);
     setEditingNoteId(event.id);
-    setNoteDraft(event.note ?? "");
   };
 
-  const closeNoteEditor = () => {
-    setEditingNoteId(null);
-    setNoteDraft("");
-  };
+  const closeNoteEditor = () => setEditingNoteId(null);
 
-  const handleSaveNote = async (event: WatchEvent) => {
-    const note = noteDraft.trim() || null;
-    if (note === (event.note ?? null)) {
-      closeNoteEditor();
-      return;
-    }
-    setSavingNote(true);
-    try {
-      const { watchEvent } = await api.updateWatchEvent(event.id, { note });
-      const applyNote = (list: WatchEvent[]) =>
-        list.map((e) => (e.id === event.id ? { ...e, note: watchEvent.note ?? null } : e));
-      setFirstPage(applyNote);
-      setExtraPages(applyNote);
-      closeNoteEditor();
-      showToast(note ? "Note saved" : "Note removed", "success");
-    } catch (err) {
-      // The editor stays open with the draft intact, so a failed save is a
-      // retry rather than retyping.
-      showToast(userMessage(err, "Failed to save note"), "error");
-    } finally {
-      setSavingNote(false);
-    }
+  const applyNote = (eventId: string, note: string | null) => {
+    const apply = (list: WatchEvent[]) => list.map((e) => (e.id === eventId ? { ...e, note } : e));
+    setFirstPage(apply);
+    setExtraPages(apply);
   };
 
   // Moving a watch (#1303). The row takes the date the server sends back and
@@ -712,35 +687,12 @@ export function HistoryPage() {
 
   const noteEditor = (event: WatchEvent) =>
     editingNoteId === event.id && (
-      <div className="px-3 pb-3">
-        <label className="sr-only" htmlFor={`note-${event.id}`}>
-          Note on {event.name || "this watch"}
-        </label>
-        <textarea
-          id={`note-${event.id}`}
-          autoFocus
-          rows={2}
-          value={noteDraft}
-          onChange={(e) => setNoteDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeNoteEditor(); } }}
-          placeholder="What did you think?"
-          className="w-full resize-y rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-focus"
-          style={{ border: "1px solid var(--border)", background: "var(--bg-0)", color: "var(--text)" }}
-        />
-        <div className="mt-2 flex justify-end gap-2">
-          <button type="button" className="btn-secondary btn-sm" onClick={closeNoteEditor} disabled={savingNote}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            onClick={() => void handleSaveNote(event)}
-            disabled={savingNote}
-          >
-            {savingNote ? "Saving…" : "Save note"}
-          </button>
-        </div>
-      </div>
+      <WatchNoteEditor
+        event={event}
+        onSaved={(note) => applyNote(event.id, note)}
+        onClose={closeNoteEditor}
+        showToast={showToast}
+      />
     );
 
   // `relative z-10` puts these above the row overlay, which would otherwise

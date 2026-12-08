@@ -31,6 +31,8 @@ vi.mock("../api", async (importOriginal) => {
       removeFromListBulk: vi.fn(),
       getWatchedTitles: vi.fn(),
       getCalendar: vi.fn(),
+      getTags: vi.fn(),
+      getTagItems: vi.fn(),
     },
   };
 });
@@ -82,6 +84,8 @@ const removeFromListBulk = vi.mocked(api.removeFromListBulk);
 const removeFromList = vi.mocked(api.removeFromList);
 const getWatchedTitles = vi.mocked(api.getWatchedTitles);
 const getCalendar = vi.mocked(api.getCalendar);
+const getTags = vi.mocked(api.getTags);
+const getTagItems = vi.mocked(api.getTagItems);
 
 const paused = (over: Partial<PlaybackProgress> = {}): PlaybackProgress => ({
   id: "p1",
@@ -935,6 +939,60 @@ describe("ShelfPage", () => {
 
         await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
         expect(screen.getByRole("button", { name: "Unwatched" })).toHaveAttribute("aria-pressed", "false");
+      });
+    });
+
+    // #1117: what a tag in Settings -> Tags links to.
+    describe("?tag=", () => {
+      const TAG = "22222222-2222-4222-8222-222222222222";
+
+      beforeEach(() => {
+        getTags.mockResolvedValue({ tags: [{ id: TAG, name: "comfort", createdAt: "2026-01-01T00:00:00.000Z", itemCount: 2 }] });
+        // tt3 is tagged as an episode, which has no card: the film tt3 isn't it.
+        getTagItems.mockResolvedValue({
+          items: [
+            { type: "movie", imdbId: "tt1" },
+            { type: "episode", imdbId: "tt3" },
+          ],
+        });
+      });
+
+      it("shows only the tagged titles, names the tag on a chip, and lets it go again", async () => {
+        const user = userEvent.setup();
+        renderShelf(`/?tag=${TAG}`);
+
+        const chipOff = await screen.findByRole("button", { name: "Stop showing only comfort" });
+        await waitFor(() => expect(libraryOrder()).toEqual(["Bravo"]));
+        expect(getTagItems).toHaveBeenCalledWith(TAG);
+
+        await user.click(chipOff);
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.queryByText("comfort")).toBeNull();
+      });
+
+      it("combines with a list", async () => {
+        getLists.mockResolvedValue({ lists: [list("l1", "Watchlist"), list("l2", "Noir")] });
+        getListItems.mockImplementation(async (id) => ({
+          items: id === "l2" ? [item("tt4", "Detour", { listId: "l2" })] : [item("tt1", "Bravo"), item("tt2", "Alpha")],
+        }));
+        getTagItems.mockResolvedValue({
+          items: [
+            { type: "movie", imdbId: "tt1" },
+            { type: "movie", imdbId: "tt4" },
+          ],
+        });
+        renderShelf(`/?tag=${TAG}&list=l2`);
+
+        await screen.findByRole("button", { name: "Stop showing only comfort" });
+        await waitFor(() => expect(libraryOrder()).toEqual(["Detour"]));
+      });
+
+      it("lets go of a tag that isn't the profile's", async () => {
+        getTagItems.mockRejectedValue(new ApiError("That isn't on the server.", 404));
+        renderShelf("/?tag=33333333-3333-4333-8333-333333333333");
+
+        await waitFor(() => expect(libraryOrder()).toEqual(["Alpha", "Bravo", "Charlie"]));
+        expect(screen.queryByRole("button", { name: /Stop showing only/ })).toBeNull();
       });
     });
   });

@@ -36,7 +36,8 @@ import { useCheckoutBusy } from "../../hooks/useCheckoutBusy";
 import { relogWatchEvent } from "../../utils/watchEvents";
 import { userMessage } from "../../utils/userMessage";
 import { loadEpisodeAirDate } from "../../utils/releaseDates";
-import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
+import { invalidateDetailBundle, PANEL_HISTORY_PAGE_SIZE, type PanelDetail } from "./useDetailPanel";
+import { fetchPanelHistory } from "./panelHistory";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
@@ -326,6 +327,52 @@ export function DetailPanel({
     return () => { cancelled = true; controller.abort(); };
   }, [item.imdbId, item.type]);
 
+  // Whether the last page of this title's history came back full, so there
+  // may be more past it (#1305). Until the panel itself has paged or
+  // reloaded, the first page `useDetailPanel` loaded answers that by being
+  // full. Kept here, in the lazy panel chunk, rather than in the hook, which
+  // is in the entry.
+  const [historyPaging, setHistoryPaging] = useState<{ imdbId: string; hasMore: boolean } | null>(null);
+  const historyHasMore =
+    historyPaging?.imdbId === item.imdbId ? historyPaging.hasMore : history.length >= PANEL_HISTORY_PAGE_SIZE;
+
+  // Every reload of the history after a change to it: at least as many rows
+  // as are on screen, so a list paged through with "Show more" stays open. A
+  // hop to another title while it ran leaves that title's history alone.
+  // Best-effort: what was saved is saved, and the list catches up the next
+  // time it loads.
+  const reloadHistory = async (imdbId: string) => {
+    try {
+      const { events, hasMore } = await fetchPanelHistory(imdbId, historyRef.current.length);
+      if (currentImdbIdRef.current !== imdbId) return;
+      setHistoryPaging({ imdbId, hasMore });
+      onHistoryChange(events);
+    } catch { /* best-effort */ }
+  };
+
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
+  const handleShowMoreHistory = async () => {
+    const imdbId = item.imdbId;
+    setLoadingMoreHistory(true);
+    try {
+      const page = await api.getWatchHistory(PANEL_HISTORY_PAGE_SIZE, historyRef.current.length, { imdbId });
+      if (currentImdbIdRef.current !== imdbId) return;
+      // A play logged since the last page moves everything down one, so the
+      // new page can start with a row already listed.
+      const shown = new Set(historyRef.current.map((e) => e.id));
+      setHistoryPaging({ imdbId, hasMore: page.length >= PANEL_HISTORY_PAGE_SIZE });
+      onHistoryChange([...historyRef.current, ...page.filter((e) => !shown.has(e.id))]);
+    } catch {
+      onShowToast("Couldn't load more history", "error");
+    } finally {
+      setLoadingMoreHistory(false);
+    }
+  };
+
+  const handleNoteSaved = (eventId: string, note: string | null) => {
+    onHistoryChange(historyRef.current.map((e) => (e.id === eventId ? { ...e, note } : e)));
+  };
+
   const handleUndoDeleteEvent = async (event: WatchEvent, imdbId: string) => {
     try {
       const restored = await relogWatchEvent(event);
@@ -352,6 +399,9 @@ export function DetailPanel({
     const imdbId = item.imdbId;
     try {
       await api.deleteWatchEvent(event.id);
+      // Fixed before the list shortens: a full first page less one row is not
+      // the end of the history.
+      if (currentImdbIdRef.current === imdbId) setHistoryPaging({ imdbId, hasMore: historyHasMore });
       onHistoryChange(history.filter((e) => e.id !== event.id));
       // The last play of an episode takes its tick with it.
       markWatchStateStale();
@@ -379,12 +429,7 @@ export function DetailPanel({
     }
     markWatchStateStale();
     onShowToast(change.dateUnknown ? "Date marked unknown" : "Date changed", "success");
-    try {
-      const updated = await api.getWatchHistory(50, 0, { imdbId });
-      if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
-    } catch {
-      // Saved; the list catches up the next time it loads.
-    }
+    await reloadHistory(imdbId);
   };
 
   /*
@@ -422,8 +467,7 @@ export function DetailPanel({
               // Oldest first, so the plays come back in the order they were made.
               for (const event of [...removed].reverse()) await relogWatchEvent(event);
               markWatchStateStale();
-              const updated = await api.getWatchHistory(50, 0, { imdbId });
-              if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
+              await reloadHistory(imdbId);
             } catch {
               onShowToast("Could not restore the plays", "error");
             }
@@ -529,10 +573,7 @@ export function DetailPanel({
       if (logWatch) {
         markWatchStateStale();
         onShowToast("Watch logged!", "success");
-        try {
-          const updated = await api.getWatchHistory(50, 0, { imdbId });
-          if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
-        } catch { /* best-effort */ }
+        await reloadHistory(imdbId);
       } else {
         onShowToast("Checked out", "info");
       }
@@ -582,12 +623,7 @@ export function DetailPanel({
       return;
     }
     const imdbId = item.imdbId;
-    const refreshHistory = async () => {
-      try {
-        const updated = await api.getWatchHistory(50, 0, { imdbId });
-        if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
-      } catch { /* best-effort */ }
-    };
+    const refreshHistory = () => reloadHistory(imdbId);
     const undo = async () => {
       if (!loggedId) return false;
       try {
@@ -1057,14 +1093,8 @@ export function DetailPanel({
                 point={resume.point}
                 onShowToast={onShowToast}
                 onFinished={() => {
-                  const imdbId = item.imdbId;
                   resume.clear();
-                  void api
-                    .getWatchHistory(50, 0, { imdbId })
-                    .then((updated) => {
-                      if (currentImdbIdRef.current === imdbId) onHistoryChange(updated);
-                    })
-                    .catch(() => undefined);
+                  void reloadHistory(item.imdbId);
                 }}
               />
             )}
@@ -1141,9 +1171,7 @@ export function DetailPanel({
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
                   onToast={onShowToast}
-                  onWatched={() => {
-                    void api.getWatchHistory(50, 0, { imdbId: item.imdbId }).then(onHistoryChange).catch(() => undefined);
-                  }}
+                  onWatched={() => void reloadHistory(item.imdbId)}
                 />
               </div>
             )}
@@ -1211,6 +1239,11 @@ export function DetailPanel({
                 loading={historyLoading}
                 onDeleteEvent={(event) => void handleDeleteEvent(event)}
                 onEditDate={handleEditEventDate}
+                hasMore={historyHasMore}
+                loadingMore={loadingMoreHistory}
+                onShowMore={() => void handleShowMoreHistory()}
+                onNoteSaved={handleNoteSaved}
+                onShowToast={onShowToast}
               />
             </div>
           </div>

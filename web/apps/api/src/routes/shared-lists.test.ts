@@ -90,7 +90,7 @@ describe("shared lists", () => {
       ]);
       prismaMock.metadata.findMany.mockImplementation(async ({ where }: { where: { type: string } }) =>
         where.type === "movie"
-          ? [{ imdbId: "tt1", type: "movie", name: "Dune", poster: "https://image.tmdb.org/p.jpg", year: 2021, genres: ["Sci-Fi"], rating: 8 }]
+          ? [{ imdbId: "tt1", type: "movie", name: "Dune", poster: "https://image.tmdb.org/p.jpg", year: 2021, genres: ["Sci-Fi"], rating: 8, tmdbId: 438631 }]
           : []
       );
 
@@ -108,8 +108,9 @@ describe("shared lists", () => {
         backdropUrl: null,
       });
       expect(body.items).toEqual([
-        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8 },
-        { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null },
+        // #1259: the TMDB id for the page's link out, null when unknown.
+        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: "https://image.tmdb.org/p.jpg", genres: ["Sci-Fi"], rating: 8, tmdbId: 438631 },
+        { type: "series", imdbId: "tt2", name: "tt2", year: null, poster: null, genres: [], rating: null, tmdbId: null },
       ]);
       expect(JSON.stringify(body)).not.toContain(PROFILE_ID);
     });

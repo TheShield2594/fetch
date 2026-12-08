@@ -140,7 +140,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
           [...idsByType].map(([type, imdbIds]) =>
             prisma.metadata.findMany({
               where: { type, imdbId: { in: imdbIds } },
-              select: { imdbId: true, type: true, name: true, poster: true, year: true, genres: true, rating: true },
+              select: { imdbId: true, type: true, name: true, poster: true, year: true, genres: true, rating: true, tmdbId: true },
             })
           )
         )
@@ -197,6 +197,8 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
             poster: meta?.poster ?? null,
             genres: meta?.genres ?? [],
             rating: meta?.rating ?? null,
+            // For the page's link out to TMDB (#1259); IMDb when unknown.
+            tmdbId: meta?.tmdbId ?? null,
           };
         }),
       };

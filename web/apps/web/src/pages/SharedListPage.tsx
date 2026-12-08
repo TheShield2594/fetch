@@ -17,6 +17,8 @@ type SharedItem = {
   /** TMDB's genres and score (#1260); absent from an older API, read as none. */
   genres?: string[];
   rating?: number | null;
+  /** For the link out to TMDB (#1259); null or absent sends it to IMDb. */
+  tmdbId?: number | null;
 };
 
 type SharedList = {
@@ -36,6 +38,64 @@ type SharedList = {
 type State = { status: "loading" } | { status: "ready"; data: SharedList } | { status: "missing" } | { status: "failed" };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+const imdbUrl = (imdbId: string) => `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
+const tmdbUrl = (item: SharedItem) =>
+  item.tmdbId != null ? `https://www.themoviedb.org/${item.type === "movie" ? "movie" : "tv"}/${item.tmdbId}` : null;
+
+/**
+ * One title: its poster and name link out (#1259), since this page has no app
+ * to open a title in. To TMDB when its id is known, with IMDb a second link
+ * under the caption; to IMDb otherwise.
+ */
+function SharedTitle({ item }: { item: SharedItem }) {
+  const tmdb = tmdbUrl(item);
+  return (
+    <figure className="min-w-0">
+      <a
+        href={tmdb ?? imdbUrl(item.imdbId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${item.name} on ${tmdb ? "TMDB" : "IMDb"}`}
+        className="group relative block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
+      >
+        <Poster src={item.poster ?? undefined} alt="" className="aspect-[2/3] w-full rounded-lg" />
+        <span className="mt-1.5 block truncate text-sm font-medium group-hover:underline">{item.name}</span>
+      </a>
+      <figcaption>
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
+          {/* TMDB's score, labelled as the signed-in cards label it (#1260). */}
+          {item.rating != null && item.rating > 0 && (
+            <>
+              {" · "}
+              <span role="img" aria-label={`TMDB: ${ratingLabel(item.rating)}`}>
+                <span aria-hidden="true">TMDB {formatRating(item.rating)}</span>
+              </span>
+            </>
+          )}
+        </p>
+        {item.genres && item.genres.length > 0 && (
+          <p className="truncate text-xs" style={{ color: "var(--text-dim)" }}>
+            {item.genres.slice(0, 2).join(", ")}
+          </p>
+        )}
+        {tmdb && (
+          <a
+            href={imdbUrl(item.imdbId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${item.name} on IMDb`}
+            className="text-2xs font-medium underline-offset-2 hover:underline"
+            style={{ color: "var(--text-mute)" }}
+          >
+            IMDb
+          </a>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
 
 /**
  * A shared list, for someone with the link and no account here.
@@ -138,29 +198,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
           ) : (
             <PosterGrid density="library">
               {state.data.items.map((item) => (
-                <figure key={`${item.type}:${item.imdbId}`} className="min-w-0">
-                  <Poster src={item.poster ?? undefined} alt={item.name} className="aspect-[2/3] w-full rounded-lg" />
-                  <figcaption className="mt-1.5">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-                      {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
-                      {/* TMDB's score, labelled as the signed-in cards label it (#1260). */}
-                      {item.rating != null && item.rating > 0 && (
-                        <>
-                          {" · "}
-                          <span role="img" aria-label={`TMDB: ${ratingLabel(item.rating)}`}>
-                            <span aria-hidden="true">TMDB {formatRating(item.rating)}</span>
-                          </span>
-                        </>
-                      )}
-                    </p>
-                    {item.genres && item.genres.length > 0 && (
-                      <p className="truncate text-xs" style={{ color: "var(--text-dim)" }}>
-                        {item.genres.slice(0, 2).join(", ")}
-                      </p>
-                    )}
-                  </figcaption>
-                </figure>
+                <SharedTitle key={`${item.type}:${item.imdbId}`} item={item} />
               ))}
             </PosterGrid>
           )}

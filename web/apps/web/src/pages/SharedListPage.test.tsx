@@ -101,7 +101,33 @@ describe("SharedListPage", () => {
     // No rating and no genres: the caption as it was.
     const plain = screen.getByText("Series · 2022");
     expect(plain.textContent).toBe("Series · 2022");
-    expect(plain.closest("figcaption")?.querySelectorAll("p")).toHaveLength(2);
+    expect(plain.closest("figcaption")?.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("links each title out: to TMDB when its id is known, else to IMDb (#1259)", async () => {
+    answer(200, {
+      list: { name: "Dunes", description: null, itemCount: 3 },
+      items: [
+        { type: "movie", imdbId: "tt1", name: "Dune", year: 2021, poster: null, tmdbId: 438631 },
+        { type: "series", imdbId: "tt2", name: "Severance", year: 2022, poster: null, tmdbId: 95396 },
+        { type: "movie", imdbId: "tt3", name: "Solaris", year: 1972, poster: null, tmdbId: null },
+      ],
+    });
+
+    render(<SharedListPage listId={ID} shareKey={KEY} />);
+
+    const dune = await screen.findByRole("link", { name: "Dune on TMDB" });
+    expect(dune).toHaveAttribute("href", "https://www.themoviedb.org/movie/438631");
+    expect(dune).toHaveAttribute("target", "_blank");
+    expect(dune).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("link", { name: "Dune on IMDb" })).toHaveAttribute("href", "https://www.imdb.com/title/tt1/");
+    expect(screen.getByRole("link", { name: "Severance on TMDB" })).toHaveAttribute("href", "https://www.themoviedb.org/tv/95396");
+
+    const solaris = screen.getByRole("link", { name: "Solaris on IMDb" });
+    expect(solaris).toHaveAttribute("href", "https://www.imdb.com/title/tt3/");
+    expect(solaris).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByRole("link", { name: "Solaris on TMDB" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /on IMDb$/ })).toHaveLength(3);
   });
 
   it("says when it shows only the first part of a long list (#998)", async () => {

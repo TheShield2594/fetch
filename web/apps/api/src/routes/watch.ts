@@ -340,7 +340,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     if (body.dateUnknown !== undefined && typeof body.dateUnknown !== "boolean") {
       return reply.code(400).send({ error: "dateUnknown must be a boolean" });
     }
-    const dateUnknown = body.dateUnknown as boolean | undefined;
+    const dateUnknown = body.dateUnknown;
 
     const event = await prisma.watchEvent.findFirst({ where: { id: eventId, profileId } });
     if (!event) return reply.code(404).send({ error: "Watch event not found" });

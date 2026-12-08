@@ -1,7 +1,8 @@
 import { userMessage } from "../../utils/userMessage";
 import { useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
-import { api, type ExportPayload, type ExternalImportFormat } from "../../api";
+import { api, type AccountImportPreview, type AccountImportResult, type ExportPayload, type ExternalImportFormat } from "../../api";
+import { accountDataApi, downloadAccountExport } from "../../api/accountData";
 import { useProfile } from "../../hooks/useProfile";
 import { Check, AlertCircle, Download, Eraser, Upload } from "lucide-react";
 import { SelectField } from "../SelectField";
@@ -9,6 +10,7 @@ import { ConfirmReview } from "../ConfirmReview";
 import { downloadProfileExport } from "../../utils/exportDownload";
 import { StremioImportSection } from "./StremioImportSection";
 import { DuplicateWatchesSection } from "./DuplicateWatchesSection";
+import { AccountImportReview } from "./AccountImportReview";
 
 /**
  * The versions of the Fetch export the server reads back. Version 2 added list
@@ -141,6 +143,24 @@ export function previewJsonExport(
   return { payload, parts, replacesSettings, restoresTvDocuments: tvSettings || homeLayout };
 }
 
+/** Whether `parsed` is an account export (`GET /export/account`) rather than one profile's. */
+export const isAccountExport = (parsed: unknown): boolean =>
+  Boolean(parsed && typeof parsed === "object" && (parsed as { kind?: unknown }).kind === "account");
+
+/** One line per profile of an account import: where it went, or why it didn't. */
+export function accountImportLines(result: AccountImportResult): { ok: boolean; text: string }[] {
+  return result.profiles.map((row) => {
+    if (row.status !== "imported") return { ok: false, text: `${row.name}: not imported. ${row.error}` };
+    const s = row.summary;
+    const where = row.created ? `a new profile, ${row.profileName}` : row.profileName;
+    const text =
+      `${row.name} into ${where}: ${plural(s.watchEvents, "watch event", "watch events")}, ` +
+      `${plural(s.listItems, "list item", "list items")}, ${plural(s.ratings, "rating", "ratings")}` +
+      (s.playback ? `, ${plural(s.playback, "resume point", "resume points")}` : "");
+    return { ok: true, text };
+  });
+}
+
 const REQUIRED_CSV_COLUMNS = ["imdbid", "type", "watchedat"];
 
 /** Reads a watch-history CSV, or says why the server would refuse it. */
@@ -163,6 +183,15 @@ export function DataSettings() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importResult, setImportResult] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [exportingAll, setExportingAll] = useState(false);
+  const [exportAllResult, setExportAllResult] = useState<string | null>(null);
+  const [accountReview, setAccountReview] = useState<{
+    fileName: string;
+    file: unknown;
+    preview: AccountImportPreview;
+  } | null>(null);
+  const [accountResult, setAccountResult] = useState<{ ok: boolean; text: string }[] | null>(null);
+  const [reviewing, setReviewing] = useState(false);
 
   const [externalFormat, setExternalFormat] = useState<ExternalFormat>("letterboxd-diary");
   const [externalListName, setExternalListName] = useState("");
@@ -190,7 +219,42 @@ export function DataSettings() {
     }
   };
 
+  // Every profile this browser can open, in one file; a PIN profile not
+  // unlocked here is left out, and named so nobody thinks the file is whole.
+  const handleExportAll = async () => {
+    setExportingAll(true);
+    setExportAllResult(null);
+    setImportError(null);
+    try {
+      const { exported, skipped } = await downloadAccountExport();
+      setExportAllResult(
+        `Exported ${plural(exported, "profile", "profiles")}.` +
+          (skipped.length > 0 ? ` Left out because their PIN wasn't entered on this browser: ${skipped.join(", ")}.` : "")
+      );
+    } catch (err) {
+      setImportError(userMessage(err, "Export failed"));
+    } finally {
+      setExportingAll(false);
+    }
+  };
+
+  // The review step for an account file, or a single profile's sent the same way.
+  const openAccountReview = async (fileName: string, file: unknown) => {
+    setReviewing(true);
+    try {
+      const preview = await accountDataApi.previewAccountImport(file);
+      setPreview(null);
+      setAccountReview({ fileName, file, preview });
+    } catch (err) {
+      setImportError(userMessage(err, "That file can't be imported"));
+    } finally {
+      setReviewing(false);
+    }
+  };
+
   const clearMessages = () => {
+    setAccountReview(null);
+    setAccountResult(null);
     setImportResult(null);
     setImportError(null);
     setExternalResult(null);
@@ -200,7 +264,19 @@ export function DataSettings() {
   // Picking a file only reads it: nothing is sent until the preview is confirmed.
   const pickJsonFile = async (file: File) => {
     clearMessages();
-    const read = previewJsonExport(await file.text());
+    const text = await file.text();
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // previewJsonExport says so below.
+    }
+    if (isAccountExport(parsed)) {
+      setPreview(null);
+      await openAccountReview(file.name, parsed);
+      return;
+    }
+    const read = previewJsonExport(text);
     if ("error" in read) {
       setPreview(null);
       setImportError(read.error);
@@ -337,7 +413,20 @@ export function DataSettings() {
         busy={importing}
         disabled={preview.kind === "json" ? preview.parts.length === 0 : preview.rows === 0}
         className="space-y-3 rounded-xl border p-3"
-      />
+      >
+        {preview.kind === "json" && (
+          // The account import's review step takes one profile's file too, for
+          // putting it into a profile other than this one, or a new one.
+          <button
+            type="button"
+            onClick={() => void openAccountReview(preview.fileName, preview.payload)}
+            disabled={importing || reviewing}
+            className="btn-secondary btn-sm"
+          >
+            {reviewing ? <DotSpinner size={14} /> : <Upload size={14} />} Choose another profile for it
+          </button>
+        )}
+      </ConfirmReview>
     ) : null;
 
   return (
@@ -362,9 +451,23 @@ export function DataSettings() {
 
       <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
         <div>
+          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Export all profiles</p>
+          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+            One file with every profile you can open here. A profile with a PIN is only included if its PIN was
+            entered on this browser. Import the file below to restore them, here or on another account.
+          </p>
+        </div>
+        <button type="button" onClick={() => void handleExportAll()} disabled={exportingAll} className="btn-secondary">
+          {exportingAll ? <><DotSpinner size={16} /> Exporting…</> : <><Download size={16} /> Export all profiles</>}
+        </button>
+        {exportAllResult && <p role="status" className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {exportAllResult}</p>}
+      </div>
+
+      <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+        <div>
           <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Import into {profileName}</p>
           <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-            Restore from a Fetch JSON export, or import watch history from a CSV file with columns <code>imdbId,type,season,episode,watchedAt</code>.
+            Restore from a Fetch JSON export (one profile&apos;s, or all profiles&apos;), or import watch history from a CSV file with columns <code>imdbId,type,season,episode,watchedAt</code>.
             You&apos;ll see what the file holds before anything is imported.
           </p>
         </div>
@@ -410,6 +513,28 @@ export function DataSettings() {
           </button>
         </div>
         {previewPanel("fetch")}
+        {reviewing && !preview && <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={14} /> Reading the file…</p>}
+        {accountReview && (
+          <AccountImportReview
+            fileName={accountReview.fileName}
+            file={accountReview.file}
+            preview={accountReview.preview}
+            onCancel={() => setAccountReview(null)}
+            onImported={(result) => {
+              setAccountReview(null);
+              setAccountResult(accountImportLines(result));
+            }}
+          />
+        )}
+        {accountResult && (
+          <ul role="status" className="space-y-1 text-sm">
+            {accountResult.map((line) => (
+              <li key={line.text} className={`flex items-center gap-2 ${line.ok ? "text-success" : "text-danger"}`}>
+                {line.ok ? <Check size={16} /> : <AlertCircle size={16} />} {line.text}
+              </li>
+            ))}
+          </ul>
+        )}
         {importResult && <p className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {importResult}</p>}
         {importError && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {importError}</p>}
       </div>

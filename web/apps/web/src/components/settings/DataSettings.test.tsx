@@ -17,6 +17,17 @@ vi.mock("../../api", async (importOriginal) => {
     },
   };
 });
+const accountDataMock = vi.hoisted(() => ({
+  exportAccount: vi.fn(),
+  previewAccountImport: vi.fn(),
+  importAccount: vi.fn(),
+}));
+// Onto the module's own object, so downloadAccountExport calls the mock too.
+vi.mock("../../api/accountData", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/accountData")>();
+  Object.assign(actual.accountDataApi, accountDataMock);
+  return actual;
+});
 vi.mock("../../hooks/useAccount", () => ({ useAccount: () => ({ account: null, isAdmin: false, refresh: () => {} }) }));
 vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: { id: "p1", name: "Alex" } }) }));
 
@@ -223,5 +234,113 @@ describe("DataSettings", () => {
 
     await waitFor(() => expect(api.clearProfileData).toHaveBeenCalledWith({ history: true }));
     expect(await screen.findByRole("status")).toHaveTextContent("Cleared 12 watch events and 2 resume points.");
+  });
+
+  describe("all profiles", () => {
+    const ACCOUNT_FILE = { kind: "account", version: 2, exportedAt: "2026-12-01T00:00:00Z", profiles: [EXPORT], skipped: [] };
+    const PREVIEW = {
+      kind: "account",
+      entries: [
+        { index: 0, name: "Alex", isKidsProfile: false, match: { id: "p1", name: "Alex" }, blocked: null },
+        { index: 1, name: "Robin", isKidsProfile: false, match: null, blocked: null },
+        { index: 2, name: "Kid", isKidsProfile: false, match: { id: "p2", name: "Kid" }, blocked: "kids_target" },
+      ],
+      skipped: ["Sam"],
+      canCreateProfiles: true,
+      profiles: [
+        { id: "p1", name: "Alex", isKidsProfile: false, locked: false },
+        { id: "p2", name: "Kid", isKidsProfile: true, locked: false },
+        { id: "p3", name: "Sam", isKidsProfile: false, locked: true },
+      ],
+    };
+
+    it("exports every profile and names the ones left out for their PIN", async () => {
+      accountDataMock.exportAccount.mockResolvedValue({ ...ACCOUNT_FILE, skipped: [{ name: "Sam" }] });
+      const createObjectURL = vi.fn(() => "blob:x");
+      Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.click(screen.getByRole("button", { name: "Export all profiles" }));
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Exported 1 profile. Left out because their PIN wasn't entered on this browser: Sam."
+      );
+      expect(click).toHaveBeenCalled();
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toMatch(/^fetch-export-account-\d{4}-\d{2}-\d{2}\.json$/);
+      click.mockRestore();
+    });
+
+    it("reviews an account file before importing, with blocked rows explained and left out", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue(PREVIEW);
+      accountDataMock.importAccount.mockResolvedValue({
+        status: "imported",
+        profiles: [
+          {
+            entryIndex: 0,
+            name: "Alex",
+            status: "imported",
+            profileId: "p1",
+            profileName: "Alex",
+            created: false,
+            summary: { lists: 0, listItems: 3, watchEvents: 2, seriesProgress: 1, ratings: 0 },
+          },
+          {
+            entryIndex: 1,
+            name: "Robin",
+            status: "imported",
+            profileId: "p9",
+            profileName: "Robin",
+            created: true,
+            summary: { lists: 0, listItems: 0, watchEvents: 1, seriesProgress: 0, ratings: 1 },
+          },
+        ],
+      });
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(ACCOUNT_FILE), "all.json", "application/json"));
+
+      const review = await screen.findByRole("alertdialog", { name: "Import all.json?" });
+      expect(accountDataMock.previewAccountImport).toHaveBeenCalledWith(ACCOUNT_FILE);
+      expect(review).toHaveTextContent("Not in the file, for their PIN: Sam.");
+      expect(within(review).getByRole("combobox", { name: "Import Alex into" })).toHaveValue("p1");
+      expect(within(review).getByRole("combobox", { name: "Import Robin into" })).toHaveValue("new");
+      const kid = within(review).getByRole("combobox", { name: "Import Kid into" });
+      expect(kid).toHaveValue("skip");
+      expect(review).toHaveTextContent("Kid is a kids profile, so it can't take a grown-up's lists and history.");
+      // A kids profile and a locked one can't be picked for a grown-up's entry.
+      expect(within(kid).getByRole("option", { name: "Kid (kids profile)" })).toBeDisabled();
+      expect(within(kid).getByRole("option", { name: "Sam (PIN not entered)" })).toBeDisabled();
+      expect(accountDataMock.importAccount).not.toHaveBeenCalled();
+
+      await user.click(within(review).getByRole("button", { name: "Import" }));
+
+      expect(accountDataMock.importAccount).toHaveBeenCalledWith(ACCOUNT_FILE, [
+        { entryIndex: 0, targetProfileId: "p1" },
+        { entryIndex: 1, targetProfileId: "new" },
+      ]);
+      const result = await screen.findByRole("status");
+      expect(result).toHaveTextContent("Alex into Alex: 2 watch events, 3 list items, 0 ratings");
+      expect(result).toHaveTextContent("Robin into a new profile, Robin: 1 watch event, 0 list items, 1 rating");
+    });
+
+    it("keeps the single-profile flow, and can send the file through the account review", async () => {
+      accountDataMock.previewAccountImport.mockResolvedValue({ ...PREVIEW, kind: "profile", entries: [PREVIEW.entries[0]], skipped: [] });
+      const user = userEvent.setup();
+      render(<DataSettings />);
+
+      await user.upload(fileInputs()[0]!, file(JSON.stringify(EXPORT), "backup.json", "application/json"));
+      const single = await screen.findByRole("alertdialog", { name: "Import backup.json?" });
+      expect(single).toHaveTextContent("Importing adds it to Alex");
+      expect(accountDataMock.previewAccountImport).not.toHaveBeenCalled();
+
+      await user.click(within(single).getByRole("button", { name: "Choose another profile for it" }));
+
+      expect(accountDataMock.previewAccountImport).toHaveBeenCalledWith(EXPORT);
+      const review = await screen.findByRole("alertdialog", { name: "Import backup.json?" });
+      expect(within(review).getByRole("combobox", { name: "Import Alex into" })).toBeInTheDocument();
+    });
   });
 });

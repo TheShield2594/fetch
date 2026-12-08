@@ -799,6 +799,54 @@ export type ImportSummary = {
   homeLayout?: boolean;
 };
 
+/** `GET /export/account`: one export per profile this browser can open. */
+export type AccountExportFile = {
+  kind: "account";
+  version: number;
+  exportedAt: string;
+  profiles: ExportPayload[];
+  /** PIN profiles not unlocked here, so not in the file. */
+  skipped: Array<{ name: string }>;
+};
+
+/** Why an entry of an account file can't go where it was matched. */
+export type AccountImportBlock = "kids_target" | "pin_locked" | "parental_authority" | "unreadable";
+
+/** `POST /import/account/preview`: the review step of an account import. */
+export type AccountImportPreview = {
+  kind: "account" | "profile";
+  entries: Array<{
+    index: number;
+    name: string;
+    isKidsProfile: boolean;
+    /** The account's profile of the same name; null when one will be created. */
+    match: { id: string; name: string } | null;
+    blocked: AccountImportBlock | null;
+    error?: string;
+  }>;
+  /** Profiles the file says were left out of it for their PIN. */
+  skipped: string[];
+  canCreateProfiles: boolean;
+  profiles: Array<{ id: string; name: string; isKidsProfile: boolean; locked: boolean }>;
+};
+
+/** `POST /import/account`: one row per entry imported or attempted. */
+export type AccountImportResult = {
+  status: string;
+  profiles: Array<
+    | {
+        entryIndex: number;
+        name: string;
+        status: "imported";
+        profileId: string;
+        profileName: string;
+        created: boolean;
+        summary: ImportSummary;
+      }
+    | { entryIndex: number; name: string; status: "failed"; error: string; code?: string }
+  >;
+};
+
 export type JobFailure = {
   job: string;
   message: string;

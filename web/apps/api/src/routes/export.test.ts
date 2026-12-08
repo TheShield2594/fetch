@@ -7,7 +7,7 @@ import { recordNotFound } from "../lib/test-fixtures/prisma-errors.js";
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 
 const prismaMock = {
-  profile: { findUnique: vi.fn(), update: vi.fn() },
+  profile: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   profileCollections: { findUnique: vi.fn(), upsert: vi.fn() },
   list: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   watchEvent: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), createMany: vi.fn() },
@@ -29,7 +29,7 @@ const transactionLog: { committed: number; rolledBack: number } = { committed: 0
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
-const profileLibMock = { hasParentalAuthority: vi.fn(), invalidateProfileCache: vi.fn() };
+const profileLibMock = { hasParentalAuthority: vi.fn(), invalidateProfileCache: vi.fn(), mayEditProfile: vi.fn() };
 vi.mock("../lib/profile.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/profile.js")>();
   return {
@@ -40,8 +40,16 @@ vi.mock("../lib/profile.js", async (importOriginal) => {
     loosensParentalLimits: actual.loosensParentalLimits,
     withoutLoosenedLimits: actual.withoutLoosenedLimits,
     hasParentalAuthority: profileLibMock.hasParentalAuthority,
+    mayEditProfile: profileLibMock.mayEditProfile,
+    PARENTAL_AUTHORITY_RESPONSE: actual.PARENTAL_AUTHORITY_RESPONSE,
   };
 });
+
+// The account import creates profiles through POST /profiles' rules, which
+// profiles.test.ts covers; here it only has to be asked, in the transaction.
+const profileCreateMock = { createProfileForRequest: vi.fn() };
+vi.mock("../lib/profile-create.js", () => profileCreateMock);
+vi.mock("../lib/sessions.js", () => ({ findAdminAccountId: vi.fn(async () => null) }));
 
 const watchlistMock = { getDefaultWatchlist: vi.fn() };
 vi.mock("../lib/watchlist.js", () => watchlistMock);
@@ -79,6 +87,9 @@ const resetMocks = () => {
   prismaMock.profile.update.mockResolvedValue({});
   playbackLibMock.importPlaybackProgress.mockImplementation(async (_profileId: string, rows: unknown[]) => rows.length);
   profileLibMock.hasParentalAuthority.mockResolvedValue(true);
+  // An open profile, or one whose PIN was entered: tests of a locked one say so.
+  profileLibMock.mayEditProfile.mockImplementation((_request: unknown, profile: { pinHash: string | null }) => !profile.pinHash);
+  prismaMock.profile.findMany.mockResolvedValue([]);
   prismaMock.listItem.count.mockResolvedValue(0);
   prismaMock.tag.findMany.mockResolvedValue([]);
   prismaMock.tag.createMany.mockImplementation(({ data }: { data: unknown[] }) => ({ count: data.length }));
@@ -1337,6 +1348,301 @@ describe("export routes", () => {
           pausedAt: "2026-10-20T20:15:00.000Z",
         },
       ]);
+    });
+  });
+
+  describe("account export and import", () => {
+    const ALEX = { id: "22222222-2222-4222-8222-222222222222", name: "Alex", pinHash: null, isKidsProfile: false };
+    const KID = { id: "33333333-3333-4333-8333-333333333333", name: "Kid", pinHash: null, isKidsProfile: true };
+    const LOCKED = { id: "44444444-4444-4444-8444-444444444444", name: "Sam", pinHash: "scrypt$x", isKidsProfile: false };
+
+    const entry = (name: string, settings: Record<string, unknown> = {}) => ({
+      version: 2,
+      exportedAt: "2026-12-01T00:00:00.000Z",
+      profile: { name, settings },
+      lists: [
+        {
+          name: "Comfort films",
+          kind: "custom",
+          items: [{ type: "movie", imdbId: "tt0111161", addedAt: "2026-04-01T00:00:00.000Z" }],
+        },
+      ],
+      watchEvents: [],
+      seriesProgress: [],
+      ratings: [],
+      playback: [],
+    });
+    const accountFile = (...profiles: unknown[]) => ({
+      kind: "account",
+      version: 2,
+      exportedAt: "2026-12-01T00:00:00.000Z",
+      profiles,
+      skipped: [],
+    });
+
+    beforeEach(() => {
+      prismaMock.profile.findMany.mockResolvedValue([ALEX, KID, LOCKED]);
+      prismaMock.list.findFirst.mockResolvedValue(null);
+      prismaMock.list.create.mockImplementation(({ data }: { data: { profileId: string } }) => ({
+        id: `list-of-${data.profileId}`,
+        ...data,
+      }));
+    });
+
+    it("exports every profile the request can open and lists a locked PIN profile as skipped", async () => {
+      prismaMock.profile.findUnique.mockImplementation(
+        ({ where }: { where: { id: string } }) => [ALEX, KID, LOCKED].find((profile) => profile.id === where.id) ?? null
+      );
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/export/account" });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body).toEqual(expect.objectContaining({ kind: "account", version: 2, skipped: [{ name: "Sam" }] }));
+      expect(body.profiles.map((profile: { profile: { name: string } }) => profile.profile.name)).toEqual(["Alex", "Kid"]);
+      // Nothing of the locked profile's was even read.
+      const readFor = prismaMock.list.findMany.mock.calls.map(
+        ([args]) => (args as { where: { profileId: string } }).where.profileId
+      );
+      expect(readFor).toEqual([ALEX.id, KID.id]);
+    });
+
+    it("previews entries matched by name, ignoring case, and marks missing ones as new", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account/preview",
+        payload: accountFile(entry("alex"), entry("Robin")),
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.kind).toBe("account");
+      expect(body.entries).toEqual([
+        { index: 0, name: "alex", isKidsProfile: false, match: { id: ALEX.id, name: "Alex" }, blocked: null },
+        { index: 1, name: "Robin", isKidsProfile: false, match: null, blocked: null },
+      ]);
+      expect(body.profiles).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: LOCKED.id, locked: true }),
+          expect.objectContaining({ id: KID.id, isKidsProfile: true, locked: false }),
+        ])
+      );
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("blocks a kids profile receiving a grown-up's entry, and a PIN profile not unlocked here", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account/preview",
+        payload: accountFile(entry("Kid"), entry("Kid", { isKidsProfile: true }), entry("Sam")),
+      });
+
+      expect(response.json().entries.map((row: { blocked: string | null }) => row.blocked)).toEqual([
+        "kids_target",
+        null,
+        "pin_locked",
+      ]);
+    });
+
+    it("says a new profile can't be made without parental authority", async () => {
+      profileLibMock.hasParentalAuthority.mockResolvedValue(false);
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account/preview",
+        payload: accountFile(entry("Robin")),
+      });
+      expect(response.json().entries[0].blocked).toBe("parental_authority");
+    });
+
+    it("reads a single-profile export as one entry", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/import/account/preview", payload: entry("Alex") });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(
+        expect.objectContaining({
+          kind: "profile",
+          entries: [expect.objectContaining({ index: 0, match: { id: ALEX.id, name: "Alex" } })],
+        })
+      );
+    });
+
+    it("refuses a file that is neither kind of export", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/import/account/preview", payload: { hello: "world" } });
+      expect(response.statusCode).toBe(400);
+    });
+
+    it("refuses to put a grown-up's entry into a kids profile, before writing anything", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Alex"), entry("Grown-up")),
+          mapping: [
+            { entryIndex: 0, targetProfileId: ALEX.id },
+            { entryIndex: 1, targetProfileId: KID.id },
+          ],
+        },
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toEqual(expect.objectContaining({ code: "kids_target", entryIndex: 1 }));
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("refuses a PIN profile whose PIN wasn't entered", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: { file: accountFile(entry("Sam")), mapping: [{ entryIndex: 0, targetProfileId: LOCKED.id }] },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().code).toBe("pin_locked");
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("refuses a profile outside the account as not found", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Alex")),
+          mapping: [{ entryIndex: 0, targetProfileId: "55555555-5555-4555-8555-555555555555" }],
+        },
+      });
+      expect(response.statusCode).toBe(404);
+    });
+
+    it("refuses an oversized entry before any entry is written", async () => {
+      const big = { ...entry("Robin"), ratings: Array.from({ length: MAX_IMPORT_ROWS + 1 }, () => ({})) };
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Alex"), big),
+          mapping: [
+            { entryIndex: 0, targetProfileId: ALEX.id },
+            { entryIndex: 1, targetProfileId: "new" },
+          ],
+        },
+      });
+
+      expect(response.statusCode).toBe(413);
+      expect(response.json().entryIndex).toBe(1);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("merges into an existing profile without touching its settings", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Alex", { avatarId: "fetch:panda", maxRating: "OLDER_KIDS" })),
+          mapping: [{ entryIndex: 0, targetProfileId: ALEX.id }],
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().profiles).toEqual([
+        expect.objectContaining({ entryIndex: 0, status: "imported", profileId: ALEX.id, created: false }),
+      ]);
+      expect(prismaMock.list.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ profileId: ALEX.id, name: "Comfort films" }),
+      });
+      expect(prismaMock.profile.update).not.toHaveBeenCalled();
+      expect(profileCreateMock.createProfileForRequest).not.toHaveBeenCalled();
+    });
+
+    it("creates a missing profile with the source's kids flag and limits, in the entry's transaction", async () => {
+      const NEW_ID = "66666666-6666-4666-8666-666666666666";
+      profileCreateMock.createProfileForRequest.mockResolvedValue({ ok: true, profile: { id: NEW_ID, name: "Robin" } });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Robin", { isKidsProfile: true, maxRating: "OLDER_KIDS", avatarId: "fetch:panda" })),
+          mapping: [{ entryIndex: 0, targetProfileId: "new" }],
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(profileCreateMock.createProfileForRequest).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ name: "Robin", isKidsProfile: true, maxRating: "OLDER_KIDS", avatarId: "fetch:panda" }),
+        prismaMock
+      );
+      expect(prismaMock.list.create).toHaveBeenCalledWith({ data: expect.objectContaining({ profileId: NEW_ID }) });
+      expect(response.json().profiles[0]).toEqual(expect.objectContaining({ profileId: NEW_ID, created: true }));
+      expect(profileLibMock.invalidateProfileCache).toHaveBeenCalled();
+    });
+
+    it("reports a profile that couldn't be created, and still imports the others", async () => {
+      profileCreateMock.createProfileForRequest.mockResolvedValue({
+        ok: false,
+        status: 409,
+        body: { error: "needs a grown-up", code: "last_grown_up_profile" },
+      });
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: {
+          file: accountFile(entry("Robin", { isKidsProfile: true }), entry("Alex")),
+          mapping: [
+            { entryIndex: 0, targetProfileId: "new" },
+            { entryIndex: 1, targetProfileId: ALEX.id },
+          ],
+        },
+      });
+
+      expect(response.json().profiles).toEqual([
+        expect.objectContaining({ entryIndex: 0, status: "failed", code: "last_grown_up_profile" }),
+        expect.objectContaining({ entryIndex: 1, status: "imported" }),
+      ]);
+    });
+
+    it("needs parental authority to create a profile", async () => {
+      profileLibMock.hasParentalAuthority.mockResolvedValue(false);
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: { file: accountFile(entry("Robin")), mapping: [{ entryIndex: 0, targetProfileId: "new" }] },
+      });
+      expect(response.statusCode).toBe(403);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("takes a single-profile export as one entry", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: { file: entry("Alex"), mapping: [{ entryIndex: 0, targetProfileId: ALEX.id }] },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().profiles).toEqual([expect.objectContaining({ status: "imported", profileId: ALEX.id })]);
+    });
+
+    it("refuses a mapping that names no entry of the file", async () => {
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/import/account",
+        payload: { file: accountFile(entry("Alex")), mapping: [{ entryIndex: 3, targetProfileId: ALEX.id }] },
+      });
+      expect(response.statusCode).toBe(400);
     });
   });
 });

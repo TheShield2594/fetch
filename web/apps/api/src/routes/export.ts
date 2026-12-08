@@ -2,7 +2,16 @@ import { ItemType, ListItemType, ListKind, ListSortMode, MetadataType, Prisma, W
 import { isListSortMode } from "../lib/list-sort.js";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { prisma } from "../lib/prisma.js";
-import { hasParentalAuthority, invalidateProfileCache, resolveProfile } from "../lib/profile.js";
+import {
+  hasParentalAuthority,
+  invalidateProfileCache,
+  mayEditProfile,
+  PARENTAL_AUTHORITY_RESPONSE,
+  resolveProfile,
+} from "../lib/profile.js";
+import { createProfileForRequest } from "../lib/profile-create.js";
+import { accountScope } from "../lib/request-auth.js";
+import { findAdminAccountId } from "../lib/sessions.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { parseProfileAttributes, PROFILE_VIEW_SELECT, type ProfileAttributeUpdate } from "../lib/profile-view.js";
 import { type CollectionJson, validateCollections } from "../lib/collections.js";
@@ -709,7 +718,15 @@ export const writeProfileImport = async (
   request: FastifyRequest,
   profileId: string,
   prepared: PreparedImport,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
+  options: {
+    /**
+     * Whether the file's profile settings (appearance, parental limits) are
+     * restored over the profile's own. The account import passes false: a
+     * profile it creates already has them, and one it merges into keeps its own.
+     */
+    restoreSettings?: boolean;
+  } = {}
 ): Promise<{ summary: ImportSummary; profileRestored: boolean }> => {
   const {
     listInputs,
@@ -840,7 +857,7 @@ export const writeProfileImport = async (
     summary.droppedShows = dropped.count;
   }
 
-  if (Object.keys(settingsData).length > 0) {
+  if (options.restoreSettings !== false && Object.keys(settingsData).length > 0) {
     // The check and the write are one step (lib/parental-write.ts), so
     // a grown-up tightening the limits mid-import can't be undone by it.
     const restored = await writeProfileGuarded(profileId, settingsData, {
@@ -955,6 +972,89 @@ export const importIntoProfile = async (
   return { ok: true, summary: written.summary };
 };
 
+/**
+ * The most profiles one account file may carry. An account has a handful; the
+ * cap only stops a hand-made file from turning one request into an unbounded
+ * number of transactions.
+ */
+const MAX_ACCOUNT_IMPORT_ENTRIES = 50;
+
+const ACCOUNT_PROFILE_SELECT = { id: true, name: true, pinHash: true, isKidsProfile: true } as const;
+type AccountProfile = { id: string; name: string; pinHash: string | null; isKidsProfile: boolean };
+
+/**
+ * The caller's account's profiles, oldest first. `API_TOKEN` acts for the
+ * admin's account, where `POST /profiles` puts the profiles it makes.
+ */
+const findAccountProfiles = async (request: FastifyRequest): Promise<AccountProfile[]> => {
+  const accountId = accountScope(request) ?? (await findAdminAccountId());
+  return prisma.profile.findMany({
+    where: accountId ? { accountId } : {},
+    orderBy: { createdAt: "asc" },
+    select: ACCOUNT_PROFILE_SELECT,
+  });
+};
+
+/** One profile's backup inside a file, as the account import reads it. */
+type AccountEntry = { payload: unknown; name: string; isKidsProfile: boolean };
+
+const entryOf = (payload: unknown): AccountEntry => {
+  const profile = isRecord(payload) && isRecord(payload.profile) ? payload.profile : null;
+  const name = profile && isString(profile.name) ? profile.name.trim() : "Imported profile";
+  const isKidsProfile = Boolean(profile && isRecord(profile.settings) && profile.settings.isKidsProfile === true);
+  return { payload, name, isKidsProfile };
+};
+
+/**
+ * The entries of an account file, or of a single-profile file read as one
+ * entry, so the account import takes either.
+ */
+const readAccountFile = (
+  file: unknown
+): ImportRefusal | { ok: true; kind: "account" | "profile"; entries: AccountEntry[]; skipped: string[] } => {
+  if (isRecord(file) && file.kind === "account") {
+    if (!Array.isArray(file.profiles)) {
+      return { ok: false, status: 400, body: { error: "An account export lists its profiles under `profiles`" } };
+    }
+    if (file.profiles.length > MAX_ACCOUNT_IMPORT_ENTRIES) {
+      return {
+        ok: false,
+        status: 413,
+        body: { error: `An account export can hold at most ${MAX_ACCOUNT_IMPORT_ENTRIES} profiles`, code: "too_many_rows" },
+      };
+    }
+    const skipped = Array.isArray(file.skipped)
+      ? file.skipped.flatMap((entry: unknown) => (isRecord(entry) && isString(entry.name) ? [entry.name.trim()] : []))
+      : [];
+    return { ok: true, kind: "account", entries: file.profiles.map(entryOf), skipped };
+  }
+  if (isRecord(file) && IMPORTABLE_VERSIONS.includes(file.version)) {
+    return { ok: true, kind: "profile", entries: [entryOf(file)], skipped: [] };
+  }
+  return {
+    ok: false,
+    status: 400,
+    body: { error: `Expected an account export, or a profile export with version 1 or ${EXPORT_VERSION}` },
+  };
+};
+
+/** Why an entry can't go into `target`, or null when it can. */
+type TargetBlock = "kids_target" | "pin_locked";
+
+const targetBlock = (request: FastifyRequest, entry: AccountEntry, target: AccountProfile): TargetBlock | null => {
+  // A grown-up's lists and history don't belong in a kids profile.
+  if (target.isKidsProfile && !entry.isKidsProfile) return "kids_target";
+  if (!mayEditProfile(request, target)) return "pin_locked";
+  return null;
+};
+
+const TARGET_BLOCK_MESSAGES: Record<TargetBlock, string> = {
+  kids_target: "A kids profile can only receive data from a kids profile's export",
+  pin_locked: "Enter this profile's PIN before importing into it",
+};
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
 const exportRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -988,6 +1088,179 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     const result = await importIntoProfile(request, request.profileId!, request.body);
     if (!result.ok) return reply.code(result.status).send(result.body);
     return reply.code(200).send({ status: "imported", summary: result.summary });
+  });
+
+  // Every profile of the account this request can open, one backup each. A
+  // PIN profile whose PIN wasn't entered here is left out and named under
+  // `skipped`, so the person knows the file isn't the whole account.
+  app.get("/export/account", async (request) => {
+    const profiles = await findAccountProfiles(request);
+    const payloads: ExportPayload[] = [];
+    const skipped: { name: string }[] = [];
+    // One at a time: each export is already ten queries at once.
+    for (const profile of profiles) {
+      if (mayEditProfile(request, profile)) payloads.push(await buildProfileExport(profile.id));
+      else skipped.push({ name: profile.name });
+    }
+    return {
+      kind: "account",
+      version: EXPORT_VERSION,
+      exportedAt: new Date().toISOString(),
+      profiles: payloads,
+      skipped,
+    };
+  });
+
+  // The review step of the account import: which profile each entry of the
+  // file would go into, matched by name, and which it can't. Writes nothing.
+  app.post<{ Body: unknown }>("/import/account/preview", async (request, reply) => {
+    const read = readAccountFile(request.body);
+    if (!read.ok) return reply.code(read.status).send(read.body);
+
+    const profiles = await findAccountProfiles(request);
+    const canCreateProfiles = await hasParentalAuthority(request);
+    const entries = read.entries.map((entry, index) => {
+      const match = profiles.find((profile) => sameName(profile.name, entry.name)) ?? null;
+      const prepared = prepareProfileImport(entry.payload);
+      const blocked: TargetBlock | "unreadable" | "parental_authority" | null = !prepared.ok
+        ? "unreadable"
+        : match
+          ? targetBlock(request, entry, match)
+          : canCreateProfiles
+            ? null
+            : "parental_authority";
+      return {
+        index,
+        name: entry.name,
+        isKidsProfile: entry.isKidsProfile,
+        // null: no profile of that name, so one will be created.
+        match: match ? { id: match.id, name: match.name } : null,
+        blocked,
+        ...(!prepared.ok ? { error: prepared.body.error } : {}),
+      };
+    });
+
+    return {
+      kind: read.kind,
+      entries,
+      skipped: read.skipped,
+      canCreateProfiles,
+      // For picking another target: each with what would stop an entry going in.
+      profiles: profiles.map((profile) => ({
+        id: profile.id,
+        name: profile.name,
+        isKidsProfile: profile.isKidsProfile,
+        locked: !mayEditProfile(request, profile),
+      })),
+    };
+  });
+
+  // Restores the entries the review step confirmed. Each is merged into the
+  // profile it was mapped to (nothing there is deleted), or into a profile
+  // created for it with the source's kids flag and parental limits. Every
+  // entry is checked before the first write; each is then written in a
+  // transaction of its own, the new profile included, so one that fails
+  // leaves no half-made profile and doesn't undo the others.
+  app.post<{ Body: unknown }>("/import/account", async (request, reply) => {
+    const body = isRecord(request.body) ? request.body : null;
+    const read = readAccountFile(body?.file);
+    if (!read.ok) return reply.code(read.status).send(read.body);
+    if (!Array.isArray(body?.mapping) || body.mapping.length === 0) {
+      return reply.code(400).send({ error: "mapping must list at least one entry and its target" });
+    }
+
+    const profiles = await findAccountProfiles(request);
+    const seen = new Set<number>();
+    type Planned = {
+      entryIndex: number;
+      entry: AccountEntry;
+      prepared: PreparedImport;
+      target: AccountProfile | "new";
+    };
+    const plan: Planned[] = [];
+    for (const raw of body.mapping as unknown[]) {
+      const entryIndex = isRecord(raw) ? raw.entryIndex : undefined;
+      const targetProfileId = isRecord(raw) ? raw.targetProfileId : undefined;
+      if (typeof entryIndex !== "number" || !Number.isInteger(entryIndex) || entryIndex < 0 || entryIndex >= read.entries.length) {
+        return reply.code(400).send({ error: "Each mapping needs the entryIndex of an entry in the file" });
+      }
+      if (seen.has(entryIndex)) return reply.code(400).send({ error: "Each entry can be mapped once", entryIndex });
+      seen.add(entryIndex);
+      const entry = read.entries[entryIndex]!;
+      const prepared = prepareProfileImport(entry.payload);
+      if (!prepared.ok) return reply.code(prepared.status).send({ ...prepared.body, entryIndex });
+
+      if (targetProfileId === "new") {
+        plan.push({ entryIndex, entry, prepared: prepared.prepared, target: "new" });
+        continue;
+      }
+      const target = typeof targetProfileId === "string" ? profiles.find((profile) => profile.id === targetProfileId) : undefined;
+      // Another account's profile answers as a missing one does.
+      if (!target) return reply.code(404).send({ error: "Profile not found", entryIndex });
+      const blocked = targetBlock(request, entry, target);
+      if (blocked) {
+        return reply
+          .code(blocked === "pin_locked" ? 403 : 409)
+          .send({ error: TARGET_BLOCK_MESSAGES[blocked], code: blocked, entryIndex });
+      }
+      plan.push({ entryIndex, entry, prepared: prepared.prepared, target });
+    }
+    if (plan.some((item) => item.target === "new") && !(await hasParentalAuthority(request))) {
+      return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
+    }
+
+    const results: unknown[] = [];
+    let createdAny = false;
+    for (const item of plan) {
+      try {
+        const outcome = await prisma.$transaction(
+          async (tx) => {
+            let target: { id: string; name: string };
+            if (item.target === "new") {
+              // POST /profiles' rules, with the source's appearance, kids flag
+              // and parental limits; a PIN never travels in a backup.
+              const made = await createProfileForRequest(request, { ...item.prepared.settingsData, name: item.entry.name }, tx);
+              if (!made.ok) return { refused: made };
+              target = made.profile;
+            } else {
+              target = item.target;
+            }
+            const written = await writeProfileImport(request, target.id, item.prepared, tx, { restoreSettings: false });
+            return { target, summary: written.summary };
+          },
+          { maxWait: IMPORT_TRANSACTION_MAX_WAIT_MS, timeout: IMPORT_TRANSACTION_TIMEOUT_MS }
+        );
+        if ("refused" in outcome) {
+          results.push({ entryIndex: item.entryIndex, name: item.entry.name, status: "failed", ...outcome.refused.body });
+          continue;
+        }
+        const created = item.target === "new";
+        createdAny ||= created;
+        results.push({
+          entryIndex: item.entryIndex,
+          name: item.entry.name,
+          status: "imported",
+          profileId: outcome.target.id,
+          profileName: outcome.target.name,
+          created,
+          summary: outcome.summary,
+        });
+      } catch (error) {
+        request.log.error({ err: error, entryIndex: item.entryIndex }, "Account import entry failed and was rolled back");
+        results.push({
+          entryIndex: item.entryIndex,
+          name: item.entry.name,
+          status: "failed",
+          error: "This profile's import failed, so nothing from it was saved. Try again in a moment.",
+          code: "import_failed",
+        });
+      }
+    }
+
+    // Only once committed, as for a single import.
+    if (createdAny) invalidateProfileCache();
+
+    return reply.code(200).send({ status: "imported", profiles: results });
   });
 
   app.post<{ Body: unknown }>("/import/csv", async (request, reply) => {

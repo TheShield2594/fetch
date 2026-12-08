@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import { accountScope } from "../lib/request-auth.js";
-import { findAdminAccountId } from "../lib/sessions.js";
+import { createProfileForRequest } from "../lib/profile-create.js";
 import { prisma } from "../lib/prisma.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
@@ -145,50 +145,12 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post<{ Body: unknown }>("/profiles", async (request, reply) => {
-    if (!request.body || typeof request.body !== "object") {
-      return reply.code(400).send({ error: "name is required" });
-    }
-
-    const body = request.body as { name?: unknown; pin?: unknown };
-    if (typeof body.name !== "string" || !body.name.trim()) {
-      return reply.code(400).send({ error: "name is required" });
-    }
-
-    if (body.pin !== undefined && (typeof body.pin !== "string" || !body.pin.trim())) {
-      return reply.code(400).send({ error: "pin must be a non-empty string when provided" });
-    }
-
-    const name = body.name.trim();
-    const pin = typeof body.pin === "string" ? body.pin.trim() : undefined;
-    if (pin !== undefined && !isValidPinFormat(pin)) {
-      return reply.code(400).send({ error: PIN_FORMAT_ERROR });
-    }
-    const attributes = parseProfileAttributes(body);
-    if (!attributes.ok) return reply.code(400).send({ error: attributes.error });
-    // A kids profile adding an unrestricted profile would step around its own
-    // limits, so adding one takes the same authority as loosening them.
-    if (!(await hasParentalAuthority(request))) {
-      return reply.code(403).send(PARENTAL_AUTHORITY_RESPONSE);
-    }
-    const kidsRules = attributes.kidsRules ? resolveKidsRulesWrite(null, attributes.kidsRules) : null;
-    if (kidsRules && !kidsRules.ok) return reply.code(400).send({ error: kidsRules.error });
-    const pinHash = pin ? await hashPin(pin) : null;
-
-    // A profile made with API_TOKEN goes to the admin, who is the operator.
-    const accountId = accountScope(request) ?? (await findAdminAccountId());
-    // A kids profile needs a grown-up beside it to manage it (#980): an
-    // account whose profiles are all kids profiles can't open Settings.
-    if (attributes.data.isKidsProfile === true) {
-      const grownUps = await prisma.profile.count({ where: { accountId, isKidsProfile: false } });
-      if (grownUps === 0) return reply.code(409).send(LAST_GROWN_UP_RESPONSE);
-    }
-    const profile = await prisma.profile.create({
-      data: { name, pinHash, accountId, ...attributes.data, ...(kidsRules?.ok ? kidsRules.data : {}) },
-      select: PROFILE_VIEW_SELECT,
-    });
+    // The rules live in lib/profile-create.ts, shared with the account import.
+    const created = await createProfileForRequest(request, request.body);
+    if (!created.ok) return reply.code(created.status).send(created.body);
     invalidateProfileCache();
 
-    return reply.code(201).send({ profile: toProfileView(profile) });
+    return reply.code(201).send({ profile: toProfileView(created.profile) });
   });
 
   // Locks the profile in use on this browser: expires the website's profile

@@ -173,6 +173,28 @@ describe("Sidebar", () => {
     expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("6");
   });
 
+  it("drops an answer that arrives between an invalidation and the next render", async () => {
+    const shared = (itemCount: number) =>
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount, role: "edit", owner: { profileId: "p", name: "Sam" } });
+    lists.shared = [shared(4)];
+    renderSidebar(true, "/lists");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
+
+    const answers: Array<(value: { lists: CatalogList[] }) => void> = [];
+    lists.respondShared = () => new Promise((resolve) => answers.push(resolve));
+    act(() => invalidate("lists:"));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    // Outside act, so React has not rendered or run cleanups when the old
+    // answer lands right after the second invalidation.
+    invalidate("lists:");
+    answers[0]!({ lists: [shared(5)] });
+    await act(async () => {});
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]!({ lists: [shared(6)] }));
+    expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("6");
+  });
+
   // The bare page is its own destination: with no `?list=`, the row that
   // manages the lists is the one you are on.
   it("marks All Lists current only when no list is open", async () => {

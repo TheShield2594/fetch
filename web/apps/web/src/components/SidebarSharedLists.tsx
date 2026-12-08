@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { CatalogList } from "../api";
@@ -33,16 +33,23 @@ export function SharedRailLists({
   // so ask again rather than wait for the rail to remount. That includes an
   // invalidation while the key is empty because a refetch is still running.
   const [reload, setReload] = useState(0);
+  // The request in flight, aborted the moment an invalidation lands: waiting
+  // for the effect's cleanup would leave a render's gap in which its older
+  // answer could still be cached, and the cache would then look fresh.
+  const inFlight = useRef<AbortController | null>(null);
   useEffect(
     () =>
       subscribe("lists:shared", () => {
-        if (readCache("lists:shared") === undefined) setReload((n) => n + 1);
+        if (readCache("lists:shared") !== undefined) return;
+        inFlight.current?.abort();
+        setReload((n) => n + 1);
       }),
     []
   );
   useEffect(() => {
     if (isFresh("lists:shared")) return;
     const controller = new AbortController();
+    inFlight.current = controller;
     // Silent on failure, as the rail's own lists are: an absent group, not an error.
     // The call itself rather than `listMembersApi`, so the rail, which is in
     // the cold start, carries one line of it rather than the whole module.

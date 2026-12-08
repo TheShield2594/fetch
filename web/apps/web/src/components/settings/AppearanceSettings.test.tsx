@@ -109,7 +109,9 @@ describe("AppearanceSettings", () => {
 
     afterEach(() => {
       vi.unstubAllGlobals();
+      vi.restoreAllMocks();
       html.removeAttribute("data-contrast");
+      delete (window as Window & { __fetchContrast?: string }).__fetchContrast;
     });
 
     it("is off by default, and On sets data-contrast and saves it to this browser", async () => {
@@ -137,6 +139,21 @@ describe("AppearanceSettings", () => {
 
     it("keeps a saved choice", () => {
       window.localStorage.setItem("fetch:contrast", "on");
+      renderAppearance();
+      expect(screen.getByLabelText("Higher contrast")).toHaveValue("on");
+      expect(html).toHaveAttribute("data-contrast", "more");
+    });
+
+    it("keeps an unsaved choice for the rest of the visit when Appearance is opened again", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
+      const user = userEvent.setup();
+      const first = renderAppearance();
+      await user.selectOptions(screen.getByLabelText("Higher contrast"), "on");
+      expect(html).toHaveAttribute("data-contrast", "more");
+      first.unmount();
+
       renderAppearance();
       expect(screen.getByLabelText("Higher contrast")).toHaveValue("on");
       expect(html).toHaveAttribute("data-contrast", "more");

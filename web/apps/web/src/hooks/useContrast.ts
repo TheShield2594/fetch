@@ -22,7 +22,12 @@ export const CONTRAST_OPTIONS: { value: ContrastChoice; label: string }[] = [
 const STORAGE_KEY = "fetch:contrast";
 const QUERY = "(prefers-contrast: more)";
 
+type LiveWindow = Window & { __fetchContrast?: ContrastChoice };
+
 function readChoice(): ContrastChoice {
+  // This visit's choice first: it holds even when the browser refused to save it.
+  const live = (window as LiveWindow).__fetchContrast;
+  if (live) return live;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     return stored === "on" || stored === "system" ? stored : "off";
@@ -42,7 +47,7 @@ export function useContrast() {
   useEffect(() => {
     // Read by public/theme-init.js when the device's setting changes, so the
     // choice holds for this visit even if it can't be saved below.
-    (window as Window & { __fetchContrast?: ContrastChoice }).__fetchContrast = choice;
+    (window as LiveWindow).__fetchContrast = choice;
     try {
       window.localStorage.setItem(STORAGE_KEY, choice);
     } catch {

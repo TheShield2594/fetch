@@ -63,6 +63,9 @@ function waitFor(ready: () => boolean, { afterChange = false } = {}): Promise<vo
 
 let running = false;
 
+/** The card the open title morphed out of, for the morph back on close. */
+let lastSource: WeakRef<HTMLElement> | null = null;
+
 /** Overlays that already arrived through the morph carry this, so their own entrance never plays. */
 export const ENTERED_ATTR = "data-vt-entered";
 const OVERLAY_ENTRANCES = ".overlay-fade, .overlay-dialog, .overlay-sheet, .overlay-panel";
@@ -97,6 +100,9 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
   const doc = document as ViewTransitionDocument;
   // A panel already open is a hop between titles, not a card becoming a page.
   const panelOpen = document.querySelector(`[${TITLE_ART_ATTR}]`) !== null;
+  // Kept for the way back (#1087), weakly: a card that unmounts while the
+  // panel is up is not held on to for it.
+  if (source && !panelOpen) lastSource = typeof WeakRef === "function" ? new WeakRef(source) : null;
   if (!source || running || panelOpen || typeof doc.startViewTransition !== "function" || reducedMotion()) {
     open();
     return;
@@ -129,6 +135,62 @@ export function openWithTransition(source: HTMLElement | null, open: () => void)
     root.classList.remove("vt-title-open");
     running = false;
     open();
+  }
+}
+
+/** On screen, with some of it inside the viewport: a card scrolled away has nowhere to morph back to. */
+function visibleInViewport(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return false;
+  return rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
+}
+
+/**
+ * Closing a title (#1087): the panel's art morphs back into the card it was
+ * opened from, the reverse of `openWithTransition`.
+ *
+ * Only when that card is still in the document and on screen, the browser has
+ * the View Transitions API, motion is allowed and no other transition is
+ * running. Otherwise `fallback` runs — by default `close` itself; the panel
+ * passes its own animated close, so a panel opened from a link, or from a card
+ * that has since scrolled away, fades out as it always has.
+ *
+ * The panel's art carries the name already (`.vt-title-hero`/`.vt-title-poster`
+ * in index.css), so the old snapshot has it; the card takes the name only once
+ * the panel has gone, since two elements named alike would abort the morph.
+ */
+export function closeWithTransition(close: () => void, fallback: () => void = close): void {
+  const doc = document as ViewTransitionDocument;
+  const source = lastSource?.deref() ?? null;
+  const panelArt = document.querySelector(`[${TITLE_ART_ATTR}]`);
+  if (
+    !source ||
+    !source.isConnected ||
+    !panelArt ||
+    running ||
+    typeof doc.startViewTransition !== "function" ||
+    reducedMotion() ||
+    !visibleInViewport(source)
+  ) {
+    fallback();
+    return;
+  }
+  running = true;
+  lastSource = null;
+  const done = () => {
+    source.style.removeProperty("view-transition-name");
+    running = false;
+  };
+  try {
+    const transition = doc.startViewTransition(async () => {
+      close();
+      await waitFor(() => document.querySelector(`[${TITLE_ART_ATTR}]`) === null);
+      if (document.querySelector(`[${TITLE_ART_ATTR}]`) === null) source.style.setProperty("view-transition-name", NAME);
+    });
+    settle(transition, done);
+  } catch {
+    done();
+    close();
   }
 }
 

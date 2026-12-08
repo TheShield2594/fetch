@@ -635,6 +635,31 @@ describe("DetailPanel resume point", () => {
   });
 });
 
+// #1087
+describe("DetailPanel hero", () => {
+  it("fades the backdrop in over a small blurred rendition once it loads", async () => {
+    renderPanel({ item: { ...MOVIE, background: "https://image.tmdb.org/t/p/w500/solaris.jpg" } });
+
+    const backdrop = await screen.findByTestId("detail-hero-backdrop");
+    expect(screen.getByTestId("detail-hero-placeholder")).toHaveAttribute("src", "https://image.tmdb.org/t/p/w300/solaris.jpg");
+    expect(backdrop).toHaveClass("opacity-0");
+
+    backdrop.dispatchEvent(new Event("load"));
+
+    await waitFor(() => expect(backdrop).toHaveClass("opacity-100"));
+  });
+
+  it("closes with its own exit where there is nothing to morph back to", async () => {
+    const user = userEvent.setup();
+    const { props } = renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Close detail panel" }));
+
+    // jsdom runs no animations; the exit's fallback timer closes it.
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+  });
+});
+
 describe("DetailPanel list membership", () => {
   it("asks which lists the title is on rather than trusting what the opener knew", async () => {
     getLists.mockResolvedValue({

@@ -35,6 +35,7 @@ import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
+import { closeWithTransition } from "../../utils/viewTransition";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -53,6 +54,16 @@ function heroBackdropSources(src: string): { src: string; srcSet?: string; sizes
     srcSet: `${tmdbImageAtWidth(image, 780)} 780w, ${tmdbImageAtWidth(image, 1280)} 1280w`,
     sizes: "(min-width: 1024px) 100vw, (min-width: 640px) 672px, 100vw",
   };
+}
+
+/**
+ * The hero's stand-in while the full image loads: the smallest rendition TMDB
+ * has of the same picture (w92 for a poster, w300 for a backdrop, the smallest
+ * width of each), or null for art that isn't a sized TMDB URL.
+ */
+function heroPlaceholderSource(src: string, isPoster: boolean): string | null {
+  const image = parseSizedTmdbImage(src);
+  return image ? tmdbImageAtWidth(image, isPoster ? 92 : 300) : null;
 }
 
 /* ─── Detail Panel ────────────────────────────────────────── */
@@ -96,6 +107,17 @@ export function DetailPanel({
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const trackingHeadingId = useId();
   const { exiting, requestClose, onExitAnimationEnd } = useExitAnimation(onClose);
+  /*
+   * The scrim, Escape and the close button morph the art back into the card
+   * the title was opened from, where they can (#1087) — not after a hop to
+   * another title, whose card that isn't. Everywhere else, and for the
+   * phone's pull-down, the panel's own exit plays.
+   */
+  const openedAsRef = useRef(`${item.type}:${item.imdbId}`);
+  const closePanel = () => {
+    if (openedAsRef.current !== `${item.type}:${item.imdbId}`) requestClose();
+    else closeWithTransition(onClose, requestClose);
+  };
 
   // Undo runs from a toast that outlives the interaction that raised it: the
   // panel can have moved on to a recommendation, or the history behind it can
@@ -108,7 +130,7 @@ export function DetailPanel({
   historyRef.current = history;
 
   useScrollLock();
-  useEscapeKey(requestClose);
+  useEscapeKey(closePanel);
 
   // Following a recommendation swaps the `item` prop on this same instance, so
   // nothing about the panel resets: the scroll container keeps the offset it had,
@@ -512,12 +534,16 @@ export function DetailPanel({
   };
 
   const backdrop = item.background ? heroBackdropSources(item.background) : null;
+  const heroPlaceholder = heroArt ? heroPlaceholderSource(heroArt, heroArtIsPoster) : null;
+  // The backdrop URL that has finished loading, so a hop's new backdrop fades
+  // in again rather than inheriting the last one's "loaded".
+  const [heroLoaded, setHeroLoaded] = useState<string | null>(null);
 
   return (
     <>
       <div
         className={`overlay-scrim fixed inset-0 z-overlay flex items-center justify-center overflow-hidden sm:p-6 lg:p-0 ${staticScrim ? "" : "overlay-fade"} ${exiting ? "overlay-exit" : ""}`}
-        onClick={requestClose}
+        onClick={closePanel}
       >
         {item.background && (
           <img
@@ -553,7 +579,7 @@ export function DetailPanel({
               white-on-it made the X disappear under the pointer on the one
               theme where it mattered most. */}
           <button
-            type="button" onClick={requestClose}
+            type="button" onClick={closePanel}
             className="tap-target bar-glass absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:text-[var(--text)] lg:right-6 lg:top-6"
             style={{ color: "var(--text-dim)" }}
             aria-label="Close detail panel"
@@ -612,18 +638,31 @@ export function DetailPanel({
                 */}
               {heroArt ? (
                 <>
+                  {/* A small rendition, blurred: it is there within a few
+                      kilobytes, so the frame has the picture's colours before
+                      it has the picture (#1087). */}
                   <img
-                    src={heroArt}
+                    src={heroPlaceholder ?? heroArt}
                     alt=""
+                    data-testid="detail-hero-placeholder"
                     className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
                   />
                   {backdrop ? (
                     <img
+                      key={backdrop.src}
                       src={backdrop.src}
                       srcSet={backdrop.srcSet}
                       sizes={backdrop.sizes}
                       alt=""
-                      className="relative h-full w-full object-cover lg:object-[center_20%]"
+                      data-testid="detail-hero-backdrop"
+                      // Fades in over the placeholder rather than popping in.
+                      // A memory-cached image is complete before `onLoad`
+                      // can fire, as Poster's is, and shows at once.
+                      ref={(el) => {
+                        if (el?.complete && el.naturalWidth > 0) setHeroLoaded(backdrop.src);
+                      }}
+                      onLoad={() => setHeroLoaded(backdrop.src)}
+                      className={`title-hero-art relative h-full w-full object-cover transition-opacity duration-slow motion-reduce:transition-none lg:object-[center_20%] ${heroLoaded === backdrop.src ? "opacity-100" : "opacity-0"}`}
                     />
                   ) : (
                     heroArtIsPoster && (

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { navigateWithTransition } from "./viewTransition";
+import { closeWithTransition, navigateWithTransition, openWithTransition, TITLE_ART_ATTR } from "./viewTransition";
 
 type Doc = { startViewTransition?: unknown };
 const doc = () => document as unknown as Doc;
@@ -76,5 +76,92 @@ describe("navigateWithTransition (#1096)", () => {
     await Promise.resolve();
     expect(document.documentElement).not.toHaveClass("vt-route");
     page.remove();
+  });
+});
+
+describe("closeWithTransition (#1087)", () => {
+  /** A card on screen, opened from, and the panel's art that marks it open. */
+  function openFromCard() {
+    const card = document.createElement("div");
+    card.getBoundingClientRect = () => ({ top: 10, left: 10, bottom: 110, right: 80, width: 70, height: 100, x: 10, y: 10, toJSON: () => ({}) });
+    document.body.appendChild(card);
+    // No API yet: the open just happens, and the card is remembered.
+    openWithTransition(card, () => {});
+    const art = document.createElement("div");
+    art.setAttribute(TITLE_ART_ATTR, "");
+    document.body.appendChild(art);
+    return { card, art };
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("falls back where the browser has no View Transitions API", () => {
+    setReducedMotion(false);
+    openFromCard();
+    const close = vi.fn();
+    const fallback = vi.fn();
+    closeWithTransition(close, fallback);
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("falls back under reduced motion", () => {
+    setReducedMotion(true);
+    openFromCard();
+    const start = vi.fn();
+    doc().startViewTransition = start;
+    const fallback = vi.fn();
+    closeWithTransition(vi.fn(), fallback);
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("falls back when the card it opened from is gone, or scrolled away", () => {
+    setReducedMotion(false);
+    const start = vi.fn();
+    const { card } = openFromCard();
+    doc().startViewTransition = start;
+    card.remove();
+    const fallback = vi.fn();
+    closeWithTransition(vi.fn(), fallback);
+    expect(fallback).toHaveBeenCalledOnce();
+
+    delete doc().startViewTransition;
+    document.body.innerHTML = "";
+    const second = openFromCard();
+    second.card.getBoundingClientRect = () => ({ top: -500, left: 10, bottom: -400, right: 80, width: 70, height: 100, x: 10, y: -500, toJSON: () => ({}) });
+    doc().startViewTransition = start;
+    const fallbackAgain = vi.fn();
+    closeWithTransition(vi.fn(), fallbackAgain);
+    expect(fallbackAgain).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("closes inside a transition, naming the card only once the panel has gone", async () => {
+    setReducedMotion(false);
+    const { card, art } = openFromCard();
+    let update: (() => Promise<void> | void) | undefined;
+    let finish: () => void = () => {};
+    const finished = new Promise<void>((resolve) => { finish = resolve; });
+    doc().startViewTransition = vi.fn((cb: () => Promise<void> | void) => {
+      update = cb;
+      return { finished };
+    });
+    const close = vi.fn(() => art.remove());
+    const fallback = vi.fn();
+    closeWithTransition(close, fallback);
+    expect(fallback).not.toHaveBeenCalled();
+
+    expect(card.style.getPropertyValue("view-transition-name")).toBe("");
+    await update?.();
+    expect(close).toHaveBeenCalledOnce();
+    expect(card.style.getPropertyValue("view-transition-name")).toBe("title-art");
+
+    finish();
+    await finished;
+    await Promise.resolve();
+    expect(card.style.getPropertyValue("view-transition-name")).toBe("");
   });
 });

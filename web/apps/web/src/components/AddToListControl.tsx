@@ -19,8 +19,11 @@ import type { ShowToast } from "../hooks/useToast";
  * create flow, which the ARIA menu pattern doesn't allow, and announcing a
  * menu promises arrow-key navigation and a roving tabindex. It is a
  * disclosure: the trigger says aria-expanded/aria-controls, the rows stay in
- * the tab order, each toggle says aria-pressed, Escape closes and puts focus
- * back on the trigger, and focus leaving the panel closes it.
+ * the tab order, each toggle says aria-pressed, Escape or Done closes and puts
+ * focus back on the trigger, and focus leaving the panel closes it. A toggle
+ * leaves it open (#1009), so a title goes into several lists in one visit.
+ *
+ * Search's cards, Discover's cards and the title panel use it.
  */
 
 export type AddToListProps = {
@@ -133,9 +136,10 @@ export function useAddToList({
     if (membership.isPending(list.id, title)) return;
     const member = !memberIds.includes(list.id);
     void membership.setMembership(list, title, member, (value) => onMemberChange(list.id, value));
-    // One tap, one change: the panel goes once the choice is made, as both
-    // earlier copies did. The toast says what happened, and carries the Undo.
-    closeAndFocusTrigger();
+    // The panel stays open, with focus on the row just toggled, so one title
+    // can go into several lists in one visit (#1009). Each toggle's toast says
+    // what happened and carries its Undo; Done, Escape or a press outside
+    // closes the panel.
   };
 
   const submitNewList = async () => {
@@ -213,10 +217,14 @@ export function useAddToList({
           <button
             key={list.id}
             type="button"
-            disabled={pending}
+            // aria-disabled rather than disabled: a disabled button drops the
+            // focus it holds, and with it the panel (see handlePanelBlur),
+            // while the panel now stays open for the next toggle. `toggle`
+            // ignores a press while the row is saving.
+            aria-disabled={pending || undefined}
             aria-pressed={member}
             onClick={() => toggle(list)}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] disabled:opacity-50"
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface)] aria-disabled:opacity-50"
           >
             {member ? (
               <Check className="h-3.5 w-3.5 flex-none text-success" aria-hidden="true" />
@@ -276,6 +284,15 @@ export function useAddToList({
           New list…
         </button>
       )}
+      {/* Pinned to the panel's foot, so a long list of lists doesn't scroll it away. */}
+      <div
+        className="sticky bottom-0 flex justify-end px-3 py-2"
+        style={{ background: "var(--bg-0)", borderTopWidth: 1, borderTopStyle: "solid", borderTopColor: "var(--border)" }}
+      >
+        <button type="button" onClick={closeAndFocusTrigger} className="btn-secondary btn-xs">
+          Done
+        </button>
+      </div>
     </div>
   ) : null;
 

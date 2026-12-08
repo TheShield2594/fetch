@@ -958,7 +958,19 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         }
       });
 
-      const results: { line: string; type: MetadataType; imdbId: string; name: string; year: number | null; poster: string | null }[] = [];
+      // Each title as a search result has it, genres and rating included, so
+      // the list's filters see a pasted title before the list reloads.
+      const results: {
+        line: string;
+        type: MetadataType;
+        imdbId: string;
+        name: string;
+        year: number | null;
+        poster: string | null;
+        description: string | null;
+        genres: string[];
+        rating: number | null;
+      }[] = [];
       const skipped: { line: string; reason: "not recognised" | "not found" }[] = [];
       const seen = new Set<string>();
       const stored: Parameters<typeof upsertMetadata>[0][] = [];
@@ -977,7 +989,17 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           if (seen.has(key)) continue;
           seen.add(key);
           stored.push(title);
-          results.push({ line, type: title.type, imdbId: title.imdbId, name: title.name, year: title.year, poster: title.poster });
+          results.push({
+            line,
+            type: title.type,
+            imdbId: title.imdbId,
+            name: title.name,
+            year: title.year,
+            poster: title.poster,
+            description: title.description,
+            genres: title.genres,
+            rating: title.rating,
+          });
         }
       }
       await Promise.allSettled(stored.map((title) => upsertMetadata(title)));

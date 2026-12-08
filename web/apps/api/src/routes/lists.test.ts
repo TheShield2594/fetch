@@ -1010,9 +1010,9 @@ describe("lists routes", () => {
       year: 1999,
       poster: `https://image.tmdb.org/t/p/w500/${imdbId}.jpg`,
       background: null,
-      description: null,
-      genres: [],
-      rating: null,
+      description: `About ${name}`,
+      genres: type === "movie" ? ["Crime"] : ["Drama"],
+      rating: 8.5,
       voteCount: null,
       totalSeasons: null,
       totalEpisodes: null,
@@ -1054,11 +1054,12 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
+      // Genres and rating too, so the list's filters see a pasted title at once.
       expect(res.json()).toEqual({
         results: [
-          { line: "tt0110912", type: "movie", imdbId: "tt0110912", name: "Pulp Fiction", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0110912.jpg" },
-          { line: "https://www.imdb.com/title/tt0133093/", type: "movie", imdbId: "tt0133093", name: "The Matrix", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0133093.jpg" },
-          { line: "https://www.themoviedb.org/tv/1399", type: "series", imdbId: "tt0944947", name: "Game of Thrones", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0944947.jpg" },
+          { line: "tt0110912", type: "movie", imdbId: "tt0110912", name: "Pulp Fiction", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0110912.jpg", description: "About Pulp Fiction", genres: ["Crime"], rating: 8.5 },
+          { line: "https://www.imdb.com/title/tt0133093/", type: "movie", imdbId: "tt0133093", name: "The Matrix", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0133093.jpg", description: "About The Matrix", genres: ["Crime"], rating: 8.5 },
+          { line: "https://www.themoviedb.org/tv/1399", type: "series", imdbId: "tt0944947", name: "Game of Thrones", year: 1999, poster: "https://image.tmdb.org/t/p/w500/tt0944947.jpg", description: "About Game of Thrones", genres: ["Drama"], rating: 8.5 },
         ],
         skipped: [
           { line: "Pulp Fiction", reason: "not recognised" },

@@ -253,7 +253,18 @@ const ADD_MODES: SegmentedOption<AddMode>[] = [
   { value: "paste", label: "Paste" },
 ];
 
-type ResolvedLine = { line: string; type: MediaType; imdbId: string; name: string; year: number | null; poster: string | null };
+type ResolvedLine = {
+  line: string;
+  type: MediaType;
+  imdbId: string;
+  name: string;
+  year: number | null;
+  poster: string | null;
+  // Absent from a server older than this page.
+  description?: string | null;
+  genres?: string[];
+  rating?: number | null;
+};
 type SkippedLine = { line: string; reason: "not recognised" | "not found" };
 
 const resolveReferences = (lines: string[]) =>
@@ -261,6 +272,9 @@ const resolveReferences = (lines: string[]) =>
     method: "POST",
     body: JSON.stringify({ lines }),
   });
+
+// The most titles PUT /lists/:id/order takes (MAX_REORDER_ITEMS in the API).
+const MAX_REORDER_ITEMS = 5000;
 
 const pastedLines = (text: string) =>
   text
@@ -274,9 +288,9 @@ const fromResolved = (found: ResolvedLine): SearchResult => ({
   name: found.name,
   year: found.year,
   poster: found.poster,
-  description: null,
-  genres: [],
-  rating: null,
+  description: found.description ?? null,
+  genres: found.genres ?? [],
+  rating: found.rating ?? null,
   inWatchlist: false,
   lists: [],
 });
@@ -1474,6 +1488,10 @@ function ListView({
     const chosen = selectedItems;
     if (chosen.length === 0 || bulkBusy) return;
     setBulkBusy(true);
+    // Every write goes to whichever profile is current when it is sent, so a
+    // switch mid-run would log the rest of this profile's films to the other
+    // one: stop at the first sign of it.
+    const identity = currentIdentity();
     try {
       const films = chosen.filter((item) => item.type === "movie");
       const showsSkipped = chosen.length - films.length;
@@ -1484,12 +1502,14 @@ function ListView({
         showToast(`Couldn't mark them watched (${reasonOf(err, "unknown error")})`, "error");
         return;
       }
+      if (currentIdentity() !== identity) return;
       const seen = new Set(watched.movies);
       const toLog = films.filter((item) => !seen.has(item.imdbId));
       const alreadyWatched = films.length - toLog.length;
       const logged: string[] = [];
       let failure: unknown = null;
       for (const film of toLog) {
+        if (currentIdentity() !== identity) return;
         try {
           await api.logWatch({ type: "movie", imdbId: film.imdbId, watchedAt: new Date().toISOString(), dateUnknown: true });
           logged.push(film.imdbId);
@@ -1583,11 +1603,21 @@ function ListView({
         showToast(`Couldn't merge into ${target.name} (${reasonOf(error, "unknown error")})`, "error");
         return;
       }
+      // An arranged target's new titles have no place in it yet, so they sit
+      // after the arranged ones, newest first; one reorder puts them there in
+      // this list's order instead. The arrangement is read again after the
+      // adds, so one saved meanwhile (another tab) is kept rather than
+      // overwritten with what was read before them. Past the server's cap on
+      // a reorder, the titles stay where they are, after the arrangement.
       let orderNote = "";
-      const arrangement = arrangementOf(theirs);
-      if (arrangement) {
+      if (arrangementOf(theirs)) {
         try {
-          await api.reorderList(target.id, [...arrangement, ...done]);
+          const { items: now } = await api.getListItems(target.id);
+          const added = new Set(done.map(itemKey));
+          const arrangement = arrangementOf(now.filter((item) => !added.has(itemKey(item))));
+          if (arrangement && arrangement.length + done.length <= MAX_REORDER_ITEMS) {
+            await api.reorderList(target.id, [...arrangement, ...done]);
+          }
         } catch {
           orderNote = "; couldn't put them at the end of its order";
         }

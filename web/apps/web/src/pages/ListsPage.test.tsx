@@ -1094,6 +1094,36 @@ describe("ListsPage inside a list", () => {
       expect(screen.getByRole("checkbox", { name: "Select Solaris" })).toBeChecked();
     });
 
+    it("stops logging when the profile changes mid-run, so no film lands on the other profile", async () => {
+      const { runtimeConfig } = await import("../api/runtime");
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      const before = runtimeConfig.getProfileId();
+      // The first write is in flight when the switch happens.
+      logWatch.mockImplementationOnce(async () => {
+        runtimeConfig.setProfileId("p-someone-else");
+        return { watchEvent: { id: "w1" } };
+      });
+      try {
+        const user = userEvent.setup();
+        renderPage(`/lists?list=${SCIFI.id}`);
+        await screen.findByText("Solaris");
+
+        await user.click(screen.getByRole("button", { name: "Select" }));
+        await user.click(screen.getByRole("button", { name: "Select all" }));
+        await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+        await waitFor(() => expect(logWatch).toHaveBeenCalledTimes(1));
+        // Long enough for the next write to go out, had the loop kept on.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+        expect(logWatch).toHaveBeenCalledTimes(1);
+      } finally {
+        if (before) runtimeConfig.setProfileId(before);
+        else runtimeConfig.clearProfileId();
+      }
+    });
+
     it("is disabled with nothing selected", async () => {
       const user = userEvent.setup();
       renderPage(`/lists?list=${SCIFI.id}`);
@@ -1861,6 +1891,45 @@ describe("ListsPage merging a list into another (#1265)", () => {
     expect(api.removeFromListBulk).not.toHaveBeenCalled();
     expect(screen.getByText("Solaris")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Merge into another list" })).not.toBeInTheDocument();
+  });
+
+  it("keeps an arrangement saved while the titles were being added, rather than the one read before", async () => {
+    addToListBulk.mockImplementation(async (_listId, items) => {
+      // Another tab puts Alien first meanwhile; the new titles arrive unplaced.
+      horrorItems = [
+        { ...itemIn(HORROR, "Alien"), position: 0 },
+        { ...itemIn(HORROR, "Stalker"), position: 1 },
+        ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), position: null })),
+      ];
+      return { added: items };
+    });
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    expect(reorderList.mock.calls[0]![1].map((item) => item.imdbId)).toEqual([
+      "tt-alien",
+      "tt-stalker",
+      "tt-solaris",
+      "tt-mirror",
+    ]);
+  });
+
+  it("leaves the new titles after the arrangement, without a reorder, past the server's 5,000-title cap", async () => {
+    horrorItems = Array.from({ length: 4999 }, (_, i) => ({ ...itemIn(HORROR, `Old${i}`), position: i }));
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 3 titles to Horror")).toBeInTheDocument();
+    expect(reorderList).not.toHaveBeenCalled();
   });
 
   it("adds in chunks of 500, in the list's sort, and leaves a never-arranged target's order alone", async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, Film, Radio, X } from "lucide-react";
 import { Poster } from "../Poster";
 import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
@@ -37,9 +37,11 @@ import { invalidateDetailBundle, type PanelDetail } from "./useDetailPanel";
 import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
+import { parseEpisodeParam } from "./episodeAddress";
 import { closeWithTransition } from "../../utils/viewTransitionClose";
 import { askOrLogNow } from "../../utils/watchDatePrompt";
 import { CHANGE_DATE_LABEL } from "../../utils/markWatched";
+import { rememberTitle } from "../../utils/recentTitles";
 
 /**
  * The backdrop at the size a page-width header needs.
@@ -85,6 +87,7 @@ export function DetailPanel({
   onHistoryChange,
   onSelectItem,
   staticScrim = false,
+  episodeParam = null,
 }: {
   item: SearchResult;
   history: WatchEvent[];
@@ -107,6 +110,11 @@ export function DetailPanel({
    * the whole backdrop blinking.
    */
   staticScrim?: boolean;
+  /**
+   * The URL's `episode` parameter, raw (#1304): a series opened at an episode,
+   * from History. Read here rather than by the shell, which only passes it on.
+   */
+  episodeParam?: string | null | undefined;
 }) {
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const trackingHeadingId = useId();
@@ -181,6 +189,21 @@ export function DetailPanel({
     dialogRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dialogRef is a stable ref from useFocusTrap
   }, [item.imdbId, item.type]);
+
+  /*
+   * The palette's recent titles (#1295): each title shown here, hops
+   * included. Not the bare id a pasted link opens on — `useDetailPanel`'s
+   * placeholder names the title by its id until the real name lands, and that
+   * is when it counts. Here rather than in `TitlePanelProvider`, which is
+   * shell code in the cold-start bundle; this panel only ever draws what the
+   * provider opened.
+   */
+  const named = item.name !== item.imdbId;
+  const episodeTarget = useMemo(() => parseEpisodeParam(episodeParam), [episodeParam]);
+  useEffect(() => {
+    if (named) rememberTitle(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per title, with what it had when named
+  }, [item.imdbId, item.type, named]);
 
   // Cast, providers, recommendations and seasons all arrive together in `detail`
   // — one request made by `useDetailPanel`, rather than the five this component
@@ -1087,6 +1110,7 @@ export function DetailPanel({
                   imdbId={item.imdbId}
                   showName={item.name}
                   seasons={seasons}
+                  target={episodeTarget}
                   loading={sectionsLoading}
                   onError={(msg) => onShowToast(msg, "error")}
                   onToast={onShowToast}

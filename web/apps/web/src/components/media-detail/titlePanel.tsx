@@ -5,11 +5,11 @@ import { getWriteCount } from "../../api/client";
 import { useToast } from "../../hooks/useToast";
 import { DetailPanel, useDetailPanel } from "../MediaDetailPanel";
 import { captureException } from "../../sentry";
-import { TITLE_PARAM, parseTitleParam, titleParamValue, type TitleRef } from "./titleAddress";
+import { EPISODE_PARAM, TITLE_PARAM, parseTitleParam, titleParamValue, type TitleRef } from "./titleAddress";
 
 // The address helpers live on their own so the panel itself can build its link
 // without importing the provider that mounts it.
-export { TITLE_PARAM, parseTitleParam, titleHref, titleParamValue, type TitleRef } from "./titleAddress";
+export { EPISODE_PARAM, TITLE_PARAM, parseTitleParam, titleHref, titleParamValue, type TitleRef } from "./titleAddress";
 
 /**
  * What a history entry remembers about the panel that is open on it.
@@ -39,6 +39,8 @@ const readState = (state: unknown): TitleHistoryState =>
 type OpenOptions = {
   /** The opener already has a scrim on screen and takes it back on close. */
   overScrim?: boolean;
+  /** Open a series at this episode: `2x5` for season 2, episode 5, put in the URL as `&episode=2x5` (#1304). */
+  episode?: `${number}x${number}` | undefined;
 };
 
 type TitlePanelApi = {
@@ -219,7 +221,10 @@ export function TitlePanelProvider({
     const params = new URLSearchParams(here.search);
     const nextKey = titleParamValue(item);
     const openKey = params.get(TITLE_PARAM);
-    if (openKey === nextKey) return;
+    const episode = options?.episode;
+    // Already open, only a different episode moves anything — in place, below.
+    const same = openKey === nextKey;
+    if (same && (!episode || params.get(EPISODE_PARAM) === episode)) return;
 
     seeds.current.delete(nextKey);
     seeds.current.set(nextKey, item);
@@ -232,9 +237,12 @@ export function TitlePanelProvider({
     // A hop from an open panel stacks on it; anything else starts a new run.
     const hop = parseTitleParam(openKey) !== null;
     params.set(TITLE_PARAM, nextKey);
+    // A hop, or a title opened without one, is not at an episode.
+    params.delete(EPISODE_PARAM);
+    if (episode) params.set(EPISODE_PARAM, episode);
     void navigate(
       { pathname: here.pathname, search: `?${params}` },
-      {
+      same ? { replace: true, state: here.state } : {
         state: {
           ...state,
           titleDepth: hop ? (state.titleDepth ?? 0) + 1 : 1,
@@ -255,6 +263,7 @@ export function TitlePanelProvider({
     }
     const params = new URLSearchParams(here.search);
     params.delete(TITLE_PARAM);
+    params.delete(EPISODE_PARAM);
     const search = params.toString();
     // `state: null` on purpose: the entry no longer has a title open on it.
     void navigate({ pathname: here.pathname, search: search ? `?${search}` : "" }, { replace: true, state: null });
@@ -300,6 +309,7 @@ export function TitlePanelProvider({
           detailFailed={detailFailed}
           onRetryDetail={retryDetail}
           staticScrim={overScrim}
+          episodeParam={new URLSearchParams(location.search).get(EPISODE_PARAM)}
           onClose={close}
           onShowToast={showToast}
           onHistoryChange={setPanelHistory}

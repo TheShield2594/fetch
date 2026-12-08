@@ -28,6 +28,16 @@ describe("ShortcutsSheet", () => {
     expect(within(sheet).getByText("Lists")).toBeInTheDocument();
   });
 
+  // #1294: the palette has no phone button, so a phone user is pointed elsewhere.
+  it("says the palette is keyboard only, and where to search on a phone", async () => {
+    const user = userEvent.setup();
+    render(<ShortcutsSheet />);
+    await user.keyboard("?");
+    const sheet = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+
+    expect(within(sheet).getByText(/K is keyboard only\. On a phone, use the Search tab\./)).toBeInTheDocument();
+  });
+
   it("leaves ? alone while typing", async () => {
     const user = userEvent.setup();
     render(<><input aria-label="Search" /><ShortcutsSheet /></>);

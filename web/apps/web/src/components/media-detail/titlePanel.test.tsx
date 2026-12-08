@@ -15,10 +15,12 @@ vi.mock("../MediaDetailPanel", async () => {
       item,
       onClose,
       onSelectItem,
+      episodeParam,
     }: {
       item: SearchResult;
       onClose: () => void;
       onSelectItem: (item: SearchResult) => void;
+      episodeParam?: string | null;
     }) => {
       // Which mount of the panel this is: a hop must not start a new one.
       const [mount] = useState(() => (mounts.count += 1));
@@ -27,6 +29,7 @@ vi.mock("../MediaDetailPanel", async () => {
       <div>
         <p>Panel: {item.name}</p>
         <p data-testid="mount">{mount}</p>
+        <p data-testid="episode">{episodeParam ?? ""}</p>
         <button type="button" onClick={onClose}>close panel</button>
         <button type="button" onClick={() => onSelectItem(title("tt-next", "Stalker"))}>more like this</button>
       </div>
@@ -84,6 +87,12 @@ function Page() {
       <p data-testid="url">{location.pathname + location.search}</p>
       <button type="button" onClick={() => openTitle(title("tt-solaris", "Solaris"))}>open Solaris</button>
       <button type="button" onClick={() => openTitle(title("tt-bad", "Explodes"))}>open broken</button>
+      <button type="button" onClick={() => openTitle(title("tt-sev", "Severance", "series"), { episode: "2x5" })}>
+        open Severance 2x5
+      </button>
+      <button type="button" onClick={() => openTitle(title("tt-sev", "Severance", "series"), { episode: "1x3" })}>
+        open Severance 1x3
+      </button>
       <button type="button" onClick={() => void navigate(-1)}>back</button>
       <button type="button" onClick={() => void navigate(1)}>forward</button>
     </div>
@@ -105,6 +114,65 @@ function renderAt(...entries: string[]) {
 const url = () => screen.getByTestId("url").textContent;
 
 describe("title panel address", () => {
+  // #1304
+  describe("at an episode", () => {
+    it("puts the episode beside the title, and hands it to the panel", async () => {
+      const user = userEvent.setup();
+      renderAt("/history");
+
+      await user.click(screen.getByRole("button", { name: "open Severance 2x5" }));
+
+      expect(url()).toBe("/history?title=series%3Att-sev&episode=2x5");
+      expect(screen.getByTestId("episode")).toHaveTextContent("2x5");
+    });
+
+    it("moves to another episode of the title already open in place", async () => {
+      const user = userEvent.setup();
+      renderAt("/history");
+      await user.click(screen.getByRole("button", { name: "open Severance 2x5" }));
+      const mount = screen.getByTestId("mount").textContent;
+
+      await user.click(screen.getByRole("button", { name: "open Severance 1x3" }));
+      expect(url()).toBe("/history?title=series%3Att-sev&episode=1x3");
+      expect(screen.getByTestId("episode")).toHaveTextContent("1x3");
+      expect(screen.getByTestId("mount").textContent).toBe(mount);
+
+      // Replaced, not pushed: one Back leaves the panel.
+      await user.click(screen.getByRole("button", { name: "back" }));
+      expect(url()).toBe("/history");
+    });
+
+    it("drops the episode on a hop to another title", async () => {
+      const user = userEvent.setup();
+      renderAt("/history");
+      await user.click(screen.getByRole("button", { name: "open Severance 2x5" }));
+
+      await user.click(screen.getByRole("button", { name: "more like this" }));
+
+      expect(url()).toBe("/history?title=movie%3Att-next");
+    });
+
+    it("drops both on close", async () => {
+      const user = userEvent.setup();
+      renderAt("/history");
+      await user.click(screen.getByRole("button", { name: "open Severance 2x5" }));
+
+      await user.click(screen.getByRole("button", { name: "close panel" }));
+
+      expect(url()).toBe("/history");
+    });
+
+    it("drops both on close from a pasted link, which has nothing to go back to", async () => {
+      const user = userEvent.setup();
+      renderAt("/history?title=series:tt-sev&episode=2x5");
+      expect(await screen.findByTestId("episode")).toHaveTextContent("2x5");
+
+      await user.click(screen.getByRole("button", { name: "close panel" }));
+
+      expect(url()).toBe("/history");
+    });
+  });
+
   it("parses only a type and an id it recognises", () => {
     expect(parseTitleParam("series:tt0903747")).toEqual({ type: "series", imdbId: "tt0903747" });
     expect(parseTitleParam("movie:tmdb:603")).toEqual({ type: "movie", imdbId: "tmdb:603" });

@@ -19,6 +19,7 @@ import { parseSizedTmdbImage, tmdbImageAtWidth } from "../../poster-widths";
 import { localDateFromIsoDate, utcNoonIsoFromIsoDate } from "../../utils/calendarDate";
 import { WatchDateModal } from "./WatchDateModal";
 import type { WatchLogTarget, WatchWhen } from "./detailPanelUtils";
+import type { EpisodeTarget } from "./episodeAddress";
 
 export interface SeasonInfo {
   seasonNumber: number;
@@ -148,7 +149,7 @@ function markMilestone(
 }
 
 export function SeasonsSection({
-  imdbId, showName, seasons, loading, onError, onToast, onWatched,
+  imdbId, showName, seasons, loading, onError, onToast, onWatched, target,
 }: {
   imdbId: string;
   /** For the toast when the last episode is marked: "You've finished <show>". */
@@ -159,6 +160,12 @@ export function SeasonsSection({
   onToast?: (message: string, type: "success" | "info", options?: ShowToastOptions) => void;
   /** Something was logged here, for a caller showing the history to refresh it. */
   onWatched?: (() => void) | undefined;
+  /**
+   * The episode the panel was opened at — History's episode rows (#1304). Its
+   * season opens in place of the one in progress, and the row is scrolled to
+   * and marked. One this show doesn't have is ignored.
+   */
+  target?: EpisodeTarget | null | undefined;
 }) {
   /**
    * The episode or season the watch dialog is open for. Marking one watched
@@ -401,28 +408,63 @@ export function SeasonsSection({
    * Ref-guarded per title rather than run on every change, so collapsing the
    * season it picked stays collapsed — the next `watched` update must not
    * reopen it under the reader.
+   *
+   * An episode asked for (#1304) comes first: its season opens without waiting
+   * on the watched read, and the season in progress then stands down for this
+   * title rather than replacing it. Once per title and target, so collapsing
+   * it stays collapsed too. A season this show doesn't have is ignored.
    */
   const autoExpandedRef = useRef<string | null>(null);
+  const targetKey = target ? `${imdbId}:${episodeKey(target.season, target.episode)}` : null;
+  const targetedRef = useRef<string | null>(null);
   useEffect(() => {
     // The last season is the fallback below, and having one is the same thing
     // as having any seasons at all — so this is the emptiness check.
     const lastSeason = seasons.at(-1);
-    if (!lastSeason || autoExpandedRef.current === imdbId) return;
-    // Nothing to go on yet: the watched read lands a moment after the seasons
-    // do, and choosing before it answers would always pick the first season.
-    if (watched === null) return;
+    if (!lastSeason) return;
+    const targeted = target && targetedRef.current !== targetKey && seasons.some((s) => s.seasonNumber === target.season);
+    let open: SeasonInfo | undefined;
+    if (targeted) {
+      targetedRef.current = targetKey;
+      open = seasons.find((s) => s.seasonNumber === target.season);
+    } else {
+      if (autoExpandedRef.current === imdbId) return;
+      // Nothing to go on yet: the watched read lands a moment after the seasons
+      // do, and choosing before it answers would always pick the first season.
+      if (watched === null) return;
+      const inProgress = seasons.find((s) => {
+        const count = watchedBySeason[s.seasonNumber] ?? 0;
+        return count > 0 && count < s.episodeCount;
+      });
+      const unstarted = seasons.find((s) => (watchedBySeason[s.seasonNumber] ?? 0) === 0);
+      open = inProgress ?? unstarted ?? lastSeason;
+    }
+    if (!open) return;
     autoExpandedRef.current = imdbId;
-
-    const inProgress = seasons.find((s) => {
-      const count = watchedBySeason[s.seasonNumber] ?? 0;
-      return count > 0 && count < s.episodeCount;
-    });
-    const unstarted = seasons.find((s) => (watchedBySeason[s.seasonNumber] ?? 0) === 0);
-    const open = inProgress ?? unstarted ?? lastSeason;
     setExpanded(open.seasonNumber);
     loadEpisodes(open.seasonNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadEpisodes is recreated each render and guards its own duplicate fetches
-  }, [imdbId, seasons, watched, watchedBySeason]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadEpisodes is recreated each render and guards its own duplicate fetches; `targetKey` stands for `target`
+  }, [imdbId, seasons, watched, watchedBySeason, targetKey]);
+
+  // The row itself: scrolled to once its season's episodes are on screen, and
+  // outlined for a few seconds so the eye finds it.
+  const targetRowRef = useRef<HTMLDivElement>(null);
+  const [targetFlash, setTargetFlash] = useState(false);
+  const scrolledToRef = useRef<string | null>(null);
+  const targetEpisodes = target ? episodesBySeason[target.season] : undefined;
+  useEffect(() => {
+    const row = targetRowRef.current;
+    if (!row || !targetKey || scrolledToRef.current === targetKey) return;
+    scrolledToRef.current = targetKey;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView?.({ block: "center", behavior: reduce ? "instant" : "smooth" });
+    setTargetFlash(true);
+  }, [targetKey, targetEpisodes, expanded]);
+  useEffect(() => {
+    if (!targetFlash) return;
+    const timer = setTimeout(() => setTargetFlash(false), 2500);
+    return () => clearTimeout(timer);
+  }, [targetFlash]);
 
   const toggleExpand = (seasonNumber: number) => {
     const next = expanded === seasonNumber ? null : seasonNumber;
@@ -903,6 +945,7 @@ export function SeasonsSection({
                       // and leaves the rating, and this is the only control in
                       // the app that can clear one.
                       const showStars = isWatched || episodeRatings[k] != null;
+                      const isTarget = target?.season === s.seasonNumber && target.episode === ep.episodeNumber;
                       return (
                         /*
                           * The number leads, then the still, then the name and
@@ -919,11 +962,18 @@ export function SeasonsSection({
                           */
                         <div
                           key={ep.episodeNumber}
-                          className="list-row w-full px-4 py-2.5"
+                          ref={isTarget ? targetRowRef : undefined}
+                          aria-current={isTarget ? "true" : undefined}
+                          className={`list-row w-full px-4 py-2.5 ${isTarget ? "rounded-xl transition-[outline-color] duration-slow" : ""}`}
                           // Past the number column and its gap, so the hairline
                           // starts under the still rather than under the figure
                           // beside it.
-                          style={{ "--list-inset": "2.75rem" } as React.CSSProperties}
+                          style={{
+                            "--list-inset": "2.75rem",
+                            ...(isTarget
+                              ? { outline: "2px solid", outlineOffset: "-2px", outlineColor: targetFlash ? "var(--accent)" : "transparent" }
+                              : {}),
+                          } as React.CSSProperties}
                         >
                           <div className="flex items-center gap-3">
                             <span

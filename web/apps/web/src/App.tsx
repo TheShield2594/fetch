@@ -631,11 +631,12 @@ function AppShell({
         }}
       >
         <div className="safe-pr mx-auto flex max-w-[1400px] items-center justify-between gap-4 pl-4 py-2 [--gutter-r:1rem] sm:pl-6 sm:py-2.5 sm:[--gutter-r:1.5rem]">
-          {/* The toolbar's search field — desktop only. The phone reaches the
-              same place through the circle beside the tab bar, and a field up
-              here as well would be a second search box that quietly does
-              something else (this one opens the palette; that one opens the
-              page).
+          {/* The toolbar's search field opens the command palette, and is
+              desktop only (`sm` up). On a phone the Search tab in the tab bar
+              opens the Search page instead; the palette is a keyboard feature
+              (⌘K / Ctrl K) with no phone entry point, by design (#1294), and a
+              field up here as well would be a second search box that quietly
+              does something else.
 
               Stood down on the search route itself, where the page puts its own
               field at the top of the content, with a spacer in its place so the

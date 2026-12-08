@@ -1289,7 +1289,7 @@ export function ShelfPage() {
                     className="max-w-[11rem] rounded-full py-1.5 pl-3 pr-8 text-sm"
                     style={{ color: "var(--text-dim)" }}
                   >
-                    <option value="">All lists</option>
+                    <option value="">All saved titles</option>
                     {lists.map((list) => (
                       <option key={list.id} value={list.id}>
                         {list.name}

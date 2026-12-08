@@ -41,6 +41,12 @@ const BUDGET_KB = {
   // contrast (#1326) was kept out of it: its runtime lives in theme-init.js
   // (inlined HTML, not counted) and a lazy Settings hook. Raised with room
   // for one more shell-sized change.
+  // Batch nav-5 (#1304), measured on top of that: it puts a series' episode
+  // in the URL beside its title (`&episode=2x5`), and the provider that owns
+  // that address is shell, so writing, replacing and dropping the parameter
+  // adds about 73 bytes to the entry chunk. Everything else in that batch (the
+  // palette, the panel, the parsing) stays in lazy chunks. It fits in the room
+  // 151 left, so the budget is not raised again.
   initial: 151,
 };
 

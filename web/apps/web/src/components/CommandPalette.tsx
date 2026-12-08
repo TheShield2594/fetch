@@ -4,6 +4,7 @@ import { Film, FolderTree, MonitorSmartphone, Palette, Search, Settings, Tv, Use
 import { api, type ListItemWithMeta, type SearchResult } from "../api";
 import { readCache } from "../utils/dataCache";
 import { libraryMatches, SHELF_ITEMS_CACHE_KEY } from "../utils/libraryMatches";
+import { clearRecentTitles, loadRecentTitles, recentTitleResult, type RecentTitle } from "../utils/recentTitles";
 import { Poster } from "./Poster";
 import { useOnTitleClose, useTitlePanel } from "./media-detail/titlePanel";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -21,6 +22,8 @@ type Action = {
   id: string;
   label: string;
   hint?: string;
+  /** A second line under the label, for a destination whose name doesn't say what is there (#1207). */
+  description?: string;
   icon: React.ElementType;
   run: () => void;
 };
@@ -50,6 +53,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  // The titles last opened in the panel, read on each open (#1295).
+  const [recentTitles, setRecentTitles] = useState<RecentTitle[]>([]);
   const activeRowRef = useRef<HTMLButtonElement>(null);
   const viewportStyle = useVisualViewport(open);
   // On screen: `open`, and then for as long as the exit plays. `open` can drop
@@ -76,7 +81,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   // keeps the backdrop reading as one surface. State rather than a render-time
   // ref read, so the class can't flip mid-session and replay the fade.
   const [scrimHandedBack, setScrimHandedBack] = useState(false);
-  useOnTitleClose(() => { if (open) setScrimHandedBack(true); });
+  // Back from a title opened here, which is now the most recent one.
+  useOnTitleClose(() => {
+    if (!open) return;
+    setScrimHandedBack(true);
+    setRecentTitles(loadRecentTitles());
+  });
 
   // Bottom of the stack relative to any DetailPanel opened from a result, so
   // Escape closes the panel back to the palette rather than both at once.
@@ -93,6 +103,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (open) {
       setQuery("");
       setResults([]);
+      setRecentTitles(loadRecentTitles());
       setActiveIndex(0);
       // The palette stays mounted across open/close cycles, so a fresh open
       // has to clear the previous close's exit state — and a fresh open means
@@ -206,7 +217,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         : [action];
     }),
     { id: "nav-appearance", label: "Go to Appearance", icon: Palette, run: go("/settings?section=appearance"), adultOnly: true },
-    { id: "nav-home-folders", label: "Go to Home folders", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
+    { id: "nav-home-folders", label: "Go to Home folders", description: "Rows on the TV's Home screen", icon: FolderTree, run: go("/tv?section=home-folders"), adultOnly: true },
     { id: "nav-profile", label: "Go to your profile", icon: UserRound, run: go("/profile") },
     { id: "nav-profiles", label: "Go to Profiles", icon: Users, run: go("/settings?section=profile"), adultOnly: true },
   ];
@@ -255,17 +266,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   );
 
   /*
-   * The titles actually on screen, which is not the same as `results`: a newer
-   * search leaves the previous results in state while it is in flight, and the
-   * search's own titles are not rendered during one. Everything that indexes rows —
-   * the option ids, the count the arrow keys clamp to, what Enter opens — has
-   * to agree with what was rendered, or `aria-activedescendant` names an
-   * element that isn't in the document.
+   * The titles on screen. A newer search leaves the previous one's titles in
+   * place, dimmed, while it runs (#1292): emptying the list on every keystroke
+   * made it flicker, and made Enter mean whatever happened to be under the
+   * highlight at that instant. Everything that indexes rows — the option ids,
+   * the count the arrow keys clamp to, what Enter opens — reads this list, so
+   * `aria-activedescendant` always names an element that is in the document.
    */
-  const shownResults = [...libraryResults, ...(searching ? [] : results)]
-    .filter((r, i, all) => all.findIndex((other) => other.imdbId === r.imdbId) === i)
-    .slice(0, 8);
-  const totalItems = shownResults.length + visibleActions.length;
+  //
+  // With nothing typed, the titles are the ones opened most recently (#1295).
+  const libraryIds = new Set(libraryResults.map((r) => r.imdbId));
+  const shownResults = query.trim()
+    ? [...libraryResults, ...results]
+        .filter((r, i, all) => all.findIndex((other) => other.imdbId === r.imdbId) === i)
+        .slice(0, 8)
+    : recentTitles.map(recentTitleResult);
+  // With a query, the last option is always the way to the full Search page.
+  const hasSeeAll = query.trim() !== "";
+  const quickItems = shownResults.length + visibleActions.length;
+  const seeAllIndex = quickItems;
+  const totalItems = quickItems + (hasSeeAll ? 1 : 0);
+  // Nothing left from an earlier search to dim, so say a search is running.
+  const showSearching = searching && !shownResults.some((r) => !libraryIds.has(r.imdbId));
 
   /*
    * The palette is a combobox over a list, and it was none of that in the
@@ -295,9 +317,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       ? "Searching…"
       : searchError
         ? "Search is unavailable."
-        : totalItems === 0
+        : quickItems === 0
           ? `Nothing matches “${query.trim()}”.`
-          : `${totalItems} suggestion${totalItems === 1 ? "" : "s"}.`;
+          : `${quickItems} suggestion${quickItems === 1 ? "" : "s"}.`;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
@@ -308,13 +330,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       setActiveIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (activeIndex < shownResults.length) {
+      // Mid-search the highlight sits on rows about to be replaced, so Enter
+      // goes where the query does rather than to whichever row it was.
+      if (hasSeeAll && (searching || activeIndex === seeAllIndex)) {
+        goToSearch(query.trim());
+      } else if (activeIndex < shownResults.length) {
         const r = shownResults[activeIndex];
         if (r) openDetail(r);
       } else {
-        const action = visibleActions[activeIndex - shownResults.length];
-        if (action) action.run();
-        else if (query.trim()) goToSearch(query);
+        visibleActions[activeIndex - shownResults.length]?.run();
       }
     }
   };
@@ -377,7 +401,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         </p>
 
         <div className="min-h-0 flex-auto overflow-y-auto py-2 sm:max-h-[60vh]">
-          {searching && (
+          {showSearching && (
             <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>Searching…</p>
           )}
 
@@ -387,30 +411,47 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             </p>
           )}
 
-          {!searching && !searchError && query.trim() && shownResults.length === 0 && visibleActions.length === 0 && (
-            <div className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
-              <p>No quick matches for "{query}".</p>
-              {/* A way on, rather than a dead end: Search looks further
-                  with filters, than these quick matches. */}
+          {/* The way on is the "See all results" row below. */}
+          {!searching && !searchError && query.trim() && quickItems === 0 && (
+            <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
+              No quick matches for "{query}".
+            </p>
+          )}
+
+          {/* Outside the listbox, whose children can only be options: the
+              group's visible heading, and the one control on it. */}
+          {!query.trim() && shownResults.length > 0 && (
+            <div className="flex items-center justify-between px-4 pb-1">
+              <p aria-hidden="true" className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+                Recent titles
+              </p>
               <button
                 type="button"
-                onClick={() => goToSearch(query.trim())}
-                className="mt-1 font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
+                onClick={() => {
+                  clearRecentTitles();
+                  setRecentTitles([]);
+                  setActiveIndex(0);
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear recent titles"
+                className="rounded px-1 text-xs font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
               >
-                Search everything for "{query.trim()}"
+                Clear
               </button>
             </div>
           )}
 
-          <div id={listId} role="listbox" aria-label="Suggestions">
+          <div id={listId} role="listbox" aria-label="Suggestions" aria-busy={searching || undefined}>
             {shownResults.length > 0 && (
-              <div className="px-2 pb-2" role="group" aria-label="Titles">
-                <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
-                  Titles
-                </p>
+              <div className="px-2 pb-2" role="group" aria-label={query.trim() ? "Titles" : "Recent titles"}>
+                {query.trim() && (
+                  <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+                    Titles
+                  </p>
+                )}
                 {shownResults.map((r, i) => (
                   <button
-                    key={r.imdbId}
+                    key={`${r.type}:${r.imdbId}`}
                     id={optionId(i)}
                     ref={activeIndex === i ? activeRowRef : undefined}
                     type="button"
@@ -419,7 +460,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onClick={() => openDetail(r)}
                     onMouseEnter={() => setActiveIndex(i)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors"
+                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] ${searching && !libraryIds.has(r.imdbId) ? "opacity-60" : ""}`}
                     style={{ background: activeIndex === i ? "var(--surface-strong)" : "transparent" }}
                   >
                     <div aria-hidden="true" className="h-9 w-7 flex-none overflow-hidden rounded" style={{ boxShadow: "0 0 0 1px var(--border)" }}>
@@ -461,17 +502,47 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onClick={action.run}
                     onMouseEnter={() => setActiveIndex(idx)}
+                    aria-describedby={action.description ? `${optionId(idx)}-description` : undefined}
                     className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
                     style={{ background: activeIndex === idx ? "var(--surface-strong)" : "transparent" }}
                   >
                     <action.icon aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
-                    <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    {action.description ? (
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                        {/* Kept out of the option's name, which stays the label, and read as its description. */}
+                        <span id={`${optionId(idx)}-description`} aria-hidden="true" className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                          {action.description}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                    )}
                     {action.hint && (
                       <span className="min-w-0 truncate text-xs" style={{ color: "var(--text-mute)" }}>{action.hint}</span>
                     )}
                   </button>
                 );
               })}
+              {hasSeeAll && (
+                <button
+                  id={optionId(seeAllIndex)}
+                  ref={activeIndex === seeAllIndex ? activeRowRef : undefined}
+                  type="button"
+                  role="option"
+                  aria-selected={activeIndex === seeAllIndex}
+                  tabIndex={-1}
+                  onClick={() => goToSearch(query.trim())}
+                  onMouseEnter={() => setActiveIndex(seeAllIndex)}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
+                  style={{ background: activeIndex === seeAllIndex ? "var(--surface-strong)" : "transparent" }}
+                >
+                  <Search aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
+                  <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>
+                    See all results for “{query.trim()}”
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>

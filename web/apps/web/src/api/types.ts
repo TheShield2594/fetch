@@ -382,6 +382,12 @@ export type PersonCredit = {
 /** One film age rating of a region (#1310), as `GET /search/certifications` lists them. */
 export type Certification = { certification: string; meaning: string; order: number };
 
+/**
+ * A person whose known-for titles a search fell back to (#1302), as
+ * `GET /search/browse` reports them in `matchedPeople`.
+ */
+export type SearchPerson = { id: number; name: string; photo: string | null };
+
 export type PersonDetail = {
   id: number;
   name: string;

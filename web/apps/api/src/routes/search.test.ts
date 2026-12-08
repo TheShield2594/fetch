@@ -56,7 +56,7 @@ describe("search routes", () => {
     vi.clearAllMocks();
     getTmdb.mockResolvedValue({ search, searchMulti, browse, getMovieCertifications });
     getMovieCertifications.mockResolvedValue(GB_CERTIFICATIONS);
-    browse.mockResolvedValue({ results: [result()], page: 1, nextPage: 2 });
+    browse.mockResolvedValue({ results: [result()], page: 1, nextPage: 2, matchedPeople: [] });
     search.mockResolvedValue([result()]);
     searchMulti.mockResolvedValue([result()]);
     upsertMetadata.mockResolvedValue(undefined);
@@ -242,6 +242,25 @@ describe("search routes", () => {
         page: 3,
       });
       expect(res.json()).toMatchObject({ page: 1, nextPage: 2, results: [{ imdbId: "tt0111161", lists: [] }] });
+    });
+
+    it("reports the people a person search borrowed its titles from (#1302)", async () => {
+      const villeneuve = { id: 137427, name: "Denis Villeneuve", photo: null };
+      browse.mockResolvedValue({ results: [result()], page: 1, nextPage: null, matchedPeople: [villeneuve] });
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&q=villeneuve" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().matchedPeople).toEqual([villeneuve]);
+    });
+
+    it("reports no people when the titles matched directly", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&q=shawshank" });
+
+      expect(res.json().matchedPeople).toEqual([]);
     });
 
     it("browses with no query at all — the filters are the query", async () => {

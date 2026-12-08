@@ -271,6 +271,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       results: await decorate(found.results, request.profileId!),
       page: found.page,
       nextPage: found.nextPage,
+      matchedPeople: found.matchedPeople,
     };
   });
 };

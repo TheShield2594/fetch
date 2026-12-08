@@ -188,6 +188,49 @@ describe("SearchPage query handling", () => {
     expect(await screen.findByText(/nothing found for/i)).toBeInTheDocument();
   });
 
+  // #1302: a person's name finds their known-for titles, and Search says whose.
+  it("says whose titles a person search found, and links their page", async () => {
+    browseSearch.mockImplementation(async (type, params) => ({
+      results: type === "movie" ? [result("Arrival")] : [],
+      page: params.page ?? 1,
+      nextPage: null,
+      matchedPeople: [{ id: 137427, name: "Denis Villeneuve", photo: null }],
+    }));
+    renderPage("/search?q=villeneuve");
+
+    expect(await screen.findByText("Arrival")).toBeInTheDocument();
+    const line = screen.getByTestId("matched-people");
+    expect(line).toHaveTextContent("Showing titles for Denis Villeneuve · Open their page");
+    expect(screen.getByRole("link", { name: /open their page/i })).toHaveAttribute("href", "/person/137427");
+  });
+
+  it("names the first two people when a search matched several", async () => {
+    browseSearch.mockImplementation(async (type, params) => ({
+      results: type === "movie" ? [result("Inception")] : [],
+      page: params.page ?? 1,
+      nextPage: null,
+      matchedPeople: [
+        { id: 1, name: "Chris Nolan", photo: null },
+        { id: 2, name: "Chris Pine", photo: null },
+        { id: 3, name: "Chris Evans", photo: null },
+      ],
+    }));
+    renderPage("/search?q=chris");
+
+    expect(await screen.findByText("Inception")).toBeInTheDocument();
+    expect(screen.getByTestId("matched-people")).toHaveTextContent("Showing titles for Chris Nolan and Chris Pine");
+    expect(screen.getByRole("link", { name: "Chris Pine" })).toHaveAttribute("href", "/person/2");
+    expect(screen.queryByText(/chris evans/i)).not.toBeInTheDocument();
+  });
+
+  it("says nothing about people when the query matched titles", async () => {
+    search.mockImplementation(async (type) => (type === "movie" ? [result("Solaris")] : []));
+    renderPage("/search?q=solaris");
+
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+    expect(screen.queryByTestId("matched-people")).not.toBeInTheDocument();
+  });
+
   // The results swap under you as you type, and nothing moves focus when they
   // do. Without a live region the outcome of a search is only discoverable by
   // going to look for it.

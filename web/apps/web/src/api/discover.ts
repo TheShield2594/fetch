@@ -8,6 +8,7 @@ import type {
   Certification,
   MediaType,
   PersonDetail,
+  SearchPerson,
   SearchResult,
   TrendingMeta,
 } from "./types";
@@ -49,7 +50,8 @@ export const discoverApi = {
     for (const [key, value] of Object.entries(filters)) if (value) qs.set(key, String(value));
     if (sort && sort !== "relevance") qs.set("sort", sort);
     if (page && page > 1) qs.set("page", String(page));
-    return request<{ results: SearchResult[]; page: number; nextPage: number | null }>(
+    // `matchedPeople` (#1302) is missing from an older server.
+    return request<{ results: SearchResult[]; page: number; nextPage: number | null; matchedPeople?: SearchPerson[] }>(
       `/search/browse?${qs}`,
       { signal, timeoutMs: 20000 }
     );

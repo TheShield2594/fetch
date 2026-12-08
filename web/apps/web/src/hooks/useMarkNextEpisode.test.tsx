@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setAskWatchDate } from "../utils/watchDatePrompt";
+import { setAskWatchDate } from "../utils/watchDatePreference";
 import type { SeriesProgress } from "../api";
 import { ToastProvider } from "./useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";

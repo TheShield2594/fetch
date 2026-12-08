@@ -37,7 +37,8 @@ import { DISPLAY_TITLE, KICKER, MICRO_LABEL } from "../typography";
 import { copyText } from "../../utils/copyText";
 import { titleHref } from "./titleAddress";
 import { closeWithTransition } from "../../utils/viewTransitionClose";
-import { askOrLogNow, CHANGE_DATE_LABEL } from "../../utils/watchDatePrompt";
+import { askOrLogNow } from "../../utils/watchDatePrompt";
+import { CHANGE_DATE_LABEL } from "../../utils/markWatched";
 
 /**
  * The backdrop at the size a page-width header needs.

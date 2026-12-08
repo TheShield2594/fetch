@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 /*
  * Whether Mark watched asks "When did you watch?" (#1213).
  *
@@ -8,44 +6,19 @@ import { useSyncExternalStore } from "react";
  * Off by default, which is to say the dialog asks, as it always has. With it
  * on, a single film or episode is logged as watched just now, and the toast
  * offers Undo and Change date; a whole season still asks.
+ *
+ * Only the read is here, as it is on every Mark watched in the first load;
+ * changing it is Settings' (`watchDatePreference.ts`).
  */
-const KEY = "fetch:skipWatchDate";
-const listeners = new Set<() => void>();
+export const SKIP_WATCH_DATE_KEY = "fetch:skipWatchDate";
 
 /** True unless the reader has chosen to skip the dialog. */
 export function shouldAskWatchDate(): boolean {
   try {
-    return localStorage.getItem(KEY) !== "1";
+    return localStorage.getItem(SKIP_WATCH_DATE_KEY) !== "1";
   } catch {
     return true;
   }
-}
-
-export function setAskWatchDate(ask: boolean): void {
-  try {
-    if (ask) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, "1");
-  } catch {
-    // Storage refused (a private window): the preference lasts this page only.
-  }
-  listeners.forEach((listener) => listener());
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY) listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-};
-
-/** The preference, kept current across tabs, for the Settings switch. */
-export function useAskWatchDate(): [boolean, (ask: boolean) => void] {
-  return [useSyncExternalStore(subscribe, shouldAskWatchDate, () => true), setAskWatchDate];
 }
 
 /**
@@ -56,6 +29,3 @@ export function askOrLogNow(ask: () => void, logNow: (when: { watchedAt: string 
   if (shouldAskWatchDate()) ask();
   else logNow({ watchedAt: new Date().toISOString() });
 }
-
-/** The second toast action after a mark that skipped the dialog. */
-export const CHANGE_DATE_LABEL = "Change date";

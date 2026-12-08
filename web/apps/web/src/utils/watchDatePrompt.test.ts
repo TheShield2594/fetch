@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { askOrLogNow, setAskWatchDate, shouldAskWatchDate, useAskWatchDate } from "./watchDatePrompt";
+import { askOrLogNow, shouldAskWatchDate } from "./watchDatePrompt";
+import { setAskWatchDate, useAskWatchDate } from "./watchDatePreference";
 
 afterEach(() => {
   localStorage.clear();

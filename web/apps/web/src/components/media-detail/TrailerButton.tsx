@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Clapperboard, X } from "lucide-react";
 import { api, type MediaType, type TitleVideo } from "../../api";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -58,10 +58,25 @@ function TrailerOverlay({ video, titleName, onClose }: { video: TitleVideo; titl
   const { exiting, requestClose, onExitAnimationEnd } = useExitAnimation(onClose);
   useEscapeKey(requestClose);
 
+  // A click on the scrim itself, not one bubbling out of the dialog, closes
+  // it. Listened for through a ref: Escape and the close button are the
+  // keyboard's ways out, so the scrim is a pointer convenience only.
+  const scrimRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      const onClick = (event: MouseEvent) => {
+        if (event.target === node) requestClose();
+      };
+      node.addEventListener("click", onClick);
+      return () => node.removeEventListener("click", onClick);
+    },
+    [requestClose]
+  );
+
   return (
     <div
+      ref={scrimRef}
       className={`overlay-scrim overlay-fade fixed inset-0 z-overlay-nested flex items-center justify-center p-3 sm:p-8 ${exiting ? "overlay-exit" : ""}`}
-      onClick={requestClose}
     >
       <div
         ref={dialogRef}
@@ -69,7 +84,6 @@ function TrailerOverlay({ video, titleName, onClose }: { video: TitleVideo; titl
         aria-modal="true"
         aria-label={`${titleName}: ${video.name}`}
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
         className={`overlay-dialog relative w-full max-w-5xl ${exiting ? "overlay-exit" : ""}`}
       >

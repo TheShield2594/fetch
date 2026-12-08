@@ -10,7 +10,7 @@ import { useAccount } from "../../hooks/useAccount";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
 import { filterLocaleOptions, languageOptions, regionOptions } from "../../utils/locales";
-import { useAskWatchDate } from "../../utils/watchDatePrompt";
+import { useAskWatchDate } from "../../utils/watchDatePreference";
 
 /**
  * A text box that narrows the select under it by name or code (#1171). The
@@ -194,25 +194,23 @@ export function PreferencesSettings() {
 
       {/* This browser's, and saved as it changes, so it needs no request
           and has no part in the save status below (#1213). */}
-      <label htmlFor="pref-ask-watch-date" className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 cursor-pointer transition-colors hover:bg-[var(--surface-strong)]">
+      <label htmlFor="pref-ask-watch-date" className="grid grid-cols-[auto_1fr] items-start gap-x-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 cursor-pointer transition-colors hover:bg-[var(--surface-strong)]">
         <input
           id="pref-ask-watch-date"
           type="checkbox"
           role="switch"
           checked={askWatchDate}
           onChange={(e) => setAskWatchDate(e.target.checked)}
-          className="switch-control mt-0.5"
+          className="switch-control row-span-2 mt-0.5"
         />
-        <div>
-          <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
-            <CalendarClock size={14} className="text-[var(--text-mute)]" />
-            Ask when I watched
-          </span>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
-            Off: Mark watched logs a film or episode as watched just now, with Undo and Change date on the confirmation.
-            A whole season still asks. Saved on this browser.
-          </p>
-        </div>
+        <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
+          <CalendarClock size={14} className="text-[var(--text-mute)]" aria-hidden="true" />
+          Ask when I watched
+        </span>
+        <span className="col-start-2 mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          Off: Mark watched logs a film or episode as watched just now, with Undo and Change date on the confirmation.
+          A whole season still asks. Saved on this browser.
+        </span>
       </label>
 
       <AutoSaveStatus saving={saving} saved={saved} error={error} />

@@ -1,11 +1,11 @@
 import { userMessage } from "../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, runtimeConfig, type SeriesProgress } from "../api";
+import { runtimeConfig, type SeriesProgress } from "../api";
 import { useToast } from "./useToast";
 import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
 import { loadEpisodeAirDate } from "../utils/releaseDates";
-import { askOrLogNow, CHANGE_DATE_LABEL } from "../utils/watchDatePrompt";
+import { askOrLogNow } from "../utils/watchDatePrompt";
 
 /**
  * "Mark the next episode watched" — the one implementation of it.
@@ -63,49 +63,21 @@ export function useMarkNextEpisode(
       const profileId = runtimeConfig.getProfileId();
       setMarking((prev) => new Set(prev).add(imdbId));
       try {
-        // What the server marked, which is not always what the card showed: a
-        // card can be stale if another device moved the show on. An API from
-        // before the answer had a body (204) can't say, so that toast names no
-        // episode and offers no Undo — one aimed at the card's guess could take
-        // back the wrong episode.
-        const marked = await api.markNextEpisodeWatched(imdbId, {
-          watchedAt: when.watchedAt,
-          dateUnknown: when.dateUnknown,
+        const { markNextEpisodeAt } = await import("../utils/markWatched");
+        await markNextEpisodeAt({
+          imdbId,
+          name,
+          when,
+          profileId,
+          showToast,
+          changed,
+          // Logged as just now without asking (#1213): take it back and ask.
+          onChangeDate: quick
+            ? (season, episode) => {
+                if (mountedRef.current) setAsking({ ...s, nextSeason: season, nextEpisode: episode });
+              }
+            : undefined,
         });
-        if (!marked) {
-          showToast(`Marked the next episode of ${name}`, "success");
-        } else {
-          const { season, episode: episodeNumber } = marked;
-          const episode = `S${season} E${episodeNumber}`;
-          // Resolves true once the mark is taken back.
-          const undo = (): Promise<boolean> => {
-            if (runtimeConfig.getProfileId() !== profileId) {
-              showToast(`Couldn't undo: ${episode} of ${name} was marked on another profile`, "error");
-              return Promise.resolve(false);
-            }
-            return api
-              .unmarkEpisodeWatched(imdbId, season, episodeNumber)
-              .then(changed)
-              .then(() => true)
-              .catch((err: unknown) => {
-                showToast(userMessage(err, `Couldn't unmark ${episode}`), "error");
-                return false;
-              });
-          };
-          showToast(`Marked ${episode} of ${name}`, "success", {
-            action: { label: "Undo", onAction: () => void undo() },
-            // Logged as just now without asking (#1213): take it back and ask.
-            secondaryAction: quick
-              ? {
-                  label: CHANGE_DATE_LABEL,
-                  onAction: () =>
-                    void undo().then((undone) => {
-                      if (undone && mountedRef.current) setAsking({ ...s, nextSeason: season, nextEpisode: episodeNumber });
-                    }),
-                }
-              : undefined,
-          });
-        }
         // The whole in-progress block moves when an episode lands — the show
         // can finish a season, change position, or leave the list entirely —
         // so the page refetches rather than patching one row.

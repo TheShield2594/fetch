@@ -76,6 +76,57 @@ transaction property is what makes `restore.sh` the right tool after a
 migration failed halfway: it works on a schema a failed migration left
 half-changed.
 
+## Upgrading from Postgres 16
+
+The `db` service moved from Postgres 16 to Postgres 19. A new major version
+can't open the old one's data files, and Postgres 18 and later also keep their
+data in a different place, so `docker-compose.yml` now puts the database in a
+new volume, `postgres-data`. The old `pgdata` volume is left as it was. After
+the update the stack starts on an **empty** database until you copy your data
+across. Nothing is lost: until you delete it, `pgdata` still holds everything.
+
+### If you haven't updated yet
+
+1. Take a backup on the old version: `./scripts/backup.sh`.
+2. Update `docker-compose.yml`, then `docker compose pull && docker compose up -d`.
+   Postgres 19 starts on the new, empty volume and the migrations create an
+   empty schema.
+3. Restore the backup into it: `./scripts/restore.sh backups/fetch-<timestamp>.sql.gz`.
+
+### If the stack already runs on Postgres 19
+
+Start a Postgres 16 container on the old volume, and copy straight from it into
+the new database. Here `<project>` is your Compose project name, which is the
+folder name unless you set one (`docker volume ls` shows `<project>_pgdata`).
+
+```bash
+docker compose stop api addon mdns web
+docker run -d --name fetch-pg16 --network <project>_fetch \
+  -v <project>_pgdata:/var/lib/postgresql/data postgres:16
+docker compose exec db sh -c '
+  export PGPASSWORD="$POSTGRES_PASSWORD"
+  pg_dump -h fetch-pg16 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/fetch.sql &&
+  { echo "SET client_min_messages TO warning; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;";
+    cat /tmp/fetch.sql; } |
+  psql --single-transaction -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" &&
+  rm /tmp/fetch.sql && echo "Copied."'
+docker compose start api addon mdns web
+docker rm -f fetch-pg16
+```
+
+As with `restore.sh`, the copy is one transaction: if it fails, the new
+database is unchanged and you can run it again. `POSTGRES_PASSWORD` must be the
+same one the old database was created with, which it is unless you changed it
+in `.env` since.
+
+### Afterwards
+
+Once the app shows your data, take a fresh `./scripts/backup.sh`. When you
+no longer want the way back, delete the old volume: `docker volume rm <project>_pgdata`.
+To go back instead, put the previous `docker-compose.yml` back and
+`docker compose up -d`. Postgres 16 reopens `pgdata` as it was, without
+anything written since the update.
+
 ## Settings the scripts read
 
 | Setting | Read by | Default | What it changes |

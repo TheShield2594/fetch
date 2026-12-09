@@ -167,7 +167,12 @@ class ScreenTimeManager internal constructor(
     private val days = MutableStateFlow<Map<Int, ScreenTimeDay>>(emptyMap())
     private val corruptionResetDate = MutableStateFlow<String?>(null)
     // Playback counted but not saved yet, per profile; saved every SAVE_INTERVAL_MS.
+    // Its lock also guards [savingMs] and every write of [days], so a reading
+    // sees the saved days and the unsaved time as one.
     private val unsavedMs = mutableMapOf<Int, Long>()
+    // The batch a [flush] is writing: out of [unsavedMs], not yet in [days].
+    // Counted until [days] holds it, so a start check in between doesn't miss it.
+    private val savingMs = mutableMapOf<Int, Long>()
     private var lastSaveMs = 0L
 
     private val _revision = MutableStateFlow(0)
@@ -175,7 +180,14 @@ class ScreenTimeManager internal constructor(
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
     init {
-        scope.launch { store.daysFlow.collect { days.value = it } }
+        scope.launch {
+            store.daysFlow.collect { stored ->
+                // While a batch is being written, [flush] sets [days] itself, at the moment it
+                // stops counting the batch separately: taking the store's newer days here
+                // first would count that batch twice.
+                synchronized(unsavedMs) { if (savingMs.isEmpty()) days.value = stored }
+            }
+        }
         scope.launch { store.resetDate.collect { corruptionResetDate.value = it } }
     }
 
@@ -183,14 +195,16 @@ class ScreenTimeManager internal constructor(
 
     private fun dayFor(profileId: Int): ScreenTimeDay {
         val today = today()
-        val record = days.value[profileId].forDate(today)
+        val (stored, unsaved) = synchronized(unsavedMs) {
+            days.value[profileId] to (unsavedMs[profileId] ?: 0L) + (savingMs[profileId] ?: 0L)
+        }
+        val record = stored.forDate(today)
         // The file was lost to corruption today, so today's usage before that is unknown: the
         // allowance counts as used until a parent adds time or unlocks the day. Only in memory;
         // nothing of it is saved.
         val lostToday = corruptionResetDate.value == today && record.extraMinutes == 0 && !record.unlockedForDay
-        val stored = if (lostToday) record.copy(watchedMs = record.watchedMs + LOST_DAY_WATCHED_MS) else record
-        val unsaved = synchronized(unsavedMs) { unsavedMs[profileId] ?: 0L }
-        return stored.copy(watchedMs = stored.watchedMs + unsaved)
+        val counted = if (lostToday) record.copy(watchedMs = record.watchedMs + LOST_DAY_WATCHED_MS) else record
+        return counted.copy(watchedMs = counted.watchedMs + unsaved)
     }
 
     /** Whether the active profile may watch right now. */
@@ -220,14 +234,35 @@ class ScreenTimeManager internal constructor(
         scope.launch { flush() }
     }
 
-    /** Saves playback counted since the last save. */
+    /**
+     * Saves playback counted since the last save. The batch stays counted, in [savingMs], until
+     * [days] holds it; one that can't be written goes back to [unsavedMs] for the next save.
+     */
     suspend fun flush() = mutex.withLock {
-        val pending = synchronized(unsavedMs) { unsavedMs.toMap().also { unsavedMs.clear() } }
-        val date = today()
-        pending.forEach { (profileId, ms) ->
-            store.update(profileId, date) { it.copy(watchedMs = it.watchedMs + ms) }
+        val pending = synchronized(unsavedMs) {
+            unsavedMs.toMap().also {
+                unsavedMs.clear()
+                savingMs.putAll(it)
+            }
         }
-        days.value = store.days()
+        if (pending.isEmpty()) return@withLock
+        val date = today()
+        val written = mutableMapOf<Int, Long>()
+        try {
+            pending.forEach { (profileId, ms) ->
+                store.update(profileId, date) { it.copy(watchedMs = it.watchedMs + ms) }
+                written[profileId] = ms
+            }
+        } finally {
+            val stored = runCatching { store.days() }.getOrNull()
+            synchronized(unsavedMs) {
+                days.value = stored ?: days.value.withWatched(written, date)
+                pending.forEach { (profileId, ms) ->
+                    if (profileId !in written) unsavedMs[profileId] = (unsavedMs[profileId] ?: 0L) + ms
+                }
+                savingMs.clear()
+            }
+        }
     }
 
     /** A parent added [minutes] for the active profile: to today's allowance, and past bedtime. */
@@ -246,12 +281,19 @@ class ScreenTimeManager internal constructor(
         val profileId = profileManager.activeProfileId.value
         mutex.withLock {
             store.update(profileId, today(), update)
-            days.value = store.days()
+            val stored = store.days()
+            synchronized(unsavedMs) { days.value = stored }
         }
         _revision.update { it + 1 }
     }
 
     private companion object {
         const val SAVE_INTERVAL_MS = 30_000L
+
+        /** [written] added to these days in memory, for when the store can't be read back. */
+        fun Map<Int, ScreenTimeDay>.withWatched(written: Map<Int, Long>, date: String): Map<Int, ScreenTimeDay> =
+            this + written.mapValues { (profileId, ms) ->
+                this[profileId].forDate(date).let { it.copy(watchedMs = it.watchedMs + ms) }
+            }
     }
 }

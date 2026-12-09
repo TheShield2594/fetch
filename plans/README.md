@@ -38,6 +38,14 @@ executor to stop and report rather than improvise.
 | 024 | [Addon reorder animation](024-addon-reorder-animation.md) | LOW (missed opportunity) | Addons | DONE |
 | 025 | [Best-so-far reveal](025-best-so-far-reveal.md) | LOW (missed opportunity) | Fetching | DONE |
 
+## Other plans
+
+These aren't part of the motion audit.
+
+| # | Plan | Area | Status |
+|---|---|---|---|
+| 026 | [Apple TV 4K build (sideloadable IPA)](026-apple-tv-build.md) | New platform: `:shared` to Kotlin Multiplatform, `tvos/` SwiftUI app | PLANNED |
+
 ## Recommended execution order
 
 Run the plans one at a time, in this order. Each step builds on the ones before it, and several

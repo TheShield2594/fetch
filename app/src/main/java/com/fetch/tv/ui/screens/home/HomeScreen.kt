@@ -223,7 +223,13 @@ fun HomeScreen(
         hasContinueWatching = uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty(),
         hasPendingContinueWatchingRemoval = pendingCwRemovalForLayer != null,
         hasBuiltInRows = uiState.homeRows.hasBuiltInRowContent(uiState.builtInRowsWithContent)
-    )
+    ).let { content ->
+        if (uiState.simpleHome) {
+            content.forSimpleHome(com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST in uiState.builtInRowsWithContent)
+        } else {
+            content
+        }
+    }
     val hasAnyContent = drawableContent.any
     val showNoAddonsState = showHomeNoAddonsState(
         errorKind = uiState.errorKind,
@@ -332,6 +338,14 @@ fun HomeScreen(
                 // addons may still be loading from remote after a cache clear.
                 if (!homeStableGateReleased) {
                     Unit
+                } else if (uiState.simpleHome) {
+                    EmptyScreenState(
+                        title = stringResource(R.string.home_simple_empty_title),
+                        subtitle = stringResource(R.string.home_simple_empty_subtitle),
+                        icon = Icons.Default.Extension,
+                        modifier = Modifier.fillMaxSize(),
+                        height = Dp.Unspecified
+                    )
                 } else {
                     EmptyScreenState(
                         title = stringResource(R.string.home_empty_no_catalogs_title),

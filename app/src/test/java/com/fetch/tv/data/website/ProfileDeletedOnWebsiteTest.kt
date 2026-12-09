@@ -71,7 +71,7 @@ class ProfileDeletedOnWebsiteTest {
 
         coVerifyOrder {
             profileManager.deleteProfile(3)
-            profileDataStore.replaceAllProfiles(any())
+            profileDataStore.replaceAllProfiles(any(), keepSimple = true)
         }
         coVerify(exactly = 0) { profileManager.deleteProfile(1) }
         coVerify(exactly = 0) { profileManager.deleteProfile(2) }
@@ -84,11 +84,11 @@ class ProfileDeletedOnWebsiteTest {
         val service = service()
 
         assertFalse(service.pullProfiles())
-        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any(), any()) }
 
         assertTrue(service.pullProfiles())
         coVerify(exactly = 2) { profileManager.deleteProfile(3) }
-        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any(), keepSimple = true) }
     }
 
     @Test
@@ -100,10 +100,10 @@ class ProfileDeletedOnWebsiteTest {
         val service = service()
 
         assertFalse(service.pullProfiles())
-        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any(), any()) }
 
         assertTrue(service.pullProfiles())
-        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any(), keepSimple = true) }
     }
 
     @Test

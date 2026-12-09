@@ -15,7 +15,12 @@ import { runtimeConfig } from "./runtime";
 /** An addon the profile's TVs run, as the share page offers it. Never Fetch's own: the server leaves it out. */
 export type SetupShareCandidate = { id: string; name: string; manifestUrl: string; enabled: boolean };
 
-export type SetupShareCandidates = { addons: SetupShareCandidate[]; hasSettings: boolean };
+export type SetupShareCandidates = {
+  addons: SetupShareCandidate[];
+  /** The profile uses the main profile's addons, whose PIN this browser hasn't passed. */
+  addonsLocked?: boolean | undefined;
+  hasSettings: boolean;
+};
 
 /** One of the account's open links. */
 export type SetupShare = {
@@ -27,7 +32,10 @@ export type SetupShare = {
   hasSettings: boolean;
   createdAt: string;
   expiresAt: string;
-  /** `ABCD-EFGH-JKMN`; null when the server can no longer read it. */
+  /**
+   * `ABCD-EFGH-JKMN`; null when the server can no longer read it, or the
+   * profile has a PIN this browser hasn't passed (it can still be turned off).
+   */
   code: string | null;
   /** Null when the server doesn't know its website's address: build it here (`setupShareLink`). */
   link: string | null;

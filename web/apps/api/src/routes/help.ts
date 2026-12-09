@@ -5,6 +5,7 @@ import { findSlotProfileId, MAX_DEVICE_PROFILE_SLOTS, PRIMARY_SLOT } from "../li
 import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
 import { recordAccountEvent } from "../lib/account-events.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { canUnlockProfile, PROFILE_LOCKED_RESPONSE } from "../lib/profile.js";
 import {
   formatHelpCode,
   findAddonsProfileId,
@@ -130,6 +131,9 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       }
       const profileId = await findSlotProfileId(deviceId, slot);
       if (!profileId) return reply.code(404).send({ error: "That profile isn't on the website yet" });
+      // A helper gets what this profile's own requests get: past a PIN only
+      // with the token its PIN gave the TV.
+      if (!(await canUnlockProfile(request, profileId))) return reply.code(401).send(PROFILE_LOCKED_RESPONSE);
       const parsed = body.report === undefined ? null : parseHelpReport(body.report);
       if (body.report !== undefined && parsed === null)
         return reply.code(400).send({ error: "report isn't a Check everything report" });
@@ -137,26 +141,29 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       const report = parsed ? await withAddonIds(parsed, await findAddonsProfileId(profileId)) : null;
 
       const now = new Date();
-      // One session per TV: asking again ends the last one, so an old code
-      // read out earlier stops working.
-      await prisma.helpSession.updateMany({
-        where: { deviceId, endedAt: null },
-        data: { endedAt: now },
-      });
-
       // A code clashing with another one (open or not) is drawn again.
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = generateHelpCode();
         try {
-          const created = await prisma.helpSession.create({
-            data: {
-              codeHash: hashHelpCode(code),
-              deviceId,
-              profileId,
-              expiresAt: new Date(now.getTime() + HELP_SESSION_TTL_MS),
-              ...(report ? { report, reportAt: now } : {}),
-            },
-            include: SESSION_INCLUDE,
+          const created = await prisma.$transaction(async (tx) => {
+            // One session per TV: asking again ends the last one, so an old
+            // code read out earlier stops working. Two starts at once take
+            // turns, so neither leaves the other's code open.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`help:${deviceId}`}))`;
+            await tx.helpSession.updateMany({
+              where: { deviceId, endedAt: null },
+              data: { endedAt: now },
+            });
+            return tx.helpSession.create({
+              data: {
+                codeHash: hashHelpCode(code),
+                deviceId,
+                profileId,
+                expiresAt: new Date(now.getTime() + HELP_SESSION_TTL_MS),
+                ...(report ? { report, reportAt: now } : {}),
+              },
+              include: SESSION_INCLUDE,
+            });
           });
           return reply.code(201).send({
             ...toDeviceSessionView(created),
@@ -250,16 +257,24 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
         await recordFailure(lockKey);
         return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
       }
+      let joined = session;
+      if (session.helperAccountId !== accountId) {
+        // Claimed only if still open and nobody else got there first.
+        const claimed = await prisma.helpSession.updateMany({
+          where: { id: session.id, helperAccountId: null, ...openSessionWhere(now) },
+          data: { helperAccountId: accountId, joinedAt: now },
+        });
+        const reread =
+          claimed.count === 1
+            ? await prisma.helpSession.findUnique({ where: { id: session.id }, include: SESSION_INCLUDE })
+            : null;
+        if (!reread) {
+          await recordFailure(lockKey);
+          return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+        }
+        joined = reread;
+      }
       await clearAttempts(lockKey);
-
-      const joined =
-        session.helperAccountId === accountId
-          ? session
-          : await prisma.helpSession.update({
-              where: { id: session.id },
-              data: { helperAccountId: accountId, joinedAt: now },
-              include: SESSION_INCLUDE,
-            });
       const owner = await prisma.profile.findUnique({
         where: { id: session.profileId },
         select: { accountId: true },

@@ -277,6 +277,10 @@ class ProfileManager @Inject constructor(
         pendingCleanup.slots
     }
 
+    /** Turns Simple on or off for one profile, without touching anything else stored for it. */
+    suspend fun setSimple(profileId: Int, simple: Boolean): Boolean =
+        profileDataStore.updateStoredProfile(profileId) { it.copy(isSimple = simple) }
+
     suspend fun updateProfile(profile: UserProfile): Boolean {
         if (storedProfiles().none { it.id == profile.id }) return false
         profileDataStore.upsertProfile(profile)

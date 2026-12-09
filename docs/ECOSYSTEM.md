@@ -144,8 +144,10 @@ profile's setup over. The TV notices a change within a few seconds and pulls it
 at once, so the helper sees it take effect.
 
 - Only the TV starts it; it ends after an hour, or when the TV's owner selects
-  Stop (or the helper leaves). While a helper is connected the TV shows a banner
-  over everything, the player included, naming them.
+  Stop (or the helper leaves, or goes to another page of the website). Stop
+  shows as ending on the TV until the website confirms it. A profile with a PIN
+  needs the PIN's token on the TV to ask. While a helper is connected the TV
+  shows a banner over everything, the player included, naming them.
 - The grant covers that one profile and only through the profile routes the
   website already uses (`resolveProfileParam` in `web/apps/api/src/lib/profile.ts`);
   it skips the profile's PIN, as the TV owner asked for help, but never reaches

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
+import { canUnlockProfile, findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
 import { findAddonsProfileId } from "../lib/help-session.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.js";
@@ -41,7 +41,8 @@ const API_PUBLIC = process.env.FETCH_API_PUBLIC?.trim().replace(/\/+$/, "") || n
 
 const NOT_FOUND = "That link isn't one, or it was turned off or has run out.";
 const REMOTE_TIMEOUT_MS = 10_000;
-const MAX_REMOTE_BYTES = 512 * 1024;
+/** The settings a share may carry (lib/setup-share.ts) with room for its addons and the rest. */
+const MAX_REMOTE_BYTES = 1024 * 1024;
 const MAX_LABEL = 60;
 
 /** The link a friend opens: this website's page for the share, with where its API is. */
@@ -65,9 +66,14 @@ const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string 
   if (!profile) return reply.code(404).send({ error: "Profile not found" });
 };
 
-/** The addons a profile's TVs run, readable, without Fetch's own. */
-const shareableAddons = async (profileId: string) => {
+/**
+ * The addons a profile's TVs run, readable, without Fetch's own; null when
+ * they are the main profile's and its PIN hasn't been passed, as asking for
+ * them there directly would be refused.
+ */
+const shareableAddons = async (request: FastifyRequest, profileId: string) => {
   const addonsProfileId = await findAddonsProfileId(profileId);
+  if (addonsProfileId !== profileId && !(await canUnlockProfile(request, addonsProfileId))) return null;
   const rows = await prisma.profileAddon.findMany({
     where: { profileId: addonsProfileId },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -158,10 +164,10 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
       const [addons, settings] = await Promise.all([
-        shareableAddons(request.profileId!),
+        shareableAddons(request, request.profileId!),
         getProfileDocument(request.profileId!, "tv-settings"),
       ]);
-      return { addons, hasSettings: settings !== null };
+      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settings !== null };
     }
   );
 
@@ -187,7 +193,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       if (profile.isKidsProfile) return reply.code(403).send({ error: "A kids profile's setup can't be shared" });
 
       const chosen = new Set(addonIds);
-      const addons = (await shareableAddons(profileId))
+      const addons = ((await shareableAddons(request, profileId)) ?? [])
         .filter((addon) => chosen.has(addon.id))
         .map(({ name, manifestUrl }) => ({ name, manifestUrl }));
       const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
@@ -200,30 +206,35 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const now = new Date();
-      const open = await prisma.setupShare.count({ where: { accountId, ...openShareWhere(now) } });
-      if (open >= MAX_OPEN_SETUP_SHARES) {
-        return reply.code(409).send({ error: "You have too many links open. Turn one off first." });
-      }
-
       const label =
         typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, MAX_LABEL) : profile.name;
       const snapshot: SetupSnapshot = { addons, settings };
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = generateSetupCode();
         try {
-          const created = await prisma.setupShare.create({
-            data: {
-              codeHash: hashSetupCode(code),
-              code: encryptSecret(SECRET_CONTEXT.setupShareCode, code),
-              accountId,
-              profileId,
-              label,
-              snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
-              addonCount: addons.length,
-              hasSettings: settings !== null,
-              expiresAt: new Date(now.getTime() + SETUP_SHARE_TTL_MS),
-            },
+          const created = await prisma.$transaction(async (tx) => {
+            // Counted and made one request at a time per account, so two at
+            // once can't both slip under the limit.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`setupshare:${accountId}`}))`;
+            const open = await tx.setupShare.count({ where: { accountId, ...openShareWhere(now) } });
+            if (open >= MAX_OPEN_SETUP_SHARES) return null;
+            return tx.setupShare.create({
+              data: {
+                codeHash: hashSetupCode(code),
+                code: encryptSecret(SECRET_CONTEXT.setupShareCode, code),
+                accountId,
+                profileId,
+                label,
+                snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
+                addonCount: addons.length,
+                hasSettings: settings !== null,
+                expiresAt: new Date(now.getTime() + SETUP_SHARE_TTL_MS),
+              },
+            });
           });
+          if (!created) {
+            return reply.code(409).send({ error: "You have too many links open. Turn one off first." });
+          }
           await recordAccountEvent(accountId, "setup_shared", { request, detail: label });
           return reply.code(201).send({ share: toShareView(created) });
         } catch (error) {
@@ -241,7 +252,18 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
       where: { accountId, ...openShareWhere(new Date()) },
       orderBy: { createdAt: "desc" },
     });
-    return { shares: rows.map(toShareView) };
+    // Every open link can be turned off, but one for a profile whose PIN
+    // hasn't been passed is listed without its code: the code would let
+    // anyone read what that profile shared.
+    const unlocked = new Map<string, boolean>();
+    for (const profileId of new Set(rows.map((row) => row.profileId))) {
+      unlocked.set(profileId, await canUnlockProfile(request, profileId));
+    }
+    return {
+      shares: rows.map((row) =>
+        unlocked.get(row.profileId) ? toShareView(row) : { ...toShareView(row), code: null, link: null }
+      ),
+    };
   });
 
   app.delete<{ Params: { id: string } }>("/setup-shares/:id", { preHandler: requireSignedIn }, async (request, reply) => {

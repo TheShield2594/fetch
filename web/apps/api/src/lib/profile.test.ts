@@ -277,10 +277,21 @@ describe("resolveProfileParam", () => {
       const write = helperRequest(PROFILE_ID, "PATCH");
       await resolveProfileParam(write, new FakeReply() as unknown as FastifyReply);
       expect(write.profileId).toBe(PROFILE_ID);
-      expect(prismaMock.helpSession.update).toHaveBeenCalledWith({
-        where: { id: "help" },
-        data: { changedAt: expect.any(Date) },
-      });
+      // Marked changed once the change has been answered (index.ts), not before it is made.
+      expect(write.helpChangeSessionId).toBe("help");
+      expect(read.helpChangeSessionId).toBeUndefined();
+      expect(prismaMock.helpSession.update).not.toHaveBeenCalled();
+    });
+
+    it("lets a helper signed in to the TV's own account past the PIN too", async () => {
+      prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, pinHash: "hash", accountId: "helper" });
+      prismaMock.helpSession.findFirst.mockResolvedValue({ id: "help" });
+      const { resolveProfileParam } = await loadProfileLib();
+      const request = helperRequest(PROFILE_ID, "PUT");
+      const reply = new FakeReply();
+      await resolveProfileParam(request, reply as unknown as FastifyReply);
+      expect(reply.statusCode).toBeUndefined();
+      expect(request.helpChangeSessionId).toBe("help");
     });
 
     it("keeps everyone else out of another account's profile", async () => {

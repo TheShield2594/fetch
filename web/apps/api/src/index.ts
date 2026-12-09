@@ -62,6 +62,7 @@ import metricsRoutes from "./routes/metrics.js";
 import profilesRoutes from "./routes/profiles.js";
 import devicesRoutes from "./routes/devices.js";
 import helpRoutes from "./routes/help.js";
+import { markHelpChanged } from "./lib/help-session.js";
 import setupShareRoutes from "./routes/setup-shares.js";
 import pairingHubRoutes from "./routes/pairing-hub.js";
 import { servesPairingHub } from "./lib/pairing-hub.js";
@@ -267,6 +268,15 @@ app.addHook("onResponse", async (request, reply) => {
     route: request.routeOptions.url,
     statusCode: reply.statusCode,
     durationMs: reply.elapsedTime,
+  });
+});
+
+// Ask a helper: a helper's change tells the TV to pull only once it has been
+// made, so the TV can't pull the list from before it (lib/profile.ts).
+app.addHook("onResponse", async (request, reply) => {
+  if (!request.helpChangeSessionId || reply.statusCode >= 400) return;
+  await markHelpChanged(request.helpChangeSessionId).catch((error: unknown) => {
+    request.log.warn({ err: error }, "couldn't mark the help session changed");
   });
 });
 

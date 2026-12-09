@@ -9,6 +9,8 @@ const SHARER: AuthPrincipal = { kind: "session", sessionId: "s1", accountId: "sh
 const FRIEND: AuthPrincipal = { kind: "session", sessionId: "s2", accountId: "friend", isAdmin: false };
 
 const prismaMock = {
+  $executeRaw: vi.fn(async () => 0),
+  $transaction: vi.fn(),
   setupShare: {
     create: vi.fn(),
     count: vi.fn(),
@@ -21,6 +23,7 @@ const prismaMock = {
   profileDocument: { findUnique: vi.fn() },
   accountEvent: { create: vi.fn() },
 };
+prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
 const ownedProfile = vi.fn<() => Promise<{ id: string } | null>>(async () => ({ id: PROFILE_ID }));
@@ -29,7 +32,9 @@ vi.mock("../lib/profile.js", () => ({
     request.profileId = PROFILE_ID;
   },
   findOwnedProfile: () => ownedProfile(),
+  canUnlockProfile: (_request: unknown, profileId: string) => canUnlock(profileId),
 }));
+const canUnlock = vi.fn<(profileId: string) => Promise<boolean>>(async () => true);
 
 const guardedFetch = vi.fn();
 vi.mock("../lib/ssrf.js", async (importOriginal) => ({
@@ -83,6 +88,7 @@ beforeEach(() => {
   ]);
   prismaMock.profileDocument.findUnique.mockResolvedValue({ document: { version: 1 }, version: 3, updatedAt: new Date() });
   prismaMock.setupShare.count.mockResolvedValue(0);
+  canUnlock.mockResolvedValue(true);
 });
 
 describe("setup shares: the sharer", () => {
@@ -95,8 +101,43 @@ describe("setup shares: the sharer", () => {
         { id: "a-plain", name: "Cinemeta", manifestUrl: PLAIN, enabled: true },
         { id: "a-keyed", name: "Torrents", manifestUrl: KEYED, enabled: true },
       ],
+      addonsLocked: false,
       hasSettings: true,
     });
+  });
+
+  it("leaves out the main profile's addons while its PIN hasn't been passed", async () => {
+    const PRIMARY = "22222222-2222-4222-8222-222222222222";
+    prismaMock.profile.findUnique.mockResolvedValue({ accountId: "sharer", usesPrimaryAddons: true });
+    prismaMock.profile.findFirst.mockResolvedValue({ id: PRIMARY });
+    canUnlock.mockImplementation(async (profileId: string) => profileId !== PRIMARY);
+    const app = await buildApp(SHARER);
+    const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
+    expect(response.json()).toEqual({ addons: [], addonsLocked: true, hasSettings: true });
+    expect(prismaMock.profileAddon.findMany).not.toHaveBeenCalled();
+  });
+
+  it("lists a locked profile's link without its code, so it can still be turned off", async () => {
+    prismaMock.setupShare.findMany.mockResolvedValue([await storedShare({ addons: [], settings: { version: 1 } })]);
+    canUnlock.mockResolvedValue(false);
+    const app = await buildApp(SHARER);
+    const response = await app.inject({ method: "GET", url: "/setup-shares" });
+    const { shares } = response.json<{ shares: Record<string, unknown>[] }>();
+    expect(shares).toHaveLength(1);
+    expect(shares[0]).toMatchObject({ id: SHARE_ID, code: null, link: null });
+  });
+
+  it("stops at the open-link limit, counted with the new link", async () => {
+    prismaMock.setupShare.count.mockResolvedValue(20);
+    const app = await buildApp(SHARER);
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: ["a-plain"], includeSettings: false },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(prismaMock.$executeRaw).toHaveBeenCalled();
+    expect(prismaMock.setupShare.create).not.toHaveBeenCalled();
   });
 
   it("makes a link holding only the ticked addons, encrypted", async () => {

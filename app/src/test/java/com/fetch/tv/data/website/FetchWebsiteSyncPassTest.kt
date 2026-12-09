@@ -93,7 +93,7 @@ class FetchWebsiteSyncPassTest {
         coVerifyOrder {
             client.checkSession()
             client.serverVersion()
-            profileDataStore.replaceAllProfiles(any())
+            profileDataStore.replaceAllProfiles(any(), keepSimple = true)
             collectionSync.pullFromRemote()
             addonSync.pullRemoteAddonUrls()
             homeCatalogSync.pullFromRemote()
@@ -165,7 +165,7 @@ class FetchWebsiteSyncPassTest {
         val result = service().syncNow()
 
         assertEquals("offline", result.exceptionOrNull()?.message)
-        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any(), any()) }
         coVerify(exactly = 0) { profileManager.deleteProfile(any()) }
         // The rest of the pass still runs; the report names the push, which is what keeps the
         // TV's profiles off the account.
@@ -184,7 +184,7 @@ class FetchWebsiteSyncPassTest {
 
         val result = service().syncNow()
 
-        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any(), any()) }
         coVerify(exactly = 1) { collectionSync.pullFromRemote() }
         coVerify(exactly = 1) { providerKeySync.syncActiveProfile() }
         assertTrue("the change is still pending", store.profilesRevision != 0L)
@@ -216,7 +216,7 @@ class FetchWebsiteSyncPassTest {
 
         assertTrue(error is FetchWebsiteIncompatibleException)
         assertEquals(WebsiteVersionMismatch.ServerTooOld("0.9.0"), store.versionMismatch.value)
-        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 0) { profileDataStore.replaceAllProfiles(any(), any()) }
         coVerify(exactly = 0) { collectionSync.pullFromRemote() }
         // Still reported, so the website's TV list can say this TV needs a newer server.
         verifyReported(ok = false, error = error!!.message)
@@ -227,7 +227,7 @@ class FetchWebsiteSyncPassTest {
         coEvery { client.serverVersion() } throws IOException("no /version")
 
         assertTrue(service().syncNow().isSuccess)
-        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any()) }
+        coVerify(exactly = 1) { profileDataStore.replaceAllProfiles(any(), keepSimple = true) }
         verifyReported(ok = true, error = null)
     }
 

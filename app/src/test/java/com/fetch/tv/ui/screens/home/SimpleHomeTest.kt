@@ -95,4 +95,19 @@ class SimpleHomeTest {
         assertTrue(HomeUiState(kidsHome = true).plainHome)
         assertTrue(HomeUiState(simpleHome = true).plainHome)
     }
+
+    @Test
+    fun `hidden catalogs don't keep a Simple Home from its empty state, and its Watchlist counts`() {
+        val loaded = HomeDrawableContent(
+            hasCatalogItems = true,
+            hasCatalogRowsBesidePlaceholders = true,
+            hasCollections = true,
+            hasContinueWatching = false,
+            hasPendingContinueWatchingRemoval = false,
+            hasBuiltInRows = false
+        )
+
+        org.junit.Assert.assertFalse(loaded.forSimpleHome(hasWatchlist = false).any)
+        org.junit.Assert.assertTrue(loaded.forSimpleHome(hasWatchlist = true).any)
+    }
 }

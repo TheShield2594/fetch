@@ -125,6 +125,21 @@ class ProfileDataStore @Inject constructor(
         }
     }
 
+    /** Changes one stored profile in place, leaving every other field as it is stored now. */
+    suspend fun updateStoredProfile(id: Int, change: (UserProfile) -> UserProfile): Boolean {
+        var found = false
+        editAndBackUp { prefs ->
+            val current = parseProfiles(prefs[profilesJsonKey]).toMutableList()
+            val index = current.indexOfFirst { it.id == id }
+            if (index >= 0) {
+                found = true
+                current[index] = change(current[index])
+                prefs[profilesJsonKey] = serializeProfiles(current)
+            }
+        }
+        return found
+    }
+
     suspend fun deleteProfile(id: Int) {
         if (id == 1) return
         editAndBackUp { prefs ->
@@ -137,9 +152,20 @@ class ProfileDataStore @Inject constructor(
         }
     }
 
-    suspend fun replaceAllProfiles(profiles: List<UserProfile>) {
+    /**
+     * Replaces the profile list. With [keepSimple], each profile keeps the Simple setting stored
+     * for its id when this commits (the website doesn't carry it), so a pull can't undo a toggle
+     * made while it was on its way.
+     */
+    suspend fun replaceAllProfiles(profiles: List<UserProfile>, keepSimple: Boolean = false) {
         editAndBackUp { prefs ->
-            val normalizedProfiles = normalizeProfiles(profiles)
+            val stored = if (keepSimple) parseProfiles(prefs[profilesJsonKey]).associateBy { it.id } else emptyMap()
+            val merged = if (keepSimple) {
+                profiles.map { profile -> stored[profile.id]?.let { profile.copy(isSimple = it.isSimple) } ?: profile }
+            } else {
+                profiles
+            }
+            val normalizedProfiles = normalizeProfiles(merged)
             prefs[profilesJsonKey] = serializeProfiles(normalizedProfiles)
             val activeId = prefs[activeProfileIdKey] ?: 1
             if (normalizedProfiles.none { it.id == activeId }) {

@@ -111,12 +111,13 @@ function FieldHelp({ text }: { text?: string | undefined }) {
 function FieldControl({
   field,
   document,
-  profileId,
+  addonsProfileId,
   onChange,
 }: {
   field: TvSettingField;
   document: TvSettingsDocument;
-  profileId: string;
+  /** Whose addons the TV runs for this profile: its own, or the main profile's. */
+  addonsProfileId: string;
   onChange: (value: string | boolean | number | string[]) => void;
 }) {
   const id = useId();
@@ -235,7 +236,7 @@ function FieldControl({
       if (field.key === AUTO_PLAY_ADDONS_KEY) {
         return (
           <AutoPlayAddonsPicker
-            profileId={profileId}
+            profileId={addonsProfileId}
             label={field.label}
             help={field.help}
             selected={selected}
@@ -394,6 +395,7 @@ const SECTION_INTRO: Record<TvSettingSectionId, string> = {
 export function TvSettingsForm({
   section = "playback",
   profile,
+  addonsProfileId,
 }: {
   section?: TvSettingSectionId;
   /**
@@ -403,9 +405,14 @@ export function TvSettingsForm({
    * whose page can stand outside the profile provider altogether).
    */
   profile?: { id: string; name: string } | undefined;
+  /**
+   * Where that profile's addons are kept, when not with it: Ask a helper's TV
+   * profile may run the main profile's. Left out, the profile's own.
+   */
+  addonsProfileId?: string | undefined;
 }) {
   return profile ? (
-    <TvSettingsFormFor section={section} profile={profile} />
+    <TvSettingsFormFor section={section} profile={profile} addonsProfileId={addonsProfileId} />
   ) : (
     <ActiveProfileTvSettingsForm section={section} />
   );
@@ -419,9 +426,11 @@ function ActiveProfileTvSettingsForm({ section }: { section: TvSettingSectionId 
 function TvSettingsFormFor({
   section,
   profile,
+  addonsProfileId,
 }: {
   section: TvSettingSectionId;
   profile: { id: string; name: string } | null;
+  addonsProfileId?: string | undefined;
 }) {
   const profileId = profile?.id ?? null;
 
@@ -586,7 +595,7 @@ function TvSettingsFormFor({
                   <FieldControl
                     field={field}
                     document={document}
-                    profileId={profileId}
+                    addonsProfileId={addonsProfileId ?? profileId}
                     onChange={(value) => change(withField(document, field, value))}
                   />
                 </FieldWithReset>

@@ -188,9 +188,18 @@ internal fun FetchingPanel(
                         // The Play button's words ("4K · Dolby Vision · Atmos"), so the file reads the
                         // same here as on the button that started this; profile and codec stay on
                         // Sources. Size joins the addon name as the quiet detail.
-                        best.buttonLabels.forEach { label -> SpecChip(label) }
-                        if (best.isCached) {
-                            SpecChip(stringResource(R.string.best_match_cached), highlighted = true)
+                        if (com.fetch.tv.ui.components.LocalPlainSpecLines.current) {
+                            // Essential mode: the same file in plain words ("Best picture · Starts now").
+                            val cachedLabel = stringResource(R.string.best_match_cached)
+                            val line = remember(best, cachedLabel) {
+                                com.fetch.tv.core.streams.SpecLine.of(best.buttonLabels, best.isCached, cachedLabel)
+                            }
+                            line?.let { com.fetch.tv.ui.components.SpecStrip(line = it) }
+                        } else {
+                            best.buttonLabels.forEach { label -> SpecChip(label) }
+                            if (best.isCached) {
+                                SpecChip(stringResource(R.string.best_match_cached), highlighted = true)
+                            }
                         }
                         fetchingPanelDetailLine(best)?.let { detail ->
                             Text(

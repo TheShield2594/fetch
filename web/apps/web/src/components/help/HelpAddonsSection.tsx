@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, PowerOff } from "lucide-react";
 import { api, type TvAddon } from "../../api";
 import type { HelpReport } from "../../api/help";
@@ -16,8 +16,11 @@ const nameKey = (name: string) => name.trim().toLowerCase();
 export function failingMatcher(reportAddons: HelpReport["addons"]): (addon: TvAddon) => boolean {
   const failing = reportAddons.filter((addon) => addon.status === "failing");
   const ids = new Set(failing.flatMap((addon) => (addon.addonId ? [addon.addonId] : [])));
+  // An addon the report matched by id is judged by that entry alone; a name
+  // only stands in for one the report couldn't match.
+  const reportedIds = new Set(reportAddons.flatMap((addon) => (addon.addonId ? [addon.addonId] : [])));
   const names = new Set(failing.filter((addon) => !addon.addonId).map((addon) => nameKey(addon.name)));
-  return (addon) => ids.has(addon.id) || names.has(nameKey(addon.name));
+  return (addon) => (reportedIds.has(addon.id) ? ids.has(addon.id) : names.has(nameKey(addon.name)));
 }
 
 /**
@@ -54,21 +57,30 @@ export function HelpAddonsSection({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
 
-  const load = useCallback(
-    () =>
-      api.getTvAddons(addonsProfileId).then(
-        (result) => {
-          setAddons(result.addons);
-          setLoadError(null);
-        },
-        (err: unknown) => setLoadError(userMessage(err, "Couldn't load the TV's addons.")),
-      ),
-    [addonsProfileId],
-  );
+  // Bumped by every read and every change made here: a read answers only if
+  // nothing newer has happened since it was asked, so it can't undo a switch
+  // flipped while it was on its way.
+  const generation = useRef(0);
+  const load = useCallback(() => {
+    const asked = ++generation.current;
+    return api.getTvAddons(addonsProfileId).then(
+      (result) => {
+        if (asked !== generation.current) return;
+        setAddons(result.addons);
+        setLoadError(null);
+      },
+      (err: unknown) => {
+        if (asked === generation.current) setLoadError(userMessage(err, "Couldn't load the TV's addons."));
+      },
+    );
+  }, [addonsProfileId]);
 
+  // Read again when the TV says its addons changed (someone at the TV turned
+  // one on or off), as well as after Copy my setup.
+  const tvAddonsKey = JSON.stringify(report?.addons.map((addon) => [addon.addonId ?? addon.name, addon.enabled]) ?? []);
   useEffect(() => {
     void load();
-  }, [load, reloadKey]);
+  }, [load, reloadKey, tvAddonsKey]);
 
   const isFailing = useMemo(() => failingMatcher(report?.addons ?? []), [report]);
   const sorted = useMemo(() => (addons ? sortFailingFirst(addons, isFailing) : null), [addons, isFailing]);
@@ -79,6 +91,7 @@ export function HelpAddonsSection({
     setStatus("");
     try {
       const { addon: updated } = await api.updateTvAddon(addonsProfileId, addon.id, { enabled });
+      generation.current += 1;
       setAddons((current) => current?.map((a) => (a.id === updated.id ? updated : a)) ?? current);
       setStatus(`${addon.name} is ${enabled ? "on" : "off"}. The TV picks this up in a few seconds.`);
     } catch (err) {

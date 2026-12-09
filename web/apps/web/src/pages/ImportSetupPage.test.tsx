@@ -13,7 +13,7 @@ vi.mock("../api", async (importOriginal) => {
     api: {
       getProfiles: vi.fn(),
       getTvAddons: vi.fn(),
-      replaceTvAddons: vi.fn(),
+      addTvAddon: vi.fn(),
       getTvSettings: vi.fn(),
       saveTvSettings: vi.fn(),
     },
@@ -30,7 +30,7 @@ const { setupSharesApi } = await import("../api/setupShares");
 const openSetupShare = vi.mocked(setupSharesApi.openSetupShare);
 const getProfiles = vi.mocked(api.getProfiles);
 const getTvAddons = vi.mocked(api.getTvAddons);
-const replaceTvAddons = vi.mocked(api.replaceTvAddons);
+const addTvAddon = vi.mocked(api.addTvAddon);
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
 
@@ -107,7 +107,7 @@ beforeEach(() => {
         : [addon("m", "Main's", "https://main.example/manifest.json")],
     updatedAt: null,
   }));
-  replaceTvAddons.mockResolvedValue({ addons: [] });
+  addTvAddon.mockResolvedValue({ addon: {} as TvAddon });
   getTvSettings.mockResolvedValue({ settings: {} as never, version: 4, updatedAt: null });
   saveTvSettings.mockResolvedValue({ settings: {} as never, version: 5, updatedAt: null });
 });
@@ -151,25 +151,23 @@ describe("ImportSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByText("Added 1 addon and their settings to Sam. Your TVs pick it up in a few seconds.")).toBeInTheDocument();
-    expect(replaceTvAddons).toHaveBeenCalledWith(SAM, [
-      { manifestUrl: CINEMETA, enabled: true, name: "Cinemeta" },
-      { manifestUrl: "https://mine.example/manifest.json", enabled: false, name: "Mine" },
-      { manifestUrl: TORRENTIO, enabled: true, name: "Torrentio" },
-    ]);
+    // Added one by one after what's there, never by replacing the whole list.
+    expect(addTvAddon).toHaveBeenCalledTimes(1);
+    expect(addTvAddon).toHaveBeenCalledWith(SAM, TORRENTIO);
     expect(getTvSettings).toHaveBeenCalledWith(SAM);
     expect(saveTvSettings).toHaveBeenCalledWith(SAM, { theme: "dark" }, 4);
 
-    // Read fresh, replace, then the settings: in that order.
+    // Added, then the settings: in that order.
     const order = [
       ...getTvAddons.mock.invocationCallOrder.map((n) => [n, "getAddons"] as const),
-      ...replaceTvAddons.mock.invocationCallOrder.map((n) => [n, "replace"] as const),
+      ...addTvAddon.mock.invocationCallOrder.map((n) => [n, "add"] as const),
       ...getTvSettings.mock.invocationCallOrder.map((n) => [n, "getSettings"] as const),
       ...saveTvSettings.mock.invocationCallOrder.map((n) => [n, "save"] as const),
     ]
       .sort((a, b) => a[0] - b[0])
       .map(([, name]) => name);
     // The first read is the page's own (which are installed); the last, its refresh after adding.
-    expect(order).toEqual(["getAddons", "getAddons", "replace", "getSettings", "save", "getAddons"]);
+    expect(order).toEqual(["getAddons", "add", "getSettings", "save", "getAddons"]);
   });
 
   it("saves the settings over a TV's save once more on a 412", async () => {
@@ -201,17 +199,17 @@ describe("ImportSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByText(/Added 3 addons to Jo, which Sam uses\./)).toBeInTheDocument();
-    expect(replaceTvAddons).toHaveBeenCalledWith(MAIN, [
-      { manifestUrl: "https://main.example/manifest.json", enabled: true, name: "Main's" },
-      { manifestUrl: CINEMETA, enabled: true, name: "Cinemeta" },
-      { manifestUrl: TORRENTIO, enabled: true, name: "Torrentio" },
-      { manifestUrl: SUBS, enabled: true, name: "Subtitles" },
+    expect(addTvAddon.mock.calls).toEqual([
+      [MAIN, CINEMETA],
+      [MAIN, TORRENTIO],
+      [MAIN, SUBS],
     ]);
     expect(getTvAddons).not.toHaveBeenCalledWith(SAM);
     expect(saveTvSettings).not.toHaveBeenCalled();
   });
 
-  it("refuses a profile whose main profile is locked behind a PIN", async () => {
+  it("adds only settings to a profile whose main profile's addons are behind a PIN", async () => {
+    const user = userEvent.setup();
     getProfiles.mockResolvedValue({
       profiles: [{ ...mainProfile, hasPin: true }, { ...sam, usesPrimaryAddons: true }, { id: "e", name: "Kim", hasPin: false }],
     });
@@ -219,8 +217,32 @@ describe("ImportSetupPage", () => {
 
     const select = await screen.findByRole("combobox", { name: "Add to" });
     const options = within(select).getAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["Jo (has a PIN)", "Sam (uses Jo's addons, which has a PIN)", "Kim"]);
-    expect(select).toHaveValue("e");
+    expect(options.map((o) => o.textContent)).toEqual(["Jo (has a PIN)", "Sam", "Kim"]);
+    expect(select).toHaveValue(SAM);
+    expect(await screen.findByText(/Sam uses Jo's addons, which has a PIN/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Torrentio/ })).toBeDisabled();
+
+    await user.click(screen.getByRole("checkbox", { name: /Use their TV settings/ }));
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText(/Added their settings to Sam/)).toBeInTheDocument();
+    expect(addTvAddon).not.toHaveBeenCalled();
+    expect(getTvAddons).not.toHaveBeenCalled();
+    expect(saveTvSettings).toHaveBeenCalledWith(SAM, { theme: "dark" }, 4);
+  });
+
+  it("names an addon that couldn't be added and keeps the rest", async () => {
+    const user = userEvent.setup();
+    addTvAddon.mockImplementation(async (_profileId: string, url: string) => {
+      if (url === TORRENTIO) throw new ApiError("Couldn't reach it", 400);
+      return { addon: {} as TvAddon };
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Cinemeta/ })).toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText(/Added 1 addon to Sam\..*Torrentio couldn't be added/)).toBeInTheDocument();
   });
 
   it("shows the server's words for a link it won't open, and the wait after too many", async () => {

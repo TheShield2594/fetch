@@ -380,12 +380,12 @@ class FetchWebsiteClient internal constructor(
     // and may then change the profile in [profileSlot] for up to an hour. See HelpSessionController.
 
     /** Starts a session for the profile in [profileSlot] (ending any this TV had) and returns its code. */
-    suspend fun startHelp(profileSlot: Int, report: WebsiteHelpReport?): WebsiteHelpStart {
+    suspend fun startHelp(profileSlot: Int, report: WebsiteHelpReport?, profileToken: String? = null): WebsiteHelpStart {
         val body = buildJsonObject {
             put("profileSlot", profileSlot)
-            if (report != null) put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), report))
+            if (report != null) put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), fitHelpReport(report)))
         }.toString()
-        return authed("devices/me/help", method = "POST", body = body).use { response ->
+        return authed("devices/me/help", method = "POST", body = body, profileToken = profileToken).use { response ->
             json.decodeFromString(WebsiteHelpStart.serializer(), call { response.body?.string().orEmpty() })
         }
     }
@@ -398,9 +398,27 @@ class FetchWebsiteClient internal constructor(
 
     suspend fun putHelpReport(report: WebsiteHelpReport) {
         val body = buildJsonObject {
-            put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), report))
+            put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), fitHelpReport(report)))
         }.toString()
         authed("devices/me/help/report", method = "PUT", body = body).close()
+    }
+
+    /**
+     * The report cut to what the website takes ([MAX_HELP_REPORT_BYTES]): addons at the end of the
+     * list are left out, whole, rather than any address being shortened, which would stop the
+     * website matching it to its addon.
+     */
+    internal fun fitHelpReport(report: WebsiteHelpReport): WebsiteHelpReport {
+        fun size(candidate: WebsiteHelpReport) =
+            json.encodeToString(WebsiteHelpReport.serializer(), candidate).toByteArray(Charsets.UTF_8).size
+        if (size(report) <= MAX_HELP_REPORT_BYTES) return report
+        var addons = report.addons
+        while (addons.isNotEmpty()) {
+            addons = addons.dropLast(1)
+            val candidate = report.copy(addons = addons)
+            if (size(candidate) <= MAX_HELP_REPORT_BYTES) return candidate
+        }
+        return report.copy(addons = emptyList())
     }
 
     suspend fun stopHelp() {
@@ -668,6 +686,9 @@ class FetchWebsiteClient internal constructor(
 
     companion object {
         private val JSON = "application/json".toMediaType()
+
+        /** Under the website's 32 KiB for a report, with room for how it counts the bytes. */
+        internal const val MAX_HELP_REPORT_BYTES = 30 * 1024
 
         /** The website's largest list page; a list longer than [MAX_LIST_PAGES] of them is cut off. */
         private const val LIST_PAGE_SIZE = 500

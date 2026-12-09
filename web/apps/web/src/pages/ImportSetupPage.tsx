@@ -42,18 +42,16 @@ export function addonsProfileFor(profile: Profile, all: Profile[]): Profile {
 }
 
 /** Why a profile can't be picked to import into, or null when it can. */
-function lockedReason(profile: Profile, all: Profile[]): string | null {
-  if (!readableHere(profile)) return "has a PIN";
-  const addonsProfile = addonsProfileFor(profile, all);
-  if (!readableHere(addonsProfile)) return `uses ${addonsProfile.name}'s addons, which has a PIN`;
-  return null;
+function lockedReason(profile: Profile): string | null {
+  return readableHere(profile) ? null : "has a PIN";
 }
 
 /**
- * Someone's shared addons onto one of this account's profiles: the addons are
- * added after the ones it has (already-installed ones left as they are), and
- * the settings, when chosen, replace its TV settings. The settings save takes
- * the stored version and retries once on a 412, as Copy my setup does.
+ * Someone's shared addons onto one of this account's profiles: each is added
+ * after the ones it has, one at a time, so nothing installed or changed
+ * meanwhile elsewhere is lost (one already there is left as it is); and the
+ * settings, when chosen, replace its TV settings. The settings save takes the
+ * stored version and retries once on a 412, as Copy my setup does.
  */
 export async function applySharedSetup({
   share,
@@ -69,24 +67,19 @@ export async function applySharedSetup({
   profileId: string;
   /** Where the profile's addons are kept: the main profile's id when it uses those. */
   addonsProfileId: string;
-}): Promise<{ addons: number; settings: boolean }> {
+}): Promise<{ addons: number; failed: string[]; settings: boolean }> {
   let added = 0;
+  const failed: string[] = [];
   const wanted = share.addons.filter((addon) => addonUrls.has(addon.manifestUrl));
-  if (wanted.length > 0) {
-    const { addons: existing } = await api.getTvAddons(addonsProfileId);
-    const have = new Set(existing.map((addon) => addon.manifestUrl));
-    const adding = wanted.filter((addon) => {
-      if (have.has(addon.manifestUrl)) return false;
-      have.add(addon.manifestUrl);
-      return true;
-    });
-    if (adding.length > 0) {
-      await api.replaceTvAddons(addonsProfileId, [
-        ...existing.map((addon) => ({ manifestUrl: addon.manifestUrl, enabled: addon.enabled, name: addon.name })),
-        ...adding.map((addon) => ({ manifestUrl: addon.manifestUrl, enabled: true, name: addon.name })),
-      ]);
+  for (const addon of wanted) {
+    try {
+      await api.addTvAddon(addonsProfileId, addon.manifestUrl);
+      added += 1;
+    } catch (err) {
+      // Already installed: nothing to add.
+      if (err instanceof ApiError && err.status === 409) continue;
+      failed.push(addon.name);
     }
-    added = adding.length;
   }
 
   const settings = useSettings ? share.settings : null;
@@ -104,11 +97,22 @@ export async function applySharedSetup({
       await save();
     }
   }
-  return { addons: added, settings: settings !== null };
+  return { addons: added, failed, settings: settings !== null };
 }
 
 /** "Added 3 addons and their settings to Sam. Your TVs pick it up in a few seconds." */
-function doneMessage(result: { addons: number; settings: boolean }, profile: Profile, addonsProfile: Profile): string {
+function doneMessage(
+  result: { addons: number; failed: string[]; settings: boolean },
+  profile: Profile,
+  addonsProfile: Profile
+): string {
+  if (result.failed.length === 0) return addedMessage(result, profile, addonsProfile);
+  const missed = `${result.failed.join(", ")} couldn't be added: the addon may be down, or this server can't reach it.`;
+  if (result.addons === 0 && !result.settings) return missed;
+  return `${addedMessage(result, profile, addonsProfile)} ${missed}`;
+}
+
+function addedMessage(result: { addons: number; settings: boolean }, profile: Profile, addonsProfile: Profile): string {
   const addons = plural(result.addons, "addon");
   const shared = addonsProfile.id !== profile.id;
   let what: string;
@@ -249,8 +253,8 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
       ({ profiles: list }) => {
         if (!live) return;
         setProfiles(list);
-        const open = list.find((p) => p.id === runtimeConfig.getProfileId() && !isKidsProfile(p) && !lockedReason(p, list));
-        const first = list.find((p) => !isKidsProfile(p) && !lockedReason(p, list));
+        const open = list.find((p) => p.id === runtimeConfig.getProfileId() && !isKidsProfile(p) && !lockedReason(p));
+        const first = list.find((p) => !isKidsProfile(p) && !lockedReason(p));
         setTargetId((open ?? first)?.id ?? "");
       },
       (err: unknown) => {
@@ -265,7 +269,10 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
   const offered = useMemo(() => profiles?.filter((p) => !isKidsProfile(p)) ?? [], [profiles]);
   const target = offered.find((p) => p.id === targetId) ?? null;
   const addonsProfile = target && profiles ? addonsProfileFor(target, profiles) : null;
-  const addonsProfileId = addonsProfile?.id ?? "";
+  // Its addons are another profile's, behind a PIN this browser hasn't been
+  // given: its settings can still be added, its addons can't.
+  const addonsLocked = addonsProfile !== null && !readableHere(addonsProfile);
+  const addonsProfileId = addonsProfile && !addonsLocked ? addonsProfile.id : "";
 
   useEffect(() => {
     if (!addonsProfileId || share.addons.length === 0) return;
@@ -287,7 +294,9 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
   const current = installedFor?.id === addonsProfileId ? installedFor : null;
   const installedError = current?.error ?? null;
   const isInstalled = (url: string) => current?.urls?.has(url) === true;
-  const addable = share.addons.filter((addon) => chosen.has(addon.manifestUrl) && !isInstalled(addon.manifestUrl));
+  const addable = addonsLocked
+    ? []
+    : share.addons.filter((addon) => chosen.has(addon.manifestUrl) && !isInstalled(addon.manifestUrl));
   const settingsChosen = share.settings !== null && useSettings;
 
   const apply = async () => {
@@ -360,7 +369,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
           >
             {targetId === "" && <option value="">Choose a profile</option>}
             {offered.map((p) => {
-              const reason = lockedReason(p, profiles);
+              const reason = lockedReason(p);
               return (
                 <option key={p.id} value={p.id} disabled={reason !== null}>
                   {reason ? `${p.name} (${reason})` : p.name}
@@ -368,7 +377,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
               );
             })}
           </SelectField>
-          {offered.some((p) => lockedReason(p, profiles)) && (
+          {offered.some((p) => lockedReason(p)) && (
             <p className="text-xs" style={hint}>
               To add to a profile with a PIN, open that profile on this website first.
             </p>
@@ -381,10 +390,19 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
           <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
             Addons
           </legend>
-          {target && addonsProfile && addonsProfile.id !== target.id && (
+          {target && addonsProfile && addonsLocked ? (
             <p className="text-xs" style={hint}>
-              These go on {addonsProfile.name}&apos;s addons, which {target.name} uses.
+              {target.name} uses {addonsProfile.name}&apos;s addons, which has a PIN. To add these, open{" "}
+              {addonsProfile.name} on this website first.
             </p>
+          ) : (
+            target &&
+            addonsProfile &&
+            addonsProfile.id !== target.id && (
+              <p className="text-xs" style={hint}>
+                These go on {addonsProfile.name}&apos;s addons, which {target.name} uses.
+              </p>
+            )
           )}
           {installedError && (
             <p role="alert" className="text-xs text-danger">
@@ -403,8 +421,8 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
                     <input
                       type="checkbox"
                       className="checkbox-control"
-                      checked={!already && chosen.has(addon.manifestUrl)}
-                      disabled={already || busy}
+                      checked={!already && !addonsLocked && chosen.has(addon.manifestUrl)}
+                      disabled={already || busy || addonsLocked}
                       onChange={(event) =>
                         setChosen((current) => {
                           const next = new Set(current);

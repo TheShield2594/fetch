@@ -346,6 +346,7 @@ private fun AskHelperSection(
             subtitle = when (state) {
                 HelpState.Off -> stringResource(R.string.help_get_help_sub)
                 HelpState.Starting -> stringResource(R.string.help_starting)
+                HelpState.Stopping -> stringResource(R.string.help_stopping)
                 HelpState.Failed -> stringResource(R.string.help_failed)
                 is HelpState.Waiting -> state.helpUrl?.let { stringResource(R.string.help_code_sub, state.code, it) }
                     ?: stringResource(R.string.help_code_sub_no_link, state.code)
@@ -356,7 +357,7 @@ private fun AskHelperSection(
                 is HelpState.Connected -> stringResource(R.string.help_stop)
                 else -> null
             },
-            enabled = state != HelpState.Starting,
+            enabled = state != HelpState.Starting && state != HelpState.Stopping,
             trailingIcon = if (state.isOpen) Icons.Default.Close else Icons.AutoMirrored.Filled.KeyboardArrowRight,
             titleTrailingIcon = if (state == HelpState.Failed) Icons.Default.Warning else null,
             titleTrailingIconTint = FetchTheme.colors.Warning,

@@ -25,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -1147,7 +1148,10 @@ class PlayerSettingsDataStore @Inject constructor(
      * Flow of current player settings
      */
     val playerSettings: Flow<PlayerSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
-        combine(playerSettingsFor(pid), profileManager.activeProfileSimple) { settings, simple ->
+        // Simple read from this profile itself, so the first value after a switch can't carry the
+        // last profile's: it waits for the profile list rather than guess.
+        combine(playerSettingsFor(pid), profileManager.loadedProfiles.filterNotNull()) { settings, profiles ->
+            val simple = profiles.firstOrNull { it.id == pid }?.isSimple == true
             if (simple) settings.forSimpleProfile() else settings
         }
     }

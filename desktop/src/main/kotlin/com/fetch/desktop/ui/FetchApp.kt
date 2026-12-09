@@ -15,6 +15,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -107,8 +109,16 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
     val message = state.message
     LaunchedEffect(message) {
         if (message != null) {
-            snackbar.showSnackbar(tr(message))
+            // A button only for the message it was set with ("Copy link" for a link mpv couldn't play).
+            val action = state.messageAction?.takeIf { it.text == message }
+            val result = snackbar.showSnackbar(
+                tr(message),
+                actionLabel = action?.let { tr(it.label) },
+                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
             state.message = null
+            if (state.messageAction === action) state.messageAction = null
+            if (result == SnackbarResult.ActionPerformed) action?.run?.invoke()
         }
     }
 
@@ -165,7 +175,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                     Snackbar(
                         data,
                         containerColor = FetchPalette.SurfaceHigh,
-                        contentColor = FetchPalette.TextPrimary
+                        contentColor = FetchPalette.TextPrimary,
+                        actionColor = FetchPalette.Accent
                     )
                 }
             },

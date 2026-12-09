@@ -339,6 +339,29 @@ class AppState(
     /** A one-line message for the snackbar, cleared once shown. */
     var message: String? by mutableStateOf(null)
 
+    /** A button on the snackbar while it shows [text]: [label] runs [run]. */
+    class MessageAction(val text: String, val label: String, val run: () -> Unit)
+
+    /** The button for [message], set with [messageWithAction]; cleared once shown. */
+    var messageAction: MessageAction? by mutableStateOf(null)
+
+    /** [text] on the snackbar with a [label] button that runs [run]. */
+    fun messageWithAction(text: String, label: String, run: () -> Unit) {
+        messageAction = MessageAction(text, label, run)
+        message = text
+    }
+
+    /** "mpv isn't installed…", with Copy link for [link]. */
+    fun reportMissingMpv(link: String) {
+        messageWithAction(ExternalPlayer.missingMpvMessage(), "Copy link") {
+            runCatching {
+                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(link), null)
+            }
+                .onSuccess { message = "Link copied" }
+                .onFailure { message = "Couldn't copy the link" }
+        }
+    }
+
     /** "Are you still watching?", shown in the player or over the app. */
     var stillWatching: StillWatchingPrompt? by mutableStateOf(null)
         private set
@@ -2405,6 +2428,16 @@ class AppState(
             ) {
                 return@launch
             }
+            // Without mpv there's nothing to play the link in: say how to get it, and offer the link,
+            // rather than wait for subtitles or hand a debrid link to the browser.
+            // (A YouTube page still opens in the browser.)
+            val playedUrl = ExternalPlayer.playableUrl(played)
+            if (playedUrl != null && !ExternalPlayer.isYouTubePage(playedUrl) && ExternalPlayer.findMpv() == null) {
+                addonSubtitlesLater?.cancel()
+                segmentsLater?.cancel()
+                reportMissingMpv(playedUrl)
+                return@launch
+            }
             // mpv's window takes its subtitles on the command line, so it waits for them, and says so.
             if (addonSubtitlesLater?.isCompleted == false || segmentsLater?.isCompleted == false) {
                 message = "Getting subtitles and skip times ready…"
@@ -2421,8 +2454,14 @@ class AppState(
                     followProgress(result, target, serverStream, skipper, segments, link)
                 }
                 is ExternalPlayer.Result.Failed -> {
-                    message = result.message
-                    link.failed()
+                    val missing = result.link
+                    if (missing != null) {
+                        // Not the link's fault: it stays saved.
+                        reportMissingMpv(missing)
+                    } else {
+                        message = result.message
+                        link.failed()
+                    }
                 }
             }
         }

@@ -33,8 +33,10 @@ Each package bundles its own Java runtime. To play streams, install
 [mpv](https://mpv.io) (`sudo apt install mpv`, `sudo dnf install mpv`, `sudo pacman -S mpv`): a new
 install plays in mpv's own window. The built-in player is opt-in
 (Settings › Player › Default Player › Built-in, a choice kept across updates) and also needs libmpv: `sudo apt install libmpv2`
-(Fedora: `mpv-libs`; on Arch the `mpv` package already has it). Without mpv, Fetch opens
-the link in your default video player. For YouTube (trailers and the YouTube page), mpv also needs
+(Fedora: `mpv-libs`; on Arch the `mpv` package already has it). mpv's Flatpak
+(`flatpak install flathub io.mpv.Mpv`) works too when there's no `mpv` on the PATH; Fetch lets it into
+its own folder in `$XDG_RUNTIME_DIR` for the IPC socket. Without mpv, Fetch doesn't hand a stream to
+the browser: Play says how to install mpv and offers Copy link (only YouTube opens in the browser). For YouTube (trailers and the YouTube page), mpv also needs
 `yt-dlp` (`sudo apt install yt-dlp`; distribution packages can lag behind YouTube, so `pipx install yt-dlp`
 is the safer choice).
 

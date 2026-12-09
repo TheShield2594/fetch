@@ -462,15 +462,24 @@ describe("when a live session expires (#1142)", () => {
     runtimeConfig.rememberSessionEnded();
     window.localStorage.removeItem(runtimeConfig.sessionIdKey);
     // The next sign-in: the API's answer, through the real `api.login`. The
-    // shell's own status requests share this stub, so each call gets a fresh
-    // body: one shared Response can be read once, and on a slow runner a
-    // status request that read it first left the login an already-used body.
-    const signedIn = () =>
-      new Response(JSON.stringify({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-2" }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(signedIn())));
+    // shell's own status requests share this stub, so only the login gets the
+    // signed-in answer and every call a fresh body: one shared Response can be
+    // read once, and on a slow runner a status request that read it first left
+    // the login an already-used body. The rest get a plain 404, which the
+    // shell's status reads already treat as nothing to show.
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : String(input);
+        return Promise.resolve(
+          url.endsWith("/api/auth/login")
+            ? json(200, { account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-2" })
+            : json(404, { error: "Not found" })
+        );
+      })
+    );
     act(() => {
       window.dispatchEvent(new CustomEvent("fetch:unauthorized", { detail: { reason: "expired" } }));
     });

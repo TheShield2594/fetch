@@ -461,12 +461,16 @@ describe("when a live session expires (#1142)", () => {
     runtimeConfig.noteAccount("a1");
     runtimeConfig.rememberSessionEnded();
     window.localStorage.removeItem(runtimeConfig.sessionIdKey);
-    // The next sign-in: the API's answer, through the real `api.login`.
-    const signedIn = new Response(JSON.stringify({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-2" }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(signedIn));
+    // The next sign-in: the API's answer, through the real `api.login`. The
+    // shell's own status requests share this stub, so each call gets a fresh
+    // body: one shared Response can be read once, and on a slow runner a
+    // status request that read it first left the login an already-used body.
+    const signedIn = () =>
+      new Response(JSON.stringify({ account: { id: "a1", username: "ben", isAdmin: false }, sessionId: "session-2" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(signedIn())));
     act(() => {
       window.dispatchEvent(new CustomEvent("fetch:unauthorized", { detail: { reason: "expired" } }));
     });

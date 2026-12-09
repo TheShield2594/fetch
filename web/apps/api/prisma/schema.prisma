@@ -262,6 +262,7 @@ model Profile {
   addons            ProfileAddon[]
   documents         ProfileDocument[]
   traktToken        TraktToken?
+  traktOutbox       TraktHistoryOutbox[]
   connections       ProfileConnection[]
   listLinks         ListLink[]
   // Other profiles' lists shared with this one (#1016).
@@ -575,7 +576,50 @@ model TraktToken {
   accessToken  String
   refreshToken String
   expiresAt    DateTime @db.Timestamptz(6)
+  // When this account was signed in. A sign-in again replaces it, and changes
+  // this, so history changes queued for the old sign-in are dropped rather than
+  // sent to whatever account the new one is (TraktHistoryOutbox).
+  connectedAt  DateTime @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+}
+
+// Plays on their way to, or off, a profile's Trakt history (#1409, #1410).
+// Kept until Trakt has them, so a change that fails, or one undone before the
+// next poll linked it, isn't lost and brought back by a later full import.
+//
+// action "add": a backdated play for /sync/history. `state` goes pending →
+// sending → sent; a sent one waits for the poll to link its watch event, then
+// goes. Unmarking the play first deletes one never sent, and marks any other
+// `cancelled`, which has the worker find that very play on Trakt and remove it.
+//
+// action "remove": `historyIds` to take off Trakt's history.
+//
+// Only ever sent to the connection it was queued for (`connectedAt`).
+model TraktHistoryOutbox {
+  id            String    @id @default(uuid()) @db.Uuid
+  profileId     String    @db.Uuid
+  profile       Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  connectedAt   DateTime  @db.Timestamptz(6)
+  action        String
+  state         String    @default("pending")
+  cancelled     Boolean   @default(false)
+  // The local play an add is for. Not a foreign key: the add outlives it when
+  // the play is unmarked, to find and remove it on Trakt.
+  watchEventId  String?   @db.Uuid
+  // "movie" or "episode"; for an episode, imdbId is the series'.
+  itemType      String?
+  imdbId        String?
+  season        Int?
+  episode       Int?
+  watchedAt     DateTime? @db.Timestamptz(6)
+  historyIds    BigInt[]
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @db.Timestamptz(6)
+  lastError     String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([profileId, nextAttemptAt])
+  @@index([watchEventId])
 }
 
 model ScrobbleSession {

@@ -524,6 +524,25 @@ export class TraktClient {
     return { items: [...recent.items, ...rest.items], truncated: rest.truncated };
   }
 
+  /**
+   * One stretch of history between two times, newest first, starting at
+   * `firstPage` and reading at most `maxPages` pages (the backfill cap by
+   * default). A poll uses it to carry on through a backlog an earlier, capped
+   * walk stopped short of, and to look up one play by its time.
+   */
+  async fetchHistoryRange<K extends "movies" | "episodes">(
+    kind: K,
+    logger: FastifyBaseLogger,
+    range: { startAt?: string | null | undefined; endAt?: string | null | undefined; firstPage?: number; maxPages?: number }
+  ): Promise<TraktHistoryPage<K extends "movies" ? TraktMovieHistoryPayload : TraktEpisodeHistoryPayload>> {
+    const queryParams: Record<string, string> = {};
+    if (range.startAt) queryParams.start_at = range.startAt;
+    if (range.endAt) queryParams.end_at = range.endAt;
+    const firstPage = Math.max(1, range.firstPage ?? 1);
+    const pages = Math.max(1, Math.min(range.maxPages ?? BACKFILL_MAX_PAGES, BACKFILL_MAX_PAGES));
+    return this.fetchPages(`/sync/history/${kind}`, logger, queryParams, firstPage + pages - 1, firstPage);
+  }
+
   /** When the account's history last changed, by kind: a backdated play moves these too. */
   async fetchLastActivities(logger: FastifyBaseLogger): Promise<TraktLastActivities> {
     const response = await this.request("/sync/last_activities", {

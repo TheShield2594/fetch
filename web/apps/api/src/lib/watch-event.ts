@@ -116,7 +116,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
 
     void removeWatchedFromWatchlist(profileId, [{ type: "series", imdbId: resolvedSeriesImdbId }], log);
 
-    syncWatchEventToTrakt(
+    await syncWatchEventToTrakt(
       watchEvent,
       { type: "episode", imdbId: resolvedSeriesImdbId, seriesImdbId: resolvedSeriesImdbId, season, episode, profileId },
       log
@@ -175,7 +175,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
 
   void removeWatchedFromWatchlist(profileId, [{ type: "movie", imdbId }], log);
 
-  syncWatchEventToTrakt(watchEvent, { type: "movie", imdbId, profileId }, log);
+  await syncWatchEventToTrakt(watchEvent, { type: "movie", imdbId, profileId }, log);
   if (wasCreated) void pushWatchedToTrackers(profileId, { type: "movie", imdbId, watchedAt }, log);
 
   void (async () => {

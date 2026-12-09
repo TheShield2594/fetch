@@ -11,7 +11,7 @@ import { getSeasonsForImdbId } from "../lib/seasons.js";
 import { droppedSeriesKey, getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
-import { removeTraktHistory } from "../lib/trakt-client.js";
+import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
@@ -554,11 +554,12 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       // Every play of the episode goes, so the answer says what went: the
       // client offers Undo, and re-creating the plays needs each one's date,
       // play count and note.
-      const removed = await prisma.$transaction((tx) =>
-        removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: episodeNumber })
-      );
       // Off Trakt too, or the next full import would mark it watched again.
-      removeTraktHistory(profileId, removed.map((e) => e.traktHistoryId), request.log);
+      const { removed, traktQueued } = await prisma.$transaction(async (tx) => {
+        const removed = await removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: episodeNumber });
+        return { removed, traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed) };
+      });
+      sendTraktRemovals(profileId, traktQueued, request.log);
 
       return reply.send({ removed: removed.map(removedPlay) });
     }
@@ -580,10 +581,11 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const profileId = request.profileId!;
-      const removed = await prisma.$transaction((tx) =>
-        removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: { not: null } })
-      );
-      removeTraktHistory(profileId, removed.map((e) => e.traktHistoryId), request.log);
+      const { removed, traktQueued } = await prisma.$transaction(async (tx) => {
+        const removed = await removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: { not: null } });
+        return { removed, traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed) };
+      });
+      sendTraktRemovals(profileId, traktQueued, request.log);
 
       return reply.send({
         removed: removed

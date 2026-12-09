@@ -802,7 +802,7 @@ and the single-use refresh token.
 | `GET` | `/trakt/oauth/authorize` | Starts the flow. |
 | `GET` | `/trakt/oauth/callback` | The redirect target. No bearer token; bound to the flow by `state`. |
 | `POST` | `/trakt/import` | One-time history import. `409` if an import is already running. |
-| `POST` | `/trakt/poll` | Run the scheduled poll now: history, watchlist, then resume points from Trakt's `/sync/playback`. The response adds `playback: { fetched, resumePoints, removedFromTrakt }`, with an `error` in it when only that step failed. |
+| `POST` | `/trakt/poll` | Run the scheduled poll now: history, watchlist, then resume points from Trakt's `/sync/playback`. The response adds `playback: { fetched, resumePoints, removedFromTrakt }`, with an `error` in it when only that step failed. `truncated` says the page cap cut this run's history read short; `backlog` says history a capped read didn't reach is still waiting, and later polls carry on through it. |
 | `POST` | `/trakt/disconnect` | |
 
 ### Simkl

@@ -39,7 +39,10 @@ vi.mock("../lib/series-progress.js", () => seriesProgressLibMock);
 const watchEventLibMock = { recordWatchEvent: vi.fn() };
 vi.mock("../lib/watch-event.js", () => watchEventLibMock);
 
-const traktClientMock = { removeTraktHistory: vi.fn() };
+const traktClientMock = {
+  queueTraktHistoryRemovals: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
+  sendTraktRemovals: vi.fn(),
+};
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
 const upcomingMock = { getCachedShowDetails: vi.fn() };
@@ -487,8 +490,12 @@ describe("unticking an episode", () => {
     );
     // Nothing of the show is left watched, so it leaves Continue Watching.
     expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalled();
-    // The play that came from Trakt leaves Trakt's history too.
-    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [42n, null], expect.anything());
+    // The play that came from Trakt leaves Trakt's history too: queued with the delete, sent after.
+    expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(prismaMock, PROFILE_ID, [
+      expect.objectContaining({ id: "a", traktHistoryId: 42n }),
+      expect.objectContaining({ id: "b", traktHistoryId: null }),
+    ]);
+    expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
   });
 });
 
@@ -590,7 +597,11 @@ describe("unmarking a season (#1309)", () => {
       })
     );
     expect(prismaMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
-    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [7n, null, null], expect.anything());
+    expect(
+      (traktClientMock.queueTraktHistoryRemovals.mock.calls[0]![2] as { traktHistoryId: bigint | null }[]).map(
+        (row) => row.traktHistoryId
+      )
+    ).toEqual([7n, null, null]);
   });
 
   it("clears progress when nothing of the show is left watched", async () => {

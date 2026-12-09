@@ -247,7 +247,9 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
 
     await prisma.traktToken.upsert({
       where: { id: owner },
-      update: { accessToken, refreshToken, expiresAt },
+      // A new sign-in, perhaps to another account: what was queued for the
+      // old one is dropped rather than sent to this (lib/trakt-outbox.ts).
+      update: { accessToken, refreshToken, expiresAt, connectedAt: new Date() },
       create: { id: owner, profileId: owner, accessToken, refreshToken, expiresAt },
     });
 
@@ -260,7 +262,10 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/trakt/disconnect", { preHandler: resolveProfile }, async (request, reply) => {
     const owner = request.profileId!;
-    await prisma.traktToken.deleteMany({ where: { id: owner } });
+    await prisma.$transaction([
+      prisma.traktToken.deleteMany({ where: { id: owner } }),
+      prisma.traktHistoryOutbox.deleteMany({ where: { profileId: owner } }),
+    ]);
     resetTraktClient(owner);
     return reply.send({ disconnected: true });
   });

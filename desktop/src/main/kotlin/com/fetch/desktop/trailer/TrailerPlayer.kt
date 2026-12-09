@@ -28,7 +28,8 @@ class TrailerPlayer(private val scope: CoroutineScope, private val host: YouTube
             val label = "$title (trailer)"
             val url = watchUrl(ytId)
             // mpv (either player) opens YouTube through yt-dlp; without it, say so rather than "couldn't play".
-            if (builtIn || ExternalPlayer.findMpv() != null) {
+            // Not for mpv's Flatpak, which brings its own yt-dlp that the PATH can't show.
+            if (builtIn || ExternalPlayer.findMpv()?.isFlatpak == false) {
                 YtDlp.missingFor(url)?.let { missing ->
                     host.message(missing)
                     return@launch

@@ -15,6 +15,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -105,10 +107,23 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
 
     val snackbar = remember { SnackbarHostState() }
     val message = state.message
-    LaunchedEffect(message) {
+    // The action is part of the key: the same text with a new link restarts it with that link.
+    val messageAction = state.messageAction?.takeIf { it.text == message }
+    LaunchedEffect(message, messageAction) {
         if (message != null) {
-            snackbar.showSnackbar(tr(message))
-            state.message = null
+            // A button only for the message it was set with ("Copy link" for a link mpv couldn't play).
+            val action = messageAction
+            val result = snackbar.showSnackbar(
+                tr(message),
+                actionLabel = action?.let { tr(it.label) },
+                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            // Only this message: a newer one set meanwhile stays to be shown.
+            if (state.message == message && state.messageAction === action) {
+                state.message = null
+                state.messageAction = null
+            }
+            if (result == SnackbarResult.ActionPerformed) action?.run?.invoke()
         }
     }
 
@@ -165,7 +180,8 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
                     Snackbar(
                         data,
                         containerColor = FetchPalette.SurfaceHigh,
-                        contentColor = FetchPalette.TextPrimary
+                        contentColor = FetchPalette.TextPrimary,
+                        actionColor = FetchPalette.Accent
                     )
                 }
             },

@@ -34,7 +34,7 @@ internal fun AboutPage(state: AppState) {
             when {
                 mpv == null -> "Checking…"
                 mpv.path != null -> tr("mpv at %1\$s", mpv.path)
-                else -> "mpv isn't installed, so streams open in your default video player and Continue Watching can't follow them. Install mpv (sudo apt install mpv, sudo dnf install mpv)."
+                else -> tr("mpv isn't installed, so mpv's window can't play streams (the built-in player still can, with libmpv). Install it: %1\$s.", com.fetch.desktop.player.MpvInstall.command())
             }
         )
         SettingsRow("Settings folder", AppDirs.config.absolutePath)

@@ -4,8 +4,10 @@ import com.fetch.tv.domain.model.Stream
 import java.io.File
 
 /**
- * Plays a stream in mpv in its own window, or with the desktop's default handler when mpv isn't
- * installed. The built-in player (libmpv drawing into Fetch's window) is
+ * Plays a stream in mpv in its own window: an mpv on the PATH, or mpv's Flatpak (io.mpv.Mpv).
+ * Without mpv, a YouTube page opens in the browser. Any other link fails with how to install mpv
+ * ([Result.Failed.missingMpv]) rather than going to xdg-open, which for an https link is usually
+ * a browser downloading the file. The built-in player (libmpv drawing into Fetch's window) is
  * [com.fetch.desktop.player.embedded.EmbeddedMpv]; this one is for YouTube videos and trailers
  * played in a separate window.
  *
@@ -26,14 +28,67 @@ object ExternalPlayer {
             /** mpv's output (and yt-dlp's, through it), owner-readable, for [failureReason]. */
             val outputLog: File? = null
         ) : Result
-        data class Failed(val message: String) : Result
+        /**
+         * [link] is set when mpv is missing ([missingMpv]): the stream's link, for "Copy link", so
+         * it can be opened in another player.
+         */
+        data class Failed(val message: String, val link: String? = null) : Result {
+            val missingMpv: Boolean get() = link != null
+        }
+    }
+
+    /**
+     * How to start mpv: [launcher] is the command before mpv's own options. [location] says where
+     * it is, for Settings ("/usr/bin/mpv", or "Flatpak (io.mpv.Mpv)").
+     */
+    class Mpv internal constructor(
+        val location: String,
+        private val flatpak: String? = null
+    ) {
+        val isFlatpak: Boolean get() = flatpak != null
+
+        /**
+         * The command before mpv's options. A Flatpak mpv runs in a sandbox with its own /tmp and
+         * runtime directory, so [shared] (where the IPC socket and the private launch files are)
+         * is opened to it.
+         */
+        fun launcher(shared: File? = null): List<String> {
+            val flatpak = flatpak ?: return listOf(location)
+            return buildList {
+                add(flatpak)
+                add("run")
+                shared?.let { add("--filesystem=${flatpakFilesystem(it)}") }
+                add(FLATPAK_ID)
+            }
+        }
+
+        companion object {
+            /** An mpv executable at [path]. */
+            fun at(path: String) = Mpv(path)
+
+            /** mpv's Flatpak, run with the `flatpak` at [flatpakPath]. */
+            fun flatpak(flatpakPath: String = "flatpak") = Mpv("Flatpak ($FLATPAK_ID)", flatpakPath)
+        }
+    }
+
+    const val FLATPAK_ID = "io.mpv.Mpv"
+
+    /** [dir] as Flatpak's --filesystem names it: `xdg-run/…` inside the runtime directory, else its path. */
+    internal fun flatpakFilesystem(dir: File, runtimeDir: String? = System.getenv("XDG_RUNTIME_DIR")): String {
+        val runtime = runtimeDir?.takeIf { it.isNotBlank() }?.let { File(it).absoluteFile.toPath().normalize() }
+        val path = dir.absoluteFile.toPath().normalize()
+        return if (runtime != null && path.startsWith(runtime) && path != runtime) {
+            "xdg-run/" + runtime.relativize(path).toString()
+        } else {
+            path.toString()
+        }
     }
 
     /** The command line that plays [stream], or null when Fetch can't play it. */
     fun command(
         stream: Stream,
         title: String,
-        mpvPath: String? = findMpv(),
+        mpv: Mpv? = findMpv(),
         ipcSocket: File? = null,
         options: List<String> = emptyList(),
         /** mpv's --start as given ("754" or "42%"). */
@@ -42,9 +97,13 @@ object ExternalPlayer {
         privateLaunch: PrivateLaunch? = null
     ): List<String>? {
         val target = playableTarget(stream) ?: return null
-        if (mpvPath == null) return listOf("xdg-open", target)
+        if (mpv == null) return if (isYouTubePage(target)) listOf("xdg-open", target) else null
+        // A Flatpak mpv is given the directory of the socket and the private files.
+        // Only Fetch's own folder: never a directory it shares with other programs' sockets.
+        val shared = (ipcSocket?.parentFile ?: privateLaunch?.playlist?.parentFile)
+            ?.takeIf { mpv.isFlatpak && it.name == OWN_DIR_NAME }
         return buildList {
-            add(mpvPath)
+            addAll(mpv.launcher(shared))
             add("--force-window=immediate")
             add("--force-media-title=$title")
             if (start != null) add("--start=$start")
@@ -123,10 +182,35 @@ object ExternalPlayer {
         }
     }
 
-    /** The user's runtime directory (private to them), or the temp directory. */
-    private fun privateDir(): File = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
-        ?.takeIf { it.isDirectory && it.canWrite() }
-        ?: File(System.getProperty("java.io.tmpdir"))
+    /** The name of Fetch's own folder for mpv's socket and launch files ([ownDir]). */
+    internal const val OWN_DIR_NAME = "fetch-mpv"
+
+    /**
+     * Fetch's own folder (mode 700) for mpv's socket and launch files: in the user's runtime
+     * directory, else in their cache directory. Null when neither can be made. A Flatpak mpv is
+     * let into this folder only ([Mpv.launcher]), never a directory it shares with anything else.
+     */
+    private fun ownDir(): File? {
+        val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+            ?.takeIf { it.isDirectory && it.canWrite() }
+        val cache = (System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.cache"))
+            .let(::File)
+        return listOfNotNull(runtime, cache).firstNotNullOfOrNull { parent -> ownFolderIn(parent) }
+    }
+
+    private fun ownFolderIn(parent: File): File? {
+        val own = File(parent, OWN_DIR_NAME)
+        return runCatching {
+            if (!own.isDirectory) {
+                val attrs = java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
+                java.nio.file.Files.createDirectories(own.toPath(), attrs)
+            }
+            own.takeIf { it.isDirectory && it.canWrite() }
+        }.getOrNull()
+    }
+
+    /** [ownDir], else the temp directory (for an mpv on the PATH, which isn't sandboxed). */
+    private fun privateDir(): File = ownDir() ?: File(System.getProperty("java.io.tmpdir"))
 
     /**
      * [options] are extra mpv options from the player settings ([MpvArgs]). With [captureOutput],
@@ -141,14 +225,24 @@ object ExternalPlayer {
         captureOutput: Boolean = false
     ): Result {
         val mpv = findMpv()
-        val socket = mpv?.let { newIpcSocket() }
-        val privateLaunch = mpv?.let { PrivateLaunch.create(stream) }
+        if (mpv == null) {
+            playableTarget(stream)?.takeUnless(::isYouTubePage)?.let { return missingMpv(it) }
+        }
+        // A Flatpak mpv can only reach Fetch's own folder: without one, it starts without the
+        // socket and the private files (no position follow-up, the link on its command line).
+        val dir = when {
+            mpv == null -> null
+            mpv.isFlatpak -> ownDir()
+            else -> privateDir()
+        }
+        val socket = dir?.let(::newIpcSocket)
+        val privateLaunch = dir?.let { PrivateLaunch.create(stream, it) }
         val command = command(stream, title, mpv, ipcSocket = socket, options = options, start = start, privateLaunch = privateLaunch)
         if (command == null) {
             privateLaunch?.delete()
             return Result.Failed("This source has no playable link. Fetch plays direct and debrid links only.")
         }
-        val result = start(command, socket, captureOutput)
+        val result = start(command, socket, captureOutput, isMpv = mpv != null)
         if (privateLaunch != null) {
             // mpv reads them as it starts; they go when it exits (or now, if it didn't start).
             val process = (result as? Result.Started)?.process
@@ -158,18 +252,29 @@ object ExternalPlayer {
     }
 
     /** Plays a plain link, such as a YouTube trailer (mpv resolves it through yt-dlp). */
-    fun playUrl(url: String, title: String, mpvPath: String? = findMpv()): Result {
-        val command = if (mpvPath == null) {
-            listOf("xdg-open", url)
-        } else {
-            listOf(mpvPath, "--force-window=immediate", "--force-media-title=$title", "--", url)
+    fun playUrl(url: String, title: String, mpv: Mpv? = findMpv()): Result {
+        val command = when {
+            mpv != null -> mpv.launcher() + listOf("--force-window=immediate", "--force-media-title=$title", "--", url)
+            isYouTubePage(url) -> listOf("xdg-open", url)
+            else -> return missingMpv(url)
         }
-        return start(command, ipcSocket = null)
+        return start(command, ipcSocket = null, isMpv = mpv != null)
     }
 
-    private fun start(command: List<String>, ipcSocket: File?, captureOutput: Boolean = false): Result {
+    /** Why a stream can't play without mpv, and how to install it here. */
+    fun missingMpvMessage(): String =
+        "mpv isn't installed, so Fetch can't play this. Install it (${MpvInstall.command()}), or copy the link to play it elsewhere."
+
+    private fun missingMpv(link: String) = Result.Failed(missingMpvMessage(), link = link)
+
+    /** A YouTube watch page: without mpv, the browser plays it. */
+    internal fun isYouTubePage(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return false
+        return host == "youtube.com" || host == "youtu.be" || host == "music.youtube.com"
+    }
+
+    private fun start(command: List<String>, ipcSocket: File?, captureOutput: Boolean = false, isMpv: Boolean): Result {
         return try {
-            val isMpv = command.first() != "xdg-open"
             // mpv's output is kept (in a file only its owner can read) so a link mpv or yt-dlp
             // couldn't open can say why, instead of the window just closing.
             val log = if (isMpv && captureOutput) runCatching { java.nio.file.Files.createTempFile("fetch-mpv-", ".log").toFile() }.getOrNull() else null
@@ -179,13 +284,13 @@ object ExternalPlayer {
                 .start()
             log?.deleteOnExit()
             Result.Started(
-                player = File(command.first()).name,
+                player = if (isMpv) "mpv" else "your browser",
                 process = process.takeIf { isMpv },
                 ipcSocket = ipcSocket.takeIf { isMpv },
                 outputLog = log
             )
         } catch (e: Exception) {
-            Result.Failed("Couldn't start ${command.first()}: ${e.message}. Install mpv to play streams.")
+            Result.Failed(if (isMpv) "Couldn't start mpv: ${e.message}" else "Couldn't open your browser: ${e.message}")
         }
     }
 
@@ -227,8 +332,8 @@ object ExternalPlayer {
             .take(200)
 
     /** A fresh socket path in the user's runtime directory (or the temp directory). */
-    private fun newIpcSocket(): File =
-        File(privateDir(), "fetch-mpv-${ProcessHandle.current().pid()}-${System.nanoTime()}.sock")
+    private fun newIpcSocket(dir: File): File =
+        File(dir, "fetch-mpv-${ProcessHandle.current().pid()}-${System.nanoTime()}.sock")
 
     /** The link mpv opens for [stream], or null when Fetch can't play it. */
     fun playableUrl(stream: Stream): String? = playableTarget(stream)
@@ -243,10 +348,30 @@ object ExternalPlayer {
         return null
     }
 
-    fun findMpv(): String? = System.getenv("PATH").orEmpty()
+    /** mpv on the PATH, else mpv's Flatpak (installed for this user or system-wide), else null. */
+    fun findMpv(): Mpv? {
+        onPath("mpv")?.let { return Mpv.at(it) }
+        val flatpak = onPath("flatpak") ?: return null
+        return Mpv.flatpak(flatpak).takeIf { flatpakInstalled() }
+    }
+
+    private fun onPath(name: String): String? = System.getenv("PATH").orEmpty()
         .split(File.pathSeparatorChar)
         .filter { it.isNotBlank() }
-        .map { File(it, "mpv") }
+        .map { File(it, name) }
         .firstOrNull { it.isFile && it.canExecute() }
         ?.absolutePath
+
+    /** Whether io.mpv.Mpv is installed, read from Flatpak's folders rather than by running `flatpak`. */
+    private fun flatpakInstalled(): Boolean {
+        val userData = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+            ?: (System.getProperty("user.home") + "/.local/share")
+        val installs = listOfNotNull(
+            System.getenv("FLATPAK_USER_DIR")?.takeIf { it.isNotBlank() },
+            "$userData/flatpak",
+            System.getenv("FLATPAK_SYSTEM_DIR")?.takeIf { it.isNotBlank() },
+            "/var/lib/flatpak"
+        )
+        return installs.any { File(it, "app/$FLATPAK_ID/current/active").exists() }
+    }
 }

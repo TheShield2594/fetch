@@ -18,6 +18,7 @@ import com.fetch.desktop.skip.IntroDbClient
 import com.fetch.desktop.data.SubtitleMode
 import com.fetch.desktop.player.ExternalPlayer
 import com.fetch.desktop.player.embedded.LibMpv
+import com.fetch.desktop.player.MpvInstall
 import com.fetch.desktop.skip.SegmentType
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.withContext
@@ -43,21 +44,21 @@ fun DefaultPlayerChoice(state: AppState) {
             p.builtInPlayer -> "Inside Fetch's window, with Fetch's controls."
             mpv == null -> "Checking…"
             else -> mpv.path?.let { tr("mpv (%1\$s), in its own window.", it) }
-                ?: "mpv isn't installed, so streams open in your default video player. Install mpv for resume, Continue Watching, subtitles and Up Next."
+                ?: tr("mpv isn't installed, so streams can't play. Install it: %1\$s.", MpvInstall.command())
         },
         if (p.askPlayer) null else p.builtInPlayer,
         listOf(DropdownOption<Boolean?>(false, "mpv window"), DropdownOption<Boolean?>(true, "Built-in (beta)"), DropdownOption<Boolean?>(null, "Ask every time"))
     ) { v -> state.updatePlayerSettings { it.copy(builtInPlayer = v ?: it.builtInPlayer, askPlayer = v == null) } }
 }
 
-/** Where mpv is ([path], null when it isn't installed), looked up on the PATH off the UI thread. */
+/** Where mpv is ([path]: its file, or its Flatpak; null when it isn't installed), looked up off the UI thread. */
 internal class MpvLookup(val path: String?)
 
 /** Null until the PATH has been searched for mpv. */
 @Composable
 internal fun rememberMpvPath(): MpvLookup? {
     val found by produceState<MpvLookup?>(null) {
-        value = withContext(Dispatchers.IO) { MpvLookup(ExternalPlayer.findMpv()) }
+        value = withContext(Dispatchers.IO) { MpvLookup(ExternalPlayer.findMpv()?.location) }
     }
     return found
 }

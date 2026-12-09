@@ -751,7 +751,8 @@ class YouTubeState(
         scope.launch {
             val useBuiltIn = builtIn ?: host.chooseBuiltIn() ?: return@launch
             // mpv (either player) opens YouTube through yt-dlp; without it, say so rather than "couldn't play".
-            if (useBuiltIn || ExternalPlayer.findMpv() != null) {
+            // Not for mpv's Flatpak, which brings its own yt-dlp that the PATH can't show.
+            if (useBuiltIn || ExternalPlayer.findMpv()?.isFlatpak == false) {
                 com.fetch.desktop.player.YtDlp.missingFor(video.watchUrl)?.let { missing ->
                     host.message(missing)
                     return@launch

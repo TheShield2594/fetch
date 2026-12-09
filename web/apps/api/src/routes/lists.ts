@@ -25,7 +25,7 @@ import {
 } from "../lib/list-links.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { refuseCollaborator, requireListAccess, sharedListFor } from "../lib/list-access.js";
-import { listCatalogId } from "@fetch/shared";
+import { listCatalogId, listOrderFingerprint } from "@fetch/shared";
 import { getAddonConfig } from "../lib/addon.js";
 import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
@@ -862,6 +862,20 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Items added after an arrangement get no position (POST below leaves it
   // NULL), so they land after the arranged ones, newest first, until the list
   // is arranged again.
+  //
+  // `expected` (#1394), optional with a whole order or a move: the
+  // `listOrderFingerprint` of the order the request was based on (the whole
+  // manual order, or for a move the stretch it names as it was before the
+  // move). When the list's order isn't that any more, someone else arranged
+  // it in between, and the request is refused with a 409 instead of putting
+  // their order back. Without it, a request behaves as it always has.
+  //
+  // `append: true` (#1394) moves the named titles to the end of the order,
+  // in the order given, and keeps everything else in its place. It is how a
+  // merge puts its new titles after an arranged list's own: any number of
+  // them, a call per MAX_REORDER_ITEMS, and as it never restates anyone
+  // else's order it can't undo a reorder made meanwhile. A named title that
+  // has left the list since is skipped.
   // Every title of the list at its index in `ordered`, in one UPDATE. The
   // values go as three arrays rather than a VALUES row per title: a bound
   // parameter per value would hit Postgres's 65,535 limit on a large list.
@@ -889,9 +903,18 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
     const refs = parseItemRefs(request.body, MAX_REORDER_ITEMS);
     if (typeof refs === "string") return reply.code(400).send({ error: refs });
-    const from = (request.body as { from?: unknown }).from;
+    const { from, expected, append } = request.body as { from?: unknown; expected?: unknown; append?: unknown };
     if (from !== undefined && !(typeof from === "number" && Number.isInteger(from) && from >= 0)) {
       return reply.code(400).send({ error: "from must be a non-negative integer" });
+    }
+    if (expected !== undefined && (typeof expected !== "string" || !expected)) {
+      return reply.code(400).send({ error: "expected must be a non-empty string" });
+    }
+    if (append !== undefined && typeof append !== "boolean") {
+      return reply.code(400).send({ error: "append must be a boolean" });
+    }
+    if (append && (from !== undefined || expected !== undefined)) {
+      return reply.code(400).send({ error: "append can't be combined with from or expected" });
     }
 
     // Arranging is an edit: the owner, or a profile it is shared with to edit (#1016).
@@ -899,6 +922,29 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!found) return reply;
     const { list } = found;
     if (refuseSmart(reply, list)) return reply;
+    const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
+    const readOrder = (db: Prisma.TransactionClient) =>
+      db.listItem.findMany({
+        where: { listId: list.id },
+        orderBy: LIST_ITEMS_ORDER_BY,
+        select: { type: true, imdbId: true },
+      });
+    const changed = () => reply.code(409).send({ error: "The list changed; reload it and arrange again" });
+
+    if (append) {
+      await prisma.$transaction(async (tx) => {
+        await lockList(tx, list.id);
+        const current = await readOrder(tx);
+        const present = new Set(current.map(keyOf));
+        const named = new Set(refs.map(keyOf));
+        const ordered = [
+          ...current.filter((ref) => !named.has(keyOf(ref))),
+          ...refs.filter((ref) => present.has(keyOf(ref))),
+        ];
+        await writePositions(tx, list.id, ordered);
+      });
+      return reply.code(204).send();
+    }
 
     // `from` is a move rather than a whole order: `items` is the stretch of
     // the current manual order starting at `from`, rearranged, and everything
@@ -914,13 +960,11 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (typeof from === "number") {
       const moved = await prisma.$transaction(async (tx) => {
         await lockList(tx, list.id);
-        const current = await tx.listItem.findMany({
-          where: { listId: list.id },
-          orderBy: LIST_ITEMS_ORDER_BY,
-          select: { type: true, imdbId: true },
-        });
+        const current = await readOrder(tx);
         const segment = current.slice(from, from + refs.length);
-        const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
+        // The same titles in another order: another tab arranged this
+        // stretch after the caller read it (#1394).
+        if (expected !== undefined && listOrderFingerprint(segment) !== expected) return false;
         const segmentKeys = new Set(segment.map(keyOf));
         if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
           return false;
@@ -931,8 +975,31 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       });
       if (!moved) {
         // The list moved under the caller (another tab, a sync): its stretch
-        // no longer holds these titles, so the move has no single meaning.
-        return reply.code(409).send({ error: "The list changed; reload it and arrange again" });
+        // no longer holds these titles, or not in the order it read.
+        return changed();
+      }
+      return reply.code(204).send();
+    }
+
+    if (expected !== undefined) {
+      // A whole order based on one the caller read: checked and written under
+      // the list's lock, so nothing lands between the check and the write.
+      const outcome = await prisma.$transaction(async (tx) => {
+        await lockList(tx, list.id);
+        const current = await readOrder(tx);
+        if (listOrderFingerprint(current) !== expected) return "changed" as const;
+        const inList = new Set(current.map(keyOf));
+        const stranger = refs.find((ref) => !inList.has(keyOf(ref)));
+        if (stranger) return stranger;
+        // As without `expected`: anything the body leaves out goes back to
+        // never arranged, and the named titles take 0..n-1.
+        await tx.listItem.updateMany({ where: { listId: list.id }, data: { position: null } });
+        await writePositions(tx, list.id, refs);
+        return "written" as const;
+      });
+      if (outcome === "changed") return changed();
+      if (outcome !== "written") {
+        return reply.code(400).send({ error: `${outcome.imdbId} (${outcome.type}) isn't in this list` });
       }
       return reply.code(204).send();
     }

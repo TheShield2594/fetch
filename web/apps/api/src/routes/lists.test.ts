@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import { P2002 } from "../lib/test-fixtures/prisma-errors.js";
+import { listOrderFingerprint } from "@fetch/shared";
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
 const LIST_ID = "22222222-2222-4222-8222-222222222222";
@@ -930,6 +931,160 @@ describe("lists routes", () => {
         url: `/lists/${LIST_ID}/order`,
         payload: { items: order, from: -1 },
       });
+      expect(res.statusCode).toBe(400);
+      expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
+    });
+
+    // #1394: a reorder based on an order someone else has changed since.
+    describe("expected", () => {
+      const current = [
+        { type: "movie", imdbId: "tt0" },
+        { type: "series", imdbId: "tt1" },
+        { type: "movie", imdbId: "tt2" },
+        { type: "movie", imdbId: "tt3" },
+      ];
+
+      it("applies a move whose stretch is still in the order the caller read", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue(current);
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, from: 1, expected: listOrderFingerprint(current.slice(1, 3)) },
+        });
+
+        expect(res.statusCode).toBe(204);
+        expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+      });
+
+      it("refuses a move whose stretch holds the same titles in another order", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue(current);
+        const app = await buildApp();
+
+        // Read as tt2, tt1; another tab has since put tt1 first.
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, from: 1, expected: listOrderFingerprint([current[2]!, current[1]!]) },
+        });
+
+        expect(res.statusCode).toBe(409);
+        expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+      });
+
+      it("writes a whole order based on the order the list still has", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue(current);
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, expected: listOrderFingerprint(current) },
+        });
+
+        expect(res.statusCode).toBe(204);
+        expect(prismaMock.listItem.updateMany).toHaveBeenCalledWith({
+          where: { listId: LIST_ID },
+          data: { position: null },
+        });
+        const [sql] = prismaMock.$executeRaw.mock.calls[0] as [{ values: unknown[] }];
+        expect(sql.values).toEqual([["movie", "series"], ["tt2", "tt1"], [0, 1], LIST_ID]);
+      });
+
+      it("refuses a whole order based on a stale one and changes nothing", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue(current);
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, expected: listOrderFingerprint([...current].reverse()) },
+        });
+
+        expect(res.statusCode).toBe(409);
+        expect(prismaMock.listItem.updateMany).not.toHaveBeenCalled();
+        expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+      });
+
+      it("still refuses a title that isn't in the list", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue(current.slice(1, 2));
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, expected: listOrderFingerprint(current.slice(1, 2)) },
+        });
+
+        expect(res.statusCode).toBe(400);
+        expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+      });
+    });
+
+    // #1394: a merge's new titles after an arranged list's own.
+    describe("append", () => {
+      it("moves the named titles to the end in the order given and keeps the rest in place", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        prismaMock.listItem.findMany.mockResolvedValue([
+          { type: "movie", imdbId: "tt0" },
+          { type: "series", imdbId: "tt1" },
+          { type: "movie", imdbId: "tt2" },
+          { type: "movie", imdbId: "tt3" },
+        ]);
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: {
+            items: [
+              { type: "movie", imdbId: "tt2" },
+              { type: "movie", imdbId: "tt9" },
+              { type: "movie", imdbId: "tt0" },
+            ],
+            append: true,
+          },
+        });
+
+        expect(res.statusCode).toBe(204);
+        expect(prismaMock.listItem.updateMany).not.toHaveBeenCalled();
+        // tt9 has left the list: skipped, not refused.
+        const [sql] = prismaMock.$executeRaw.mock.calls[0] as [{ values: unknown[] }];
+        expect(sql.values).toEqual([
+          ["series", "movie", "movie", "movie"],
+          ["tt1", "tt3", "tt2", "tt0"],
+          [0, 1, 2, 3],
+          LIST_ID,
+        ]);
+      });
+
+      it.each([
+        ["from", { from: 0 }],
+        ["expected", { expected: "abc" }],
+      ])("can't be combined with %s", async (_label, extra) => {
+        const app = await buildApp();
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: order, append: true, ...extra },
+        });
+        expect(res.statusCode).toBe(400);
+        expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
+      });
+    });
+
+    it.each([
+      ["an empty expected", { expected: "" }],
+      ["a non-boolean append", { append: "yes" }],
+    ])("rejects %s before looking the list up", async (_label, extra) => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "PUT", url: `/lists/${LIST_ID}/order`, payload: { items: order, ...extra } });
       expect(res.statusCode).toBe(400);
       expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
     });

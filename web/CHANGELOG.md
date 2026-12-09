@@ -12,6 +12,10 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Arranging a list no longer undoes an arrangement saved elsewhere.** Saving an order checks it against the order it started from, so one saved meanwhile in another tab or on another device asks you to arrange again instead of being overwritten. Merging into an arranged list puts the new titles at the end of its order however many there are (past 5,000 too), without disturbing a reorder made while it ran. `PUT /lists/:id/order` takes optional `expected` and `append` ([#1394](https://github.com/TheShield2594/fetch/issues/1394)).
+
 ### Changed
 
 - **The database is Postgres 19.** It uses a new `postgres-data` volume, and an existing install starts empty until its data is copied across from the old `pgdata` volume, which is left untouched: see [Upgrading from Postgres 16](docs/backup-restore.md#upgrading-from-postgres-16).

@@ -1,5 +1,6 @@
 export * from "./api-contracts.js";
 export * from "./catalogs.js";
+export * from "./list-order.js";
 export * from "./parse-bool.js";
 export * from "./pin.js";
 export * from "./proxy.js";

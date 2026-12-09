@@ -14,7 +14,8 @@
     "./tv-settings": "./dist/tv-settings.js",
     "./stream-badges": "./dist/stream-badges.js",
     "./auto-play-pattern": "./dist/auto-play-pattern.js",
-    "./genres": "./dist/genres.js"
+    "./genres": "./dist/genres.js",
+    "./list-order": "./dist/list-order.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

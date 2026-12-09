@@ -103,6 +103,27 @@ data class YouTubeBrowseTarget(
     val title: String? = null
 )
 
+/** A tab of the YouTube Kids home ("Shows", "Music"…), named by YouTube in the request's language. */
+data class YouTubeKidsTab(
+    val title: String,
+    /** Sent with [YouTubeInnerTube.KIDS_HOME_BROWSE_ID] to load this tab's videos. */
+    val params: String
+)
+
+/**
+ * The YouTube Kids home: its tabs, and the videos of the one YouTube opened it on ([selectedTab],
+ * an index into [tabs], or null when that tab isn't one of them). Only videos, and only what plays
+ * them: no playlists, and no links to channels, other playlists or feedback.
+ */
+data class YouTubeKidsHome(
+    val tabs: List<YouTubeKidsTab>,
+    val selectedTab: Int?,
+    val videos: List<YouTubeVideo>
+)
+
+/** The YouTube Kids feed couldn't be read, or had no videos. Never a reason to show regular YouTube. */
+class YouTubeKidsUnavailableException(message: String) : Exception(message)
+
 /** One page of a feed. [continuation] loads the next page; null on the last one. */
 data class YouTubePage(
     val shelves: List<YouTubeShelf>,

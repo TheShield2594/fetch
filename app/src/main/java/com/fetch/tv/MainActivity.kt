@@ -982,6 +982,22 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // YouTube Kids (#972) instead, on a kids profile whose parent turned it on in its
+                    // kids rules. It needs no YouTube sign-in. Regular YouTube stays hidden there.
+                    // Null until the profile and its rules have loaded, so a restored YouTube Kids
+                    // screen isn't closed on the defaults read before them.
+                    val youTubeKidsEnabled by parentalControls.youTubeKidsEnabled.collectAsStateWithLifecycle()
+                    val youTubeKidsInSidebar = youTubeKidsEnabled == true
+                    LaunchedEffect(youTubeKidsEnabled, currentRoute) {
+                        if (youTubeKidsEnabled != false) return@LaunchedEffect
+                        if (currentRoute == Screen.YouTubeKids.route) {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
                     // Live TV, like YouTube, is in the sidebar only when the profile turned it on and
                     // there is a source: a live-TV addon, or a media server with channels (#660).
                     val liveTvEnabled by remember(liveTvSettings) { liveTvSettings.get().enabled }
@@ -1005,7 +1021,7 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val rootRoutes = remember(youTubeInSidebar, liveTvInSidebar) {
+                    val rootRoutes = remember(youTubeInSidebar, youTubeKidsInSidebar, liveTvInSidebar) {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
@@ -1014,6 +1030,9 @@ open class MainActivity : ComponentActivity() {
                             add(Screen.Settings.route)
                             if (youTubeInSidebar) {
                                 add(Screen.YouTube.route)
+                            }
+                            if (youTubeKidsInSidebar) {
+                                add(Screen.YouTubeKids.route)
                             }
                             if (liveTvInSidebar) {
                                 add(Screen.LiveTv.route)
@@ -1027,6 +1046,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavLibrary = stringResource(R.string.nav_library)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val strNavYouTube = stringResource(R.string.nav_youtube)
+                    val strNavYouTubeKids = stringResource(R.string.nav_youtube_kids)
                     val strNavLiveTv = stringResource(R.string.nav_live_tv)
                     val drawerItems = remember(
                         strNavHome,
@@ -1036,6 +1056,8 @@ open class MainActivity : ComponentActivity() {
                         strNavSettings,
                         strNavYouTube,
                         youTubeInSidebar,
+                        strNavYouTubeKids,
+                        youTubeKidsInSidebar,
                         strNavLiveTv,
                         liveTvInSidebar
                     ) {
@@ -1073,6 +1095,15 @@ open class MainActivity : ComponentActivity() {
                                     DrawerItem(
                                         route = Screen.YouTube.route,
                                         label = strNavYouTube,
+                                        iconRes = R.raw.sidebar_youtube
+                                    )
+                                )
+                            }
+                            if (youTubeKidsInSidebar) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.YouTubeKids.route,
+                                        label = strNavYouTubeKids,
                                         iconRes = R.raw.sidebar_youtube
                                     )
                                 )

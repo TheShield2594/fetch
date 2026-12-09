@@ -161,6 +161,21 @@ class ParentalControls @Inject constructor(
     /** Whether the active profile is a kids profile whose parent opened YouTube Kids to it. */
     fun youTubeKidsAllowed(): Boolean = activeKidsRules.value?.youTubeKids == true
 
+    /**
+     * [youTubeKidsOpen] for the active profile, or null until the profile, its restrictions and
+     * its kids rules have loaded: the defaults read before then would say no, and close a
+     * restored YouTube Kids screen before the real rules arrive.
+     */
+    val youTubeKidsEnabled: StateFlow<Boolean?> = combine(
+        profileManager.loadedActiveProfileId,
+        restrictionsDataStore.restrictions,
+        restrictionsDataStore.kidsRules
+    ) { profileId, restrictions, kidsRules ->
+        profileId?.let { youTubeKidsOpen(restrictions[it] ?: ProfileRestrictions.None, kidsRules[it] ?: KidsRules.Default) }
+    }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
     private val approvedTitlesOnly: Boolean
         get() = activeKidsRules.value?.approvedTitlesOnly == true
 
@@ -469,3 +484,10 @@ internal fun needsParentPinToOpen(
     if (restrictions[profileId]?.isRestricted == true) return false
     return profileIds.any { restrictions[it]?.isRestricted == true }
 }
+
+/**
+ * Whether YouTube Kids is open to a profile (#972): a kids profile whose kids rules turn it on.
+ * Turning on "Approved titles only" turns the rule off, and the parent may turn it back on.
+ */
+internal fun youTubeKidsOpen(restrictions: ProfileRestrictions, kidsRules: KidsRules): Boolean =
+    restrictions.isKidsProfile && kidsRules.youTubeKids

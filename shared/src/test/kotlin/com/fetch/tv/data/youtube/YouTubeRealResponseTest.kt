@@ -110,6 +110,18 @@ class YouTubeRealResponseTest {
         assertNotNull("subscribed", actions.subscribed)
     }
 
+    @Test
+    fun `kids home lists its tabs and videos, and a tab has its own`() {
+        // Not skipped when missing: a kids feed that stops answering has to fail the scheduled check.
+        val home = assertNotNull(YouTubeResponseParser.parseKidsHome(load("kids_home")))
+        assertTrue("tabs: ${home.tabs}", home.tabs.size >= 2)
+        assertNotNull("opened on no tab", home.selectedTab)
+        assertWellFormed(home.videos)
+        assertTrue(home.videos.all { it.channelId == null && it.playlistId == null })
+        val tab = assertNotNull(YouTubeResponseParser.parseKidsHome(load("kids_home_tab")))
+        assertWellFormed(tab.videos)
+    }
+
     // --- Content: pinned to the saved responses ---
 
     @Test

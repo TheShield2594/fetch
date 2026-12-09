@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.youtube
 
 import android.os.SystemClock
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.data.local.YouTubeAuthDataStore
@@ -37,6 +38,7 @@ import com.fetch.tv.data.youtube.YouTubeBrowseTarget
 import com.fetch.tv.data.youtube.YouTubeChannelRef
 import com.fetch.tv.data.youtube.YouTubeChannelTab
 import com.fetch.tv.data.youtube.YouTubeFeed
+import com.fetch.tv.data.youtube.YouTubeKidsTab
 import com.fetch.tv.data.youtube.YouTubeLikeStatus
 import com.fetch.tv.data.youtube.YouTubeLinkKind
 import com.fetch.tv.data.youtube.YouTubePage
@@ -239,6 +241,28 @@ data class YouTubeBrowsePage(
     val feed: YouTubeFeedState = YouTubeFeedState()
 )
 
+/**
+ * YouTube Kids (#972), on a kids profile whose parent turned it on: the kids home's tabs and the
+ * videos of each tab loaded so far. Only these videos play here, and Up Next comes from them.
+ */
+data class YouTubeKidsState(
+    val tabs: List<YouTubeKidsTab> = emptyList(),
+    val selectedTab: Int = 0,
+    /** Each loaded tab's videos, by its index in [tabs]; [UNLISTED_TAB] for an opening section that isn't one. */
+    val videos: Map<Int, List<YouTubeVideo>> = emptyMap(),
+    val isLoading: Boolean = true,
+    /** The tab showing couldn't be loaded, or had nothing: "YouTube Kids isn't available right now". */
+    val failed: Boolean = false
+) {
+    val currentVideos: List<YouTubeVideo>
+        get() = videos[selectedTab].orEmpty()
+
+    companion object {
+        /** [selectedTab] when the home opened on a section its tab list doesn't name. */
+        const val UNLISTED_TAB = -1
+    }
+}
+
 data class YouTubeUiState(
     val selectedFeed: YouTubeFeed = YouTubeFeed.HOME,
     val feeds: Map<YouTubeFeed, YouTubeFeedState> = emptyMap(),
@@ -258,7 +282,9 @@ data class YouTubeUiState(
     /** YouTube's search filters (sort, upload date, type, length), applied to each search. */
     val searchFilter: YouTubeSearchFilter = YouTubeSearchFilter(),
     /** How fast videos play; kept from one video to the next, as on YouTube. */
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    /** Set on the YouTube Kids screen, which shows only this; null on the regular YouTube screen. */
+    val kids: YouTubeKidsState? = null
 ) {
     val currentFeed: YouTubeFeedState
         get() = browse.lastOrNull()?.feed ?: feeds[selectedFeed] ?: YouTubeFeedState()
@@ -292,8 +318,18 @@ class YouTubeViewModel @Inject constructor(
     private val queueStore: YouTubeQueueStore,
     private val screenTime: ScreenTimeManager,
     private val parentalControls: ParentalControls,
-    authDataStore: YouTubeAuthDataStore
+    authDataStore: YouTubeAuthDataStore,
+    savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
+    /**
+     * The YouTube Kids screen (#972): the kids feed only, always signed out, and none of regular
+     * YouTube's calls (feeds, search, Up Next, history, likes, subscriptions, playlists, comments,
+     * channels). Every action that would reach them does nothing here. Set by the route's
+     * [KIDS_ARG]; fixed for the view model's life.
+     */
+    private val kidsMode: Boolean = savedStateHandle.get<Boolean>(KIDS_ARG) == true
+    private var kidsJob: Job? = null
+
     // Videos the end card's countdown started in a row; a video picked by hand resets it.
     private var autoplayStreak = 0
     /** The video screen time refused to start, with its autoplay streak: it starts if a parent adds time. */
@@ -333,9 +369,17 @@ class YouTubeViewModel @Inject constructor(
 
         /** How often playing time is counted against a kids profile's screen time, as in the main player. */
         const val SCREEN_TIME_TICK_MS = 5_000L
+
+        /** The route argument that opens the screen as YouTube Kids. */
+        const val KIDS_ARG = "kids"
+
+        /** How many of the kids feed's next videos the end card offers besides Up Next. */
+        const val KIDS_UP_NEXT_COUNT = 8
     }
 
-    private val _uiState = MutableStateFlow(YouTubeUiState(queue = queueStore.get()))
+    private val _uiState = MutableStateFlow(
+        if (kidsMode) YouTubeUiState(kids = YouTubeKidsState()) else YouTubeUiState(queue = queueStore.get())
+    )
     val uiState: StateFlow<YouTubeUiState> = _uiState.asStateFlow()
 
     private val loadJobs = mutableMapOf<FeedKey, Job>()
@@ -362,6 +406,14 @@ class YouTubeViewModel @Inject constructor(
     private var feedFilter = YouTubeSettingsDataStore.DEFAULT_FEED_FILTER
 
     init {
+        if (kidsMode) {
+            loadKidsHome()
+        } else {
+            startRegularYouTube(authDataStore)
+        }
+    }
+
+    private fun startRegularYouTube(authDataStore: YouTubeAuthDataStore) {
         viewModelScope.launch {
             // Signing in, out, or switching channel or profile shows other feeds; start them over.
             authDataStore.state.collect { auth ->
@@ -404,6 +456,97 @@ class YouTubeViewModel @Inject constructor(
         }
     }
 
+    // --- YouTube Kids ---
+
+    /** Loads the kids home: its tabs, and the videos of the tab it opens on. */
+    private fun loadKidsHome() {
+        kidsJob?.cancel()
+        _uiState.update { it.copy(kids = YouTubeKidsState(isLoading = true)) }
+        kidsJob = viewModelScope.launch {
+            val home = try {
+                youTubeService.loadKidsHome()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Unreadable, empty or offline alike: the screen says it isn't available, and
+                // nothing from regular YouTube takes its place.
+                _uiState.update { it.copy(kids = YouTubeKidsState(isLoading = false, failed = true)) }
+                return@launch
+            }
+            // Videos from a section that isn't one of the tabs are kept apart from them, so no
+            // tab is labelled with them and every tab still loads its own.
+            val selected = home.selectedTab ?: YouTubeKidsState.UNLISTED_TAB
+            val tabs = home.tabs
+            _uiState.update {
+                it.copy(
+                    kids = YouTubeKidsState(
+                        tabs = tabs,
+                        selectedTab = selected,
+                        videos = mapOf(selected to home.videos),
+                        isLoading = false
+                    )
+                )
+            }
+        }
+    }
+
+    /** Shows the kids tab at [index], loading it the first time or after it failed. */
+    fun selectKidsTab(index: Int) {
+        val kids = _uiState.value.kids ?: return
+        val tab = kids.tabs.getOrNull(index) ?: return
+        val loaded = kids.videos[index]
+        _uiState.update { state -> state.copy(kids = state.kids?.copy(selectedTab = index, failed = false, isLoading = loaded == null)) }
+        if (loaded != null) return
+        kidsJob?.cancel()
+        kidsJob = viewModelScope.launch {
+            val videos = try {
+                youTubeService.loadKidsTab(tab.params)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            _uiState.update { state ->
+                val current = state.kids ?: return@update state
+                if (current.selectedTab != index) return@update state
+                state.copy(
+                    kids = if (videos == null) {
+                        current.copy(isLoading = false, failed = true)
+                    } else {
+                        current.copy(isLoading = false, failed = false, videos = current.videos + (index to videos))
+                    }
+                )
+            }
+        }
+    }
+
+    /** Retry after "isn't available": the tab showing again, or the whole home when it never loaded. */
+    fun retryKids() {
+        val kids = _uiState.value.kids ?: return
+        if (kids.tabs.isEmpty() || kids.videos.isEmpty() || kids.selectedTab !in kids.tabs.indices) {
+            loadKidsHome()
+        } else {
+            selectKidsTab(kids.selectedTab)
+        }
+    }
+
+    /** Whether [video] is one the kids feed showed; only those play on the YouTube Kids screen. */
+    private fun isKidsFeedVideo(video: YouTubeVideo): Boolean =
+        _uiState.value.kids?.videos?.values?.any { videos -> videos.any { it.videoId == video.videoId } } == true
+
+    /**
+     * What follows [video] in the kids feed: the videos after it in the tab it's in, in order. Up
+     * Next is the first; the end card offers the rest. Empty at the end of the tab.
+     */
+    private fun kidsFeedAfter(video: YouTubeVideo): List<YouTubeVideo> {
+        val kids = _uiState.value.kids ?: return emptyList()
+        val tabVideos = kids.videos[kids.selectedTab]?.takeIf { list -> list.any { it.videoId == video.videoId } }
+            ?: kids.videos.values.firstOrNull { list -> list.any { it.videoId == video.videoId } }
+            ?: return emptyList()
+        val index = tabVideos.indexOfFirst { it.videoId == video.videoId }
+        return tabVideos.drop(index + 1).take(KIDS_UP_NEXT_COUNT + 1)
+    }
+
     /** Loads what's showing again, and drops the rest to load when it next shows. */
     private fun reloadFeeds() {
         cancelFeedLoads()
@@ -430,6 +573,7 @@ class YouTubeViewModel @Inject constructor(
      * [FEED_STALE_MS]; picking the tab that's already showing loads it again (the TV's refresh).
      */
     fun selectFeed(feed: YouTubeFeed) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val before = _uiState.value
         val reselected = before.selectedFeed == feed && before.browse.isEmpty()
         // A tab closes the pages opened over the tabs.
@@ -445,10 +589,11 @@ class YouTubeViewModel @Inject constructor(
         if (reload) load(FeedKey.Tab(feed))
     }
 
-    fun refresh() = load(currentKey())
+    fun refresh() = if (kidsMode) retryKids() else load(currentKey())
 
     /** The screen is showing again (back from elsewhere in the app, or the TV woke): a stale tab loads again. */
     fun onScreenResumed() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val state = _uiState.value
         if (state.signedOut || state.browse.isNotEmpty() || state.playback != null || state.selectedFeed == YouTubeFeed.SEARCH) return
         val feed = state.feeds[state.selectedFeed] ?: return
@@ -473,12 +618,14 @@ class YouTubeViewModel @Inject constructor(
 
     /** Opens [target] over the tabs: a channel, a playlist, or all of a row. */
     fun openBrowse(target: YouTubeBrowseTarget) {
+        if (kidsMode) return // Not part of YouTube Kids.
         _uiState.update { it.copy(browse = it.browse + YouTubeBrowsePage(target)) }
         load(currentKey())
     }
 
     /** Opens [channel], one of a collaboration's, or else the video's uploader. */
     fun openChannel(video: YouTubeVideo, channel: YouTubeChannelRef? = null) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val channelId = channel?.channelId ?: video.channelId ?: video.channels.firstOrNull()?.channelId ?: return
         // A collaboration's byline names all of its channels; the channel's own name is better.
         val name = channel?.name ?: video.channels.firstOrNull { it.channelId == channelId }?.name ?: video.channelName
@@ -502,6 +649,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun onSearchQueryChange(query: String) {
+        if (kidsMode) return // Not part of YouTube Kids.
         _uiState.update { it.copy(searchQuery = query) }
         suggestJob?.cancel()
         if (query.isBlank()) {
@@ -517,6 +665,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun submitSearch() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val query = _uiState.value.searchQuery.trim()
         if (query.isEmpty()) return
         suggestJob?.cancel()
@@ -527,12 +676,14 @@ class YouTubeViewModel @Inject constructor(
 
     /** Searches for a suggestion or a recent search. */
     fun searchFor(query: String) {
+        if (kidsMode) return // Not part of YouTube Kids.
         _uiState.update { it.copy(searchQuery = query) }
         submitSearch()
     }
 
     /** Changes the search filters; a search already made runs again with them. */
     fun setSearchFilter(filter: YouTubeSearchFilter) {
+        if (kidsMode) return // Not part of YouTube Kids.
         if (filter == _uiState.value.searchFilter) return
         _uiState.update { it.copy(searchFilter = filter) }
         // A search still loading is replaced too, so its results match the filters shown.
@@ -543,11 +694,13 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun clearRecentSearches() {
+        if (kidsMode) return // Not part of YouTube Kids.
         viewModelScope.launch { orNull { settings.clearRecentSearches() } }
     }
 
     /** Loads the feed's next page, when the user nears its end. */
     fun loadMore() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val key = currentKey()
         val state = feedState(key) ?: return
         // Search sends its results as one row that pages on its own, rather than the page.
@@ -575,6 +728,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Loads more of one row, when focus nears its last video. */
     fun loadMoreInShelf(shelfIndex: Int) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val key = currentKey()
         val state = feedState(key) ?: return
         val token = state.shelves.getOrNull(shelfIndex)?.continuation ?: return
@@ -608,6 +762,8 @@ class YouTubeViewModel @Inject constructor(
 
     /** Plays a video picked by hand: the autoplay streak starts over. */
     fun play(video: YouTubeVideo) {
+        // On YouTube Kids only the kids feed's own videos play, whatever asks.
+        if (kidsMode && !isKidsFeedVideo(video)) return
         startPlayback(video, streak = 0)
     }
 
@@ -644,7 +800,8 @@ class YouTubeViewModel @Inject constructor(
             val attempt = state.playback?.takeIf { it.video.videoId == video.videoId }?.attempt?.plus(1) ?: 0
             // A queued video that is played, by hand or in its turn, leaves the queue.
             val queue = state.queue.filterNot { it.videoId == video.videoId }
-            queueStore.set(queue)
+            // YouTube Kids has no queue, and must not empty the regular screen's.
+            if (!kidsMode) queueStore.set(queue)
             state.copy(
                 queue = queue,
                 playback = YouTubePlaybackState(video, attempt = attempt, autoplayStreak = autoplayStreak, queuedNext = queue.firstOrNull())
@@ -656,11 +813,15 @@ class YouTubeViewModel @Inject constructor(
                 val categories = modes.filterValues { it != SponsorBlockMode.OFF }.keys.map { it.apiName }
                 if (setting(true) { settings.isSponsorBlockEnabled() }) sponsorBlock.segments(video.videoId, categories) else emptyList()
             }
-            val playerInfo = async { youTubeService.loadPlayerInfo(video.videoId) }
-            val watchNext = async { orNull { youTubeService.loadWatchNext(video.videoId, video.playlistId, video.playlistIndex) } }
+            // YouTube Kids asks regular YouTube nothing: no signed-in player info (history,
+            // captions), and no watch page, whose Up Next and related videos aren't the kids feed's.
+            val playerInfo = async { if (kidsMode) null else youTubeService.loadPlayerInfo(video.videoId) }
+            val watchNext = async {
+                if (kidsMode) null else orNull { youTubeService.loadWatchNext(video.videoId, video.playlistId, video.playlistIndex) }
+            }
             val autoplay = async { setting(YouTubeSettingsDataStore.DEFAULT_AUTOPLAY_ENABLED) { settings.autoplayEnabled.first() } }
             val votes = async {
-                if (setting(false) { settings.returnDislikeEnabled.first() }) returnDislike.votes(video.videoId) else null
+                if (!kidsMode && setting(false) { settings.returnDislikeEnabled.first() }) returnDislike.votes(video.videoId) else null
             }
             val maxHeight = setting(YouTubeSettingsDataStore.DEFAULT_MAX_VIDEO_HEIGHT) { settings.maxVideoHeight.first() }
             // Read before the stream, so the player can start from it on its first frame.
@@ -717,7 +878,7 @@ class YouTubeViewModel @Inject constructor(
                 }
             }
             val info = playerInfo.await()
-            if (setting(true) { settings.isWatchHistoryEnabled() }) {
+            if (!kidsMode && setting(true) { settings.isWatchHistoryEnabled() }) {
                 // When playback already resumed, history starts from there rather than from 0.
                 watchSession = youTubeService.newWatchSession(
                     video.videoId,
@@ -739,10 +900,12 @@ class YouTubeViewModel @Inject constructor(
                 threshold = playerStillWatching?.second ?: Int.MAX_VALUE,
                 kidsAutoplayCap = parentalControls.autoplayEpisodeCap()
             )
+            // On YouTube Kids, what plays next is the kids feed's next video, in order.
+            val kidsAfter = if (kidsMode) kidsFeedAfter(video) else emptyList()
             updatePlayback(video) {
                 it.copy(
-                    suggestedNext = next?.next,
-                    related = next?.related.orEmpty(),
+                    suggestedNext = if (kidsMode) kidsAfter.firstOrNull() else next?.next,
+                    related = if (kidsMode) kidsAfter else next?.related.orEmpty(),
                     autoplay = autoplayEnabled,
                     stillWatchingAfter = stillWatchingAfter,
                     actions = next?.actions,
@@ -751,7 +914,7 @@ class YouTubeViewModel @Inject constructor(
                 )
             }
             // The TV watch page doesn't always carry chapters; the web one does.
-            if (next?.chapters.isNullOrEmpty()) {
+            if (!kidsMode && next?.chapters.isNullOrEmpty()) {
                 val chapters = orNull { youTubeService.loadChapters(video.videoId) }.orEmpty()
                 if (chapters.isNotEmpty()) updatePlayback(video) { it.copy(chapters = chapters) }
             }
@@ -927,6 +1090,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Loads what's under the player (description, numbers, first comments) the first time it's opened. */
     fun loadDetails() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val playback = _uiState.value.playback ?: return
         if (playback.details != null || playback.detailsLoading) return
         val video = playback.video
@@ -940,6 +1104,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** The next page of comments, as the list nears its end. */
     fun loadMoreComments() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val playback = _uiState.value.playback ?: return
         val details = playback.details ?: return
         val token = details.commentsContinuation ?: return
@@ -994,6 +1159,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Rates the playing video. Shown at once, and undone if YouTube refuses. */
     fun rate(status: YouTubeLikeStatus) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val playback = _uiState.value.playback ?: return
         val actions = playback.actions?.takeIf { it.likeStatus != null } ?: return
         changeActions(playback.video, actions, actions.copy(likeStatus = status)) {
@@ -1003,6 +1169,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Subscribes to the playing video's channel, or unsubscribes. Shown at once, and undone if YouTube refuses. */
     fun toggleSubscription() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val playback = _uiState.value.playback ?: return
         val actions = playback.actions ?: return
         val channelId = actions.channelId ?: return
@@ -1018,6 +1185,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Leaves the player for the playing video's channel. */
     fun openPlayingChannel() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val playback = _uiState.value.playback ?: return
         val channelId = playback.actions?.channelId ?: playback.video.channelId ?: return
         val name = playback.actions?.channelName ?: playback.video.channelName
@@ -1043,6 +1211,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Opens [video]'s long-press menu, and reads its playlists and channel for the actions that need them. */
     fun openMenu(video: YouTubeVideo) {
+        if (kidsMode) return // Not part of YouTube Kids.
         menuJob?.cancel()
         val openPlaylist = _uiState.value.browse.lastOrNull()?.target
             ?.takeIf { it.browseId.startsWith(YouTubeInnerTube.PLAYLIST_BROWSE_PREFIX) }
@@ -1058,6 +1227,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Queues the menu's video: to play straight after the current one, or after the rest of the queue. */
     fun queueMenuVideo(playNext: Boolean) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         closeMenu()
         setQueue(youTubeQueueWith(_uiState.value.queue, video, playNext))
@@ -1065,6 +1235,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun unqueueMenuVideo() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         closeMenu()
         setQueue(_uiState.value.queue.filterNot { it.videoId == video.videoId })
@@ -1089,6 +1260,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Shows the list of playlists to save the menu's video to, or goes back to the menu. */
     fun showPlaylistPicker(show: Boolean) {
+        if (kidsMode) return // Not part of YouTube Kids.
         _uiState.update { state -> state.copy(menu = state.menu?.copy(pickingPlaylist = show)) }
     }
 
@@ -1097,12 +1269,14 @@ class YouTubeViewModel @Inject constructor(
      * and undone if YouTube refuses. Taken out of the playlist that's open, it leaves its page too.
      */
     fun togglePlaylist(option: YouTubePlaylistOption, closeMenu: Boolean = false) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         editPlaylist(YouTubeSaveList.MENU, video, option, closeMenu)
     }
 
     /** Saves the playing video to [option], or takes it out, from the player's Save list. */
     fun togglePlayingPlaylist(option: YouTubePlaylistOption) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.playback?.video ?: return
         editPlaylist(YouTubeSaveList.PLAYER, video, option, closeMenu = false)
     }
@@ -1131,6 +1305,7 @@ class YouTubeViewModel @Inject constructor(
      * then, so starting a video doesn't make the request.
      */
     fun loadPlayingPlaylists() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.playback?.video ?: return
         playingPlaylistsJob?.cancel()
         updatePlayback(video) { it.copy(playlists = null, playlistsFailed = false) }
@@ -1145,6 +1320,7 @@ class YouTubeViewModel @Inject constructor(
      * again so the new one shows, ticked.
      */
     fun createPlaylist(list: YouTubeSaveList, title: String, privacy: YouTubePlaylistPrivacy) {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = when (list) {
             YouTubeSaveList.MENU -> _uiState.value.menu?.video
             YouTubeSaveList.PLAYER -> _uiState.value.playback?.video
@@ -1162,6 +1338,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Saves the menu's video to Watch Later, or takes it out, and closes the menu. */
     fun toggleWatchLater() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val menu = _uiState.value.menu ?: return
         // Before the playlists load, untitled: the screen names it.
         val option = menu.watchLater
@@ -1171,6 +1348,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Takes the menu's video out of Liked videos by clearing its like, and closes the menu. */
     fun removeFromLiked() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         closeMenu()
         viewModelScope.launch {
@@ -1182,12 +1360,14 @@ class YouTubeViewModel @Inject constructor(
 
     /** Takes the menu's video out of the watch history, and its card off the page, and closes the menu. */
     fun removeFromHistory() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         sendFeedback(video, video.removeFromHistoryToken ?: return, YouTubeNotice.RemovedFromHistory)
     }
 
     /** Tells YouTube the menu's video isn't of interest, takes its card off the page, and closes the menu. */
     fun markNotInterested() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val video = _uiState.value.menu?.video ?: return
         sendFeedback(video, video.notInterestedToken ?: return, YouTubeNotice.NotInterested)
     }
@@ -1206,6 +1386,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Subscribes to the menu's video's channel, or unsubscribes, and closes the menu. */
     fun toggleMenuSubscription() {
+        if (kidsMode) return // Not part of YouTube Kids.
         val actions = _uiState.value.menu?.actions ?: return
         val channelId = actions.channelId ?: return
         val subscribed = actions.subscribed ?: return
@@ -1282,12 +1463,14 @@ class YouTubeViewModel @Inject constructor(
 
     /** A video picked on the end card: the autoplay streak starts over. */
     fun playNext(next: YouTubeVideo) {
+        if (kidsMode && !isKidsFeedVideo(next)) return
         markProgressOnCard()
         startPlayback(next, streak = 0)
     }
 
     /** Up Next, started by the end card's countdown. */
     fun autoplayNext(next: YouTubeVideo) {
+        if (kidsMode && !isKidsFeedVideo(next)) return
         markProgressOnCard()
         startPlayback(next, streak = autoplayStreak + 1)
     }

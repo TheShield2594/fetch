@@ -1,0 +1,719 @@
+{
+ "contents": {
+  "kidsHomeScreenRenderer": {
+   "anchors": [
+    {
+     "anchoredSectionRenderer": {
+      "title": "Shows",
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "compactVideoRenderer": {
+              "videoId": "8PGFpFo2fDI",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/8PGFpFo2fDI/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Marvel’s Doctor Doom vs. The Avengers: Most Powerful Villain Yet! 🦖🏰🤖 | Full Special | @MarvelHQ"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Marvel HQ",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCxwitsUVNzwS5XBSC5UQV8Q",
+                   "canonicalBaseUrl": "/@MarvelHQ"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "2 weeks ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "449,819 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "9:09"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "8PGFpFo2fDI"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Marvel HQ",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCxwitsUVNzwS5XBSC5UQV8Q",
+                   "canonicalBaseUrl": "/@MarvelHQ"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/xAjIDPMqSE6Mzx5298eJHzpDnbaojpUj0kbBz5xQ6-VO468CAzlJtnuONZ-KCVR4BJw2MXf8pg=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "449K views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCxwitsUVNzwS5XBSC5UQV8Q"
+              }
+             }
+            },
+            {
+             "compactPlaylistRenderer": {
+              "playlistId": "PLcrApfnvcfVzS4LlvqdLsvXmM8nFvH-Vb",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/t9StweJSuDU/hqdefault.jpg",
+                 "width": 480,
+                 "height": 360
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Krypto Saves the Day! 🐾 | DC Kids"
+                }
+               ]
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "DC Kids",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCyu8StPfZWapR6rfW_JgqcA"
+                  }
+                 }
+                }
+               ]
+              },
+              "videoCountText": {
+               "runs": [
+                {
+                 "text": "36"
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "t9StweJSuDU",
+                "playlistId": "PLcrApfnvcfVzS4LlvqdLsvXmM8nFvH-Vb",
+                "params": "OAI%3D"
+               }
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "Updated 6 days ago"
+                }
+               ]
+              },
+              "videoCountShortText": {
+               "runs": [
+                {
+                 "text": "36"
+                }
+               ]
+              },
+              "sidebarThumbnails": [
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/DpJMfqm5XwU/default.jpg?sqp=-oaymwEkCHgQWvKriqkDGvABAfgBtgiAAoAPigIMCAAQARhlIFwoUzAP&rs=AOn4CLDH3uweaVfKYqqMzvv9ddZQb6sP-A",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/XOPkegiA5jg/default.jpg?sqp=-oaymwEkCHgQWvKriqkDGvABAfgBtgiAAoAPigIMCAAQARhAIEoocjAP&rs=AOn4CLCL8ScoceGyMrZgq_gQAfDYVKGvlg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/PTiLDcY2t18/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/AwYKyThncJo/default.jpg?sqp=-oaymwEkCHgQWvKriqkDGvABAfgBtgiAAoAPigIMCAAQARhcIEIofzAP&rs=AOn4CLDvlvkz3LOmTEOljZ0cs-A7LNE26A",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               }
+              ],
+              "thumbnailText": {
+               "runs": [
+                {
+                 "text": "36",
+                 "bold": true
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "shareUrl": "https://www.youtube.com/playlist?list=PLcrApfnvcfVzS4LlvqdLsvXmM8nFvH-Vb",
+              "thumbnailRenderer": {}
+             }
+            },
+            {
+             "compactPlaylistRenderer": {
+              "playlistId": "PLEcHIGcBCXzw",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/DnY1jzpjvKA/hqdefault.jpg",
+                 "width": 480,
+                 "height": 360
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Steps | Clips, Songs & More! | Netflix Family"
+                }
+               ]
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Netflix Family",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCpInjhuJ1WUekcFeXPPyGGg"
+                  }
+                 }
+                }
+               ]
+              },
+              "videoCountText": {
+               "runs": [
+                {
+                 "text": "7"
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "DnY1jzpjvKA",
+                "playlistId": "PLEcHIGcBCXzw",
+                "params": "OAI%3D"
+               }
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "Updated 5 days ago"
+                }
+               ]
+              },
+              "videoCountShortText": {
+               "runs": [
+                {
+                 "text": "7"
+                }
+               ]
+              },
+              "sidebarThumbnails": [
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/ueGjD3pINpg/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/nrgwkOYR6fQ/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/M0WNiETBNBQ/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/Xt_pTPrIiHY/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               }
+              ],
+              "thumbnailText": {
+               "runs": [
+                {
+                 "text": "7",
+                 "bold": true
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "shareUrl": "https://www.youtube.com/playlist?list=PLEcHIGcBCXzw",
+              "thumbnailRenderer": {}
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "VaNIS4752Zk",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/VaNIS4752Zk/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Blippi’s Indoor Playground SENSORY Adventure! 🛝 Learn & Explore | Educational Videos for Kids"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Sensory Playtime",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCAf39yPK7SuzBsdYoofYwJA",
+                   "canonicalBaseUrl": "/@Sensory_Playtime"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "1 year ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "23,290,774 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "8:42"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "VaNIS4752Zk"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Sensory Playtime",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCAf39yPK7SuzBsdYoofYwJA",
+                   "canonicalBaseUrl": "/@Sensory_Playtime"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/HA_zTal15aIVXDjTCIZLqSaRN3T8jSKWTtsIXOeLvdRs0ZLKhEDcvtG6Mxhf3-XNXsix7p5zrw=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "23M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCAf39yPK7SuzBsdYoofYwJA"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "z12vsGF2sqA",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/z12vsGF2sqA/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "You Can't Make An Omelette Without Cracking A Few Eggs! 🥚🧡﻿ | Bingo - Official Channel"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Bingo - Official Channel",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCuV-Ut8EfDU7-43U2ukPQaw",
+                   "canonicalBaseUrl": "/@officialbingochannel"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "4 months ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "12,487,339 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "1:11:47"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "z12vsGF2sqA"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Bingo - Official Channel",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCuV-Ut8EfDU7-43U2ukPQaw",
+                   "canonicalBaseUrl": "/@officialbingochannel"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/XWp4NGjQspjBRvxg9um4XJgJdTV4Rwjwd_IFzU8xwd5vHre1ShnTLl1jTNibNNE-_GiTMEVSfB8=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "12M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCuV-Ut8EfDU7-43U2ukPQaw"
+              }
+             }
+            },
+            {
+             "compactPlaylistRenderer": {
+              "playlistId": "PLD_4-57QluMc",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/e8ULi9CC6os/hqdefault.jpg",
+                 "width": 480,
+                 "height": 360
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Watch Bluey Full Episodes! ⭐️ 💙 | Bluey Seasons 1, 2 & 3 + More!"
+                }
+               ]
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Bluey - Official Channel",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCVzLLZkDuFGAE2BGdBuBNBg"
+                  }
+                 }
+                }
+               ]
+              },
+              "videoCountText": {
+               "runs": [
+                {
+                 "text": "25"
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "e8ULi9CC6os",
+                "playlistId": "PLD_4-57QluMc",
+                "params": "OAI%3D"
+               }
+              },
+              "videoCountShortText": {
+               "runs": [
+                {
+                 "text": "25"
+                }
+               ]
+              },
+              "sidebarThumbnails": [
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/XjRTA2aJ3sg/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/K8giIoPLNw4/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/BfqV7muTtMU/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               },
+               {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/vAdXLDVkjVA/default.jpg",
+                  "width": 43,
+                  "height": 20
+                 }
+                ]
+               }
+              ],
+              "thumbnailText": {
+               "runs": [
+                {
+                 "text": "25",
+                 "bold": true
+                },
+                {
+                 "text": " videos"
+                }
+               ]
+              },
+              "shareUrl": "https://www.youtube.com/playlist?list=PLD_4-57QluMc",
+              "thumbnailRenderer": {}
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "FEkids_home",
+        "params": "kgQCCAI%3D"
+       }
+      },
+      "categoryAssets": {
+       "assetKey": "shows",
+       "backgroundColor": "#2E5FD8"
+      },
+      "categoryType": "ANCHOR_TYPE_SHOWS"
+     }
+    },
+    {
+     "anchoredSectionRenderer": {
+      "title": "Music",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "FEkids_home",
+        "params": "kgQCCAM%3D"
+       }
+      },
+      "categoryAssets": {
+       "assetKey": "music",
+       "backgroundColor": "#FED51C"
+      },
+      "categoryType": "ANCHOR_TYPE_MUSIC"
+     }
+    },
+    {
+     "anchoredSectionRenderer": {
+      "title": "Learning",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "FEkids_home",
+        "params": "kgQCCAQ%3D"
+       }
+      },
+      "categoryAssets": {
+       "assetKey": "learning",
+       "backgroundColor": "#CC26A1"
+      },
+      "categoryType": "ANCHOR_TYPE_LEARNING"
+     }
+    },
+    {
+     "anchoredSectionRenderer": {
+      "title": "Explore",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "FEkids_home",
+        "params": "kgQCCAU%3D"
+       }
+      },
+      "categoryAssets": {
+       "assetKey": "explore",
+       "backgroundColor": "#39A695"
+      },
+      "categoryType": "ANCHOR_TYPE_EXPLORE"
+     }
+    }
+   ],
+   "numRows": 2,
+   "footerRenderer": {
+    "kidsHomeScreenFooterRenderer": {
+     "privacyButtonRenderer": {
+      "buttonRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Privacy"
+         }
+        ]
+       },
+       "command": {
+        "kidsFlowEndpoint": {
+         "flowType": "KIDS_FLOW_TYPE_PRIVACY_NOTICE"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

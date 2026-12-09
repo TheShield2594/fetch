@@ -3422,6 +3422,7 @@
     <string name="playback_details_sources_hint">Up for sources</string>
     <!-- YouTube -->
     <string name="nav_youtube" translatable="false">YouTube</string>
+    <string name="nav_youtube_kids" translatable="false">YouTube Kids</string>
     <string name="youtube_name" translatable="false">YouTube</string>
     <string name="youtube_settings_subtitle">Sign in to watch your YouTube home feed, subscriptions and history. YouTube appears in the sidebar while you’re signed in.</string>
     <string name="youtube_sign_in_title">Sign in to YouTube</string>
@@ -3448,6 +3449,8 @@
     <string name="youtube_tab_search">Search</string>
     <string name="youtube_search_placeholder">Search YouTube</string>
     <string name="youtube_feed_empty">Nothing to show here yet</string>
+    <string name="youtube_kids_curated">Videos chosen by YouTube Kids</string>
+    <string name="youtube_kids_unavailable">YouTube Kids isn’t available right now</string>
     <string name="youtube_search_empty">Search for a video, then press Enter</string>
     <string name="youtube_search_no_results">No videos match your search</string>
     <string name="youtube_feed_error">Couldn’t load YouTube. Check your connection and try again.</string>
@@ -3540,6 +3543,7 @@
     <string name="youtube_hide_watched_title">Hide watched videos</string>
     <string name="youtube_hide_watched_subtitle">Leave out videos you’ve watched to the end. History still lists them</string>
     <string name="youtube_options_hint">Press down for captions, quality, speed, chapters and details</string>
+    <string name="youtube_kids_options_hint">Press down for captions, quality and speed</string>
     <string name="youtube_options_title">Playback</string>
     <string name="youtube_options_captions">Captions</string>
     <string name="youtube_options_speed">Speed</string>

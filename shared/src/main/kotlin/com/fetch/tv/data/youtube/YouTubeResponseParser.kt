@@ -79,6 +79,52 @@ object YouTubeResponseParser {
         )
     }
 
+    /**
+     * Reads a YouTube Kids home browse (`FEkids_home`, or one of its tabs), whose shape is its own:
+     * `kidsHomeScreenRenderer.anchors[].anchoredSectionRenderer`, one per tab, each with a title and
+     * the browse params that load it. Only the tab YouTube opens on has its `content` filled in.
+     * Null when the response isn't a kids home.
+     *
+     * Keeps videos only (the feed also mixes in playlists) and strips them to what plays them, so
+     * nothing read here can lead to a channel, a playlist or regular YouTube's feedback.
+     */
+    fun parseKidsHome(root: JsonElement): YouTubeKidsHome? {
+        val anchors = root.path("contents", "kidsHomeScreenRenderer", "anchors") as? JsonArray ?: return null
+        val sections = anchors.mapNotNull { it.path("anchoredSectionRenderer") as? JsonObject }
+        val tabs = mutableListOf<YouTubeKidsTab>()
+        var selectedTab: Int? = null
+        var videos: List<YouTubeVideo>? = null
+        for (section in sections) {
+            val endpoint = section.path("navigationEndpoint", "browseEndpoint")
+            val params = endpoint.path("params").stringOrNull()?.takeIf {
+                endpoint.path("browseId").stringOrNull() == YouTubeInnerTube.KIDS_HOME_BROWSE_ID && it.isNotBlank()
+            }
+            val title = text(section["title"])
+            val content = section["content"]
+            if (params != null && title != null) tabs += YouTubeKidsTab(title, params)
+            if (videos == null && content != null) {
+                videos = parsePage(content).shelves.flatMap { it.videos }
+                if (params != null && title != null) selectedTab = tabs.lastIndex
+            }
+        }
+        return YouTubeKidsHome(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            videos = videos.orEmpty().distinctBy { it.videoId }.map { it.forKids() }
+        )
+    }
+
+    /** Only what plays the video and names it on its tile. */
+    private fun YouTubeVideo.forKids() = copy(
+        channelId = null,
+        channels = emptyList(),
+        playlistId = null,
+        playlistIndex = null,
+        removeFromHistoryToken = null,
+        notInterestedToken = null,
+        watchedPercent = null
+    )
+
     /** The watch page's playlist panel: which list the video plays in, and where. */
     private fun parsePlaylistContext(panel: JsonElement?): YouTubePlaylistContext? {
         val playlistId = panel.path("playlistId").stringOrNull() ?: return null

@@ -1358,6 +1358,20 @@ private fun PlaybackNavHost(
             }
         }
 
+        // No parental gate: it's for kids profiles, and only there while their rules allow it
+        // (MainActivity leaves it when they stop). The argument opens the view model as YouTube Kids.
+        composable(
+            Screen.YouTubeKids.route,
+            arguments = listOf(
+                navArgument(com.fetch.tv.ui.screens.youtube.YouTubeViewModel.KIDS_ARG) {
+                    type = NavType.BoolType
+                    defaultValue = true
+                }
+            )
+        ) {
+            com.fetch.tv.ui.screens.youtube.YouTubeKidsScreen()
+        }
+
         composable(Screen.LiveTv.route) {
             ParentalGuardedRoute(onCancel = { navController.popBackStack() }) {
                 com.fetch.tv.ui.screens.livetv.LiveTvScreen(

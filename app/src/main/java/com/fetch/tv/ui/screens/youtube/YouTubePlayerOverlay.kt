@@ -126,7 +126,12 @@ fun YouTubePlayerOverlay(
     /** "That's all for today" was acknowledged ([YouTubePlaybackState.screenTimeBlock]): leave the player. */
     onScreenTimeExit: () -> Unit = onDismiss,
     /** A parent added time over the screen-time dialog: carry on, or start the video that was refused. */
-    onScreenTimeGranted: () -> Unit = {}
+    onScreenTimeGranted: () -> Unit = {},
+    /**
+     * YouTube Kids (#972): no actions panel (like, subscribe, the channel, Save) and no details
+     * page (description, comments). Captions, speed and quality stay.
+     */
+    kidsMode: Boolean = false
 ) {
     val video = playback.video
     var isPaused by remember(video.videoId) { mutableStateOf(false) }
@@ -336,7 +341,7 @@ fun YouTubePlayerOverlay(
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> {
-                            if (!canControl) return@onPreviewKeyEvent false
+                            if (!canControl || kidsMode) return@onPreviewKeyEvent false
                             // Up opens Save at once; like, subscribe and the channel once the watch page says what they are.
                             actionsMenuOpen = true
                             controlsVisible = false
@@ -585,7 +590,7 @@ fun YouTubePlayerOverlay(
                 )
             }
 
-            if (actionsMenuOpen && !ended) {
+            if (actionsMenuOpen && !ended && !kidsMode) {
                 VideoActionsMenu(
                     actions = menuActions,
                     failed = playback.actionFailed,
@@ -603,7 +608,7 @@ fun YouTubePlayerOverlay(
             }
 
             // Inside the player's dialog, so it opens above the video rather than behind it.
-            if (playlistPickerOpen && actionsMenuOpen && !ended) {
+            if (playlistPickerOpen && actionsMenuOpen && !ended && !kidsMode) {
                 YouTubePlaylistPicker(
                     videoTitle = video.title,
                     playlists = playback.playlists,
@@ -630,6 +635,7 @@ fun YouTubePlayerOverlay(
                     audioLabel = playback.audioTracks.firstOrNull { it.id == playback.audioTrackId }?.name,
                     currentChapter = chapterAt(playback.chapters, positionMs)?.title,
                     hasChapters = playback.chapters.isNotEmpty(),
+                    showDetails = !kidsMode,
                     onOpen = { page ->
                         if (page == PlaybackOptionsPage.DETAILS) onLoadDetails()
                         optionsPage = page

@@ -145,6 +145,8 @@ sealed class Screen(val route: String) {
     data object Stats : Screen("stats")
     data object Calendar : Screen("calendar")
     data object YouTube : Screen("youtube")
+    /** YouTube Kids (#972): a kids profile's kids feed, when its parent turned it on. */
+    data object YouTubeKids : Screen("youtube_kids")
     /** Live TV channels and guide (#660); in the sidebar only when enabled and there's a source. */
     data object LiveTv : Screen("live_tv")
     data object Settings : Screen("settings")

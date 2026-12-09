@@ -86,7 +86,9 @@ internal fun PlaybackOptionsMenu(
     currentChapter: String?,
     hasChapters: Boolean,
     onOpen: (PlaybackOptionsPage) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The description and comments row; off on YouTube Kids. */
+    showDetails: Boolean = true
 ) {
     val firstFocus = remember { FocusRequester() }
     PlayerMenuPanel(title = stringResource(R.string.youtube_options_title), modifier = modifier) {
@@ -128,11 +130,13 @@ internal fun PlaybackOptionsMenu(
                 onClick = { onOpen(PlaybackOptionsPage.CHAPTERS) }
             )
         }
-        CaptionMenuRow(
-            label = stringResource(R.string.youtube_options_details),
-            selected = false,
-            onClick = { onOpen(PlaybackOptionsPage.DETAILS) }
-        )
+        if (showDetails) {
+            CaptionMenuRow(
+                label = stringResource(R.string.youtube_options_details),
+                selected = false,
+                onClick = { onOpen(PlaybackOptionsPage.DETAILS) }
+            )
+        }
     }
     LaunchedEffect(Unit) { firstFocus.requestFocusAfterFrames() }
 }

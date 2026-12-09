@@ -2459,4 +2459,71 @@
     <string name="stream_badge_qr_use_this_tv">Gunakan halaman TV ini saja</string>
     <string name="phone_web_card_on_website_sub">Di situs web Fetch Anda, untuk profil yang Anda buka di sana</string>
     <string name="phone_web_on_this_tv_instead">Situs web tidak terjangkau? Gunakan halaman TV ini sendiri:</string>
+    <!-- Settings › Check everything -->
+    <string name="check_everything_title">Periksa semuanya</string>
+    <string name="check_everything_subtitle">Hijau berarti aman. Kuning berarti perlu tindakan Anda: pilih barisnya untuk memperbaikinya.</string>
+    <string name="check_status_good">Aman</string>
+    <string name="check_status_attention">Perlu tindakan</string>
+    <string name="check_status_checking">Memeriksa…</string>
+    <string name="check_sources_title">Sumber</string>
+    <plurals name="check_sources_answering">
+        <item quantity="other">Semua %1$d sumber Anda merespons.</item>
+    </plurals>
+    <string name="check_sources_none">Anda belum menambahkan sumber apa pun.</string>
+    <string name="check_sources_one_failing">%1$s tidak merespons.</string>
+    <plurals name="check_sources_many_failing">
+        <item quantity="other">%1$s dan %2$d sumber lain tidak merespons.</item>
+    </plurals>
+    <string name="check_action_open_addons">Buka Addon</string>
+    <string name="check_sync_title">Sinkronisasi situs web</string>
+    <string name="check_sync_not_set_up">Belum diatur di TV ini.</string>
+    <string name="check_sync_in_sync">Sudah sesuai dengan situs web Fetch Anda.</string>
+    <string name="check_sync_unreachable">Fetch tidak dapat menjangkau situs web Anda.</string>
+    <string name="check_sync_signed_out">Situs web Anda mengeluarkan TV ini.</string>
+    <string name="check_sync_version_mismatch">TV ini dan situs web Anda memerlukan versi yang sama untuk sinkronisasi.</string>
+    <string name="check_action_open_account">Buka Akun</string>
+    <string name="check_storage_title">Penyimpanan</string>
+    <string name="check_storage_ok">%1$s tersedia.</string>
+    <string name="check_storage_low">TV Anda hampir penuh: tersisa %1$s. Film bisa tersendat dan progres mungkin tidak tersimpan.</string>
+    <string name="check_action_open_storage">Buka setelan penyimpanan</string>
+    <string name="check_update_title">Pembaruan</string>
+    <string name="check_update_ok">Fetch sudah versi terbaru.</string>
+    <string name="check_update_available">%1$s siap dipasang.</string>
+    <string name="check_update_failed">Fetch tidak dapat memeriksa pembaruan.</string>
+    <string name="check_update_downloading">Mengunduh pembaruan…</string>
+    <string name="check_action_download">Unduh</string>
+    <string name="check_clock_title">Jam TV</string>
+    <string name="check_clock_right">Jam TV sudah benar.</string>
+    <string name="check_clock_ahead">Jam TV terlalu cepat %1$s. Sumber dan proses masuk bisa gagal jika jamnya salah.</string>
+    <string name="check_clock_behind">Jam TV terlambat %1$s. Sumber dan proses masuk bisa gagal jika jamnya salah.</string>
+    <string name="check_clock_far_out">Jam TV tampaknya sangat salah, jadi situs aman tidak dapat dibuka.</string>
+    <string name="check_clock_unreachable">Fetch tidak dapat memeriksa jam. Internet Anda mungkin terputus.</string>
+    <string name="check_action_open_date_settings">Buka setelan tanggal dan waktu</string>
+    <plurals name="check_duration_minutes">
+        <item quantity="other">%d menit</item>
+    </plurals>
+    <plurals name="check_duration_hours">
+        <item quantity="other">%d jam</item>
+    </plurals>
+    <plurals name="check_duration_days">
+        <item quantity="other">%d hari</item>
+    </plurals>
+    <string name="whats_new_ok">OK</string>
+    <string name="whats_new_see_everything">Lihat semuanya</string>
+    <!-- Source search problems -->
+    <string name="sources_problem_none_answered">Tidak ada sumber yang merespons. Internet Anda mungkin terputus.</string>
+    <string name="sources_problem_some_did_not_answer">Beberapa sumber tidak merespons, dan sisanya tidak memiliki judul ini.</string>
+    <string name="sources_problem_not_found">Tidak ada sumber Anda yang memiliki judul ini.</string>
+    <string name="sources_problem_no_source">Tidak ada sumber Anda yang dapat mencari jenis judul ini.</string>
+    <string name="sources_problem_search_failed">Fetch tidak dapat mencari sumber saat ini.</string>
+    <string name="sources_action_try_again">Coba lagi</string>
+    <plurals name="sources_addon_silent">
+        <item quantity="other">%1$s tidak merespons selama %2$d hari.</item>
+    </plurals>
+    <string name="sources_action_turn_off">Matikan</string>
+    <string name="sources_addon_turned_off">%1$s dimatikan. Anda dapat menyalakannya lagi di Addon.</string>
+    <string name="sources_only_unplayable_movie">Film ini hanya memiliki file yang tidak dapat diputar TV Anda.</string>
+    <string name="sources_only_unplayable_series">Acara ini hanya memiliki file yang tidak dapat diputar TV Anda.</string>
+    <string name="sources_action_show_other_options">Tampilkan opsi lain</string>
+    <string name="player_link_refreshed_note">Tautan sudah kedaluwarsa, jadi Fetch mengambil yang baru.</string>
 </resources>

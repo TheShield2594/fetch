@@ -2330,4 +2330,89 @@
     <string name="stream_badge_qr_use_this_tv">Raje uporabi stran tega TV-ja</string>
     <string name="phone_web_card_on_website_sub">Na vašem spletnem mestu Fetch, za profil, ki ga tam odprete</string>
     <string name="phone_web_on_this_tv_instead">Spletno mesto ni dosegljivo? Uporabite strani tega TV-ja:</string>
+    <!-- Settings › Check everything -->
+    <string name="check_everything_title">Preveri vse</string>
+    <string name="check_everything_subtitle">Zeleno pomeni, da je v redu. Jantarno pomeni, da je potrebno vaše posredovanje: izberite vrstico, da težavo odpravite.</string>
+    <string name="check_status_good">V redu</string>
+    <string name="check_status_attention">Potrebno ukrepanje</string>
+    <string name="check_status_checking">Preverjanje…</string>
+    <string name="check_sources_title">Viri</string>
+    <plurals name="check_sources_answering">
+        <item quantity="one">Vaš vir se odziva.</item>
+        <item quantity="two">Oba vaša vira se odzivata.</item>
+        <item quantity="few">Vsi %1$d vaši viri se odzivajo.</item>
+        <item quantity="other">Vseh %1$d vaših virov se odziva.</item>
+    </plurals>
+    <string name="check_sources_none">Niste še dodali nobenega vira.</string>
+    <string name="check_sources_one_failing">%1$s se ne odziva.</string>
+    <plurals name="check_sources_many_failing">
+        <item quantity="one">%1$s in še %2$d vir se ne odzivajo.</item>
+        <item quantity="two">%1$s in še %2$d vira se ne odzivajo.</item>
+        <item quantity="few">%1$s in še %2$d viri se ne odzivajo.</item>
+        <item quantity="other">%1$s in še %2$d virov se ne odziva.</item>
+    </plurals>
+    <string name="check_action_open_addons">Odpri dodatke</string>
+    <string name="check_sync_title">Sinhronizacija s spletnim mestom</string>
+    <string name="check_sync_not_set_up">Na tem TV-ju ni nastavljena.</string>
+    <string name="check_sync_in_sync">Usklajeno z vašim spletnim mestom Fetch.</string>
+    <string name="check_sync_unreachable">Fetch ni mogel doseči vašega spletnega mesta.</string>
+    <string name="check_sync_signed_out">Vaše spletno mesto je ta TV odjavilo.</string>
+    <string name="check_sync_version_mismatch">Ta TV in vaše spletno mesto potrebujeta za sinhronizacijo isto različico.</string>
+    <string name="check_action_open_account">Odpri račun</string>
+    <string name="check_storage_title">Shramba</string>
+    <string name="check_storage_ok">Prosto: %1$s.</string>
+    <string name="check_storage_low">Vaš TV je skoraj poln: prosto je %1$s. Filmi se lahko zatikajo in napredek se morda ne shrani.</string>
+    <string name="check_action_open_storage">Odpri nastavitve shrambe</string>
+    <string name="check_update_title">Posodobitve</string>
+    <string name="check_update_ok">Fetch je posodobljen.</string>
+    <string name="check_update_available">%1$s je pripravljen za namestitev.</string>
+    <string name="check_update_failed">Fetch ni mogel preveriti posodobitev.</string>
+    <string name="check_update_downloading">Prenašanje posodobitve…</string>
+    <string name="check_action_download">Prenesi</string>
+    <string name="check_clock_title">Ura TV-ja</string>
+    <string name="check_clock_right">Ura TV-ja je pravilna.</string>
+    <string name="check_clock_ahead">Ura TV-ja prehiteva za %1$s. Ko je napačna, viri in prijave morda ne delujejo.</string>
+    <string name="check_clock_behind">Ura TV-ja zaostaja za %1$s. Ko je napačna, viri in prijave morda ne delujejo.</string>
+    <string name="check_clock_far_out">Ura TV-ja je videti zelo napačna, zato se varna spletna mesta ne odprejo.</string>
+    <string name="check_clock_unreachable">Fetch ni mogel preveriti ure. Morda nimate internetne povezave.</string>
+    <string name="check_action_open_date_settings">Odpri nastavitve datuma in časa</string>
+    <plurals name="check_duration_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="two">%d minuti</item>
+        <item quantity="few">%d minute</item>
+        <item quantity="other">%d minut</item>
+    </plurals>
+    <plurals name="check_duration_hours">
+        <item quantity="one">%d uro</item>
+        <item quantity="two">%d uri</item>
+        <item quantity="few">%d ure</item>
+        <item quantity="other">%d ur</item>
+    </plurals>
+    <plurals name="check_duration_days">
+        <item quantity="one">%d dan</item>
+        <item quantity="two">%d dneva</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="other">%d dni</item>
+    </plurals>
+    <string name="whats_new_ok">V redu</string>
+    <string name="whats_new_see_everything">Prikaži vse</string>
+    <!-- Source search problems -->
+    <string name="sources_problem_none_answered">Noben od vaših virov se ni odzval. Morda nimate internetne povezave.</string>
+    <string name="sources_problem_some_did_not_answer">Nekateri viri se niso odzvali, ostali pa tega naslova nimajo.</string>
+    <string name="sources_problem_not_found">Noben od vaših virov nima tega naslova.</string>
+    <string name="sources_problem_no_source">Noben od vaših virov ne more iskati te vrste naslovov.</string>
+    <string name="sources_problem_search_failed">Fetch trenutno ni mogel poiskati virov.</string>
+    <string name="sources_action_try_again">Poskusi znova</string>
+    <plurals name="sources_addon_silent">
+        <item quantity="one">%1$s se ne odziva že %2$d dan.</item>
+        <item quantity="two">%1$s se ne odziva že %2$d dneva.</item>
+        <item quantity="few">%1$s se ne odziva že %2$d dni.</item>
+        <item quantity="other">%1$s se ne odziva že %2$d dni.</item>
+    </plurals>
+    <string name="sources_action_turn_off">Izklopi ga</string>
+    <string name="sources_addon_turned_off">%1$s je izklopljen. Znova ga lahko vklopite v Dodatkih.</string>
+    <string name="sources_only_unplayable_movie">Ta film ima samo datoteke, ki jih vaš TV ne more predvajati.</string>
+    <string name="sources_only_unplayable_series">Ta serija ima samo datoteke, ki jih vaš TV ne more predvajati.</string>
+    <string name="sources_action_show_other_options">Prikaži druge možnosti</string>
+    <string name="player_link_refreshed_note">Povezava je potekla, zato je Fetch pridobil novo.</string>
 </resources>

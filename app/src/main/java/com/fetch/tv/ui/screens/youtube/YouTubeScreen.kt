@@ -361,7 +361,10 @@ fun YouTubeScreen(
             onSetQuality = viewModel::setQuality,
             onSetAudioTrack = viewModel::setAudioTrack,
             onLoadDetails = viewModel::loadDetails,
-            onLoadMoreComments = viewModel::loadMoreComments
+            onLoadMoreComments = viewModel::loadMoreComments,
+            onPlayingChanged = viewModel::onPlayingChanged,
+            onScreenTimeExit = viewModel::onScreenTimeExit,
+            onScreenTimeGranted = viewModel::onScreenTimeGranted
         )
     }
 }

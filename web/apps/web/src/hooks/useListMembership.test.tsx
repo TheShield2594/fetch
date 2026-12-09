@@ -91,6 +91,36 @@ describe("useListMembership", () => {
     await waitFor(() => expect(countOf("l-watch")).toBe(4));
   });
 
+  // #1016: the rail's "Shared with you" rows keep their own copy of the count.
+  // The rail asks for its shared rows again whenever they are dropped, so
+  // their count comes from the server; a patch from a copy taken before the
+  // request could put back an older count over that answer.
+  it("leaves a shared list's rows to the rail's refetch, never writing back an older copy", async () => {
+    const user = userEvent.setup();
+    const SHARED: CatalogList = {
+      id: "l-shared",
+      name: "Movie night",
+      kind: "custom",
+      itemCount: 7,
+      role: "edit",
+      owner: { profileId: "p-sam", name: "Sam" },
+    };
+    writeCache("lists:shared", [SHARED]);
+    // The rail's refetch answers, with another add counted, before this one confirms.
+    addToList.mockImplementation(async () => {
+      invalidate("lists:");
+      writeCache("lists:shared", [{ ...SHARED, itemCount: 9 }]);
+      return undefined as never;
+    });
+    render(<Harness list={SHARED} />);
+
+    await user.click(screen.getByRole("button", { name: "add" }));
+    await waitFor(() => expect(notify).toHaveBeenCalled());
+    expect(readCache<CatalogList[]>("lists:shared")?.[0]?.itemCount).toBe(9);
+    // Not one of the profile's own lists, so no row of it is filed under those.
+    expect(cachedLists()?.some((list) => list.id === SHARED.id) ?? false).toBe(false);
+  });
+
   it("leaves the count alone when the title was already there", async () => {
     const user = userEvent.setup();
     addToList.mockRejectedValue(new ApiError("Item already exists in this list", 409));

@@ -8,6 +8,7 @@
  * `api/lists.ts`, `api/watch.ts` and the rest.
  */
 
+import type { ListMemberRole } from "@fetch/shared/contracts";
 import type { RATING_LEVELS } from "./ratingLevels";
 
 /**
@@ -17,6 +18,7 @@ import type { RATING_LEVELS } from "./ratingLevels";
  * for why these three and not the other ~87.
  */
 export type { CalendarEntry, SeriesProgress, WatchEvent } from "@fetch/shared/contracts";
+export type { ListMember, ListMemberRole, ListMembersResponse } from "@fetch/shared/contracts";
 
 export type MediaType = "movie" | "series";
 
@@ -85,6 +87,14 @@ export type CatalogList = {
   name: string;
   kind: "watchlist" | "custom" | "collection" | "smart";
   itemCount: number;
+  /**
+   * A list another profile in the account shared with this one (#1016): what
+   * this profile may do to it. Absent on the profile's own lists, which only
+   * `GET /lists` returns; `GET /lists/shared` returns these.
+   */
+  role?: ListMemberRole;
+  /** Whose a shared list is (#1016). Only alongside `role`. */
+  owner?: { profileId: string; name: string };
   /** A smart list's rules (#1277): it fills itself from TMDB Discover with them. Only on `kind: "smart"`. */
   rules?: SmartListRules | null;
   /** When a smart list's titles were last filled from its rules; null until the first time. */
@@ -382,6 +392,12 @@ export type PersonCredit = {
 /** One film age rating of a region (#1310), as `GET /search/certifications` lists them. */
 export type Certification = { certification: string; meaning: string; order: number };
 
+/**
+ * A person whose known-for titles a search fell back to (#1302), as
+ * `GET /search/browse` reports them in `matchedPeople`.
+ */
+export type SearchPerson = { id: number; name: string; photo: string | null };
+
 export type PersonDetail = {
   id: number;
   name: string;
@@ -485,6 +501,8 @@ export type ItemListMembership = {
   listKind: string;
   type: string;
   addedAt: string;
+  /** A list shared with this profile rather than one of its own (#1016). */
+  shared?: boolean;
 };
 
 /** A step on the TV's age ladder; see `RATING_LEVELS` in `./ratingLevels`. */
@@ -515,6 +533,11 @@ export type KidsRules = {
   bedtimeEndMinute: number | null;
   /** At the limit, stop right away instead of letting the title finish. */
   hardStop: boolean;
+  /**
+   * The YouTube Kids screen is open to the profile. Off by default; turning
+   * "approved titles only" on turns it off. Absent from an older API.
+   */
+  youTubeKids?: boolean | undefined;
   approvedTitles: ApprovedTitle[];
   /** When they last changed, on the website or a TV. */
   updatedAt: string | null;
@@ -786,6 +809,74 @@ export type ImportSummary = {
   tvSettings?: boolean;
   /** Whether the file's Home layout was restored: false when the profile already had one. */
   homeLayout?: boolean;
+};
+
+/** `GET /export/account`: one export per profile this browser can open. */
+export type AccountExportFile = {
+  kind: "account";
+  version: number;
+  exportedAt: string;
+  profiles: ExportPayload[];
+  /** PIN profiles not unlocked here, so not in the file. */
+  skipped: Array<{ name: string }>;
+};
+
+/** Why an entry of an account file can't go where it was matched. */
+export type AccountImportBlock = "kids_target" | "pin_locked" | "parental_authority" | "unreadable" | "ambiguous";
+
+/** `POST /import/account/preview`: the review step of an account import. */
+export type AccountImportPreview = {
+  kind: "account" | "profile";
+  entries: Array<{
+    index: number;
+    name: string;
+    isKidsProfile: boolean;
+    /**
+     * The account's profile of the same name; null when one will be created,
+     * or when more than one profile could take it (`blocked: "ambiguous"`).
+     */
+    match: { id: string; name: string } | null;
+    blocked: AccountImportBlock | null;
+    error?: string;
+  }>;
+  /** Profiles the file says were left out of it for their PIN. */
+  skipped: string[];
+  canCreateProfiles: boolean;
+  /** The most entries one `POST /import/account` takes; a larger file goes in batches. */
+  maxEntriesPerImport?: number;
+  profiles: Array<{ id: string; name: string; isKidsProfile: boolean; locked: boolean }>;
+};
+
+/** One entry of an account import and where it goes. */
+export type AccountImportMapping = {
+  entryIndex: number;
+  /** A profile of the account, or "new" to create one. */
+  targetProfileId: string;
+  /**
+   * The browser's name for this entry, kept across retries of one review: an
+   * entry already imported under it answers with that import instead of
+   * going in again.
+   */
+  importKey?: string;
+};
+
+/** `POST /import/account`: one row per entry imported or attempted. */
+export type AccountImportResult = {
+  status: string;
+  profiles: Array<
+    | {
+        entryIndex: number;
+        name: string;
+        status: "imported";
+        profileId: string;
+        profileName: string;
+        created: boolean;
+        summary: ImportSummary;
+        /** Imported by an earlier request with the same `importKey`; this is that import. */
+        alreadyImported?: true;
+      }
+    | { entryIndex: number; name: string; status: "failed"; error: string; code?: string }
+  >;
 };
 
 export type JobFailure = {

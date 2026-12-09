@@ -142,14 +142,21 @@ export function subscribe(key: string, listener: () => void): () => void {
  */
 export function invalidate(prefix: string): void {
   const scopedPrefix = scopedKey(prefix);
+  const touched = new Set<string>();
   for (const key of [...entries.keys()]) {
     if (key.startsWith(scopedPrefix)) {
       entries.delete(key);
       // Back to the bare key the subscriber registered under — everything in
       // `entries` is stored scoped, and the prefix that matched carries it.
-      notify(key.slice(scopedPrefix.length - prefix.length));
+      touched.add(key.slice(scopedPrefix.length - prefix.length));
     }
   }
+  // A key with no entry is told too: a subscriber refetching after an earlier
+  // invalidation has to hear that its answer, still in flight, is already old.
+  for (const key of subscribers.keys()) {
+    if (key.startsWith(prefix)) touched.add(key);
+  }
+  for (const key of touched) notify(key);
 }
 
 export function invalidateAll(): void {

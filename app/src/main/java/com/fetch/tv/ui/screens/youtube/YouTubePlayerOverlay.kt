@@ -78,6 +78,7 @@ import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.screens.ambient.AmbientDialogEffect
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import com.fetch.tv.ui.screens.detail.TrailerSeekOverlayState
+import com.fetch.tv.ui.screens.profile.ScreenTimeLimitDialog
 import com.fetch.tv.ui.theme.FetchMotion
 import com.fetch.tv.ui.theme.FetchTheme
 import kotlinx.coroutines.delay
@@ -119,7 +120,13 @@ fun YouTubePlayerOverlay(
     onLoadDetails: () -> Unit = {},
     onLoadMoreComments: () -> Unit = {},
     /** Up Next, started by the end card's countdown rather than picked. */
-    onAutoplayNext: (YouTubeVideo) -> Unit = onPlayNext
+    onAutoplayNext: (YouTubeVideo) -> Unit = onPlayNext,
+    /** The video started or stopped actually playing; a kids profile's screen time counts meanwhile. */
+    onPlayingChanged: (playing: Boolean) -> Unit = {},
+    /** "That's all for today" was acknowledged ([YouTubePlaybackState.screenTimeBlock]): leave the player. */
+    onScreenTimeExit: () -> Unit = onDismiss,
+    /** A parent added time over the screen-time dialog: carry on, or start the video that was refused. */
+    onScreenTimeGranted: () -> Unit = {}
 ) {
     val video = playback.video
     var isPaused by remember(video.videoId) { mutableStateOf(false) }
@@ -365,7 +372,8 @@ fun YouTubePlayerOverlay(
                         isPaused = !play
                         controlsVisible = true
                     },
-                    isPaused = isPaused,
+                    // A kids profile's screen time ran out with "stop right away": hold the video under the dialog.
+                    isPaused = isPaused || playback.screenTimeBlock != null,
                     playbackSpeed = playbackSpeed,
                     seekRequestToken = seekToken,
                     seekDeltaMs = seekDeltaMs,
@@ -422,6 +430,7 @@ fun YouTubePlayerOverlay(
                         offeredSkip = segmentToOffer(currentSegments, position, skipped, currentModes)
                         currentOnProgress(position, duration)
                     },
+                    onPlayingChanged = onPlayingChanged,
                     onEnded = {
                         if (playback.upNext != null || playback.related.isNotEmpty()) {
                             ended = true
@@ -693,6 +702,15 @@ fun YouTubePlayerOverlay(
                         closeMenus()
                     },
                     modifier = Modifier.align(Alignment.CenterEnd)
+                )
+            }
+
+            // Inside the player's dialog, so it opens above the video rather than behind it.
+            playback.screenTimeBlock?.let { status ->
+                ScreenTimeLimitDialog(
+                    status = status,
+                    onExit = onScreenTimeExit,
+                    onGranted = onScreenTimeGranted
                 )
             }
         }

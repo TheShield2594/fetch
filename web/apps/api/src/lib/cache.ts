@@ -95,7 +95,16 @@ export type SearchOutcome = {
   results: MetadataPayload[];
   lastPage: number;
   totalPages: number;
+  /**
+   * The people whose known-for titles the results came from (#1302), when the
+   * query matched no title and the search fell back to `/search/person`. Empty
+   * when the titles matched directly.
+   */
+  people: SearchPerson[];
 };
+
+/** A person a search borrowed titles from (#1302), for "Showing titles for ...". */
+export type SearchPerson = { id: number; name: string; photo: string | null };
 
 export const searchCache = new LRUCache<string, SearchOutcome>({
   max: 300,

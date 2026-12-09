@@ -338,6 +338,55 @@ describe("TmdbClient", () => {
       expect(results.map((r) => r.name)).toEqual(["Dune", "Arrival"]);
     });
 
+    // #1302: Search says whose titles these are.
+    it("reports the people a person search borrowed titles from, on a browse", async () => {
+      const fetchMock = vi.fn(async (input: URL) => {
+        if (input.pathname.endsWith("/external_ids")) {
+          const id = Number(input.pathname.split("/")[3]);
+          // Nobody's credit 21 has an IMDb id, so its person showed nothing.
+          return json({ imdb_id: id === 21 ? null : `tt000${id}` });
+        }
+        if (input.pathname.endsWith("/search/person")) {
+          return json({
+            results: [
+              {
+                id: 1,
+                name: "Denis Villeneuve",
+                profile_path: "/dv.jpg",
+                known_for: [{ id: 11, title: "Dune", media_type: "movie", release_date: "2021-01-01" }],
+              },
+              { id: 2, name: "Someone Else", known_for: [{ id: 21, title: "Lost", media_type: "movie" }] },
+              { id: 3, name: "A Showrunner", known_for: [{ id: 31, name: "A Show", media_type: "tv" }] },
+            ],
+          });
+        }
+        return json(titles([]));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const page = await TmdbClient.fromKey("key").browse(MetadataType.movie, { query: "villeneuve" });
+
+      expect(page.results.map((r) => r.name)).toEqual(["Dune"]);
+      expect(page.matchedPeople).toEqual([
+        { id: 1, name: "Denis Villeneuve", photo: "https://image.tmdb.org/t/p/w185/dv.jpg" },
+      ]);
+    });
+
+    it("reports no people when the query matched titles", async () => {
+      const fetchMock = vi.fn(async (input: URL) => {
+        if (input.pathname.endsWith("/external_ids")) return json({ imdb_id: "tt0001" });
+        return json(titles([{ id: 1, title: "Dune" }]));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { TmdbClient } = await import("./tmdb.js");
+      const page = await TmdbClient.fromKey("key").browse(MetadataType.movie, { query: "dune" });
+
+      expect(page.results.map((r) => r.name)).toEqual(["Dune"]);
+      expect(page.matchedPeople).toEqual([]);
+    });
+
     it("does not go looking for people when the query matched titles", async () => {
       const fetchMock = vi.fn(async (input: URL) => {
         if (input.pathname.endsWith("/external_ids")) return json({ imdb_id: "tt0001" });
@@ -679,7 +728,7 @@ describe("TmdbClient.browse", () => {
     const { TmdbClient } = await import("./tmdb.js");
     const page = await TmdbClient.fromKey("key").browse(MetadataType.series, { genre: "Horror" });
 
-    expect(page).toEqual({ results: [], page: 1, nextPage: null });
+    expect(page).toEqual({ results: [], page: 1, nextPage: null, matchedPeople: [] });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

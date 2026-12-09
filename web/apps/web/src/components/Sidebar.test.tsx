@@ -1,19 +1,36 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { CatalogList } from "../api";
+import { invalidate } from "../utils/dataCache";
 import { PIN_KEY, SIDEBAR_MANAGE_ITEMS, SIDEBAR_NAV_ITEMS, Sidebar, initialPinned } from "./Sidebar";
 
 // The rail reads two things besides its routes: the profile's lists, which it
 // fetches itself (they are on screen long before anyone visits /lists), and the
 // shell's health report, which the Settings page shares. Both are stubbed here
 // so this file stays about the rail.
-const lists = vi.hoisted(() => ({ value: [] as CatalogList[] }));
+const lists = vi.hoisted(() => ({
+  value: [] as CatalogList[],
+  shared: [] as CatalogList[],
+  // When set, answers the shared request in place of `shared`.
+  respondShared: null as null | (() => Promise<{ lists: CatalogList[] }>),
+}));
 vi.mock("../api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api")>()),
   api: { getLists: vi.fn(async () => ({ lists: lists.value })) },
 }));
+// #1016: the rail's "Shared with you" rows ask the client directly.
+vi.mock("../api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/client")>();
+  return {
+    ...actual,
+    request: (path: string, init?: RequestInit) =>
+      path === "/lists/shared?fields=summary"
+        ? (lists.respondShared?.() ?? Promise.resolve({ lists: lists.shared }))
+        : actual.request(path, init),
+  };
+});
 
 const health = vi.hoisted(() => ({
   value: {} as Record<string, { tone: "ok" | "warn" | "bad" | "idle"; label: string }>,
@@ -35,6 +52,8 @@ const list = (over: Partial<CatalogList> = {}): CatalogList => ({
 // unmatched, which would be a phone — where there is no rail to hint about.
 beforeEach(() => {
   lists.value = [];
+  lists.shared = [];
+  lists.respondShared = null;
   health.value = {};
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query === "(min-width: 640px)",
@@ -97,6 +116,83 @@ describe("Sidebar", () => {
 
     expect(currentRows()).toHaveLength(1);
     expect(within(nav).getByRole("link", { name: /Movie Night/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  // #1016: lists shared with this profile have a group of their own, and the
+  // open one is the row you are on.
+  it("lists the lists shared with the profile under Shared with you", async () => {
+    lists.value = [list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 })];
+    lists.shared = [
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount: 4, role: "view", owner: { profileId: "p", name: "Sam" } }),
+    ];
+    renderSidebar(true, "/lists?list=s");
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const row = await within(nav).findByRole("link", { name: /Sam's picks/ });
+
+    expect(within(nav).getByText("Shared with you")).toBeInTheDocument();
+    expect(row).toHaveAttribute("title", "Sam");
+    expect(currentRows()).toEqual(["Sam's picks4"]);
+  });
+
+  // A list mutation invalidates the shared rows; the pinned rail asks again
+  // instead of keeping the old counts until it remounts.
+  it("refreshes the shared rows when a mutation invalidates them", async () => {
+    lists.value = [list({ id: "w", name: "Watchlist", kind: "watchlist", itemCount: 3 })];
+    const shared = (itemCount: number) =>
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount, role: "edit", owner: { profileId: "p", name: "Sam" } });
+    lists.shared = [shared(4)];
+    renderSidebar(true, "/lists");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
+
+    lists.shared = [shared(5)];
+    act(() => invalidate("lists:"));
+
+    await waitFor(() => expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("5"));
+  });
+
+  it("asks again when a second mutation lands while the first refetch is out, and drops the older answer", async () => {
+    const shared = (itemCount: number) =>
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount, role: "edit", owner: { profileId: "p", name: "Sam" } });
+    lists.shared = [shared(4)];
+    renderSidebar(true, "/lists");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
+
+    const answers: Array<(value: { lists: CatalogList[] }) => void> = [];
+    lists.respondShared = () => new Promise((resolve) => answers.push(resolve));
+    act(() => invalidate("lists:"));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    // The cache entry is gone while that request runs; this one must still be heard.
+    act(() => invalidate("lists:"));
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    await act(async () => answers[1]!({ lists: [shared(6)] }));
+    await act(async () => answers[0]!({ lists: [shared(5)] }));
+    expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("6");
+  });
+
+  it("drops an answer that arrives between an invalidation and the next render", async () => {
+    const shared = (itemCount: number) =>
+      list({ id: "s", name: "Sam's picks", kind: "custom", itemCount, role: "edit", owner: { profileId: "p", name: "Sam" } });
+    lists.shared = [shared(4)];
+    renderSidebar(true, "/lists");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
+
+    const answers: Array<(value: { lists: CatalogList[] }) => void> = [];
+    lists.respondShared = () => new Promise((resolve) => answers.push(resolve));
+    act(() => invalidate("lists:"));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    // Outside act, so React has not rendered or run cleanups when the old
+    // answer lands right after the second invalidation.
+    invalidate("lists:");
+    answers[0]!({ lists: [shared(5)] });
+    await act(async () => {});
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]!({ lists: [shared(6)] }));
+    expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("6");
   });
 
   // The bare page is its own destination: with no `?list=`, the row that

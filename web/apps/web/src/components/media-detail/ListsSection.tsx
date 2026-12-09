@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, X } from "lucide-react";
 import { api, type CatalogList, type MediaType } from "../../api";
+import { listMembersApi } from "../../api/listMembers";
 import { useListMembership } from "../../hooks/useListMembership";
 import type { ShowToast } from "../../hooks/useToast";
 import { AddToListControl } from "../AddToListControl";
@@ -49,7 +50,7 @@ export function ListsSection({
     // one that could be added to it. Ask, and keep what was passed in until
     // the answer lands — or for good, if it never does.
     let cancelled = false;
-    api.getItemLists(imdbId)
+    listMembersApi.getItemListsWithShared(imdbId)
       .then((res) => {
         if (!cancelled) setMemberIds(res.lists.filter((entry) => entry.type === type).map((entry) => entry.listId));
       })
@@ -59,8 +60,24 @@ export function ListsSection({
 
   useEffect(() => {
     let cancelled = false;
+    // #1016: the lists shared with this profile to edit are somewhere to add
+    // a title too, after its own. Best-effort: without them the panel offers
+    // its own lists as before. The profile's own lists show as soon as they
+    // land; a slow shared answer only adds to them later, rather than holding
+    // every list control behind the skeleton.
+    const shared = listMembersApi.getSharedLists()
+      .then((res) => res.lists.filter((list) => list.role === "edit"))
+      .catch(() => [] as CatalogList[]);
     api.getLists()
-      .then((res) => { if (!cancelled) setLists(res.lists); })
+      .then((res) => {
+        if (cancelled) return;
+        setLists(res.lists);
+        setListsLoading(false);
+        void shared.then((editable) => {
+          if (cancelled || editable.length === 0) return;
+          setLists((current) => [...current, ...editable.filter((list) => !current.some((own) => own.id === list.id))]);
+        });
+      })
       .catch(() => { /* best-effort */ })
       .finally(() => { if (!cancelled) setListsLoading(false); });
     return () => { cancelled = true; };

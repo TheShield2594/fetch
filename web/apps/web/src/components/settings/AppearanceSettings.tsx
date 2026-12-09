@@ -13,6 +13,10 @@ import {
   weekStartOverride,
   type WeekStartOverride,
 } from "../../utils/weekStart";
+import { setUiLanguageOverride, UI_LANGUAGES, uiLanguageOverride } from "../../i18n";
+
+/** The Language select's value for "no override": follow the browser's own list. */
+const MATCH_BROWSER = "browser";
 
 /**
  * Settings → Appearance: the theme, text size, higher contrast, reduce motion,
@@ -28,7 +32,8 @@ import {
  * a property of the reader and their device's locale, not of a media profile
  * two people might share, so it is stored device-locally and follows the
  * locale unless the reader pins a day (#1127). Text size, higher contrast
- * and reduce motion are per browser for the same reason (#1328, #1326, #1327).
+ * and reduce motion are per browser for the same reason (#1328, #1326, #1327),
+ * and so is the language (#1175): it follows the browser unless picked here.
  */
 export function AppearanceSettings() {
   const { state, install } = useInstallOffer();
@@ -37,6 +42,7 @@ export function AppearanceSettings() {
   const [contrast, setContrast] = useContrast();
   const [motion, setMotion] = useMotionPreference();
   const [textSize, setTextSize] = useTextSize();
+  const [language, setLanguage] = useState<string>(() => uiLanguageOverride() ?? MATCH_BROWSER);
 
   return (
     <div className="space-y-6">
@@ -44,6 +50,34 @@ export function AppearanceSettings() {
         <ThemePicker layout="cards" />
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
           Saved to this profile, so it follows you to another browser.
+        </p>
+      </div>
+
+      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+        <label htmlFor="appearance_language" className="text-xs font-medium">
+          Language
+        </label>
+        <SelectField
+          id="appearance_language"
+          value={language}
+          onChange={(e) => {
+            const next = e.target.value;
+            setLanguage(next);
+            void setUiLanguageOverride(next === MATCH_BROWSER ? null : next);
+          }}
+          className="rounded-xl px-4 py-2.5 text-sm"
+          wrapperClassName="w-full"
+          chevronSize={16}
+        >
+          <option value={MATCH_BROWSER}>Match browser</option>
+          {UI_LANGUAGES.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.name}
+            </option>
+          ))}
+        </SelectField>
+        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          For Fetch’s menus and navigation. Match browser uses the language your browser asks for. Applies to this browser.
         </p>
       </div>
 

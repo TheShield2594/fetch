@@ -22,6 +22,18 @@ class YouTubePlaybackRulesTest {
     }
 
     @Test
+    fun `a kids autoplay cap turns the still-watching end card on at the lower of cap and setting`() {
+        assertNull(youTubeStillWatchingAfter(settingEnabled = false, threshold = 3, kidsAutoplayCap = null))
+        assertEquals(3, youTubeStillWatchingAfter(settingEnabled = true, threshold = 3, kidsAutoplayCap = null))
+        assertEquals(2, youTubeStillWatchingAfter(settingEnabled = false, threshold = 3, kidsAutoplayCap = 2))
+        assertEquals(2, youTubeStillWatchingAfter(settingEnabled = true, threshold = 3, kidsAutoplayCap = 2))
+        assertEquals(3, youTubeStillWatchingAfter(settingEnabled = true, threshold = 3, kidsAutoplayCap = 5))
+        // A setting that couldn't be read leaves the cap in charge.
+        assertEquals(2, youTubeStillWatchingAfter(settingEnabled = false, threshold = Int.MAX_VALUE, kidsAutoplayCap = 2))
+        assertEquals(1, youTubeStillWatchingAfter(settingEnabled = true, threshold = 0, kidsAutoplayCap = null))
+    }
+
+    @Test
     fun `a segment is skipped once, and not in its last half second`() {
         assertEquals(sponsor, segmentToSkip(listOf(sponsor), 10_000, emptySet()))
         assertEquals(sponsor, segmentToSkip(listOf(sponsor), 25_000, emptySet()))

@@ -1,8 +1,10 @@
 name: YouTube responses
 
 # Fetches live signed-out YouTube TV responses (search, a channel and its tabs, a playlist,
-# next) and runs the parser's real-response checks against them, so a change on YouTube's side
-# shows up here before users notice. Scheduled only: it never blocks a pull request.
+# next, the YouTube Kids home feed and its first tab) and runs the parser's real-response checks
+# against them, so a change on YouTube's side shows up here before users notice. The fetched
+# responses are uploaded on every run, so fresh fixtures (kids_home.json among them) can be
+# downloaded without running the script locally. Scheduled only: it never blocks a pull request.
 on:
   schedule:
     - cron: "17 6 * * 1"
@@ -36,7 +38,7 @@ jobs:
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:test --tests 'com.fetch.tv.data.youtube.YouTubeRealResponseTest'
 
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
           name: youtube-responses
           path: ${{ runner.temp }}/youtube

@@ -57,6 +57,8 @@ data class WebsiteKidsRules(
     val bedtimeStartMinute: Int? = null,
     val bedtimeEndMinute: Int? = null,
     val hardStop: Boolean = false,
+    /** Absent from an older website, which reads as off. */
+    val youTubeKids: Boolean = false,
     val approvedTitles: List<WebsiteApprovedTitle> = emptyList(),
     val updatedAt: String? = null
 )

@@ -175,5 +175,45 @@ export default [
       "jsx-a11y/label-has-associated-control": "warn",
       "jsx-a11y/interactive-supports-focus": "warn"
     }
+  },
+
+  // ─── Translated files (#1175) ───
+  //
+  // The shell's words live in src/i18n/en.json and reach the screen through
+  // `t()`. This stops a new hard-coded string landing in a file that has been
+  // moved over: text between tags, a string in an attribute a person reads
+  // (`aria-label`, `title`, `placeholder`, `alt`), and a bare string or
+  // template as a child expression (`{open ? "Close" : "Open"}`). Arguments to
+  // a call are left alone, which is what lets `t("shell.…")` through, and so
+  // is either side of a comparison (`variant === "rail" ? … : …`).
+  //
+  // It is not a complete net — a string built in a variable and rendered later
+  // passes — but it catches the way text is normally written into JSX. Add a
+  // file here once its strings have moved; later phases (the setup wizard,
+  // then page by page) grow the list.
+  {
+    files: [
+      "apps/web/src/App.tsx",
+      "apps/web/src/components/Sidebar.tsx",
+      "apps/web/src/components/SidebarSharedLists.tsx",
+      "apps/web/src/components/sidebar-data.ts",
+      "apps/web/src/components/MobileTabBar.tsx",
+      "apps/web/src/components/ProfileMenu.tsx",
+      "apps/web/src/components/ProfileMenuPanel.tsx",
+      "apps/web/src/components/PhoneSettingsButton.tsx"
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "JSXText[value=/[A-Za-z]/]",
+          "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt)$/] Literal[value=/[A-Za-z]/]:not(CallExpression Literal):not(BinaryExpression > Literal)",
+          "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt)$/] TemplateElement[value.raw=/[A-Za-z]/]:not(CallExpression TemplateElement)",
+          "JSXElement > JSXExpressionContainer > Literal[value=/[A-Za-z]/]",
+          "JSXElement > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=/[A-Za-z]/]",
+          "JSXElement > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=/[A-Za-z]/]"
+        ].map((selector) => ({ selector, message: "Use t() from src/i18n for user-visible text." }))
+      ]
+    }
   }
 ];

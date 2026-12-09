@@ -4,6 +4,7 @@ import {
   searchCache,
   searchLookups,
   type SearchOutcome,
+  type SearchPerson,
   EXTERNAL_IDS_MISS_CACHE_TTL_MS,
   SEARCH_MISS_CACHE_TTL_MS,
 } from "./lib/cache.js";
@@ -85,6 +86,7 @@ type TmdbPersonSearchResponse = {
   results?: {
     id: number;
     name?: string;
+    profile_path?: string | null;
     known_for?: TmdbSearchResult[];
   }[];
 };
@@ -414,7 +416,13 @@ export type BrowseQuery = {
   page?: number;
 };
 
-export type BrowsePage = { results: MetadataPayload[]; page: number; nextPage: number | null };
+export type BrowsePage = {
+  results: MetadataPayload[];
+  page: number;
+  nextPage: number | null;
+  /** The people a query's titles were borrowed from (#1302); empty unless the search fell back to people. */
+  matchedPeople: SearchPerson[];
+};
 
 /** Page size the client asks for; also how many candidates a filtered scan collects. */
 const BROWSE_PAGE_RESULTS = 20;
@@ -694,7 +702,7 @@ export class TmdbClient {
     return this.cachedSearch(`${mediaType}:${normaliseTitle(query)}`, async () => {
       const direct = await this.lookupByReference(query, [type]);
       // A direct answer resolves without paging: nothing follows it.
-      if (direct) return { results: direct, lastPage: 1, totalPages: 1 };
+      if (direct) return { results: direct, lastPage: 1, totalPages: 1, people: [] };
 
       return this.runSearch(`/search/${mediaType}`, query, [mediaType], this.asType(type));
     });
@@ -708,7 +716,7 @@ export class TmdbClient {
     const outcome = await this.cachedSearch(`multi:${normaliseTitle(query)}`, async () => {
       const direct = await this.lookupByReference(query, [MetadataType.movie, MetadataType.series]);
       // As in `searchWithPages`: a direct answer resolves without paging.
-      if (direct) return { results: direct, lastPage: 1, totalPages: 1 };
+      if (direct) return { results: direct, lastPage: 1, totalPages: 1, people: [] };
 
       return this.runSearch("/search/multi", query, ["movie", "tv"], (result) => {
         if (result.media_type !== "movie" && result.media_type !== "tv") return null;
@@ -752,6 +760,7 @@ export class TmdbClient {
     // can offer the page after the last one read.
     let lastPage = 1;
     let totalPages = 1;
+    const people: SearchPerson[] = [];
 
     const collect = (results: TmdbSearchResult[] | undefined) => {
       for (const result of results ?? []) {
@@ -805,8 +814,21 @@ export class TmdbClient {
       found.length < SEARCH_TARGET_RESULTS &&
       !found.some((result) => titleMatchScore(result.name, normalisedQuery) >= 2)
     ) {
-      collect(await this.knownForTitles(query, mediaTypes));
+      const fallback = await this.knownForTitles(query, mediaTypes);
+      collect(fallback.map((entry) => entry.credit));
       await resolveBest();
+
+      // Who the borrowed titles belong to (#1302), so Search can say so and
+      // link to them — in TMDB's order of people, and only those with a title
+      // actually in the answer: one whose credits all lacked an IMDb id
+      // contributed nothing to show.
+      const shown = new Set(
+        found.map((result) => `${result.type === MetadataType.movie ? "movie" : "tv"}:${result.tmdbId}`)
+      );
+      for (const { credit, person } of fallback) {
+        if (!shown.has(`${credit.media_type}:${credit.id}`)) continue;
+        if (!people.some((existing) => existing.id === person.id)) people.push(person);
+      }
     }
 
     // Ranked once more at the end: a page-two exact match was resolved after a
@@ -819,6 +841,7 @@ export class TmdbClient {
         .map((entry) => entry.result),
       lastPage,
       totalPages,
+      people,
     };
   }
 
@@ -842,16 +865,28 @@ export class TmdbClient {
       .map((entry) => entry.result);
   }
 
-  /** The known-for titles of the people a query matched, best-effort. */
-  private async knownForTitles(query: string, mediaTypes: TmdbMediaType[]): Promise<TmdbSearchResult[]> {
+  /**
+   * The known-for titles of the people a query matched, best-effort, each with
+   * the person it came from (#1302), in TMDB's order of people.
+   */
+  private async knownForTitles(
+    query: string,
+    mediaTypes: TmdbMediaType[]
+  ): Promise<{ credit: TmdbSearchResult; person: SearchPerson }[]> {
     try {
       const response = await this.request<TmdbPersonSearchResponse>("/search/person", { query });
-      const titles: TmdbSearchResult[] = [];
-      for (const person of (response.results ?? []).slice(0, SEARCH_PEOPLE_CONSIDERED)) {
-        for (const credit of person.known_for ?? []) {
+      const titles: { credit: TmdbSearchResult; person: SearchPerson }[] = [];
+      for (const match of (response.results ?? []).slice(0, SEARCH_PEOPLE_CONSIDERED)) {
+        if (!match.id || !match.name) continue;
+        const person: SearchPerson = {
+          id: match.id,
+          name: match.name,
+          photo: match.profile_path ? `${TmdbClient.profileBaseUrl}${match.profile_path}` : null,
+        };
+        for (const credit of match.known_for ?? []) {
           if (!credit.id || !credit.media_type) continue;
           if (!mediaTypes.includes(credit.media_type as TmdbMediaType)) continue;
-          titles.push(credit);
+          titles.push({ credit, person });
         }
       }
       return titles;
@@ -1230,7 +1265,7 @@ export class TmdbClient {
     const genreId = input.genre ? BROWSE_GENRES[input.genre]?.[mediaType] : undefined;
 
     // A genre this media type doesn't have matches none of it.
-    if (input.genre && genreId === undefined) return { results: [], page, nextPage: null };
+    if (input.genre && genreId === undefined) return { results: [], page, nextPage: null, matchedPeople: [] };
 
     const language = input.language || null;
     const filtered =
@@ -1271,7 +1306,7 @@ export class TmdbClient {
       const response = await this.request<TmdbSearchResponse>(`/discover/${mediaType}`, params);
       const results = await this.withImdbIds(response.results ?? [], this.asType(type));
       const total = Math.min(response.total_pages ?? 1, TMDB_MAX_PAGE);
-      return { results, page, nextPage: page < total ? page + 1 : null };
+      return { results, page, nextPage: page < total ? page + 1 : null, matchedPeople: [] };
     }
 
     if (!filtered && page === 1) {
@@ -1284,6 +1319,7 @@ export class TmdbClient {
         results: outcome.results,
         page,
         nextPage: outcome.lastPage < outcome.totalPages ? outcome.lastPage + 1 : null,
+        matchedPeople: outcome.people,
       };
     }
 
@@ -1318,7 +1354,7 @@ export class TmdbClient {
     for (let i = 0; i < ranked.length; i += MAX_CATALOG_RESULTS) {
       results.push(...(await this.withImdbIds(ranked.slice(i, i + MAX_CATALOG_RESULTS), this.asType(type))));
     }
-    return { results, page, nextPage: current <= totalPages ? current : null };
+    return { results, page, nextPage: current <= totalPages ? current : null, matchedPeople: [] };
   }
 
   /**

@@ -49,7 +49,7 @@ type Limits = Omit<ProfileParental, "kidsRules">;
 const UNRESTRICTED: Limits = { isKidsProfile: false, maxRating: null, allowUnrated: true };
 
 /** The rule fields edited here; approved titles are added on a TV. */
-type RulesDraft = Omit<KidsRules, "approvedTitles" | "updatedAt">;
+type RulesDraft = Omit<KidsRules, "approvedTitles" | "updatedAt" | "youTubeKids"> & { youTubeKids: boolean };
 
 /** What a TV starts a kids profile with (`KidsRules.Default`). */
 const DEFAULT_RULES: RulesDraft = {
@@ -59,6 +59,7 @@ const DEFAULT_RULES: RulesDraft = {
   bedtimeStartMinute: null,
   bedtimeEndMinute: null,
   hardStop: false,
+  youTubeKids: false,
 };
 
 /** The TV's choices, so a rule set on either side reads the same on both. */
@@ -73,6 +74,7 @@ const rulesOf = (rules: KidsRules | null | undefined): RulesDraft => ({
   bedtimeStartMinute: rules?.bedtimeStartMinute ?? null,
   bedtimeEndMinute: rules?.bedtimeEndMinute ?? null,
   hardStop: rules?.hardStop ?? DEFAULT_RULES.hardStop,
+  youTubeKids: rules?.youTubeKids ?? DEFAULT_RULES.youTubeKids,
 });
 
 const sameRules = (a: RulesDraft, b: RulesDraft) =>
@@ -986,7 +988,10 @@ export function ProfileSheet({
                 <SwitchRow
                   checked={draft.rules.approvedTitlesOnly}
                   disabled={parentalLocked}
-                  onChange={(approvedTitlesOnly) => setRules({ approvedTitlesOnly })}
+                  onChange={(approvedTitlesOnly) =>
+                    // It hides YouTube Kids until the parent switches that back on.
+                    setRules(approvedTitlesOnly ? { approvedTitlesOnly, youTubeKids: false } : { approvedTitlesOnly })
+                  }
                   label="Approved titles only"
                   description={
                     approvedTitles.length === 0
@@ -996,6 +1001,13 @@ export function ProfileSheet({
                           .map((title) => title.name || title.ids[0])
                           .join(", ")}${approvedTitles.length > 5 ? ", …" : ""}. Add more from a TV.`
                   }
+                />
+                <SwitchRow
+                  checked={draft.rules.youTubeKids}
+                  disabled={parentalLocked}
+                  onChange={(youTubeKids) => setRules({ youTubeKids })}
+                  label="YouTube Kids"
+                  description="Videos chosen by YouTube Kids. No search, no sign-in."
                 />
                 <div>
                   <label htmlFor={`${nameId}-daily`} className={LABEL} style={{ color: "var(--text)" }}>Daily screen time</label>

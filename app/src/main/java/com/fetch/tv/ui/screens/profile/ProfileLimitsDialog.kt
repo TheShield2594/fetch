@@ -189,7 +189,7 @@ internal fun ProfileLimitsDialog(
             RuleButton(
                 stringResource(R.string.kids_approved_only, stringResource(onOff(kidsRules.approvedTitlesOnly)))
             ) {
-                kidsRules = kidsRules.copy(approvedTitlesOnly = !kidsRules.approvedTitlesOnly)
+                kidsRules = kidsRules.withApprovedTitlesOnly(!kidsRules.approvedTitlesOnly)
             }
             if (kidsRules.approvedTitlesOnly) {
                 Text(
@@ -212,6 +212,15 @@ internal fun ProfileLimitsDialog(
                     }
                 }
             }
+            // Stays editable with approved titles only: turning it on then is the parent's explicit allowance.
+            RuleButton(stringResource(R.string.kids_youtube_kids, stringResource(onOff(kidsRules.youTubeKids)))) {
+                kidsRules = kidsRules.copy(youTubeKids = !kidsRules.youTubeKids)
+            }
+            Text(
+                text = stringResource(R.string.kids_youtube_kids_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = FetchTheme.colors.TextSecondary
+            )
             RuleButton(stringResource(R.string.kids_daily_time, dailyMinutesLabel(kidsRules.dailyMinutes))) {
                 kidsRules = kidsRules.copy(dailyMinutes = DailyMinutesChoices.after(kidsRules.dailyMinutes))
             }

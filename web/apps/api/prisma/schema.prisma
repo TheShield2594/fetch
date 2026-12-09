@@ -261,6 +261,8 @@ model Profile {
   traktToken        TraktToken?
   connections       ProfileConnection[]
   listLinks         ListLink[]
+  // Other profiles' lists shared with this one (#1016).
+  listMemberships   ListMember[]
 
   @@index([accountId])
 }
@@ -322,10 +324,35 @@ model List {
   // (rulesResolvedAt) or when the rules change.
   rules           Json?
   rulesResolvedAt DateTime? @db.Timestamptz(6)
+  // The other profiles a custom list is shared with (#1016).
+  members         ListMember[]
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  @@index([profileId])
+}
+
+enum ListMemberRole {
+  view
+  edit
+}
+
+// A custom list shared with another profile in the owner's account (#1016):
+// "view" reads it, "edit" also adds, removes and arranges its titles. A row
+// only counts while both profiles are in the same account and neither is a
+// kids profile (lib/list-access.ts), so a profile moved or made a kids
+// profile later loses access without the row being touched. Goes with the
+// list and with either profile.
+model ListMember {
+  listId    String         @db.Uuid
+  list      List           @relation(fields: [listId], references: [id], onDelete: Cascade)
+  profileId String         @db.Uuid
+  profile   Profile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  role      ListMemberRole
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([listId, profileId])
   @@index([profileId])
 }
 

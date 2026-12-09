@@ -1,0 +1,89 @@
+{
+  "shell": {
+    "nav": {
+      "shelf": "Shelf",
+      "discover": "Discover",
+      "search": "Search",
+      "calendar": "Calendar",
+      "history": "History",
+      "stats": "Stats",
+      "lists": "Lists",
+      "tv": "TV",
+      "settings": "Settings"
+    },
+    "app": {
+      "skipToContent": "Skip to main content",
+      "brandHome": "Fetch, back to the Shelf",
+      "search": "Search",
+      "mainContent": "Main content",
+      "loading": "Loading…",
+      "loadingProfiles": "Loading profiles…",
+      "documentTitle": "{{page}} · {{app}}",
+      "title": {
+        "profile": "Profile",
+        "tvSetup": "Set up your TV or computer",
+        "pair": "Sign in a TV",
+        "person": "Person",
+        "notFound": "Page not found",
+        "signIn": "Sign in",
+        "whosWatching": "Who's watching?"
+      },
+      "kidsGate": {
+        "settings": "Settings are",
+        "tv": "Managing the TV is",
+        "pair": "Signing in a TV is"
+      }
+    },
+    "sidebar": {
+      "label": "Sidebar",
+      "primary": "Primary",
+      "listsHeading": "Lists",
+      "allLists": "All lists",
+      "manageHeading": "TV & settings",
+      "rowWithHealth": "{{label}}: {{health}}",
+      "pinOpen": "Pin open",
+      "unpin": "Unpin",
+      "pinSidebarOpen": "Pin sidebar open",
+      "unpinSidebar": "Unpin sidebar",
+      "tipTitle": "Quick tip",
+      "tipAnnouncement": "Quick tip: {{tip}}",
+      "tipTouch": "Tap the pin to keep the labels open.",
+      "tipPointer": "Point at an icon for its name, or pin the sidebar open to keep the labels.",
+      "tipDismiss": "Got it",
+      "tipDismissLabel": "Got it — dismiss quick tip",
+      "sharedWithYou": "Shared with you"
+    },
+    "lists": {
+      "owned": "Owned"
+    },
+    "mobileTabBar": {
+      "label": "Mobile navigation",
+      "more": "More"
+    },
+    "phoneSettings": {
+      "label": "Settings",
+      "labelWithHealth": "Settings, {{health}}"
+    },
+    "profileMenu": {
+      "label": "Profile menu",
+      "labelWithName": "Profile menu, {{name}}",
+      "fallbackName": "Profile"
+    },
+    "profileMenuPanel": {
+      "label": "Profile",
+      "arrowKeysHint": "Use the arrow keys to move between items.",
+      "yourProfile": "Your profile",
+      "switchProfile": "Switch profile",
+      "lock": "Lock {{name}}",
+      "manageProfiles": "Manage profiles",
+      "theme": "Theme",
+      "appearance": "Appearance",
+      "keyboardShortcuts": "Keyboard shortcuts",
+      "addToHomeScreen": "Add to Home Screen",
+      "installApp": "Install app",
+      "signOutQuestion": "Sign out?",
+      "signOut": "Sign out",
+      "cancel": "Cancel"
+    }
+  }
+}

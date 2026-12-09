@@ -1,6 +1,6 @@
 import { DotSpinner } from "../components/DotSpinner";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, type To, useSearchParams } from "react-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   GitMerge,
   GripVertical,
   Link2,
+  LogOut,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ import {
   Sparkles,
   Trash2,
   Tv,
+  Users,
 } from "lucide-react";
 import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
@@ -46,10 +48,12 @@ import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
+import { SectionError } from "../components/SectionError";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components/PosterCard";
 import { ListLinkPanel, LIST_LINK_SERVICE_NAMES } from "../components/ListLinkPanel";
 import { ListSharePanel } from "../components/ListSharePanel";
+import { ListMembersPanel } from "../components/ListMembersPanel";
 import { LIST_NAME_MAX, ListDetailsDialog } from "../components/ListDetailsDialog";
 import { ListBackdrop } from "../components/ListBackdrop";
 import { RankBadge } from "../components/RankBadge";
@@ -73,6 +77,7 @@ import { copyText } from "../utils/copyText";
 import { downloadFile, exportFileName, toImdbCsv, toLetterboxdCsv, toPlainText } from "../utils/listExport";
 import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
 import { request } from "../api/client";
+import { listMembersApi } from "../api/listMembers";
 import { currentIdentity } from "../api/runtime";
 
 /*
@@ -669,6 +674,8 @@ function smartRulesKey(rules: SmartListRules | null): string {
 function ListBadges({ list }: { list: CatalogList }) {
   const badges = [
     list.kind === "smart" ? { key: "smart", icon: Sparkles, label: "Smart" } : null,
+    // A list shared with this profile (#1016): whose it is and what it may do.
+    list.owner ? { key: "owner", icon: Users, label: list.role === "edit" ? `${list.owner.name} · Can edit` : `${list.owner.name} · Can view` } : null,
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
     list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
     list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
@@ -721,14 +728,20 @@ function ListCardBody({ list }: { list: CatalogList }) {
  */
 function ListsIndex({
   lists,
+  shared,
   loading,
   onOpen,
+  listHref,
   onCreate,
   onArranged,
 }: {
   lists: readonly CatalogList[];
+  /** Lists other profiles in the account shared with this one (#1016). */
+  shared: readonly CatalogList[];
   loading: boolean;
   onOpen: (listId: string) => void;
+  /** The address `onOpen` goes to, for a card that is a link. */
+  listHref: (listId: string) => To;
   onCreate: () => void;
   /** Saves the custom lists' new order; rejects when the server refuses it. */
   onArranged: (ordered: CatalogList[]) => Promise<void>;
@@ -862,6 +875,22 @@ function ListsIndex({
           ))}
         </PosterGrid>
       )}
+      {/* #1016: below the profile's own, and never arranged with them. */}
+      {!draft && shared.length > 0 && (
+        <section aria-labelledby="lists-shared-title" className="mt-8">
+          <h2 id="lists-shared-title" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            Shared with you
+          </h2>
+          <PosterGrid className="content-in">
+            {/* A link, so it opens in a new tab and has the browser's link menu. */}
+            {shared.map((list) => (
+              <Link key={list.id} to={listHref(list.id)} className={`block ${cardClass}`}>
+                <ListCardBody list={list} />
+              </Link>
+            ))}
+          </PosterGrid>
+        </section>
+      )}
     </section>
   );
 }
@@ -904,6 +933,7 @@ function ListView({
   onListsChanged,
   onDeleted,
   onDuplicated,
+  onLeft,
 }: {
   list: CatalogList;
   lists: readonly CatalogList[];
@@ -914,6 +944,8 @@ function ListView({
   onDeleted: () => void;
   /** A copy of this list was made (#1263); the page opens it. */
   onDuplicated: (copy: CatalogList) => void;
+  /** This profile left a list shared with it (#1016); the page goes back to the index. */
+  onLeft: () => void;
 }) {
   const [items, setItems] = useState<ListItemWithMeta[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
@@ -922,6 +954,12 @@ function ListView({
   const [editing, setEditing] = useState(false);
   // Its rules choose its titles (#1277): nothing is added, removed or arranged by hand.
   const isSmart = list.kind === "smart";
+  // A list shared with this profile (#1016) has a role; the profile's own has
+  // none. Only the owner renames, deletes, links or shares it; an editor adds,
+  // removes and arranges its titles; a viewer only reads it.
+  const isOwner = list.role === undefined;
+  const canEdit = isOwner || list.role === "edit";
+  const [leaving, setLeaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
@@ -982,7 +1020,9 @@ function ListView({
     const previous = sortBy;
     setSortOverride(sort);
     setRenderLimit(RENDER_PAGE_SIZE);
-    void saveSort(sort, previous);
+    // The list's sort is the owner's (#1016): a collaborator's pick is for
+    // this view only.
+    if (isOwner) void saveSort(sort, previous);
   };
   const toggleSortDirection = () => {
     const next = !sortReversed;
@@ -996,7 +1036,7 @@ function ListView({
   // so a later change on another device isn't undone from here. A server
   // that doesn't know list sorts (no `sortMode`) keeps it where it is.
   useEffect(() => {
-    if (list.sortMode === undefined || !forgetLegacySort(list.id)) return;
+    if (!isOwner || list.sortMode === undefined || !forgetLegacySort(list.id)) return;
     if (legacySort && legacySort !== DEFAULT_SORT) void saveSort(legacySort, DEFAULT_SORT, { quiet: true });
     // Once per list: `list` changes identity on every lists refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1166,6 +1206,19 @@ function ListView({
     } catch (err) {
       setError(reasonOf(err, "Failed to delete list"));
       setDeleting(false);
+    }
+  };
+
+  const handleLeave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      await listMembersApi.leaveList(list.id);
+      showToast(`Left “${list.name}”`, "success");
+      onLeft();
+    } catch (err) {
+      showToast(`Couldn't leave the list (${reasonOf(err, "unknown error")})`, "error");
+      setLeaving(false);
     }
   };
 
@@ -1757,7 +1810,7 @@ function ListView({
   };
 
   const moveTargets = lists.filter((other) => other.id !== list.id && takesTitles(other));
-  const canArrange = !isSmart && sortBy === "manual" && items.length > 1;
+  const canArrange = canEdit && !isSmart && sortBy === "manual" && items.length > 1;
   // A ranked list numbers its titles in My order (#1268), when the grid is the
   // whole order: a search or a filter would number what is left instead.
   const showRanks = Boolean(list.ranked) && sortBy === "manual" && !filterQuery.trim() && activeFilters === 0;
@@ -1789,20 +1842,23 @@ function ListView({
             <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
               {loadingItems ? plural(list.itemCount, "title") : plural(items.length, "title")}
               {isSmart && " · Fills itself from TMDB · refreshed daily"}
+              {list.owner && ` · Shared by ${list.owner.name} · ${canEdit ? "Can edit" : "Can view"}`}
             </p>
           </div>
           <div className="flex flex-none items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              aria-label={isSmart ? "Edit list details and rules" : "Edit list details"}
-              className={iconButton}
-              style={iconButtonStyle}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                aria-label={isSmart ? "Edit list details and rules" : "Edit list details"}
+                className={iconButton}
+                style={iconButtonStyle}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
             {/* Custom lists only: the TV's list rows and Stremio's list catalogs serve no other kind. */}
-            {isOwnList(list) && !isKids && (
+            {isOwner && isOwnList(list) && !isKids && (
               <ShowOnTvMenu list={list} fullLoads={fullLoads} className="btn-secondary flex-none" onChanged={() => void onListsChanged()} />
             )}
             {/* Every kind: a watchlist can be copied into a list of its own
@@ -1918,7 +1974,21 @@ function ListView({
                     <Copy className="h-3.5 w-3.5" />
                     Copy as text
                   </button>
-                  {isOwnList(list) && (
+                  {!isOwner && (
+                    <button
+                      type="button"
+                      disabled={leaving}
+                      onClick={() => {
+                        close();
+                        void handleLeave();
+                      }}
+                      className={`${menuItemClass} text-danger`}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Leave list
+                    </button>
+                  )}
+                  {isOwner && isOwnList(list) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1938,7 +2008,7 @@ function ListView({
             {/* Not while arranging: Save or Cancel first, so a title added
                 mid-arrangement isn't left out of the order being saved (#996).
                 Not on a smart list either: its rules choose its titles. */}
-            {!isSmart && (
+            {canEdit && !isSmart && (
               <button
                 type="button"
                 onClick={() => setShowAddModal(true)}
@@ -2150,6 +2220,8 @@ function ListView({
           <EmptyState title="Nothing matches these rules yet">
             TMDB has no titles for this list's filters. Edit the rules to widen them.
           </EmptyState>
+        ) : !canEdit ? (
+          <EmptyState title="This list is empty">Titles {list.owner?.name ?? "its owner"} adds show up here.</EmptyState>
         ) : (
           <EmptyState title="This list is empty">
             Use <span className="font-semibold text-accent-text">Add</span> to search for titles and put them here.
@@ -2254,7 +2326,7 @@ function ListView({
           onToggleAll={() => setSelected(allShownSelected ? new Set() : new Set(displayedItems.map(itemKey)))}
           onDone={endSelecting}
         >
-          {moveTargets.length > 0 && (
+          {canEdit && moveTargets.length > 0 && (
             <ActionMenu
               label="Move to…"
               placement="above"
@@ -2325,27 +2397,36 @@ function ListView({
             <Check className="h-3.5 w-3.5" />
             Mark watched
           </button>
-          <button
-            type="button"
-            onClick={() => void removeSelected()}
-            disabled={selected.size === 0 || bulkBusy}
-            className="btn-danger btn-sm"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Remove
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => void removeSelected()}
+              disabled={selected.size === 0 || bulkBusy}
+              className="btn-danger btn-sm"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Remove
+            </button>
+          )}
         </SelectionToolbar>
       )}
 
       {/* The link to Trakt or MDBList is set up once and rarely looked at, so it
           sits under the posters rather than between them and the header. */}
-      {list.kind !== "collection" && !isSmart && (
+      {/* #1016: the other profiles in the account, beside the public link. */}
+      {isOwner && list.kind === "custom" && !isKids && (
+        <div className="mt-6">
+          <ListMembersPanel list={list} onMessage={showToast} />
+        </div>
+      )}
+
+      {isOwner && list.kind !== "collection" && !isSmart && (
         <div className="mt-6">
           <ListSharePanel list={list} onMessage={showToast} onChanged={() => void onListsChanged()} />
         </div>
       )}
 
-      {list.kind === "custom" && (
+      {isOwner && list.kind === "custom" && (
         <div className="mt-6">
           <ListLinkPanel
             list={list}
@@ -2442,6 +2523,9 @@ function ListView({
  */
 export function ListsPage() {
   const [lists, setLists] = useCachedState<CatalogList[]>("lists:all", []);
+  // Lists other profiles in the account shared with this one (#1016), the
+  // rail's cache too. A kids profile receives none.
+  const [sharedLists, setSharedLists] = useCachedState<CatalogList[]>("lists:shared", []);
   // A smart list pulls whatever TMDB's Discover gives, past a kids profile's limits.
   const isKids = useIsKidsProfile();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -2480,9 +2564,34 @@ export function ListsPage() {
   // request can still be out when a panel write asks again, and landing last
   // it would put back the counts and covers from before the write.
   const listsRequestRef = useRef(0);
+  // The lists shared with this profile (#1016), beside its own and on their
+  // own terms: a failure leaves the "Shared with you" group as it was rather
+  // than failing the page. Only a successful answer can judge a link to a
+  // shared list missing, as with the profile's own; a failed one is said as
+  // that, with a retry, wherever it leaves a link unresolved.
+  const sharedRequestRef = useRef(0);
+  const [sharedLoaded, setSharedLoaded] = useState(() => isFresh("lists:shared"));
+  const [sharedFailed, setSharedFailed] = useState(false);
+  const loadShared = useCallback(
+    async (signal?: AbortSignal) => {
+      const request = ++sharedRequestRef.current;
+      try {
+        const { lists: shared } = await listMembersApi.getSharedLists(signal, { covers: true });
+        if (signal?.aborted || request !== sharedRequestRef.current) return;
+        setSharedLists(shared);
+        setSharedLoaded(true);
+        setSharedFailed(false);
+      } catch {
+        // The group stays as it was.
+        if (!signal?.aborted && request === sharedRequestRef.current) setSharedFailed(true);
+      }
+    },
+    [setSharedLists]
+  );
   const loadLists = useCallback(async (signal?: AbortSignal) => {
     const request = ++listsRequestRef.current;
     setError(null);
+    void loadShared(signal);
     try {
       const { lists: loaded } = await api.getLists(signal, { covers: true });
       // `setLists` writes through to the shared cache, so a response that
@@ -2499,7 +2608,7 @@ export function ListsPage() {
       if (signal?.aborted || request !== listsRequestRef.current) return;
       setError(reasonOf(err, "Failed to load lists"));
     }
-  }, [setLists]);
+  }, [setLists, loadShared]);
 
   // The sidebar writes the same cache entry from the light summary, which has no TV badges: a
   // fresh entry without them still needs this page's full answer. The cache is read here, in the
@@ -2507,11 +2616,13 @@ export function ListsPage() {
   useEffect(() => {
     const cached = readCache<CatalogList[]>("lists:all");
     const hasBadges = cached !== undefined && cached.every((list) => list.onTvHome !== undefined);
-    if (isFresh("lists:all") && hasBadges) return;
     const controller = new AbortController();
-    void loadLists(controller.signal);
+    // The shared lists are asked for all the same: the rail's summary of
+    // them has no covers.
+    if (isFresh("lists:all") && hasBadges) void loadShared(controller.signal);
+    else void loadLists(controller.signal);
     return () => controller.abort();
-  }, [loadLists]);
+  }, [loadLists, loadShared]);
 
   // "Copy to my Fetch" from a shared list's page (#1258): the copy is made
   // once, then the address drops the request and the copy opens. The ref
@@ -2591,8 +2702,24 @@ export function ListsPage() {
     if (wrote) void loadLists();
   });
 
-  const selectedList = lists.find((l) => l.id === selectedListId);
-  const listNotFound = listsLoaded && selectedListId !== null && !selectedList;
+  const selectedList = lists.find((l) => l.id === selectedListId) ?? sharedLists.find((l) => l.id === selectedListId);
+  // Not among the profile's own, and the shared lists didn't answer: it may
+  // well be one of those, so that is what's said, not that it's gone.
+  const sharedUnresolved = listsLoaded && sharedFailed && selectedListId !== null && !selectedList;
+  const listNotFound = !sharedUnresolved && listsLoaded && sharedLoaded && selectedListId !== null && !selectedList;
+  // Read by a Leave that lands after the view has moved on (#1016).
+  const selectedListIdRef = useRef(selectedListId);
+  useEffect(() => {
+    selectedListIdRef.current = selectedListId;
+  }, [selectedListId]);
+  const listHref = useCallback(
+    (listId: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set("list", listId);
+      return { search: `?${next.toString()}` };
+    },
+    [searchParams]
+  );
 
   // The built-in collection is a list nobody made; empty, it is a card of
   // nothing on the index. It turns up once something is in it — and a link
@@ -2646,8 +2773,10 @@ export function ListsPage() {
       {selectedListId === null ? (
         <ListsIndex
           lists={shownLists}
+          shared={isKids ? [] : sharedLists}
           loading={!listsLoaded && lists.length === 0 && !error}
           onOpen={(listId) => selectList(listId)}
+          listHref={listHref}
           onCreate={() => setCreating(true)}
           onArranged={arrangeLists}
         />
@@ -2672,7 +2801,30 @@ export function ListsPage() {
             selectList(copy.id);
             void loadLists();
           }}
+          onLeft={() => {
+            const left = selectedList.id;
+            setSharedLists((prev) => prev.filter((l) => l.id !== left));
+            // A Leave can land after the user went on to another list: it
+            // drops the list it left, but only takes the user off that one.
+            if (selectedListIdRef.current === left) selectList(null, { replace: true });
+            void loadLists();
+          }}
         />
+      ) : sharedUnresolved ? (
+        <>
+          <h1 className="sr-only">Lists</h1>
+          <SectionError
+            variant="page"
+            message="Couldn't load the lists shared with you"
+            onRetry={() => {
+              // An earlier answer, even an empty cached one, says nothing
+              // until this one is in: no "no longer exists" meanwhile.
+              setSharedFailed(false);
+              setSharedLoaded(false);
+              void loadShared();
+            }}
+          />
+        </>
       ) : listNotFound ? (
         <>
           <h1 className="sr-only">Lists</h1>

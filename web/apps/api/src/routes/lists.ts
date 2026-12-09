@@ -24,6 +24,7 @@ import {
   unlinkList,
 } from "../lib/list-links.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { refuseCollaborator, requireListAccess, sharedListFor } from "../lib/list-access.js";
 import { listCatalogId } from "@fetch/shared";
 import { getAddonConfig } from "../lib/addon.js";
 import { listIdsOnHome } from "../lib/collections.js";
@@ -485,6 +486,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         error: 'remoteId is required: a list id, "new" to create one, or for TMDB a list link or number',
       });
     }
+    // Linking is the owner's alone (#1016).
+    if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
     try {
       const { link, sync } = await linkList(
         request.profileId!,
@@ -504,6 +507,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
+    if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
     const removed = await unlinkList(request.profileId!, request.params.id);
     if (!removed) return reply.code(404).send({ error: "This list isn't linked" });
     return reply.code(204).send();
@@ -514,7 +518,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const link = await prisma.listLink.findFirst({ where: { listId: request.params.id, profileId: request.profileId! } });
-    if (!link) return reply.code(404).send({ error: "This list isn't linked" });
+    if (!link) {
+      if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
+      return reply.code(404).send({ error: "This list isn't linked" });
+    }
     try {
       const sync = await syncListLink(link, request.log);
       return { link: summarizeListLink(await prisma.listLink.findUnique({ where: { id: link.id } })), sync };
@@ -528,10 +535,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
 
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId: request.profileId! },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // The owner's alone (#1016): a collaborator can leave the list, not delete it.
+    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    if (!found) return reply;
+    const { list } = found;
 
     // The default lists are find-or-create, so losing one doesn't break the app
     // — but ListItem cascades on the list, so the delete takes every item in it
@@ -587,11 +594,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const profileId = request.profileId!;
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId },
-      select: { id: true, shareGeneration: true },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // About the owner's TV and Stremio, so the owner's alone (#1016).
+    const found = await requireListAccess(reply, request.params.id, profileId, "owner");
+    if (!found) return reply;
+    const { list } = found;
 
     const [collections, layout, addonConfig] = await Promise.all([
       prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } }),
@@ -622,18 +628,22 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const profileId = request.profileId!;
-    const source = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId },
-      select: {
-        name: true,
-        description: true,
-        sortMode: true,
-        ranked: true,
-        coverUrl: true,
-        backdropUrl: true,
-        items: { select: { type: true, imdbId: true, addedAt: true, position: true } },
-      },
-    });
+    const sourceSelect = {
+      name: true,
+      description: true,
+      sortMode: true,
+      ranked: true,
+      coverUrl: true,
+      backdropUrl: true,
+      items: { select: { type: true, imdbId: true, addedAt: true, position: true } },
+    } satisfies Prisma.ListSelect;
+    // The profile's own list, or one shared with it (#1016): a collaborator
+    // can keep a copy of their own, as anyone with a public link can.
+    const source =
+      (await prisma.list.findFirst({ where: { id: request.params.id, profileId }, select: sourceSelect })) ??
+      ((await sharedListFor(request.params.id, profileId))
+        ? await prisma.list.findUnique({ where: { id: request.params.id }, select: sourceSelect })
+        : null);
     if (!source) return reply.code(404).send({ error: "List not found" });
 
     const list = await prisma.$transaction(async (tx) => {
@@ -694,11 +704,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId: request.profileId! },
-      select: { id: true },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // For the cover and backdrop pickers, which only the owner has (#1016).
+    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    if (!found) return reply;
+    const { list } = found;
 
     const rows = await prisma.$queryRaw<{ name: string; poster: string | null; background: string | null }[]>(Prisma.sql`
       SELECT m.name, m.poster, m.background
@@ -785,10 +794,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: description.error });
     }
 
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId: request.profileId! },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // Its name, description, sort and art are the owner's alone (#1016).
+    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    if (!found) return reply;
+    const { list } = found;
 
     // A smart list's rules (#1274), resolved again at once; no other kind has any.
     let rules: ReturnType<typeof parseSmartRules> | undefined;
@@ -856,8 +865,12 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Every title of the list at its index in `ordered`, in one UPDATE. The
   // values go as three arrays rather than a VALUES row per title: a bound
   // parameter per value would hit Postgres's 65,535 limit on a large list.
-  const writePositions = (listId: string, ordered: readonly ListItemRef[]) =>
-    prisma.$executeRaw(Prisma.sql`
+  // Takes the List row's lock for the rest of the transaction: reorders of
+  // one list run one at a time (#1016).
+  const lockList = (db: Prisma.TransactionClient, listId: string) =>
+    db.$queryRaw(Prisma.sql`SELECT 1 FROM "List" WHERE id = ${listId}::uuid FOR UPDATE`);
+  const writePositions = (db: Prisma.TransactionClient, listId: string, ordered: readonly ListItemRef[]) =>
+    db.$executeRaw(Prisma.sql`
       UPDATE "ListItem" li
       SET position = v.position
       FROM unnest(
@@ -881,10 +894,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "from must be a non-negative integer" });
     }
 
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.id, profileId: request.profileId! },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // Arranging is an edit: the owner, or a profile it is shared with to edit (#1016).
+    const found = await requireListAccess(reply, request.params.id, request.profileId!, "edit");
+    if (!found) return reply;
+    const { list } = found;
     if (refuseSmart(reply, list)) return reply;
 
     // `from` is a move rather than a whole order: `items` is the stretch of
@@ -892,22 +905,35 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // outside it stays where it is. A move only touches the titles between
     // where one left and where it landed, so a list of any size saves with a
     // body the size of the change rather than of the list.
+    //
+    // The read, the check and the write run under a row lock on the List, so
+    // two moves of one list (the owner and an editor, or two tabs) take turns:
+    // the second reads the order the first wrote and moves within it, rather
+    // than both reading the same order and the later write undoing the
+    // earlier move (#1016).
     if (typeof from === "number") {
-      const current = await prisma.listItem.findMany({
-        where: { listId: list.id },
-        orderBy: LIST_ITEMS_ORDER_BY,
-        select: { type: true, imdbId: true },
+      const moved = await prisma.$transaction(async (tx) => {
+        await lockList(tx, list.id);
+        const current = await tx.listItem.findMany({
+          where: { listId: list.id },
+          orderBy: LIST_ITEMS_ORDER_BY,
+          select: { type: true, imdbId: true },
+        });
+        const segment = current.slice(from, from + refs.length);
+        const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
+        const segmentKeys = new Set(segment.map(keyOf));
+        if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
+          return false;
+        }
+        const ordered = [...current.slice(0, from), ...refs, ...current.slice(from + refs.length)];
+        await writePositions(tx, list.id, ordered);
+        return true;
       });
-      const segment = current.slice(from, from + refs.length);
-      const keyOf = (ref: ListItemRef) => `${ref.type}:${ref.imdbId}`;
-      const segmentKeys = new Set(segment.map(keyOf));
-      if (segment.length !== refs.length || refs.some((ref) => !segmentKeys.has(keyOf(ref)))) {
+      if (!moved) {
         // The list moved under the caller (another tab, a sync): its stretch
         // no longer holds these titles, so the move has no single meaning.
         return reply.code(409).send({ error: "The list changed; reload it and arrange again" });
       }
-      const ordered = [...current.slice(0, from), ...refs, ...current.slice(from + refs.length)];
-      await writePositions(list.id, ordered);
       return reply.code(204).send();
     }
 
@@ -928,6 +954,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       refs.map((ref, position) => Prisma.sql`(${ref.type}, ${ref.imdbId}, ${position}::int)`)
     );
     await prisma.$transaction(async (tx) => {
+      await lockList(tx, list.id);
       await tx.listItem.updateMany({ where: { listId: list.id }, data: { position: null } });
       await tx.$executeRaw(Prisma.sql`
         UPDATE "ListItem" li
@@ -956,10 +983,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       const refs = parseItemRefs(request.body, MAX_BULK_ITEMS);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
-      const list = await prisma.list.findFirst({
-        where: { id: request.params.listId, profileId: request.profileId! },
-      });
-      if (!list) return reply.code(404).send({ error: "List not found" });
+      // The owner, or a profile it is shared with to edit (#1016).
+      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      if (!found) return reply;
+      const { list } = found;
       if (refuseSmart(reply, list)) return reply;
 
       const where = {
@@ -1092,10 +1119,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       const refs = parseBulkAdd(request.body);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
-      const list = await prisma.list.findFirst({
-        where: { id: request.params.listId, profileId: request.profileId! },
-      });
-      if (!list) return reply.code(404).send({ error: "List not found" });
+      // The owner, or a profile it is shared with to edit (#1016).
+      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      if (!found) return reply;
+      const { list } = found;
       if (refuseSmart(reply, list)) return reply;
 
       const added = await prisma.$transaction(async (tx) => {
@@ -1214,10 +1241,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "listId must be a valid UUID" });
       }
 
-      const list = await prisma.list.findFirst({
-        where: { id: request.params.listId, profileId: request.profileId! },
-      });
-      if (!list) return reply.code(404).send({ error: "List not found" });
+      // The owner, or a profile it is shared with to edit (#1016).
+      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      if (!found) return reply;
+      const { list } = found;
       if (refuseSmart(reply, list)) return reply;
 
       const type = body.type as ListItemType;
@@ -1279,10 +1306,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "type must be one of: movie, series" });
       }
 
-      const list = await prisma.list.findFirst({
-        where: { id: request.params.listId, profileId: request.profileId! },
-      });
-      if (!list) return reply.code(404).send({ error: "List not found" });
+      // The owner, or a profile it is shared with to edit (#1016).
+      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      if (!found) return reply;
+      const { list } = found;
       if (refuseSmart(reply, list)) return reply;
 
       const removed = await prisma.listItem.deleteMany({
@@ -1318,10 +1345,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "listId must be a valid UUID" });
       }
 
-      const list = await prisma.list.findFirst({
-        where: { id: request.params.listId, profileId: request.profileId! },
-      });
-      if (!list) return reply.code(404).send({ error: "List not found" });
+      // The owner, or a profile it is shared with to edit (#1016).
+      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      if (!found) return reply;
+      const { list } = found;
       if (refuseSmart(reply, list)) return reply;
 
       const where: { listId: string; imdbId: string; type?: ListItemType } = {
@@ -1508,10 +1535,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (!cursor) return reply.code(400).send({ error: "cursor is not a valid pagination cursor" });
     }
 
-    const list = await prisma.list.findFirst({
-      where: { id: request.params.listId, profileId: request.profileId! },
-    });
-    if (!list) return reply.code(404).send({ error: "List not found" });
+    // The owner, or any profile it is shared with (#1016).
+    const found = await requireListAccess(reply, request.params.listId, request.profileId!, "view");
+    if (!found) return reply;
+    const { list } = found;
     // A smart list's results a day old are resolved again first (#1274).
     await ensureFresh(list, request.log);
 
@@ -1548,33 +1575,60 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return { items, ...(hasMore && last ? { nextCursor: encodeListItemCursor(last) } : {}) };
   });
 
-  app.get<{ Params: { imdbId: string }; Querystring: { type?: string } }>(
+  // `?include=shared` (#1016) adds the lists shared with this profile that
+  // hold the title, each marked `shared: true`, for the web app's Add to list.
+  // Without it the answer is only the profile's own lists, as every other
+  // client expects.
+  app.get<{ Params: { imdbId: string }; Querystring: { type?: string; include?: string } }>(
     "/items/:imdbId/lists",
     async (request) => {
       const { imdbId } = request.params;
       const typeFilter = request.query.type;
-
-      const where: { imdbId: string; type?: ListItemType; list: { profileId: string } } = {
-        imdbId,
-        list: { profileId: request.profileId! },
-      };
-      if (typeFilter && Object.values(ListItemType).includes(typeFilter as ListItemType)) {
-        where.type = typeFilter as ListItemType;
-      }
+      const profileId = request.profileId!;
+      const type =
+        typeFilter && Object.values(ListItemType).includes(typeFilter as ListItemType)
+          ? (typeFilter as ListItemType)
+          : undefined;
 
       const listItems = await prisma.listItem.findMany({
-        where,
+        where: { imdbId, ...(type ? { type } : {}), list: { profileId } },
         include: { list: { select: { id: true, name: true, kind: true } } },
       });
 
+      let sharedItems: typeof listItems = [];
+      if (request.query.include === "shared") {
+        // The same rule as lib/list-access.ts, as a filter: a custom list of
+        // a non-kids profile in this profile's account, and this profile
+        // not a kids one.
+        const me = await prisma.profile.findUnique({
+          where: { id: profileId },
+          select: { accountId: true, isKidsProfile: true },
+        });
+        if (me && !me.isKidsProfile && me.accountId !== null) {
+          sharedItems = await prisma.listItem.findMany({
+            where: {
+              imdbId,
+              ...(type ? { type } : {}),
+              list: {
+                kind: ListKind.custom,
+                members: { some: { profileId } },
+                profile: { accountId: me.accountId, isKidsProfile: false },
+              },
+            },
+            include: { list: { select: { id: true, name: true, kind: true } } },
+          });
+        }
+      }
+
+      const entry = (item: (typeof listItems)[number]) => ({
+        listId: item.list.id,
+        listName: item.list.name,
+        listKind: item.list.kind,
+        type: item.type,
+        addedAt: item.addedAt,
+      });
       return {
-        lists: listItems.map((item) => ({
-          listId: item.list.id,
-          listName: item.list.name,
-          listKind: item.list.kind,
-          type: item.type,
-          addedAt: item.addedAt,
-        })),
+        lists: [...listItems.map(entry), ...sharedItems.map((item) => ({ ...entry(item), shared: true }))],
       };
     }
   );

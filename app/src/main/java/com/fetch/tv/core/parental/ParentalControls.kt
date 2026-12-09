@@ -158,6 +158,9 @@ class ParentalControls @Inject constructor(
     /** Episodes that may autoplay in a row on the active profile; null for no cap. */
     fun autoplayEpisodeCap(): Int? = activeKidsRules.value?.autoplayEpisodeCap
 
+    /** Whether the active profile is a kids profile whose parent opened YouTube Kids to it. */
+    fun youTubeKidsAllowed(): Boolean = activeKidsRules.value?.youTubeKids == true
+
     private val approvedTitlesOnly: Boolean
         get() = activeKidsRules.value?.approvedTitlesOnly == true
 

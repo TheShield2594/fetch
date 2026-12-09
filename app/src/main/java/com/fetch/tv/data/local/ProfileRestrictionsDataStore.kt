@@ -93,12 +93,22 @@ data class KidsRules(
     /** At the limit, stop right away instead of letting the episode or movie finish. */
     val hardStop: Boolean = false,
     /**
+     * The YouTube Kids screen is open to the profile. Off by default (rules saved before it
+     * existed read as off); turning [approvedTitlesOnly] on turns it off, and the parent may
+     * then turn it back on: that is the explicit allowance. See [withApprovedTitlesOnly].
+     */
+    val youTubeKids: Boolean = false,
+    /**
      * Ids of the parent profile's own lists whose titles count as approved too, next to the
      * profile's allowed list, in "approved titles only" mode.
      */
     val approvedListIds: List<String> = emptyList()
 ) {
     val hasBedtime: Boolean get() = bedtimeStartMinute != null && bedtimeEndMinute != null
+
+    /** "Approved titles only" set to [on]; turning it on also turns YouTube Kids off. */
+    fun withApprovedTitlesOnly(on: Boolean): KidsRules =
+        if (on) copy(approvedTitlesOnly = true, youTubeKids = false) else copy(approvedTitlesOnly = false)
 
     /** True when [minuteOfDay] falls in the bedtime window, which may run past midnight. */
     fun isBedtime(minuteOfDay: Int): Boolean {

@@ -7,6 +7,7 @@ import { api, type CatalogList } from "../api";
 import { BrandMark, BrandWordmark } from "./BrandMark";
 import { healthDotClass, worstHealthLabel, worstHealthTone } from "./settings/health";
 import { isShownList, listDisplayName, listTint, orderListsForRail } from "./sidebar-data";
+import { SharedRailLists } from "./SidebarSharedLists";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh } from "../utils/dataCache";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -15,6 +16,7 @@ import { useIsKidsProfile } from "../hooks/useProfile";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
+import { useTranslation } from "react-i18next";
 
 /*
  * The destinations: six places to look at what you watch.
@@ -145,6 +147,7 @@ export function Sidebar({
    * Only *visible* focus counts, so a mouse click on a row (which focuses it
    * too) doesn't throw the rail open over the page it is navigating to.
    */
+  const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
   // One-time discovery hint: that the rail can be pinned open is invisible
   // until someone finds the control, so surface it once, then never again.
@@ -161,8 +164,8 @@ export function Sidebar({
   // A finger can't point at anything, so the tip doesn't ask it to (#1076).
   const touch = useMediaQuery("(pointer: coarse)");
   const hintText = touch
-    ? "Tap the pin to keep the labels open."
-    : "Point at an icon for its name, or pin the sidebar open to keep the labels.";
+    ? t("shell.sidebar.tipTouch")
+    : t("shell.sidebar.tipPointer");
   const expanded = pinned || focused;
 
   /*
@@ -192,6 +195,9 @@ export function Sidebar({
   // How the household's sign-ins and keys are doing is one dot on Settings,
   // shown only when something wants a look: not a section of every page.
   const worst = worstHealthTone(health);
+  // #1016: lists shared with this profile. Their rows ask for them once the
+  // rail opens (see SidebarSharedLists); this reads what they wrote.
+  const [sharedRailLists] = useCachedState<CatalogList[]>("lists:shared", []);
 
 
   useEffect(() => {
@@ -251,7 +257,8 @@ export function Sidebar({
   const openListId = onListsRoute ? new URLSearchParams(location.search).get("list") : null;
   // The open list's own row only exists while the rail is open and the list is
   // in it; otherwise the Lists row is where you are.
-  const openListRowShown = expanded && openListId !== null && railLists.some((list) => list.id === openListId);
+  const openListRowShown =
+    expanded && openListId !== null && [...railLists, ...sharedRailLists].some((list) => list.id === openListId);
   const listsRowCurrent = onListsRoute && !openListRowShown;
   const [marker, setMarker] = useState<{ top: number; height: number; instant: boolean } | null>(null);
   // The rail opening or closing moves rows (the list rows come and go); the
@@ -283,7 +290,7 @@ export function Sidebar({
     //
     // `touch` because the rows are 44px under a coarse pointer and 30px under
     // a fine one (#1076): a pointer change moves every row.
-  }, [location.pathname, location.search, railVisible, expanded, railLists.length, isKids, touch]);
+  }, [location.pathname, location.search, railVisible, expanded, railLists.length, sharedRailLists.length, isKids, touch]);
 
   useEffect(() => {
     // #1064: a read that cannot happen at all counts as seen — the alternative
@@ -367,7 +374,7 @@ export function Sidebar({
     <aside
       // Named because the Lists page has a complementary landmark of its own,
       // and two unnamed ones are indistinguishable in a landmark list.
-      aria-label="Sidebar"
+      aria-label={t("shell.sidebar.label")}
       className="fixed inset-y-0 left-0 z-rail hidden sm:flex"
       onFocus={handleFocus}
       onBlur={handleBlur}
@@ -420,7 +427,7 @@ export function Sidebar({
             `relative` is for — it stays correct at any scroll offset. */}
         <nav
           ref={navRef}
-          aria-label="Primary"
+          aria-label={t("shell.sidebar.primary")}
           // Not `scrollbar-hide`: the carousels hide theirs because a rail of
           // posters says "there is more" by showing half of the next one, and
           // a column of rows clipped at the footer says nothing at all.
@@ -447,7 +454,7 @@ export function Sidebar({
               style={({ isActive }) => ({ color: isActive ? "var(--text)" : "var(--text-dim)" })}
               // Pointer-user fallback while the label is hidden: without it the
               // collapsed rail is a column of icons with nothing to hover for a name.
-              title={expanded ? undefined : item.label}
+              title={expanded ? undefined : t(item.labelKey)}
               // Start the route's chunk on the approach rather than on the
               // click, so the page is usually already in memory by the time it
               // is asked for. Keyboard focus counts as an approach too.
@@ -467,7 +474,7 @@ export function Sidebar({
                 style={{ color: "var(--nav-glyph)" }}
               />
               <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
-                {item.label}
+                {t(item.labelKey)}
               </span>
             </NavLink>
           ))}
@@ -490,7 +497,7 @@ export function Sidebar({
             */}
           {expanded && railLists.length > 0 && (
             <>
-              <RailSectionLabel expanded={expanded}>Lists</RailSectionLabel>
+              <RailSectionLabel expanded={expanded}>{t("shell.sidebar.listsHeading")}</RailSectionLabel>
               {railLists.map((list) => {
                 const isCurrent = openListId === list.id;
                 return (
@@ -521,6 +528,13 @@ export function Sidebar({
               })}
             </>
           )}
+          {expanded && railVisible && !isKids && (
+            <SharedRailLists
+              openListId={openListId}
+              rowClassName={RAIL_ROW}
+              heading={(text) => <RailSectionLabel expanded={expanded}>{text}</RailSectionLabel>}
+            />
+          )}
           {/* The page where lists are made, renamed and deleted — and, while
               the rail is collapsed, the only list row there is. Current on the
               bare /lists, and on any /lists while collapsed, when the row for
@@ -530,7 +544,7 @@ export function Sidebar({
             aria-current={listsRowCurrent ? "page" : undefined}
             className={`${RAIL_ROW} ${listsRowCurrent ? "font-medium" : "hover:bg-[var(--surface)]"}`}
             style={{ color: listsRowCurrent ? "var(--text)" : expanded && railLists.length > 0 ? "var(--text-mute)" : "var(--text-dim)" }}
-            title={expanded ? undefined : "Lists"}
+            title={expanded ? undefined : t("shell.nav.lists")}
             onPointerEnter={() => prefetchRoute("/lists")}
             onFocus={() => prefetchRoute("/lists")}
           >
@@ -540,11 +554,11 @@ export function Sidebar({
               style={{ color: "var(--nav-glyph)" }}
             />
             <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
-              {expanded && railLists.length > 0 ? "All lists" : "Lists"}
+              {expanded && railLists.length > 0 ? t("shell.sidebar.allLists") : t("shell.nav.lists")}
             </span>
           </Link>
 
-          {!isKids && <RailSectionLabel expanded={expanded}>TV &amp; settings</RailSectionLabel>}
+          {!isKids && <RailSectionLabel expanded={expanded}>{t("shell.sidebar.manageHeading")}</RailSectionLabel>}
           {(isKids ? [] : SIDEBAR_MANAGE_ITEMS).map((item) => {
             const dot = item.to === "/settings" ? worst : null;
             return (
@@ -556,7 +570,7 @@ export function Sidebar({
                 aria-current={item.to === "/tv" && location.pathname === "/pair" ? "page" : undefined}
                 className={({ isActive }) => `${RAIL_ROW} ${isActive || (item.to === "/tv" && location.pathname === "/pair") ? "font-medium" : "hover:bg-[var(--surface)]"}`}
                 style={({ isActive }) => ({ color: isActive || (item.to === "/tv" && location.pathname === "/pair") ? "var(--text)" : "var(--text-dim)" })}
-                title={expanded ? (dot ? `${item.label}: ${worstHealthLabel(dot)}` : undefined) : item.label}
+                title={expanded ? (dot ? t("shell.sidebar.rowWithHealth", { label: t(item.labelKey), health: worstHealthLabel(dot) }) : undefined) : t(item.labelKey)}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}
                 onClick={(e) => crossfadeLinkClick(e, item.to, () => void navigate(item.to))}
@@ -573,7 +587,7 @@ export function Sidebar({
                   {dot && <span aria-hidden="true" className={`${healthDotClass(dot)} absolute -right-1 -top-1`} />}
                 </span>
                 <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
-                  {item.label}
+                  {t(item.labelKey)}
                 </span>
                 {dot && <span className="sr-only">, {worstHealthLabel(dot)}</span>}
               </NavLink>
@@ -592,8 +606,8 @@ export function Sidebar({
             onClick={togglePin}
             className="rail-row flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
             style={{ color: "var(--text-dim)" }}
-            aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
-            title={expanded ? undefined : pinned ? "Unpin sidebar" : "Pin sidebar open"}
+            aria-label={pinned ? t("shell.sidebar.unpinSidebar") : t("shell.sidebar.pinSidebarOpen")}
+            title={expanded ? undefined : pinned ? t("shell.sidebar.unpinSidebar") : t("shell.sidebar.pinSidebarOpen")}
           >
             {pinned ? (
               <PinOff className="h-[1.0625rem] w-[1.0625rem] flex-none" strokeWidth={2} />
@@ -601,7 +615,7 @@ export function Sidebar({
               <Pin className="h-[1.0625rem] w-[1.0625rem] flex-none" strokeWidth={2} />
             )}
             <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
-              {pinned ? "Unpin" : "Pin open"}
+              {pinned ? t("shell.sidebar.unpin") : t("shell.sidebar.pinOpen")}
             </span>
           </button>
         </div>
@@ -621,7 +635,7 @@ export function Sidebar({
           outside it, the button is still the very next tab stop. */}
       <div role="status" className="sr-only">
         {showHint
-          ? `Quick tip: ${hintText}`
+          ? t("shell.sidebar.tipAnnouncement", { tip: hintText })
           : null}
       </div>
       {showHint && (
@@ -637,7 +651,7 @@ export function Sidebar({
             border: "1px solid var(--border-strong)",
           }}
         >
-          <p className="font-semibold" style={{ color: "var(--text)" }}>Quick tip</p>
+          <p className="font-semibold" style={{ color: "var(--text)" }}>{t("shell.sidebar.tipTitle")}</p>
           <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
             {hintText}
           </p>
@@ -647,10 +661,10 @@ export function Sidebar({
             // "Got it" alone says nothing about what it acts on once the tip is no
             // longer being read. The visible text stays inside the accessible name,
             // which is what SC 2.5.3 asks.
-            aria-label="Got it — dismiss quick tip"
+            aria-label={t("shell.sidebar.tipDismissLabel")}
             className="btn-primary btn-xs mt-2"
           >
-            Got it
+            {t("shell.sidebar.tipDismiss")}
           </button>
         </div>
       )}

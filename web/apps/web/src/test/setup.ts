@@ -2,6 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { resetDataCacheForTests } from "../utils/dataCache";
+// The shell renders through t(): initialise the catalogue as main.tsx does.
+import "../i18n";
 
 // jsdom has no layout engine, so ResizeObserver — used by the carousel scroll
 // hook — is missing. A no-op stub is enough: tests drive scroll state directly.

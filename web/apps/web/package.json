@@ -14,9 +14,11 @@
   "dependencies": {
     "@fetch/shared": "workspace:*",
     "@sentry/react": "^11.23.0",
+    "i18next": "^27.2.11",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
     "react-router": "^8.5.3",
     "workbox-background-sync": "^7.4.1",
     "workbox-cacheable-response": "^7.4.1",

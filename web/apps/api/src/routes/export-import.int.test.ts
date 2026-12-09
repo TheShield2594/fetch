@@ -603,3 +603,357 @@ describe("version 2 of the backup", () => {
     expect(await prisma.playbackProgress.count({ where: { profileId: target.id } })).toBe(0);
   });
 });
+
+describe("the account export and import (#1324)", () => {
+  // The account routes work on the signed-in account's profiles, so these
+  // requests carry a session for it, as the website's do.
+  let accountApp: FastifyInstance;
+  const session = { accountId: "" };
+
+  beforeAll(async () => {
+    const routes = (await import("./export.js")).default;
+    accountApp = await buildIntApp(async (instance) => {
+      instance.addHook("onRequest", async (request) => {
+        request.auth = { kind: "session", sessionId: "s", accountId: session.accountId, isAdmin: false };
+      });
+      await instance.register(routes);
+    });
+  });
+
+  const createAccount = (username: string) => prisma.account.create({ data: { username, passwordHash: "x" } });
+  const profileIn = (accountId: string, name: string, data: { isKidsProfile?: boolean; pinHash?: string } = {}) =>
+    prisma.profile.create({ data: { name, accountId, ...data } });
+  const moveTo = (id: string, accountId: string) => prisma.profile.update({ where: { id }, data: { accountId } });
+
+  /** A request as `actingId` within `accountId`, the way the website sends one. */
+  const asAccount = (accountId: string, actingId: string) => {
+    session.accountId = accountId;
+    profileId = actingId;
+    return { "x-profile-id": actingId };
+  };
+
+  type AccountFile = { kind: string; profiles: ExportPayload[]; skipped: { name: string }[] };
+
+  const exportAccount = async (accountId: string, actingId: string): Promise<AccountFile> => {
+    const response = await accountApp.inject({
+      method: "GET",
+      url: "/export/account",
+      headers: asAccount(accountId, actingId),
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+
+  it("exports every profile it can open and lists a locked PIN profile as skipped", async () => {
+    const home = await createAccount("home");
+    const elsewhere = await createAccount("elsewhere");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    await profileIn(home.id, "Locked", { pinHash: "scrypt$not-entered" });
+    await profileIn(elsewhere.id, "Not ours");
+
+    const file = await exportAccount(home.id, ada.id);
+
+    expect(file.kind).toBe("account");
+    expect(file.profiles.map((entry) => entry.profile.name)).toEqual(["Ada"]);
+    expect(file.skipped).toEqual([{ name: "Locked" }]);
+    expect(comparable(file.profiles[0]!)).toEqual(comparable(await exportFor(ada.id)));
+  });
+
+  it("restores every profile into a fresh account through the review step", async () => {
+    const home = await createAccount("home");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    const kiddo = await profileIn(home.id, "Kiddo", { isKidsProfile: true });
+    await prisma.rating.create({
+      data: { profileId: kiddo.id, imdbId: GODFATHER, type: "movie", rating: 7, ratedAt: new Date("2026-06-01T00:00:00Z") },
+    });
+    const file = await exportAccount(home.id, ada.id);
+
+    const fresh = await createAccount("fresh");
+    const owner = await profileIn(fresh.id, "Owner");
+    const headers = asAccount(fresh.id, owner.id);
+    const preview = await accountApp.inject({ method: "POST", url: "/import/account/preview", headers, payload: file });
+    expect(preview.statusCode).toBe(200);
+    const { entries } = preview.json();
+    expect(entries).toEqual([
+      expect.objectContaining({ index: 0, name: "Ada", isKidsProfile: false, match: null, blocked: null }),
+      expect.objectContaining({ index: 1, name: "Kiddo", isKidsProfile: true, match: null, blocked: null }),
+    ]);
+
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers,
+      payload: {
+        file,
+        mapping: entries.map((entry: { index: number }) => ({ entryIndex: entry.index, targetProfileId: "new" })),
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const results = response.json().profiles;
+    expect(results).toEqual([
+      expect.objectContaining({ status: "imported", created: true, profileName: "Ada" }),
+      expect.objectContaining({ status: "imported", created: true, profileName: "Kiddo" }),
+    ]);
+
+    const restoredAda = await prisma.profile.findUniqueOrThrow({ where: { id: results[0].profileId } });
+    const restoredKiddo = await prisma.profile.findUniqueOrThrow({ where: { id: results[1].profileId } });
+    expect(restoredAda).toMatchObject({ accountId: fresh.id, name: "Ada", isKidsProfile: false });
+    // The kids flag travels with the profile it was made for.
+    expect(restoredKiddo).toMatchObject({ accountId: fresh.id, name: "Kiddo", isKidsProfile: true });
+    expect(comparable(await exportFor(restoredAda.id))).toEqual(comparable(file.profiles[0]!));
+    expect(comparable(await exportFor(restoredKiddo.id))).toEqual(comparable(file.profiles[1]!));
+  });
+
+  it("merges into a profile of the same name and deletes nothing that was there", async () => {
+    const home = await createAccount("home");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    const file = await exportAccount(home.id, ada.id);
+
+    const other = await createAccount("other");
+    // Same name in another case: still a match.
+    const existing = await profileIn(other.id, "ada");
+    await prisma.rating.create({
+      data: { profileId: existing.id, imdbId: "tt0050083", type: "movie", rating: 6, ratedAt: new Date("2026-06-01T00:00:00Z") },
+    });
+    await prisma.list.create({
+      data: {
+        profileId: existing.id,
+        kind: "custom",
+        name: "Mine",
+        items: { create: [{ type: "movie", imdbId: "tt0050083", addedAt: new Date("2026-06-01T00:00:00Z") }] },
+      },
+    });
+    const headers = asAccount(other.id, existing.id);
+
+    const preview = await accountApp.inject({ method: "POST", url: "/import/account/preview", headers, payload: file });
+    expect(preview.json().entries[0].match).toEqual({ id: existing.id, name: "ada" });
+
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers,
+      payload: { file, mapping: [{ entryIndex: 0, targetProfileId: existing.id }] },
+    });
+    expect(response.json().profiles[0]).toMatchObject({ status: "imported", created: false, profileId: existing.id });
+
+    // What was there stays...
+    expect(await prisma.rating.count({ where: { profileId: existing.id, imdbId: "tt0050083" } })).toBe(1);
+    expect(await prisma.listItem.count({ where: { list: { profileId: existing.id, name: "Mine" } } })).toBe(1);
+    // ...and the file's rows join it.
+    expect(await prisma.rating.count({ where: { profileId: existing.id } })).toBe(3);
+    expect(await prisma.watchEvent.count({ where: { profileId: existing.id } })).toBe(2);
+    expect(await prisma.profile.count({ where: { accountId: other.id } })).toBe(1);
+  });
+
+  it("refuses to put a grown-up's entry into a kids profile, and writes nothing", async () => {
+    const home = await createAccount("home");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    const file = await exportAccount(home.id, ada.id);
+
+    const other = await createAccount("other");
+    const owner = await profileIn(other.id, "Owner");
+    const kid = await profileIn(other.id, "Kid", { isKidsProfile: true });
+
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers: asAccount(other.id, owner.id),
+      payload: { file, mapping: [{ entryIndex: 0, targetProfileId: kid.id }] },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: "kids_target" });
+    expect(await prisma.watchEvent.count({ where: { profileId: kid.id } })).toBe(0);
+    expect(await prisma.list.count({ where: { profileId: kid.id } })).toBe(0);
+  });
+
+  it("refuses a PIN profile that wasn't unlocked", async () => {
+    const home = await createAccount("home");
+    const owner = await profileIn(home.id, "Owner");
+    const locked = await profileIn(home.id, "Locked", { pinHash: "scrypt$not-entered" });
+    const file = await exportFor(owner.id);
+
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers: asAccount(home.id, owner.id),
+      payload: { file, mapping: [{ entryIndex: 0, targetProfileId: locked.id }] },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: "pin_locked" });
+  });
+
+  it("takes a single-profile export as one entry", async () => {
+    const source = await seedLibrary("Ada");
+    const single = await exportFor(source.id);
+
+    const home = await createAccount("home");
+    const owner = await profileIn(home.id, "Owner");
+    const headers = asAccount(home.id, owner.id);
+    const preview = await accountApp.inject({ method: "POST", url: "/import/account/preview", headers, payload: single });
+    expect(preview.json()).toMatchObject({ kind: "profile", entries: [{ index: 0, name: "Ada", match: null }] });
+
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers,
+      payload: { file: single, mapping: [{ entryIndex: 0, targetProfileId: owner.id }] },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(comparable(await exportFor(owner.id))).toEqual(comparable(single));
+  });
+
+  it("restores a kids profile's rules onto the profile it creates", async () => {
+    const home = await createAccount("home");
+    const owner = await profileIn(home.id, "Owner");
+    const kiddo = await profileIn(home.id, "Kiddo", { isKidsProfile: true });
+    await prisma.profile.update({
+      where: { id: kiddo.id },
+      data: {
+        kidsRules: { approvedTitlesOnly: true, dailyMinutes: 60, approvedTitles: [{ ids: [GODFATHER], type: "movie", name: "The Godfather", poster: null, background: null }] },
+        kidsRulesUpdatedAt: new Date("2026-11-01T00:00:00Z"),
+      },
+    });
+    const file = await exportAccount(home.id, owner.id);
+
+    const fresh = await createAccount("fresh");
+    const freshOwner = await profileIn(fresh.id, "Owner");
+    const response = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers: asAccount(fresh.id, freshOwner.id),
+      payload: { file, mapping: [{ entryIndex: 1, targetProfileId: "new" }] },
+    });
+    const [result] = response.json().profiles;
+    expect(result).toMatchObject({ status: "imported", created: true, profileName: "Kiddo" });
+
+    const restored = await prisma.profile.findUniqueOrThrow({ where: { id: result.profileId } });
+    expect(restored.isKidsProfile).toBe(true);
+    expect(restored.kidsRules).toMatchObject({
+      approvedTitlesOnly: true,
+      dailyMinutes: 60,
+      approvedTitles: [expect.objectContaining({ ids: [GODFATHER], name: "The Godfather" })],
+    });
+  });
+
+  it("leaves a name two profiles share unmatched", async () => {
+    const home = await createAccount("home");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    const file = await exportAccount(home.id, ada.id);
+
+    const other = await createAccount("other");
+    const upper = await profileIn(other.id, "Ada");
+    await profileIn(other.id, "ada");
+    const preview = await accountApp.inject({
+      method: "POST",
+      url: "/import/account/preview",
+      headers: asAccount(other.id, upper.id),
+      payload: file,
+    });
+    expect(preview.json().entries).toEqual([expect.objectContaining({ name: "Ada", match: null, blocked: "ambiguous" })]);
+  });
+
+  it("answers a retried entry with its first import instead of creating the profile again", async () => {
+    const home = await createAccount("home");
+    const ada = await seedLibrary("Ada");
+    await moveTo(ada.id, home.id);
+    const file = await exportAccount(home.id, ada.id);
+
+    const fresh = await createAccount("fresh");
+    const owner = await profileIn(fresh.id, "Owner");
+    const headers = asAccount(fresh.id, owner.id);
+    const payload = { file, mapping: [{ entryIndex: 0, targetProfileId: "new", importKey: "review-1-entry-0" }] };
+
+    // Two at once, as a retry sent while the first is still running would be.
+    const [first, second] = await Promise.all([
+      accountApp.inject({ method: "POST", url: "/import/account", headers, payload }),
+      accountApp.inject({ method: "POST", url: "/import/account", headers, payload }),
+    ]);
+    const results = [first.json().profiles[0], second.json().profiles[0]];
+    expect(results.filter((row) => row.alreadyImported)).toHaveLength(1);
+    expect(results[0].profileId).toBe(results[1].profileId);
+    expect(results[0].summary).toEqual(results[1].summary);
+
+    // And once more, after both have finished.
+    const third = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload });
+    expect(third.json().profiles[0]).toMatchObject({ alreadyImported: true, profileId: results[0].profileId, created: true });
+
+    expect(await prisma.profile.count({ where: { accountId: fresh.id, name: "Ada" } })).toBe(1);
+    expect(await prisma.watchEvent.count({ where: { profileId: results[0].profileId } })).toBe(2);
+
+    // Its profile deleted, the same key imports afresh rather than answering
+    // with a profile that is gone.
+    await prisma.profile.delete({ where: { id: results[0].profileId } });
+    const again = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload });
+    expect(again.json().profiles[0]).toMatchObject({ status: "imported", created: true });
+    expect(again.json().profiles[0]).not.toHaveProperty("alreadyImported");
+    expect(again.json().profiles[0].profileId).not.toBe(results[0].profileId);
+    expect(await prisma.profile.count({ where: { accountId: fresh.id, name: "Ada" } })).toBe(1);
+    const replay = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload });
+    expect(replay.json().profiles[0]).toMatchObject({ alreadyImported: true, profileId: again.json().profiles[0].profileId });
+
+    // A key is the account's own: another account's import with it starts afresh.
+    const stranger = await createAccount("stranger");
+    const strangerOwner = await profileIn(stranger.id, "Owner");
+    const theirs = await accountApp.inject({
+      method: "POST",
+      url: "/import/account",
+      headers: asAccount(stranger.id, strangerOwner.id),
+      payload,
+    });
+    expect(theirs.json().profiles[0]).toMatchObject({ status: "imported", created: true });
+    expect(theirs.json().profiles[0]).not.toHaveProperty("alreadyImported");
+  });
+
+  it("reviews a file of more than 50 profiles and restores it in batches", async () => {
+    const entryFor = (name: string) => ({ version: 2, exportedAt: "2026-12-01T00:00:00.000Z", profile: { name }, lists: [] });
+    const file = {
+      kind: "account",
+      version: 2,
+      exportedAt: "2026-12-01T00:00:00.000Z",
+      profiles: Array.from({ length: 55 }, (_, i) => entryFor(`Profile ${i}`)),
+      skipped: [],
+    };
+    const home = await createAccount("home");
+    const owner = await profileIn(home.id, "Owner");
+    const headers = asAccount(home.id, owner.id);
+
+    const preview = await accountApp.inject({ method: "POST", url: "/import/account/preview", headers, payload: file });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ maxEntriesPerImport: 50 });
+    expect(preview.json().entries).toHaveLength(55);
+
+    const mapping = file.profiles.map((_, i) => ({ entryIndex: i, targetProfileId: "new" }));
+    for (const batch of [mapping.slice(0, 50), mapping.slice(50)]) {
+      const response = await accountApp.inject({ method: "POST", url: "/import/account", headers, payload: { file, mapping: batch } });
+      expect(response.statusCode).toBe(200);
+    }
+    expect(await prisma.profile.count({ where: { accountId: home.id } })).toBe(56);
+  });
+
+  it("creates a profile for the operator's API_TOKEN in the admin's account", async () => {
+    const admin = await prisma.account.create({ data: { username: "admin", passwordHash: "x", isAdmin: true } });
+    await profileIn(admin.id, "Owner");
+    const routes = (await import("./export.js")).default;
+    const operatorApp = await buildIntApp(async (instance) => {
+      instance.addHook("onRequest", async (request) => {
+        request.auth = { kind: "token" };
+      });
+      await instance.register(routes);
+    });
+    const response = await operatorApp.inject({
+      method: "POST",
+      url: "/import/account",
+      payload: {
+        file: { version: 2, exportedAt: "2026-12-01T00:00:00.000Z", profile: { name: "Robin" }, lists: [] },
+        mapping: [{ entryIndex: 0, targetProfileId: "new" }],
+      },
+    });
+    expect(response.json().profiles[0]).toMatchObject({ status: "imported", created: true });
+    expect(await prisma.profile.count({ where: { accountId: admin.id, name: "Robin" } })).toBe(1);
+  });
+});

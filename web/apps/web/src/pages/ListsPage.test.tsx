@@ -6,6 +6,7 @@ import type { CatalogList, ListItemWithMeta } from "../api";
 import { ApiError } from "../api/client";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
+import { listMembersApi } from "../api/listMembers";
 import { writeCache } from "../utils/dataCache";
 import { sortItems } from "../utils/listArrangement";
 import { ProfileProvider } from "../hooks/useProfile";
@@ -41,6 +42,17 @@ vi.mock("../api", async (importOriginal) => {
     },
   };
 });
+
+// #1016: sharing with the account's other profiles, and leaving a shared list.
+vi.mock("../api/listMembers", () => ({
+  listMembersApi: {
+    getSharedLists: vi.fn(),
+    leaveList: vi.fn(),
+    getListMembers: vi.fn(),
+    setListMember: vi.fn(),
+    removeListMember: vi.fn(),
+  },
+}));
 
 // The panel fetches metadata and history of its own the moment an item opens;
 // none of that is what this file is about.
@@ -133,6 +145,8 @@ const currentSearch = () => screen.getByTestId("search").textContent;
 
 beforeEach(() => {
   getLists.mockResolvedValue({ lists: [WATCHLIST, SCIFI] });
+  vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+  vi.mocked(listMembersApi.getListMembers).mockResolvedValue({ members: [], available: [] });
   vi.mocked(api.getListUses).mockResolvedValue({ homeFolders: [], homeRow: false, stremioCatalog: false, shared: false });
   getListItems.mockImplementation(async (listId: string) => ({
     items: listId === WATCHLIST.id ? [itemIn(WATCHLIST, "Alien")] : [itemIn(SCIFI, "Solaris")],
@@ -2609,5 +2623,200 @@ describe("ListsPage smart lists (#1277)", () => {
 
     expect(await screen.findByText("Frozen as “Popular sci-fi (frozen)”")).toBeInTheDocument();
     expect(currentSearch()).toBe("");
+  });
+});
+
+// #1016: lists other profiles in the account share with this one.
+describe("ListsPage with shared lists", () => {
+  const SHARED_VIEW: CatalogList = {
+    id: "l-shared-view",
+    name: "Sam's favourites",
+    kind: "custom",
+    itemCount: 1,
+    role: "view",
+    owner: { profileId: "p-sam", name: "Sam" },
+  };
+  const SHARED_EDIT: CatalogList = { ...SHARED_VIEW, id: "l-shared-edit", name: "Movie night", role: "edit" };
+
+  beforeEach(() => {
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [SHARED_VIEW, SHARED_EDIT] });
+    getListItems.mockImplementation(async (listId: string) => ({
+      items: listId === WATCHLIST.id ? [itemIn(WATCHLIST, "Alien")] : [itemIn(SCIFI, "Solaris")],
+    }));
+  });
+
+  it("puts them under Shared with you on the index, with whose each is", async () => {
+    renderPage();
+
+    const group = await screen.findByRole("region", { name: "Shared with you" });
+    expect(within(group).getByText("Sam's favourites")).toBeInTheDocument();
+    expect(within(group).getByText("Sam · Can view")).toBeInTheDocument();
+    expect(within(group).getByText("Sam · Can edit")).toBeInTheDocument();
+    expect(vi.mocked(listMembersApi.getSharedLists)).toHaveBeenCalledWith(expect.any(AbortSignal), { covers: true });
+  });
+
+  it("opens a view-only list without its edit controls, and can leave it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.leaveList).mockResolvedValue(undefined);
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    expect(screen.getByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit list details" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reorder" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Share with profiles" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Share this list" })).not.toBeInTheDocument();
+    expect(vi.mocked(listMembersApi.getListMembers)).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    expect(screen.queryByRole("button", { name: /delete list/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /leave list/i }));
+
+    expect(vi.mocked(listMembersApi.leaveList)).toHaveBeenCalledWith(SHARED_VIEW.id);
+    await waitFor(() => expect(currentSearch()).toBe(""));
+  });
+
+  it("lets an editor add and arrange, but not rename or delete", async () => {
+    const user = userEvent.setup();
+    getListItems.mockResolvedValue({ items: [itemIn(SHARED_EDIT, "Solaris"), itemIn(SHARED_EDIT, "Stalker")] });
+    renderPage(`/lists?list=${SHARED_EDIT.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reorder" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit list details" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    expect(screen.queryByRole("button", { name: /delete list/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /leave list/i })).toBeInTheDocument();
+  });
+
+  it("keeps a collaborator's sort to this view rather than saving it on the list", async () => {
+    getListItems.mockResolvedValue({ items: [itemIn(SHARED_EDIT, "Solaris"), itemIn(SHARED_EDIT, "Stalker")] });
+    renderPage(`/lists?list=${SHARED_EDIT.id}`);
+    expect(await screen.findByText("Solaris")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "name" } });
+
+    expect(vi.mocked(api.updateList)).not.toHaveBeenCalled();
+  });
+
+  it("offers the owner's custom list to the account's other profiles", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+    vi.mocked(listMembersApi.getListMembers).mockResolvedValue({
+      members: [{ profileId: "p-sam", name: "Sam", role: "view", createdAt: "2026-12-01T00:00:00.000Z" }],
+      available: [{ profileId: "p-kim", name: "Kim" }],
+    });
+    vi.mocked(listMembersApi.setListMember).mockResolvedValue({
+      member: { profileId: "p-kim", name: "Kim", role: "edit", createdAt: "2026-12-02T00:00:00.000Z" },
+    });
+    renderPage(`/lists?list=${SCIFI.id}`);
+
+    const panel = await screen.findByRole("region", { name: "Share with profiles" });
+    expect(within(panel).getByLabelText("Sharing with Sam")).toHaveValue("view");
+    expect(within(panel).getByLabelText("Sharing with Kim")).toHaveValue("none");
+
+    await user.selectOptions(within(panel).getByLabelText("Sharing with Kim"), "edit");
+
+    expect(vi.mocked(listMembersApi.setListMember)).toHaveBeenCalledWith(SCIFI.id, "p-kim", "edit");
+    await waitFor(() => expect(within(panel).getByLabelText("Sharing with Kim")).toHaveValue("edit"));
+  });
+
+  it("makes each shared card a link to the list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const group = await screen.findByRole("region", { name: "Shared with you" });
+    const card = within(group).getByRole("link", { name: /Sam's favourites/ });
+    expect(card).toHaveAttribute("href", `/lists?list=${SHARED_VIEW.id}`);
+
+    await user.click(card);
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+    expect(currentSearch()).toBe(`?list=${SHARED_VIEW.id}`);
+  });
+
+  it("drops a list left while the user went on to another, without leaving that one", async () => {
+    const user = userEvent.setup();
+    let finishLeave!: () => void;
+    vi.mocked(listMembersApi.leaveList).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLeave = resolve;
+      })
+    );
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More list actions" }));
+    await user.click(screen.getByRole("button", { name: /leave list/i }));
+    expect(vi.mocked(listMembersApi.leaveList)).toHaveBeenCalledWith(SHARED_VIEW.id);
+
+    // On to the other shared list while the Leave is out.
+    await user.click(screen.getByRole("button", { name: "All lists" }));
+    await user.click(within(await screen.findByRole("region", { name: "Shared with you" })).getByRole("link", { name: /Movie night/ }));
+    expect(await screen.findByText(/Shared by Sam · Can edit/)).toBeInTheDocument();
+
+    // The server no longer shares it with this profile.
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [SHARED_EDIT] });
+    await act(async () => finishLeave());
+
+    expect(currentSearch()).toBe(`?list=${SHARED_EDIT.id}`);
+    expect(screen.getByText(/Shared by Sam · Can edit/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "history back" }));
+    const group = await screen.findByRole("region", { name: "Shared with you" });
+    expect(within(group).queryByText("Sam's favourites")).not.toBeInTheDocument();
+  });
+
+  it("says the shared lists didn't load, rather than that the list is gone, and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.getSharedLists).mockRejectedValueOnce(new Error("Network down"));
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText("Couldn't load the lists shared with you")).toBeInTheDocument();
+    expect(screen.queryByText(/no longer exists/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+  });
+
+  it("doesn't call a shared link missing while its retry is still out, after an empty cached answer", async () => {
+    const user = userEvent.setup();
+    writeCache("lists:shared", []);
+    let answer: (value: { lists: CatalogList[] }) => void = () => {};
+    vi.mocked(listMembersApi.getSharedLists)
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText("Couldn't load the lists shared with you")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.queryByText(/no longer exists/i)).not.toBeInTheDocument();
+
+    await act(async () => answer({ lists: [SHARED_VIEW] }));
+    expect(await screen.findByText(/Shared by Sam · Can view/)).toBeInTheDocument();
+  });
+
+  it("still calls a shared link missing once the shared lists answered without it", async () => {
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+    renderPage(`/lists?list=${SHARED_VIEW.id}`);
+
+    expect(await screen.findByText(/no longer exists/i)).toBeInTheDocument();
+  });
+
+  it("says when it couldn't load who the owner's list is shared with, and retries", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listMembersApi.getSharedLists).mockResolvedValue({ lists: [] });
+    vi.mocked(listMembersApi.getListMembers)
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce({ members: [], available: [{ profileId: "p-kim", name: "Kim" }] });
+    renderPage(`/lists?list=${SCIFI.id}`);
+
+    expect(await screen.findByText("Couldn't load who this list is shared with.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    const panel = await screen.findByRole("region", { name: "Share with profiles" });
+    expect(within(panel).getByLabelText("Sharing with Kim")).toHaveValue("none");
+    expect(vi.mocked(listMembersApi.getListMembers)).toHaveBeenCalledTimes(2);
   });
 });

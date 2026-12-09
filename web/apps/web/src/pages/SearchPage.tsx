@@ -3,7 +3,15 @@ import { DotSpinner } from "../components/DotSpinner";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronUp, Clock, Search, SlidersHorizontal, X } from "lucide-react";
-import { api, type CatalogList, type Certification, type ListItem, type SearchResult, type TrendingMeta } from "../api";
+import {
+  api,
+  type CatalogList,
+  type Certification,
+  type ListItem,
+  type SearchPerson,
+  type SearchResult,
+  type TrendingMeta,
+} from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { type ShowToast, useToast } from "../hooks/useToast";
 import { useAddToList } from "../components/AddToListControl";
@@ -127,6 +135,9 @@ export function SearchPage() {
   // covers those, and a change of the sort control re-sorts what is loaded.
   const [rows, setRows] = useState<SearchResult[] | null>(null);
   const [nextPages, setNextPages] = useState<Partial<Record<MediaKey, number | null>>>({});
+  // (#1302) The people a query's titles were borrowed from when it matched no
+  // title itself: "villeneuve" answers with his films, and says so.
+  const [matchedPeople, setMatchedPeople] = useState<SearchPerson[]>([]);
   const [needsTmdb, setNeedsTmdb] = useState(false);
   // Held as state rather than left to the toast: the toast fades, and the page
   // it fades off said "No results found" — a search that failed reported for
@@ -403,6 +414,16 @@ export function SearchPage() {
           for (const [type, res] of answered) next[type] = res.nextPage;
           return next;
         });
+        // Page one says who the titles came from; a later page keeps it.
+        if (!more) {
+          const people: SearchPerson[] = [];
+          for (const [, res] of answered) {
+            for (const person of res.matchedPeople ?? []) {
+              if (!people.some((p) => p.id === person.id)) people.push(person);
+            }
+          }
+          setMatchedPeople(people);
+        }
         loadedKeyRef.current = key;
         if (!more && query && merged.length > 0) setRecent(rememberSearch(query));
       } catch (err) {
@@ -416,6 +437,7 @@ export function SearchPage() {
         setResults([]);
         setRows(null);
         setNextPages({});
+        setMatchedPeople([]);
         setNeedsTmdb(/tmdb/i.test(message));
         // Reported in the page body, where the results would have been — a
         // toast saying the same thing in the corner was the same failure twice.
@@ -443,6 +465,7 @@ export function SearchPage() {
       setResults(null);
       setRows(null);
       setNextPages({});
+      setMatchedPeople([]);
       setSearchError(null);
       setNeedsTmdb(false);
       setIsSearching(false);
@@ -852,6 +875,7 @@ export function SearchPage() {
 
           {shown !== null && shown.length > 0 && (
             <>
+              {matchedPeople.length > 0 && <MatchedPeopleLine people={matchedPeople} />}
               {/* The one sort control. It used to be in the filter panel and
                   again as a row of pills here, two controls for one setting. */}
               <div className="flex items-center justify-between gap-3">
@@ -1063,6 +1087,45 @@ function SearchBrowse({
         </section>
       )}
     </div>
+  );
+}
+
+/* ─── Matched People ─── */
+
+const PERSON_LINK =
+  "rounded font-medium text-accent-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+/**
+ * (#1302) Who the results belong to when the query was a person rather than a
+ * title: the results are their known-for titles, and their page has the rest.
+ * One person names them and links their page; several name the first two,
+ * each a link.
+ */
+function MatchedPeopleLine({ people }: { people: SearchPerson[] }) {
+  const [first, second] = people;
+  if (!first) return null;
+  return (
+    <p className="text-sm" style={{ color: "var(--text-dim)" }} data-testid="matched-people">
+      Showing titles for{" "}
+      {second ? (
+        <>
+          <Link to={`/person/${first.id}`} className={PERSON_LINK}>
+            {first.name}
+          </Link>{" "}
+          and{" "}
+          <Link to={`/person/${second.id}`} className={PERSON_LINK}>
+            {second.name}
+          </Link>
+        </>
+      ) : (
+        <>
+          {first.name} ·{" "}
+          <Link to={`/person/${first.id}`} className={PERSON_LINK}>
+            Open their page<span className="sr-only">: {first.name}</span>
+          </Link>
+        </>
+      )}
+    </p>
   );
 }
 

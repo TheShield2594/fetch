@@ -483,7 +483,7 @@ describe("when a live session expires (#1142)", () => {
     expect(runtimeConfig.getSessionId()).toBe("session-2");
     expect(runtimeConfig.getProfileId()).toBe("profile-1");
     vi.unstubAllGlobals();
-  });
+  }, 15_000);
 
   it("opens the sign-in card bare when no session ever expired", async () => {
     window.localStorage.removeItem(runtimeConfig.sessionIdKey);

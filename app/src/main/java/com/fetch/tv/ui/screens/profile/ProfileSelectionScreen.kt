@@ -254,6 +254,7 @@ private data class NewProfileSetup(
     val copyFromProfileId: Int?,
     val copyProviderCredentials: Boolean,
     val isKidsProfile: Boolean,
+    val isSimple: Boolean,
     val usesMainAddons: Boolean
 )
 
@@ -794,6 +795,7 @@ fun ProfileSelectionScreen(
                         copyFromProfileId = setup.copyFromProfileId,
                         copyProviderCredentials = setup.copyProviderCredentials,
                         isKidsProfile = setup.isKidsProfile,
+                        isSimple = setup.isSimple,
                         usesMainAddons = setup.usesMainAddons
                     ) { result ->
                         when (result) {
@@ -1004,6 +1006,30 @@ fun ProfileSelectionScreen(
                     ) {
                         Text(stringResource(R.string.profile_pin_remove))
                     }
+                }
+
+                if (profileRestrictions[profile.id]?.isKidsProfile != true) {
+                    SimpleProfileToggle(
+                        isSimple = profile.isSimple,
+                        onClick = {
+                            longPressedProfile = null
+                            runWithProfilePin(profile) {
+                                val simple = !profile.isSimple
+                                viewModel.updateProfile(profile.copy(isSimple = simple)) { saved ->
+                                    profileActionMessage = when {
+                                        !saved -> ProfileActionMessage.Error(resources.getString(R.string.profile_save_error))
+                                        simple -> ProfileActionMessage.Info(resources.getString(R.string.profile_simple_saved_on, profile.name))
+                                        else -> ProfileActionMessage.Info(resources.getString(R.string.profile_simple_saved_off, profile.name))
+                                    }
+                                }
+                            }
+                        },
+                        shape = ButtonDefaults.shape(FetchTheme.shapes.button),
+                        colors = ButtonDefaults.colors(
+                            containerColor = FetchTheme.colors.BackgroundCard,
+                            contentColor = FetchTheme.colors.TextPrimary
+                        )
+                    )
                 }
 
                 if (!profile.isPrimary && parentProfile != null) {
@@ -2017,6 +2043,7 @@ private fun CreateProfileOverlay(
     var showSettingsSourceDialog by remember { mutableStateOf(false) }
     var showSetupDialog by remember { mutableStateOf(false) }
     var isKidsProfile by remember { mutableStateOf(false) }
+    var isSimpleProfile by remember { mutableStateOf(false) }
     var usesMainAddons by remember { mutableStateOf(false) }
     val mainProfileName = profiles.firstOrNull { it.isPrimary }?.name.orEmpty()
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
@@ -2102,6 +2129,7 @@ private fun CreateProfileOverlay(
                                     copyFromProfileId = selectedCopySourceId,
                                     copyProviderCredentials = copyProviderCredentials,
                                     isKidsProfile = isKidsProfile,
+                                    isSimple = isSimpleProfile,
                                     usesMainAddons = usesMainAddons
                                 )
                             )
@@ -2162,6 +2190,7 @@ private fun CreateProfileOverlay(
                     val selectedCopySource = profiles.firstOrNull { it.id == selectedCopySourceId }
                     val setupParts = listOfNotNull(
                         stringResource(R.string.profile_setup_part_kids).takeIf { isKidsProfile },
+                        stringResource(R.string.profile_setup_part_simple).takeIf { isSimpleProfile },
                         stringResource(R.string.profile_setup_part_addons, mainProfileName).takeIf { usesMainAddons },
                         selectedCopySource?.let { stringResource(R.string.profile_setup_part_settings, it.name) }
                     )
@@ -2252,13 +2281,16 @@ private fun CreateProfileOverlay(
         ProfileSetupDialog(
             mainProfileName = mainProfileName,
             isKidsProfile = isKidsProfile,
+            isSimple = isSimpleProfile,
             usesMainAddons = usesMainAddons,
             settingsSourceLabel = if (selectedCopySource == null) {
                 stringResource(R.string.profile_copy_settings_create_fresh)
             } else {
                 stringResource(R.string.profile_copy_settings_create_source, selectedCopySource.name)
             },
-            onKidsProfileChange = { isKidsProfile = it },
+            // Kids and Simple are two presets for one Home; picking one drops the other.
+            onKidsProfileChange = { isKidsProfile = it; if (it) isSimpleProfile = false },
+            onSimpleChange = { isSimpleProfile = it; if (it) isKidsProfile = false },
             onUsesMainAddonsChange = { usesMainAddons = it },
             onChooseSettingsSource = { showSettingsSourceDialog = true },
             onDismiss = { showSetupDialog = false }

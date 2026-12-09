@@ -756,6 +756,39 @@ No add-ons empty state:
 - Primary action: "Manage from phone"
 - Secondary action: "Enter URL"
 
+Spec line (`SpecStrip`, wherever a stream is named: the Play button, the Home hero, the player):
+Essential mode reads it in plain words. Codecs, release sources and sizes are left out, and the
+time left and anything that isn't about the stream stay as they are
+(`shared/…/core/streams/PlainSpecLine.kt`). A Simple profile reads it the same way in either mode.
+
+| Advanced | Essential |
+| --- | --- |
+| 4K · Dolby Vision (or any 4K, or HDR with no resolution) | Best picture |
+| 720p to 1440p, SDR or HDR | HD picture |
+| Below 720p | SD picture |
+| Atmos / TrueHD / DTS-HD MA / DTS:X | Cinema sound |
+| DD+ / DD / DTS | Surround sound |
+| Cached | Starts now |
+
+## Simple profiles
+
+A preset next to Kids (`UserProfile.isSimple`), set when a profile is made or from its long-press
+menu, for grandparents and anyone who wants Fetch to be like a channel. Essential mode simplifies
+the app; Simple simplifies one person's view of it. Built the same way as the kids Home
+(`HomeUiState.simpleHome` beside `kidsHome`):
+
+- big text (system text size × 1.2, within the 1.3 cap) and cards (× 1.4);
+- Home is Continue Watching and the favourites (Watchlist) row, nothing else: no hero,
+  Spotlight, catalogs, recommendations, charts, YouTube, upcoming or filter;
+- never sources, codecs or addon names: plain spec lines, and the Fetching panel shows only
+  "Getting it ready…" and the plain line, without addon progress or "See all sources";
+- Best match always picks the file, the next episode always starts, and "Are you still
+  watching?" never asks (`PlayerSettings.forSimpleProfile`, applied over the stored settings);
+- Back from the player, and the end of playback, always go Home.
+
+It is kept on the TV: a paired website keeps it across pulls but doesn't carry it yet. Kids
+wins when a profile is both.
+
 ## Data Safety Rules
 
 Switching modes must never:

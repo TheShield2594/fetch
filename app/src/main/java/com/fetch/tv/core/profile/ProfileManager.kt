@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -89,6 +90,13 @@ class ProfileManager @Inject constructor(
     /** The active profile id read from disk, or null before it has been read (see [loadedProfiles]). */
     val loadedActiveProfileId: StateFlow<Int?> = profileDataStore.activeProfileId
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** True while the active profile is a Simple profile; see [UserProfile.isSimple]. */
+    val activeProfileSimple: StateFlow<Boolean> = combine(profileDataStore.profilesList, profileDataStore.activeProfileId) { list, id ->
+        list.find { it.id == id }?.isSimple == true
+    }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     private val sessionRef = java.util.concurrent.atomic.AtomicReference(ProfileSession(activeProfileId.value))
 
@@ -189,7 +197,8 @@ class ProfileManager @Inject constructor(
         name: String,
         avatarColorHex: String,
         usesPrimaryAddons: Boolean = false,
-        avatarId: String? = null
+        avatarId: String? = null,
+        isSimple: Boolean = false
     ): UserProfile? {
         val current = storedProfiles()
         if (current.size >= MAX_PROFILES) return null
@@ -205,7 +214,8 @@ class ProfileManager @Inject constructor(
             name = name.trim().ifEmpty { context.getString(R.string.profile_default_name, nextId) },
             avatarColorHex = avatarColorHex,
             usesPrimaryAddons = usesPrimaryAddons,
-            avatarId = avatarId
+            avatarId = avatarId,
+            isSimple = isSimple
         )
         factory.markProfileCreated(nextId)
         profileDataStore.upsertProfile(profile)

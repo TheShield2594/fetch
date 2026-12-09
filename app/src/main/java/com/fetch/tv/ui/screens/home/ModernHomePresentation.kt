@@ -39,6 +39,8 @@ internal data class ModernHomePresentationInput(
     val youTubeVideos: List<com.fetch.tv.data.youtube.YouTubeVideo> = emptyList(),
     /** A kids profile's Home: no recommendations, and at most [KIDS_HOME_MAX_ROWS] rows after Continue Watching. */
     val kidsHome: Boolean = false,
+    /** A Simple profile's Home: Continue Watching and favourites only; see [forSimpleHome]. */
+    val simpleHome: Boolean = false,
     val useLandscapePosters: Boolean,
     val showCatalogTypeSuffix: Boolean,
     val showFullReleaseDate: Boolean,
@@ -118,8 +120,9 @@ internal fun buildModernHomePresentation(
         } else {
             cache.continueWatchingItems = emptyList()
             cache.continueWatchingRow = null
-            // Nothing to resume: lead with a few featured titles instead (#813). Not on a kids Home.
-            if (!input.kidsHome) {
+            // Nothing to resume: lead with a few featured titles instead (#813). Not on a kids or
+            // Simple Home.
+            if (!input.kidsHome && !input.simpleHome) {
                 buildSpotlightRow(
                     sourceRows = visibleHomeRows.mapNotNull { (it as? HomeRow.Catalog)?.row },
                     input = input,
@@ -495,6 +498,7 @@ private const val SPOTLIGHT_MIN_ITEMS = 3
 private fun resolveVisibleHomeRows(input: ModernHomePresentationInput): List<HomeRow> {
     val rows = resolveConfiguredHomeRows(input)
     if (input.kidsHome) return rows.take(KIDS_HOME_MAX_ROWS)
+    if (input.simpleHome) return rows
     val recommendationRows = input.becauseYouWatchedRows
         .filter { it.items.isNotEmpty() }
         .map(HomeRow::Catalog)
@@ -720,4 +724,25 @@ private fun readyWatchlistRow(entry: com.fetch.tv.domain.model.LibraryEntry): Ca
     catalogName = "",
     type = com.fetch.tv.domain.model.ContentType.MOVIE,
     items = emptyList()
+)
+
+/**
+ * A Simple profile's Home: Continue Watching and one row of favourites (the Watchlist), nothing
+ * else. Whatever the profile's own row order says, no catalogs, collections, recommendations,
+ * charts, YouTube, upcoming or New episodes rows; the favourites row shows whenever it has titles.
+ */
+internal fun ModernHomePresentationInput.forSimpleHome(): ModernHomePresentationInput = copy(
+    homeRows = listOf(HomeRow.BuiltIn(com.fetch.tv.domain.model.HomeBuiltInRow.WATCHLIST)),
+    catalogRows = emptyList(),
+    becauseYouWatchedRows = emptyList(),
+    upcomingItems = emptyList(),
+    readyTonightItems = emptyList(),
+    readyWatchlistMovies = emptyList(),
+    newEpisodeItems = emptyList(),
+    chartRowKeys = emptySet(),
+    youTubeVideos = emptyList(),
+    simpleHome = true,
+    showImdbRatings = false,
+    showCatalogTypeSuffix = false,
+    contentFilter = HomeContentFilter.ALL
 )

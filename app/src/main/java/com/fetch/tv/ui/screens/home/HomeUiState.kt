@@ -54,6 +54,12 @@ data class HomeUiState(
      * sources or ratings on the cards. See [KIDS_HOME_MAX_ROWS].
      */
     val kidsHome: Boolean = false,
+    /**
+     * A Simple profile's Home, built the same way as [kidsHome]: no hero, bigger cards, nothing
+     * about addons, sources or ratings, and only Continue Watching and the favourites
+     * (Watchlist) row. Never true together with [kidsHome], which wins.
+     */
+    val simpleHome: Boolean = false,
     val modernHomePresentation: ModernHomePresentationState = ModernHomePresentationState(),
     val posterLabelsEnabled: Boolean = true,
     val catalogAddonNameEnabled: Boolean = true,
@@ -90,6 +96,9 @@ data class HomeUiState(
     val mdbListShowOnHero: Boolean = false,
     val mdbListRatingOrder: List<String> = com.fetch.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER
 )
+
+/** Kids or Simple: a Home with nothing about addons, sources or ratings, and no hero. */
+val HomeUiState.plainHome: Boolean get() = kidsHome || simpleHome
 
 @Immutable
 sealed class ContinueWatchingItem {

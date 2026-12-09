@@ -205,6 +205,7 @@ class ProfileSelectionViewModel @Inject constructor(
         copyFromProfileId: Int? = null,
         copyProviderCredentials: Boolean = false,
         isKidsProfile: Boolean = false,
+        isSimple: Boolean = false,
         usesMainAddons: Boolean = false,
         onComplete: (CreateProfileResult) -> Unit = {}
     ) {
@@ -216,7 +217,8 @@ class ProfileSelectionViewModel @Inject constructor(
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesMainAddons,
-                    avatarId = avatarId
+                    avatarId = avatarId,
+                    isSimple = isSimple && !isKidsProfile
                 )
                 if (profile != null) {
                     // Before anything is written or copied into it: a new profile gets the

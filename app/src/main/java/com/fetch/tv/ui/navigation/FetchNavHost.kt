@@ -866,6 +866,7 @@ private fun PlaybackNavHost(
                 }
             }
 
+            val simpleProfile = com.fetch.tv.ui.components.LocalSimpleProfile.current
             PlayerScreen(
                 // Channel Up/Down, a number or Last in the player (#751): the next channel gets its
                 // own stream search in place of this one, so Back still returns to the guide.
@@ -948,6 +949,13 @@ private fun PlaybackNavHost(
                     }
 
                     when {
+                        // A Simple profile always goes Home: no detail page, no list of sources.
+                        simpleProfile -> {
+                            val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+                            if (!popped) {
+                                navController.navigate(Screen.Home.route) { launchSingleTop = true }
+                            }
+                        }
                         playbackCompleted && contentId.isNotBlank() -> {
                             returnToDetail()
                         }
@@ -1031,6 +1039,12 @@ private fun PlaybackNavHost(
                         )
                         navController.navigate(route) {
                             popUpTo(Screen.Player.route) { inclusive = true }
+                        }
+                    } else if (simpleProfile) {
+                        // A Simple profile goes Home when playback ends, as it does on Back.
+                        val popped = navController.popBackStack(Screen.Home.route, inclusive = false)
+                        if (!popped) {
+                            navController.navigate(Screen.Home.route) { launchSingleTop = true }
                         }
                     } else {
                         // Back to the detail page after a still-watching or screen time stop.

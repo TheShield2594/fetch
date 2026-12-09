@@ -15,6 +15,9 @@ internal const val KIDS_HOME_MAX_ROWS = 6
 /** How much bigger cards are on a kids Home than the poster size setting. */
 internal const val KIDS_HOME_CARD_SCALE = 1.25f
 
+/** How much bigger cards are on a Simple profile's Home: two rows, so there's room. */
+internal const val SIMPLE_HOME_CARD_SCALE = 1.4f
+
 internal fun ContinueWatchingItem.certificationQuery(): CertificationQuery = when (this) {
     is ContinueWatchingItem.InProgress -> CertificationQuery(
         contentId = progress.contentId,

@@ -93,6 +93,8 @@ internal fun FetchingPanel(
         }
     }
     val orderedChips = addonsInAnswerOrder(sourceChips, answerOrder)
+    // A Simple profile never sees addon names, codecs or the list of sources: just what's coming.
+    val simple = com.fetch.tv.ui.components.LocalSimpleProfile.current
 
     // Once a key has been pressed in the panel, focus stays where the member put it. Moving it to
     // Play now when the first result lands turned an OK meant for "See all sources" into playback.
@@ -134,10 +136,10 @@ internal fun FetchingPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (waiting > 0) {
-                    pluralStringResource(R.plurals.fetching_addons_waiting, waiting, answered, waiting)
-                } else {
-                    stringResource(R.string.fetching_addons_done, answered)
+                text = when {
+                    simple -> stringResource(R.string.fetching_simple_title)
+                    waiting > 0 -> pluralStringResource(R.plurals.fetching_addons_waiting, waiting, answered, waiting)
+                    else -> stringResource(R.string.fetching_addons_done, answered)
                 },
                 style = FetchTheme.textStyles.titleStrong,
                 color = FetchTheme.colors.TextPrimary,
@@ -164,6 +166,15 @@ internal fun FetchingPanel(
             exit = fadeOut(FetchMotion.exitTween())
         ) {
             shownBest.value?.let { best ->
+                if (simple) {
+                    // "Best picture · Cinema sound · Starts now": the plain line, nothing else.
+                    val cachedLabel = stringResource(R.string.best_match_cached)
+                    val line = remember(best, cachedLabel) {
+                        com.fetch.tv.core.streams.SpecLine.of(best.buttonLabels, best.isCached, cachedLabel)
+                    }
+                    line?.let { com.fetch.tv.ui.components.SpecStrip(line = it, style = MaterialTheme.typography.bodyLarge) }
+                    return@let
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
                     Text(
                         text = stringResource(R.string.fetching_best_so_far),
@@ -207,15 +218,17 @@ internal fun FetchingPanel(
                     modifier = Modifier.focusRequester(playNowFocus)
                 )
             }
-            PanelButton(
-                text = stringResource(R.string.fetching_see_all_sources),
-                primary = false,
-                onClick = onShowAllSources,
-                modifier = Modifier.focusRequester(seeAllFocus)
-            )
+            if (!simple) {
+                PanelButton(
+                    text = stringResource(R.string.fetching_see_all_sources),
+                    primary = false,
+                    onClick = onShowAllSources,
+                    modifier = Modifier.focusRequester(seeAllFocus)
+                )
+            }
         }
 
-        if (sourceChips.isNotEmpty()) {
+        if (sourceChips.isNotEmpty() && !simple) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md),
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.xs)

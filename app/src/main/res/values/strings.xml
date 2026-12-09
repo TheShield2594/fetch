@@ -383,6 +383,15 @@
     <string name="theme_color_white">White</string>
     <string name="theme_color_fetch">Fetch</string>
     <string name="best_match_cached">Cached</string>
+    <!-- Essential mode and Simple profiles: the spec line in plain words ("Best picture · Cinema sound · Starts now"). -->
+    <string name="plain_spec_best_picture">Best picture</string>
+    <string name="plain_spec_hd_picture">HD picture</string>
+    <string name="plain_spec_sd_picture">SD picture</string>
+    <string name="plain_spec_cinema_sound">Cinema sound</string>
+    <string name="plain_spec_surround_sound">Surround sound</string>
+    <string name="plain_spec_starts_now">Starts now</string>
+    <!-- Fetching panel on a Simple profile, in place of "3 of 5 addons answered". -->
+    <string name="fetching_simple_title">Getting it ready…</string>
     <string name="best_match_decided_by_reused_link">Plays your last link</string>
     <string name="best_match_decided_by_binge_group">Same release as last episode</string>
     <string name="prefer_next_time_title">Prefer this next time?</string>
@@ -1545,6 +1554,12 @@
     <string name="profile_setup_button">Profile setup</string>
     <string name="profile_setup_summary">Setup: %1$s</string>
     <string name="profile_setup_part_kids">Kids</string>
+    <string name="profile_setup_part_simple">Simple</string>
+    <!-- A preset next to Kids: big text and cards, a short Home, nothing technical. -->
+    <string name="profile_simple_toggle">Simple: %1$s</string>
+    <string name="profile_simple_toggle_sub">Big text, just Continue Watching and favourites, nothing technical</string>
+    <string name="profile_simple_saved_on">%1$s is now Simple</string>
+    <string name="profile_simple_saved_off">%1$s is no longer Simple</string>
     <string name="profile_setup_part_addons">%1$s’s addons</string>
     <string name="profile_setup_part_settings">settings from %1$s</string>
     <string name="profile_setup_title">Profile setup</string>

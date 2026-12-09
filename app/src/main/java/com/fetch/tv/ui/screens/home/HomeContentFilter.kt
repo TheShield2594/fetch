@@ -30,9 +30,12 @@ enum class HomeContentFilter {
 
 /**
  * The filters worth offering: All, and each of the others that would leave something on Home.
- * Empty when at most one kind of content is there, as a filter would then change nothing.
+ * Empty when at most one kind of content is there, as a filter would then change nothing, and
+ * on a Simple Home.
  */
 internal fun availableHomeContentFilters(input: ModernHomePresentationInput): List<HomeContentFilter> {
+    // A Simple Home is two rows; a filter would only be one more thing to understand.
+    if (input.simpleHome) return emptyList()
     val types = buildSet {
         input.catalogRows.filter { it.items.isNotEmpty() }.forEach { add(it.apiType) }
         input.homeRows.forEach { row ->

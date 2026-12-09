@@ -47,6 +47,14 @@ class FetchWebsiteMappingsTest {
     }
 
     @Test
+    fun `a simple profile stays simple when the website's copy arrives`() {
+        val local = UserProfile(id = 2, name = "Gran", avatarColorHex = "#8E24AA", isSimple = true)
+
+        assertTrue(FetchWebsiteMappings.toUserProfile(remote(), local).isSimple)
+        assertFalse(FetchWebsiteMappings.toUserProfile(remote(), local = null).isSimple)
+    }
+
+    @Test
     fun `parental settings become the restrictions the TV enforces`() {
         val restrictions = FetchWebsiteMappings.toRestrictions(
             WebsiteParental(isKidsProfile = true, maxRating = "PARENTAL_GUIDANCE", allowUnrated = false)

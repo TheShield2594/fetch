@@ -37,12 +37,19 @@ export { computeTokenExpiresAt };
 // per connected profile: each holds that profile's tokens, and refreshes them
 // into that profile's row.
 const traktClients = new Map<string, TraktClient>();
+// Bumped by every reset. A client still being built when its profile signs in
+// again holds the old sign-in's tokens: it isn't cached, so the next caller
+// builds one from the new sign-in.
+let clientsGeneration = 0;
+const clientGenerations = new Map<string, number>();
+const generationOf = (profileId: string) => `${clientsGeneration}:${clientGenerations.get(profileId) ?? 0}`;
 
 export const getTraktClient = async (profileId: string): Promise<TraktClient> => {
   let client = traktClients.get(profileId);
   if (!client) {
+    const generation = generationOf(profileId);
     client = await TraktClient.create(prisma, profileId);
-    traktClients.set(profileId, client);
+    if (generationOf(profileId) === generation) traktClients.set(profileId, client);
   }
   return client;
 };
@@ -87,10 +94,12 @@ setTraktRefreshListener({
 /** Drops a cached client, after its profile reconnects or disconnects. No profile drops them all. */
 export const resetTraktClient = (profileId?: string) => {
   if (profileId === undefined) {
+    clientsGeneration++;
     traktClients.clear();
     traktReconnectAlerted.clear();
     traktSignInRejected.clear();
   } else {
+    clientGenerations.set(profileId, (clientGenerations.get(profileId) ?? 0) + 1);
     traktClients.delete(profileId);
     traktReconnectAlerted.delete(profileId);
     traktSignInRejected.delete(profileId);

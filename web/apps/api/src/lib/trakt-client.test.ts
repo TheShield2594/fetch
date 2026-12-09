@@ -84,6 +84,27 @@ describe("trakt-client", () => {
     });
   });
 
+  describe("getTraktClient", () => {
+    it("doesn't cache a client built from a sign-in replaced while it was being built", async () => {
+      let release: (row: unknown) => void = () => undefined;
+      prismaMock.traktToken.findUnique
+        .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+        .mockResolvedValue({ accessToken: "new-at", refreshToken: "new-rt" });
+      const { getTraktClient, resetTraktClient } = await import("./trakt-client.js");
+      resetTraktClient();
+
+      const building = getTraktClient("p1");
+      await vi.waitFor(() => expect(prismaMock.traktToken.findUnique).toHaveBeenCalled());
+      resetTraktClient("p1"); // signed in again meanwhile
+      release({ accessToken: "old-at", refreshToken: "old-rt" });
+      const old = await building;
+
+      const fresh = await getTraktClient("p1");
+      expect(fresh).not.toBe(old);
+      expect(await getTraktClient("p1")).toBe(fresh);
+    });
+  });
+
   describe("pushTraktScrobble", () => {
     it("returns null without calling Trakt for an episode missing season/episode", async () => {
       const { pushTraktScrobble } = await import("./trakt-client.js");

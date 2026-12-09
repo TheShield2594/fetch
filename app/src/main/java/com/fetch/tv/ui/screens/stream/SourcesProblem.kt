@@ -9,7 +9,7 @@ import com.fetch.tv.domain.model.StreamSourceOutcome
  * plain sentence and one thing to do. The addon-by-addon detail stays in the addon manager's
  * health panel and the log.
  */
-internal enum class SourcesSearchProblem {
+enum class SourcesSearchProblem {
     /** No installed source handles this kind of title. Next step: add a source. */
     NO_SOURCE_FOR_TYPE,
 
@@ -57,7 +57,7 @@ internal fun classifySourcesSearch(
 }
 
 /** An addon that failed this search and hasn't answered for [days] days. Next step: turn it off. */
-internal data class FailingAddon(val name: String, val days: Int)
+data class FailingAddon(val name: String, val days: Int)
 
 /**
  * The addon to suggest turning off, among those that failed in this search: one that has kept

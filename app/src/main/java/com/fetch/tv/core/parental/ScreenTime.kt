@@ -242,30 +242,33 @@ class ScreenTimeManager internal constructor(
      * [days] holds it; one that can't be written goes back to [unsavedMs] for the next save.
      */
     suspend fun flush() = mutex.withLock {
-        val pending = synchronized(unsavedMs) {
-            unsavedMs.toMap().also {
-                unsavedMs.clear()
-                savingMs.putAll(it)
-            }
-        }
-        if (pending.isEmpty()) return@withLock
-        val date = today()
-        val written = mutableMapOf<Int, Long>()
-        try {
-            pending.forEach { (profileId, ms) ->
-                store.update(profileId, date) { it.copy(watchedMs = it.watchedMs + ms) }
-                written[profileId] = ms
-            }
-        } finally {
-            // Non-cancellable: a cancelled save must still settle the batch below, or it would
-            // stay counted as being saved and hold off the store's updates for good.
-            val stored = runSuspendCatching { withContext(NonCancellable) { store.days() } }.getOrNull()
-            synchronized(unsavedMs) {
-                days.value = stored ?: days.value.withWatched(written, date)
-                pending.forEach { (profileId, ms) ->
-                    if (profileId !in written) unsavedMs[profileId] = (unsavedMs[profileId] ?: 0L) + ms
+        // Non-cancellable from here: a caller cancelled while DataStore commits a write would
+        // otherwise miss its acknowledgement, put the batch back and save it a second time, and
+        // a cancelled save must still settle its batch rather than leave it counted as in flight.
+        withContext(NonCancellable) {
+            val pending = synchronized(unsavedMs) {
+                unsavedMs.toMap().also {
+                    unsavedMs.clear()
+                    savingMs.putAll(it)
                 }
-                savingMs.clear()
+            }
+            if (pending.isEmpty()) return@withContext
+            val date = today()
+            val written = mutableMapOf<Int, Long>()
+            try {
+                pending.forEach { (profileId, ms) ->
+                    store.update(profileId, date) { it.copy(watchedMs = it.watchedMs + ms) }
+                    written[profileId] = ms
+                }
+            } finally {
+                val stored = runSuspendCatching { store.days() }.getOrNull()
+                synchronized(unsavedMs) {
+                    days.value = stored ?: days.value.withWatched(written, date)
+                    pending.forEach { (profileId, ms) ->
+                        if (profileId !in written) unsavedMs[profileId] = (unsavedMs[profileId] ?: 0L) + ms
+                    }
+                    savingMs.clear()
+                }
             }
         }
     }

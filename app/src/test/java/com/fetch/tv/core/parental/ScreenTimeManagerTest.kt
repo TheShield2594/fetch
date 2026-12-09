@@ -24,19 +24,25 @@ class ScreenTimeManagerTest {
         var hold: CompletableDeferred<Unit>? = null
         val writing = CompletableDeferred<Unit>()
         var failNext = false
+        /** Held after the write commits instead of before: the caller waits on its acknowledgement. */
+        var holdAfterCommit = false
 
         override val data: Flow<Preferences> = inner.data
 
         override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-            hold?.let {
-                writing.complete(Unit)
-                it.await()
-            }
+            if (!holdAfterCommit) awaitHold()
             if (failNext) {
                 failNext = false
                 throw java.io.IOException("disk full")
             }
-            return inner.updateData(transform)
+            return inner.updateData(transform).also { if (holdAfterCommit) awaitHold() }
+        }
+
+        private suspend fun awaitHold() {
+            hold?.let {
+                writing.complete(Unit)
+                it.await()
+            }
         }
     }
 
@@ -75,6 +81,30 @@ class ScreenTimeManagerTest {
 
         assertEquals(ScreenTimeStatus.Allowed(10_000L), screenTime.status())
         assertEquals(50_000L, store.days().getValue(profileId).watchedMs)
+    }
+
+    @Test
+    fun `a save cancelled after its write committed doesn't save the batch again`() = runTest {
+        val prefs = HeldStore()
+        val store = ScreenTimeStore(prefs)
+        val screenTime = manager(store)
+        screenTime.recordPlayback(50_000L)
+
+        val hold = CompletableDeferred<Unit>()
+        prefs.hold = hold
+        prefs.holdAfterCommit = true
+        val saving = launch { screenTime.flush() }
+        prefs.writing.await()
+        // The caller goes away while the committed write is still being acknowledged.
+        saving.cancel()
+        prefs.hold = null
+        hold.complete(Unit)
+        saving.join()
+
+        screenTime.flush()
+
+        assertEquals(50_000L, store.days().getValue(profileId).watchedMs)
+        assertEquals(ScreenTimeStatus.Allowed(10_000L), screenTime.status())
     }
 
     @Test

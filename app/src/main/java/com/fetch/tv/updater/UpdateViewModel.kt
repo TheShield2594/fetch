@@ -38,7 +38,11 @@ data class UpdateUiState(
     /** The installed version's release notes (#902): null until loaded. */
     val installedNotes: String? = null,
     val installedNotesLoading: Boolean = false,
-    val installedNotesFailed: Boolean = false
+    val installedNotesFailed: Boolean = false,
+    /** The last update check couldn't reach the releases (not "nothing newer": a real failure). */
+    val checkFailed: Boolean = false,
+    /** The "What's new" card is due: this version is new to this TV and its card wasn't dismissed. */
+    val whatsNewPending: Boolean = false
 )
 
 @HiltViewModel
@@ -77,7 +81,33 @@ class UpdateViewModel @Inject constructor(
                 checkForUpdates(force = false, showNoUpdateFeedback = false)
             }
         }
+        viewModelScope.launch {
+            val version = BuildConfig.VERSION_NAME
+            val due = WhatsNewPolicy.isDue(
+                installedVersion = version,
+                linesVersion = context.getString(R.string.whats_new_version),
+                seenVersion = updatePreferences.whatsNewSeenVersion(),
+                isUpgrade = withContext(Dispatchers.IO) { isUpgradeInstall() },
+                hasLines = WhatsNewPolicy.lines(context.resources.getStringArray(R.array.whats_new_lines).asList())
+                    .isNotEmpty()
+            )
+            if (due) _uiState.update { it.copy(whatsNewPending = true) }
+        }
     }
+
+    /** OK, Back or "See everything" on the "What's new" card: it isn't shown again for this version. */
+    fun dismissWhatsNew() {
+        if (!_uiState.value.whatsNewPending) return
+        _uiState.update { it.copy(whatsNewPending = false) }
+        viewModelScope.launch { updatePreferences.setWhatsNewSeen(BuildConfig.VERSION_NAME) }
+    }
+
+    /** Installed over an earlier version, rather than freshly: a new install has nothing "new" to report. */
+    @Suppress("DEPRECATION")
+    private fun isUpgradeInstall(): Boolean = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.lastUpdateTime != info.firstInstallTime
+    }.getOrDefault(false)
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
         if (!force && !_uiState.value.updateBannerEnabled) return
@@ -119,6 +149,7 @@ class UpdateViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(
                             isChecking = false,
+                            checkFailed = false,
                             update = update.takeIf { remoteNewer },
                             isUpdateAvailable = remoteNewer,
                             isDownloading = false,
@@ -141,6 +172,7 @@ class UpdateViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isChecking = false,
+                            checkFailed = error !is NoEligibleUpdateException,
                             update = null,
                             isUpdateAvailable = false,
                             isDownloading = false,

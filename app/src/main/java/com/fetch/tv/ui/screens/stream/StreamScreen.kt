@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -507,6 +508,11 @@ fun StreamScreen(
                 RightStreamSection(
                     isLoading = uiState.isLoading,
                     error = uiState.error,
+                    searchProblem = uiState.searchProblem,
+                    isSeries = uiState.isEpisode || uiState.contentType == "series",
+                    failingAddon = uiState.failingAddon,
+                    turnedOffAddon = uiState.turnedOffAddon,
+                    onTurnOffFailingAddon = viewModel::turnOffFailingAddon,
                     playbackError = uiState.playbackErrorMessage,
                     streams = uiState.filteredStreams,
                     streamExclusions = uiState.streamExclusions,
@@ -789,6 +795,12 @@ private fun RightStreamSection(
     isLoading: Boolean,
     error: String?,
     modifier: Modifier = Modifier,
+    /** The plain reason a search found nothing; shown instead of [error]. */
+    searchProblem: SourcesSearchProblem? = null,
+    isSeries: Boolean = false,
+    failingAddon: FailingAddon? = null,
+    turnedOffAddon: String? = null,
+    onTurnOffFailingAddon: () -> Unit = {},
     /** Why the last stream picked didn't start; stays until another stream is picked. */
     playbackError: String? = null,
     streams: List<Stream>,
@@ -833,6 +845,16 @@ private fun RightStreamSection(
             sourceChips.forEach { if (it.name !in this) add(it.name) }
         }
     }
+    // Every file found is one this TV can't decode, so Best match played none: say so first (the
+    // notice takes focus), then hand over to the list, where each row says why it was passed over.
+    val allShownUnplayable = remember(streams, streamExclusions) {
+        onlyFilesTvCantPlay(streams.map { it.stableKey() }, streamExclusions)
+    }
+    // Only once every source has answered: a slower one may still bring a file this TV plays.
+    val searchSettled = sourceChips.none { it.status == SourceChipStatus.LOADING }
+    val onlyUnplayable = !isLoading && searchSettled && selectedAddonFilter == null && allShownUnplayable
+    var unplayableNoticeAcknowledged by remember(onlyUnplayable) { mutableStateOf(false) }
+    val showUnplayableNotice = onlyUnplayable && !unplayableNoticeAcknowledged
     val sections = remember(streams, streamExclusions, bestMatchFirst, selectedAddonFilter) {
         sourceSections(streams, streamExclusions, bestMatchFirst, selectedAddonFilter)
     }
@@ -869,8 +891,10 @@ private fun RightStreamSection(
             userMovedFromFirstResult = true
         }
     }
-    LaunchedEffect(isLoading, firstStreamKey, userMovedFromFirstResult, firstResultFocusAssigned) {
-        if (!isLoading && firstStreamKey != null && !userMovedFromFirstResult && !firstResultFocusAssigned) {
+    LaunchedEffect(isLoading, firstStreamKey, userMovedFromFirstResult, firstResultFocusAssigned, showUnplayableNotice) {
+        if (!isLoading && firstStreamKey != null && !userMovedFromFirstResult && !firstResultFocusAssigned &&
+            !showUnplayableNotice
+        ) {
             firstResultFocusAssigned = true
             firstStreamFocusRequestId += 1
         }
@@ -951,6 +975,39 @@ private fun RightStreamSection(
             Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
         }
 
+        when {
+            showUnplayableNotice -> {
+                SourcesNotice(
+                    message = stringResource(
+                        if (isSeries) R.string.sources_only_unplayable_series else R.string.sources_only_unplayable_movie
+                    ),
+                    action = StateAction(stringResource(R.string.sources_action_show_other_options)) {
+                        unplayableNoticeAcknowledged = true
+                        firstResultFocusAssigned = true
+                        firstStreamFocusRequestId += 1
+                    },
+                    takeFocus = true
+                )
+                Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            }
+            failingAddon != null && !isLoading -> {
+                SourcesNotice(
+                    message = pluralStringResource(
+                        R.plurals.sources_addon_silent,
+                        failingAddon.days,
+                        failingAddon.name,
+                        failingAddon.days
+                    ),
+                    action = StateAction(stringResource(R.string.sources_action_turn_off), onTurnOffFailingAddon)
+                )
+                Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            }
+            turnedOffAddon != null -> {
+                SourcesNotice(message = stringResource(R.string.sources_addon_turned_off, turnedOffAddon), action = null)
+                Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
+            }
+        }
+
         androidx.compose.animation.AnimatedVisibility(
             visible = enter,
             enter = if (fullMotion) {
@@ -976,6 +1033,18 @@ private fun RightStreamSection(
                 when {
                     isLoading -> {
                         LoadingState(showAddonLogo = showAddonLogo)
+                    }
+                    searchProblem != null -> {
+                        EmptyScreenState(
+                            title = stringResource(searchProblem.messageRes()),
+                            icon = Icons.Default.Extension,
+                            action = when (searchProblem.action) {
+                                SourcesProblemAction.TRY_AGAIN ->
+                                    StateAction(stringResource(R.string.sources_action_try_again), onRetry)
+                                SourcesProblemAction.ADD_SOURCE ->
+                                    StateAction(stringResource(R.string.empty_state_add_addon), onNavigateToAddons)
+                            }
+                        )
                     }
                     error != null -> {
                         ErrorState(
@@ -1063,6 +1132,46 @@ private fun RightStreamSection(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun SourcesSearchProblem.messageRes(): Int = when (this) {
+    SourcesSearchProblem.NONE_ANSWERED -> R.string.sources_problem_none_answered
+    SourcesSearchProblem.SOME_DID_NOT_ANSWER -> R.string.sources_problem_some_did_not_answer
+    SourcesSearchProblem.NOT_FOUND -> R.string.sources_problem_not_found
+    SourcesSearchProblem.NO_SOURCE_FOR_TYPE -> R.string.sources_problem_no_source
+    SourcesSearchProblem.SEARCH_FAILED -> R.string.sources_problem_search_failed
+}
+
+/**
+ * One plain sentence above the source list about something worth fixing, with at most one
+ * button. [takeFocus] puts focus on the button when it appears, ahead of the list.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SourcesNotice(message: String, action: StateAction?, takeFocus: Boolean = false) {
+    val buttonFocus = remember { FocusRequester() }
+    if (action != null && takeFocus) {
+        LaunchedEffect(Unit) { buttonFocus.requestFocusAfterFrames() }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(FetchTheme.colors.BackgroundCard, RoundedCornerShape(FetchTheme.radii.sm))
+            .padding(horizontal = FetchTheme.spacing.lg, vertical = FetchTheme.spacing.sm)
+            .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = FetchTheme.colors.TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        if (action != null) {
+            StateActionButton(action, modifier = Modifier.focusRequester(buttonFocus))
         }
     }
 }

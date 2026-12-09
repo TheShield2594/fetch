@@ -28,6 +28,14 @@ class UpdatePreferences @Inject constructor(
     private val updateChannelKey = stringPreferencesKey("update_channel")
     private val installedNotesVersionKey = stringPreferencesKey("installed_notes_version")
     private val installedNotesKey = stringPreferencesKey("installed_notes")
+    private val whatsNewSeenVersionKey = stringPreferencesKey("whats_new_seen_version")
+
+    /** The version whose "What's new" card was last dismissed; null if none ever was. */
+    suspend fun whatsNewSeenVersion(): String? = dataStore.data.first()[whatsNewSeenVersionKey]
+
+    suspend fun setWhatsNewSeen(versionName: String) {
+        dataStore.edit { prefs -> prefs[whatsNewSeenVersionKey] = versionName }
+    }
 
     /** The installed version's release notes, kept once fetched; null until then or after an update. */
     suspend fun installedNotes(versionName: String): String? =

@@ -69,6 +69,7 @@ enum class SettingsPageId(
     ACCOUNT(SettingsGroup.ACCOUNTS, "Account"),
     TRACKING(SettingsGroup.ACCOUNTS, "Tracking", essentialReducedOn = TV_ONLY),
     YOUTUBE(SettingsGroup.ACCOUNTS, "YouTube"),
+    CHECK_EVERYTHING(SettingsGroup.SYSTEM, "Check everything", platforms = TV_ONLY),
     PHONE(SettingsGroup.SYSTEM, "Configure from phone", platforms = TV_ONLY),
     ADVANCED(SettingsGroup.SYSTEM, "Advanced", essentialReducedOn = TV_ONLY),
     DEBUG(SettingsGroup.SYSTEM, "Debug", parent = ADVANCED, platforms = TV_ONLY, searchable = false),

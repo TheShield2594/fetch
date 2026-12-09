@@ -1883,7 +1883,8 @@ fun PlayerScreen(
                 .zIndex(2.35f)
         ) {
             PlayerEngineSwitchIndicator(
-                title = stringResource(R.string.player_engine_switching_title),
+                // A recovery note says what was fixed; no engine was switched, so no headline.
+                title = if (uiState.playerEngineSwitchInfoIsNote) null else stringResource(R.string.player_engine_switching_title),
                 message = uiState.playerEngineSwitchInfoText
             )
         }
@@ -4167,7 +4168,7 @@ private fun StreamSourceIndicator(text: String) {
 
 @Composable
 private fun PlayerEngineSwitchIndicator(
-    title: String,
+    title: String?,
     message: String
 ) {
     Column(
@@ -4178,24 +4179,26 @@ private fun PlayerEngineSwitchIndicator(
             .padding(horizontal = FetchTheme.spacing.xl, vertical = FetchTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.SwapHoriz,
-                contentDescription = null,
-                tint = FetchTheme.colors.Player.TextPrimary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                text = title,
-                style = FetchTheme.textStyles.titleStrong,
-                color = FetchTheme.colors.Player.TextPrimary
-            )
-        }
+        if (title != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SwapHoriz,
+                    contentDescription = null,
+                    tint = FetchTheme.colors.Player.TextPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = title,
+                    style = FetchTheme.textStyles.titleStrong,
+                    color = FetchTheme.colors.Player.TextPrimary
+                )
+            }
 
-        Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
+            Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
+        }
 
         Text(
             text = message,
@@ -4453,7 +4456,9 @@ private fun ErrorOverlay(
             // or decoder name only follows in a small detail line, for reports.
             val headline = display.kind?.let { stringResource(it.headline) }
                 ?: display.plainHeadline.orEmpty()
-            val advice = display.kind?.let { stringResource(it.advice) }
+            // A message already in plain words still gets a next step, unless it carries one.
+            val advice = stringResource((display.kind ?: PlayerErrorKind.GENERIC).advice)
+                .takeUnless { display.kind == null && headline.contains(it) }
             Text(
                 text = headline,
                 style = MaterialTheme.typography.headlineMedium,

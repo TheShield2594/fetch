@@ -703,6 +703,11 @@ class PlayerRuntimeController(
     internal var nextSourceJob: Job? = null
     /** A stream that failed after it started playing, being recovered at its position. */
     internal var midPlaybackRecovery: MidPlaybackRecovery? = null
+    /**
+     * The one-line note shown once a quiet recovery (a fresh link for the same source) has played
+     * steadily again; null when there is nothing to say.
+     */
+    internal var pendingRecoveryNote: String? = null
     /** The stream on screen was chosen by hand, so a placeholder clip plays on with a notice (#969). */
     internal var currentStreamPickedByUser: Boolean = !navigationArgs.autoPlayNav && !navigationArgs.autoSelected
     /** The stream url already judged placeholder-or-not, so the check runs once per stream. */

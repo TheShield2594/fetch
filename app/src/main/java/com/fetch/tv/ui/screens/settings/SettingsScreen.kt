@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Extension
@@ -148,6 +149,7 @@ internal fun settingsPageIcon(category: SettingsCategory): SettingsPageIcon {
     return when (category) {
         SettingsCategory.ACCOUNT -> SettingsPageIcon(Icons.Default.Person)
         SettingsCategory.PROFILES -> SettingsPageIcon(Icons.Default.People)
+        SettingsCategory.CHECK_EVERYTHING -> SettingsPageIcon(Icons.Default.CheckCircle)
         SettingsCategory.PHONE -> SettingsPageIcon(Icons.Rounded.PhoneAndroid)
         SettingsCategory.APPEARANCE -> SettingsPageIcon(Icons.Default.Palette)
         SettingsCategory.LAYOUT -> SettingsPageIcon(Icons.Default.GridView)
@@ -820,6 +822,13 @@ internal fun SettingsScreen(
                                 openPageUnderEntry(result.category)
                             }
                         },
+                        onOpenPage = { target ->
+                            val entry = visibleCategories.railEntryFor(target)
+                            visibleSections.firstOrNull { it.category == entry }?.let { section ->
+                                onSectionClick(section)
+                                openPageUnderEntry(target)
+                            }
+                        },
                         onNavigateToManageProfiles = onNavigateToManageProfiles,
                         onNavigateToStats = onNavigateToStats,
                         onNavigateToAddons = onNavigateToAddons,
@@ -924,6 +933,8 @@ private fun SettingsPageContent(
     onSearchChangedOnlyChange: (Boolean) -> Unit,
     changedSettings: Set<SettingsSearchKey>,
     onOpenSearchResult: (SettingsSearchEntry) -> Unit,
+    /** Opens another Settings page, as a row's next step (Check everything → Account). */
+    onOpenPage: (SettingsCategory) -> Unit,
     onNavigateToManageProfiles: () -> Unit,
     onNavigateToStats: () -> Unit,
     onNavigateToAddons: () -> Unit,
@@ -942,6 +953,16 @@ private fun SettingsPageContent(
         SettingsCategory.PROFILES -> ProfileSettingsContent(
             onManageProfiles = onNavigateToManageProfiles,
             onOpenStats = onNavigateToStats,
+            initialFocusRequester = pageFocusRequester
+        )
+        SettingsCategory.CHECK_EVERYTHING -> CheckEverythingContent(
+            onNavigateToAddons = onNavigateToAddons,
+            // Account is the main profile's page: another profile is told to switch instead.
+            onOpenAccount = if (SettingsCategory.ACCOUNT in visibleCategories) {
+                { onOpenPage(SettingsCategory.ACCOUNT) }
+            } else {
+                null
+            },
             initialFocusRequester = pageFocusRequester
         )
         SettingsCategory.PHONE -> com.fetch.tv.ui.screens.phone.PhoneHubSettingsContent(

@@ -78,7 +78,7 @@ internal fun PlayerRuntimeController.forgetReusedStreamLink() {
 
 internal fun PlayerRuntimeController.showPlaceholderNotice(text: String) {
     hidePlayerEngineSwitchInfoJob?.cancel()
-    _uiState.update { it.copy(showPlayerEngineSwitchInfo = true, playerEngineSwitchInfoText = text) }
+    _uiState.update { it.copy(showPlayerEngineSwitchInfo = true, playerEngineSwitchInfoIsNote = false, playerEngineSwitchInfoText = text) }
     hidePlayerEngineSwitchInfoJob = scope.launch {
         delay(4000)
         _uiState.update { state -> state.copy(showPlayerEngineSwitchInfo = false) }

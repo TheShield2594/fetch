@@ -95,8 +95,12 @@ class StreamScreenViewModel @Inject constructor(
     profileManager: com.fetch.tv.core.profile.ProfileManager,
     private val parentalControls: com.fetch.tv.core.parental.ParentalControls,
     private val screenTime: com.fetch.tv.core.parental.ScreenTimeManager,
+    private val addonHealthTracker: com.fetch.tv.core.streams.AddonHealthTracker,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+    // A profile that uses the main profile's addons can't turn one off.
+    private val canTurnOffAddons: Boolean =
+        !com.fetch.tv.ui.screens.addon.AddonManagementAccess.isReadOnly(profileManager.activeProfile)
     private var autoPlayHandledForSession = false
     private var directAutoPlayModeInitializedForSession = false
     private var directAutoPlayFlowEnabledForSession = false
@@ -328,6 +332,7 @@ class StreamScreenViewModel @Inject constructor(
                     it.copy(
                         isLoading = true,
                         error = null,
+                        searchProblem = null,
                         selectedAddonFilter = null,
                         filteredStreams = emptyList()
                     )
@@ -524,6 +529,8 @@ class StreamScreenViewModel @Inject constructor(
                 it.copy(
                     isLoading = forceRefresh || it.allStreams.isEmpty(),
                     error = null,
+                    searchProblem = null,
+                    failingAddon = null,
                     showDirectAutoPlayOverlay = if (directFlowActive) true else it.showDirectAutoPlayOverlay
                 )
             }
@@ -708,6 +715,7 @@ class StreamScreenViewModel @Inject constructor(
                         bestSoFarStream = bestSoFarStream,
                         bestSoFar = bestSoFar,
                         error = null,
+                        searchProblem = null,
                         showDirectAutoPlayOverlay = if (directAutoPlayFlowEnabledForSession || it.autoPlayPlaybackInfo != null) {
                             true
                         } else {
@@ -757,6 +765,10 @@ class StreamScreenViewModel @Inject constructor(
             var timeoutElapsed = false
             val isUnlimitedTimeout = playerSettings.streamAutoPlayTimeoutSeconds == PlayerSettings.STREAM_AUTOPLAY_TIMEOUT_UNLIMITED
 
+            // Addons and media servers asked: none means nothing installed handles this kind of title.
+            val askedSourceCount = installedAddons.count { it.supportsStreamResource(contentType, videoId) } +
+                serverSourceNames.size
+            var latestOutcomes: Map<String, com.fetch.tv.domain.model.StreamSourceOutcome> = emptyMap()
             val streamLoadInner = launch {
                 var previousResult: NetworkResult<List<AddonStreams>>? = null
                 streamRepository.searchStreamsFromAllSources(
@@ -776,6 +788,7 @@ class StreamScreenViewModel @Inject constructor(
                     // Each source says how it finished (also when the search is replayed from the
                     // session cache), so its chip settles as soon as it is done.
                     settleSourceChips(update.sourceOutcomes)
+                    latestOutcomes = latestOutcomes + update.sourceOutcomes
                     val result = update.result
                     // An update that only adds a source's outcome repeats the same result.
                     if (result === previousResult) return@collect
@@ -845,10 +858,14 @@ class StreamScreenViewModel @Inject constructor(
                             if (directAutoPlayFlowEnabledForSession) {
                                 directAutoPlayFlowEnabledForSession = false
                             }
+                            // The addon-by-addon detail is for the log and the health panel; the
+                            // screen says what happened in one sentence, with one next step.
+                            Log.w(TAG, "No streams: ${result.message}")
                             updateUiStateIfChanged {
                                 it.copy(
                                     isLoading = false,
                                     error = result.message,
+                                    searchProblem = classifySourcesSearch(askedSourceCount, latestOutcomes.values),
                                     isDirectAutoPlayFlow = false,
                                     showDirectAutoPlayOverlay = false,
                                     directAutoPlayMessage = null
@@ -877,6 +894,7 @@ class StreamScreenViewModel @Inject constructor(
                     (lastSuccessData ?: embeddedGroup?.let { emptyList() })?.let { applySuccess(it, isAllLoaded = true) }
                 }
                 markRemainingSourceChipsAsError()
+                suggestTurningOffFailingAddon()
                 if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                     directAutoPlayFlowEnabledForSession = false
                     // All addons finished with no instant stream to auto-play: drop the loader and
@@ -1094,6 +1112,43 @@ class StreamScreenViewModel @Inject constructor(
         updateUiStateIfChanged { state ->
             val settled = settlePendingSourceChips(state.sourceChips, outcomes)
             if (settled === state.sourceChips) state else state.copy(sourceChips = settled)
+        }
+    }
+
+    /** The addon the failing-addon note would turn off, picked when the note was offered. */
+    private var failingAddonBaseUrl: String? = null
+
+    /**
+     * Once a search is over: offer to turn off an addon that failed it and has been silent for
+     * days. Searches and addon health go by display name, which two addons can share, so the
+     * offer is only made when exactly one enabled addon has that name: never a guess.
+     */
+    private fun suggestTurningOffFailingAddon() {
+        if (!canTurnOffAddons) return
+        val failed = _uiState.value.sourceChips.filter { it.status.isFailed }.map { it.name }
+        val failing = failingAddonToTurnOff(failed, addonHealthTracker.health.value, System.currentTimeMillis())
+        if (failing == null) {
+            failingAddonBaseUrl = null
+            updateUiStateIfChanged { it.copy(failingAddon = null) }
+            return
+        }
+        viewModelScope.launch {
+            val matches = addonRepository.getInstalledAddons().first()
+                .filter { it.enabled && it.displayName == failing.name }
+            val only = matches.singleOrNull()
+            failingAddonBaseUrl = only?.baseUrl
+            updateUiStateIfChanged { it.copy(failingAddon = failing.takeIf { only != null }) }
+        }
+    }
+
+    /** "Turn it off" on the failing-addon note: disables that addon for this profile. */
+    fun turnOffFailingAddon() {
+        val failing = _uiState.value.failingAddon ?: return
+        val baseUrl = failingAddonBaseUrl ?: return
+        failingAddonBaseUrl = null
+        viewModelScope.launch {
+            addonRepository.setAddonEnabled(baseUrl, false)
+            updateUiStateIfChanged { it.copy(failingAddon = null, turnedOffAddon = failing.name) }
         }
     }
 

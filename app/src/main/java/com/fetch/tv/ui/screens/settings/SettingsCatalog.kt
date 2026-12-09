@@ -35,6 +35,7 @@ internal enum class SettingsCategory(
     ACCOUNT(SettingsPageId.ACCOUNT),
     TRACKING(SettingsPageId.TRACKING),
     YOUTUBE(SettingsPageId.YOUTUBE),
+    CHECK_EVERYTHING(SettingsPageId.CHECK_EVERYTHING),
     PHONE(SettingsPageId.PHONE),
     ADVANCED(SettingsPageId.ADVANCED),
     DEBUG(SettingsPageId.DEBUG),

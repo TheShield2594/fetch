@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -45,10 +46,12 @@ import androidx.tv.material3.Text
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
 import com.fetch.tv.ui.theme.FetchTheme
+import com.fetch.tv.updater.UpdateUiState
 import com.fetch.tv.updater.model.AppUpdate
 import kotlinx.coroutines.launch
 
@@ -63,6 +66,93 @@ internal fun UpdateReleaseNotesDialog(
         markdown = update.notes.ifBlank { stringResource(R.string.update_no_release_notes) },
         onDismiss = onDismiss
     )
+}
+
+/**
+ * The release notes of the version installed now (#902), for About and for the "What's new"
+ * card's "See everything". Call loadInstalledNotes before showing it.
+ */
+@Composable
+internal fun InstalledReleaseNotesDialog(
+    state: UpdateUiState,
+    onDismiss: () -> Unit
+) {
+    MarkdownTextDialog(
+        title = stringResource(R.string.about_whats_new_in, BuildConfig.VERSION_NAME),
+        subtitle = null,
+        markdown = when {
+            state.installedNotes != null -> state.installedNotes.orEmpty()
+                .ifBlank { stringResource(R.string.update_no_release_notes) }
+            state.installedNotesFailed -> stringResource(R.string.servers_error_unreachable)
+            else -> "…"
+        },
+        onDismiss = onDismiss
+    )
+}
+
+/**
+ * Shown once, the first time Fetch opens on a new version: up to three plain lines, OK or Back
+ * to close, and "See everything" for the full release notes.
+ */
+@Composable
+internal fun WhatsNewDialog(
+    lines: List<String>,
+    onSeeEverything: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val okFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        okFocusRequester.requestFocusAfterFrames()
+    }
+
+    FetchDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.about_whats_new_in, BuildConfig.VERSION_NAME),
+        width = FetchTheme.sizes.settings.textDialogWidth
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
+            lines.forEach { line ->
+                Text(
+                    text = "•  $line",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = FetchTheme.colors.TextPrimary
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
+        ) {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.focusRequester(okFocusRequester),
+                colors = ButtonDefaults.colors(
+                    containerColor = FetchTheme.colors.Secondary,
+                    focusedContainerColor = FetchTheme.colors.SecondaryVariant,
+                    contentColor = FetchTheme.colors.OnSecondary,
+                    focusedContentColor = FetchTheme.colors.OnSecondaryVariant
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.full))
+            ) {
+                Text(stringResource(R.string.whats_new_ok))
+            }
+
+            Button(
+                onClick = onSeeEverything,
+                colors = ButtonDefaults.colors(
+                    containerColor = FetchTheme.colors.BackgroundCard,
+                    focusedContainerColor = FetchTheme.colors.FocusBackground,
+                    contentColor = FetchTheme.colors.TextPrimary,
+                    focusedContentColor = FetchTheme.colors.Primary
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.full))
+            ) {
+                Text(stringResource(R.string.whats_new_see_everything))
+            }
+        }
+    }
 }
 
 /**

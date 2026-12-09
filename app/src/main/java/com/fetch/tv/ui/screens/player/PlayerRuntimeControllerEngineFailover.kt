@@ -35,6 +35,7 @@ internal fun PlayerRuntimeController.maybeAutoSwitchInternalPlayerOnStartupError
         it.copy(
             internalPlayerEngine = targetEngine,
             showPlayerEngineSwitchInfo = true,
+            playerEngineSwitchInfoIsNote = false,
             playerEngineSwitchInfoText = switchMessage
         )
     }
@@ -88,6 +89,7 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(targetEngine: 
             choiceDialog = null,
             internalPlayerEngine = targetEngine,
             showPlayerEngineSwitchInfo = true,
+            playerEngineSwitchInfoIsNote = false,
             playerEngineSwitchInfoText = switchMessage
         )
     }

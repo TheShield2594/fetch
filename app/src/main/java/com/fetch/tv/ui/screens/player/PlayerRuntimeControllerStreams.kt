@@ -717,7 +717,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     userPicked: Boolean = resumePositionMs == null
 ) {
     // A source the user picks ends any recovery; a replacement carries it on.
-    if (userPicked) midPlaybackRecovery = null
+    if (userPicked) {
+        midPlaybackRecovery = null
+        pendingRecoveryNote = null
+    }
     errorBeforeSourcesPanel = null
     sourceStreamsScope?.cancel()
     sourceStreamsScope = null
@@ -1237,6 +1240,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
     // A failed episode's recovery state belongs to it: its position must not be where the next
     // episode starts, or where Retry seeks on it (TheShield2594/fetch#704).
     midPlaybackRecovery = null
+    pendingRecoveryNote = null
     errorBeforeSourcesPanel = null
     currentVideoId = targetVideoId
     currentSeason = targetVideo?.season ?: _uiState.value.episodeStreamsSeason ?: currentSeason

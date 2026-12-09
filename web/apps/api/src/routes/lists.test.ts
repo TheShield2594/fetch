@@ -1029,13 +1029,14 @@ describe("lists routes", () => {
 
     // #1394: a merge's new titles after an arranged list's own.
     describe("append", () => {
-      it("moves the named titles to the end in the order given and keeps the rest in place", async () => {
+      it("places the named unarranged titles after the arranged ones in the order given", async () => {
         prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
         prismaMock.listItem.findMany.mockResolvedValue([
-          { type: "movie", imdbId: "tt0" },
-          { type: "series", imdbId: "tt1" },
-          { type: "movie", imdbId: "tt2" },
-          { type: "movie", imdbId: "tt3" },
+          { type: "movie", imdbId: "tt0", position: 0 },
+          { type: "series", imdbId: "tt1", position: 1 },
+          { type: "movie", imdbId: "tt2", position: null },
+          { type: "movie", imdbId: "tt3", position: null },
+          { type: "movie", imdbId: "tt4", position: null },
         ]);
         const app = await buildApp();
 
@@ -1044,9 +1045,9 @@ describe("lists routes", () => {
           url: `/lists/${LIST_ID}/order`,
           payload: {
             items: [
-              { type: "movie", imdbId: "tt2" },
+              { type: "movie", imdbId: "tt3" },
               { type: "movie", imdbId: "tt9" },
-              { type: "movie", imdbId: "tt0" },
+              { type: "movie", imdbId: "tt2" },
             ],
             append: true,
           },
@@ -1054,14 +1055,34 @@ describe("lists routes", () => {
 
         expect(res.statusCode).toBe(204);
         expect(prismaMock.listItem.updateMany).not.toHaveBeenCalled();
-        // tt9 has left the list: skipped, not refused.
+        // tt9 has left the list: skipped, not refused. tt4 isn't named, so it
+        // stays unarranged (not written), for a later append to place.
         const [sql] = prismaMock.$executeRaw.mock.calls[0] as [{ values: unknown[] }];
         expect(sql.values).toEqual([
-          ["series", "movie", "movie", "movie"],
-          ["tt1", "tt3", "tt2", "tt0"],
+          ["movie", "series", "movie", "movie"],
+          ["tt0", "tt1", "tt3", "tt2"],
           [0, 1, 2, 3],
           LIST_ID,
         ]);
+      });
+
+      it("leaves a named title another request has already placed where it is", async () => {
+        prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
+        // Another tab arranged the list with tt2 first after the merge added it.
+        prismaMock.listItem.findMany.mockResolvedValue([
+          { type: "movie", imdbId: "tt2", position: 0 },
+          { type: "movie", imdbId: "tt0", position: 1 },
+        ]);
+        const app = await buildApp();
+
+        const res = await app.inject({
+          method: "PUT",
+          url: `/lists/${LIST_ID}/order`,
+          payload: { items: [{ type: "movie", imdbId: "tt2" }], append: true },
+        });
+
+        expect(res.statusCode).toBe(204);
+        expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
       });
 
       it.each([

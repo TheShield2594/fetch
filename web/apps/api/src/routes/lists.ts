@@ -870,12 +870,14 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // it in between, and the request is refused with a 409 instead of putting
   // their order back. Without it, a request behaves as it always has.
   //
-  // `append: true` (#1394) moves the named titles to the end of the order,
-  // in the order given, and keeps everything else in its place. It is how a
-  // merge puts its new titles after an arranged list's own: any number of
-  // them, a call per MAX_REORDER_ITEMS, and as it never restates anyone
-  // else's order it can't undo a reorder made meanwhile. A named title that
-  // has left the list since is skipped.
+  // `append: true` (#1394) puts the named titles that are still unarranged
+  // after the arranged ones, in the order given. It is how a merge places its
+  // new titles in an arranged list: any number of them, a call per
+  // MAX_REORDER_ITEMS. It never restates anyone else's order: a named title
+  // that has been given a place since (another tab arranged the list with it)
+  // keeps that place, one that has left the list is skipped, and the list's
+  // other unarranged titles stay unarranged, so the next call's titles are
+  // still there to place.
   // Every title of the list at its index in `ordered`, in one UPDATE. The
   // values go as three arrays rather than a VALUES row per title: a bound
   // parameter per value would hit Postgres's 65,535 limit on a large list.
@@ -934,14 +936,17 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (append) {
       await prisma.$transaction(async (tx) => {
         await lockList(tx, list.id);
-        const current = await readOrder(tx);
-        const present = new Set(current.map(keyOf));
-        const named = new Set(refs.map(keyOf));
-        const ordered = [
-          ...current.filter((ref) => !named.has(keyOf(ref))),
-          ...refs.filter((ref) => present.has(keyOf(ref))),
-        ];
-        await writePositions(tx, list.id, ordered);
+        const current = await tx.listItem.findMany({
+          where: { listId: list.id },
+          orderBy: LIST_ITEMS_ORDER_BY,
+          select: { type: true, imdbId: true, position: true },
+        });
+        const arranged = current.filter((item) => item.position !== null);
+        const unarranged = new Set(current.filter((item) => item.position === null).map(keyOf));
+        const placed = refs.filter((ref) => unarranged.has(keyOf(ref)));
+        // Only the arranged titles and the ones placed now are written; the
+        // rest keep their NULL.
+        if (placed.length > 0) await writePositions(tx, list.id, [...arranged, ...placed]);
       });
       return reply.code(204).send();
     }

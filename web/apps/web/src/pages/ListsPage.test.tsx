@@ -1291,6 +1291,34 @@ describe("ListsPage inside a list", () => {
     );
   });
 
+  // #1394: a quiet reload while arranging doesn't move the order the save is
+  // checked against, so another tab's newer order still makes it conflict.
+  it("checks a save against the order arranging started from, not one a quiet reload brought in", async () => {
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    await user.click(screen.getByRole("button", { name: "Reorder" }));
+    // Another tab arranges Mirror first; a title panel closing reloads this one quietly.
+    const theirs = ["tt-mirror", "tt-solaris", "tt-stalker"];
+    getListItems.mockClear();
+    getListItems.mockImplementation(async () => ({
+      items: three().items.map((item) => ({ ...item, position: theirs.indexOf(item.imdbId) })),
+    }));
+    closeTitlePanel(true);
+    await waitFor(() => expect(getListItems).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Move Mirror up" }));
+    await user.click(screen.getByRole("button", { name: "Save order" }));
+
+    // Diffed and fingerprinted against Solaris, Stalker, Mirror, the order
+    // arranging started from, so the server sees it's stale and refuses it.
+    expect(reorderList).toHaveBeenCalledWith(
+      SCIFI.id,
+      [expect.objectContaining({ imdbId: "tt-mirror" }), expect.objectContaining({ imdbId: "tt-stalker" })],
+      { from: 1, expected: filmsOrder("Stalker", "Mirror") }
+    );
+  });
+
   it("keeps a row picked up from the keyboard focused when End sends it past the rendered rows", async () => {
     const many = Array.from({ length: 100 }, (_, i) => itemIn(SCIFI, `Film${i}`));
     getListItems.mockResolvedValue({ items: many });
@@ -1938,19 +1966,47 @@ describe("ListsPage merging a list into another (#1265)", () => {
     ).toBeInTheDocument();
   });
 
-  // What the server does with an append: the named titles still in the list
-  // go to the end in the order given, and everything else keeps its place.
+  // What the server does with an append: the named titles still unarranged go
+  // after the arranged ones in the order given; everything else keeps its
+  // place, and the other unarranged titles stay unarranged.
   const serverAppend = async (_listId: string, items: { type: string; imdbId: string }[]) => {
     const key = (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`;
     const current = sortItems(horrorItems, "manual");
-    const byKey = new Map(current.map((item) => [key(item), item]));
-    const named = new Set(items.map(key));
-    const ordered = [
-      ...current.filter((item) => !named.has(key(item))),
-      ...items.filter((item) => byKey.has(key(item))).map((item) => byKey.get(key(item))!),
+    const arranged = current.filter((item) => item.position != null);
+    const unarranged = new Map(current.filter((item) => item.position == null).map((item) => [key(item), item]));
+    const placed = items.filter((item) => unarranged.has(key(item))).map((item) => unarranged.get(key(item))!);
+    const placedKeys = new Set(placed.map(key));
+    horrorItems = [
+      ...[...arranged, ...placed].map((item, position) => ({ ...item, position })),
+      ...current.filter((item) => item.position == null && !placedKeys.has(key(item))),
     ];
-    horrorItems = ordered.map((item, position) => ({ ...item, position }));
   };
+
+  it("leaves a new title another tab placed while the merge ran where that tab put it", async () => {
+    addToListBulk.mockImplementation(async (_listId, items) => {
+      // Another tab arranges Horror with Solaris first as soon as it's added.
+      horrorItems = [
+        ...horrorItems,
+        ...items.map((item) => ({ ...itemIn(HORROR, item.title ?? item.imdbId), addedAt: "2026-02-01T00:00:00.000Z" })),
+      ].map((item) => (item.imdbId === "tt-solaris" ? { ...item, position: -1 } : item));
+      return { added: items };
+    });
+    reorderList.mockImplementation(serverAppend);
+    const user = userEvent.setup();
+    renderPage(`/lists?list=${SCIFI.id}`);
+    await screen.findByText("Solaris");
+
+    const picker = await openMerge(user);
+    await user.click(picker.getByRole("button", { name: "Horror" }));
+
+    expect(await screen.findByText("Added 2 titles to Horror; 1 was already there")).toBeInTheDocument();
+    expect(sortItems(horrorItems, "manual").map((item) => item.imdbId)).toEqual([
+      "tt-solaris",
+      "tt-stalker",
+      "tt-alien",
+      "tt-mirror",
+    ]);
+  });
 
   it("places a merge of more than 5,000 titles in this list's order, 5,000 an append", async () => {
     // Oldest first, so the server's newest-first order for them is reversed.

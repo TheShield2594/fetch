@@ -6,7 +6,7 @@ const OTHER_PROFILE_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
   profile: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
-  helpSession: { findFirst: vi.fn(), update: vi.fn() },
+  helpSession: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
 };
 
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -272,7 +272,7 @@ describe("resolveProfileParam", () => {
       await resolveProfileParam(read, readReply as unknown as FastifyReply);
       expect(readReply.statusCode).toBeUndefined();
       expect(read.profileId).toBe(PROFILE_ID);
-      expect(prismaMock.helpSession.update).not.toHaveBeenCalled();
+      expect(prismaMock.helpSession.updateMany).not.toHaveBeenCalled();
 
       const write = helperRequest(PROFILE_ID, "PATCH");
       await resolveProfileParam(write, new FakeReply() as unknown as FastifyReply);
@@ -280,7 +280,7 @@ describe("resolveProfileParam", () => {
       // Marked changed once the change has been answered (index.ts), not before it is made.
       expect(write.helpChangeSessionId).toBe("help");
       expect(read.helpChangeSessionId).toBeUndefined();
-      expect(prismaMock.helpSession.update).not.toHaveBeenCalled();
+      expect(prismaMock.helpSession.updateMany).not.toHaveBeenCalled();
     });
 
     it("lets a helper signed in to the TV's own account past the PIN too", async () => {

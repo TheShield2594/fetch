@@ -477,14 +477,17 @@ fun YouTubePlayerOverlay(
                         )
                     }
                     if (canControl) {
-                        Text(
-                            text = stringResource(R.string.youtube_actions_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f)
-                        )
+                        // YouTube Kids has no actions panel (Up does nothing) and no details page.
+                        if (!kidsMode) {
+                            Text(
+                                text = stringResource(R.string.youtube_actions_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
                         // The bottom of the screen is the seek bar's, with the chapter's name.
                         Text(
-                            text = stringResource(R.string.youtube_options_hint),
+                            text = stringResource(if (kidsMode) R.string.youtube_kids_options_hint else R.string.youtube_options_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = FetchTheme.colors.Player.TextSecondary
                         )

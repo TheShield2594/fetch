@@ -26,8 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
-import com.fetch.tv.data.local.KidsRules
-import com.fetch.tv.data.local.ProfileRestrictions
 import com.fetch.tv.ui.components.ErrorState
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.screens.detail.requestFocusAfterFrames
@@ -90,7 +88,12 @@ fun YouTubeKidsScreen(viewModel: YouTubeViewModel = hiltViewModel()) {
                         label = tab.title,
                         selected = kids.selectedTab == index,
                         onClick = { viewModel.selectKidsTab(index) },
-                        modifier = if (index == kids.selectedTab) Modifier.focusRequester(firstTabFocus) else Modifier
+                        // The selected tab, or the first when the home opened on a section that isn't one.
+                        modifier = if (index == kids.selectedTab.coerceIn(0, kids.tabs.lastIndex)) {
+                            Modifier.focusRequester(firstTabFocus)
+                        } else {
+                            Modifier
+                        }
                     )
                 }
             }
@@ -165,10 +168,3 @@ fun YouTubeKidsScreen(viewModel: YouTubeViewModel = hiltViewModel()) {
 }
 
 private const val KIDS_GRID_COLUMNS = 4
-
-/**
- * Whether YouTube Kids is in the sidebar: on a restricted profile whose kids rules turn it on.
- * Turning on "Approved titles only" turns the rule off, and the parent may turn it back on.
- */
-internal fun youTubeKidsInSidebar(restrictions: ProfileRestrictions, kidsRules: KidsRules?): Boolean =
-    restrictions.isRestricted && kidsRules?.youTubeKids == true

@@ -248,7 +248,7 @@ data class YouTubeBrowsePage(
 data class YouTubeKidsState(
     val tabs: List<YouTubeKidsTab> = emptyList(),
     val selectedTab: Int = 0,
-    /** Each loaded tab's videos, by its index in [tabs]. */
+    /** Each loaded tab's videos, by its index in [tabs]; [UNLISTED_TAB] for an opening section that isn't one. */
     val videos: Map<Int, List<YouTubeVideo>> = emptyMap(),
     val isLoading: Boolean = true,
     /** The tab showing couldn't be loaded, or had nothing: "YouTube Kids isn't available right now". */
@@ -256,6 +256,11 @@ data class YouTubeKidsState(
 ) {
     val currentVideos: List<YouTubeVideo>
         get() = videos[selectedTab].orEmpty()
+
+    companion object {
+        /** [selectedTab] when the home opened on a section its tab list doesn't name. */
+        const val UNLISTED_TAB = -1
+    }
 }
 
 data class YouTubeUiState(
@@ -468,8 +473,9 @@ class YouTubeViewModel @Inject constructor(
                 _uiState.update { it.copy(kids = YouTubeKidsState(isLoading = false, failed = true)) }
                 return@launch
             }
-            val selected = home.selectedTab ?: 0
-            // A home whose tab list YouTube left out still plays what it sent.
+            // Videos from a section that isn't one of the tabs are kept apart from them, so no
+            // tab is labelled with them and every tab still loads its own.
+            val selected = home.selectedTab ?: YouTubeKidsState.UNLISTED_TAB
             val tabs = home.tabs
             _uiState.update {
                 it.copy(
@@ -517,7 +523,11 @@ class YouTubeViewModel @Inject constructor(
     /** Retry after "isn't available": the tab showing again, or the whole home when it never loaded. */
     fun retryKids() {
         val kids = _uiState.value.kids ?: return
-        if (kids.tabs.isEmpty() || kids.videos.isEmpty()) loadKidsHome() else selectKidsTab(kids.selectedTab)
+        if (kids.tabs.isEmpty() || kids.videos.isEmpty() || kids.selectedTab !in kids.tabs.indices) {
+            loadKidsHome()
+        } else {
+            selectKidsTab(kids.selectedTab)
+        }
     }
 
     /** Whether [video] is one the kids feed showed; only those play on the YouTube Kids screen. */

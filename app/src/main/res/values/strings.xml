@@ -3543,6 +3543,7 @@
     <string name="youtube_hide_watched_title">Hide watched videos</string>
     <string name="youtube_hide_watched_subtitle">Leave out videos you’ve watched to the end. History still lists them</string>
     <string name="youtube_options_hint">Press down for captions, quality, speed, chapters and details</string>
+    <string name="youtube_kids_options_hint">Press down for captions, quality and speed</string>
     <string name="youtube_options_title">Playback</string>
     <string name="youtube_options_captions">Captions</string>
     <string name="youtube_options_speed">Speed</string>

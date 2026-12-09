@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.fetch.tv.core.parental.ScreenTimeManager
 import com.fetch.tv.core.parental.ScreenTimeStatus
+import com.fetch.tv.core.parental.youTubeKidsOpen
 import com.fetch.tv.data.local.KidsRules
 import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.data.local.PlayerSettingsDataStore
@@ -188,6 +189,22 @@ class YouTubeKidsViewModelTest {
     }
 
     @Test
+    fun `videos from a section that isn't one of the tabs aren't filed under the first tab`() {
+        coEvery { youTubeService.loadKidsHome() } returns home.copy(selectedTab = null, videos = listOf(video("opening")))
+        coEvery { youTubeService.loadKidsTab("shows") } returns shows
+        val viewModel = viewModel()
+
+        assertEquals(YouTubeKidsState.UNLISTED_TAB, viewModel.kids().selectedTab)
+        assertEquals(listOf("opening"), viewModel.kids().currentVideos.map { it.videoId })
+
+        // The first tab loads its own videos rather than showing the opening section's.
+        viewModel.selectKidsTab(0)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(shows, viewModel.kids().currentVideos)
+        coVerify(exactly = 1) { youTubeService.loadKidsTab("shows") }
+    }
+
+    @Test
     fun `a tab that fails is unavailable on its own`() {
         coEvery { youTubeService.loadKidsTab("music") } throws IllegalStateException("offline")
         val viewModel = viewModel()
@@ -314,11 +331,11 @@ class YouTubeKidsViewModelTest {
     }
 
     @Test
-    fun `the sidebar offers YouTube Kids only on a restricted profile with the rule on`() {
+    fun `YouTube Kids is open only to a kids profile with the rule on`() {
         val kidsProfile = ProfileRestrictions(isKidsProfile = true)
-        assertTrue(youTubeKidsInSidebar(kidsProfile, KidsRules(youTubeKids = true)))
-        assertFalse(youTubeKidsInSidebar(kidsProfile, KidsRules(youTubeKids = false)))
-        assertFalse(youTubeKidsInSidebar(kidsProfile, null))
-        assertFalse(youTubeKidsInSidebar(ProfileRestrictions.None, KidsRules(youTubeKids = true)))
+        assertTrue(youTubeKidsOpen(kidsProfile, KidsRules(youTubeKids = true)))
+        assertFalse(youTubeKidsOpen(kidsProfile, KidsRules(youTubeKids = false)))
+        assertFalse(youTubeKidsOpen(kidsProfile, KidsRules.Default))
+        assertFalse(youTubeKidsOpen(ProfileRestrictions.None, KidsRules(youTubeKids = true)))
     }
 }

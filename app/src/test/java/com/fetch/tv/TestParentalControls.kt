@@ -30,4 +30,5 @@ fun unrestrictedParentalControls(): ParentalControls = mockk(relaxed = true) {
     every { parentLists } returns MutableStateFlow(emptyList())
     every { autoplayEpisodeCap() } returns null
     every { youTubeKidsAllowed() } returns false
+    every { youTubeKidsEnabled } returns MutableStateFlow(false)
 }

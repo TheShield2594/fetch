@@ -984,11 +984,12 @@ open class MainActivity : ComponentActivity() {
 
                     // YouTube Kids (#972) instead, on a kids profile whose parent turned it on in its
                     // kids rules. It needs no YouTube sign-in. Regular YouTube stays hidden there.
-                    val activeKidsRules by parentalControls.activeKidsRules.collectAsStateWithLifecycle()
-                    val youTubeKidsInSidebar =
-                        com.fetch.tv.ui.screens.youtube.youTubeKidsInSidebar(parentalRestrictions, activeKidsRules)
-                    LaunchedEffect(youTubeKidsInSidebar, currentRoute) {
-                        if (youTubeKidsInSidebar) return@LaunchedEffect
+                    // Null until the profile and its rules have loaded, so a restored YouTube Kids
+                    // screen isn't closed on the defaults read before them.
+                    val youTubeKidsEnabled by parentalControls.youTubeKidsEnabled.collectAsStateWithLifecycle()
+                    val youTubeKidsInSidebar = youTubeKidsEnabled == true
+                    LaunchedEffect(youTubeKidsEnabled, currentRoute) {
+                        if (youTubeKidsEnabled != false) return@LaunchedEffect
                         if (currentRoute == Screen.YouTubeKids.route) {
                             navController.navigate(Screen.Home.route) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }

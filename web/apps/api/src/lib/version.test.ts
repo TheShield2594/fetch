@@ -4,7 +4,8 @@ import { API_VERSION, MIN_TV_APP, compareVersions, isTvAppTooOld, parseAppVersio
 describe("version", () => {
   it("reads the server's version from package.json", () => {
     const info = versionInfo();
-    expect(info.server).toMatch(/^\d+\.\d+\.\d+$/);
+    // major.minor.patch, with an optional pre-release (2.0.0-beta.1), as scripts/set-version.sh allows.
+    expect(info.server).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$/);
     expect(info.apiVersion).toBe(API_VERSION);
     expect(info.minTvApp).toBe(MIN_TV_APP);
     expect(info.features).toContain("sync-report");
@@ -13,6 +14,7 @@ describe("version", () => {
   it("parses a TV build's version, ignoring what follows the numbers", () => {
     expect(parseAppVersion("1.9.1")).toEqual([1, 9, 1]);
     expect(parseAppVersion("v2.0.0-debug")).toEqual([2, 0, 0]);
+    expect(parseAppVersion("2.0.0-beta.1")).toEqual([2, 0, 0]);
     expect(parseAppVersion("2.0 (beta)")).toEqual([2, 0]);
     expect(parseAppVersion("dev")).toBeNull();
     expect(parseAppVersion(undefined)).toBeNull();

@@ -94,7 +94,7 @@ class CheckEverythingViewModel @Inject constructor(
     fun checkStorage() {
         viewModelScope.launch {
             _storage.value = withContext(Dispatchers.IO) {
-                runCatching { StorageCheck(context.filesDir.usableSpace) }.getOrNull()
+                runSuspendCatching { StorageCheck(context.filesDir.usableSpace) }.getOrNull()
             }
         }
     }

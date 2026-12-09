@@ -109,7 +109,7 @@ internal fun WhatsNewDialog(
     FetchDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.about_whats_new_in, BuildConfig.VERSION_NAME),
-        width = 560.dp
+        width = FetchTheme.sizes.settings.textDialogWidth
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
             lines.forEach { line ->
@@ -134,7 +134,7 @@ internal fun WhatsNewDialog(
                     contentColor = FetchTheme.colors.OnSecondary,
                     focusedContentColor = FetchTheme.colors.OnSecondaryVariant
                 ),
-                shape = ButtonDefaults.shape(RoundedCornerShape(50))
+                shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.full))
             ) {
                 Text(stringResource(R.string.whats_new_ok))
             }
@@ -147,7 +147,7 @@ internal fun WhatsNewDialog(
                     contentColor = FetchTheme.colors.TextPrimary,
                     focusedContentColor = FetchTheme.colors.Primary
                 ),
-                shape = ButtonDefaults.shape(RoundedCornerShape(50))
+                shape = ButtonDefaults.shape(RoundedCornerShape(FetchTheme.radii.full))
             ) {
                 Text(stringResource(R.string.whats_new_see_everything))
             }

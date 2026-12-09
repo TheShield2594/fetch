@@ -34,7 +34,7 @@ internal fun AboutPage(state: AppState) {
             when {
                 mpv == null -> "Checking…"
                 mpv.path != null -> tr("mpv at %1\$s", mpv.path)
-                else -> tr("mpv isn't installed, so streams can't play (YouTube opens in your browser). Install it: %1\$s.", com.fetch.desktop.player.MpvInstall.command())
+                else -> tr("mpv isn't installed, so mpv's window can't play streams (the built-in player still can, with libmpv). Install it: %1\$s.", com.fetch.desktop.player.MpvInstall.command())
             }
         )
         SettingsRow("Settings folder", AppDirs.config.absolutePath)

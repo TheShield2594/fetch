@@ -107,17 +107,22 @@ private fun ProfileApp(profiles: ProfilesState, profile: DesktopProfile) {
 
     val snackbar = remember { SnackbarHostState() }
     val message = state.message
-    LaunchedEffect(message) {
+    // The action is part of the key: the same text with a new link restarts it with that link.
+    val messageAction = state.messageAction?.takeIf { it.text == message }
+    LaunchedEffect(message, messageAction) {
         if (message != null) {
             // A button only for the message it was set with ("Copy link" for a link mpv couldn't play).
-            val action = state.messageAction?.takeIf { it.text == message }
+            val action = messageAction
             val result = snackbar.showSnackbar(
                 tr(message),
                 actionLabel = action?.let { tr(it.label) },
                 duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short
             )
-            state.message = null
-            if (state.messageAction === action) state.messageAction = null
+            // Only this message: a newer one set meanwhile stays to be shown.
+            if (state.message == message && state.messageAction === action) {
+                state.message = null
+                state.messageAction = null
+            }
             if (result == SnackbarResult.ActionPerformed) action?.run?.invoke()
         }
     }

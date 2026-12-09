@@ -99,7 +99,9 @@ object ExternalPlayer {
         val target = playableTarget(stream) ?: return null
         if (mpv == null) return if (isYouTubePage(target)) listOf("xdg-open", target) else null
         // A Flatpak mpv is given the directory of the socket and the private files.
-        val shared = (ipcSocket?.parentFile ?: privateLaunch?.playlist?.parentFile)?.takeIf { mpv.isFlatpak }
+        // Only Fetch's own folder: never a directory it shares with other programs' sockets.
+        val shared = (ipcSocket?.parentFile ?: privateLaunch?.playlist?.parentFile)
+            ?.takeIf { mpv.isFlatpak && it.name == OWN_DIR_NAME }
         return buildList {
             addAll(mpv.launcher(shared))
             add("--force-window=immediate")
@@ -180,24 +182,35 @@ object ExternalPlayer {
         }
     }
 
+    /** The name of Fetch's own folder for mpv's socket and launch files ([ownDir]). */
+    internal const val OWN_DIR_NAME = "fetch-mpv"
+
     /**
-     * Fetch's folder in the user's runtime directory (private to them), else that directory, else
-     * the temp directory. A folder of its own is what a Flatpak mpv is let into ([Mpv.launcher]).
+     * Fetch's own folder (mode 700) for mpv's socket and launch files: in the user's runtime
+     * directory, else in their cache directory. Null when neither can be made. A Flatpak mpv is
+     * let into this folder only ([Mpv.launcher]), never a directory it shares with anything else.
      */
-    private fun privateDir(): File {
+    private fun ownDir(): File? {
         val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
             ?.takeIf { it.isDirectory && it.canWrite() }
-            ?: return File(System.getProperty("java.io.tmpdir"))
-        val own = File(runtime, "fetch-mpv")
-        val ready = runCatching {
+        val cache = (System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.cache"))
+            .let(::File)
+        return listOfNotNull(runtime, cache).firstNotNullOfOrNull { parent -> ownFolderIn(parent) }
+    }
+
+    private fun ownFolderIn(parent: File): File? {
+        val own = File(parent, OWN_DIR_NAME)
+        return runCatching {
             if (!own.isDirectory) {
                 val attrs = java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
                 java.nio.file.Files.createDirectories(own.toPath(), attrs)
             }
-            own.isDirectory && own.canWrite()
-        }.getOrDefault(false)
-        return if (ready) own else runtime
+            own.takeIf { it.isDirectory && it.canWrite() }
+        }.getOrNull()
     }
+
+    /** [ownDir], else the temp directory (for an mpv on the PATH, which isn't sandboxed). */
+    private fun privateDir(): File = ownDir() ?: File(System.getProperty("java.io.tmpdir"))
 
     /**
      * [options] are extra mpv options from the player settings ([MpvArgs]). With [captureOutput],
@@ -215,8 +228,15 @@ object ExternalPlayer {
         if (mpv == null) {
             playableTarget(stream)?.takeUnless(::isYouTubePage)?.let { return missingMpv(it) }
         }
-        val socket = mpv?.let { newIpcSocket() }
-        val privateLaunch = mpv?.let { PrivateLaunch.create(stream) }
+        // A Flatpak mpv can only reach Fetch's own folder: without one, it starts without the
+        // socket and the private files (no position follow-up, the link on its command line).
+        val dir = when {
+            mpv == null -> null
+            mpv.isFlatpak -> ownDir()
+            else -> privateDir()
+        }
+        val socket = dir?.let(::newIpcSocket)
+        val privateLaunch = dir?.let { PrivateLaunch.create(stream, it) }
         val command = command(stream, title, mpv, ipcSocket = socket, options = options, start = start, privateLaunch = privateLaunch)
         if (command == null) {
             privateLaunch?.delete()
@@ -312,8 +332,8 @@ object ExternalPlayer {
             .take(200)
 
     /** A fresh socket path in the user's runtime directory (or the temp directory). */
-    private fun newIpcSocket(): File =
-        File(privateDir(), "fetch-mpv-${ProcessHandle.current().pid()}-${System.nanoTime()}.sock")
+    private fun newIpcSocket(dir: File): File =
+        File(dir, "fetch-mpv-${ProcessHandle.current().pid()}-${System.nanoTime()}.sock")
 
     /** The link mpv opens for [stream], or null when Fetch can't play it. */
     fun playableUrl(stream: Stream): String? = playableTarget(stream)

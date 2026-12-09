@@ -101,6 +101,19 @@ class ExternalPlayerTest {
     }
 
     @Test
+    fun `flatpak mpv is never let into a folder that isn't Fetch's own`() {
+        val socket = java.io.File("/run/user/1000/fetch-mpv-1.sock")
+        val command = ExternalPlayer.command(
+            stream(url = "https://cdn.example/a.mkv"),
+            title = "Movie",
+            mpv = ExternalPlayer.Mpv.flatpak("/usr/bin/flatpak"),
+            ipcSocket = socket
+        )!!
+        assertFalse(command.any { it.startsWith("--filesystem") })
+        assertEquals(listOf("/usr/bin/flatpak", "run", "io.mpv.Mpv"), command.take(3))
+    }
+
+    @Test
     fun `flatpak filesystem names the runtime folder as xdg-run`() {
         assertEquals("xdg-run/fetch-mpv", ExternalPlayer.flatpakFilesystem(java.io.File("/run/user/1000/fetch-mpv"), "/run/user/1000"))
         assertEquals("/tmp", ExternalPlayer.flatpakFilesystem(java.io.File("/tmp"), "/run/user/1000"))

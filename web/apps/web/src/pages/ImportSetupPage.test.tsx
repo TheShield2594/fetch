@@ -1,0 +1,240 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenedSetupShare, Profile, TvAddon } from "../api";
+import { ImportSetupPage } from "./ImportSetupPage";
+
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return {
+    ...actual,
+    api: {
+      openSetupShare: vi.fn(),
+      getProfiles: vi.fn(),
+      getTvAddons: vi.fn(),
+      replaceTvAddons: vi.fn(),
+      getTvSettings: vi.fn(),
+      saveTvSettings: vi.fn(),
+    },
+  };
+});
+
+const { api, ApiError, runtimeConfig } = await import("../api");
+const openSetupShare = vi.mocked(api.openSetupShare);
+const getProfiles = vi.mocked(api.getProfiles);
+const getTvAddons = vi.mocked(api.getTvAddons);
+const replaceTvAddons = vi.mocked(api.replaceTvAddons);
+const getTvSettings = vi.mocked(api.getTvSettings);
+const saveTvSettings = vi.mocked(api.saveTvSettings);
+
+const MAIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const SAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const KID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const LOCKED = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
+const LINK = `https://theirs.example/shared/setup/ABCD-EFGH-JKMN?api=${encodeURIComponent("https://theirs.example/api")}`;
+const CINEMETA = "https://v3-cinemeta.strem.io/manifest.json";
+const TORRENTIO = "https://torrentio.strem.fun/manifest.json";
+const SUBS = "https://opensubtitles-v3.strem.io/manifest.json";
+
+const mainProfile: Profile = { id: MAIN, name: "Jo", hasPin: false };
+const sam: Profile = { id: SAM, name: "Sam", hasPin: false };
+const kid: Profile = {
+  id: KID,
+  name: "Mia",
+  hasPin: false,
+  parental: { isKidsProfile: true, maxRating: null, allowUnrated: false },
+};
+const locked: Profile = { id: LOCKED, name: "Alex", hasPin: true };
+
+const shared = (changes: Partial<OpenedSetupShare> = {}): OpenedSetupShare => ({
+  label: "Pat",
+  expiresAt: "2026-12-16T12:00:00.000Z",
+  fromThisWebsite: false,
+  addons: [
+    { name: "Cinemeta", manifestUrl: CINEMETA },
+    { name: "Torrentio", manifestUrl: TORRENTIO },
+    { name: "Subtitles", manifestUrl: SUBS },
+  ],
+  settings: { theme: "dark" },
+  ...changes,
+});
+
+const addon = (id: string, name: string, manifestUrl: string, enabled = true): TvAddon => ({
+  id,
+  manifestUrl,
+  position: 0,
+  enabled,
+  addonId: id,
+  name,
+  version: "1.0.0",
+  description: null,
+  logo: null,
+  types: ["movie"],
+  resources: ["stream"],
+  catalogs: [],
+  configurable: false,
+  configureUrl: null,
+  reachable: true,
+  manifestFetchedAt: null,
+});
+
+function renderPage(entry = `/import-setup?link=${encodeURIComponent(LINK)}`) {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <ImportSetupPage />
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  runtimeConfig.setProfileId(SAM);
+  openSetupShare.mockResolvedValue({ share: shared() });
+  getProfiles.mockResolvedValue({ profiles: [mainProfile, sam, kid, locked] });
+  // Sam has Cinemeta already, and a disabled addon of their own.
+  getTvAddons.mockImplementation(async (profileId: string) => ({
+    addons:
+      profileId === SAM
+        ? [addon("c", "Cinemeta", CINEMETA), addon("own", "Mine", "https://mine.example/manifest.json", false)]
+        : [addon("m", "Main's", "https://main.example/manifest.json")],
+    updatedAt: null,
+  }));
+  replaceTvAddons.mockResolvedValue({ addons: [] });
+  getTvSettings.mockResolvedValue({ settings: {} as never, version: 4, updatedAt: null });
+  saveTvSettings.mockResolvedValue({ settings: {} as never, version: 5, updatedAt: null });
+});
+
+describe("ImportSetupPage", () => {
+  it("opens the link it was given and shows what's in it, with installed addons disabled", async () => {
+    renderPage();
+
+    expect(screen.getByRole("textbox", { name: "Link or code" })).toHaveValue(LINK);
+    await waitFor(() => expect(openSetupShare).toHaveBeenCalledWith(LINK));
+    expect(openSetupShare).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("heading", { name: "Pat's setup" })).toBeInTheDocument();
+
+    const cinemeta = await screen.findByRole("checkbox", { name: /Cinemeta/ });
+    await waitFor(() => expect(cinemeta).toBeDisabled());
+    expect(cinemeta).not.toBeChecked();
+    expect(cinemeta.closest("label")).toHaveTextContent("Already installed");
+    expect(screen.getByRole("checkbox", { name: /Torrentio/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Subtitles/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Use their TV settings/ })).not.toBeChecked();
+    expect(screen.getByText(/replaces Sam's TV settings/)).toBeInTheDocument();
+  });
+
+  it("offers no kids profile, and a PIN profile only when it's the open one", async () => {
+    renderPage();
+
+    const select = await screen.findByRole("combobox", { name: "Add to" });
+    expect(select).toHaveValue(SAM);
+    const options = within(select).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["Jo", "Sam", "Alex (has a PIN)"]);
+    expect(options[2]).toBeDisabled();
+  });
+
+  it("adds the new addons after the ones there, then saves the settings", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Cinemeta/ })).toBeDisabled());
+    await user.click(screen.getByRole("checkbox", { name: /Subtitles/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Use their TV settings/ }));
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText("Added 1 addon and their settings to Sam. Your TVs pick it up in a few seconds.")).toBeInTheDocument();
+    expect(replaceTvAddons).toHaveBeenCalledWith(SAM, [
+      { manifestUrl: CINEMETA, enabled: true, name: "Cinemeta" },
+      { manifestUrl: "https://mine.example/manifest.json", enabled: false, name: "Mine" },
+      { manifestUrl: TORRENTIO, enabled: true, name: "Torrentio" },
+    ]);
+    expect(getTvSettings).toHaveBeenCalledWith(SAM);
+    expect(saveTvSettings).toHaveBeenCalledWith(SAM, { theme: "dark" }, 4);
+
+    // Read fresh, replace, then the settings: in that order.
+    const order = [
+      ...getTvAddons.mock.invocationCallOrder.map((n) => [n, "getAddons"] as const),
+      ...replaceTvAddons.mock.invocationCallOrder.map((n) => [n, "replace"] as const),
+      ...getTvSettings.mock.invocationCallOrder.map((n) => [n, "getSettings"] as const),
+      ...saveTvSettings.mock.invocationCallOrder.map((n) => [n, "save"] as const),
+    ]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, name]) => name);
+    // The first read is the page's own (which are installed); the last, its refresh after adding.
+    expect(order).toEqual(["getAddons", "getAddons", "replace", "getSettings", "save", "getAddons"]);
+  });
+
+  it("saves the settings over a TV's save once more on a 412", async () => {
+    const user = userEvent.setup();
+    saveTvSettings
+      .mockRejectedValueOnce(new ApiError("Changed elsewhere", 412))
+      .mockResolvedValueOnce({ settings: {} as never, version: 7, updatedAt: null });
+    getTvSettings
+      .mockResolvedValueOnce({ settings: {} as never, version: 4, updatedAt: null })
+      .mockResolvedValueOnce({ settings: {} as never, version: 6, updatedAt: null });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Cinemeta/ })).toBeDisabled());
+    await user.click(screen.getByRole("checkbox", { name: /Use their TV settings/ }));
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText(/Added 2 addons and their settings to Sam/)).toBeInTheDocument();
+    expect(saveTvSettings).toHaveBeenCalledTimes(2);
+    expect(saveTvSettings).toHaveBeenLastCalledWith(SAM, { theme: "dark" }, 6);
+  });
+
+  it("puts addons on the main profile's list for a profile that uses it", async () => {
+    const user = userEvent.setup();
+    getProfiles.mockResolvedValue({ profiles: [mainProfile, { ...sam, usesPrimaryAddons: true }, kid] });
+    renderPage();
+
+    expect(await screen.findByText("These go on Jo's addons, which Sam uses.")).toBeInTheDocument();
+    await waitFor(() => expect(getTvAddons).toHaveBeenCalledWith(MAIN));
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText(/Added 3 addons to Jo, which Sam uses\./)).toBeInTheDocument();
+    expect(replaceTvAddons).toHaveBeenCalledWith(MAIN, [
+      { manifestUrl: "https://main.example/manifest.json", enabled: true, name: "Main's" },
+      { manifestUrl: CINEMETA, enabled: true, name: "Cinemeta" },
+      { manifestUrl: TORRENTIO, enabled: true, name: "Torrentio" },
+      { manifestUrl: SUBS, enabled: true, name: "Subtitles" },
+    ]);
+    expect(getTvAddons).not.toHaveBeenCalledWith(SAM);
+    expect(saveTvSettings).not.toHaveBeenCalled();
+  });
+
+  it("refuses a profile whose main profile is locked behind a PIN", async () => {
+    getProfiles.mockResolvedValue({
+      profiles: [{ ...mainProfile, hasPin: true }, { ...sam, usesPrimaryAddons: true }, { id: "e", name: "Kim", hasPin: false }],
+    });
+    renderPage();
+
+    const select = await screen.findByRole("combobox", { name: "Add to" });
+    const options = within(select).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["Jo (has a PIN)", "Sam (uses Jo's addons, which has a PIN)", "Kim"]);
+    expect(select).toHaveValue("e");
+  });
+
+  it("shows the server's words for a link it won't open, and the wait after too many", async () => {
+    const user = userEvent.setup();
+    openSetupShare.mockRejectedValueOnce(new ApiError("That link isn't one, or it was turned off or has run out.", 404));
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That link isn't one, or it was turned off or has run out.");
+
+    openSetupShare.mockRejectedValueOnce(new ApiError("Slow down", 429, undefined, 300));
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many wrong links. Wait 5 minutes and try again.");
+  });
+
+  it("asks for a link before opening nothing", async () => {
+    const user = userEvent.setup();
+    renderPage("/import-setup");
+
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Paste the link they sent you");
+    expect(openSetupShare).not.toHaveBeenCalled();
+  });
+});

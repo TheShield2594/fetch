@@ -53,6 +53,16 @@ export type { DuplicateWatchGroup, ExternalImportFormat, StremioImportState } fr
 import { devicesApi } from "./api/devices";
 import { helpApi } from "./api/help";
 export type { HelpReport, HelpReportAddon, HelpReportRow, HelperSession } from "./api/help";
+import { setupSharesApi } from "./api/setupShares";
+export { absoluteApiBase, getSharedSetup, setupShareLink } from "./api/setupShares";
+export type {
+  OpenedSetupShare,
+  SetupShare,
+  SetupShareCandidate,
+  SetupShareCandidates,
+  SharedSetup,
+  SharedSetupAddon,
+} from "./api/setupShares";
 import { discoverApi } from "./api/discover";
 import { integrationsApi } from "./api/integrations";
 export type {
@@ -98,6 +108,7 @@ export const api = {
   ...profilesApi,
   ...ratingsApi,
   ...settingsApi,
+  ...setupSharesApi,
   ...tvApi,
   ...watchApi,
 };

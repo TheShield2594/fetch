@@ -575,6 +575,10 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
   // profile routes, and is invalidated as those are.
   if (under("/devices") || under("/collections") || under("/help")) return [];
 
+  // Share my setup: the links are read by nothing the client caches, and
+  // opening one changes nothing. Making one is under `/profiles`, as usual.
+  if (under("/setup-shares")) return [];
+
   // POSTs that change nothing: checking an AI provider's connection, and
   // signing in (which swaps the token, and that purges both caches itself).
   // Asking which profile this browser's push alerts go to (#1152) is a read

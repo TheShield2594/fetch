@@ -45,9 +45,12 @@ const MAX_REMOTE_BYTES = 512 * 1024;
 const MAX_LABEL = 60;
 
 /** The link a friend opens: this website's page for the share, with where its API is. */
+// Null without both public addresses: the website then builds the link from
+// where it is served and its API base, so another website always knows where
+// to ask.
 export const setupShareLink = (code: string): string | null =>
-  WEB_PUBLIC
-    ? `${WEB_PUBLIC}/shared/setup/${formatSetupCode(code)}${API_PUBLIC ? `?api=${encodeURIComponent(API_PUBLIC)}` : ""}`
+  WEB_PUBLIC && API_PUBLIC
+    ? `${WEB_PUBLIC}/shared/setup/${formatSetupCode(code)}?api=${encodeURIComponent(API_PUBLIC)}`
     : null;
 
 const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => {

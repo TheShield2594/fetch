@@ -208,6 +208,27 @@ describe("the profile gate", () => {
     await waitFor(() => expect(document.title).toBe("Help someone's TV · Fetch"));
   });
 
+  it("opens a shared setup's link signed out, without the sign-in screen", async () => {
+    window.localStorage.removeItem(runtimeConfig.sessionIdKey);
+    window.localStorage.removeItem(runtimeConfig.profileIdKey);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ label: "Sam", expiresAt: "2026-12-16T12:00:00.000Z", addons: [], settings: null }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      renderAt("/shared/setup/ABCD-EFGH-JKMN");
+
+      expect(await screen.findByRole("heading", { name: "Sam shared their Fetch setup with you" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /sign in/i })).not.toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe("Shared setup · Fetch"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("still asks for a profile everywhere else", async () => {
     window.localStorage.removeItem(runtimeConfig.profileIdKey);
     renderAt("/settings");
@@ -334,6 +355,8 @@ describe("a kids profile in the shell", () => {
     ["/settings", "Settings are for a grown-up's profile."],
     ["/pair", "Signing in a TV is for a grown-up's profile."],
     ["/help", "Helping with someone's TV is for a grown-up's profile."],
+    ["/share-setup", "Sharing a setup is for a grown-up's profile."],
+    ["/import-setup", "Managing the TV is for a grown-up's profile."],
   ])("keeps %s behind a grown-up's profile", async (path, reason) => {
     renderAt(path);
 

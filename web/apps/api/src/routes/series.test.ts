@@ -510,6 +510,8 @@ describe("unticking an episode", () => {
       expect.objectContaining({ id: "a", traktHistoryId: 42n }),
       expect.objectContaining({ id: "b", traktHistoryId: null }),
     ]);
+    // The transaction's own client, not the root one it copies.
+    expect(traktClientMock.queueTraktHistoryRemovals.mock.calls[0]![0]).toBe(txClient);
     expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
   });
 });

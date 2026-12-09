@@ -849,6 +849,42 @@ describe("trakt-client", () => {
       );
     });
 
+    it("imports nothing from history read for a sign-in replaced during the poll", async () => {
+      let historyRead = false;
+      prismaMock.traktToken.findUnique.mockImplementation(async () => ({
+        accessToken: "at",
+        refreshToken: "rt",
+        connectedAt: new Date(historyRead ? "2026-06-01T00:00:00Z" : "2026-01-01T00:00:00Z"),
+      }));
+      prismaMock.kV.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: URL) => {
+          if (url.toString().includes("/sync/history/movies")) {
+            historyRead = true;
+            return {
+              ok: true,
+              status: 200,
+              headers: new Headers(),
+              json: async () => [
+                { id: 999, watched_at: "2024-01-01T00:00:00Z", movie: { title: "Bar", ids: { imdb: "tt2" } } },
+              ],
+            };
+          }
+          return { ok: true, status: 200, headers: new Headers(), json: async () => [] };
+        })
+      );
+
+      const { pollTraktHistory } = await import("./trakt-client.js");
+      const result = await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(result.importedWatchEvents.movies).toBe(0);
+      expect(prismaMock.watchEvent.create).not.toHaveBeenCalled();
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
     it("adopts another writer's same-day copy of the play instead of adding a second row", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
       prismaMock.kV.findUnique.mockResolvedValue(null);

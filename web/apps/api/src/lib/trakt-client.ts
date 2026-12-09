@@ -790,6 +790,11 @@ const pollTraktHistoryOnce = async (
   // Trakt is gone by the time the history is read, if Trakt lets it go.
   await drainTraktOutbox(owner, logger);
 
+  // The sign-in this poll reads, pinned before its client is taken: a sign-in
+  // replaced meanwhile resets the client, and is caught below.
+  const readConnectedAt = async () =>
+    (await prisma.traktToken.findUnique({ where: { id: owner }, select: { connectedAt: true } }))?.connectedAt ?? null;
+  const connectedAt = await readConnectedAt();
   const client = await getTraktClient(owner);
   const pollStartAt =
     options.full || !(await hasCompletedBackfill(owner)) ? null : await getTraktPollStartAt(owner);
@@ -988,8 +993,21 @@ const pollTraktHistoryOnce = async (
   // unmarked after being sent there, aren't brought back in (lib/trakt-outbox.ts).
   // Read after the history, so a removal that finished while it was read is
   // still among them. Taken out of the run before anything counts or imports.
-  const connection = await prisma.traktToken.findUnique({ where: { id: owner }, select: { connectedAt: true } });
-  const { skips } = await loadTraktImportSkips(owner, connection?.connectedAt);
+  // History read for a sign-in that has since been replaced belongs to the old
+  // account: nothing of it is imported, and the next poll reads the new one.
+  if (((await readConnectedAt())?.getTime() ?? null) !== (connectedAt?.getTime() ?? null)) {
+    logger.info({ profileId: owner }, "Trakt sign-in changed during the history poll; nothing imported");
+    return {
+      since: pollStartAtIso ?? null,
+      fullBackfill: false,
+      truncated: false,
+      backlog: false,
+      polledAt: pollCompletedAt.toISOString(),
+      importedWatchEvents: { movies: 0, episodes: 0 },
+      updatedSeriesProgress: 0,
+    };
+  }
+  const { skips } = await loadTraktImportSkips(owner, connectedAt);
   movieHistory = movieHistory.filter((entry) => !skips(entry, "movie"));
   episodeHistory = episodeHistory.filter((entry) => !skips(entry, "episode"));
 

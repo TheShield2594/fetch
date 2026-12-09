@@ -40,6 +40,7 @@ class SettingsCatalogTest {
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.TRACKING,
+                SettingsCategory.CHECK_EVERYTHING,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.DEBUG,
@@ -127,7 +128,7 @@ class SettingsCatalogTest {
                 SettingsCategory.ADDONS,
                 SettingsCategory.CUSTOMISE_HOME,
                 SettingsCategory.ACCOUNT,
-                SettingsCategory.PHONE
+                SettingsCategory.CHECK_EVERYTHING
             ),
             headingBefore
         )
@@ -241,6 +242,7 @@ class SettingsCatalogTest {
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.TRACKING,
                 SettingsCategory.YOUTUBE,
+                SettingsCategory.CHECK_EVERYTHING,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.ABOUT
@@ -274,6 +276,7 @@ class SettingsCatalogTest {
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.TRACKING,
+                SettingsCategory.CHECK_EVERYTHING,
                 SettingsCategory.PHONE,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.ABOUT
@@ -330,7 +333,7 @@ class SettingsCatalogTest {
                 SettingsCategory.ADDONS,
                 SettingsCategory.CUSTOMISE_HOME,
                 SettingsCategory.ACCOUNT,
-                SettingsCategory.PHONE
+                SettingsCategory.CHECK_EVERYTHING
             ),
             rail.indices.filter { rail.startsNewGroup(it) }.map { rail[it] }
         )

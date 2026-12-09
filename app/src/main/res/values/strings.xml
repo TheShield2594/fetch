@@ -525,6 +525,65 @@
     <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and Android licenses</string>
     <string name="about_check_updates_sub">Looks for a newer version of Fetch</string>
     <string name="about_whats_new_in">What\'s new in %1$s</string>
+    <!-- Settings › Check everything: one row per thing that can stop Fetch working, green or amber, each a plain sentence with one action. -->
+    <string name="check_everything_title">Check everything</string>
+    <string name="check_everything_subtitle">Green means it’s fine. Amber means it needs you: select the row to fix it.</string>
+    <string name="check_status_good">Fine</string>
+    <string name="check_status_attention">Needs you</string>
+    <string name="check_status_checking">Checking…</string>
+    <string name="check_sources_title">Sources</string>
+    <plurals name="check_sources_answering">
+        <item quantity="one">Your source is answering.</item>
+        <item quantity="other">All %1$d of your sources are answering.</item>
+    </plurals>
+    <string name="check_sources_none">You haven’t added any sources yet.</string>
+    <!-- %1$s = addon name. -->
+    <string name="check_sources_one_failing">%1$s isn’t answering.</string>
+    <!-- %1$s = addon name, %2$d = how many more addons aren't answering. -->
+    <plurals name="check_sources_many_failing">
+        <item quantity="one">%1$s and %2$d other source aren’t answering.</item>
+        <item quantity="other">%1$s and %2$d other sources aren’t answering.</item>
+    </plurals>
+    <string name="check_action_open_addons">Open Addons</string>
+    <string name="check_sync_title">Website sync</string>
+    <string name="check_sync_not_set_up">Not set up on this TV.</string>
+    <string name="check_sync_in_sync">Up to date with your Fetch website.</string>
+    <string name="check_sync_unreachable">Fetch couldn’t reach your website.</string>
+    <string name="check_sync_signed_out">Your website signed this TV out.</string>
+    <string name="check_sync_version_mismatch">This TV and your website need the same version to sync.</string>
+    <string name="check_action_open_account">Open Account</string>
+    <string name="check_storage_title">Storage</string>
+    <!-- %1$s = free space, e.g. "12 GB". -->
+    <string name="check_storage_ok">%1$s free.</string>
+    <string name="check_storage_low">Your TV is nearly full: %1$s free. Films can stutter and progress may not save.</string>
+    <string name="check_action_open_storage">Open storage settings</string>
+    <string name="check_update_title">Updates</string>
+    <string name="check_update_ok">Fetch is up to date.</string>
+    <!-- %1$s = the new version's name. -->
+    <string name="check_update_available">%1$s is ready to install.</string>
+    <string name="check_update_failed">Fetch couldn’t check for updates.</string>
+    <string name="check_update_downloading">Downloading the update…</string>
+    <string name="check_action_download">Download</string>
+    <string name="check_clock_title">TV clock</string>
+    <string name="check_clock_right">The TV’s clock is right.</string>
+    <!-- %1$s = how far out, e.g. "7 minutes". -->
+    <string name="check_clock_ahead">The TV’s clock is %1$s fast. Sources and sign-ins can fail when it’s wrong.</string>
+    <string name="check_clock_behind">The TV’s clock is %1$s slow. Sources and sign-ins can fail when it’s wrong.</string>
+    <string name="check_clock_far_out">The TV’s clock looks badly wrong, so secure sites won’t open.</string>
+    <string name="check_clock_unreachable">Fetch couldn’t check the clock. Your internet may be down.</string>
+    <string name="check_action_open_date_settings">Open date and time settings</string>
+    <plurals name="check_duration_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="check_duration_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="check_duration_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_see_everything">See everything</string>
     <string name="about_whats_new_sub">Read the release notes before you install it</string>
@@ -1676,6 +1735,24 @@
     <string name="stream_torrent_only_manage_addons">Manage addons</string>
     <string name="stream_show_all_sources">Show all sources</string>
     <string name="stream_choose_another_source">Choose another source.</string>
+    <!-- Plain sentences for a source search that found nothing to play; each comes with one button. -->
+    <string name="sources_problem_none_answered">None of your sources answered. Your internet may be down.</string>
+    <string name="sources_problem_some_did_not_answer">Some of your sources didn’t answer, and the rest don’t have this one.</string>
+    <string name="sources_problem_not_found">None of your sources have this one.</string>
+    <string name="sources_problem_no_source">None of your sources can look for this kind of title.</string>
+    <string name="sources_problem_search_failed">Fetch couldn’t look for sources just now.</string>
+    <string name="sources_action_try_again">Try again</string>
+    <!-- %1$s = addon name, %2$d = whole days since it last answered. -->
+    <plurals name="sources_addon_silent">
+        <item quantity="one">%1$s hasn’t answered for %2$d day.</item>
+        <item quantity="other">%1$s hasn’t answered for %2$d days.</item>
+    </plurals>
+    <string name="sources_action_turn_off">Turn it off</string>
+    <!-- %1$s = addon name. -->
+    <string name="sources_addon_turned_off">%1$s is off. You can turn it back on in Addons.</string>
+    <string name="sources_only_unplayable_movie">This film only has files your TV can’t play.</string>
+    <string name="sources_only_unplayable_series">This show only has files your TV can’t play.</string>
+    <string name="sources_action_show_other_options">Show other options</string>
     <string name="stream_finding_source">Finding stream source</string>
     <string name="youtube_resolving_stream">Loading YouTube video</string>
     <string name="youtube_resolution_failed">Could not load this YouTube video.</string>
@@ -3373,6 +3450,8 @@
     <string name="resume_choice_origin_other">Another device</string>
     <string name="player_waiting_for_network">Waiting for network…</string>
     <string name="player_next_source_trying_generic">That stream didn\'t play. Trying the next one…</string>
+    <!-- Shown for a few seconds once a film is playing again after its expired link was quietly replaced. -->
+    <string name="player_link_refreshed_note">The link had expired, so Fetch got a fresh one.</string>
     <string name="player_placeholder_clip_trying">That source sent a placeholder clip, not the title. Trying %1$s…</string>
     <string name="player_placeholder_clip_trying_generic">That source sent a placeholder clip, not the title. Trying the next one…</string>
     <string name="player_placeholder_clip_manual">This source returned a placeholder clip</string>

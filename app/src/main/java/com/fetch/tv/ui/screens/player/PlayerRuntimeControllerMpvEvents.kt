@@ -547,6 +547,7 @@ internal fun PlayerRuntimeController.scheduleMpvStableProgressReset() {
             _uiState.value.error == null
         ) {
             resetErrorRetryState()
+            showPendingRecoveryNote()
         }
     }
 }

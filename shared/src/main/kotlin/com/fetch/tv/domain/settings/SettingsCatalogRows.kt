@@ -490,6 +490,14 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     desktop(YOUTUBE, "sponsorblock_music_offtopic", "sponsorblock", "segment", section = "youtube_sponsor_block_categories_title"),
     desktop(YOUTUBE, "sponsorblock_filler", "sponsorblock", "segment", section = "youtube_sponsor_block_categories_title"),
 
+    // CHECK_EVERYTHING
+    tv(CHECK_EVERYTHING, "check_everything_title", "problem", "not working", "status", "health", "diagnostics", "troubleshoot"),
+    tv(CHECK_EVERYTHING, "check_sources_title", "addons", "answering"),
+    tv(CHECK_EVERYTHING, "check_sync_title", "website"),
+    tv(CHECK_EVERYTHING, "check_storage_title", "space", "full"),
+    tv(CHECK_EVERYTHING, "check_update_title", "version"),
+    tv(CHECK_EVERYTHING, "check_clock_title", "time", "date"),
+
     // PHONE
     tv(PHONE, "phone_hub_title"),
     tv(PHONE, "phone_hub_open"),

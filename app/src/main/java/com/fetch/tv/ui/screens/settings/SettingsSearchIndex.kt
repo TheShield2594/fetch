@@ -34,6 +34,7 @@ internal val tvSettingsPageTitles: Map<SettingsPageId, Int> = mapOf(
     SettingsPageId.ACCOUNT to R.string.settings_account,
     SettingsPageId.TRACKING to R.string.settings_tracking_title,
     SettingsPageId.YOUTUBE to R.string.youtube_name,
+    SettingsPageId.CHECK_EVERYTHING to R.string.check_everything_title,
     SettingsPageId.PHONE to R.string.phone_hub_title,
     SettingsPageId.ADVANCED to R.string.settings_advanced,
     SettingsPageId.DEBUG to R.string.settings_debug,

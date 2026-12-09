@@ -39,6 +39,8 @@ data class UpdateUiState(
     val installedNotes: String? = null,
     val installedNotesLoading: Boolean = false,
     val installedNotesFailed: Boolean = false,
+    /** The last update check couldn't reach the releases (not "nothing newer": a real failure). */
+    val checkFailed: Boolean = false,
     /** The "What's new" card is due: this version is new to this TV and its card wasn't dismissed. */
     val whatsNewPending: Boolean = false
 )
@@ -147,6 +149,7 @@ class UpdateViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(
                             isChecking = false,
+                            checkFailed = false,
                             update = update.takeIf { remoteNewer },
                             isUpdateAvailable = remoteNewer,
                             isDownloading = false,
@@ -169,6 +172,7 @@ class UpdateViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isChecking = false,
+                            checkFailed = error !is NoEligibleUpdateException,
                             update = null,
                             isUpdateAvailable = false,
                             isDownloading = false,

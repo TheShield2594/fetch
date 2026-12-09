@@ -287,6 +287,7 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
             playbackItem.attemptFor(currentStreamUrl).behindLiveWindowRecoveries = 0
             resetErrorRetryState()
             clearMidPlaybackRecovery()
+            showPendingRecoveryNote()
         }
     }
 }

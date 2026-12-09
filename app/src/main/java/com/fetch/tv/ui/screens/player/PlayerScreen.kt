@@ -4453,7 +4453,9 @@ private fun ErrorOverlay(
             // or decoder name only follows in a small detail line, for reports.
             val headline = display.kind?.let { stringResource(it.headline) }
                 ?: display.plainHeadline.orEmpty()
-            val advice = display.kind?.let { stringResource(it.advice) }
+            // A message already in plain words still gets a next step, unless it carries one.
+            val advice = stringResource((display.kind ?: PlayerErrorKind.GENERIC).advice)
+                .takeUnless { display.kind == null && headline.contains(it) }
             Text(
                 text = headline,
                 style = MaterialTheme.typography.headlineMedium,

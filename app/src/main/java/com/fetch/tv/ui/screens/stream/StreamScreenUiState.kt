@@ -57,6 +57,12 @@ data class StreamScreenUiState(
     val autoPlayDeadlineElapsedMs: Long? = null,
     val autoPlayPlaybackInfo: StreamPlaybackInfo? = null,
     val error: String? = null,
+    /** Why a search ended with nothing to play, said plainly with one next step; shown in place of [error]. */
+    val searchProblem: SourcesSearchProblem? = null,
+    /** An addon that failed this search and has been silent for days, offered to be turned off. */
+    val failingAddon: FailingAddon? = null,
+    /** The addon just turned off from [failingAddon], for a one-line note. */
+    val turnedOffAddon: String? = null,
     val playbackErrorMessage: String? = null
 ) {
     val isEpisode: Boolean get() = season != null && episode != null

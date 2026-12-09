@@ -135,10 +135,23 @@ private fun PlayerRuntimeController.switchToRecoverySource(
     next: Stream,
     resumePositionMs: Long?,
     /** The stream it replaces played, but was a placeholder clip rather than the title. */
-    afterPlaceholder: Boolean = false
+    afterPlaceholder: Boolean = false,
+    /**
+     * The same source with a fresh link (its old one expired mid-film): nothing is announced
+     * while it loads, and a one-line note follows once it is playing again.
+     */
+    quietRefresh: Boolean = false
 ) {
     val label = next.sourceLabel()
     hidePlayerEngineSwitchInfoJob?.cancel()
+    if (quietRefresh) {
+        pendingRecoveryNote = context.getString(R.string.player_link_refreshed_note)
+        currentStreamPickedByUser = false
+        startupEngineFailoverTriggered = false
+        switchToSourceStream(next, resumePositionMs = resumePositionMs)
+        return
+    }
+    pendingRecoveryNote = null
     _uiState.update {
         it.copy(
             showPlayerEngineSwitchInfo = true,
@@ -239,7 +252,11 @@ private fun PlayerRuntimeController.continueMidPlaybackRecovery(
             PlayerRuntimeController.TAG,
             "Stream failed mid-playback at ${advanced.positionMs}ms; step=$step source=${replacement.sourceLabel()}"
         )
-        switchToRecoverySource(replacement, resumePositionMs = advanced.positionMs)
+        switchToRecoverySource(
+            replacement,
+            resumePositionMs = advanced.positionMs,
+            quietRefresh = step == MidPlaybackRecoveryPolicy.Step.REFRESH_SAME_SOURCE
+        )
     }
 }
 
@@ -358,6 +375,23 @@ internal fun PlayerRuntimeController.tryNextSourceFromError() {
 internal fun PlayerRuntimeController.clearMidPlaybackRecovery() {
     midPlaybackRecovery = null
 }
+
+/**
+ * After a quiet recovery has played steadily: says once, in one line, what was fixed. Called when
+ * playback is known to be healthy again, never while it is still loading.
+ */
+internal fun PlayerRuntimeController.showPendingRecoveryNote() {
+    val note = pendingRecoveryNote ?: return
+    pendingRecoveryNote = null
+    hidePlayerEngineSwitchInfoJob?.cancel()
+    _uiState.update { it.copy(showPlayerEngineSwitchInfo = true, playerEngineSwitchInfoText = note) }
+    hidePlayerEngineSwitchInfoJob = scope.launch {
+        delay(RECOVERY_NOTE_MS)
+        _uiState.update { state -> state.copy(showPlayerEngineSwitchInfo = false) }
+    }
+}
+
+private const val RECOVERY_NOTE_MS = 4_000L
 
 /**
  * The next source to play, ready to open: a media-server or YouTube stream is prepared here,

@@ -600,12 +600,10 @@
     <string name="help_get_help_sub">Shows a short code to give to your helper.</string>
     <string name="help_starting">Getting a code…</string>
     <string name="help_failed">Couldn’t get a code. Check the internet and try again.</string>
-    <string name="help_code_title">Your code: %1$s</string>
-    <string name="help_code_sub">Your helper types it at %1$s. It works for an hour.</string>
-    <string name="help_code_sub_no_link">Your helper types it on the Fetch website, under Help. It works for an hour.</string>
+    <string name="help_code_sub">Your code is %1$s. Your helper types it at %2$s. It works for an hour; select to stop.</string>
+    <string name="help_code_sub_no_link">Your code is %1$s. Your helper types it on the Fetch website, under Help. It works for an hour; select to stop.</string>
     <string name="help_stop">Stop</string>
-    <string name="help_connected_title">%1$s is helping</string>
-    <string name="help_connected_sub">They can change settings and turn addons on or off. Select to stop.</string>
+    <string name="help_connected_sub">%1$s is helping. They can change settings and turn addons on or off. Select to stop.</string>
     <string name="help_banner">%1$s is helping with this TV · Stop in Settings › Check everything</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_see_everything">See everything</string>

@@ -497,6 +497,8 @@ internal val settingsCatalogRows: List<SettingsCatalogRow> = listOf(
     tv(CHECK_EVERYTHING, "check_storage_title", "space", "full"),
     tv(CHECK_EVERYTHING, "check_update_title", "version"),
     tv(CHECK_EVERYTHING, "check_clock_title", "time", "date"),
+    tv(CHECK_EVERYTHING, "help_section_title", "helper", "support", "remote"),
+    tv(CHECK_EVERYTHING, "help_get_help", "helper", "code", "support"),
 
     // PHONE
     tv(PHONE, "phone_hub_title"),

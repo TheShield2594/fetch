@@ -14,6 +14,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.domain.model.UserProfile
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.theme.FetchTheme
@@ -69,9 +70,7 @@ internal fun ProfileSetupDialog(
 
         SimpleProfileToggle(
             isSimple = isSimple,
-            onClick = { onSimpleChange(!isSimple) },
-            shape = buttonShape,
-            colors = buttonColors
+            onClick = { onSimpleChange(!isSimple) }
         )
 
         Button(
@@ -228,15 +227,12 @@ internal fun LockProfilesOfferDialog(
 internal fun SimpleProfileToggle(
     isSimple: Boolean,
     onClick: () -> Unit,
-    shape: androidx.tv.material3.ButtonShape,
-    colors: androidx.tv.material3.ButtonColors,
     modifier: Modifier = Modifier
 ) {
-    Button(
+    FetchButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = shape,
-        colors = colors
+        shape = FetchTheme.shapes.button
     ) {
         androidx.compose.foundation.layout.Column {
             Text(

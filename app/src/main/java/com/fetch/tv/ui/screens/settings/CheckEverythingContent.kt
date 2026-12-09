@@ -6,6 +6,7 @@ import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -339,45 +340,36 @@ private fun AskHelperSection(
         title = stringResource(R.string.help_section_title),
         subtitle = stringResource(R.string.help_section_subtitle)
     ) {
-        when (state) {
-            HelpState.Off -> SettingsActionRow(
-                title = stringResource(R.string.help_get_help),
-                subtitle = stringResource(R.string.help_get_help_sub),
-                onClick = onStart
-            )
-            HelpState.Starting -> SettingsActionRow(
-                title = stringResource(R.string.help_get_help),
-                subtitle = stringResource(R.string.help_starting),
-                enabled = false,
-                onClick = {}
-            )
-            HelpState.Failed -> SettingsActionRow(
-                title = stringResource(R.string.help_get_help),
-                subtitle = stringResource(R.string.help_failed),
-                titleTrailingIcon = Icons.Default.Warning,
-                titleTrailingIconTint = FetchTheme.colors.Warning,
-                onClick = {
-                    onDismissFailure()
-                    onStart()
+        // One row whose words follow where it is: Get help, the code, who's helping.
+        SettingsActionRow(
+            title = stringResource(R.string.help_get_help),
+            subtitle = when (state) {
+                HelpState.Off -> stringResource(R.string.help_get_help_sub)
+                HelpState.Starting -> stringResource(R.string.help_starting)
+                HelpState.Failed -> stringResource(R.string.help_failed)
+                is HelpState.Waiting -> state.helpUrl?.let { stringResource(R.string.help_code_sub, state.code, it) }
+                    ?: stringResource(R.string.help_code_sub_no_link, state.code)
+                is HelpState.Connected -> stringResource(R.string.help_connected_sub, state.helperName)
+            },
+            value = when (state) {
+                is HelpState.Waiting -> state.code
+                is HelpState.Connected -> stringResource(R.string.help_stop)
+                else -> null
+            },
+            enabled = state != HelpState.Starting,
+            trailingIcon = if (state.isOpen) Icons.Default.Close else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            titleTrailingIcon = if (state == HelpState.Failed) Icons.Default.Warning else null,
+            titleTrailingIconTint = FetchTheme.colors.Warning,
+            onClick = {
+                when {
+                    state.isOpen -> onStop()
+                    state == HelpState.Failed -> {
+                        onDismissFailure()
+                        onStart()
+                    }
+                    else -> onStart()
                 }
-            )
-            is HelpState.Waiting -> {
-                SettingsActionRow(
-                    title = stringResource(R.string.help_code_title, state.code),
-                    subtitle = state.helpUrl?.let { stringResource(R.string.help_code_sub, it) }
-                        ?: stringResource(R.string.help_code_sub_no_link),
-                    trailingIcon = Icons.Default.Close,
-                    value = stringResource(R.string.help_stop),
-                    onClick = onStop
-                )
             }
-            is HelpState.Connected -> SettingsActionRow(
-                title = stringResource(R.string.help_connected_title, state.helperName),
-                subtitle = stringResource(R.string.help_connected_sub),
-                trailingIcon = Icons.Default.Close,
-                value = stringResource(R.string.help_stop),
-                onClick = onStop
-            )
-        }
+        )
     }
 }

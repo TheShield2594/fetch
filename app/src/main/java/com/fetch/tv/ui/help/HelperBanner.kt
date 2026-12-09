@@ -65,7 +65,7 @@ internal fun HelperBanner(state: HelpState, modifier: Modifier = Modifier) {
                     imageVector = Icons.Default.SupportAgent,
                     contentDescription = null,
                     tint = FetchTheme.colors.Background,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(FetchTheme.sizes.icons.sm)
                 )
                 Text(
                     text = stringResource(R.string.help_banner, name),

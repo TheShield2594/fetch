@@ -1023,12 +1023,7 @@ fun ProfileSelectionScreen(
                                     }
                                 }
                             }
-                        },
-                        shape = ButtonDefaults.shape(FetchTheme.shapes.button),
-                        colors = ButtonDefaults.colors(
-                            containerColor = FetchTheme.colors.BackgroundCard,
-                            contentColor = FetchTheme.colors.TextPrimary
-                        )
+                        }
                     )
                 }
 

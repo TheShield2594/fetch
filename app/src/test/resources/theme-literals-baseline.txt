@@ -342,4 +342,3 @@ com/fetch/tv/updater/ui/UpdateBanner.kt|DURATION|1
 com/fetch/tv/updater/ui/UpdateBanner.kt|PERCENT_RADIUS|1
 com/fetch/tv/updater/ui/UpdateBannerHost.kt|DURATION|4
 com/fetch/tv/updater/ui/UpdateDialogs.kt|DP|7
-com/fetch/tv/updater/ui/UpdateDialogs.kt|PERCENT_RADIUS|2

@@ -301,6 +301,26 @@ describe("Trakt history queue", () => {
     expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "sent" });
   });
 
+  it("a send whose answer never came, then linked by a poll before the retry, isn't sent again", async () => {
+    const event = await markBackdated(profileId);
+    // Snapshot taken, the POST landed but its answer was lost: back in the
+    // queue to be checked, not due until after a poll.
+    await prisma.traktHistoryOutbox.updateMany({
+      data: { state: "pending", snapshotTaken: true, attempts: 1, nextAttemptAt: new Date(Date.now() + 60_000) },
+    });
+    trakt.plays.push({ id: 55, watched_at: watchedAt.toISOString(), movie: { title: "Film", ids: { imdb: "tt0133093" } } });
+
+    await pollTraktHistory(logger, profileId, { full: true });
+    expect(await prisma.watchEvent.findUnique({ where: { id: event.id } })).toMatchObject({ traktHistoryId: 55n });
+
+    await dueNow();
+    await drainTraktOutbox(profileId, logger);
+    await drainTraktOutbox(profileId, logger);
+    expect(trakt.plays.map((play) => play.id)).toEqual([55]);
+    expect(trakt.requests).not.toContain("POST /sync/history");
+    expect(await pending()).toBe(0);
+  });
+
   it("drops what was queued for a sign-in that has since been replaced", async () => {
     trakt.down = true;
     const event = await prisma.watchEvent.create({

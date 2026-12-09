@@ -250,8 +250,8 @@ const matchingPlays = async (row: OutboxRow, client: Client, logger: Logger): Pr
 /**
  * The play this add put on Trakt, if it is there: one of its item at its time
  * that Trakt didn't hold before the add was first sent, isn't linked to
- * another watch here, and isn't on its way off already. The nearest in time if
- * more than one.
+ * another watch here, and isn't on its way off already. The one a poll linked
+ * to this add's own watch if there is one, else the nearest in time.
  */
 const findSentPlay = async (row: OutboxRow, client: Client, logger: Logger): Promise<HistoryEntry | null> => {
   const before = new Set(row.historyIds.map(String));
@@ -259,12 +259,19 @@ const findSentPlay = async (row: OutboxRow, client: Client, logger: Logger): Pro
   if (candidates.length === 0) return null;
   const candidateIds = candidates.map((entry) => BigInt(entry.id!));
   const [linked, removing] = await Promise.all([
-    prisma.watchEvent.findMany({ where: { traktHistoryId: { in: candidateIds } }, select: { traktHistoryId: true } }),
+    prisma.watchEvent.findMany({
+      where: { traktHistoryId: { in: candidateIds } },
+      select: { id: true, traktHistoryId: true },
+    }),
     prisma.traktHistoryOutbox.findMany({
       where: { profileId: row.profileId, action: "remove", id: { not: row.id } },
       select: { historyIds: true },
     }),
   ]);
+  // A poll may already have linked the play to this add's own watch: that is
+  // this add's play, not someone else's.
+  const own = linked.find((event) => row.watchEventId != null && event.id === row.watchEventId);
+  if (own) return candidates.find((entry) => String(entry.id) === String(own.traktHistoryId)) ?? null;
   const taken = new Set([
     ...linked.map((event) => String(event.traktHistoryId)),
     ...removing.flatMap((other) => other.historyIds.map(String)),

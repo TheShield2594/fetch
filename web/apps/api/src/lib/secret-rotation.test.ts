@@ -19,7 +19,7 @@ const tx = {
   profileConnection: model(),
   profileDocument: model(),
   account: model(),
-  setupShare: model(),
+  setupShare: { ...model(), deleteMany: vi.fn(async () => ({ count: 0 })) },
 };
 const prismaMock = { $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)) };
 
@@ -111,6 +111,23 @@ describe("rotateStoredSecrets (#638)", () => {
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareCode, data.code)).toBe("ABCDEFGHJKMN");
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareSnapshot, data.snapshot)).toBe("{\"addons\":[]}");
     expect(data).not.toHaveProperty("codeHash");
+  });
+
+  it("moves only open shared setups and deletes the rest, so a removed unreadable one can't block it", async () => {
+    tx.setupShare.findMany.mockResolvedValue([]);
+    tx.kV.findMany.mockResolvedValue([{ key: "tmdb:apiKey", value: under(OLD, kvSecretContext("tmdb:apiKey"), "tmdb") }]);
+    await rotateStoredSecrets(OLD, NEW);
+    const scan = (tx.setupShare.findMany.mock.calls[0] as unknown as [{ where: unknown }])[0];
+    expect(scan.where).toEqual({ revokedAt: null, expiresAt: { gt: expect.any(Date) } });
+    expect(tx.setupShare.deleteMany).toHaveBeenCalledWith({
+      where: { OR: [{ revokedAt: { not: null } }, { expiresAt: { lte: expect.any(Date) } }] },
+    });
+  });
+
+  it("deletes no shared setups when it changes nothing", async () => {
+    tx.kV.findMany.mockResolvedValue([{ key: "tmdb:apiKey", value: under("x".repeat(64), kvSecretContext("tmdb:apiKey"), "tmdb") }]);
+    await expect(rotateStoredSecrets(OLD, NEW)).rejects.toBeInstanceOf(RotationError);
+    expect(tx.setupShare.deleteMany).not.toHaveBeenCalled();
   });
 
   it("encrypts leftover plaintext under the new root", async () => {

@@ -404,22 +404,46 @@ class FetchWebsiteClient internal constructor(
     }
 
     /**
-     * The report cut to what the website takes ([MAX_HELP_REPORT_BYTES]): addons at the end of the
-     * list are left out, whole, rather than any address being shortened, which would stop the
-     * website matching it to its addon.
+     * The report cut to what the website takes ([MAX_HELP_REPORT_BYTES]); one that fits is sent as
+     * it is. Otherwise every field is first cut to what the website keeps of it anyway, so one very
+     * long row or addon name can't hold the whole report over. Then addons at the end of the list
+     * are left out, whole, rather than any address being shortened, which would stop the website
+     * matching it to its addon (an address longer than the website keeps is left off). Rows at the
+     * end go last, only if the report still doesn't fit.
      */
     internal fun fitHelpReport(report: WebsiteHelpReport): WebsiteHelpReport {
         fun size(candidate: WebsiteHelpReport) =
             json.encodeToString(WebsiteHelpReport.serializer(), candidate).toByteArray(Charsets.UTF_8).size
         if (size(report) <= MAX_HELP_REPORT_BYTES) return report
-        var addons = report.addons
-        while (addons.isNotEmpty()) {
-            addons = addons.dropLast(1)
-            val candidate = report.copy(addons = addons)
-            if (size(candidate) <= MAX_HELP_REPORT_BYTES) return candidate
+        val bounded = WebsiteHelpReport(
+            rows = report.rows.take(HELP_REPORT_MAX_ROWS).map { row ->
+                row.copy(
+                    key = row.key.cutTo(HELP_REPORT_MAX_KEY),
+                    title = row.title.cutTo(HELP_REPORT_MAX_TITLE),
+                    detail = row.detail.cutTo(HELP_REPORT_MAX_DETAIL)
+                )
+            },
+            addons = report.addons.take(HELP_REPORT_MAX_ADDONS).map { addon ->
+                addon.copy(
+                    name = addon.name.cutTo(HELP_REPORT_MAX_ADDON_NAME),
+                    manifestUrl = addon.manifestUrl?.takeIf { it.length <= HELP_REPORT_MAX_ADDRESS }
+                )
+            },
+            appVersion = report.appVersion?.cutTo(HELP_REPORT_MAX_APP_VERSION)
+        )
+        var candidate = bounded
+        while (size(candidate) > MAX_HELP_REPORT_BYTES && candidate.addons.isNotEmpty()) {
+            candidate = candidate.copy(addons = candidate.addons.dropLast(1))
         }
-        return report.copy(addons = emptyList())
+        while (size(candidate) > MAX_HELP_REPORT_BYTES && candidate.rows.isNotEmpty()) {
+            candidate = candidate.copy(rows = candidate.rows.dropLast(1))
+        }
+        return candidate
     }
+
+    /** At most [max] chars, as the website counts them, without splitting a character in two. */
+    private fun String.cutTo(max: Int): String =
+        if (length <= max) this else take(if (this[max - 1].isHighSurrogate()) max - 1 else max)
 
     suspend fun stopHelp() {
         authed("devices/me/help", method = "DELETE").close()
@@ -689,6 +713,17 @@ class FetchWebsiteClient internal constructor(
 
         /** Under the website's 32 KiB for a report, with room for how it counts the bytes. */
         internal const val MAX_HELP_REPORT_BYTES = 30 * 1024
+
+        // What the website keeps of each part of a report (`parseHelpReport` in the API's
+        // lib/help-session.ts); the rest it would cut anyway.
+        private const val HELP_REPORT_MAX_ROWS = 40
+        private const val HELP_REPORT_MAX_KEY = 40
+        private const val HELP_REPORT_MAX_TITLE = 200
+        private const val HELP_REPORT_MAX_DETAIL = 600
+        private const val HELP_REPORT_MAX_ADDONS = 100
+        private const val HELP_REPORT_MAX_ADDON_NAME = 120
+        private const val HELP_REPORT_MAX_ADDRESS = 2048
+        private const val HELP_REPORT_MAX_APP_VERSION = 40
 
         /** The website's largest list page; a list longer than [MAX_LIST_PAGES] of them is cut off. */
         private const val LIST_PAGE_SIZE = 500

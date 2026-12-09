@@ -202,6 +202,22 @@ describe("HelpSessionPage", () => {
     expect(within(list).getAllByRole("button", { name: "Turn Torrents off" })).toHaveLength(1);
   });
 
+  it("reads the list again when the TV's report gets there before its upload", async () => {
+    getHelpSession.mockResolvedValue({
+      session: session({ report: { rows: [], addons: [{ name: "Cinemeta", enabled: false, status: "ok", addonId: "cinemeta" }] } }),
+    });
+    // The TV turned it off and said so; the list it uploads lands a moment later.
+    getTvAddons
+      .mockResolvedValueOnce({ addons: [addon("cinemeta", "Cinemeta")], updatedAt: null })
+      .mockResolvedValue({ addons: [addon("cinemeta", "Cinemeta", undefined, false)], updatedAt: null });
+    renderPage();
+
+    const toggle = await screen.findByRole("switch", { name: "Cinemeta on" });
+    expect(toggle).toBeChecked();
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Cinemeta on" })).not.toBeChecked(), { timeout: 3_000 });
+    expect(getTvAddons).toHaveBeenCalledTimes(2);
+  });
+
   it("turns any addon on or off with its switch", async () => {
     const user = userEvent.setup();
     updateTvAddon.mockResolvedValue({ addon: addon("cinemeta", "Cinemeta", undefined, false) });
@@ -351,6 +367,56 @@ describe("HelpSessionPage", () => {
 
     await waitFor(() => expect(leaveHelpSession).toHaveBeenCalledWith(SESSION_ID));
     expect(leaveHelpSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries a leave that failed in passing again after the page has gone", async () => {
+    leaveHelpSession.mockRejectedValueOnce(new ApiError("Service unavailable", 503)).mockResolvedValue(undefined);
+    const view = renderPage();
+    expect(await screen.findByRole("button", { name: "Leave" })).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    try {
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(leaveHelpSession).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(leaveHelpSession).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(leaveHelpSession).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't try again once the session is no longer there to leave", async () => {
+    leaveHelpSession.mockRejectedValue(new ApiError("Help session not found", 404));
+    const view = renderPage();
+    expect(await screen.findByRole("button", { name: "Leave" })).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    try {
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(leaveHelpSession).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the session when a new page for it comes up before it has loaded", async () => {
+    leaveHelpSession.mockResolvedValue(undefined);
+    const first = renderPage();
+    expect(await screen.findByRole("button", { name: "Leave" })).toBeInTheDocument();
+
+    // The shell swaps the page around the session: the new one starts not
+    // knowing the session is open, and is still asking when the old one goes.
+    getHelpSession.mockReturnValue(new Promise(() => {}));
+    first.unmount();
+    renderPage();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(leaveHelpSession).not.toHaveBeenCalled();
   });
 
   it("says plainly when the session isn't this helper's", async () => {

@@ -46,6 +46,24 @@ function lockedReason(profile: Profile): string | null {
   return readableHere(profile) ? null : "has a PIN";
 }
 
+type ImportResult = {
+  addons: number;
+  /** Addons the server couldn't add: down, or out of its reach. */
+  failed: string[];
+  /** Addons still turned away by the server's rate limit after waiting for it. */
+  limited: string[];
+  settings: boolean;
+};
+
+/** Tries of one addon the server's rate limit turns away before it is left for later. */
+export const IMPORT_RATE_LIMIT_TRIES = 3;
+
+/** How long to wait on a 429: what the server said, within reason, or a few seconds. */
+function rateLimitWaitMs(retryAfterSec: number | undefined): number {
+  const seconds = retryAfterSec !== undefined && Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? retryAfterSec : 5;
+  return Math.min(seconds, 65) * 1000;
+}
+
 /**
  * Someone's shared addons onto one of this account's profiles: each is added
  * after the ones it has, one at a time, so nothing installed or changed
@@ -59,6 +77,7 @@ export async function applySharedSetup({
   useSettings,
   profileId,
   addonsProfileId,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: {
   share: OpenedSetupShare;
   /** The chosen addons' addresses. */
@@ -67,18 +86,34 @@ export async function applySharedSetup({
   profileId: string;
   /** Where the profile's addons are kept: the main profile's id when it uses those. */
   addonsProfileId: string;
-}): Promise<{ addons: number; failed: string[]; settings: boolean }> {
+  /** How a wait for the server's rate limit is spent; a test passes its own. */
+  wait?: (ms: number) => Promise<void>;
+}): Promise<ImportResult> {
   let added = 0;
   const failed: string[] = [];
+  const limited: string[] = [];
   const wanted = share.addons.filter((addon) => addonUrls.has(addon.manifestUrl));
   for (const addon of wanted) {
-    try {
-      await api.addTvAddon(addonsProfileId, addon.manifestUrl);
-      added += 1;
-    } catch (err) {
-      // Already installed: nothing to add.
-      if (err instanceof ApiError && err.status === 409) continue;
-      failed.push(addon.name);
+    for (let tries = 1; ; tries++) {
+      try {
+        await api.addTvAddon(addonsProfileId, addon.manifestUrl);
+        added += 1;
+      } catch (err) {
+        // Already installed: nothing to add.
+        if (err instanceof ApiError && err.status === 409) break;
+        // The server takes only so many additions a minute, fewer than a
+        // share can hold: wait as long as it says, then go on.
+        if (err instanceof ApiError && err.status === 429) {
+          if (tries < IMPORT_RATE_LIMIT_TRIES) {
+            await wait(rateLimitWaitMs(err.retryAfterSec));
+            continue;
+          }
+          limited.push(addon.name);
+          break;
+        }
+        failed.push(addon.name);
+      }
+      break;
     }
   }
 
@@ -97,17 +132,22 @@ export async function applySharedSetup({
       await save();
     }
   }
-  return { addons: added, failed, settings: settings !== null };
+  return { addons: added, failed, limited, settings: settings !== null };
 }
 
 /** "Added 3 addons and their settings to Sam. Your TVs pick it up in a few seconds." */
-function doneMessage(
-  result: { addons: number; failed: string[]; settings: boolean },
-  profile: Profile,
-  addonsProfile: Profile
-): string {
-  if (result.failed.length === 0) return addedMessage(result, profile, addonsProfile);
-  const missed = `${result.failed.join(", ")} couldn't be added: the addon may be down, or this server can't reach it.`;
+function doneMessage(result: ImportResult, profile: Profile, addonsProfile: Profile): string {
+  if (result.failed.length === 0 && result.limited.length === 0) return addedMessage(result, profile, addonsProfile);
+  const missed = [
+    result.failed.length > 0
+      ? `${result.failed.join(", ")} couldn't be added: the addon may be down, or this server can't reach it.`
+      : null,
+    result.limited.length > 0
+      ? `${result.limited.join(", ")} ${result.limited.length === 1 ? "wasn't" : "weren't"} added yet: this server takes only so many at once. Import again in a minute to add ${result.limited.length === 1 ? "it" : "them"}.`
+      : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
   if (result.addons === 0 && !result.settings) return missed;
   return `${addedMessage(result, profile, addonsProfile)} ${missed}`;
 }

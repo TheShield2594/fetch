@@ -27,6 +27,24 @@ export function failingMatcher(reportAddons: HelpReport["addons"]): (addon: TvAd
  * The addons the report says aren't answering go first, each with a button
  * that turns it off; the rest keep the order the TV lists them in.
  */
+/** Waits before the list is read again while it still disagrees with the TV's report. */
+export const ADDON_RECHECK_DELAYS_MS = [1_500, 4_000, 10_000] as const;
+
+/**
+ * Whether the website's list has an addon the TV reports on or off the other
+ * way: the TV's upload of the change hasn't landed yet. Only addons the report
+ * names by id are compared.
+ */
+export function disagreesWithReport(addons: TvAddon[], report: HelpReport | null): boolean {
+  if (!report) return false;
+  const byId = new Map(addons.map((addon) => [addon.id, addon.enabled]));
+  return report.addons.some((reported) => {
+    if (!reported.addonId) return false;
+    const enabled = byId.get(reported.addonId);
+    return enabled !== undefined && enabled !== reported.enabled;
+  });
+}
+
 export function sortFailingFirst(addons: TvAddon[], isFailing: (addon: TvAddon) => boolean): TvAddon[] {
   return [...addons.filter(isFailing), ...addons.filter((addon) => !isFailing(addon))];
 }
@@ -61,25 +79,47 @@ export function HelpAddonsSection({
   // nothing newer has happened since it was asked, so it can't undo a switch
   // flipped while it was on its way.
   const generation = useRef(0);
-  const load = useCallback(() => {
+  /** Reads the list; answers with it, or null when a newer read or change took its place. */
+  const load = useCallback((): Promise<TvAddon[] | null> => {
     const asked = ++generation.current;
     return api.getTvAddons(addonsProfileId).then(
       (result) => {
-        if (asked !== generation.current) return;
+        if (asked !== generation.current) return null;
         setAddons(result.addons);
         setLoadError(null);
+        return result.addons;
       },
       (err: unknown) => {
         if (asked === generation.current) setLoadError(userMessage(err, "Couldn't load the TV's addons."));
+        return null;
       },
     );
   }, [addonsProfileId]);
 
   // Read again when the TV says its addons changed (someone at the TV turned
-  // one on or off), as well as after Copy my setup.
+  // one on or off), as well as after Copy my setup. The TV sends its report a
+  // moment before it uploads the list, so a read that still disagrees with the
+  // report is tried again shortly; nothing else would ask again.
   const tvAddonsKey = JSON.stringify(report?.addons.map((addon) => [addon.addonId ?? addon.name, addon.enabled]) ?? []);
+  const reportRef = useRef(report);
   useEffect(() => {
-    void load();
+    reportRef.current = report;
+  }, [report]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const read = (tries: number) => {
+      void load().then((loaded) => {
+        if (cancelled || loaded === null || tries >= ADDON_RECHECK_DELAYS_MS.length) return;
+        if (!disagreesWithReport(loaded, reportRef.current)) return;
+        timer = setTimeout(() => read(tries + 1), ADDON_RECHECK_DELAYS_MS[tries]);
+      });
+    };
+    read(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [load, reloadKey, tvAddonsKey]);
 
   const isFailing = useMemo(() => failingMatcher(report?.addons ?? []), [report]);

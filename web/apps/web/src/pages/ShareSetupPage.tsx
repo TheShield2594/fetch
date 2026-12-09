@@ -1,14 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { AlertCircle, Check, ChevronLeft, Copy, KeyRound, Link2, Unlink } from "lucide-react";
-import {
-  api,
-  type Profile,
-  runtimeConfig,
-  type SetupShare,
-  type SetupShareCandidates,
-  setupShareLink,
-} from "../api";
+import { api, type Profile, runtimeConfig } from "../api";
+import { type SetupShare, type SetupShareCandidates, setupShareLink, setupSharesApi } from "../api/setupShares";
 import { ConfirmReview } from "../components/ConfirmReview";
 import { CopyLinkField } from "../components/CopyLinkField";
 import { DotSpinner } from "../components/DotSpinner";
@@ -63,7 +57,7 @@ export function ShareSetupPage() {
   }, []);
 
   const loadShares = useCallback(() => {
-    api.getSetupShares().then(
+    setupSharesApi.getSetupShares().then(
       ({ shares: list }) => {
         setShares(list);
         setSharesError(null);
@@ -201,7 +195,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
 
   useEffect(() => {
     let live = true;
-    api.getSetupShareCandidates(profile.id).then(
+    setupSharesApi.getSetupShareCandidates(profile.id).then(
       (result) => {
         if (!live) return;
         setCandidates(result);
@@ -252,7 +246,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
     setBusy(true);
     setError(null);
     try {
-      const { share } = await api.createSetupShare(profile.id, {
+      const { share } = await setupSharesApi.createSetupShare(profile.id, {
         // In the profile's own order, whatever order they were ticked in.
         addonIds: candidates.addons.filter((a) => chosen.has(a.id)).map((a) => a.id),
         includeSettings: settingsChosen,
@@ -399,7 +393,7 @@ function OpenShareRow({ share, onStopped }: { share: SetupShare; onStopped: () =
     setBusy(true);
     setError(null);
     try {
-      await api.stopSetupShare(share.id);
+      await setupSharesApi.stopSetupShare(share.id);
       onStopped();
     } catch (err) {
       setError(userMessage(err, "Couldn't turn the link off. Try again."));

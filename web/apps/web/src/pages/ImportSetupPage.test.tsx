@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenedSetupShare, Profile, TvAddon } from "../api";
+import type { Profile, TvAddon } from "../api";
+import type { OpenedSetupShare } from "../api/setupShares";
 import { ImportSetupPage } from "./ImportSetupPage";
 
 vi.mock("../api", async (importOriginal) => {
@@ -10,7 +11,6 @@ vi.mock("../api", async (importOriginal) => {
   return {
     ...actual,
     api: {
-      openSetupShare: vi.fn(),
       getProfiles: vi.fn(),
       getTvAddons: vi.fn(),
       replaceTvAddons: vi.fn(),
@@ -20,8 +20,14 @@ vi.mock("../api", async (importOriginal) => {
   };
 });
 
+vi.mock("../api/setupShares", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/setupShares")>()),
+  setupSharesApi: { openSetupShare: vi.fn() },
+}));
+
 const { api, ApiError, runtimeConfig } = await import("../api");
-const openSetupShare = vi.mocked(api.openSetupShare);
+const { setupSharesApi } = await import("../api/setupShares");
+const openSetupShare = vi.mocked(setupSharesApi.openSetupShare);
 const getProfiles = vi.mocked(api.getProfiles);
 const getTvAddons = vi.mocked(api.getTvAddons);
 const replaceTvAddons = vi.mocked(api.replaceTvAddons);

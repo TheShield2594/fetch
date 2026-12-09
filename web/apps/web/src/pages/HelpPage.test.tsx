@@ -6,11 +6,16 @@ import { formatHelpCodeInput, HelpPage } from "./HelpPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
-  return { ...actual, api: { joinHelpSession: vi.fn() } };
+  return { ...actual };
 });
+vi.mock("../api/help", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/help")>()),
+  helpApi: { joinHelpSession: vi.fn() },
+}));
 
-const { api, ApiError } = await import("../api");
-const joinHelpSession = vi.mocked(api.joinHelpSession);
+const { ApiError } = await import("../api");
+const { helpApi } = await import("../api/help");
+const joinHelpSession = vi.mocked(helpApi.joinHelpSession);
 
 const SESSION = {
   id: "5b0e7f43-1b9e-4a39-9f43-0a3c55c6b0a1",

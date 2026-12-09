@@ -1,7 +1,8 @@
 import { type FormEvent, useId, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { AlertCircle, ArrowRight } from "lucide-react";
-import { api, ApiError } from "../api";
+import { ApiError } from "../api";
+import { helpApi } from "../api/help";
 import { DotSpinner } from "../components/DotSpinner";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { userMessage } from "../utils/userMessage";
@@ -70,7 +71,7 @@ export function HelpPage() {
     setJoining(true);
     setError(null);
     try {
-      const { session } = await api.joinHelpSession(code);
+      const { session } = await helpApi.joinHelpSession(code);
       navigate(`/help/${encodeURIComponent(session.id)}`);
     } catch (err) {
       setError(joinErrorMessage(err));

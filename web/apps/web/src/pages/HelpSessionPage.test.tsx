@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HelperSession, TvAddon } from "../api";
+import type { TvAddon } from "../api";
+import type { HelperSession } from "../api/help";
 import { HELP_POLL_MS, HelpSessionPage } from "./HelpSessionPage";
 
 vi.mock("../api", async (importOriginal) => {
@@ -10,8 +11,6 @@ vi.mock("../api", async (importOriginal) => {
   return {
     ...actual,
     api: {
-      getHelpSession: vi.fn(),
-      leaveHelpSession: vi.fn(),
       getTvAddons: vi.fn(),
       updateTvAddon: vi.fn(),
       replaceTvAddons: vi.fn(),
@@ -31,9 +30,15 @@ vi.mock("../components/tv/TvSettingsForm", () => ({
   ),
 }));
 
+vi.mock("../api/help", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/help")>()),
+  helpApi: { getHelpSession: vi.fn(), leaveHelpSession: vi.fn() },
+}));
+
 const { api, ApiError, runtimeConfig } = await import("../api");
-const getHelpSession = vi.mocked(api.getHelpSession);
-const leaveHelpSession = vi.mocked(api.leaveHelpSession);
+const { helpApi } = await import("../api/help");
+const getHelpSession = vi.mocked(helpApi.getHelpSession);
+const leaveHelpSession = vi.mocked(helpApi.leaveHelpSession);
 const getTvAddons = vi.mocked(api.getTvAddons);
 const updateTvAddon = vi.mocked(api.updateTvAddon);
 const replaceTvAddons = vi.mocked(api.replaceTvAddons);

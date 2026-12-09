@@ -115,7 +115,7 @@ describe("setup shares: the sharer", () => {
     });
 
     expect(response.statusCode).toBe(201);
-    const { share } = response.json() as { share: Record<string, unknown> };
+    const { share } = response.json<{ share: Record<string, unknown> }>();
     expect(share).toMatchObject({ label: "Sam", addonCount: 1, hasSettings: true });
     expect(share.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
     const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];

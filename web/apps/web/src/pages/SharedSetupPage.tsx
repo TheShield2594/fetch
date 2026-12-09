@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router";
 import { AlertCircle, ArrowRight, Download, Puzzle, SlidersHorizontal } from "lucide-react";
-import { getSharedSetup, runtimeConfig, type SharedSetup } from "../api";
+import { runtimeConfig } from "../api";
+import { getSharedSetup, type SharedSetup } from "../api/setupShares";
 import { CopyLinkField } from "../components/CopyLinkField";
 import { DotSpinner } from "../components/DotSpinner";
 import { PAGE_TITLE, SECTION_TITLE } from "../components/typography";

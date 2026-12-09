@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "rea
 import { Link, useSearchParams } from "react-router";
 import { AlertCircle, ArrowRight, ChevronLeft, Download } from "lucide-react";
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
-import { api, ApiError, type OpenedSetupShare, type Profile, runtimeConfig, type TvAddon } from "../api";
+import { api, ApiError, type Profile, runtimeConfig, type TvAddon } from "../api";
+import { type OpenedSetupShare, setupSharesApi } from "../api/setupShares";
 import { DotSpinner } from "../components/DotSpinner";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SelectField } from "../components/SelectField";
@@ -149,7 +150,7 @@ export function ImportSetupPage() {
     setOpenError(null);
     setShare(null);
     try {
-      const { share: opened } = await api.openSetupShare(raw.trim());
+      const { share: opened } = await setupSharesApi.openSetupShare(raw.trim());
       setShare(opened);
     } catch (err) {
       setOpenError(openErrorMessage(err));

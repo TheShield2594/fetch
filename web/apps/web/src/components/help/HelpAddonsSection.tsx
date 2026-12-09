@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, PowerOff } from "lucide-react";
-import { api, type HelpReport, type TvAddon } from "../../api";
+import { api, type TvAddon } from "../../api";
+import type { HelpReport } from "../../api/help";
 import { DotSpinner } from "../DotSpinner";
 import { userMessage } from "../../utils/userMessage";
 

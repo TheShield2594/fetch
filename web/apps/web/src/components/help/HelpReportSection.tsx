@@ -1,4 +1,4 @@
-import type { HelpReport, HelpReportRow } from "../../api";
+import type { HelpReport, HelpReportRow } from "../../api/help";
 import { timeAgo } from "../../utils/timeAgo";
 
 const TONE: Record<HelpReportRow["tone"], { label: string; dot: string; style?: { background: string } }> = {

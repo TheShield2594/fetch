@@ -2,29 +2,34 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Profile, SetupShare } from "../api";
+import type { Profile } from "../api";
+import type { SetupShare } from "../api/setupShares";
 import { ShareSetupPage } from "./ShareSetupPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
-    api: {
-      getProfiles: vi.fn(),
-      getSetupShareCandidates: vi.fn(),
-      createSetupShare: vi.fn(),
-      getSetupShares: vi.fn(),
-      stopSetupShare: vi.fn(),
-    },
+    api: { getProfiles: vi.fn() },
   };
 });
+vi.mock("../api/setupShares", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/setupShares")>()),
+  setupSharesApi: {
+    getSetupShareCandidates: vi.fn(),
+    createSetupShare: vi.fn(),
+    getSetupShares: vi.fn(),
+    stopSetupShare: vi.fn(),
+  },
+}));
 
 const { api, runtimeConfig } = await import("../api");
+const { setupSharesApi } = await import("../api/setupShares");
 const getProfiles = vi.mocked(api.getProfiles);
-const getSetupShareCandidates = vi.mocked(api.getSetupShareCandidates);
-const createSetupShare = vi.mocked(api.createSetupShare);
-const getSetupShares = vi.mocked(api.getSetupShares);
-const stopSetupShare = vi.mocked(api.stopSetupShare);
+const getSetupShareCandidates = vi.mocked(setupSharesApi.getSetupShareCandidates);
+const createSetupShare = vi.mocked(setupSharesApi.createSetupShare);
+const getSetupShares = vi.mocked(setupSharesApi.getSetupShares);
+const stopSetupShare = vi.mocked(setupSharesApi.stopSetupShare);
 
 const SAM = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const LOCKED = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

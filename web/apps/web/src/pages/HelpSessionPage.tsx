@@ -2,7 +2,8 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { Link, useParams } from "react-router";
 import { AlertCircle, LogOut } from "lucide-react";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
-import { api, ApiError, type HelperSession } from "../api";
+import { ApiError } from "../api";
+import { helpApi, type HelperSession } from "../api/help";
 import { DotSpinner } from "../components/DotSpinner";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { SelectField } from "../components/SelectField";
@@ -83,7 +84,7 @@ export function HelpSessionPage() {
 
   const fetchSession = useCallback(
     (signal?: AbortSignal) =>
-      api.getHelpSession(sessionId, signal).then(
+      helpApi.getHelpSession(sessionId, signal).then(
         (result) => {
           if (signal?.aborted) return;
           setSession(result.session);
@@ -129,7 +130,7 @@ export function HelpSessionPage() {
     setLeaving(true);
     setLeaveError(null);
     try {
-      await api.leaveHelpSession(sessionId);
+      await helpApi.leaveHelpSession(sessionId);
       setLeft(true);
       setConfirmingLeave(false);
     } catch (err) {

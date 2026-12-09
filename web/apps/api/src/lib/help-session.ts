@@ -229,8 +229,34 @@ export const findAddonsProfileId = async (profileId: string): Promise<string> =>
 
 /** The helper changed something: the TV, which asks every few seconds while helped, pulls at once. */
 export const markHelpChanged = async (sessionId: string, now: Date = new Date()): Promise<void> => {
-  await prisma.helpSession.update({
+  // `updateMany`: a session that ended in the meantime has nothing to tell.
+  await prisma.helpSession.updateMany({
     where: { id: sessionId },
     data: { changedAt: now },
   });
+};
+
+/** Waits between tries of {@link markHelpChangedReliably}. */
+export const HELP_CHANGED_RETRY_DELAYS_MS = [250, 1_000] as const;
+
+/**
+ * {@link markHelpChanged} after a helper's write has been saved, tried again on
+ * a passing failure: a lost mark leaves the TV with the change saved but
+ * unpulled until the next one, as nothing else tells it. It runs after the
+ * response, so the waits cost the helper nothing. Throws the last error.
+ */
+export const markHelpChangedReliably = async (
+  sessionId: string,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+): Promise<void> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await markHelpChanged(sessionId);
+      return;
+    } catch (error) {
+      const delay = HELP_CHANGED_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) throw error;
+      await wait(delay);
+    }
+  }
 };

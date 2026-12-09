@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Profile, TvAddon } from "../api";
 import type { OpenedSetupShare } from "../api/setupShares";
-import { ImportSetupPage } from "./ImportSetupPage";
+import { applySharedSetup, ImportSetupPage } from "./ImportSetupPage";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -243,6 +243,44 @@ describe("ImportSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByText(/Added 1 addon to Sam\..*Torrentio couldn't be added/)).toBeInTheDocument();
+  });
+
+  it("waits out the server's limit on additions and goes on, rather than calling the addon down", async () => {
+    addTvAddon
+      .mockResolvedValueOnce({ addon: {} as TvAddon })
+      .mockRejectedValueOnce(new ApiError("Slow down", 429, undefined, 20))
+      .mockResolvedValue({ addon: {} as TvAddon });
+    const wait = vi.fn(async () => {});
+
+    const result = await applySharedSetup({
+      share: shared(),
+      addonUrls: new Set([CINEMETA, TORRENTIO, SUBS]),
+      useSettings: false,
+      profileId: SAM,
+      addonsProfileId: SAM,
+      wait,
+    });
+
+    expect(wait).toHaveBeenCalledWith(20_000);
+    expect(addTvAddon.mock.calls.map(([, url]) => url)).toEqual([CINEMETA, TORRENTIO, TORRENTIO, SUBS]);
+    expect(result).toEqual({ addons: 3, failed: [], limited: [], settings: false });
+  });
+
+  it("says an addon the limit still turns away can be added by importing again", async () => {
+    const user = userEvent.setup();
+    addTvAddon.mockImplementation(async (_profileId: string, url: string) => {
+      if (url === TORRENTIO) throw new ApiError("Slow down", 429, undefined, 0.001);
+      return { addon: {} as TvAddon };
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Cinemeta/ })).toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(
+      await screen.findByText(/Added 1 addon to Sam\..*Torrentio wasn't added yet.*Import again in a minute to add it\./)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/may be down/)).not.toBeInTheDocument();
   });
 
   it("shows the server's words for a link it won't open, and the wait after too many", async () => {

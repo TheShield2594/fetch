@@ -132,8 +132,16 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
       }
 
       // Shared setups: the code and what it shares. The code's hash, which a
-      // link is found by, isn't under the root and stays as it is.
-      for (const share of await tx.setupShare.findMany({ select: { id: true, label: true, code: true, snapshot: true } })) {
+      // link is found by, isn't under the root and stays as it is. Only open
+      // links are moved: one that was turned off or ran out is never shown or
+      // served again, so it is deleted below rather than read. Turning a link
+      // off is the way Settings removes one, so an unreadable link the
+      // operator removed must not keep blocking the rotation.
+      const now = new Date();
+      for (const share of await tx.setupShare.findMany({
+        where: { revokedAt: null, expiresAt: { gt: now } },
+        select: { id: true, label: true, code: true, snapshot: true },
+      })) {
         const code = reencrypt(SECRET_CONTEXT.setupShareCode, `Shared setup code (${share.label})`, share.code);
         const snapshot = reencrypt(SECRET_CONTEXT.setupShareSnapshot, `Shared setup (${share.label})`, share.snapshot);
         if (code !== null && snapshot !== null) {
@@ -176,6 +184,7 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
       }
 
       for (const write of writes) await write();
+      await tx.setupShare.deleteMany({ where: { OR: [{ revokedAt: { not: null } }, { expiresAt: { lte: now } }] } });
       return { reencrypted: writes.length };
     },
     // A large install has a few hundred rows; the default 5 s is for request paths.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyRequest } from "fastify";
 
 const prismaMock = {
-  helpSession: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  helpSession: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   profile: { findUnique: vi.fn(), findFirst: vi.fn() },
 };
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -14,6 +14,7 @@ const {
   generateHelpCode,
   hashHelpCode,
   isOpen,
+  markHelpChangedReliably,
   normalizeHelpCode,
   parseHelpReport,
   MAX_HELP_REPORT_BYTES,
@@ -204,5 +205,28 @@ describe("findAddonsProfileId", () => {
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     );
+  });
+});
+
+describe("markHelpChangedReliably", () => {
+  beforeEach(() => {
+    prismaMock.helpSession.updateMany.mockReset();
+  });
+  const noWait = async () => {};
+
+  it("tries a passing failure again, so the TV still hears of a saved change", async () => {
+    prismaMock.helpSession.updateMany.mockRejectedValueOnce(new Error("db busy")).mockResolvedValue({ count: 1 });
+    await markHelpChangedReliably("help", noWait);
+    expect(prismaMock.helpSession.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.helpSession.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "help" },
+      data: { changedAt: expect.any(Date) },
+    });
+  });
+
+  it("gives up after its last try with the error", async () => {
+    prismaMock.helpSession.updateMany.mockRejectedValue(new Error("db down"));
+    await expect(markHelpChangedReliably("help", noWait)).rejects.toThrow("db down");
+    expect(prismaMock.helpSession.updateMany).toHaveBeenCalledTimes(3);
   });
 });

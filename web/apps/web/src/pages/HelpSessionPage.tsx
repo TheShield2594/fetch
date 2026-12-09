@@ -20,11 +20,60 @@ import { userMessage } from "../utils/userMessage";
 export const HELP_POLL_MS = 10_000;
 
 /**
- * Sessions whose page has just gone, waiting a moment before they are left:
- * the page coming straight back for the same session (React remounting it)
- * keeps it.
+ * Sessions whose page has gone, waiting to be left: a moment at first, so the
+ * page coming straight back for the same session (React remounting it) keeps
+ * it, and then between tries of a leave that failed in passing.
  */
-const pendingLeaves = new Map<string, ReturnType<typeof setTimeout>>();
+type PendingLeave = { timer: ReturnType<typeof setTimeout> | null; cancelled: boolean };
+const pendingLeaves = new Map<string, PendingLeave>();
+
+/** Waits before a leave that failed in passing is sent again. */
+export const LEAVE_RETRY_DELAYS_MS = [2_000, 5_000, 15_000] as const;
+
+/**
+ * Leaves the session once the page has gone, trying a passing failure again:
+ * nothing else would, and the TV would show a helper until Stop or the hour.
+ * Kept here, outside the page, so a retry outlives it; the page coming back
+ * for the session calls it off ({@link cancelLeave}), even mid-request.
+ */
+function scheduleLeave(sessionId: string): void {
+  cancelLeave(sessionId);
+  const pending: PendingLeave = { timer: null, cancelled: false };
+  pendingLeaves.set(sessionId, pending);
+  const attempt = (tries: number, delayMs: number) => {
+    pending.timer = setTimeout(() => {
+      pending.timer = null;
+      Promise.resolve()
+        .then(() => helpApi.leaveHelpSession(sessionId))
+        .then(
+          () => undefined,
+          (err: unknown) => {
+            // Ended already, or not this helper's to leave: trying again can't help.
+            const final = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429;
+            const delay = LEAVE_RETRY_DELAYS_MS[tries];
+            if (!final && delay !== undefined && !pending.cancelled) {
+              attempt(tries + 1, delay);
+              return true;
+            }
+            return undefined;
+          },
+        )
+        .then((retrying) => {
+          if (!retrying && pendingLeaves.get(sessionId) === pending) pendingLeaves.delete(sessionId);
+        });
+    }, delayMs);
+  };
+  attempt(0, 0);
+}
+
+/** The page is (back) on this session: any leave still waiting for it is called off. */
+function cancelLeave(sessionId: string): void {
+  const pending = pendingLeaves.get(sessionId);
+  if (pending === undefined) return;
+  pending.cancelled = true;
+  if (pending.timer !== null) clearTimeout(pending.timer);
+  pendingLeaves.delete(sessionId);
+}
 
 const SETTINGS_SECTIONS: { id: TvSettingSectionId; label: string }[] = [
   { id: "playback", label: "Playback" },
@@ -131,28 +180,22 @@ export function HelpSessionPage() {
     };
   }, [open, fetchSession]);
 
+  // The page is on this session again (React remounting it, or the shell
+  // swapping the page around it): whatever was waiting to leave it is called
+  // off before anything is loaded, since a new page starts not knowing it is
+  // open.
+  useEffect(() => {
+    cancelLeave(sessionId);
+  }, [sessionId]);
+
   // Going to another page ends the session, as Leave does: the TV is told no
   // one is helping. Closing the tab doesn't (a reload would end it too); the
   // TV's Stop and the hour still do.
   useEffect(() => {
     if (!open) return;
-    const pending = pendingLeaves.get(sessionId);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      pendingLeaves.delete(sessionId);
-    }
     return () => {
-      pendingLeaves.set(
-        sessionId,
-        setTimeout(() => {
-          pendingLeaves.delete(sessionId);
-          // Ended already (Stop, the hour, or Leave): nothing to leave.
-          if (!openRef.current) return;
-          Promise.resolve()
-            .then(() => helpApi.leaveHelpSession(sessionId))
-            .catch(() => undefined);
-        }, 0),
-      );
+      // Ended already (Stop, the hour, or Leave): nothing to leave.
+      if (openRef.current) scheduleLeave(sessionId);
     };
   }, [open, sessionId]);
 

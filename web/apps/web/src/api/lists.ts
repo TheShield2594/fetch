@@ -94,14 +94,24 @@ export const listsApi = {
   },
   /**
    * The list's manual order. With `from`, `items` is only the stretch of the
-   * current order starting there, rearranged (a move); the rest stays put. A
-   * 409 then means the list changed underneath and should be reloaded.
+   * current order starting there, rearranged (a move); the rest stays put.
+   * With `expected` (#1394), the `listOrderFingerprint` of the order this was
+   * based on (that stretch before the move, or the whole order), the server
+   * refuses it if the list has been arranged since. Either way a 409 means
+   * the list changed underneath and should be reloaded.
+   *
+   * With `append` (#1394), `items` go to the end of the order in the order
+   * given and nothing else moves; titles no longer in the list are skipped.
    */
-  reorderList(listId: string, items: ListItemRef[], from?: number) {
+  reorderList(
+    listId: string,
+    items: ListItemRef[],
+    options: { from?: number; expected?: string; append?: boolean } = {}
+  ) {
     const refs = items.map(({ type, imdbId }) => ({ type, imdbId }));
     return request<void>(`/lists/${encodeURIComponent(listId)}/order`, {
       method: "PUT",
-      body: JSON.stringify(from === undefined ? { items: refs } : { items: refs, from }),
+      body: JSON.stringify({ items: refs, ...options }),
     });
   },
   /** At most 500 a call. Answers with the titles actually removed; ones already gone are skipped. */

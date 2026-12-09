@@ -1,6 +1,7 @@
 package com.fetch.tv.data.website
 
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.core.lifecycle.AppForeground
 import com.fetch.tv.core.profile.ProfileManager
@@ -180,17 +181,25 @@ class FetchWebsiteSyncService @Inject constructor(
             }
             pulled.getOrThrow()
         }.onFailure { Log.w(TAG, "Website sync failed", it) }
-        if (signedIn) {
-            when {
-                endSlot == startSlot -> report(result, startSlot)
-                // A failure is still told, naming no profile, so the website keeps the one it had.
-                result.isFailure -> report(result, slot = null)
-                // A success isn't: it would mark a profile as synced that may not have been. The
-                // pull the switch queued behind this pass follows, and the next pass reports.
-                else -> Log.i(TAG, "Profile switched during the sync; not reporting it")
-            }
-        }
+        if (signedIn) reportPull(result, startSlot, endSlot)
         return result
+    }
+
+    /**
+     * Tells the website how a pull of the active profile went, naming the profile when the pull
+     * can only have been for it: the one active both when it started ([startSlot]) and when it
+     * ended ([endSlot]). The pull's steps each read the active profile themselves, so after a
+     * switch during it nobody can say which profile's settings it pulled.
+     */
+    private suspend fun reportPull(result: Result<Unit>, startSlot: Int, endSlot: Int) {
+        when {
+            endSlot == startSlot -> report(result, startSlot)
+            // A failure is still told, naming no profile, so the website keeps the one it had.
+            result.isFailure -> report(result, slot = null)
+            // A success isn't: it would mark a profile as synced that may not have been. The
+            // pull the switch queued behind this one follows, and reports for itself.
+            else -> Log.i(TAG, "Profile switched during the sync; not reporting it")
+        }
     }
 
     /**
@@ -888,8 +897,10 @@ class FetchWebsiteSyncService @Inject constructor(
         }
     }
 
-    private suspend fun checkSettingsChanged() {
-        val remote = remoteFor(profileManager.activeProfileId.value) ?: return
+    @VisibleForTesting
+    internal suspend fun checkSettingsChanged() {
+        val startSlot = profileManager.activeProfileId.value
+        val remote = remoteFor(startSlot) ?: return
         val token = profileToken(remote.id)
         if (remote.hasPin && token == null) return
         val held = heldSettingsVersions[remote.id]
@@ -906,6 +917,10 @@ class FetchWebsiteSyncService @Inject constructor(
         }
         syncMutex.withLock {
             profileSettingsSync.get().pullCurrentProfileFromRemote().getOrThrow()
+            // Applied, so the website's per-device "Applied" status can say so now rather than
+            // at the next full pass (#1365). Only a success is told: a check that fails is
+            // retried in a minute, and the website keeps the last full pass's state meanwhile.
+            reportPull(Result.success(Unit), startSlot, profileManager.activeProfileId.value)
         }
     }
 
@@ -917,12 +932,22 @@ class FetchWebsiteSyncService @Inject constructor(
         watchJob = scope.launch {
             profileManager.activeProfileId.drop(1).collect {
                 if (!store.isPaired) return@collect
-                syncMutex.withLock {
-                    runSuspendCatching {
-                        pullActiveProfileState()
-                    }.onFailure { Log.w(TAG, "Website sync after a profile switch failed", it) }
-                }
+                pullAfterSwitch()
             }
+        }
+    }
+
+    /**
+     * The new active profile's state after a switch, reported like a full pass's pull (#1365), so
+     * the website's "Applied" status follows the switch rather than waiting for the next pass.
+     */
+    @VisibleForTesting
+    internal suspend fun pullAfterSwitch() {
+        syncMutex.withLock {
+            val startSlot = profileManager.activeProfileId.value
+            val result = runSuspendCatching { pullActiveProfileState() }
+                .onFailure { Log.w(TAG, "Website sync after a profile switch failed", it) }
+            reportPull(result, startSlot, profileManager.activeProfileId.value)
         }
     }
 }

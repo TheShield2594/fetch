@@ -76,6 +76,7 @@ import { inBulkChunks } from "../utils/bulkChunks";
 import { copyText } from "../utils/copyText";
 import { downloadFile, exportFileName, toImdbCsv, toLetterboxdCsv, toPlainText } from "../utils/listExport";
 import { COPY_SHARED_PARAM, forgetSharedCopy, parseCopyShared } from "../utils/sharedCopy";
+import { listOrderFingerprint } from "@fetch/shared/list-order";
 import { request } from "../api/client";
 import { listMembersApi } from "../api/listMembers";
 import { currentIdentity } from "../api/runtime";
@@ -1396,7 +1397,12 @@ function ListView({
     try {
       // Only the stretch that moved: the whole list would be thousands of
       // titles for one drag, and past the server's cap on a large import.
-      await api.reorderList(list.id, draft.slice(first, last + 1), first);
+      // With the stretch as it was loaded, so an arrangement saved in another
+      // tab since is refused (409, handled below) rather than undone (#1394).
+      await api.reorderList(list.id, draft.slice(first, last + 1), {
+        from: first,
+        expected: listOrderFingerprint(before.slice(first, last + 1)),
+      });
       // Anything the list gained that the arrangement doesn't hold stays on
       // the list, unarranged, rather than vanishing until a reload (#996).
       const draftKeys = new Set(draft.map(itemKey));
@@ -1743,50 +1749,16 @@ function ListView({
         return;
       }
       // An arranged target's new titles have no place in it yet (the server
-      // sorts them after the arranged ones), so they're moved to the end of
-      // its order, in this list's order. Each move (`from`) names only the
-      // stretch from the first title out of place, at most MAX_REORDER_ITEMS
-      // of them: a longer stretch (thousands of older, never-arranged titles
-      // after the new ones, say) is walked in windows, each moving the new
-      // titles in it to its end. The order is read again before every move,
-      // and the server refuses one (409) if another tab changed that stretch
-      // meanwhile rather than overwriting it; then it's read and tried again.
+      // sorts them after the arranged ones), so they go to the end of its
+      // order, in this list's order: appends of at most MAX_REORDER_ITEMS
+      // each, one after another (#1394). An append moves only the titles it
+      // names, so an arrangement saved in another tab meanwhile stands, and
+      // there's no limit on how many titles a merge can place.
       let orderNote = "";
       if (arrangementOf(theirs)) {
-        const added = new Map(done.map((item, i) => [itemKey(item), i]));
-        const rank = (item: Parameters<typeof itemKey>[0]) => added.get(itemKey(item)) ?? -1;
-        const moveOnce = async (): Promise<boolean> => {
-          const { items: now } = await api.getListItems(target.id);
-          const current = sortItems(now, "manual");
-          const present = new Set(current.map(itemKey));
-          const wanted = [
-            ...current.filter((item) => !added.has(itemKey(item))),
-            ...done.filter((item) => present.has(itemKey(item))),
-          ];
-          let from = 0;
-          while (from < current.length && itemKey(current[from]!) === itemKey(wanted[from]!)) from += 1;
-          if (from >= current.length) return true;
-          const window = current.slice(from, from + MAX_REORDER_ITEMS);
-          const moved = window.filter((item) => added.has(itemKey(item)));
-          const last = from + window.length >= current.length;
-          // A window before the last has to let at least one older title past
-          // the new ones, or the walk would never get any further.
-          if (!last && moved.length >= MAX_REORDER_ITEMS) throw new Error("too many to place");
-          const stretch = last
-            ? wanted.slice(from)
-            : [...window.filter((item) => !added.has(itemKey(item))), ...moved.sort((a, b) => rank(a) - rank(b))];
-          await api.reorderList(target.id, stretch, from);
-          return last;
-        };
         try {
-          let retried = false;
-          for (;;) {
-            try {
-              if (await moveOnce()) break;
-            } catch (err) {
-              if (retried || !(err instanceof ApiError && err.status === 409)) throw err;
-              retried = true;
-            }
+          for (let start = 0; start < done.length; start += MAX_REORDER_ITEMS) {
+            await api.reorderList(target.id, done.slice(start, start + MAX_REORDER_ITEMS), { append: true });
           }
         } catch {
           orderNote = "; couldn't put them at the end of its order";

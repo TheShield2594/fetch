@@ -231,6 +231,96 @@ class FetchWebsiteSyncPassTest {
         verifyReported(ok = true, error = null)
     }
 
+    // ─── Pulls outside the full pass (#1365) ───
+
+    @Test
+    fun `a pull after a profile switch reports the new profile as synced`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+
+        active.value = 2
+        service.pullAfterSwitch()
+
+        coVerifyOrder {
+            settingsSync.pullCurrentProfileFromRemote()
+            client.reportSync(any(), "full", true, null, "website-2")
+        }
+    }
+
+    @Test
+    fun `a failed pull after a profile switch is reported for that profile`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+
+        active.value = 2
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } returns Result.failure(IOException("settings"))
+        service.pullAfterSwitch()
+
+        coVerify(exactly = 1) { client.reportSync(any(), "full", false, "settings", "website-2") }
+    }
+
+    @Test
+    fun `a pull after a switch that sees another switch sends no success report`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+
+        active.value = 2
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 1
+            Result.success(true)
+        }
+        service.pullAfterSwitch()
+
+        // Only the full pass's report, for profile 1, before the switch.
+        coVerify(exactly = 1) { client.reportSync(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.reportSync(any(), any(), any(), any(), "website-2") }
+    }
+
+    @Test
+    fun `the periodic settings check reports the profile it pulled`() = runBlocking {
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+
+        service.checkSettingsChanged()
+
+        coVerify(exactly = 2) { settingsSync.pullCurrentProfileFromRemote() }
+        coVerify(exactly = 2) { client.reportSync(any(), "full", true, null, "website-1") }
+    }
+
+    @Test
+    fun `a periodic settings check that fails reports nothing`() = runBlocking {
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } returns Result.failure(IOException("settings"))
+
+        assertTrue(runCatching { service.checkSettingsChanged() }.isFailure)
+
+        // Only the full pass's report.
+        coVerify(exactly = 1) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a periodic settings check during a profile switch sends no success report`() = runBlocking {
+        val active = MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns active
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+        coEvery { settingsSync.pullCurrentProfileFromRemote() } coAnswers {
+            active.value = 2
+            Result.success(true)
+        }
+
+        service.checkSettingsChanged()
+
+        coVerify(exactly = 1) { client.reportSync(any(), any(), any(), any(), any()) }
+    }
+
     @Test
     fun `a TV the website signed out syncs and reports nothing`() = runBlocking {
         coEvery { client.checkSession() } returns false

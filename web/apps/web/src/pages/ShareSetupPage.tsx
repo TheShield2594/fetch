@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AlertCircle, Check, ChevronLeft, Copy, KeyRound, Link2, Unlink } from "lucide-react";
 import { api, type Profile, runtimeConfig } from "../api";
@@ -56,13 +56,20 @@ export function ShareSetupPage() {
     };
   }, []);
 
+  // Only the newest read answers: the first load finishing after the read a
+  // new link asked for can't put back the list from before it.
+  const sharesRead = useRef(0);
   const loadShares = useCallback(() => {
+    const asked = ++sharesRead.current;
     setupSharesApi.getSetupShares().then(
       ({ shares: list }) => {
+        if (asked !== sharesRead.current) return;
         setShares(list);
         setSharesError(null);
       },
-      (err: unknown) => setSharesError(userMessage(err, "Couldn't load your links."))
+      (err: unknown) => {
+        if (asked === sharesRead.current) setSharesError(userMessage(err, "Couldn't load your links."));
+      }
     );
   }, []);
   useEffect(loadShares, [loadShares]);
@@ -266,7 +273,12 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
         <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
           Addons to share
         </legend>
-        {candidates.addons.length === 0 ? (
+        {candidates.addonsLocked ? (
+          <p className="text-sm" style={dim}>
+            {profile.name} uses the main profile&apos;s addons, which has a PIN. To share them, open that profile on this
+            website first.
+          </p>
+        ) : candidates.addons.length === 0 ? (
           <p className="text-sm" style={dim}>
             {profile.name} has no addons to share.
           </p>

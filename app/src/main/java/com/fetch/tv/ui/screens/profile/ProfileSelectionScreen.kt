@@ -1015,7 +1015,7 @@ fun ProfileSelectionScreen(
                             longPressedProfile = null
                             runWithProfilePin(profile) {
                                 val simple = !profile.isSimple
-                                viewModel.updateProfile(profile.copy(isSimple = simple)) { saved ->
+                                viewModel.setSimple(profile.id, simple) { saved ->
                                     profileActionMessage = when {
                                         !saved -> ProfileActionMessage.Error(resources.getString(R.string.profile_save_error))
                                         simple -> ProfileActionMessage.Info(resources.getString(R.string.profile_simple_saved_on, profile.name))

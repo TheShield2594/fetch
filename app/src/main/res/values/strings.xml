@@ -93,6 +93,8 @@
     <string name="home_empty_no_addons_subtitle">Sources supply the movies and shows on Home.</string>
     <string name="home_empty_no_catalog_addons_title">No sources with catalogs yet</string>
     <string name="home_empty_no_catalog_addons_subtitle">Home needs a source with catalogs to show titles.</string>
+    <string name="home_simple_empty_title">Nothing here yet</string>
+    <string name="home_simple_empty_subtitle">What you start watching, and what you add to your Watchlist, shows here.</string>
     <string name="home_empty_no_catalogs_title">No catalogs to show</string>
     <string name="home_empty_no_catalogs_subtitle">Your sources don’t offer any Home catalogs.</string>
     <string name="home_offline_title">You’re offline</string>
@@ -599,6 +601,7 @@
     <string name="help_get_help">Get help</string>
     <string name="help_get_help_sub">Shows a short code to give to your helper.</string>
     <string name="help_starting">Getting a code…</string>
+    <string name="help_stopping">Ending help…</string>
     <string name="help_failed">Couldn’t get a code. Check the internet and try again.</string>
     <string name="help_code_sub">Your code is %1$s. Your helper types it at %2$s. It works for an hour; select to stop.</string>
     <string name="help_code_sub_no_link">Your code is %1$s. Your helper types it on the Fetch website, under Help. It works for an hour; select to stop.</string>

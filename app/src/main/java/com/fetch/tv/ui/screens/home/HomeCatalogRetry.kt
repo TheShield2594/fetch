@@ -78,6 +78,18 @@ internal data class HomeDrawableContent(
             hasPendingContinueWatchingRemoval || hasBuiltInRows
 }
 
+/**
+ * What a Simple profile's Home can draw: Continue Watching and the Watchlist, which shows whenever
+ * it has titles whatever the saved row order says. Catalogs and collections it hides don't count,
+ * so a Simple Home with neither of its rows reaches its empty state instead of waiting on them.
+ */
+internal fun HomeDrawableContent.forSimpleHome(hasWatchlist: Boolean): HomeDrawableContent = copy(
+    hasCatalogItems = false,
+    hasCatalogRowsBesidePlaceholders = false,
+    hasCollections = false,
+    hasBuiltInRows = hasWatchlist
+)
+
 /** Delays before each automatic retry of a failed Home row; none after the last. */
 internal val HOME_CATALOG_RETRY_BACKOFF_MS = longArrayOf(15_000L, 60_000L, 4L * 60_000L)
 

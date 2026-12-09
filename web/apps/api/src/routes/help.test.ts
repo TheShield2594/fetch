@@ -9,6 +9,8 @@ const SESSION_ID = "44444444-4444-4444-8444-444444444444";
 const HELPER: AuthPrincipal = { kind: "session", sessionId: "s1", accountId: "helper-account", isAdmin: false };
 
 const prismaMock = {
+  $executeRaw: vi.fn(async () => 0),
+  $transaction: vi.fn(),
   helpSession: {
     updateMany: vi.fn(),
     create: vi.fn(),
@@ -21,6 +23,7 @@ const prismaMock = {
   profileAddon: { findMany: vi.fn() },
   accountEvent: { create: vi.fn() },
 };
+prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
 
 const lockoutMock = {
@@ -74,6 +77,22 @@ describe("help routes: the TV", () => {
     vi.clearAllMocks();
     prismaMock.deviceProfileSlot.findUnique.mockResolvedValue({ profileId: PROFILE_ID });
     prismaMock.helpSession.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.profile.findUnique.mockResolvedValue({
+      id: PROFILE_ID,
+      pinHash: null,
+      accountId: "owner",
+      usesPrimaryAddons: false,
+    });
+  });
+
+  it("won't hand out a code for a profile with a PIN the TV hasn't passed", async () => {
+    prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, pinHash: "hash", usesPrimaryAddons: false });
+    const app = await buildApp({ kind: "device", deviceId: DEVICE_ID, accountId: "owner" });
+
+    const response = await app.inject({ method: "POST", url: "/devices/me/help", headers: asDevice, payload: { profileSlot: 2 } });
+
+    expect(response.statusCode).toBe(401);
+    expect(prismaMock.helpSession.create).not.toHaveBeenCalled();
   });
 
   it("starts a session for the profile in the TV's slot and hands back a code", async () => {
@@ -187,10 +206,10 @@ describe("help routes: the helper", () => {
   });
 
   it("joins with the code and sees the TV's report", async () => {
-    prismaMock.helpSession.findUnique.mockResolvedValue(session({ report }));
-    prismaMock.helpSession.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
-      session({ report, ...data })
-    );
+    prismaMock.helpSession.findUnique
+      .mockResolvedValueOnce(session({ report }))
+      .mockResolvedValueOnce(session({ report, helperAccountId: "helper-account" }));
+    prismaMock.helpSession.updateMany.mockResolvedValue({ count: 1 });
     const app = await buildApp(HELPER);
 
     const response = await app.inject({ method: "POST", url: "/help/join", payload: { code: "abc-def" } });
@@ -200,7 +219,11 @@ describe("help routes: the helper", () => {
     expect(body.session.deviceName).toBe("Living room TV");
     expect(body.session.profile).toEqual({ id: PROFILE_ID, name: "Gran" });
     expect(body.session.report.addons[0].status).toBe("failing");
-    expect(prismaMock.helpSession.update.mock.calls[0]![0].data.helperAccountId).toBe("helper-account");
+    // Claimed only while still open and unclaimed.
+    expect(prismaMock.helpSession.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: SESSION_ID, helperAccountId: null, endedAt: null }),
+      data: expect.objectContaining({ helperAccountId: "helper-account" }),
+    });
     expect(lockoutMock.clearAttempts).toHaveBeenCalled();
   });
 
@@ -212,6 +235,15 @@ describe("help routes: the helper", () => {
       expect(response.statusCode).toBe(404);
     }
     expect(lockoutMock.recordFailure).toHaveBeenCalledTimes(3);
+  });
+
+  it("loses to another helper who claimed the code a moment earlier", async () => {
+    prismaMock.helpSession.findUnique.mockResolvedValue(session());
+    prismaMock.helpSession.updateMany.mockResolvedValue({ count: 0 });
+    const app = await buildApp(HELPER);
+    const response = await app.inject({ method: "POST", url: "/help/join", payload: { code: "ABCDEF" } });
+    expect(response.statusCode).toBe(404);
+    expect(lockoutMock.clearAttempts).not.toHaveBeenCalled();
   });
 
   it("a code another helper already used is no good", async () => {

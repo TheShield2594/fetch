@@ -16,6 +16,15 @@ import { userMessage } from "../../utils/userMessage";
 const readableHere = (profile: Profile) => !profile.hasPin || profile.id === runtimeConfig.getProfileId();
 
 /**
+ * The profile whose addons `profile` runs: its own, or the main profile's (the
+ * account's oldest, first as the server lists them) when it uses those.
+ */
+const addonsOwnerOf = (profile: Profile, all: Profile[]): Profile => {
+  const main = all[0];
+  return profile.usesPrimaryAddons && main ? main : profile;
+};
+
+/**
  * The helper's own profile's addons and TV settings, onto the helped one.
  *
  * In this order: the helper's addons, then the TV's (only to keep its own
@@ -29,11 +38,13 @@ export async function copySetup(
   toProfileId: string,
   /** Where the TV profile's addons are kept: the main profile's id when it shares them. */
   toAddonsProfileId: string = toProfileId,
+  /** Where the helper's profile's addons are kept, the same way. */
+  fromAddonsProfileId: string = fromProfileId,
 ): Promise<{ addons: number }> {
-  const { addons: mine } = await api.getTvAddons(fromProfileId);
+  const { addons: mine } = await api.getTvAddons(fromAddonsProfileId);
   const { addons: theirs } = await api.getTvAddons(toAddonsProfileId);
   const keep = theirs.filter((addon) => isOwnAddonManifestUrl(addon.manifestUrl, toAddonsProfileId));
-  const copied = mine.filter((addon) => !isOwnAddonManifestUrl(addon.manifestUrl, fromProfileId));
+  const copied = mine.filter((addon) => !isOwnAddonManifestUrl(addon.manifestUrl, fromAddonsProfileId));
   await api.replaceTvAddons(
     toAddonsProfileId,
     [...keep, ...copied].map((addon) => ({
@@ -75,6 +86,7 @@ export function CopySetupSection({
   onCopied: () => void;
 }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fromId, setFromId] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -89,9 +101,13 @@ export function CopySetupSection({
       ({ profiles: list }) => {
         if (!live) return;
         const mine = list.filter((p) => p.id !== profile.id);
+        // Readable here with the addons it runs: a profile using a main
+        // profile's addons needs that one's PIN passed too.
+        const usable = (p: Profile) => readableHere(p) && readableHere(addonsOwnerOf(p, list));
+        setAllProfiles(list);
         setProfiles(mine);
-        const active = mine.find((p) => p.id === runtimeConfig.getProfileId() && readableHere(p));
-        setFromId((active ?? mine.find(readableHere))?.id ?? "");
+        const active = mine.find((p) => p.id === runtimeConfig.getProfileId() && usable(p));
+        setFromId((active ?? mine.find(usable))?.id ?? "");
       },
       (err: unknown) => {
         if (live) setLoadError(userMessage(err, "Couldn't load your profiles."));
@@ -110,7 +126,7 @@ export function CopySetupSection({
     setError(null);
     setDone("");
     try {
-      await copySetup(from.id, profile.id, addonsProfileId);
+      await copySetup(from.id, profile.id, addonsProfileId, addonsOwnerOf(from, allProfiles).id);
       setConfirming(false);
       setDone(`Copied. ${deviceName} picks up your addons and settings in a few seconds.`);
       onCopied();
@@ -143,7 +159,8 @@ export function CopySetupSection({
     );
   }
 
-  const lockedCount = profiles.filter((p) => !readableHere(p)).length;
+  const usable = (p: Profile) => readableHere(p) && readableHere(addonsOwnerOf(p, allProfiles));
+  const lockedCount = profiles.filter((p) => !usable(p)).length;
 
   return (
     <div className="space-y-3">
@@ -170,8 +187,12 @@ export function CopySetupSection({
           >
             {fromId === "" && <option value="">Choose a profile</option>}
             {profiles.map((p) => (
-              <option key={p.id} value={p.id} disabled={!readableHere(p)}>
-                {readableHere(p) ? p.name : `${p.name} (has a PIN)`}
+              <option key={p.id} value={p.id} disabled={!usable(p)}>
+                {readableHere(p)
+                  ? usable(p)
+                    ? p.name
+                    : `${p.name} (uses ${addonsOwnerOf(p, allProfiles).name}'s addons, which has a PIN)`
+                  : `${p.name} (has a PIN)`}
               </option>
             ))}
           </SelectField>

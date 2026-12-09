@@ -19,6 +19,7 @@ const tx = {
   profileConnection: model(),
   profileDocument: model(),
   account: model(),
+  setupShare: model(),
 };
 const prismaMock = { $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)) };
 
@@ -94,6 +95,22 @@ describe("rotateStoredSecrets (#638)", () => {
     const account = dataOf<{ totpSecret: string; totpPendingSecret: null }>(tx.account);
     expect(decryptSecretUnder(NEW, SECRET_CONTEXT.accountTotpSecret, account.totpSecret)).toBe("TOTP");
     expect(account.totpPendingSecret).toBeNull();
+  });
+
+  it("moves a shared setup's code and contents to the new root", async () => {
+    tx.setupShare.findMany.mockResolvedValue([
+      {
+        id: "share",
+        label: "Living room",
+        code: under(OLD, SECRET_CONTEXT.setupShareCode, "ABCDEFGHJKMN"),
+        snapshot: under(OLD, SECRET_CONTEXT.setupShareSnapshot, "{\"addons\":[]}"),
+      },
+    ]);
+    await rotateStoredSecrets(OLD, NEW);
+    const data = dataOf<{ code: string; snapshot: string }>(tx.setupShare);
+    expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareCode, data.code)).toBe("ABCDEFGHJKMN");
+    expect(decryptSecretUnder(NEW, SECRET_CONTEXT.setupShareSnapshot, data.snapshot)).toBe("{\"addons\":[]}");
+    expect(data).not.toHaveProperty("codeHash");
   });
 
   it("encrypts leftover plaintext under the new root", async () => {

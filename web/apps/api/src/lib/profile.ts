@@ -1,4 +1,4 @@
-import { findHelpGrant, markHelpChanged } from "./help-session.js";
+import { findHelpGrant } from "./help-session.js";
 import type { Prisma } from "@prisma/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { matchesStremioProfileKey, STREMIO_PROFILE_KEY_HEADER } from "@fetch/shared";
@@ -15,6 +15,11 @@ import { RATING_LEVELS } from "./profile-view.js";
 declare module "fastify" {
   interface FastifyRequest {
     profileId?: string;
+    /**
+     * The help session (Ask a helper) a helper's change came in on: once the change has been
+     * answered, the session is marked changed so the TV pulls it (see index.ts).
+     */
+    helpChangeSessionId?: string;
   }
 }
 
@@ -460,6 +465,13 @@ export const resolveProfile = async (request: FastifyRequest, reply: FastifyRepl
   return reply.code(400).send({ error: "x-profile-id header is required" });
 };
 
+/** Whether this request may act as `profileId` past its PIN: it has none, or its token came with the request. */
+export const canUnlockProfile = async (request: FastifyRequest, profileId: string): Promise<boolean> => {
+  const profile = await prisma.profile.findUnique({ where: { id: profileId }, select: { id: true, pinHash: true } });
+  if (!profile) return false;
+  return !profile.pinHash || hasValidProfileToken(request, profile);
+};
+
 /**
  * `resolveProfile` for routes that name the profile in the path
  * (`/profiles/:id/addons`) rather than in the `x-profile-id` header — the
@@ -472,17 +484,17 @@ export const resolveProfileParam = async (request: FastifyRequest, reply: Fastif
   if (!id || !UUID_V4_PATTERN.test(id)) {
     return reply.code(400).send({ error: "id must be a valid UUID" });
   }
-  const profile = await findOwnedProfile(request, id);
-  if (!profile) {
-    // Ask a helper: someone the TV let in may change this one profile while
-    // the session is open. The person at the TV started it from inside the
-    // profile, so its PIN has already been passed.
-    const grant = await findHelpGrant(request, id);
-    if (!grant) return reply.code(404).send({ error: "Profile not found" });
-    if (request.method !== "GET" && request.method !== "HEAD") await markHelpChanged(grant.id);
+  // Ask a helper: someone the TV let in may change this one profile while the
+  // session is open, from their own account or this one. The person at the TV
+  // started it from inside the profile, so its PIN has already been passed.
+  const grant = await findHelpGrant(request, id);
+  if (grant) {
+    if (request.method !== "GET" && request.method !== "HEAD") request.helpChangeSessionId = grant.id;
     request.profileId = id;
     return;
   }
+  const profile = await findOwnedProfile(request, id);
+  if (!profile) return reply.code(404).send({ error: "Profile not found" });
   if (profile.pinHash && !hasValidProfileToken(request, profile)) {
     return reply.code(401).send(PROFILE_LOCKED_RESPONSE);
   }

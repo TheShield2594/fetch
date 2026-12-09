@@ -341,6 +341,18 @@ describe("HelpSessionPage", () => {
     expect(screen.getByRole("link", { name: "Help with another code" })).toHaveAttribute("href", "/help");
   });
 
+  it("ends the session when the helper goes to another page", async () => {
+    leaveHelpSession.mockResolvedValue(undefined);
+    const view = renderPage();
+    expect(await screen.findByRole("button", { name: "Leave" })).toBeInTheDocument();
+    expect(leaveHelpSession).not.toHaveBeenCalled();
+
+    view.unmount();
+
+    await waitFor(() => expect(leaveHelpSession).toHaveBeenCalledWith(SESSION_ID));
+    expect(leaveHelpSession).toHaveBeenCalledTimes(1);
+  });
+
   it("says plainly when the session isn't this helper's", async () => {
     getHelpSession.mockRejectedValue(new ApiError("Help session not found", 404));
     renderPage();

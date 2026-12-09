@@ -67,11 +67,14 @@ class CheckEverythingViewModel @Inject constructor(
         addonRepository.getInstalledAddons(),
         addonHealthTracker.health
     ) { addons, health ->
+        // Health is kept by name; two addons sharing one can't be told apart, so neither claims it.
+        val nameCounts = addons.groupingBy { it.displayName }.eachCount()
         addons.map { addon ->
+            val status = if ((nameCounts[addon.displayName] ?: 0) > 1) null else health[addon.displayName]?.status
             WebsiteHelpReportAddon(
                 name = addon.displayName,
                 enabled = addon.enabled,
-                status = when (health[addon.displayName]?.status) {
+                status = when (status) {
                     AddonHealthStatus.HEALTHY -> "ok"
                     AddonHealthStatus.SLOW -> "slow"
                     AddonHealthStatus.FAILING -> "failing"

@@ -1,3 +1,4 @@
+import { MAX_TV_SETTINGS_BYTES } from "./profile-document.js";
 import { randomInt } from "node:crypto";
 import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
@@ -109,7 +110,8 @@ export const parseSetupLink = (raw: string): ParsedSetupLink | null => {
 
 const MAX_SHARED_ADDONS = 100;
 const MAX_ADDON_NAME = 120;
-const MAX_SETTINGS_BYTES = 256 * 1024;
+/** As much as the TV settings document itself may hold. */
+const MAX_SETTINGS_BYTES = MAX_TV_SETTINGS_BYTES;
 
 /**
  * Another website's answer, cut to what a share may hold, or null when it

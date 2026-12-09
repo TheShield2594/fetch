@@ -265,7 +265,10 @@ class FetchWebsiteSyncService @Inject constructor(
             Log.w(TAG, "Keeping this TV's profiles until a website-deleted profile's data is removed")
             return false
         }
-        profileDataStore.replaceAllProfiles(remote.map { FetchWebsiteMappings.toUserProfile(it, local[it.slot]) })
+        profileDataStore.replaceAllProfiles(
+            remote.map { FetchWebsiteMappings.toUserProfile(it, local[it.slot]) },
+            keepSimple = true
+        )
 
         // Parental limits come from the website while paired: it is where they are set.
         val slots = remote.map { it.slot }.toSet()

@@ -131,6 +131,16 @@ export const rotateStoredSecrets = async (oldRoot: string, newRoot: string): Pro
         }
       }
 
+      // Shared setups: the code and what it shares. The code's hash, which a
+      // link is found by, isn't under the root and stays as it is.
+      for (const share of await tx.setupShare.findMany({ select: { id: true, label: true, code: true, snapshot: true } })) {
+        const code = reencrypt(SECRET_CONTEXT.setupShareCode, `Shared setup code (${share.label})`, share.code);
+        const snapshot = reencrypt(SECRET_CONTEXT.setupShareSnapshot, `Shared setup (${share.label})`, share.snapshot);
+        if (code !== null && snapshot !== null) {
+          writes.push(() => tx.setupShare.update({ where: { id: share.id }, data: { code, snapshot } }));
+        }
+      }
+
       const accounts = await tx.account.findMany({
         where: { OR: [{ totpSecret: { not: null } }, { totpPendingSecret: { not: null } }] },
         select: { id: true, username: true, totpSecret: true, totpPendingSecret: true },

@@ -19,6 +19,13 @@ import { userMessage } from "../utils/userMessage";
 /** How often the page asks for the session: a new report, or the TV pressing Stop. */
 export const HELP_POLL_MS = 10_000;
 
+/**
+ * Sessions whose page has just gone, waiting a moment before they are left:
+ * the page coming straight back for the same session (React remounting it)
+ * keeps it.
+ */
+const pendingLeaves = new Map<string, ReturnType<typeof setTimeout>>();
+
 const SETTINGS_SECTIONS: { id: TvSettingSectionId; label: string }[] = [
   { id: "playback", label: "Playback" },
   { id: "streams", label: "Streams" },
@@ -81,6 +88,9 @@ export function HelpSessionPage() {
   const endedRef = useRef<HTMLParagraphElement>(null);
 
   const open = session?.open === true && !left;
+  // Read by the leave-on-leaving timer below: false once it ended some other way.
+  const openRef = useRef(open);
+  openRef.current = open;
 
   const fetchSession = useCallback(
     (signal?: AbortSignal) =>
@@ -120,6 +130,31 @@ export function HelpSessionPage() {
       controller.abort();
     };
   }, [open, fetchSession]);
+
+  // Going to another page ends the session, as Leave does: the TV is told no
+  // one is helping. Closing the tab doesn't (a reload would end it too); the
+  // TV's Stop and the hour still do.
+  useEffect(() => {
+    if (!open) return;
+    const pending = pendingLeaves.get(sessionId);
+    if (pending !== undefined) {
+      clearTimeout(pending);
+      pendingLeaves.delete(sessionId);
+    }
+    return () => {
+      pendingLeaves.set(
+        sessionId,
+        setTimeout(() => {
+          pendingLeaves.delete(sessionId);
+          // Ended already (Stop, the hour, or Leave): nothing to leave.
+          if (!openRef.current) return;
+          Promise.resolve()
+            .then(() => helpApi.leaveHelpSession(sessionId))
+            .catch(() => undefined);
+        }, 0),
+      );
+    };
+  }, [open, sessionId]);
 
   const ended = session !== null && !open;
   useEffect(() => {
@@ -264,7 +299,13 @@ export function HelpSessionPage() {
                 ))}
               </SelectField>
             </div>
-            <TvSettingsForm key={`${settingsSection}:${copiedAt}`} section={settingsSection} profile={profile} />
+            {/* Switching sections keeps unsaved edits: the form holds the whole document. */}
+            <TvSettingsForm
+              key={copiedAt}
+              section={settingsSection}
+              profile={profile}
+              addonsProfileId={session.addonsProfileId}
+            />
           </HelpSection>
 
           <HelpSection id="help-copy" title="Copy my setup">

@@ -1163,7 +1163,14 @@ private fun PlaybackNavHost(
                         popUpTo(Screen.Player.route) { inclusive = true }
                     }
                 },
-                onPlaybackErrorBack = {
+                onPlaybackErrorBack = onPlaybackErrorBack@{
+                    // A Simple profile goes Home from an error too, never to a list of sources.
+                    if (simpleProfile) {
+                        if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+                            navController.navigate(Screen.Home.route) { launchSingleTop = true }
+                        }
+                        return@onPlaybackErrorBack
+                    }
                     val returnedToStream = popBackToStream()
                     if (!returnedToStream) {
                         val args = backStackEntry.arguments

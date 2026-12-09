@@ -288,6 +288,21 @@ class ProfileSelectionViewModel @Inject constructor(
         layoutPreferenceDataStore.focusedPosterBackdropTrailerEnabledForProfile(profileId)
     ) { player, homeTrailers -> ProfileEditorPreferences.from(player, homeTrailers) }
 
+    /** Turns Simple on or off for [profileId] alone: a rename arriving meanwhile is kept. */
+    fun setSimple(profileId: Int, simple: Boolean, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val saved = try {
+                profileManager.setSimple(profileId, simple)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("ProfileSelectionVM", "Failed to update profile", error)
+                false
+            }
+            onComplete(saved)
+        }
+    }
+
     /**
      * Saves [profile], then the preferences in [preferences] that differ from [previousPreferences]
      * into that profile's stores. Only changed ones are written, so a value the profile never set

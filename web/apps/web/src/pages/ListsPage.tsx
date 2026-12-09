@@ -1372,18 +1372,27 @@ function ListView({
   if (grabbedIndex !== null && grabbedIndex + 1 > renderLimit) setRenderLimit(grabbedIndex + 1);
   const draftRenderLimit = Math.max(renderLimit, (grabbedIndex ?? -1) + 1);
 
+  // The order the arrangement started from (#1394): what Save diffs against and
+  // fingerprints as `expected`. A quiet reload while arranging carries the
+  // draft over to the list as reloaded but leaves this alone, so an order
+  // saved in another tab meanwhile still makes Save conflict (409) rather than
+  // being overwritten; the conflict handling below moves it on.
+  const draftBaseRef = useRef<ListItemWithMeta[] | null>(null);
+
   const startArranging = () => {
     setSelecting(false);
     // The whole list is arranged, so nothing narrows it meanwhile.
     setFilterQuery("");
     setFilters(NO_LIST_FILTERS);
     setFiltersOpen(false);
-    setDraft(sortItems(items, "manual"));
+    const base = sortItems(items, "manual");
+    draftBaseRef.current = base;
+    setDraft(base);
   };
 
   const saveOrder = async () => {
     if (!draft) return;
-    const before = sortItems(items, "manual");
+    const before = draftBaseRef.current ?? sortItems(items, "manual");
     const differs = (index: number) => itemKey(draft[index]!) !== itemKey(before[index] ?? draft[index]!);
     let first = 0;
     while (first < draft.length && !differs(first)) first += 1;
@@ -1429,6 +1438,7 @@ function ListView({
           const { items: fresh } = await api.getListItems(list.id, controller.signal);
           if (controller.signal.aborted) return;
           setItems(fresh);
+          draftBaseRef.current = sortItems(fresh, "manual");
           setDraft(rebaseDraft(draft, fresh));
           showToast(
             "This list changed elsewhere, so the order wasn't saved. Your arrangement is kept for the titles still on it: check it and save again.",

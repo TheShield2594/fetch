@@ -62,6 +62,7 @@ import metricsRoutes from "./routes/metrics.js";
 import profilesRoutes from "./routes/profiles.js";
 import devicesRoutes from "./routes/devices.js";
 import helpRoutes from "./routes/help.js";
+import setupShareRoutes from "./routes/setup-shares.js";
 import pairingHubRoutes from "./routes/pairing-hub.js";
 import { servesPairingHub } from "./lib/pairing-hub.js";
 import collectionsRoutes from "./routes/collections.js";
@@ -336,6 +337,7 @@ app.register(metricsRoutes);
 app.register(profilesRoutes);
 app.register(devicesRoutes);
 app.register(helpRoutes);
+app.register(setupShareRoutes);
 // Only the install at watchfetch.tv (or whichever one is configured as the hub)
 // answers these; everywhere else they don't exist.
 if (servesPairingHub()) app.register(pairingHubRoutes);

@@ -101,6 +101,7 @@ model Account {
   events          AccountEvent[]
   // TVs this account is helping fix right now (Ask a helper).
   helping         HelpSession[]
+  setupShares     SetupShare[]
 }
 
 // What happened to an account's security, for Settings → Account: sign-ins,
@@ -267,6 +268,7 @@ model Profile {
   listMemberships   ListMember[]
   // Helpers let in to fix this profile from a TV (Ask a helper).
   helpSessions      HelpSession[]
+  setupShares       SetupShare[]
 
   @@index([accountId])
 }
@@ -888,4 +890,30 @@ model HelpSession {
 
   @@index([deviceId])
   @@index([helperAccountId])
+}
+
+/// A profile's setup shared with someone outside the home: a link (with a
+/// code) that any Fetch website can open for a week, or until it is turned
+/// off. What it holds is a snapshot taken when it was made: the addons the
+/// sharer ticked and, if they chose, their TV settings. The snapshot and the
+/// code are encrypted (lib/secret-box.ts): addon addresses often carry a key.
+model SetupShare {
+  id          String    @id @default(uuid()) @db.Uuid
+  codeHash    String    @unique
+  /// The code itself, encrypted, so the link can be shown again.
+  code        String
+  accountId   String    @db.Uuid
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profileId   String    @db.Uuid
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// The name the friend sees it from: the profile's, unless the sharer typed another.
+  label       String
+  snapshot    String
+  addonCount  Int
+  hasSettings Boolean
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt   DateTime  @db.Timestamptz(6)
+  revokedAt   DateTime? @db.Timestamptz(6)
+
+  @@index([accountId])
 }

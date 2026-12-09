@@ -917,9 +917,12 @@ class FetchWebsiteSyncService @Inject constructor(
         }
         syncMutex.withLock {
             profileSettingsSync.get().pullCurrentProfileFromRemote().getOrThrow()
-            // Applied, so the website's per-device "Applied" status can say so now rather than
-            // at the next full pass (#1365). Only a success is told: a check that fails is
-            // retried in a minute, and the website keeps the last full pass's state meanwhile.
+            // The website's per-device "Applied" status (#1365) reads one sync time for both the
+            // settings and the Home row layout, so the layout is pulled too before a success is
+            // told: otherwise a layout saved with a settings change would show as applied before
+            // this TV had it. Only a success is told: a check that fails is retried in a minute,
+            // and the website keeps the last full pass's state meanwhile.
+            homeCatalogSync.get().pullFromRemote().getOrThrow()
             reportPull(Result.success(Unit), startSlot, profileManager.activeProfileId.value)
         }
     }

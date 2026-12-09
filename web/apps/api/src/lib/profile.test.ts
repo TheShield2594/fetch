@@ -6,6 +6,7 @@ const OTHER_PROFILE_ID = "22222222-2222-4222-8222-222222222222";
 
 const prismaMock = {
   profile: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  helpSession: { findFirst: vi.fn(), update: vi.fn() },
 };
 
 vi.mock("./prisma.js", () => ({ prisma: prismaMock }));
@@ -246,6 +247,51 @@ describe("resolveProfileParam", () => {
     await resolveProfileParam(request, reply as unknown as FastifyReply);
     expect(reply.statusCode).toBe(401);
     expect(request.profileId).toBeUndefined();
+  });
+
+  describe("Ask a helper", () => {
+    const helperRequest = (id: string, method: string) =>
+      ({
+        headers: {},
+        params: { id },
+        method,
+        auth: { kind: "session", sessionId: "s", accountId: "helper", isAdmin: false },
+      }) as unknown as FastifyRequest;
+
+    // Another account's profile, PIN-locked: only an open help session lets the helper in.
+    beforeEach(() => {
+      prismaMock.profile.findUnique.mockResolvedValue({ id: PROFILE_ID, pinHash: "hash", accountId: "owner" });
+    });
+
+    it("lets the helper of an open session in, past the PIN, and tells the TV when they change something", async () => {
+      prismaMock.helpSession.findFirst.mockResolvedValue({ id: "help" });
+      const { resolveProfileParam } = await loadProfileLib();
+
+      const read = helperRequest(PROFILE_ID, "GET");
+      const readReply = new FakeReply();
+      await resolveProfileParam(read, readReply as unknown as FastifyReply);
+      expect(readReply.statusCode).toBeUndefined();
+      expect(read.profileId).toBe(PROFILE_ID);
+      expect(prismaMock.helpSession.update).not.toHaveBeenCalled();
+
+      const write = helperRequest(PROFILE_ID, "PATCH");
+      await resolveProfileParam(write, new FakeReply() as unknown as FastifyReply);
+      expect(write.profileId).toBe(PROFILE_ID);
+      expect(prismaMock.helpSession.update).toHaveBeenCalledWith({
+        where: { id: "help" },
+        data: { changedAt: expect.any(Date) },
+      });
+    });
+
+    it("keeps everyone else out of another account's profile", async () => {
+      prismaMock.helpSession.findFirst.mockResolvedValue(null);
+      const { resolveProfileParam } = await loadProfileLib();
+      const request = helperRequest(PROFILE_ID, "GET");
+      const reply = new FakeReply();
+      await resolveProfileParam(request, reply as unknown as FastifyReply);
+      expect(reply.statusCode).toBe(404);
+      expect(request.profileId).toBeUndefined();
+    });
   });
 });
 

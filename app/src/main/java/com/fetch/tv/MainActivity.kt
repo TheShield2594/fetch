@@ -313,6 +313,9 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var deepLinkHandler: dagger.Lazy<DeepLinkHandler>
 
+    @Inject
+    lateinit var helpSessionController: dagger.Lazy<com.fetch.tv.core.help.HelpSessionController>
+
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
@@ -1253,6 +1256,9 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
                 } 
+                    // Ask a helper: while someone is helping from the website, the TV says so.
+                    // Shown over everything, the player too: it says someone else can change things.
+                    com.fetch.tv.ui.help.HelperBanner(controller = helpSessionController.get())
             } 
         } 
     }

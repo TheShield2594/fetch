@@ -5,7 +5,12 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.help.HelpSessionController
+import com.fetch.tv.core.help.HelpState
+import com.fetch.tv.core.streams.AddonHealthStatus
 import com.fetch.tv.core.streams.AddonHealthTracker
+import com.fetch.tv.data.website.WebsiteHelpReport
+import com.fetch.tv.data.website.WebsiteHelpReportAddon
 import com.fetch.tv.core.util.findCause
 import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.website.FetchWebsiteStore
@@ -42,6 +47,7 @@ class CheckEverythingViewModel @Inject constructor(
     addonHealthTracker: AddonHealthTracker,
     private val websiteStore: FetchWebsiteStore,
     private val websiteSync: FetchWebsiteSyncService,
+    private val helpSession: HelpSessionController,
     okHttpClient: OkHttpClient
 ) : ViewModel() {
 
@@ -54,6 +60,39 @@ class CheckEverythingViewModel @Inject constructor(
     ) { addons, health ->
         sourcesCheck(addons.filter { it.enabled }.map { it.displayName }, health)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Each turned-on or off addon and how it is answering, for a helper's page. */
+    internal val helpAddons: StateFlow<List<WebsiteHelpReportAddon>> = combine(
+        addonRepository.getInstalledAddons(),
+        addonHealthTracker.health
+    ) { addons, health ->
+        addons.map { addon ->
+            WebsiteHelpReportAddon(
+                name = addon.displayName,
+                enabled = addon.enabled,
+                status = when (health[addon.displayName]?.status) {
+                    AddonHealthStatus.HEALTHY -> "ok"
+                    AddonHealthStatus.SLOW -> "slow"
+                    AddonHealthStatus.FAILING -> "failing"
+                    else -> "unknown"
+                }
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Ask a helper; see [HelpSessionController]. */
+    internal val help: StateFlow<HelpState> = helpSession.state
+
+    /** Get help needs a paired Fetch website. */
+    internal val helpAvailable: Boolean get() = helpSession.isAvailable
+
+    fun startHelp(report: WebsiteHelpReport) = helpSession.start(report)
+
+    fun stopHelp() = helpSession.stop()
+
+    fun dismissHelpFailure() = helpSession.dismissFailure()
+
+    fun updateHelpReport(report: WebsiteHelpReport) = helpSession.updateReport(report)
 
     private val syncPass = MutableStateFlow<SyncCheck?>(null)
 

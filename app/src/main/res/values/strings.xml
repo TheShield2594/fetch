@@ -594,6 +594,19 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <string name="help_section_title">Ask a helper</string>
+    <string name="help_section_subtitle">Someone you trust can see this screen and fix things from the Fetch website, for an hour or until you stop it.</string>
+    <string name="help_get_help">Get help</string>
+    <string name="help_get_help_sub">Shows a short code to give to your helper.</string>
+    <string name="help_starting">Getting a code…</string>
+    <string name="help_failed">Couldn’t get a code. Check the internet and try again.</string>
+    <string name="help_code_title">Your code: %1$s</string>
+    <string name="help_code_sub">Your helper types it at %1$s. It works for an hour.</string>
+    <string name="help_code_sub_no_link">Your helper types it on the Fetch website, under Help. It works for an hour.</string>
+    <string name="help_stop">Stop</string>
+    <string name="help_connected_title">%1$s is helping</string>
+    <string name="help_connected_sub">They can change settings and turn addons on or off. Select to stop.</string>
+    <string name="help_banner">%1$s is helping with this TV · Stop in Settings › Check everything</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_see_everything">See everything</string>
     <string name="about_whats_new_sub">Read the release notes before you install it</string>

@@ -19,6 +19,8 @@ export type AccountEventKind =
   | "pin_cleared"
   | "tv_paired"
   | "tv_signed_out"
+  // Someone typed a TV's Get help code; the detail is the TV's name.
+  | "help_joined"
   | "session_revoked"
   | "signed_out_everywhere"
   | "username_changed"

@@ -7,6 +7,7 @@ import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
@@ -21,7 +22,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
+import com.fetch.tv.core.help.HelpState
+import com.fetch.tv.data.website.WebsiteHelpReport
+import com.fetch.tv.data.website.WebsiteHelpReportRow
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.updater.UpdateUiState
 import com.fetch.tv.updater.UpdateViewModel
@@ -67,9 +72,13 @@ internal fun CheckEverythingContent(
         title = stringResource(R.string.check_everything_title),
         subtitle = stringResource(R.string.check_everything_subtitle)
     ) {
+        // Every row, in the words shown here, for a helper's page (Ask a helper).
+        val report = mutableListOf<WebsiteHelpReportRow>()
         SettingsGroupCard {
             val sourcesState = sources
             CheckRow(
+                key = "sources",
+                report = report,
                 title = stringResource(R.string.check_sources_title),
                 tone = sourcesState?.tone ?: CheckTone.CHECKING,
                 message = when (sourcesState) {
@@ -95,6 +104,8 @@ internal fun CheckEverythingContent(
             )
 
             CheckRow(
+                key = "sync",
+                report = report,
                 title = stringResource(R.string.check_sync_title),
                 tone = sync.tone,
                 message = stringResource(
@@ -128,6 +139,8 @@ internal fun CheckEverythingContent(
 
             val storageState = storage
             CheckRow(
+                key = "storage",
+                report = report,
                 title = stringResource(R.string.check_storage_title),
                 tone = storageState?.tone ?: CheckTone.CHECKING,
                 message = when {
@@ -150,6 +163,8 @@ internal fun CheckEverythingContent(
 
             val updateCheck = update.check()
             CheckRow(
+                key = "update",
+                report = report,
                 title = stringResource(R.string.check_update_title),
                 tone = updateCheck.tone,
                 message = when (updateCheck) {
@@ -176,6 +191,8 @@ internal fun CheckEverythingContent(
             )
 
             CheckRow(
+                key = "clock",
+                report = report,
                 title = stringResource(R.string.check_clock_title),
                 tone = clock.tone,
                 message = when (val state = clock) {
@@ -201,12 +218,28 @@ internal fun CheckEverythingContent(
                 }
             )
         }
+
+        val helpAddons by viewModel.helpAddons.collectAsStateWithLifecycle()
+        val helpReport = WebsiteHelpReport(rows = report.toList(), addons = helpAddons, appVersion = BuildConfig.VERSION_NAME)
+        LaunchedEffect(helpReport) { viewModel.updateHelpReport(helpReport) }
+        // Get help needs a paired website, so it's hidden otherwise.
+        if (viewModel.helpAvailable) {
+            val help by viewModel.help.collectAsStateWithLifecycle()
+            AskHelperSection(
+                state = help,
+                onStart = { viewModel.startHelp(helpReport) },
+                onStop = viewModel::stopHelp,
+                onDismissFailure = viewModel::dismissHelpFailure
+            )
+        }
     }
 }
 
 /** One check: a title, a green or amber mark (an icon too, not colour alone) and the sentence. */
 @Composable
 private fun CheckRow(
+    key: String,
+    report: MutableList<WebsiteHelpReportRow>,
     title: String,
     tone: CheckTone,
     message: String,
@@ -214,6 +247,16 @@ private fun CheckRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    report += WebsiteHelpReportRow(
+        key = key,
+        tone = when (tone) {
+            CheckTone.GOOD -> "good"
+            CheckTone.ATTENTION -> "attention"
+            CheckTone.CHECKING -> "checking"
+        },
+        title = title,
+        detail = message
+    )
     SettingsActionRow(
         title = title,
         subtitle = message,
@@ -278,5 +321,63 @@ private fun openSystemSettings(context: Context, action: String) {
     }.isSuccess
     if (!opened) {
         runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+/**
+ * Ask a helper: Get help shows a short code; someone at the Fetch website enters it and sees this
+ * screen, for an hour or until Stop.
+ */
+@Composable
+private fun AskHelperSection(
+    state: HelpState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onDismissFailure: () -> Unit
+) {
+    SettingsGroupCard(
+        title = stringResource(R.string.help_section_title),
+        subtitle = stringResource(R.string.help_section_subtitle)
+    ) {
+        when (state) {
+            HelpState.Off -> SettingsActionRow(
+                title = stringResource(R.string.help_get_help),
+                subtitle = stringResource(R.string.help_get_help_sub),
+                onClick = onStart
+            )
+            HelpState.Starting -> SettingsActionRow(
+                title = stringResource(R.string.help_get_help),
+                subtitle = stringResource(R.string.help_starting),
+                enabled = false,
+                onClick = {}
+            )
+            HelpState.Failed -> SettingsActionRow(
+                title = stringResource(R.string.help_get_help),
+                subtitle = stringResource(R.string.help_failed),
+                titleTrailingIcon = Icons.Default.Warning,
+                titleTrailingIconTint = FetchTheme.colors.Warning,
+                onClick = {
+                    onDismissFailure()
+                    onStart()
+                }
+            )
+            is HelpState.Waiting -> {
+                SettingsActionRow(
+                    title = stringResource(R.string.help_code_title, state.code),
+                    subtitle = state.helpUrl?.let { stringResource(R.string.help_code_sub, it) }
+                        ?: stringResource(R.string.help_code_sub_no_link),
+                    trailingIcon = Icons.Default.Close,
+                    value = stringResource(R.string.help_stop),
+                    onClick = onStop
+                )
+            }
+            is HelpState.Connected -> SettingsActionRow(
+                title = stringResource(R.string.help_connected_title, state.helperName),
+                subtitle = stringResource(R.string.help_connected_sub),
+                trailingIcon = Icons.Default.Close,
+                value = stringResource(R.string.help_stop),
+                onClick = onStop
+            )
+        }
     }
 }

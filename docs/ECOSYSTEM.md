@@ -133,6 +133,29 @@ own limits (kids rules included) or add a profile.
 
 The Stremio addon keeps its per-profile secret URL, which already works.
 
+### Ask a helper
+
+On a paired TV, Settings → Check everything → **Get help** shows a short code
+(`ABC-DEF`). Anyone signed in to the same Fetch website types it on the
+website's Help page (`/help`) and sees that TV's Check everything screen, in the
+TV's own words, with its addons and how each is answering. From there they can
+change the active profile's settings, turn a broken addon off, or copy their own
+profile's setup over. The TV notices a change within a few seconds and pulls it
+at once, so the helper sees it take effect.
+
+- Only the TV starts it; it ends after an hour, or when the TV's owner selects
+  Stop (or the helper leaves). While a helper is connected the TV shows a banner
+  over everything, the player included, naming them.
+- The grant covers that one profile and only through the profile routes the
+  website already uses (`resolveProfileParam` in `web/apps/api/src/lib/profile.ts`);
+  it skips the profile's PIN, as the TV owner asked for help, but never reaches
+  the account itself. Codes are stored hashed, wrong codes count toward a lockout,
+  and a join shows in Recent activity ("A helper joined a TV").
+- API: `POST|GET|DELETE /devices/me/help` and `PUT /devices/me/help/report`
+  (the TV), `POST /help/join` and `GET|DELETE /help/sessions/:id` (the helper),
+  in `web/apps/api/src/routes/help.ts`. On the TV: `HelpSessionController` and
+  `HelperBanner`. Hidden when the TV isn't paired.
+
 ## Choosing a backend
 
 Settings → Account starts with a **Sync** row with two choices:

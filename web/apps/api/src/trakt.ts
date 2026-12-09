@@ -294,6 +294,8 @@ export class TraktClient {
   private readonly tokenRowId: string;
   private accessToken: string;
   private refreshToken: string;
+  /** The sign-in these tokens came from: changes each time the account is connected again. */
+  readonly connectedAt: Date | null;
 
   private constructor(options: {
     clientId: string;
@@ -301,12 +303,14 @@ export class TraktClient {
     refreshToken: string;
     prisma: PrismaClient;
     tokenRowId: string;
+    connectedAt: Date | null;
   }) {
     this.clientId = options.clientId;
     this.accessToken = options.accessToken;
     this.refreshToken = options.refreshToken;
     this.prisma = options.prisma;
     this.tokenRowId = options.tokenRowId;
+    this.connectedAt = options.connectedAt;
   }
 
   /** A client for the Trakt account connected by `tokenRowId` (see lib/integration-owner.ts). */
@@ -338,7 +342,8 @@ export class TraktClient {
       accessToken,
       refreshToken,
       prisma,
-      tokenRowId
+      tokenRowId,
+      connectedAt: persistedToken.connectedAt ?? null
     });
   }
 

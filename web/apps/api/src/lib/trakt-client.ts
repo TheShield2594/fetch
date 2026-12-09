@@ -804,7 +804,14 @@ const pollTraktHistoryOnce = async (
   const readConnectedAt = async () =>
     (await prisma.traktToken.findUnique({ where: { id: owner }, select: { connectedAt: true } }))?.connectedAt ?? null;
   const connectedAt = await readConnectedAt();
-  const client = await getTraktClient(owner);
+  // A client cached from an earlier sign-in, before the reconnect's reset ran,
+  // is built again from this one.
+  const sameSignIn = (c: TraktClient) => (c.connectedAt?.getTime() ?? null) === (connectedAt?.getTime() ?? null);
+  let client = await getTraktClient(owner);
+  if (!sameSignIn(client)) {
+    resetTraktClient(owner);
+    client = await getTraktClient(owner);
+  }
   const pollStartAt =
     options.full || !(await hasCompletedBackfill(owner)) ? null : await getTraktPollStartAt(owner);
   const lastPolledKey = connectionKvKey(TRAKT_LAST_POLLED_AT_KEY, owner);
@@ -1004,7 +1011,7 @@ const pollTraktHistoryOnce = async (
   // still among them. Taken out of the run before anything counts or imports.
   // History read for a sign-in that has since been replaced belongs to the old
   // account: nothing of it is imported, and the next poll reads the new one.
-  if (((await readConnectedAt())?.getTime() ?? null) !== (connectedAt?.getTime() ?? null)) {
+  if (!sameSignIn(client) || ((await readConnectedAt())?.getTime() ?? null) !== (connectedAt?.getTime() ?? null)) {
     logger.info({ profileId: owner }, "Trakt sign-in changed during the history poll; nothing imported");
     return {
       since: pollStartAtIso ?? null,

@@ -906,6 +906,38 @@ describe("trakt-client", () => {
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
+    it("rebuilds a client cached from an earlier sign-in before the reconnect reset it", async () => {
+      let signIn = "2026-01-01T00:00:00Z";
+      prismaMock.traktToken.findUnique.mockImplementation(async () => ({
+        accessToken: `at-${signIn}`,
+        refreshToken: "rt",
+        connectedAt: new Date(signIn),
+      }));
+      prismaMock.kV.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findUnique.mockResolvedValue(null);
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+      const auth: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (url: URL, init?: RequestInit) => {
+          if (url.toString().includes("/sync/history/movies")) {
+            auth.push(String((init?.headers as Record<string, string>)?.Authorization));
+          }
+          return { ok: true, status: 200, headers: new Headers(), json: async () => [] };
+        })
+      );
+      const { getTraktClient, pollTraktHistory, resetTraktClient } = await import("./trakt-client.js");
+      resetTraktClient();
+      await getTraktClient("profile-1");
+      // Signed in again: the new tokens are stored, the cache not reset yet.
+      signIn = "2026-06-01T00:00:00Z";
+
+      await pollTraktHistory(makeLogger(), "profile-1");
+
+      expect(auth.length).toBeGreaterThan(0);
+      expect(auth.every((value) => value.includes("at-2026-06-01"))).toBe(true);
+    });
+
     it("adopts another writer's same-day copy of the play instead of adding a second row", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
       prismaMock.kV.findUnique.mockResolvedValue(null);

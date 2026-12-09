@@ -23,11 +23,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fetch.tv.R
+import com.fetch.tv.ui.screens.ambient.LocalAmbientIdleController
 import com.fetch.tv.ui.theme.FetchTheme
 import com.fetch.tv.updater.UpdateUiState
+import com.fetch.tv.updater.WhatsNewPolicy
+import kotlinx.coroutines.delay
 
 @Composable
 fun UpdateBannerHost(
@@ -39,11 +44,30 @@ fun UpdateBannerHost(
     onDismissUnknownSources: () -> Unit,
     onOpenUnknownSources: () -> Unit,
     onFeedbackShown: () -> Unit,
+    // Whether the "What's new" card may open now: Home is up and the startup splash is gone.
+    whatsNewAllowed: Boolean,
+    onDismissWhatsNew: () -> Unit,
+    onLoadInstalledNotes: () -> Unit,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showReleaseNotes by remember { mutableStateOf(false) }
+    var showInstalledNotes by remember { mutableStateOf(false) }
+    // Ambient mode closing the card isn't someone dismissing it: it comes back next launch.
+    var whatsNewHiddenThisSession by remember { mutableStateOf(false) }
+    var whatsNewSettled by remember { mutableStateOf(false) }
+    val ambientController = LocalAmbientIdleController.current
+    val whatsNewLines = WhatsNewPolicy.lines(stringArrayResource(R.array.whats_new_lines).asList())
+
+    // Let Home take focus and the splash finish fading before a dialog opens over it.
+    LaunchedEffect(whatsNewAllowed) {
+        whatsNewSettled = false
+        if (whatsNewAllowed) {
+            delay(WHATS_NEW_SETTLE_MS)
+            whatsNewSettled = true
+        }
+    }
 
     LaunchedEffect(state.update?.tag) {
         showReleaseNotes = false
@@ -119,6 +143,31 @@ fun UpdateBannerHost(
         )
     }
 
+    if (
+        state.whatsNewPending && whatsNewLines.isNotEmpty() && whatsNewAllowed && whatsNewSettled &&
+        !whatsNewHiddenThisSession && !showReleaseNotes && !state.showUnknownSourcesDialog
+    ) {
+        WhatsNewDialog(
+            lines = whatsNewLines,
+            onSeeEverything = {
+                onDismissWhatsNew()
+                onLoadInstalledNotes()
+                showInstalledNotes = true
+            },
+            onDismiss = {
+                if (ambientController?.isShowing?.value == true) {
+                    whatsNewHiddenThisSession = true
+                } else {
+                    onDismissWhatsNew()
+                }
+            }
+        )
+    }
+
+    if (showInstalledNotes) {
+        InstalledReleaseNotesDialog(state = state, onDismiss = { showInstalledNotes = false })
+    }
+
     if (state.showUnknownSourcesDialog) {
         UpdateUnknownSourcesDialog(
             onOpenSettings = onOpenUnknownSources,
@@ -126,3 +175,5 @@ fun UpdateBannerHost(
         )
     }
 }
+
+private const val WHATS_NEW_SETTLE_MS = 1_200L

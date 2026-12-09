@@ -3,7 +3,7 @@ package com.fetch.tv.ui.screens.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import com.fetch.tv.updater.ui.MarkdownTextDialog
+import com.fetch.tv.updater.ui.InstalledReleaseNotesDialog
 import com.fetch.tv.updater.ui.UpdateReleaseNotesDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,17 +108,7 @@ internal fun UpdateChannelSettings(
             }
         )
         if (showInstalledNotes) {
-            MarkdownTextDialog(
-                title = installedTitle,
-                subtitle = null,
-                markdown = when {
-                    state.installedNotes != null -> state.installedNotes.orEmpty()
-                        .ifBlank { stringResource(R.string.update_no_release_notes) }
-                    state.installedNotesFailed -> stringResource(R.string.servers_error_unreachable)
-                    else -> "…"
-                },
-                onDismiss = { showInstalledNotes = false }
-            )
+            InstalledReleaseNotesDialog(state = state, onDismiss = { showInstalledNotes = false })
         }
     }
 

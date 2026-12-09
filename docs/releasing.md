@@ -58,6 +58,12 @@ version, by one run of the Release workflow. 1.9.7 was the first; the website wa
    Then rename `## [Unreleased]` in `web/CHANGELOG.md` to `## [1.9.8] - YYYY-MM-DD` and open a
    fresh `[Unreleased]` above it. The script works out `versionCode` from the scheme above; pass
    it as a second argument when the scheme doesn't fit (a minor version of 10 or more).
+   Write the TV's "What's new" card in `app/src/main/res/values/whats_new.xml`: set
+   `whats_new_version` to the new versionName and write up to three lines, in plain words, about
+   what a household will notice. No issue numbers. The card opens once, over Home, the first time
+   Fetch starts after the update (never on a fresh install), and its "See everything" opens the
+   full release notes. Leave the lines out for a release with nothing worth announcing: the card
+   only appears when `whats_new_version` matches, so last release's lines are never repeated.
 2. Commit and merge to `main`.
 3. Go to **Actions → Release → Run workflow**. Enter the tag (`v1.9.8`, or `v2.0.0-beta.1`), and
    tick "pre-release" for betas.

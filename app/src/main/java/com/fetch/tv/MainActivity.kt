@@ -1167,7 +1167,13 @@ open class MainActivity : ComponentActivity() {
                         onInstall = updateViewModel::installUpdateOrRequestPermission,
                         onDismissUnknownSources = updateViewModel::dismissUnknownSourcesDialog,
                         onOpenUnknownSources = updateViewModel::openUnknownSourcesSettings,
-                        onFeedbackShown = updateViewModel::consumeFeedbackMessage
+                        onFeedbackShown = updateViewModel::consumeFeedbackMessage,
+                        // Over Home only, once the startup splash has finished: never over the
+                        // player, first-run setup or a screen someone is in the middle of.
+                        whatsNewAllowed = currentRoute == Screen.Home.route &&
+                            (!startupSplashEnabled || startupLoadingState.complete),
+                        onDismissWhatsNew = updateViewModel::dismissWhatsNew,
+                        onLoadInstalledNotes = updateViewModel::loadInstalledNotes
                     ) {
                         val switchProfileNow = {
                             startupSession++

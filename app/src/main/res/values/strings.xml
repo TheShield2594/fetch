@@ -525,6 +525,8 @@
     <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and Android licenses</string>
     <string name="about_check_updates_sub">Looks for a newer version of Fetch</string>
     <string name="about_whats_new_in">What\'s new in %1$s</string>
+    <string name="whats_new_ok">OK</string>
+    <string name="whats_new_see_everything">See everything</string>
     <string name="about_whats_new_sub">Read the release notes before you install it</string>
     <string name="about_build_info">Version %1$s · build %2$d · %3$s</string>
     <string name="about_device_info">%1$s · Android %2$s (API %3$d)</string>

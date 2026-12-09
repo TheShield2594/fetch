@@ -10,6 +10,9 @@ const EVENT_ID = "44444444-4444-4444-8444-444444444444";
 const txMock = {
   watchEvent: { findFirst: vi.fn(), delete: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
   seriesProgress: { upsert: vi.fn(), deleteMany: vi.fn() },
+  // The same raw query as outside a transaction, so a statement run in one
+  // reads the same stubs.
+  $queryRaw: (...args: unknown[]) => prismaMock.$queryRaw(...args),
 };
 
 const prismaMock = {
@@ -43,7 +46,10 @@ vi.mock("../lib/watch-event.js", () => watchEventMock);
 const droppedMock = { getDroppedSeriesIds: vi.fn(async () => new Set<string>()) };
 vi.mock("../lib/dropped-shows.js", () => droppedMock);
 
-const traktClientMock = { removeTraktHistory: vi.fn() };
+const traktClientMock = {
+  queueTraktHistoryRemovals: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
+  sendTraktRemovals: vi.fn(),
+};
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
 const buildApp = (): Promise<FastifyInstance> =>
@@ -463,7 +469,7 @@ describe("watch routes", () => {
         })
       );
       // Local only: the play stays where Trakt has it.
-      expect(traktClientMock.removeTraktHistory).not.toHaveBeenCalled();
+      expect(traktClientMock.queueTraktHistoryRemovals).not.toHaveBeenCalled();
     });
 
     it("marks the date unknown without moving it", async () => {
@@ -528,13 +534,15 @@ describe("watch routes", () => {
       expect(txMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
     });
 
-    it("removes a Trakt-linked play from Trakt's history too, after the delete", async () => {
-      txMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, type: "movie", seriesImdbId: null, traktHistoryId: 987n });
+    it("queues the play off Trakt's history in the delete's transaction, and sends it after", async () => {
+      const event = { id: EVENT_ID, type: "movie", seriesImdbId: null, traktHistoryId: 987n };
+      txMock.watchEvent.findFirst.mockResolvedValue(event);
       const app = await buildApp();
       const response = await app.inject({ method: "DELETE", url: `/watch/${EVENT_ID}` });
 
       expect(response.statusCode).toBe(204);
-      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [987n], expect.anything());
+      expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(txMock, PROFILE_ID, [event]);
+      expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
     });
 
     it("sends nothing to Trakt when the watch event isn't there", async () => {
@@ -543,7 +551,8 @@ describe("watch routes", () => {
       const response = await app.inject({ method: "DELETE", url: `/watch/${EVENT_ID}` });
 
       expect(response.statusCode).toBe(404);
-      expect(traktClientMock.removeTraktHistory).not.toHaveBeenCalled();
+      expect(traktClientMock.queueTraktHistoryRemovals).not.toHaveBeenCalled();
+      expect(traktClientMock.sendTraktRemovals).not.toHaveBeenCalled();
     });
 
     it("rewinds series progress to the next-latest episode after deleting an episode event", async () => {
@@ -623,7 +632,7 @@ describe("watch routes", () => {
       expect(response.json()).toEqual({ deleted: 1 });
       expect(txMock.watchEvent.findMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
-        select: { type: true, seriesImdbId: true, traktHistoryId: true },
+        select: { id: true, type: true, seriesImdbId: true, traktHistoryId: true },
       });
       expect(txMock.watchEvent.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
@@ -634,17 +643,19 @@ describe("watch routes", () => {
     });
 
     it("removes the picked plays that came from Trakt from Trakt's history", async () => {
-      txMock.watchEvent.findMany.mockResolvedValue([
-        { type: "movie", seriesImdbId: null, traktHistoryId: 11n },
-        { type: "movie", seriesImdbId: null, traktHistoryId: null },
-      ]);
+      const rows = [
+        { id: EVENT_ID, type: "movie", seriesImdbId: null, traktHistoryId: 11n },
+        { id: OTHER_ID, type: "movie", seriesImdbId: null, traktHistoryId: null },
+      ];
+      txMock.watchEvent.findMany.mockResolvedValue(rows);
       txMock.watchEvent.deleteMany.mockResolvedValue({ count: 2 });
       const app = await buildApp();
       const response = await app.inject({ method: "POST", url: "/watch/delete", payload: { ids: [EVENT_ID, OTHER_ID] } });
 
       expect(response.json()).toEqual({ deleted: 2 });
-      // The helper skips the unlinked row; the route hands it every row's id.
-      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [11n, null], expect.anything());
+      // Every deleted row: an unlinked one may have an add of it queued to cancel.
+      expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(txMock, PROFILE_ID, rows);
+      expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
     });
 
     it("winds series progress back once per series, not once per row", async () => {
@@ -708,7 +719,11 @@ describe("watch routes", () => {
 
   describe("DELETE /watch/movie/:imdbId", () => {
     it("removes every play of the film in this profile, on Trakt as well", async () => {
-      prismaMock.$queryRaw.mockResolvedValue([{ traktHistoryId: 5n }, { traktHistoryId: null }]);
+      const deleted = [
+        { id: EVENT_ID, traktHistoryId: 5n },
+        { id: "55555555-5555-4555-8555-555555555556", traktHistoryId: null },
+      ];
+      prismaMock.$queryRaw.mockResolvedValue(deleted);
       const app = await buildApp();
 
       const response = await app.inject({ method: "DELETE", url: "/watch/movie/tt1" });
@@ -716,10 +731,11 @@ describe("watch routes", () => {
       expect(response.statusCode).toBe(204);
       // One DELETE … RETURNING, bound to this profile and film.
       const [sql, ...values] = prismaMock.$queryRaw.mock.calls[0]!;
-      expect((sql as string[]).join("?")).toMatch(/DELETE FROM "WatchEvent"[\s\S]*RETURNING "traktHistoryId"/);
+      expect((sql as string[]).join("?")).toMatch(/DELETE FROM "WatchEvent"[\s\S]*RETURNING "id", "traktHistoryId"/);
       expect(values).toEqual([PROFILE_ID, "tt1"]);
-      // The Trakt removals are the ids of exactly the rows removed.
-      expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [5n, null], expect.anything());
+      // The Trakt removals are exactly the rows removed, queued in the same transaction.
+      expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+      expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(txMock, PROFILE_ID, deleted);
       await app.close();
     });
   });

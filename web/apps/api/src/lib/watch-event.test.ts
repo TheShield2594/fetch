@@ -27,7 +27,7 @@ vi.mock("./cache.js", async (importOriginal) => ({
   ...cacheMock,
 }));
 
-const traktClientMock = { syncWatchEventToTrakt: vi.fn() };
+const traktClientMock = { syncWatchEventToTrakt: vi.fn(), queueBackdatedTraktAdd: vi.fn(async () => true) };
 vi.mock("./trakt-client.js", () => traktClientMock);
 
 const makeLog = (): FastifyBaseLogger =>
@@ -345,10 +345,17 @@ describe("recordWatchEvent", () => {
       log: makeLog(),
     });
 
+    // Queued in the watch's own transaction, then sent once it committed.
+    expect(traktClientMock.queueBackdatedTraktAdd).toHaveBeenCalledWith(
+      txMock,
+      expect.objectContaining({ id: "we-trakt" }),
+      expect.objectContaining({ type: "movie", imdbId: "tt-trakt" })
+    );
     expect(traktClientMock.syncWatchEventToTrakt).toHaveBeenCalledWith(
       expect.objectContaining({ id: "we-trakt" }),
       expect.objectContaining({ type: "movie", imdbId: "tt-trakt" }),
-      expect.anything()
+      expect.anything(),
+      true
     );
   });
 

@@ -4,7 +4,7 @@ import { isUniqueConstraintError } from "./prisma-tolerant.js";
 import { upsertSeriesProgressIfNewer } from "./series-progress.js";
 import { shouldRefreshAiRecsForProfile, getAiRecommendations } from "./ai.js";
 import { aiRecsCacheDeleteForProfiles } from "./cache.js";
-import { syncWatchEventToTrakt } from "./trakt-client.js";
+import { queueBackdatedTraktAdd, syncWatchEventToTrakt } from "./trakt-client.js";
 import { pushWatchedToTrackers } from "./trackers.js";
 import { watchEventDayWindow } from "./watch-event-dedup.js";
 import { clearPlaybackProgress } from "./playback.js";
@@ -49,8 +49,16 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
 
   if (type === "episode") {
     const resolvedSeriesImdbId = seriesImdbId ?? imdbId;
+    const traktParams = {
+      type: "episode" as const,
+      imdbId: resolvedSeriesImdbId,
+      seriesImdbId: resolvedSeriesImdbId,
+      season,
+      episode,
+      profileId,
+    };
 
-    const { watchEvent, wasCreated } = await withDedupRetry(() =>
+    const { watchEvent, wasCreated, traktQueued } = await withDedupRetry(() =>
       prisma.$transaction(async (tx) => {
         const existing = await tx.watchEvent.findFirst({
           where: {
@@ -77,7 +85,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
             { imdbId: resolvedSeriesImdbId, season, episode, plays: updated.plays },
             `${source} scrobble: episode play incremented`
           );
-          return { watchEvent: updated, wasCreated: false };
+          return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams) };
         }
 
         const created = await tx.watchEvent.create({
@@ -95,7 +103,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
           },
         });
         log.info({ imdbId: resolvedSeriesImdbId, season, episode }, `${source} scrobble: episode recorded`);
-        return { watchEvent: created, wasCreated: true };
+        return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams) };
       })
     );
 
@@ -116,11 +124,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
 
     void removeWatchedFromWatchlist(profileId, [{ type: "series", imdbId: resolvedSeriesImdbId }], log);
 
-    syncWatchEventToTrakt(
-      watchEvent,
-      { type: "episode", imdbId: resolvedSeriesImdbId, seriesImdbId: resolvedSeriesImdbId, season, episode, profileId },
-      log
-    );
+    syncWatchEventToTrakt(watchEvent, traktParams, log, traktQueued);
     // Only a newly recorded play: a same-day repeat Simkl already has.
     if (wasCreated) {
       void pushWatchedToTrackers(profileId, { type: "episode", seriesImdbId: resolvedSeriesImdbId, season, episode, watchedAt }, log);
@@ -143,7 +147,8 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
     return { status: "recorded" as const, watchEvent, wasCreated };
   }
 
-  const { watchEvent, wasCreated } = await withDedupRetry(() =>
+  const traktParams = { type: "movie" as const, imdbId, profileId };
+  const { watchEvent, wasCreated, traktQueued } = await withDedupRetry(() =>
     prisma.$transaction(async (tx) => {
       const existing = await tx.watchEvent.findFirst({
         where: { profileId, imdbId, type: "movie", watchedAt: { gte: dayStart, lte: dayEnd } },
@@ -160,14 +165,14 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
           },
         });
         log.info({ imdbId, plays: updated.plays }, `${source} scrobble: movie play incremented`);
-        return { watchEvent: updated, wasCreated: false };
+        return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams) };
       }
 
       const created = await tx.watchEvent.create({
         data: { type: "movie", imdbId, watchedAt, dateUnknown: dateUnknown ?? false, note: note ?? null, ...extraPlays, profileId },
       });
       log.info({ imdbId }, `${source} scrobble: movie recorded`);
-      return { watchEvent: created, wasCreated: true };
+      return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams) };
     })
   );
 
@@ -175,7 +180,7 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
 
   void removeWatchedFromWatchlist(profileId, [{ type: "movie", imdbId }], log);
 
-  syncWatchEventToTrakt(watchEvent, { type: "movie", imdbId, profileId }, log);
+  syncWatchEventToTrakt(watchEvent, traktParams, log, traktQueued);
   if (wasCreated) void pushWatchedToTrackers(profileId, { type: "movie", imdbId, watchedAt }, log);
 
   void (async () => {

@@ -39,7 +39,10 @@ vi.mock("../lib/series-progress.js", () => seriesProgressLibMock);
 const watchEventLibMock = { recordWatchEvent: vi.fn() };
 vi.mock("../lib/watch-event.js", () => watchEventLibMock);
 
-const traktClientMock = { removeTraktHistory: vi.fn() };
+const traktClientMock = {
+  queueTraktHistoryRemovals: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
+  sendTraktRemovals: vi.fn(),
+};
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
 const upcomingMock = { getCachedShowDetails: vi.fn() };
@@ -438,10 +441,25 @@ describe("manual marks carry when the watch happened", () => {
   });
 });
 
+// The transaction client: the same table mocks under another object, so the
+// tests can tell what ran inside the transaction from what ran outside it.
+const txClient = { ...prismaMock };
+// Set once the transaction's callback has finished, for checking that nothing
+// is sent to Trakt before it commits.
+let committed = false;
+const runInTransaction = () =>
+  prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => {
+    committed = false;
+    const result = await run(txClient);
+    committed = true;
+    return result;
+  });
+
 describe("unticking an episode", () => {
   beforeEach(() => {
     resetMocks();
-    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
+    runInTransaction();
+    traktClientMock.sendTraktRemovals.mockImplementation(() => expect(committed).toBe(true));
   });
 
   it("says how many times each watched episode was played", async () => {
@@ -487,8 +505,14 @@ describe("unticking an episode", () => {
     );
     // Nothing of the show is left watched, so it leaves Continue Watching.
     expect(prismaMock.seriesProgress.deleteMany).toHaveBeenCalled();
-    // The play that came from Trakt leaves Trakt's history too.
-    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [42n, null], expect.anything());
+    // The play that came from Trakt leaves Trakt's history too: queued with the delete, sent after.
+    expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(txClient, PROFILE_ID, [
+      expect.objectContaining({ id: "a", traktHistoryId: 42n }),
+      expect.objectContaining({ id: "b", traktHistoryId: null }),
+    ]);
+    // The transaction's own client, not the root one it copies.
+    expect(traktClientMock.queueTraktHistoryRemovals.mock.calls[0]![0]).toBe(txClient);
+    expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
   });
 });
 
@@ -496,7 +520,8 @@ describe("specials (#1308)", () => {
   beforeEach(() => {
     resetMocks();
     watchEventLibMock.recordWatchEvent.mockResolvedValue({ watchEvent: {}, wasCreated: true });
-    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
+    runInTransaction();
+    traktClientMock.sendTraktRemovals.mockImplementation(() => expect(committed).toBe(true));
   });
 
   it("marks a special watched as season 0", async () => {
@@ -548,7 +573,8 @@ describe("specials (#1308)", () => {
 describe("unmarking a season (#1309)", () => {
   beforeEach(() => {
     resetMocks();
-    prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => unknown) => run(prismaMock));
+    runInTransaction();
+    traktClientMock.sendTraktRemovals.mockImplementation(() => expect(committed).toBe(true));
   });
 
   it("deletes every play of the season for this profile and answers with each, by episode", async () => {
@@ -590,7 +616,16 @@ describe("unmarking a season (#1309)", () => {
       })
     );
     expect(prismaMock.seriesProgress.deleteMany).not.toHaveBeenCalled();
-    expect(traktClientMock.removeTraktHistory).toHaveBeenCalledWith(PROFILE_ID, [7n, null, null], expect.anything());
+    // Every row it deleted, by its local id too: an unlinked one may have an
+    // add queued to cancel.
+    const [tx, , queuedRows] = traktClientMock.queueTraktHistoryRemovals.mock.calls[0]!;
+    expect(tx).toBe(txClient);
+    expect((queuedRows as { id: string; traktHistoryId: bigint | null }[]).map((row) => [row.id, row.traktHistoryId])).toEqual([
+      ["a", 7n],
+      ["b", null],
+      ["c", null],
+    ]);
+    expect(traktClientMock.sendTraktRemovals).toHaveBeenCalledWith(PROFILE_ID, true, expect.anything());
   });
 
   it("clears progress when nothing of the show is left watched", async () => {

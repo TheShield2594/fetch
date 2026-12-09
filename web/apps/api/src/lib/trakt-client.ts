@@ -2,6 +2,7 @@ import { ItemType, ListItemType, Prisma } from "@prisma/client";
 import {
   TRAKT_BACKFILL_MAX_PAGES,
   TraktClient,
+  type TraktHistoryPage,
   computeTokenExpiresAt,
   setTraktRefreshListener,
   type TraktLastActivities,
@@ -17,6 +18,7 @@ import { importPlaybackProgress, latestWatchByKey, resolvePlaybackTarget, type P
 import { getDefaultWatchlist } from "./watchlist.js";
 import {
   TRAKT_HISTORY_BACKFILLED_AT_KEY,
+  TRAKT_HISTORY_BACKLOG_KEY,
   TRAKT_LAST_ACTIVITIES_KEY,
   TRAKT_LAST_POLLED_AT_KEY,
   TRAKT_WATCHLIST_SNAPSHOT_KEY,
@@ -27,6 +29,7 @@ import type { SeriesProgressCandidate } from "./types.js";
 import type { FastifyRequest } from "fastify";
 import { TRAKT_ID_SOURCES, externalIdsFor } from "./content-id.js";
 import { sendAdminAlert, traktSignInAlert } from "./admin-alerts.js";
+import { drainTraktOutbox, loadTraktImportSkips, queueTraktHistoryAdd, queueTraktRemovals } from "./trakt-outbox.js";
 
 export { computeTokenExpiresAt };
 
@@ -34,12 +37,19 @@ export { computeTokenExpiresAt };
 // per connected profile: each holds that profile's tokens, and refreshes them
 // into that profile's row.
 const traktClients = new Map<string, TraktClient>();
+// Bumped by every reset. A client still being built when its profile signs in
+// again holds the old sign-in's tokens: it isn't cached, so the next caller
+// builds one from the new sign-in.
+let clientsGeneration = 0;
+const clientGenerations = new Map<string, number>();
+const generationOf = (profileId: string) => `${clientsGeneration}:${clientGenerations.get(profileId) ?? 0}`;
 
 export const getTraktClient = async (profileId: string): Promise<TraktClient> => {
   let client = traktClients.get(profileId);
   if (!client) {
+    const generation = generationOf(profileId);
     client = await TraktClient.create(prisma, profileId);
-    traktClients.set(profileId, client);
+    if (generationOf(profileId) === generation) traktClients.set(profileId, client);
   }
   return client;
 };
@@ -84,10 +94,12 @@ setTraktRefreshListener({
 /** Drops a cached client, after its profile reconnects or disconnects. No profile drops them all. */
 export const resetTraktClient = (profileId?: string) => {
   if (profileId === undefined) {
+    clientsGeneration++;
     traktClients.clear();
     traktReconnectAlerted.clear();
     traktSignInRejected.clear();
   } else {
+    clientGenerations.set(profileId, (clientGenerations.get(profileId) ?? 0) + 1);
     traktClients.delete(profileId);
     traktReconnectAlerted.delete(profileId);
     traktSignInRejected.delete(profileId);
@@ -188,40 +200,65 @@ export const pushTraktScrobble = async (
  */
 const SCROBBLE_RECENT_MS = 10 * 60 * 1000;
 
+type WatchSyncParams = {
+  type: "movie" | "episode";
+  imdbId: string;
+  seriesImdbId?: string | null | undefined;
+  season?: number | null | undefined;
+  episode?: number | null | undefined;
+  profileId: string;
+};
+
+const isBackdated = (watchedAt: Date | null | undefined): watchedAt is Date =>
+  !!watchedAt && Date.now() - watchedAt.getTime() > SCROBBLE_RECENT_MS;
+
 /**
- * Fire-and-forget: pushes a completed watch to Trakt's history (if not
- * already synced).
+ * The Trakt side of recording an older watch — marked watched with a past
+ * date, or a play put back by an Undo — queued inside the transaction that
+ * records it (lib/trakt-outbox.ts): it goes to `/sync/history` with its own
+ * `watched_at`, so Trakt keeps the date, and is retried until Trakt has it.
+ * Being in the same transaction, an unmark that follows always finds it, and
+ * a mark that couldn't queue it isn't recorded either. Answers whether it
+ * queued; pass that to syncWatchEventToTrakt once the transaction committed.
  *
- * A play that just ended goes as a scrobble, as Trakt's own apps send one,
- * and the history id the scrobble returns is stored on the row, so a later
- * pollTraktHistory() run recognizes it and doesn't import it as a duplicate.
- *
- * An older one — marked watched with a past date, or a play put back by an
- * Undo — goes to `/sync/history` with its own `watched_at`, so Trakt keeps the
- * date.
  * That endpoint returns no history ids, so the row stays unlinked until the
  * next poll links it: the play's activity moves Trakt's last_activities, which
  * has the poll walk the history, and the entry it finds there has this row's
  * timestamp (the same day at the least), which is how the poll adopts an
  * unlinked row rather than adding a second one.
  */
+export const queueBackdatedTraktAdd = (
+  tx: Prisma.TransactionClient,
+  watchEvent: { id: string; traktHistoryId: bigint | null; watchedAt?: Date | null | undefined },
+  params: WatchSyncParams
+): Promise<boolean> => {
+  const watchedAt = watchEvent.watchedAt;
+  if (watchEvent.traktHistoryId != null || !isBackdated(watchedAt) || !isTraktConfigured()) return Promise.resolve(false);
+  return queueTraktHistoryAdd(tx, { ...params, watchEventId: watchEvent.id, watchedAt });
+};
+
+/**
+ * Pushes a completed watch to Trakt's history (if not already synced), once
+ * the transaction that recorded it has committed.
+ *
+ * A play that just ended goes as a scrobble, as Trakt's own apps send one,
+ * and the history id the scrobble returns is stored on the row, so a later
+ * pollTraktHistory() run recognizes it and doesn't import it as a duplicate.
+ * That part is fire-and-forget.
+ *
+ * An older one was queued with the watch (queueBackdatedTraktAdd); this sends
+ * the queue.
+ */
 export const syncWatchEventToTrakt = (
   watchEvent: { id: string; traktHistoryId: bigint | null; watchedAt?: Date | null | undefined },
-  params: {
-    type: "movie" | "episode";
-    imdbId: string;
-    seriesImdbId?: string | null | undefined;
-    season?: number | null | undefined;
-    episode?: number | null | undefined;
-    profileId: string;
-  },
-  logger: FastifyRequest["log"]
+  params: WatchSyncParams,
+  logger: FastifyRequest["log"],
+  traktQueued = false
 ): void => {
   if (watchEvent.traktHistoryId != null) return;
 
-  const watchedAt = watchEvent.watchedAt;
-  if (watchedAt && Date.now() - watchedAt.getTime() > SCROBBLE_RECENT_MS) {
-    void pushTraktHistoryAdd({ ...params, watchedAt }, logger);
+  if (isBackdated(watchEvent.watchedAt)) {
+    if (traktQueued) void drainTraktOutbox(params.profileId, logger);
     return;
   }
 
@@ -237,71 +274,21 @@ export const syncWatchEventToTrakt = (
 };
 
 /**
- * Best-effort: adds one play to Trakt's history at the time it was watched.
- * Never throws; a no-op when the profile hasn't connected Trakt, or for a
- * title Trakt has no id for.
+ * Queues deleted watches' plays to come off Trakt's history, inside the
+ * transaction that deletes them, so a play removed here doesn't come back with
+ * the next full import (lib/trakt-outbox.ts). Pass the deleted rows; then call
+ * sendTraktRemovals once the transaction has committed. A no-op when the
+ * profile hasn't connected Trakt.
  */
-export const pushTraktHistoryAdd = async (
-  params: {
-    type: "movie" | "episode";
-    imdbId: string;
-    seriesImdbId?: string | null | undefined;
-    season?: number | null | undefined;
-    episode?: number | null | undefined;
-    watchedAt: Date;
-    profileId: string;
-  },
-  logger: FastifyRequest["log"]
-): Promise<void> => {
-  if (params.type === "episode" && (params.season == null || params.episode == null)) return;
-  const ids = externalIdsFor(params.type === "movie" ? params.imdbId : (params.seriesImdbId ?? params.imdbId), TRAKT_ID_SOURCES);
-  if (!ids) return;
-  try {
-    const owner = await traktOwnerForProfile(params.profileId);
-    if (!owner) return;
-    const watched_at = params.watchedAt.toISOString();
-    const client = await getTraktClient(owner);
-    await client.addToHistory(
-      params.type === "movie"
-        ? { movies: [{ ids, watched_at }] }
-        : {
-            shows: [
-              {
-                ids,
-                seasons: [{ number: params.season as number, episodes: [{ number: params.episode as number, watched_at }] }],
-              },
-            ],
-          },
-      logger
-    );
-  } catch (error) {
-    logger.warn({ error, type: params.type }, "Trakt history add failed");
-  }
-};
-
-/**
- * Fire-and-forget: removes deleted watches' plays from Trakt's history, so a
- * play removed here doesn't come back with the next full import. Only rows
- * that carried a Trakt history id have anything there to remove. Never
- * throws; a no-op when the profile hasn't connected Trakt.
- */
-export const removeTraktHistory = (
+export const queueTraktHistoryRemovals = (
+  tx: Prisma.TransactionClient,
   profileId: string,
-  historyIds: (bigint | null | undefined)[],
-  logger: FastifyRequest["log"]
-): void => {
-  const ids = [...new Set(historyIds.flatMap((id) => (id != null ? [Number(id)] : [])))];
-  if (ids.length === 0) return;
-  void (async () => {
-    try {
-      const owner = await traktOwnerForProfile(profileId);
-      if (!owner) return;
-      const client = await getTraktClient(owner);
-      await client.removeFromHistory(ids, logger);
-    } catch (error) {
-      logger.warn({ error, count: ids.length }, "Trakt history removal failed");
-    }
-  })();
+  rows: { id: string; traktHistoryId: bigint | null }[]
+): Promise<boolean> => (isTraktConfigured() ? queueTraktRemovals(tx, profileId, rows) : Promise.resolve(false));
+
+/** Sends what queueTraktHistoryRemovals queued, in the background. Never throws. */
+export const sendTraktRemovals = (profileId: string, queued: boolean, logger: FastifyRequest["log"]): void => {
+  if (queued) void drainTraktOutbox(profileId, logger);
 };
 
 export type WatchlistItemRef = { type: "movie" | "series"; imdbId: string };
@@ -646,6 +633,90 @@ export const gainedUnseenPlays = (
   typeof previousPlays === "number" && typeof currentPlays === "number" && currentPlays - previousPlays > newInWindow;
 
 /**
+ * History a capped walk didn't reach, per kind, for later polls to carry on
+ * through (#1411, #1412). Trakt answers newest-first, so a walk the page cap
+ * stops leaves everything between its lower bound and the oldest play it read
+ * unread: that range is kept here, and each poll reads the next stretch of it,
+ * until none is left.
+ *
+ * `startAt` null is "from the beginning", as a capped reconcile of the whole
+ * history leaves. `page` is where to carry on within the range when a whole
+ * stretch of plays shared one time (a season marked watched at once in
+ * another app) and the range couldn't shrink by time.
+ */
+type HistoryGap = { startAt: string | null; endAt: string; page: number };
+type HistoryBacklog = { movies?: HistoryGap | undefined; episodes?: HistoryGap | undefined };
+
+const isGap = (value: unknown): value is HistoryGap => {
+  if (!value || typeof value !== "object") return false;
+  const gap = value as Partial<HistoryGap>;
+  return (
+    typeof gap.endAt === "string" &&
+    !Number.isNaN(Date.parse(gap.endAt)) &&
+    (gap.startAt === null || (typeof gap.startAt === "string" && !Number.isNaN(Date.parse(gap.startAt)))) &&
+    typeof gap.page === "number" &&
+    Number.isInteger(gap.page) &&
+    gap.page >= 1
+  );
+};
+
+const readBacklog = async (owner: string): Promise<HistoryBacklog> => {
+  const row = await prisma.kV.findUnique({ where: { key: connectionKvKey(TRAKT_HISTORY_BACKLOG_KEY, owner) } });
+  if (!row) return {};
+  try {
+    const parsed = JSON.parse(row.value) as Record<string, unknown>;
+    const backlog: HistoryBacklog = {};
+    if (isGap(parsed.movies)) backlog.movies = parsed.movies;
+    if (isGap(parsed.episodes)) backlog.episodes = parsed.episodes;
+    return backlog;
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * What is left of a range after a walk through it that the page cap stopped:
+ * everything up to the oldest play read. It ends a second after that play
+ * (Trakt keeps whole seconds), so plays sharing its time that the cap cut off
+ * are read whether Trakt's `end_at` includes its bound or not; reading the
+ * ones already in again is a no-op, by history id. When that wouldn't make the
+ * range any shorter — every play read shared one time — the range stays and
+ * the next walk starts past the pages read instead, so it always moves on.
+ */
+const remainingGap = (
+  range: { startAt: string | null; endAt: string | null; page: number },
+  pagesRead: number,
+  items: { watched_at?: string }[]
+): HistoryGap | null => {
+  const oldest = items
+    .map((entry) => (entry.watched_at ? Date.parse(entry.watched_at) : NaN))
+    .filter((time) => !Number.isNaN(time))
+    .reduce<number | null>((min, time) => (min === null || time < min ? time : min), null);
+  if (oldest === null) return range.endAt ? { startAt: range.startAt, endAt: range.endAt, page: range.page + pagesRead } : null;
+  const endAt = oldest + 1000;
+  if (range.endAt === null || endAt < Date.parse(range.endAt)) {
+    return { startAt: range.startAt, endAt: new Date(endAt).toISOString(), page: 1 };
+  }
+  return { startAt: range.startAt, endAt: range.endAt, page: range.page + pagesRead };
+};
+
+/** History entries with each Trakt play once, the first kept. */
+const uniquePlays = <T extends { id?: number }>(entries: T[]): T[] => {
+  const seen = new Set<number>();
+  return entries.filter((entry) => entry.id == null || (!seen.has(entry.id) && !!seen.add(entry.id)));
+};
+
+/** Two unread ranges as one, covering both: re-reading what lies between is a no-op, by history id. */
+const mergeGaps = (a: HistoryGap | undefined, b: HistoryGap | null): HistoryGap | undefined => {
+  if (!b) return a;
+  if (!a) return b;
+  const startAt =
+    a.startAt === null || b.startAt === null ? null : Date.parse(a.startAt) < Date.parse(b.startAt) ? a.startAt : b.startAt;
+  const endAt = Date.parse(a.endAt) > Date.parse(b.endAt) ? a.endAt : b.endAt;
+  return { startAt, endAt, page: 1 };
+};
+
+/**
  * Where the next history poll starts, or `null` for "no lower bound — import
  * everything Trakt has".
  *
@@ -667,6 +738,31 @@ const getTraktPollStartAt = async (owner: string): Promise<Date | null> => {
   return parsed;
 };
 
+const pollsInFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Imports Trakt play history into watch events: pollTraktHistoryOnce, below.
+ *
+ * One poll of a profile at a time: a "Sync now" or an import beside the
+ * scheduled poll waits for it. Each reads and writes the watermark and the
+ * backlog, and two at once could have the one that finished last overwrite
+ * a stretch the other left for later with its own older view.
+ */
+export const pollTraktHistory = (
+  logger: FastifyRequest["log"],
+  profileId: string,
+  options: { full?: boolean } = {}
+): ReturnType<typeof pollTraktHistoryOnce> => {
+  const previous = pollsInFlight.get(profileId) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(() => pollTraktHistoryOnce(logger, profileId, options));
+  const settled = run.catch(() => undefined);
+  pollsInFlight.set(profileId, settled);
+  void settled.then(() => {
+    if (pollsInFlight.get(profileId) === settled) pollsInFlight.delete(profileId);
+  });
+  return run;
+};
+
 /**
  * Imports Trakt play history into watch events.
  *
@@ -676,7 +772,7 @@ const getTraktPollStartAt = async (owner: string): Promise<Date | null> => {
  * 7-day window, which heal on their next poll without anyone having to know
  * that's what they need. Pass `{ full: true }` to force one regardless.
  */
-export const pollTraktHistory = async (
+const pollTraktHistoryOnce = async (
   logger: FastifyRequest["log"],
   profileId: string,
   options: { full?: boolean } = {}
@@ -692,13 +788,30 @@ export const pollTraktHistory = async (
       since: null,
       fullBackfill: false,
       truncated: false,
+      backlog: false,
       polledAt: new Date().toISOString(),
       importedWatchEvents: { movies: 0, episodes: 0 },
       updatedSeriesProgress: 0,
     };
   }
 
-  const client = await getTraktClient(owner);
+  // Queued changes first (lib/trakt-outbox.ts): a play waiting to come off
+  // Trakt is gone by the time the history is read, if Trakt lets it go.
+  await drainTraktOutbox(owner, logger);
+
+  // The sign-in this poll reads, pinned before its client is taken: a sign-in
+  // replaced meanwhile resets the client, and is caught below.
+  const readConnectedAt = async () =>
+    (await prisma.traktToken.findUnique({ where: { id: owner }, select: { connectedAt: true } }))?.connectedAt ?? null;
+  const connectedAt = await readConnectedAt();
+  // A client cached from an earlier sign-in, before the reconnect's reset ran,
+  // is built again from this one.
+  const sameSignIn = (c: TraktClient) => (c.connectedAt?.getTime() ?? null) === (connectedAt?.getTime() ?? null);
+  let client = await getTraktClient(owner);
+  if (!sameSignIn(client)) {
+    resetTraktClient(owner);
+    client = await getTraktClient(owner);
+  }
   const pollStartAt =
     options.full || !(await hasCompletedBackfill(owner)) ? null : await getTraktPollStartAt(owner);
   const lastPolledKey = connectionKvKey(TRAKT_LAST_POLLED_AT_KEY, owner);
@@ -728,8 +841,65 @@ export const pollTraktHistory = async (
   ]);
   let movieHistory = movieFetch.items;
   let episodeHistory = episodeFetch.items;
-  const truncated = movieFetch.truncated || episodeFetch.truncated;
+  const windowTruncated = movieFetch.truncated || episodeFetch.truncated;
 
+  // What this poll leaves unread, per kind, for the next one (#1411, #1412).
+  // A window the page cap stopped leaves the stretch between the watermark and
+  // the oldest play it reached; the watermark itself moves on regardless.
+  const backlog: HistoryBacklog = isBackfill ? {} : await readBacklog(owner);
+  const nextBacklog: HistoryBacklog = {};
+  if (!isBackfill) {
+    const window = { startAt: pollStartAtIso ?? null, endAt: null, page: 1 };
+    if (movieFetch.truncated) {
+      nextBacklog.movies = remainingGap(window, TRAKT_BACKFILL_MAX_PAGES, movieFetch.items) ?? undefined;
+    }
+    if (episodeFetch.truncated) {
+      nextBacklog.episodes = remainingGap(window, TRAKT_BACKFILL_MAX_PAGES, episodeFetch.items) ?? undefined;
+    }
+  }
+
+  // The next stretch of what earlier polls left unread, under the backfill
+  // cap, newest first. Read through, it's done; stopped again, what is left of
+  // it waits for the next poll — always less, so the backlog runs out.
+  const readBacklogStretch = async <T extends { watched_at?: string }>(
+    gap: HistoryGap | undefined,
+    read: (gap: HistoryGap) => Promise<TraktHistoryPage<T>>
+  ): Promise<{ items: T[]; truncated: boolean; left: HistoryGap | null } | null> => {
+    if (!gap) return null;
+    const stretch = await read(gap);
+    return {
+      items: stretch.items,
+      truncated: stretch.truncated,
+      left: stretch.truncated ? remainingGap(gap, TRAKT_BACKFILL_MAX_PAGES, stretch.items) : null,
+    };
+  };
+  const [movieStretch, episodeStretch] = await Promise.all([
+    readBacklogStretch(backlog.movies, (gap) =>
+      client.fetchHistoryRange("movies", logger, { startAt: gap.startAt, endAt: gap.endAt, firstPage: gap.page })
+    ),
+    readBacklogStretch(backlog.episodes, (gap) =>
+      client.fetchHistoryRange("episodes", logger, { startAt: gap.startAt, endAt: gap.endAt, firstPage: gap.page })
+    ),
+  ]);
+  // Read with the window, so a backlog of plays explains the activity they
+  // moved, rather than looking like a change outside the window.
+  if (movieStretch) {
+    movieHistory = [...movieHistory, ...movieStretch.items];
+    nextBacklog.movies = mergeGaps(nextBacklog.movies, movieStretch.left);
+  }
+  if (episodeStretch) {
+    episodeHistory = [...episodeHistory, ...episodeStretch.items];
+    nextBacklog.episodes = mergeGaps(nextBacklog.episodes, episodeStretch.left);
+  }
+  if (backlog.movies || backlog.episodes) {
+    logger.info(
+      {
+        movies: backlog.movies ? (nextBacklog.movies ? "continues" : "done") : undefined,
+        episodes: backlog.episodes ? (nextBacklog.episodes ? "continues" : "done") : undefined,
+      },
+      "Trakt history poll carried on through history an earlier capped walk didn't reach"
+    );
+  }
   // A play added on Trakt with a date before the watermark — "watched last
   // week", a whole season marked in another app — is outside the window, which
   // filters on `watched_at`. Trakt's activity time still moves for it, so when
@@ -762,7 +932,8 @@ export const pollTraktHistory = async (
 
   let widenMovies = false;
   let widenEpisodes = false;
-  if (!isBackfill && !truncated && previousActivities && activities) {
+  let wideTruncated = false;
+  if (!isBackfill && !windowTruncated && previousActivities && activities) {
     widenMovies =
       changedOutsideWindow(previousActivities.movies, activities.movies, movieHistory) ||
       (activityAdvanced(previousActivities.movies, activities.movies) &&
@@ -788,10 +959,29 @@ export const pollTraktHistory = async (
         widenMovies ? client.fetchMovieHistory(logger) : null,
         widenEpisodes ? client.fetchEpisodeHistory(logger) : null,
       ]);
-      if (wideMovies) movieHistory = wideMovies.items;
-      if (wideEpisodes) episodeHistory = wideEpisodes.items;
+      // The whole history, newest first, with what the backlog stretch read
+      // beyond it; each play once.
+      if (wideMovies) movieHistory = uniquePlays([...wideMovies.items, ...(movieStretch?.items ?? [])]);
+      if (wideEpisodes) episodeHistory = uniquePlays([...wideEpisodes.items, ...(episodeStretch?.items ?? [])]);
+      // Cut short, everything older than the oldest play it reached is still
+      // unread: kept for the next polls to carry on through, rather than
+      // recorded as reconciled with the backdated play perhaps never found.
+      const whole = { startAt: null, endAt: null, page: 1 };
+      if (wideMovies?.truncated) {
+        nextBacklog.movies = mergeGaps(nextBacklog.movies, remainingGap(whole, TRAKT_BACKFILL_MAX_PAGES, wideMovies.items));
+      }
+      if (wideEpisodes?.truncated) {
+        nextBacklog.episodes = mergeGaps(
+          nextBacklog.episodes,
+          remainingGap(whole, TRAKT_BACKFILL_MAX_PAGES, wideEpisodes.items)
+        );
+      }
       if (wideMovies?.truncated || wideEpisodes?.truncated) {
-        logger.warn("Trakt history reconcile was cut short by TRAKT_BACKFILL_MAX_PAGES; older backdated plays may be missing");
+        wideTruncated = true;
+        logger.warn(
+          { maxPages: TRAKT_BACKFILL_MAX_PAGES },
+          "Trakt history reconcile was cut short by TRAKT_BACKFILL_MAX_PAGES; the next polls carry on through the older history"
+        );
       }
     }
     // Without play totals a backdated play beside a live one can't be told
@@ -807,6 +997,35 @@ export const pollTraktHistory = async (
       }
     }
   }
+
+  // Only titles that gained a play here leave the watchlist, for a kind read
+  // beyond its window (below).
+  const onlyNewPlaysMovies = widenMovies || !!movieStretch;
+  const onlyNewPlaysEpisodes = widenEpisodes || !!episodeStretch;
+  const truncated = windowTruncated || wideTruncated || !!movieStretch?.truncated || !!episodeStretch?.truncated;
+  const backlogLeft = !!(nextBacklog.movies || nextBacklog.episodes);
+
+  // Plays on their way off this Trakt account, taken off it lately, or
+  // unmarked after being sent there, aren't brought back in (lib/trakt-outbox.ts).
+  // Read after the history, so a removal that finished while it was read is
+  // still among them. Taken out of the run before anything counts or imports.
+  // History read for a sign-in that has since been replaced belongs to the old
+  // account: nothing of it is imported, and the next poll reads the new one.
+  if (!sameSignIn(client) || ((await readConnectedAt())?.getTime() ?? null) !== (connectedAt?.getTime() ?? null)) {
+    logger.info({ profileId: owner }, "Trakt sign-in changed during the history poll; nothing imported");
+    return {
+      since: pollStartAtIso ?? null,
+      fullBackfill: false,
+      truncated: false,
+      backlog: false,
+      polledAt: pollCompletedAt.toISOString(),
+      importedWatchEvents: { movies: 0, episodes: 0 },
+      updatedSeriesProgress: 0,
+    };
+  }
+  const { skips } = await loadTraktImportSkips(owner, connectedAt);
+  movieHistory = movieHistory.filter((entry) => !skips(entry, "movie"));
+  episodeHistory = episodeHistory.filter((entry) => !skips(entry, "episode"));
 
   const importedWatchEvents = { movies: 0, episodes: 0 };
   const seriesProgressByImdb = new Map<string, SeriesProgressCandidate>();
@@ -1071,10 +1290,10 @@ export const pollTraktHistory = async (
   const watchedTitles = [
     ...movieHistory
       .map((entry) => entry.movie?.ids?.imdb)
-      .filter((id): id is string => !!id && (!widenMovies || titlesWithNewPlays.has(`movie:${id}`)))
+      .filter((id): id is string => !!id && (!onlyNewPlaysMovies || titlesWithNewPlays.has(`movie:${id}`)))
       .map((imdbId) => ({ type: "movie" as const, imdbId })),
     ...[...seriesProgressByImdb.keys()]
-      .filter((imdbId) => !widenEpisodes || titlesWithNewPlays.has(`series:${imdbId}`))
+      .filter((imdbId) => !onlyNewPlaysEpisodes || titlesWithNewPlays.has(`series:${imdbId}`))
       .map((imdbId) => ({ type: "series" as const, imdbId })),
   ];
   if (watchedTitles.length > 0) {
@@ -1089,41 +1308,56 @@ export const pollTraktHistory = async (
   // fully imported when it isn't.
   //
   // A walk the page cap cut short never arrived at its oldest plays (Trakt
-  // answers newest-first). An incremental one keeps the old watermark, so the
-  // next poll covers the same window again — the history-id dedup above makes
-  // that repeat a no-op for what did arrive. A backfill does record its
-  // watermark, since everything newer than its oldest play is in, but marks
-  // itself partial rather than complete.
-  const watermarkHeld = truncated && !isBackfill;
-  if (truncated) {
+  // answers newest-first). An incremental one still moves the watermark on,
+  // and keeps the stretch it didn't reach in the backlog, which the next polls
+  // read on through (#1412): holding the watermark instead had every poll read
+  // the same newest pages again, and one that couldn't get past them never
+  // would. A backfill records its watermark too, since everything newer than
+  // its oldest play is in, but marks itself partial rather than complete.
+  if (windowTruncated) {
     logger.warn(
       { fullBackfill: isBackfill, maxPages: TRAKT_BACKFILL_MAX_PAGES },
       isBackfill
         ? "Trakt history backfill was cut short by TRAKT_BACKFILL_MAX_PAGES: the oldest plays were not imported. Raise it to import the rest."
-        : "Trakt history poll was cut short by its page cap; keeping the watermark so the next poll covers this window again"
+        : "Trakt history poll was cut short by its page cap; the next polls carry on through the plays it didn't reach"
     );
   }
-  const backfillMarker = truncated
+  const backfillMarker = windowTruncated
     ? JSON.stringify({ partial: true, at: pollCompletedAt.toISOString(), maxPages: TRAKT_BACKFILL_MAX_PAGES })
     : pollCompletedAt.toISOString();
   const activitiesKey = connectionKvKey(TRAKT_LAST_ACTIVITIES_KEY, owner);
-  const activitiesValue = activities ? JSON.stringify(activities) : null;
+  const backlogKey = connectionKvKey(TRAKT_HISTORY_BACKLOG_KEY, owner);
+  // A window the cap stopped was never judged for changes outside it (above),
+  // so the activity it saw isn't recorded as seen: the next poll judges it.
+  const activitiesValue = activities && !(windowTruncated && !isBackfill) ? JSON.stringify(activities) : null;
   const kvWrite = (key: string, value: string) =>
     prisma.kV.upsert({
       where: { key },
       create: { key, value, updatedAt: pollCompletedAt },
       update: { value, updatedAt: pollCompletedAt },
     });
+  // A backfill read everything it could from the top, so an older backlog is
+  // either in now or behind the partial marker.
+  const backlogWrite = backlogLeft
+    ? [kvWrite(backlogKey, JSON.stringify(nextBacklog))]
+    : isBackfill || backlog.movies || backlog.episodes
+      ? [prisma.kV.deleteMany({ where: { key: backlogKey } })]
+      : [];
   await prisma.$transaction([
-    ...(watermarkHeld ? [] : [kvWrite(lastPolledKey, pollCompletedAt.toISOString())]),
+    kvWrite(lastPolledKey, pollCompletedAt.toISOString()),
     ...(isBackfill ? [kvWrite(backfilledKey, backfillMarker)] : []),
-    ...(activitiesValue && !watermarkHeld ? [kvWrite(activitiesKey, activitiesValue)] : []),
+    ...(activitiesValue ? [kvWrite(activitiesKey, activitiesValue)] : []),
+    ...backlogWrite,
   ]);
 
   return {
     since: pollStartAtIso ?? null,
     fullBackfill: isBackfill,
+    // Cut short by the page cap this run: the window or a reconcile.
     truncated,
+    // History an earlier or this capped walk left unread, which the next
+    // polls carry on through.
+    backlog: backlogLeft,
     polledAt: pollCompletedAt.toISOString(),
     importedWatchEvents,
     updatedSeriesProgress: seriesProgressByImdb.size,

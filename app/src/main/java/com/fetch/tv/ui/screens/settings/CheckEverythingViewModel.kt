@@ -17,6 +17,7 @@ import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateNotYetValidException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -76,10 +77,9 @@ class CheckEverythingViewModel @Inject constructor(
     private val _clock = MutableStateFlow<ClockCheck>(ClockCheck.Checking)
     internal val clock: StateFlow<ClockCheck> = _clock.asStateFlow()
 
+    // Storage and the clock are checked each time the page resumes (CheckEverythingContent).
     init {
         checkSync()
-        checkStorage()
-        checkClock()
     }
 
     fun checkSync() {
@@ -100,9 +100,13 @@ class CheckEverythingViewModel @Inject constructor(
     }
 
     /** Compares the TV's clock with the Date of a server Fetch already talks to (the updater's). */
+    private var clockJob: Job? = null
+
     fun checkClock() {
+        // A newer check (the page resumed, or Try again) replaces one still waiting on the server.
+        clockJob?.cancel()
         _clock.value = ClockCheck.Checking
-        viewModelScope.launch {
+        clockJob = viewModelScope.launch {
             _clock.value = withContext(Dispatchers.IO) { readClock() }
         }
     }

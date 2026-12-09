@@ -536,7 +536,7 @@
         <item quantity="one">Your source is answering.</item>
         <item quantity="other">All %1$d of your sources are answering.</item>
     </plurals>
-    <string name="check_sources_none">You haven’t added any sources yet.</string>
+    <string name="check_sources_none">No sources are turned on. Add one, or turn one on in Addons.</string>
     <!-- %1$s = addon name. -->
     <string name="check_sources_one_failing">%1$s isn’t answering.</string>
     <!-- %1$s = addon name, %2$d = how many more addons aren't answering. -->
@@ -551,6 +551,7 @@
     <string name="check_sync_unreachable">Fetch couldn’t reach your website.</string>
     <string name="check_sync_signed_out">Your website signed this TV out.</string>
     <string name="check_sync_version_mismatch">This TV and your website need the same version to sync.</string>
+    <string name="check_sync_switch_to_main_profile">Switch to the main profile to fix this.</string>
     <string name="check_action_open_account">Open Account</string>
     <string name="check_storage_title">Storage</string>
     <!-- %1$s = free space, e.g. "12 GB". -->

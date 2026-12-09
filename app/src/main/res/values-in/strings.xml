@@ -2469,7 +2469,7 @@
     <plurals name="check_sources_answering">
         <item quantity="other">Semua %1$d sumber Anda merespons.</item>
     </plurals>
-    <string name="check_sources_none">Anda belum menambahkan sumber apa pun.</string>
+    <string name="check_sources_none">Tidak ada sumber yang aktif. Tambahkan sumber, atau aktifkan salah satunya di Addon.</string>
     <string name="check_sources_one_failing">%1$s tidak merespons.</string>
     <plurals name="check_sources_many_failing">
         <item quantity="other">%1$s dan %2$d sumber lain tidak merespons.</item>
@@ -2481,6 +2481,7 @@
     <string name="check_sync_unreachable">Fetch tidak dapat menjangkau situs web Anda.</string>
     <string name="check_sync_signed_out">Situs web Anda mengeluarkan TV ini.</string>
     <string name="check_sync_version_mismatch">TV ini dan situs web Anda memerlukan versi yang sama untuk sinkronisasi.</string>
+    <string name="check_sync_switch_to_main_profile">Beralih ke profil utama untuk memperbaikinya.</string>
     <string name="check_action_open_account">Buka Akun</string>
     <string name="check_storage_title">Penyimpanan</string>
     <string name="check_storage_ok">%1$s tersedia.</string>

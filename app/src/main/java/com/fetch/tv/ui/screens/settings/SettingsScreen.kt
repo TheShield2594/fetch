@@ -957,7 +957,12 @@ private fun SettingsPageContent(
         )
         SettingsCategory.CHECK_EVERYTHING -> CheckEverythingContent(
             onNavigateToAddons = onNavigateToAddons,
-            onOpenAccount = { onOpenPage(SettingsCategory.ACCOUNT) },
+            // Account is the main profile's page: another profile is told to switch instead.
+            onOpenAccount = if (SettingsCategory.ACCOUNT in visibleCategories) {
+                { onOpenPage(SettingsCategory.ACCOUNT) }
+            } else {
+                null
+            },
             initialFocusRequester = pageFocusRequester
         )
         SettingsCategory.PHONE -> com.fetch.tv.ui.screens.phone.PhoneHubSettingsContent(

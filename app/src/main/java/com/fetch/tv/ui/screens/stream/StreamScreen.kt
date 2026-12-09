@@ -850,7 +850,9 @@ private fun RightStreamSection(
     val allShownUnplayable = remember(streams, streamExclusions) {
         onlyFilesTvCantPlay(streams.map { it.stableKey() }, streamExclusions)
     }
-    val onlyUnplayable = !isLoading && selectedAddonFilter == null && allShownUnplayable
+    // Only once every source has answered: a slower one may still bring a file this TV plays.
+    val searchSettled = sourceChips.none { it.status == SourceChipStatus.LOADING }
+    val onlyUnplayable = !isLoading && searchSettled && selectedAddonFilter == null && allShownUnplayable
     var unplayableNoticeAcknowledged by remember(onlyUnplayable) { mutableStateOf(false) }
     val showUnplayableNotice = onlyUnplayable && !unplayableNoticeAcknowledged
     val sections = remember(streams, streamExclusions, bestMatchFirst, selectedAddonFilter) {

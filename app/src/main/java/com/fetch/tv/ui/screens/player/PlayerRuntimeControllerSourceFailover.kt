@@ -146,6 +146,8 @@ private fun PlayerRuntimeController.switchToRecoverySource(
     hidePlayerEngineSwitchInfoJob?.cancel()
     if (quietRefresh) {
         pendingRecoveryNote = context.getString(R.string.player_link_refreshed_note)
+        // An earlier note or announcement lost its hide timer above: hide it now.
+        _uiState.update { it.copy(showPlayerEngineSwitchInfo = false) }
         currentStreamPickedByUser = false
         startupEngineFailoverTriggered = false
         switchToSourceStream(next, resumePositionMs = resumePositionMs)
@@ -155,6 +157,7 @@ private fun PlayerRuntimeController.switchToRecoverySource(
     _uiState.update {
         it.copy(
             showPlayerEngineSwitchInfo = true,
+            playerEngineSwitchInfoIsNote = false,
             playerEngineSwitchInfoText = when {
                 afterPlaceholder && label.isBlank() -> context.getString(R.string.player_placeholder_clip_trying_generic)
                 afterPlaceholder -> context.getString(R.string.player_placeholder_clip_trying, label)
@@ -384,7 +387,7 @@ internal fun PlayerRuntimeController.showPendingRecoveryNote() {
     val note = pendingRecoveryNote ?: return
     pendingRecoveryNote = null
     hidePlayerEngineSwitchInfoJob?.cancel()
-    _uiState.update { it.copy(showPlayerEngineSwitchInfo = true, playerEngineSwitchInfoText = note) }
+    _uiState.update { it.copy(showPlayerEngineSwitchInfo = true, playerEngineSwitchInfoText = note, playerEngineSwitchInfoIsNote = true) }
     hidePlayerEngineSwitchInfoJob = scope.launch {
         delay(RECOVERY_NOTE_MS)
         _uiState.update { state -> state.copy(showPlayerEngineSwitchInfo = false) }

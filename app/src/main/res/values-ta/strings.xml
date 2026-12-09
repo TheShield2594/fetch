@@ -2441,7 +2441,7 @@
         <item quantity="one">உங்கள் மூலம் பதிலளிக்கிறது.</item>
         <item quantity="other">உங்கள் %1$d மூலங்களும் பதிலளிக்கின்றன.</item>
     </plurals>
-    <string name="check_sources_none">நீங்கள் இன்னும் எந்த மூலத்தையும் சேர்க்கவில்லை.</string>
+    <string name="check_sources_none">எந்த மூலமும் இயக்கத்தில் இல்லை. ஒன்றைச் சேர்க்கவும், அல்லது ஆடான்களில் ஒன்றை இயக்கவும்.</string>
     <string name="check_sources_one_failing">%1$s பதிலளிக்கவில்லை.</string>
     <plurals name="check_sources_many_failing">
         <item quantity="one">%1$s மற்றும் இன்னும் %2$d மூலம் பதிலளிக்கவில்லை.</item>
@@ -2454,6 +2454,7 @@
     <string name="check_sync_unreachable">Fetch உங்கள் இணையதளத்தை அணுக முடியவில்லை.</string>
     <string name="check_sync_signed_out">உங்கள் இணையதளம் இந்த டிவியை வெளியேற்றிவிட்டது.</string>
     <string name="check_sync_version_mismatch">ஒத்திசைக்க இந்த டிவிக்கும் உங்கள் இணையதளத்துக்கும் ஒரே பதிப்பு தேவை.</string>
+    <string name="check_sync_switch_to_main_profile">இதைச் சரிசெய்ய முதன்மை சுயவிவரத்திற்கு மாறவும்.</string>
     <string name="check_action_open_account">கணக்கைத் திற</string>
     <string name="check_storage_title">சேமிப்பகம்</string>
     <string name="check_storage_ok">%1$s காலியாக உள்ளது.</string>

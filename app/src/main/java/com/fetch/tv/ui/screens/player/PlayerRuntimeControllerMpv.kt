@@ -1085,6 +1085,7 @@ private fun PlayerRuntimeController.checkMpvHdrRouting() {
             _uiState.update {
                 it.copy(
                     showPlayerEngineSwitchInfo = true,
+                    playerEngineSwitchInfoIsNote = false,
                     playerEngineSwitchInfoText = context.getString(com.fetch.tv.R.string.player_mpv_hdr_as_sdr_notice)
                 )
             }

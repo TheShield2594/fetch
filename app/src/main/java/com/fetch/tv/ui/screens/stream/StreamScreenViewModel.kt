@@ -1115,31 +1115,47 @@ class StreamScreenViewModel @Inject constructor(
         }
     }
 
+    /** The addon the failing-addon note would turn off, picked when the note was offered. */
+    private var failingAddonBaseUrl: String? = null
+
     /**
-     * Sources still loading when the fetch ends never answered: they show as timed out and stay
-     * on the row with the failed ones, so the viewer can see which addon let them down.
+     * Once a search is over: offer to turn off an addon that failed it and has been silent for
+     * days. Searches and addon health go by display name, which two addons can share, so the
+     * offer is only made when exactly one enabled addon has that name: never a guess.
      */
-    /** Once a search is over: offer to turn off an addon that failed it and has been silent for days. */
     private fun suggestTurningOffFailingAddon() {
         if (!canTurnOffAddons) return
         val failed = _uiState.value.sourceChips.filter { it.status.isFailed }.map { it.name }
         val failing = failingAddonToTurnOff(failed, addonHealthTracker.health.value, System.currentTimeMillis())
-        updateUiStateIfChanged { it.copy(failingAddon = failing) }
-    }
-
-    /** "Turn it off" on the failing-addon note: disables the addon for this profile. */
-    fun turnOffFailingAddon() {
-        val failing = _uiState.value.failingAddon ?: return
+        if (failing == null) {
+            failingAddonBaseUrl = null
+            updateUiStateIfChanged { it.copy(failingAddon = null) }
+            return
+        }
         viewModelScope.launch {
-            val addon = addonRepository.getInstalledAddons().first()
-                .firstOrNull { it.displayName == failing.name && it.enabled }
-            if (addon != null) addonRepository.setAddonEnabled(addon.baseUrl, false)
-            updateUiStateIfChanged {
-                it.copy(failingAddon = null, turnedOffAddon = if (addon != null) failing.name else null)
-            }
+            val matches = addonRepository.getInstalledAddons().first()
+                .filter { it.enabled && it.displayName == failing.name }
+            val only = matches.singleOrNull()
+            failingAddonBaseUrl = only?.baseUrl
+            updateUiStateIfChanged { it.copy(failingAddon = failing.takeIf { only != null }) }
         }
     }
 
+    /** "Turn it off" on the failing-addon note: disables that addon for this profile. */
+    fun turnOffFailingAddon() {
+        val failing = _uiState.value.failingAddon ?: return
+        val baseUrl = failingAddonBaseUrl ?: return
+        failingAddonBaseUrl = null
+        viewModelScope.launch {
+            addonRepository.setAddonEnabled(baseUrl, false)
+            updateUiStateIfChanged { it.copy(failingAddon = null, turnedOffAddon = failing.name) }
+        }
+    }
+
+    /**
+     * Sources still loading when the fetch ends never answered: they show as timed out and stay
+     * on the row with the failed ones, so the viewer can see which addon let them down.
+     */
     private fun markRemainingSourceChipsAsError() {
         updateUiStateIfChanged { state ->
             val hasPending = state.sourceChips.any { it.status == SourceChipStatus.LOADING }

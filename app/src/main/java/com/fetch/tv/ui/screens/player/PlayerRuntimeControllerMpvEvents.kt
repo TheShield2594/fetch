@@ -537,17 +537,25 @@ internal fun PlayerRuntimeController.scheduleMpvStableProgressReset() {
     mpvStableProgressResetJob?.cancel()
     val startPositionMs = mpvView?.currentPositionMs() ?: return
     mpvStableProgressResetJob = scope.launch {
-        delay(MPV_STABLE_PROGRESS_RESET_DELAY_MS)
-        val currentPositionMs = mpvView?.currentPositionMs() ?: return@launch
-        if (hasRenderedFirstFrame &&
-            isUsingMpvEngine() &&
-            isPlaybackCurrentlyPlaying() &&
-            mpvPlaybackAdvancedSteadily(startPositionMs, currentPositionMs) &&
-            !mpvErrorRecoveryArmed &&
-            _uiState.value.error == null
-        ) {
-            resetErrorRetryState()
-            showPendingRecoveryNote()
+        var fromPositionMs = startPositionMs
+        while (true) {
+            delay(MPV_STABLE_PROGRESS_RESET_DELAY_MS)
+            val currentPositionMs = mpvView?.currentPositionMs() ?: return@launch
+            if (hasRenderedFirstFrame &&
+                isUsingMpvEngine() &&
+                isPlaybackCurrentlyPlaying() &&
+                mpvPlaybackAdvancedSteadily(fromPositionMs, currentPositionMs) &&
+                !mpvErrorRecoveryArmed &&
+                _uiState.value.error == null
+            ) {
+                resetErrorRetryState()
+                showPendingRecoveryNote()
+                return@launch
+            }
+            // Only the one-line recovery note waits on: paused in those first seconds, it shows
+            // once playback has moved steadily after the resume instead of never.
+            if (pendingRecoveryNote == null || !isUsingMpvEngine() || _uiState.value.error != null) return@launch
+            fromPositionMs = currentPositionMs
         }
     }
 }

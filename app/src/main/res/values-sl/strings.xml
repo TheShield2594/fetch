@@ -2343,7 +2343,7 @@
         <item quantity="few">Vsi %1$d vaši viri se odzivajo.</item>
         <item quantity="other">Vseh %1$d vaših virov se odziva.</item>
     </plurals>
-    <string name="check_sources_none">Niste še dodali nobenega vira.</string>
+    <string name="check_sources_none">Noben vir ni vklopljen. Dodajte vir ali ga vklopite v Dodatkih.</string>
     <string name="check_sources_one_failing">%1$s se ne odziva.</string>
     <plurals name="check_sources_many_failing">
         <item quantity="one">%1$s in še %2$d vir se ne odzivajo.</item>
@@ -2358,6 +2358,7 @@
     <string name="check_sync_unreachable">Fetch ni mogel doseči vašega spletnega mesta.</string>
     <string name="check_sync_signed_out">Vaše spletno mesto je ta TV odjavilo.</string>
     <string name="check_sync_version_mismatch">Ta TV in vaše spletno mesto potrebujeta za sinhronizacijo isto različico.</string>
+    <string name="check_sync_switch_to_main_profile">Za odpravo preklopite na glavni profil.</string>
     <string name="check_action_open_account">Odpri račun</string>
     <string name="check_storage_title">Shramba</string>
     <string name="check_storage_ok">Prosto: %1$s.</string>

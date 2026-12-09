@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fetch.tv.R
 import com.fetch.tv.ui.theme.FetchTheme
@@ -33,7 +34,8 @@ import com.fetch.tv.updater.UpdateViewModel
 @Composable
 internal fun CheckEverythingContent(
     onNavigateToAddons: () -> Unit,
-    onOpenAccount: () -> Unit,
+    /** Null on a profile without the Account page: the row says to switch to the main profile. */
+    onOpenAccount: (() -> Unit)?,
     initialFocusRequester: FocusRequester? = null
 ) {
     val context = LocalContext.current
@@ -46,8 +48,17 @@ internal fun CheckEverythingContent(
     val update by updateViewModel.uiState.collectAsStateWithLifecycle()
 
     // Opening the page is the moment to ask; a found update also shows its banner, the next step.
+    // Not over a download already running: the check would end it as far as the page knows.
     LaunchedEffect(Unit) {
-        updateViewModel.checkForUpdates(force = true, showNoUpdateFeedback = false)
+        if (!updateViewModel.uiState.value.isDownloading) {
+            updateViewModel.checkForUpdates(force = true, showNoUpdateFeedback = false)
+        }
+    }
+    // Storage and the clock are fixed in Android's settings: check again on coming back.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.checkStorage()
+        viewModel.checkClock()
+        onPauseOrDispose { }
     }
 
     val firstRowModifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
@@ -95,14 +106,22 @@ internal fun CheckEverythingContent(
                         SyncCheck.SIGNED_OUT -> R.string.check_sync_signed_out
                         SyncCheck.VERSION_MISMATCH -> R.string.check_sync_version_mismatch
                     }
-                ),
+                ).let { sentence ->
+                    val needsAccount = sync == SyncCheck.SIGNED_OUT || sync == SyncCheck.VERSION_MISMATCH
+                    if (needsAccount && onOpenAccount == null) {
+                        sentence + " " + stringResource(R.string.check_sync_switch_to_main_profile)
+                    } else {
+                        sentence
+                    }
+                },
                 actionLabel = when (sync) {
                     SyncCheck.UNREACHABLE -> stringResource(R.string.sources_action_try_again)
-                    SyncCheck.SIGNED_OUT, SyncCheck.VERSION_MISMATCH -> stringResource(R.string.check_action_open_account)
+                    SyncCheck.SIGNED_OUT, SyncCheck.VERSION_MISMATCH ->
+                        onOpenAccount?.let { stringResource(R.string.check_action_open_account) }
                     else -> null
                 },
                 onClick = when (sync) {
-                    SyncCheck.SIGNED_OUT, SyncCheck.VERSION_MISMATCH -> onOpenAccount
+                    SyncCheck.SIGNED_OUT, SyncCheck.VERSION_MISMATCH -> onOpenAccount ?: {}
                     else -> viewModel::checkSync
                 }
             )

@@ -260,6 +260,8 @@ data class PlayerUiState(
     val streamSourceIndicatorText: String = "",
     val showPlayerEngineSwitchInfo: Boolean = false,
     val playerEngineSwitchInfoText: String = "",
+    /** [playerEngineSwitchInfoText] is a one-line note after a quiet recovery, not an engine switch. */
+    val playerEngineSwitchInfoIsNote: Boolean = false,
     // Frame rate matching
     val detectedFrameRateRaw: Float = 0f,
     val detectedFrameRateSource: FrameRateSource? = null,

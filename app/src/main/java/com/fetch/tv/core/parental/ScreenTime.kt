@@ -9,10 +9,12 @@ import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fetch.tv.core.profile.ProfileManager
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.KidsRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -254,7 +257,9 @@ class ScreenTimeManager internal constructor(
                 written[profileId] = ms
             }
         } finally {
-            val stored = runCatching { store.days() }.getOrNull()
+            // Non-cancellable: a cancelled save must still settle the batch below, or it would
+            // stay counted as being saved and hold off the store's updates for good.
+            val stored = runSuspendCatching { withContext(NonCancellable) { store.days() } }.getOrNull()
             synchronized(unsavedMs) {
                 days.value = stored ?: days.value.withWatched(written, date)
                 pending.forEach { (profileId, ms) ->

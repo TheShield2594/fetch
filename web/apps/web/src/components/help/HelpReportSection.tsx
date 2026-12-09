@@ -1,10 +1,7 @@
 import type { HelpReport, HelpReportRow } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 
-const TONE: Record<
-  HelpReportRow["tone"],
-  { label: string; dot: string; style?: { background: string } }
-> = {
+const TONE: Record<HelpReportRow["tone"], { label: string; dot: string; style?: { background: string } }> = {
   good: { label: "Good", dot: "bg-success" },
   attention: { label: "Needs a look", dot: "bg-warning" },
   checking: {
@@ -30,8 +27,7 @@ export function HelpReportSection({
   if (!report) {
     return (
       <p className="text-sm" style={{ color: "var(--text-dim)" }}>
-        {deviceName} hasn&apos;t sent its check yet. It shows here as soon as it
-        does.
+        {deviceName} hasn&apos;t sent its check yet. It shows here as soon as it does.
       </p>
     );
   }
@@ -66,10 +62,7 @@ export function HelpReportSection({
                   style={tone.style}
                 />
                 <span className="min-w-0">
-                  <span
-                    className="block text-sm font-medium"
-                    style={{ color: "var(--text)" }}
-                  >
+                  <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
                     <span className="sr-only">{tone.label}: </span>
                     {row.title}
                   </span>

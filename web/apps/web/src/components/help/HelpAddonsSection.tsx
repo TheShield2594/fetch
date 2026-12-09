@@ -8,18 +8,23 @@ import { userMessage } from "../../utils/userMessage";
 const nameKey = (name: string) => name.trim().toLowerCase();
 
 /**
+ * Whether the report says an addon isn't answering. The server matches the
+ * TV's addons to its own by address and hands back the addon's id; one it
+ * couldn't match is known by its name only.
+ */
+export function failingMatcher(reportAddons: HelpReport["addons"]): (addon: TvAddon) => boolean {
+  const failing = reportAddons.filter((addon) => addon.status === "failing");
+  const ids = new Set(failing.flatMap((addon) => (addon.addonId ? [addon.addonId] : [])));
+  const names = new Set(failing.filter((addon) => !addon.addonId).map((addon) => nameKey(addon.name)));
+  return (addon) => ids.has(addon.id) || names.has(nameKey(addon.name));
+}
+
+/**
  * The addons the report says aren't answering go first, each with a button
  * that turns it off; the rest keep the order the TV lists them in.
  */
-export function sortFailingFirst(
-  addons: TvAddon[],
-  failing: ReadonlySet<string>,
-): TvAddon[] {
-  const isFailing = (addon: TvAddon) => failing.has(nameKey(addon.name));
-  return [
-    ...addons.filter(isFailing),
-    ...addons.filter((addon) => !isFailing(addon)),
-  ];
+export function sortFailingFirst(addons: TvAddon[], isFailing: (addon: TvAddon) => boolean): TvAddon[] {
+  return [...addons.filter(isFailing), ...addons.filter((addon) => !isFailing(addon))];
 }
 
 /**
@@ -55,8 +60,7 @@ export function HelpAddonsSection({
           setAddons(result.addons);
           setLoadError(null);
         },
-        (err: unknown) =>
-          setLoadError(userMessage(err, "Couldn't load the TV's addons.")),
+        (err: unknown) => setLoadError(userMessage(err, "Couldn't load the TV's addons.")),
       ),
     [addonsProfileId],
   );
@@ -65,44 +69,19 @@ export function HelpAddonsSection({
     void load();
   }, [load, reloadKey]);
 
-  const failing = useMemo(
-    () =>
-      new Set(
-        (report?.addons ?? [])
-          .filter((addon) => addon.status === "failing")
-          .map((addon) => nameKey(addon.name)),
-      ),
-    [report],
-  );
-  const sorted = useMemo(
-    () => (addons ? sortFailingFirst(addons, failing) : null),
-    [addons, failing],
-  );
+  const isFailing = useMemo(() => failingMatcher(report?.addons ?? []), [report]);
+  const sorted = useMemo(() => (addons ? sortFailingFirst(addons, isFailing) : null), [addons, isFailing]);
 
   const setEnabled = async (addon: TvAddon, enabled: boolean) => {
     setBusy((current) => new Set(current).add(addon.id));
     setError(null);
     setStatus("");
     try {
-      const { addon: updated } = await api.updateTvAddon(
-        addonsProfileId,
-        addon.id,
-        { enabled },
-      );
-      setAddons(
-        (current) =>
-          current?.map((a) => (a.id === updated.id ? updated : a)) ?? current,
-      );
-      setStatus(
-        `${addon.name} is ${enabled ? "on" : "off"}. The TV picks this up in a few seconds.`,
-      );
+      const { addon: updated } = await api.updateTvAddon(addonsProfileId, addon.id, { enabled });
+      setAddons((current) => current?.map((a) => (a.id === updated.id ? updated : a)) ?? current);
+      setStatus(`${addon.name} is ${enabled ? "on" : "off"}. The TV picks this up in a few seconds.`);
     } catch (err) {
-      setError(
-        userMessage(
-          err,
-          `Couldn't turn ${addon.name} ${enabled ? "on" : "off"}.`,
-        ),
-      );
+      setError(userMessage(err, `Couldn't turn ${addon.name} ${enabled ? "on" : "off"}.`));
     } finally {
       setBusy((current) => {
         const next = new Set(current);
@@ -134,10 +113,7 @@ export function HelpAddonsSection({
 
   if (!sorted) {
     return (
-      <div
-        className="flex items-center gap-2 text-sm"
-        style={{ color: "var(--text-dim)" }}
-      >
+      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
         <DotSpinner size={16} /> Loading addons…
       </div>
     );
@@ -155,7 +131,7 @@ export function HelpAddonsSection({
     <div className="space-y-3">
       <ul className="space-y-2" aria-label={`${profile.name}'s addons`}>
         {sorted.map((addon) => {
-          const broken = failing.has(nameKey(addon.name));
+          const broken = isFailing(addon);
           const isBusy = busy.has(addon.id);
           return (
             <li
@@ -170,24 +146,16 @@ export function HelpAddonsSection({
             >
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span
-                    className="block truncate text-sm font-medium"
-                    style={{ color: "var(--text)" }}
-                  >
+                  <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
                     {addon.name}
                   </span>
                   {broken ? (
                     <span className="mt-0.5 flex items-center gap-1 text-xs text-danger">
                       <AlertCircle size={13} aria-hidden="true" />
-                      {addon.enabled
-                        ? "Not answering — turn it off"
-                        : "Not answering · off"}
+                      {addon.enabled ? "Not answering — turn it off" : "Not answering · off"}
                     </span>
                   ) : !addon.reachable ? (
-                    <span
-                      className="mt-0.5 block text-xs"
-                      style={{ color: "var(--text-mute)" }}
-                    >
+                    <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
                       The server couldn&apos;t read this addon either.
                     </span>
                   ) : null}
@@ -199,18 +167,11 @@ export function HelpAddonsSection({
                     disabled={disabled || isBusy}
                     onClick={() => void setEnabled(addon, false)}
                   >
-                    {isBusy ? (
-                      <DotSpinner size={14} />
-                    ) : (
-                      <PowerOff size={14} aria-hidden="true" />
-                    )}{" "}
-                    Turn {addon.name} off
+                    {isBusy ? <DotSpinner size={14} /> : <PowerOff size={14} aria-hidden="true" />} Turn {addon.name}{" "}
+                    off
                   </button>
                 )}
-                <label
-                  className="flex items-center gap-2 text-xs"
-                  style={{ color: "var(--text-dim)" }}
-                >
+                <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
                   <span aria-hidden="true">{addon.enabled ? "On" : "Off"}</span>
                   <input
                     type="checkbox"
@@ -218,9 +179,7 @@ export function HelpAddonsSection({
                     className="switch-control"
                     checked={addon.enabled}
                     disabled={disabled || isBusy}
-                    onChange={(event) =>
-                      void setEnabled(addon, event.target.checked)
-                    }
+                    onChange={(event) => void setEnabled(addon, event.target.checked)}
                     aria-label={`${addon.name} on`}
                   />
                 </label>

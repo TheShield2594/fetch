@@ -1,11 +1,4 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { AlertCircle, LogOut } from "lucide-react";
 import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
@@ -46,15 +39,7 @@ function TimeLeft({ expiresAt }: { expiresAt: string }) {
   return <>{timeLeftText(seconds)}</>;
 }
 
-function HelpSection({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}) {
+function HelpSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section
       aria-labelledby={id}
@@ -72,8 +57,7 @@ function HelpSection({
 /** Why the session is over, in the helper's words. */
 function endedMessage(session: HelperSession, left: boolean): string {
   if (left) return `You stopped helping ${session.deviceName}.`;
-  if (Date.parse(session.expiresAt) <= Date.now())
-    return `The hour is up: help on ${session.deviceName} has ended.`;
+  if (Date.parse(session.expiresAt) <= Date.now()) return `The hour is up: help on ${session.deviceName} has ended.`;
   return `${session.deviceName} ended help. Ask them to press Get help again if there's more to fix.`;
 }
 
@@ -89,8 +73,7 @@ export function HelpSessionPage() {
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
-  const [settingsSection, setSettingsSection] =
-    useState<TvSettingSectionId>("playback");
+  const [settingsSection, setSettingsSection] = useState<TvSettingSectionId>("playback");
   // Bumped after Copy my setup, so the lists below read what it wrote.
   const [copiedAt, setCopiedAt] = useState(0);
   const settingsSelectId = useId();
@@ -130,10 +113,7 @@ export function HelpSessionPage() {
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    const id = setInterval(
-      () => void fetchSession(controller.signal),
-      HELP_POLL_MS,
-    );
+    const id = setInterval(() => void fetchSession(controller.signal), HELP_POLL_MS);
     return () => {
       clearInterval(id);
       controller.abort();
@@ -165,10 +145,7 @@ export function HelpSessionPage() {
         <PageHeader title="Help someone's TV" className="" />
         {loadError ? (
           <div className="space-y-3">
-            <p
-              role="alert"
-              className="flex items-center gap-2 text-sm text-danger"
-            >
+            <p role="alert" className="flex items-center gap-2 text-sm text-danger">
               <AlertCircle size={16} aria-hidden="true" /> {loadError}
             </p>
             <Link to="/help" className="btn-secondary">
@@ -176,10 +153,7 @@ export function HelpSessionPage() {
             </Link>
           </div>
         ) : (
-          <div
-            className="flex items-center gap-2 text-sm"
-            style={{ color: "var(--text-dim)" }}
-          >
+          <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
             <DotSpinner size={16} /> Loading…
           </div>
         )}
@@ -197,18 +171,14 @@ export function HelpSessionPage() {
         summary={
           open ? (
             <p>
-              <TimeLeft key={session.expiresAt} expiresAt={session.expiresAt} />
-              . Changes reach the TV within a few seconds.
+              <TimeLeft key={session.expiresAt} expiresAt={session.expiresAt} />. Changes reach the TV within a few
+              seconds.
             </p>
           ) : undefined
         }
         actions={
           open && !confirmingLeave ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setConfirmingLeave(true)}
-            >
+            <button type="button" className="btn-secondary" onClick={() => setConfirmingLeave(true)}>
               <LogOut size={16} aria-hidden="true" /> Leave
             </button>
           ) : undefined
@@ -221,8 +191,8 @@ export function HelpSessionPage() {
           label="Stop helping?"
           message={
             <>
-              Stop helping {deviceName}? The code stops working, and they&apos;d
-              need to press Get help again for you to come back.
+              Stop helping {deviceName}? The code stops working, and they&apos;d need to press Get help again for you to
+              come back.
             </>
           }
           confirmLabel="Stop helping"
@@ -258,11 +228,7 @@ export function HelpSessionPage() {
       )}
 
       <HelpSection id="help-check" title="Check everything">
-        <HelpReportSection
-          report={session.report}
-          reportAt={session.reportAt}
-          deviceName={deviceName}
-        />
+        <HelpReportSection report={session.report} reportAt={session.reportAt} deviceName={deviceName} />
       </HelpSection>
 
       {open && (
@@ -279,19 +245,13 @@ export function HelpSessionPage() {
 
           <HelpSection id="help-settings" title="Settings">
             <div className="flex max-w-xs flex-col gap-1">
-              <label
-                htmlFor={settingsSelectId}
-                className="text-xs font-semibold"
-                style={{ color: "var(--text-dim)" }}
-              >
+              <label htmlFor={settingsSelectId} className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
                 Which settings
               </label>
               <SelectField
                 id={settingsSelectId}
                 value={settingsSection}
-                onChange={(event) =>
-                  setSettingsSection(event.target.value as TvSettingSectionId)
-                }
+                onChange={(event) => setSettingsSection(event.target.value as TvSettingSectionId)}
                 className="w-full rounded-xl px-4 py-2.5 text-sm"
                 wrapperClassName="w-full"
                 chevronSize={16}
@@ -303,11 +263,7 @@ export function HelpSessionPage() {
                 ))}
               </SelectField>
             </div>
-            <TvSettingsForm
-              key={`${settingsSection}:${copiedAt}`}
-              section={settingsSection}
-              profile={profile}
-            />
+            <TvSettingsForm key={`${settingsSection}:${copiedAt}`} section={settingsSection} profile={profile} />
           </HelpSection>
 
           <HelpSection id="help-copy" title="Copy my setup">

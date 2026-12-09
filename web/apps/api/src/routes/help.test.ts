@@ -17,7 +17,8 @@ const prismaMock = {
     update: vi.fn(),
   },
   deviceProfileSlot: { findUnique: vi.fn() },
-  profile: { findUnique: vi.fn() },
+  profile: { findUnique: vi.fn(), findFirst: vi.fn() },
+  profileAddon: { findMany: vi.fn() },
   accountEvent: { create: vi.fn() },
 };
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -115,6 +116,43 @@ describe("help routes: the TV", () => {
       payload: { report: { rows: [{ key: "x", tone: "red", title: "t" }] } },
     });
     expect(response.statusCode).toBe(400);
+  });
+
+  it("keeps the report's addons by the website's id, never by their address", async () => {
+    const { SECRET_CONTEXT, encryptSecret } = await import("../lib/secret-box.js");
+    const keyed = "https://torrents.example/realdebrid=SECRETKEY/manifest.json";
+    prismaMock.helpSession.findFirst.mockResolvedValue({ id: SESSION_ID, profileId: PROFILE_ID });
+    prismaMock.profile.findUnique.mockResolvedValue({ accountId: "owner", usesPrimaryAddons: false });
+    prismaMock.profileAddon.findMany.mockResolvedValue([
+      { id: "addon-1", manifestUrl: encryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, keyed) },
+    ]);
+    const app = await buildApp({ kind: "device", deviceId: DEVICE_ID, accountId: "owner" });
+
+    const response = await app.inject({
+      method: "PUT",
+      url: "/devices/me/help/report",
+      headers: asDevice,
+      payload: {
+        report: {
+          rows: [],
+          addons: [
+            { name: "Torrents", enabled: true, status: "failing", manifestUrl: keyed },
+            { name: "Unknown", enabled: true, status: "ok", manifestUrl: "https://other.example/manifest.json" },
+          ],
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(204);
+    const stored = prismaMock.helpSession.update.mock.calls[0]![0] as { data: { report: unknown } };
+    expect(stored.data.report).toEqual({
+      rows: [],
+      addons: [
+        { name: "Torrents", enabled: true, status: "failing", addonId: "addon-1" },
+        { name: "Unknown", enabled: true, status: "ok" },
+      ],
+    });
+    expect(JSON.stringify(stored.data.report)).not.toContain("SECRETKEY");
   });
 
   it("tells the TV who is helping and when they last changed something", async () => {

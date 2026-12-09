@@ -20,6 +20,8 @@ export type HelpReportRow = {
 
 export type HelpReportAddon = {
   name: string;
+  /** The server's id for the addon, when it matched the TV's address to one. */
+  addonId?: string | undefined;
   enabled: boolean;
   status: "ok" | "slow" | "failing" | "unknown";
 };
@@ -58,10 +60,7 @@ export const helpApi = {
     });
   },
   getHelpSession(sessionId: string, signal?: AbortSignal) {
-    return request<{ session: HelperSession }>(
-      `/help/sessions/${encodeURIComponent(sessionId)}`,
-      { signal },
-    );
+    return request<{ session: HelperSession }>(`/help/sessions/${encodeURIComponent(sessionId)}`, { signal });
   },
   /** Ends the session: the TV is told no one is helping any more. */
   leaveHelpSession(sessionId: string) {

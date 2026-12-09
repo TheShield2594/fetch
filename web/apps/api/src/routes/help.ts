@@ -1,16 +1,8 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import {
-  findSlotProfileId,
-  MAX_DEVICE_PROFILE_SLOTS,
-  PRIMARY_SLOT,
-} from "../lib/device-slots.js";
-import {
-  clearAttempts,
-  getLockout,
-  recordFailure,
-} from "../lib/attempt-lockout.js";
+import { findSlotProfileId, MAX_DEVICE_PROFILE_SLOTS, PRIMARY_SLOT } from "../lib/device-slots.js";
+import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
 import { recordAccountEvent } from "../lib/account-events.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import {
@@ -24,6 +16,7 @@ import {
   normalizeHelpCode,
   openSessionWhere,
   parseHelpReport,
+  withAddonIds,
 } from "../lib/help-session.js";
 
 /**
@@ -47,42 +40,29 @@ import {
 /** How often the TV is told to ask while a helper may be working. */
 const POLL_INTERVAL_SEC = 5;
 
-const HELP_WEB_PUBLIC = (
-  process.env.FETCH_WEB_PUBLIC ?? process.env.WEB_PUBLIC_BASE
-)
-  ?.trim()
-  .replace(/\/+$/, "");
+const HELP_WEB_PUBLIC = (process.env.FETCH_WEB_PUBLIC ?? process.env.WEB_PUBLIC_BASE)?.trim().replace(/\/+$/, "");
 
 /** Where the helper types the code, for the TV to show; null when the website's address isn't configured. */
-export const helpPageUrl = (): string | null =>
-  HELP_WEB_PUBLIC ? `${HELP_WEB_PUBLIC}/help` : null;
+export const helpPageUrl = (): string | null => (HELP_WEB_PUBLIC ? `${HELP_WEB_PUBLIC}/help` : null);
 
-const NOT_FOUND_MESSAGE =
-  "That code is wrong or has expired. Ask for the code on the TV again.";
+const NOT_FOUND_MESSAGE = "That code is wrong or has expired. Ask for the code on the TV again.";
 
 const requireDevice = async (request: FastifyRequest, reply: FastifyReply) => {
   if (!request.deviceId) {
-    return reply
-      .code(403)
-      .send({
-        error: "Only a paired device can use this route",
-        code: "device_token_required",
-      });
+    return reply.code(403).send({
+      error: "Only a paired device can use this route",
+      code: "device_token_required",
+    });
   }
 };
 
 /** A helper is someone signed in to the website, never a TV or a script's token. */
-const requireSignedIn = async (
-  request: FastifyRequest,
-  reply: FastifyReply,
-) => {
+const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => {
   if (request.auth?.kind !== "session") {
-    return reply
-      .code(403)
-      .send({
-        error: "Sign in to the Fetch website to help",
-        code: "session_required",
-      });
+    return reply.code(403).send({
+      error: "Sign in to the Fetch website to help",
+      code: "session_required",
+    });
   }
 };
 
@@ -104,9 +84,7 @@ const SESSION_INCLUDE = {
 const toDeviceSessionView = (session: SessionRow) => ({
   id: session.id,
   expiresAt: session.expiresAt.toISOString(),
-  helper: session.helperAccount
-    ? { name: session.helperAccount.username }
-    : null,
+  helper: session.helperAccount ? { name: session.helperAccount.username } : null,
   changedAt: session.changedAt?.toISOString() ?? null,
   pollIntervalSec: POLL_INTERVAL_SEC,
 });
@@ -126,12 +104,7 @@ const toHelperSessionView = async (session: SessionRow) => ({
 
 const parseSlot = (raw: unknown): number | null => {
   if (raw === undefined || raw === null) return PRIMARY_SLOT;
-  return typeof raw === "number" &&
-    Number.isInteger(raw) &&
-    raw >= 1 &&
-    raw <= MAX_DEVICE_PROFILE_SLOTS
-    ? raw
-    : null;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= MAX_DEVICE_PROFILE_SLOTS ? raw : null;
 };
 
 const helpRoutes: FastifyPluginAsync = async (app) => {
@@ -151,23 +124,17 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       };
       const slot = parseSlot(body.profileSlot);
       if (slot === null) {
-        return reply
-          .code(400)
-          .send({
-            error: `profileSlot must be between 1 and ${MAX_DEVICE_PROFILE_SLOTS}`,
-          });
+        return reply.code(400).send({
+          error: `profileSlot must be between 1 and ${MAX_DEVICE_PROFILE_SLOTS}`,
+        });
       }
       const profileId = await findSlotProfileId(deviceId, slot);
-      if (!profileId)
-        return reply
-          .code(404)
-          .send({ error: "That profile isn't on the website yet" });
-      const report =
-        body.report === undefined ? null : parseHelpReport(body.report);
-      if (body.report !== undefined && report === null)
-        return reply
-          .code(400)
-          .send({ error: "report isn't a Check everything report" });
+      if (!profileId) return reply.code(404).send({ error: "That profile isn't on the website yet" });
+      const parsed = body.report === undefined ? null : parseHelpReport(body.report);
+      if (body.report !== undefined && parsed === null)
+        return reply.code(400).send({ error: "report isn't a Check everything report" });
+
+      const report = parsed ? await withAddonIds(parsed, await findAddonsProfileId(profileId)) : null;
 
       const now = new Date();
       // One session per TV: asking again ends the last one, so an old code
@@ -197,32 +164,22 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
             helpUrl: helpPageUrl(),
           });
         } catch (error) {
-          if (
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2002"
-          )
-            continue;
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
           throw error;
         }
       }
-      return reply
-        .code(503)
-        .send({ error: "Couldn't make a code. Try again." });
+      return reply.code(503).send({ error: "Couldn't make a code. Try again." });
     },
   );
 
-  app.get(
-    "/devices/me/help",
-    { preHandler: requireDevice },
-    async (request) => {
-      const session = await prisma.helpSession.findFirst({
-        where: { deviceId: request.deviceId!, ...openSessionWhere() },
-        orderBy: { createdAt: "desc" },
-        include: SESSION_INCLUDE,
-      });
-      return { session: session ? toDeviceSessionView(session) : null };
-    },
-  );
+  app.get("/devices/me/help", { preHandler: requireDevice }, async (request) => {
+    const session = await prisma.helpSession.findFirst({
+      where: { deviceId: request.deviceId!, ...openSessionWhere() },
+      orderBy: { createdAt: "desc" },
+      include: SESSION_INCLUDE,
+    });
+    return { session: session ? toDeviceSessionView(session) : null };
+  });
 
   app.put<{ Body: unknown }>(
     "/devices/me/help/report",
@@ -231,34 +188,27 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
     },
     async (request, reply) => {
-      const report = parseHelpReport(
-        (request.body as { report?: unknown } | null)?.report,
-      );
-      if (!report)
-        return reply
-          .code(400)
-          .send({ error: "report isn't a Check everything report" });
-      const { count } = await prisma.helpSession.updateMany({
+      const parsed = parseHelpReport((request.body as { report?: unknown } | null)?.report);
+      if (!parsed) return reply.code(400).send({ error: "report isn't a Check everything report" });
+      const session = await prisma.helpSession.findFirst({
         where: { deviceId: request.deviceId!, ...openSessionWhere() },
-        data: { report, reportAt: new Date() },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, profileId: true },
       });
-      if (count === 0)
-        return reply.code(404).send({ error: "No one is helping this TV" });
+      if (!session) return reply.code(404).send({ error: "No one is helping this TV" });
+      const report = await withAddonIds(parsed, await findAddonsProfileId(session.profileId));
+      await prisma.helpSession.update({ where: { id: session.id }, data: { report, reportAt: new Date() } });
       return reply.code(204).send();
     },
   );
 
-  app.delete(
-    "/devices/me/help",
-    { preHandler: requireDevice },
-    async (request, reply) => {
-      await prisma.helpSession.updateMany({
-        where: { deviceId: request.deviceId!, endedAt: null },
-        data: { endedAt: new Date() },
-      });
-      return reply.code(204).send();
-    },
-  );
+  app.delete("/devices/me/help", { preHandler: requireDevice }, async (request, reply) => {
+    await prisma.helpSession.updateMany({
+      where: { deviceId: request.deviceId!, endedAt: null },
+      data: { endedAt: new Date() },
+    });
+    return reply.code(204).send();
+  });
 
   // ─── The helper ───
 
@@ -274,21 +224,16 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       const raw = (request.body as { code?: unknown } | null)?.code;
       const code = typeof raw === "string" ? normalizeHelpCode(raw) : "";
       if (code.length !== HELP_CODE_LENGTH)
-        return reply
-          .code(400)
-          .send({ error: "The code is six letters and numbers" });
+        return reply.code(400).send({ error: "The code is six letters and numbers" });
 
       // Five wrong codes lock this account out for a while, so a signed-in
       // account can't walk the code space.
       const lockKey = `helpcodeattempts:${accountId}`;
       const lockout = await getLockout(lockKey);
       if (lockout.locked) {
-        return reply
-          .code(429)
-          .header("Retry-After", String(lockout.retryAfterSec))
-          .send({
-            error: "Too many wrong codes. Wait a few minutes and try again.",
-          });
+        return reply.code(429).header("Retry-After", String(lockout.retryAfterSec)).send({
+          error: "Too many wrong codes. Wait a few minutes and try again.",
+        });
       }
 
       const now = new Date();
@@ -300,8 +245,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
       if (
         !session ||
         !isOpen(session, now) ||
-        (session.helperAccountId !== null &&
-          session.helperAccountId !== accountId)
+        (session.helperAccountId !== null && session.helperAccountId !== accountId)
       ) {
         await recordFailure(lockKey);
         return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
@@ -330,33 +274,26 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  app.get<{ Params: { id: string } }>(
-    "/help/sessions/:id",
-    { preHandler: requireSignedIn },
-    async (request, reply) => {
-      if (request.auth?.kind !== "session") return reply.code(403).send();
-      if (!UUID_V4_PATTERN.test(request.params.id))
-        return reply.code(400).send({ error: "id must be a valid UUID" });
-      const session = await prisma.helpSession.findFirst({
-        where: {
-          id: request.params.id,
-          helperAccountId: request.auth.accountId,
-        },
-        include: SESSION_INCLUDE,
-      });
-      if (!session)
-        return reply.code(404).send({ error: "Help session not found" });
-      return { session: await toHelperSessionView(session) };
-    },
-  );
+  app.get<{ Params: { id: string } }>("/help/sessions/:id", { preHandler: requireSignedIn }, async (request, reply) => {
+    if (request.auth?.kind !== "session") return reply.code(403).send();
+    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
+    const session = await prisma.helpSession.findFirst({
+      where: {
+        id: request.params.id,
+        helperAccountId: request.auth.accountId,
+      },
+      include: SESSION_INCLUDE,
+    });
+    if (!session) return reply.code(404).send({ error: "Help session not found" });
+    return { session: await toHelperSessionView(session) };
+  });
 
   app.delete<{ Params: { id: string } }>(
     "/help/sessions/:id",
     { preHandler: requireSignedIn },
     async (request, reply) => {
       if (request.auth?.kind !== "session") return reply.code(403).send();
-      if (!UUID_V4_PATTERN.test(request.params.id))
-        return reply.code(400).send({ error: "id must be a valid UUID" });
+      if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       await prisma.helpSession.updateMany({
         where: {
           id: request.params.id,

@@ -352,5 +352,10 @@ data class WebsiteHelpReportAddon(
     val name: String,
     val enabled: Boolean,
     /** "ok", "slow", "failing" or "unknown". */
-    val status: String
+    val status: String,
+    /**
+     * The manifest address, so the website can tell which of its addons this is. The website keeps
+     * only its own id for the addon, never this address.
+     */
+    val manifestUrl: String? = null
 )

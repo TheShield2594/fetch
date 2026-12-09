@@ -173,6 +173,30 @@ describe("HelpSessionPage", () => {
     await waitFor(() => expect(updateTvAddon).toHaveBeenCalledWith(MAIN, "cinemeta", { enabled: false }));
   });
 
+  it("tells two addons with one name apart by the id the server matched", async () => {
+    getHelpSession.mockResolvedValue({
+      session: session({
+        report: {
+          rows: [],
+          addons: [
+            { name: "Torrents", enabled: true, status: "ok", addonId: "torrents-a" },
+            { name: "Torrents", enabled: true, status: "failing", addonId: "torrents-b" },
+          ],
+        },
+      }),
+    });
+    getTvAddons.mockResolvedValue({
+      addons: [addon("torrents-a", "Torrents"), addon("torrents-b", "Torrents")],
+      updatedAt: null,
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Mum's addons" });
+    const items = await within(list).findAllByRole("listitem");
+    expect(items.map((item) => item.getAttribute("data-failing"))).toEqual(["true", null]);
+    expect(within(list).getAllByRole("button", { name: "Turn Torrents off" })).toHaveLength(1);
+  });
+
   it("turns any addon on or off with its switch", async () => {
     const user = userEvent.setup();
     updateTvAddon.mockResolvedValue({ addon: addon("cinemeta", "Cinemeta", undefined, false) });

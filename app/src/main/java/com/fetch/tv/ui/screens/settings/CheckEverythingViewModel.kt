@@ -9,6 +9,7 @@ import com.fetch.tv.core.help.HelpSessionController
 import com.fetch.tv.core.help.HelpState
 import com.fetch.tv.core.streams.AddonHealthStatus
 import com.fetch.tv.core.streams.AddonHealthTracker
+import com.fetch.tv.data.website.FetchWebsiteTvMappings
 import com.fetch.tv.data.website.WebsiteHelpReport
 import com.fetch.tv.data.website.WebsiteHelpReportAddon
 import com.fetch.tv.core.util.findCause
@@ -75,7 +76,8 @@ class CheckEverythingViewModel @Inject constructor(
                     AddonHealthStatus.SLOW -> "slow"
                     AddonHealthStatus.FAILING -> "failing"
                     else -> "unknown"
-                }
+                },
+                manifestUrl = FetchWebsiteTvMappings.toManifestUrl(addon.baseUrl)
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

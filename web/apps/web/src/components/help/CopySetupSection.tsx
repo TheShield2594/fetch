@@ -13,8 +13,7 @@ import { userMessage } from "../../utils/userMessage";
  * given when it was opened). Asking the server for any other PIN profile is
  * refused, and that refusal locks the open profile too, so it isn't offered.
  */
-const readableHere = (profile: Profile) =>
-  !profile.hasPin || profile.id === runtimeConfig.getProfileId();
+const readableHere = (profile: Profile) => !profile.hasPin || profile.id === runtimeConfig.getProfileId();
 
 /**
  * The helper's own profile's addons and TV settings, onto the helped one.
@@ -33,12 +32,8 @@ export async function copySetup(
 ): Promise<{ addons: number }> {
   const { addons: mine } = await api.getTvAddons(fromProfileId);
   const { addons: theirs } = await api.getTvAddons(toAddonsProfileId);
-  const keep = theirs.filter((addon) =>
-    isOwnAddonManifestUrl(addon.manifestUrl, toAddonsProfileId),
-  );
-  const copied = mine.filter(
-    (addon) => !isOwnAddonManifestUrl(addon.manifestUrl, fromProfileId),
-  );
+  const keep = theirs.filter((addon) => isOwnAddonManifestUrl(addon.manifestUrl, toAddonsProfileId));
+  const copied = mine.filter((addon) => !isOwnAddonManifestUrl(addon.manifestUrl, fromProfileId));
   await api.replaceTvAddons(
     toAddonsProfileId,
     [...keep, ...copied].map((addon) => ({
@@ -95,14 +90,11 @@ export function CopySetupSection({
         if (!live) return;
         const mine = list.filter((p) => p.id !== profile.id);
         setProfiles(mine);
-        const active = mine.find(
-          (p) => p.id === runtimeConfig.getProfileId() && readableHere(p),
-        );
+        const active = mine.find((p) => p.id === runtimeConfig.getProfileId() && readableHere(p));
         setFromId((active ?? mine.find(readableHere))?.id ?? "");
       },
       (err: unknown) => {
-        if (live)
-          setLoadError(userMessage(err, "Couldn't load your profiles."));
+        if (live) setLoadError(userMessage(err, "Couldn't load your profiles."));
       },
     );
     return () => {
@@ -120,17 +112,10 @@ export function CopySetupSection({
     try {
       await copySetup(from.id, profile.id, addonsProfileId);
       setConfirming(false);
-      setDone(
-        `Copied. ${deviceName} picks up your addons and settings in a few seconds.`,
-      );
+      setDone(`Copied. ${deviceName} picks up your addons and settings in a few seconds.`);
       onCopied();
     } catch (err) {
-      setError(
-        userMessage(
-          err,
-          "Couldn't copy your setup. Nothing may have changed, or only the addons did.",
-        ),
-      );
+      setError(userMessage(err, "Couldn't copy your setup. Nothing may have changed, or only the addons did."));
     } finally {
       setCopying(false);
     }
@@ -145,10 +130,7 @@ export function CopySetupSection({
   }
   if (!profiles) {
     return (
-      <div
-        className="flex items-center gap-2 text-sm"
-        style={{ color: "var(--text-dim)" }}
-      >
+      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
         <DotSpinner size={16} /> Loading your profiles…
       </div>
     );
@@ -165,20 +147,13 @@ export function CopySetupSection({
 
   return (
     <div className="space-y-3">
-      <p
-        className="max-w-prose text-sm leading-relaxed"
-        style={{ color: "var(--text-dim)" }}
-      >
-        Give {profile.name} the same addons and TV settings as one of your
-        profiles. Their watch history and lists stay as they are.
+      <p className="max-w-prose text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        Give {profile.name} the same addons and TV settings as one of your profiles. Their watch history and lists stay
+        as they are.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-[14rem] flex-col gap-1">
-          <label
-            htmlFor={selectId}
-            className="text-xs font-semibold"
-            style={{ color: "var(--text-dim)" }}
-          >
+          <label htmlFor={selectId} className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
             Copy from
           </label>
           <SelectField
@@ -218,8 +193,7 @@ export function CopySetupSection({
       </div>
       {lockedCount > 0 && (
         <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-          To copy from a profile with a PIN, open that profile on this website
-          first.
+          To copy from a profile with a PIN, open that profile on this website first.
         </p>
       )}
       {confirming && from && (
@@ -228,9 +202,8 @@ export function CopySetupSection({
           label={`Replace ${profile.name}'s setup?`}
           message={
             <>
-              This replaces every addon and TV setting {profile.name} has on{" "}
-              {deviceName} with yours from <strong>{from.name}</strong>. What
-              they have now can&apos;t be brought back from here.
+              This replaces every addon and TV setting {profile.name} has on {deviceName} with yours from{" "}
+              <strong>{from.name}</strong>. What they have now can&apos;t be brought back from here.
             </>
           }
           confirmLabel="Replace their setup"

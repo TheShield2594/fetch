@@ -290,7 +290,20 @@ class FetchWebsiteSyncPassTest {
         service.checkSettingsChanged()
 
         coVerify(exactly = 2) { settingsSync.pullCurrentProfileFromRemote() }
+        // The Home rows too, as the website's "Applied" covers the layout as well.
+        coVerify(exactly = 2) { homeCatalogSync.pullFromRemote() }
         coVerify(exactly = 2) { client.reportSync(any(), "full", true, null, "website-1") }
+    }
+
+    @Test
+    fun `a periodic settings check whose Home rows pull fails reports nothing`() = runBlocking {
+        val service = service()
+        assertTrue(service.syncNow().isSuccess)
+        coEvery { homeCatalogSync.pullFromRemote() } returns Result.failure(IOException("home rows"))
+
+        assertTrue(runCatching { service.checkSettingsChanged() }.isFailure)
+
+        coVerify(exactly = 1) { client.reportSync(any(), any(), any(), any(), any()) }
     }
 
     @Test

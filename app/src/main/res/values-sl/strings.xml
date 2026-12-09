@@ -2338,8 +2338,8 @@
     <string name="check_status_checking">Preverjanje…</string>
     <string name="check_sources_title">Viri</string>
     <plurals name="check_sources_answering">
-        <item quantity="one">Vaš vir se odziva.</item>
-        <item quantity="two">Oba vaša vira se odzivata.</item>
+        <item quantity="one">Odziva se %1$d vaš vir.</item>
+        <item quantity="two">Odzivata se %1$d vaša vira.</item>
         <item quantity="few">Vsi %1$d vaši viri se odzivajo.</item>
         <item quantity="other">Vseh %1$d vaših virov se odziva.</item>
     </plurals>

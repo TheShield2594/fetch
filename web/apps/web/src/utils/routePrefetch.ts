@@ -31,6 +31,8 @@ export const loadStatsPage = () => import("../pages/StatsPage");
 export const loadSettingsPage = () => import("../pages/SettingsPage");
 export const loadProfilePage = () => import("../pages/ProfilePage");
 export const loadPairPage = () => import("../pages/PairPage");
+export const loadHelpPage = () => import("../pages/HelpPage");
+export const loadHelpSessionPage = () => import("../pages/HelpSessionPage");
 export const loadLinkPage = () => import("../pages/LinkPage");
 export const loadTvPage = () => import("../pages/TvPage");
 export const loadTvSetupPage = () => import("../pages/TvSetupPage");

@@ -198,6 +198,16 @@ describe("the profile gate", () => {
     getMe.mockRestore();
   });
 
+  it("lets a helper type a TV's help code without picking a profile first", async () => {
+    window.localStorage.removeItem(runtimeConfig.profileIdKey);
+    renderAt("/help");
+
+    expect(await screen.findByRole("heading", { name: "Help someone's TV" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Code on the TV")).toBeInTheDocument();
+    expect(screen.queryByText(/who's watching/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Help someone's TV · Fetch"));
+  });
+
   it("still asks for a profile everywhere else", async () => {
     window.localStorage.removeItem(runtimeConfig.profileIdKey);
     renderAt("/settings");
@@ -323,6 +333,7 @@ describe("a kids profile in the shell", () => {
   it.each([
     ["/settings", "Settings are for a grown-up's profile."],
     ["/pair", "Signing in a TV is for a grown-up's profile."],
+    ["/help", "Helping with someone's TV is for a grown-up's profile."],
   ])("keeps %s behind a grown-up's profile", async (path, reason) => {
     renderAt(path);
 
@@ -399,6 +410,12 @@ describe("the tab title", () => {
     renderAt("/link");
 
     await waitFor(() => expect(document.title).toBe("Sign in a TV · Fetch"));
+  });
+
+  it("titles the help page in the shell", async () => {
+    renderAt("/help");
+
+    await waitFor(() => expect(document.title).toBe("Help someone's TV · Fetch"));
   });
 
   it("titles the standalone /pair page before any profile exists", async () => {

@@ -17,6 +17,7 @@ const EVENT_LABELS: Record<string, string> = {
   pin_cleared: "Forgotten PIN cleared",
   tv_paired: "TV signed in",
   tv_signed_out: "TV signed out",
+  help_joined: "A helper joined a TV",
   session_revoked: "A browser was signed out",
   signed_out_everywhere: "Signed out everywhere else",
   username_changed: "Username changed",

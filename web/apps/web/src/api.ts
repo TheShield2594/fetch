@@ -51,6 +51,8 @@ import { authApi } from "./api/auth";
 import { dataApi } from "./api/data";
 export type { DuplicateWatchGroup, ExternalImportFormat, StremioImportState } from "./api/data";
 import { devicesApi } from "./api/devices";
+import { helpApi } from "./api/help";
+export type { HelpReport, HelpReportAddon, HelpReportRow, HelperSession } from "./api/help";
 import { discoverApi } from "./api/discover";
 import { integrationsApi } from "./api/integrations";
 export type {
@@ -88,6 +90,7 @@ export const api = {
   ...dataApi,
   ...devicesApi,
   ...discoverApi,
+  ...helpApi,
   ...integrationsApi,
   ...listsApi,
   ...metadataApi,

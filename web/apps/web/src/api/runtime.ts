@@ -570,8 +570,10 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
   }
 
   // Paired devices and collections are read by nothing the client caches:
-  // the pages that show them fetch on mount.
-  if (under("/devices") || under("/collections")) return [];
+  // the pages that show them fetch on mount. Nor is joining or leaving
+  // someone's TV (Ask a helper); what the helper then changes goes through the
+  // profile routes, and is invalidated as those are.
+  if (under("/devices") || under("/collections") || under("/help")) return [];
 
   // POSTs that change nothing: checking an AI provider's connection, and
   // signing in (which swaps the token, and that purges both caches itself).

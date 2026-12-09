@@ -112,6 +112,19 @@ describe("TvSettingsForm", () => {
     expect(screen.getByLabelText("When you pick a title")).toHaveValue("MANUAL");
   });
 
+  it("edits the profile it is handed instead of the open one (Ask a helper)", async () => {
+    const helped = { id: "22222222-2222-4222-8222-222222222222", name: "Mum" };
+    render(<TvSettingsForm section="playback" profile={helped} />);
+    await waitFor(() => expect(screen.queryByText("Loading TV settings…")).not.toBeInTheDocument());
+    expect(getTvSettings).toHaveBeenCalledWith(helped.id);
+    expect(getTvSettings).not.toHaveBeenCalledWith(PROFILE.id);
+    expect(screen.getByText(/These follow Mum to every TV/)).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("When you pick a title"), "BEST_MATCH");
+    await userEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+    expect(saveTvSettings).toHaveBeenCalledWith(helped.id, expect.anything(), 5);
+  });
+
   it("saves the edited keys and carries everything else through", async () => {
     await renderForm();
     await userEvent.selectOptions(screen.getByLabelText("When you pick a title"), "BEST_MATCH");

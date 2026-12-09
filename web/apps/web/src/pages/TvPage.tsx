@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, ListFilter, Palette, Puzzle, SlidersHorizontal, Wand2, X } from "lucide-react";
+import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Palette, Puzzle, SlidersHorizontal, Wand2, X } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -318,6 +318,26 @@ export function TvPage() {
         </div>
         <Link to="/tv/setup" className="btn-primary">
           Start setup <ChevronRight size={16} />
+        </Link>
+      </section>
+
+      {/* Ask a helper: someone else's TV, by the code it shows under Get help. */}
+      <section
+        aria-labelledby="tv-help"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3"
+        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      >
+        <LifeBuoy size={20} aria-hidden="true" className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 id="tv-help" className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+            Help someone else&apos;s TV
+          </h2>
+          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+            They press Get help under Check everything on their TV, and read you the code.
+          </p>
+        </div>
+        <Link to="/help" className="btn-secondary btn-sm">
+          Type a code <ChevronRight size={14} />
         </Link>
       </section>
 

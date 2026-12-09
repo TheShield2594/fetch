@@ -28,22 +28,34 @@ const HELP_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 export const HELP_CODE_LENGTH = 6;
 
 export const generateHelpCode = (): string =>
-  Array.from({ length: HELP_CODE_LENGTH }, () => HELP_CODE_ALPHABET[randomInt(HELP_CODE_ALPHABET.length)]).join("");
+  Array.from(
+    { length: HELP_CODE_LENGTH },
+    () => HELP_CODE_ALPHABET[randomInt(HELP_CODE_ALPHABET.length)],
+  ).join("");
 
 /** Uppercases and drops the dash, spaces and anything else typed around it. */
-export const normalizeHelpCode = (raw: string): string => raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const normalizeHelpCode = (raw: string): string =>
+  raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** `ABC-DEF`, the way the TV and the website show it. */
-export const formatHelpCode = (code: string): string => `${code.slice(0, 3)}-${code.slice(3)}`;
+export const formatHelpCode = (code: string): string =>
+  `${code.slice(0, 3)}-${code.slice(3)}`;
 
-export const hashHelpCode = (code: string): string => hashSecret(`help:${normalizeHelpCode(code)}`);
+export const hashHelpCode = (code: string): string =>
+  hashSecret(`help:${normalizeHelpCode(code)}`);
 
 /** Open: not stopped and not past its hour. */
-export const isOpen = (session: { endedAt: Date | null; expiresAt: Date }, now: Date = new Date()): boolean =>
+export const isOpen = (
+  session: { endedAt: Date | null; expiresAt: Date },
+  now: Date = new Date(),
+): boolean =>
   session.endedAt === null && session.expiresAt.getTime() > now.getTime();
 
 /** The where-clause for sessions still open at `now`. */
-export const openSessionWhere = (now: Date = new Date()) => ({ endedAt: null, expiresAt: { gt: now } });
+export const openSessionWhere = (now: Date = new Date()) => ({
+  endedAt: null,
+  expiresAt: { gt: now },
+});
 
 /**
  * The most a report may weigh. It is the TV's own sentences for a dozen rows
@@ -52,9 +64,22 @@ export const openSessionWhere = (now: Date = new Date()) => ({ endedAt: null, ex
  */
 export const MAX_HELP_REPORT_BYTES = 32 * 1024;
 
-export type HelpReportRow = { key: string; tone: "good" | "attention" | "checking"; title: string; detail: string };
-export type HelpReportAddon = { name: string; enabled: boolean; status: "ok" | "slow" | "failing" | "unknown" };
-export type HelpReport = { rows: HelpReportRow[]; addons: HelpReportAddon[]; appVersion?: string };
+export type HelpReportRow = {
+  key: string;
+  tone: "good" | "attention" | "checking";
+  title: string;
+  detail: string;
+};
+export type HelpReportAddon = {
+  name: string;
+  enabled: boolean;
+  status: "ok" | "slow" | "failing" | "unknown";
+};
+export type HelpReport = {
+  rows: HelpReportRow[];
+  addons: HelpReportAddon[];
+  appVersion?: string;
+};
 
 const TONES = new Set(["good", "attention", "checking"]);
 const STATUSES = new Set(["ok", "slow", "failing", "unknown"]);
@@ -68,8 +93,13 @@ const str = (value: unknown, max: number): string | null =>
  */
 export const parseHelpReport = (raw: unknown): HelpReport | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  if (Buffer.byteLength(JSON.stringify(raw), "utf8") > MAX_HELP_REPORT_BYTES) return null;
-  const body = raw as { rows?: unknown; addons?: unknown; appVersion?: unknown };
+  if (Buffer.byteLength(JSON.stringify(raw), "utf8") > MAX_HELP_REPORT_BYTES)
+    return null;
+  const body = raw as {
+    rows?: unknown;
+    addons?: unknown;
+    appVersion?: unknown;
+  };
   if (!Array.isArray(body.rows)) return null;
   const rows: HelpReportRow[] = [];
   for (const entry of body.rows.slice(0, 40)) {
@@ -78,7 +108,14 @@ export const parseHelpReport = (raw: unknown): HelpReport | null => {
     const key = str(row.key, 40);
     const title = str(row.title, 200);
     const detail = str(row.detail ?? "", 600);
-    if (!key || title === null || detail === null || typeof row.tone !== "string" || !TONES.has(row.tone)) return null;
+    if (
+      !key ||
+      title === null ||
+      detail === null ||
+      typeof row.tone !== "string" ||
+      !TONES.has(row.tone)
+    )
+      return null;
     rows.push({ key, tone: row.tone as HelpReportRow["tone"], title, detail });
   }
   const addons: HelpReportAddon[] = [];
@@ -88,10 +125,19 @@ export const parseHelpReport = (raw: unknown): HelpReport | null => {
       if (!entry || typeof entry !== "object") return null;
       const addon = entry as Record<string, unknown>;
       const name = str(addon.name, 120);
-      if (!name || typeof addon.enabled !== "boolean" || typeof addon.status !== "string" || !STATUSES.has(addon.status)) {
+      if (
+        !name ||
+        typeof addon.enabled !== "boolean" ||
+        typeof addon.status !== "string" ||
+        !STATUSES.has(addon.status)
+      ) {
         return null;
       }
-      addons.push({ name, enabled: addon.enabled, status: addon.status as HelpReportAddon["status"] });
+      addons.push({
+        name,
+        enabled: addon.enabled,
+        status: addon.status as HelpReportAddon["status"],
+      });
     }
   }
   const appVersion = str(body.appVersion, 40);
@@ -107,16 +153,68 @@ export const parseHelpReport = (raw: unknown): HelpReport | null => {
 export const findHelpGrant = async (
   request: FastifyRequest,
   profileId: string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Promise<{ id: string } | null> => {
   if (request.auth?.kind !== "session") return null;
-  return prisma.helpSession.findFirst({
-    where: { profileId, helperAccountId: request.auth.accountId, ...openSessionWhere(now) },
+  const helperAccountId = request.auth.accountId;
+  const direct = await prisma.helpSession.findFirst({
+    where: { profileId, helperAccountId, ...openSessionWhere(now) },
     select: { id: true },
   });
+  if (direct || !isAddonsRoute(request)) return direct;
+  // A helped profile set to use the main profile's addons runs that list on
+  // the TV, so the helper may change it there: its addons only, nothing else.
+  const shared = await prisma.helpSession.findMany({
+    where: {
+      helperAccountId,
+      profile: { usesPrimaryAddons: true },
+      ...openSessionWhere(now),
+    },
+    select: { id: true, profileId: true },
+  });
+  for (const session of shared) {
+    if ((await findAddonsProfileId(session.profileId)) === profileId)
+      return { id: session.id };
+  }
+  return null;
+};
+
+/** `/profiles/:id/addons` and the routes under it. */
+const isAddonsRoute = (request: FastifyRequest): boolean => {
+  const pattern = request.routeOptions?.url ?? "";
+  return (
+    pattern === "/profiles/:id/addons" ||
+    pattern.startsWith("/profiles/:id/addons/")
+  );
+};
+
+/**
+ * The profile whose addons a TV runs for `profileId`: its own, or the main
+ * profile's (the account's oldest, slot 1 on a TV) when it is set to use them.
+ */
+export const findAddonsProfileId = async (
+  profileId: string,
+): Promise<string> => {
+  const profile = await prisma.profile.findUnique({
+    where: { id: profileId },
+    select: { accountId: true, usesPrimaryAddons: true },
+  });
+  if (!profile?.usesPrimaryAddons) return profileId;
+  const primary = await prisma.profile.findFirst({
+    where: { accountId: profile.accountId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  return primary?.id ?? profileId;
 };
 
 /** The helper changed something: the TV, which asks every few seconds while helped, pulls at once. */
-export const markHelpChanged = async (sessionId: string, now: Date = new Date()): Promise<void> => {
-  await prisma.helpSession.update({ where: { id: sessionId }, data: { changedAt: now } });
+export const markHelpChanged = async (
+  sessionId: string,
+  now: Date = new Date(),
+): Promise<void> => {
+  await prisma.helpSession.update({
+    where: { id: sessionId },
+    data: { changedAt: now },
+  });
 };

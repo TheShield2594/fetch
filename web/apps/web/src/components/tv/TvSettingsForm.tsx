@@ -391,8 +391,38 @@ const SECTION_INTRO: Record<TvSettingSectionId, string> = {
  * Advanced mode; fields that only matter while another is set (pure-black
  * surfaces without AMOLED) appear with it.
  */
-export function TvSettingsForm({ section = "playback" }: { section?: TvSettingSectionId }) {
+export function TvSettingsForm({
+  section = "playback",
+  profile,
+}: {
+  section?: TvSettingSectionId;
+  /**
+   * Whose settings to edit, by path id. Left out, the open profile's: what
+   * every page but Ask a helper wants. Ask a helper names the TV's profile,
+   * which belongs to someone else's account and is never the open one (and
+   * whose page can stand outside the profile provider altogether).
+   */
+  profile?: { id: string; name: string } | undefined;
+}) {
+  return profile ? (
+    <TvSettingsFormFor section={section} profile={profile} />
+  ) : (
+    <ActiveProfileTvSettingsForm section={section} />
+  );
+}
+
+function ActiveProfileTvSettingsForm({ section }: { section: TvSettingSectionId }) {
   const { profile } = useProfile();
+  return <TvSettingsFormFor section={section} profile={profile} />;
+}
+
+function TvSettingsFormFor({
+  section,
+  profile,
+}: {
+  section: TvSettingSectionId;
+  profile: { id: string; name: string } | null;
+}) {
   const profileId = profile?.id ?? null;
 
   const {

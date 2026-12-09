@@ -477,7 +477,9 @@ describe("when a live session expires (#1142)", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     // The same person, straight back where they were — no profile picker.
-    expect(await screen.findByText("search page")).toBeInTheDocument();
+    // Signing in reloads the app shell and its lazy page, which on a busy CI
+    // runner (the whole suite in parallel) can take past the default second.
+    expect(await screen.findByText("search page", undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(runtimeConfig.getSessionId()).toBe("session-2");
     expect(runtimeConfig.getProfileId()).toBe("profile-1");
     vi.unstubAllGlobals();

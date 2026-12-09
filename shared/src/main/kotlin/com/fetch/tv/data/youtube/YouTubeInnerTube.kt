@@ -35,6 +35,13 @@ object YouTubeInnerTube {
     const val WEB_URL = "https://www.youtube.com/"
     const val WEB_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+    // YouTube Kids, always asked signed out. FEkids_home only answers the old TV kids client: sent
+    // as TVHTML5 it's a 400 "invalid argument". SmartTube's TV_KIDS (common/helpers/AppClient.kt)
+    // sends this name and version with the TV context and no client-name header.
+    const val KIDS_CLIENT_NAME = "TVHTML5_KIDS"
+    const val KIDS_CLIENT_VERSION = "3.20231113.03.00"
+    const val KIDS_URL = "https://www.youtube.com/tv/kids"
+    const val KIDS_HOME_BROWSE_ID = "FEkids_home"
 
     /** Refresh this long before the access token runs out, so a request never carries a stale one. */
     const val TOKEN_REFRESH_MARGIN_MS = 60_000L

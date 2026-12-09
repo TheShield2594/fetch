@@ -250,6 +250,32 @@ open class YouTubeApiClient(
         )
     }
 
+    /**
+     * The YouTube Kids home: its tabs and the videos of the tab it opens on. Always signed out,
+     * whatever this client's sign-in, so no account, history or recommendations reach it; sent as
+     * the TV kids client with restricted mode on. Throws [YouTubeKidsUnavailableException] when the
+     * answer isn't a kids feed or has no videos.
+     */
+    suspend fun loadKidsHome(): YouTubeKidsHome = withContext(Dispatchers.IO) {
+        val home = YouTubeResponseParser.parseKidsHome(kidsBrowse(params = null))
+            ?: throw YouTubeKidsUnavailableException("The YouTube Kids home couldn't be read")
+        if (home.videos.isEmpty()) throw YouTubeKidsUnavailableException("The YouTube Kids home has no videos")
+        home
+    }
+
+    /** The videos of a YouTube Kids home tab ([YouTubeKidsTab.params]), asked as [loadKidsHome] is. */
+    suspend fun loadKidsTab(params: String): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+        val tab = YouTubeResponseParser.parseKidsHome(kidsBrowse(params))
+            ?: throw YouTubeKidsUnavailableException("The YouTube Kids tab couldn't be read")
+        tab.videos.ifEmpty { throw YouTubeKidsUnavailableException("The YouTube Kids tab has no videos") }
+    }
+
+    private suspend fun kidsBrowse(params: String?): JsonElement =
+        innertube("browse", Auth.SignedOut, actAsSelectedChannel = false, client = Client.KIDS) {
+            put("browseId", YouTubeInnerTube.KIDS_HOME_BROWSE_ID)
+            params?.let { put("params", it) }
+        }
+
     /** The page after [token]. Search pages through the search endpoint; every other feed through browse. */
     suspend fun loadMore(feed: YouTubeFeed?, token: String): YouTubePage = withContext(Dispatchers.IO) {
         val endpoint = if (feed == YouTubeFeed.SEARCH) "search" else "browse"
@@ -279,7 +305,7 @@ open class YouTubeApiClient(
      * signed out: chapters are the same for everyone, and a refusal here can't touch the sign-in.
      */
     suspend fun loadChapters(videoId: String): List<YouTubeChapter> = withContext(Dispatchers.IO) {
-        YouTubeResponseParser.parseChapters(innertube("next", Auth.SignedOut, webClient = true) { put("videoId", videoId) })
+        YouTubeResponseParser.parseChapters(innertube("next", Auth.SignedOut, client = Client.WEB) { put("videoId", videoId) })
     }
 
     /**
@@ -288,7 +314,7 @@ open class YouTubeApiClient(
      */
     suspend fun loadVideoDetails(videoId: String): YouTubeVideoDetails? = withContext(Dispatchers.IO) {
         try {
-            val next = innertube("next", Auth.SignedOut, webClient = true) { put("videoId", videoId) }
+            val next = innertube("next", Auth.SignedOut, client = Client.WEB) { put("videoId", videoId) }
             val details = YouTubeDetailsParser.parseVideoDetails(next) ?: return@withContext null
             val commentsToken = YouTubeDetailsParser.parseCommentsContinuation(next)
             val comments = commentsToken?.let { token -> loadComments(token) }
@@ -304,7 +330,7 @@ open class YouTubeApiClient(
     /** The comments after [token] (from [loadVideoDetails] or an earlier page). Null when they can't be read. */
     suspend fun loadComments(token: String): YouTubeCommentsPage? = withContext(Dispatchers.IO) {
         try {
-            YouTubeDetailsParser.parseComments(innertube("next", Auth.SignedOut, webClient = true) { put("continuation", token) })
+            YouTubeDetailsParser.parseComments(innertube("next", Auth.SignedOut, client = Client.WEB) { put("continuation", token) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -425,7 +451,7 @@ open class YouTubeApiClient(
      * SmartTube does, plus the privacy YouTube's web app sends. Throws if YouTube refuses.
      */
     suspend fun createPlaylist(title: String, videoId: String, privacy: YouTubePlaylistPrivacy): String = withContext(Dispatchers.IO) {
-        val response = innertube("playlist/create", webClient = true) {
+        val response = innertube("playlist/create", client = Client.WEB) {
             put("title", title)
             putJsonArray("videoIds") { add(videoId) }
             put("privacyStatus", privacy.apiValue)
@@ -450,7 +476,7 @@ open class YouTubeApiClient(
             val (response, signIn) = innertubeAs("player") { put("videoId", videoId) }
             val storyboard = YouTubeResponseParser.parseStoryboardSpec(response)
                 ?: try {
-                    YouTubeResponseParser.parseStoryboardSpec(innertube("player", Auth.SignedOut, webClient = true) { put("videoId", videoId) })
+                    YouTubeResponseParser.parseStoryboardSpec(innertube("player", Auth.SignedOut, client = Client.WEB) { put("videoId", videoId) })
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -643,6 +669,16 @@ open class YouTubeApiClient(
 
     // --- Requests ---
 
+    /** Which InnerTube client a request goes out as. */
+    protected enum class Client {
+        /** YouTube's TV app: everything by default. */
+        TV,
+        /** The web client, for calls SmartTube makes as web. */
+        WEB,
+        /** The TV kids client, for the YouTube Kids feed only. Never signed in. */
+        KIDS
+    }
+
     /** How an InnerTube request signs in. */
     protected sealed interface Auth {
         /** With the saved sign-in, refreshed first when it's about to run out. */
@@ -657,19 +693,20 @@ open class YouTubeApiClient(
         endpoint: String,
         auth: Auth = Auth.Stored,
         actAsSelectedChannel: Boolean = true,
-        /** Sends the web client's context instead of the TV app's, for calls SmartTube makes as web. */
-        webClient: Boolean = false,
+        client: Client = Client.TV,
         params: JsonObjectBuilder.() -> Unit
-    ): JsonElement = innertubeAs(endpoint, auth, actAsSelectedChannel, webClient, params).first
+    ): JsonElement = innertubeAs(endpoint, auth, actAsSelectedChannel, client, params).first
 
     /** [innertube], with the identity of the stored sign-in the answered request went out as (null when none). */
     private suspend fun innertubeAs(
         endpoint: String,
         auth: Auth = Auth.Stored,
         actAsSelectedChannel: Boolean = true,
-        webClient: Boolean = false,
+        client: Client = Client.TV,
         params: JsonObjectBuilder.() -> Unit
     ): Pair<JsonElement, YouTubeSignInId?> {
+        // The kids feed must never carry the parent's account, whatever the caller asked for.
+        check(client != Client.KIDS || auth == Auth.SignedOut) { "YouTube Kids is only asked signed out" }
         val visitorData = try {
             tvAppConfig().visitorData
         } catch (e: CancellationException) {
@@ -677,8 +714,8 @@ open class YouTubeApiClient(
         } catch (e: Exception) {
             null
         }
-        val userAgent = if (webClient) YouTubeInnerTube.WEB_USER_AGENT else YouTubeInnerTube.TV_USER_AGENT
-        val body = requestBody(webClient, userAgent, visitorData, params).toString()
+        val userAgent = if (client == Client.WEB) YouTubeInnerTube.WEB_USER_AGENT else YouTubeInnerTube.TV_USER_AGENT
+        val body = requestBody(client, userAgent, visitorData, params).toString()
         var retried = false
         var first: YouTubeSignInId? = null
         while (true) {
@@ -698,10 +735,29 @@ open class YouTubeApiClient(
                 .url("${YouTubeInnerTube.INNERTUBE_URL}/$endpoint?prettyPrint=false")
                 .apply { signIn?.let { header("Authorization", "Bearer ${it.first}") } }
                 .header("User-Agent", userAgent)
-                .header("X-YouTube-Client-Name", if (webClient) YouTubeInnerTube.WEB_CLIENT_NAME_ID else YouTubeInnerTube.TV_CLIENT_NAME_ID)
-                .header("X-YouTube-Client-Version", if (webClient) YouTubeInnerTube.WEB_CLIENT_VERSION else YouTubeInnerTube.TV_CLIENT_VERSION)
+                .apply {
+                    // The kids client has no client-name id; SmartTube sends it without these.
+                    when (client) {
+                        Client.TV -> {
+                            header("X-YouTube-Client-Name", YouTubeInnerTube.TV_CLIENT_NAME_ID)
+                            header("X-YouTube-Client-Version", YouTubeInnerTube.TV_CLIENT_VERSION)
+                        }
+                        Client.WEB -> {
+                            header("X-YouTube-Client-Name", YouTubeInnerTube.WEB_CLIENT_NAME_ID)
+                            header("X-YouTube-Client-Version", YouTubeInnerTube.WEB_CLIENT_VERSION)
+                        }
+                        Client.KIDS -> Unit
+                    }
+                }
                 .header("Origin", "https://www.youtube.com")
-                .header("Referer", if (webClient) YouTubeInnerTube.WEB_URL else YouTubeInnerTube.TV_URL)
+                .header(
+                    "Referer",
+                    when (client) {
+                        Client.TV -> YouTubeInnerTube.TV_URL
+                        Client.WEB -> YouTubeInnerTube.WEB_URL
+                        Client.KIDS -> YouTubeInnerTube.KIDS_URL
+                    }
+                )
                 .apply { visitorData?.let { header("X-Goog-Visitor-Id", it) } }
                 // Acts as the chosen brand account, as SmartTube's YouTubeSignInService does.
                 .apply { pageId?.let { header("X-Goog-Pageid", it) } }
@@ -727,7 +783,7 @@ open class YouTubeApiClient(
 
     /** The context SmartTube sends for TV browse requests (common/helpers/AppClient.kt). */
     private fun requestBody(
-        webClient: Boolean,
+        client: Client,
         userAgent: String,
         visitorData: String?,
         params: JsonObjectBuilder.() -> Unit
@@ -736,13 +792,14 @@ open class YouTubeApiClient(
         return buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
-                    if (webClient) {
+                    if (client == Client.WEB) {
                         put("clientName", YouTubeInnerTube.WEB_CLIENT_NAME)
                         put("clientVersion", YouTubeInnerTube.WEB_CLIENT_VERSION)
                         put("userAgent", userAgent)
                     } else {
-                        put("clientName", YouTubeInnerTube.TV_CLIENT_NAME)
-                        put("clientVersion", YouTubeInnerTube.TV_CLIENT_VERSION)
+                        // The kids client takes the TV context under its own name.
+                        put("clientName", if (client == Client.KIDS) YouTubeInnerTube.KIDS_CLIENT_NAME else YouTubeInnerTube.TV_CLIENT_NAME)
+                        put("clientVersion", if (client == Client.KIDS) YouTubeInnerTube.KIDS_CLIENT_VERSION else YouTubeInnerTube.TV_CLIENT_VERSION)
                         put("clientScreen", "WATCH")
                         put("userAgent", userAgent)
                         putJsonObject("tvAppInfo") {
@@ -759,7 +816,8 @@ open class YouTubeApiClient(
                     visitorData?.let { put("visitorData", it) }
                 }
                 putJsonObject("user") {
-                    put("enableSafetyMode", false)
+                    // Restricted mode on for the kids feed, as an extra filter over YouTube's curation.
+                    put("enableSafetyMode", client == Client.KIDS)
                     put("lockedSafetyMode", false)
                 }
             }

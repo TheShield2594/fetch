@@ -1,0 +1,609 @@
+{
+ "contents": {
+  "kidsHomeScreenRenderer": {
+   "anchors": [
+    {
+     "anchoredSectionRenderer": {
+      "title": "Music",
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "compactVideoRenderer": {
+              "videoId": "DZ4-X4T7qyw",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/DZ4-X4T7qyw/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Gracie's Corner: Tiny Desk Concert"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "NPR Music",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC4eYXhJI4-7wSWc8UNRwD4A",
+                   "canonicalBaseUrl": "/@nprmusic"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "3 weeks ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "4,250,009 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "17:16"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "DZ4-X4T7qyw"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "NPR Music",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC4eYXhJI4-7wSWc8UNRwD4A",
+                   "canonicalBaseUrl": "/@nprmusic"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/IXJZjJSYR9kfnUcHwIzAYjunIfovC2QYOOAseZxrDHBwvCKQEHBNcdC6PmNxn8EALE357U3vvhE=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "4.2M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UC4eYXhJI4-7wSWc8UNRwD4A"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "Vdc4XnwXloQ",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/Vdc4XnwXloQ/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Adventure Awaits! 🪎🗺️ | Treasure Island Sing Along | CBeebies Panto 2026"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "CBeebies",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC0fXNmjDoC7ckPyT6qM8Urw",
+                   "canonicalBaseUrl": "/@cbeebies"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "2 weeks ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "1,206,499 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "3:34"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "Vdc4XnwXloQ"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "CBeebies",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC0fXNmjDoC7ckPyT6qM8Urw",
+                   "canonicalBaseUrl": "/@cbeebies"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/98R0DKiASF3R0kDUmj4UWIZ8ftQ6YzSk4KE0DXfTwPLCr8ixzd9GYJvkE7j-xE2jHMm0OCAjtMM=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "1.2M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UC0fXNmjDoC7ckPyT6qM8Urw"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "Q2_EUX9x3-s",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/Q2_EUX9x3-s/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "[🏥 TOP 5] Who's Visiting Doctor Baby Shark Today? | Baby Shark Hospital Play | Baby Shark Official"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Baby Shark Official",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCNVE4szbMrOZk9IheX8vHbQ",
+                   "canonicalBaseUrl": "/@BabyShark"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "4 months ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "12,643,460 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "47:09"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "Q2_EUX9x3-s"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Baby Shark Official",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCNVE4szbMrOZk9IheX8vHbQ",
+                   "canonicalBaseUrl": "/@BabyShark"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/knG-QhPZd_7hXTl9rzhS6cdDSwwZ18-JQjhGlG5MBnaYYhZ0BGpM9XWimktYU-hgo7KLkBFfKoo=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "12M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCNVE4szbMrOZk9IheX8vHbQ"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "cL3GfoTyloc",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/cL3GfoTyloc/maxresdefault.jpg?sqp=-oaymwEmCIAKENAF8quKqQMa8AEB-AH-CYAC0AWKAgwIABABGH8gOyg7MA8=&rs=AOn4CLBAGZ-PcOeNUT0xPCvDCRh41IKAEA",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "पानी बरसा छम छम छम Hindi Rhymes for children"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Infobells - Hindi",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC1ciY6kR3yj3kaKZ6R7ewAg",
+                   "canonicalBaseUrl": "/@infobellshindirhymes"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "11 years ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "419,681,180 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "1:21"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "cL3GfoTyloc"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Infobells - Hindi",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UC1ciY6kR3yj3kaKZ6R7ewAg",
+                   "canonicalBaseUrl": "/@infobellshindirhymes"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/ytc/AIdro_mWKlOUcsnrq8oXV8BemcuyrfG52ztaqZmoDThFc1v-etg=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "419M views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UC1ciY6kR3yj3kaKZ6R7ewAg"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "fHqjNHxmB7c",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/fHqjNHxmB7c/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "ChuChu TV Numbers Song - NEW Short Version - Number Rhymes For Children"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "ChuChu TV Nursery Rhymes & Kids Songs",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCBnZ16ahKA2DZ_T5W0FPUXg",
+                   "canonicalBaseUrl": "/@ChuChuTV"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "12 years ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "2,197,870,578 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "4:12"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "fHqjNHxmB7c"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "ChuChu TV Nursery Rhymes & Kids Songs",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCBnZ16ahKA2DZ_T5W0FPUXg",
+                   "canonicalBaseUrl": "/@ChuChuTV"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/Bl4NswFlvkqhFxVJwHxHROptyxsFv6Xkg7fzAgk03fhIGy6Zh4ojaHlo0-1fQ_r2aMuVxovm=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "2.1B views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCBnZ16ahKA2DZ_T5W0FPUXg"
+              }
+             }
+            },
+            {
+             "compactVideoRenderer": {
+              "videoId": "l31BOx7GX4w",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/l31BOx7GX4w/maxresdefault.jpg",
+                 "width": 1920,
+                 "height": 1080
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Bright Star Music Video! 🎶⭐️ | Unicorn Academy | Cartoons for Kids"
+                }
+               ]
+              },
+              "longBylineText": {
+               "runs": [
+                {
+                 "text": "Unicorn Academy - Official Channel",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCU9iHFmrNgFp1gP75lSkIdA",
+                   "canonicalBaseUrl": "/@UnicornAcademyOfficial"
+                  }
+                 }
+                }
+               ]
+              },
+              "publishedTimeText": {
+               "runs": [
+                {
+                 "text": "1 year ago"
+                }
+               ]
+              },
+              "viewCountText": {
+               "runs": [
+                {
+                 "text": "158,368 views"
+                }
+               ]
+              },
+              "lengthText": {
+               "runs": [
+                {
+                 "text": "2:44"
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "l31BOx7GX4w"
+               }
+              },
+              "shortBylineText": {
+               "runs": [
+                {
+                 "text": "Unicorn Academy - Official Channel",
+                 "navigationEndpoint": {
+                  "browseEndpoint": {
+                   "browseId": "UCU9iHFmrNgFp1gP75lSkIdA",
+                   "canonicalBaseUrl": "/@UnicornAcademyOfficial"
+                  }
+                 }
+                }
+               ]
+              },
+              "channelThumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://yt3.ggpht.com/dIJOUc5EZZfNsikDiGef6vrWP-C3rqFXvf3bsJtqC9Y2QhgZTTnx4MPziiwazYJlmB_e8heLnw=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              },
+              "shortViewCountText": {
+               "runs": [
+                {
+                 "text": "158K views"
+                }
+               ]
+              },
+              "kidsVideoOwnerExtension": {
+               "externalChannelId": "UCU9iHFmrNgFp1gP75lSkIdA"
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "FEkids_home",
+        "params": "kgQCCAM%3D"
+       }
+      },
+      "categoryAssets": {
+       "assetKey": "music",
+       "backgroundColor": "#FED51C"
+      },
+      "categoryType": "ANCHOR_TYPE_MUSIC"
+     }
+    }
+   ],
+   "numRows": 2,
+   "footerRenderer": {
+    "kidsHomeScreenFooterRenderer": {
+     "privacyButtonRenderer": {
+      "buttonRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Privacy"
+         }
+        ]
+       },
+       "command": {
+        "kidsFlowEndpoint": {
+         "flowType": "KIDS_FLOW_TYPE_PRIVACY_NOTICE"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

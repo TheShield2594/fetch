@@ -191,48 +191,65 @@ export const pushTraktScrobble = async (
  */
 const SCROBBLE_RECENT_MS = 10 * 60 * 1000;
 
+type WatchSyncParams = {
+  type: "movie" | "episode";
+  imdbId: string;
+  seriesImdbId?: string | null | undefined;
+  season?: number | null | undefined;
+  episode?: number | null | undefined;
+  profileId: string;
+};
+
+const isBackdated = (watchedAt: Date | null | undefined): watchedAt is Date =>
+  !!watchedAt && Date.now() - watchedAt.getTime() > SCROBBLE_RECENT_MS;
+
 /**
- * Pushes a completed watch to Trakt's history (if not already synced).
+ * The Trakt side of recording an older watch — marked watched with a past
+ * date, or a play put back by an Undo — queued inside the transaction that
+ * records it (lib/trakt-outbox.ts): it goes to `/sync/history` with its own
+ * `watched_at`, so Trakt keeps the date, and is retried until Trakt has it.
+ * Being in the same transaction, an unmark that follows always finds it, and
+ * a mark that couldn't queue it isn't recorded either. Answers whether it
+ * queued; pass that to syncWatchEventToTrakt once the transaction committed.
  *
- * A play that just ended goes as a scrobble, as Trakt's own apps send one,
- * and the history id the scrobble returns is stored on the row, so a later
- * pollTraktHistory() run recognizes it and doesn't import it as a duplicate.
- * That part is fire-and-forget.
- *
- * An older one — marked watched with a past date, or a play put back by an
- * Undo — goes to `/sync/history` with its own `watched_at`, so Trakt keeps the
- * date. It is queued (lib/trakt-outbox.ts) before this returns, so an unmark
- * that follows can always find and cancel it, and is retried until Trakt has
- * it.
  * That endpoint returns no history ids, so the row stays unlinked until the
  * next poll links it: the play's activity moves Trakt's last_activities, which
  * has the poll walk the history, and the entry it finds there has this row's
  * timestamp (the same day at the least), which is how the poll adopts an
  * unlinked row rather than adding a second one.
  */
-export const syncWatchEventToTrakt = async (
+export const queueBackdatedTraktAdd = (
+  tx: Prisma.TransactionClient,
   watchEvent: { id: string; traktHistoryId: bigint | null; watchedAt?: Date | null | undefined },
-  params: {
-    type: "movie" | "episode";
-    imdbId: string;
-    seriesImdbId?: string | null | undefined;
-    season?: number | null | undefined;
-    episode?: number | null | undefined;
-    profileId: string;
-  },
-  logger: FastifyRequest["log"]
-): Promise<void> => {
+  params: WatchSyncParams
+): Promise<boolean> => {
+  const watchedAt = watchEvent.watchedAt;
+  if (watchEvent.traktHistoryId != null || !isBackdated(watchedAt) || !isTraktConfigured()) return Promise.resolve(false);
+  return queueTraktHistoryAdd(tx, { ...params, watchEventId: watchEvent.id, watchedAt });
+};
+
+/**
+ * Pushes a completed watch to Trakt's history (if not already synced), once
+ * the transaction that recorded it has committed.
+ *
+ * A play that just ended goes as a scrobble, as Trakt's own apps send one,
+ * and the history id the scrobble returns is stored on the row, so a later
+ * pollTraktHistory() run recognizes it and doesn't import it as a duplicate.
+ * That part is fire-and-forget.
+ *
+ * An older one was queued with the watch (queueBackdatedTraktAdd); this sends
+ * the queue.
+ */
+export const syncWatchEventToTrakt = (
+  watchEvent: { id: string; traktHistoryId: bigint | null; watchedAt?: Date | null | undefined },
+  params: WatchSyncParams,
+  logger: FastifyRequest["log"],
+  traktQueued = false
+): void => {
   if (watchEvent.traktHistoryId != null) return;
 
-  const watchedAt = watchEvent.watchedAt;
-  if (watchedAt && Date.now() - watchedAt.getTime() > SCROBBLE_RECENT_MS) {
-    try {
-      if (!isTraktConfigured()) return;
-      const queued = await queueTraktHistoryAdd({ ...params, watchEventId: watchEvent.id, watchedAt });
-      if (queued) void drainTraktOutbox(params.profileId, logger);
-    } catch (error) {
-      logger.warn({ error, type: params.type }, "Trakt history add could not be queued");
-    }
+  if (isBackdated(watchEvent.watchedAt)) {
+    if (traktQueued) void drainTraktOutbox(params.profileId, logger);
     return;
   }
 
@@ -712,6 +729,31 @@ const getTraktPollStartAt = async (owner: string): Promise<Date | null> => {
   return parsed;
 };
 
+const pollsInFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Imports Trakt play history into watch events: pollTraktHistoryOnce, below.
+ *
+ * One poll of a profile at a time: a "Sync now" or an import beside the
+ * scheduled poll waits for it. Each reads and writes the watermark and the
+ * backlog, and two at once could have the one that finished last overwrite
+ * a stretch the other left for later with its own older view.
+ */
+export const pollTraktHistory = (
+  logger: FastifyRequest["log"],
+  profileId: string,
+  options: { full?: boolean } = {}
+): ReturnType<typeof pollTraktHistoryOnce> => {
+  const previous = pollsInFlight.get(profileId) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(() => pollTraktHistoryOnce(logger, profileId, options));
+  const settled = run.catch(() => undefined);
+  pollsInFlight.set(profileId, settled);
+  void settled.then(() => {
+    if (pollsInFlight.get(profileId) === settled) pollsInFlight.delete(profileId);
+  });
+  return run;
+};
+
 /**
  * Imports Trakt play history into watch events.
  *
@@ -721,7 +763,7 @@ const getTraktPollStartAt = async (owner: string): Promise<Date | null> => {
  * 7-day window, which heal on their next poll without anyone having to know
  * that's what they need. Pass `{ full: true }` to force one regardless.
  */
-export const pollTraktHistory = async (
+const pollTraktHistoryOnce = async (
   logger: FastifyRequest["log"],
   profileId: string,
   options: { full?: boolean } = {}
@@ -801,11 +843,12 @@ export const pollTraktHistory = async (
   const readBacklogStretch = async <T extends { watched_at?: string }>(
     gap: HistoryGap | undefined,
     read: (gap: HistoryGap) => Promise<TraktHistoryPage<T>>
-  ): Promise<{ items: T[]; left: HistoryGap | null } | null> => {
+  ): Promise<{ items: T[]; truncated: boolean; left: HistoryGap | null } | null> => {
     if (!gap) return null;
     const stretch = await read(gap);
     return {
       items: stretch.items,
+      truncated: stretch.truncated,
       left: stretch.truncated ? remainingGap(gap, TRAKT_BACKFILL_MAX_PAGES, stretch.items) : null,
     };
   };
@@ -938,12 +981,17 @@ export const pollTraktHistory = async (
   // beyond its window (below).
   const onlyNewPlaysMovies = widenMovies || !!movieStretch;
   const onlyNewPlaysEpisodes = widenEpisodes || !!episodeStretch;
-  const truncated = windowTruncated || wideTruncated;
+  const truncated = windowTruncated || wideTruncated || !!movieStretch?.truncated || !!episodeStretch?.truncated;
   const backlogLeft = !!(nextBacklog.movies || nextBacklog.episodes);
 
-  // Plays on their way off Trakt, or unmarked after being sent there, aren't
-  // brought back in meanwhile (lib/trakt-outbox.ts).
-  const { skips } = await loadTraktImportSkips(owner);
+  // Plays on their way off this Trakt account, taken off it lately, or
+  // unmarked after being sent there, aren't brought back in (lib/trakt-outbox.ts).
+  // Read after the history, so a removal that finished while it was read is
+  // still among them. Taken out of the run before anything counts or imports.
+  const connection = await prisma.traktToken.findUnique({ where: { id: owner }, select: { connectedAt: true } });
+  const { skips } = await loadTraktImportSkips(owner, connection?.connectedAt);
+  movieHistory = movieHistory.filter((entry) => !skips(entry, "movie"));
+  episodeHistory = episodeHistory.filter((entry) => !skips(entry, "episode"));
 
   const importedWatchEvents = { movies: 0, episodes: 0 };
   const seriesProgressByImdb = new Map<string, SeriesProgressCandidate>();
@@ -1074,7 +1122,6 @@ export const pollTraktHistory = async (
     const imdbId = entry.movie?.ids?.imdb;
     const watchedAt = entry.watched_at;
     if (!imdbId || !watchedAt) continue;
-    if (skips(entry, "movie")) continue;
 
     const watchedAtDate = new Date(watchedAt);
     const historyId = entry.id != null ? BigInt(entry.id) : null;
@@ -1121,7 +1168,6 @@ export const pollTraktHistory = async (
     const episode = entry.episode?.number;
 
     if (!seriesImdbId || !watchedAt || season === undefined || episode === undefined) continue;
-    if (skips(entry, "episode")) continue;
 
     const watchedAtDate = new Date(watchedAt);
     const historyId = entry.id != null ? BigInt(entry.id) : null;

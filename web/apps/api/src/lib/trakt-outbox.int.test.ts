@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { createProfile } from "./test-fixtures/int-db.js";
-import { drainTraktOutbox, queueTraktHistoryAdd, queueTraktRemovals } from "./trakt-outbox.js";
+import { drainTraktOutbox, loadTraktImportSkips, queueTraktHistoryAdd, queueTraktRemovals } from "./trakt-outbox.js";
 import { pollTraktHistory } from "./trakt-client.js";
 
 // The Trakt history queue (#1409, #1410) against the real table, with Trakt
@@ -73,11 +73,31 @@ const connect = async (profileId: string, connectedAt = new Date("2026-01-01T00:
 
 const watchedAt = new Date("2025-11-20T21:30:00.000Z");
 
-/** A backdated movie play, marked here and queued for Trakt as the mark route does. */
-const markBackdated = async (profileId: string, imdbId = "tt0133093") => {
-  const event = await prisma.watchEvent.create({ data: { profileId, type: "movie", imdbId, watchedAt } });
-  await queueTraktHistoryAdd({ watchEventId: event.id, profileId, type: "movie", imdbId, watchedAt });
-  return event;
+/** A backdated movie play, marked here and queued for Trakt with it, as recording a watch does. */
+const markBackdated = async (profileId: string, imdbId = "tt0133093") =>
+  prisma.$transaction(async (tx) => {
+    const event = await tx.watchEvent.create({ data: { profileId, type: "movie", imdbId, watchedAt } });
+    await queueTraktHistoryAdd(tx, { watchEventId: event.id, profileId, type: "movie", imdbId, watchedAt });
+    return event;
+  });
+
+/** What is still to do in the queue: finished removals stay a while, done. */
+const pending = () => prisma.traktHistoryOutbox.count({ where: { state: { not: "done" } } });
+const dueNow = () => prisma.traktHistoryOutbox.updateMany({ data: { nextAttemptAt: new Date() } });
+
+/** Has Trakt take the next add but never answer: the request fails after the play landed. */
+const addLandsThenFails = (gate?: Promise<void>, reached?: () => void) => {
+  const original = fakeTrakt.getMockImplementation()!;
+  fakeTrakt.mockImplementation(async (url, init) => {
+    const href = new URL(String(url));
+    if (href.pathname !== "/sync/history" || init?.method !== "POST") return original(url, init);
+    fakeTrakt.mockImplementation(original);
+    const body = JSON.parse(init.body as string) as { movies: { ids: { imdb: string }; watched_at: string }[] };
+    trakt.plays.push({ id: 99, watched_at: body.movies[0]!.watched_at, movie: { title: "Film", ids: body.movies[0]!.ids } });
+    reached?.();
+    await gate;
+    throw new TypeError("fetch failed");
+  });
 };
 
 /** Unmarks a play the way the routes do: deleted, and its Trakt side queued, together. */
@@ -105,6 +125,7 @@ describe("Trakt history queue", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    fakeTrakt.mockClear();
   });
 
   it("sends a backdated play with its own date, and lets it go once the poll links it", async () => {
@@ -115,9 +136,12 @@ describe("Trakt history queue", () => {
     expect(trakt.plays[0]!.watched_at).toBe(watchedAt.toISOString());
     expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "sent", cancelled: false });
 
-    // The poll links the row to the play.
-    await prisma.watchEvent.update({ where: { id: event.id }, data: { traktHistoryId: BigInt(trakt.plays[0]!.id) } });
-    await prisma.traktHistoryOutbox.updateMany({ data: { nextAttemptAt: new Date() } });
+    // The poll adopts the watch for the play rather than adding a second one.
+    await pollTraktHistory(logger, profileId, { full: true });
+    const rows = await prisma.watchEvent.findMany({ where: { profileId } });
+    expect(rows).toEqual([expect.objectContaining({ id: event.id, traktHistoryId: BigInt(trakt.plays[0]!.id) })]);
+
+    await dueNow();
     await drainTraktOutbox(profileId, logger);
     expect(await prisma.traktHistoryOutbox.count()).toBe(0);
   });
@@ -151,7 +175,7 @@ describe("Trakt history queue", () => {
     await drainTraktOutbox(profileId, logger);
 
     expect(trakt.plays.map((play) => play.id)).toEqual([7]);
-    expect(await prisma.traktHistoryOutbox.count()).toBe(0);
+    expect(await pending()).toBe(0);
 
     await pollTraktHistory(logger, profileId, { full: true });
     expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(1);
@@ -176,11 +200,17 @@ describe("Trakt history queue", () => {
     expect(importedWatchEvents.movies).toBe(0);
     expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(0);
 
-    // Due again: it goes through, and the queue is empty.
-    await prisma.traktHistoryOutbox.updateMany({ data: { nextAttemptAt: new Date() } });
+    // Due again: it goes through, and nothing is left to do.
+    await dueNow();
     await drainTraktOutbox(profileId, logger);
     expect(trakt.plays).toHaveLength(0);
-    expect(await prisma.traktHistoryOutbox.count()).toBe(0);
+    expect(await pending()).toBe(0);
+
+    // A poll that read the history before the removal went still holds the
+    // play: it is still skipped, for a while.
+    const connection = await prisma.traktToken.findUnique({ where: { id: profileId } });
+    const { skips } = await loadTraktImportSkips(profileId, connection!.connectedAt);
+    expect(skips({ id: 42, watched_at: "2025-05-05T20:00:00.000Z", movie: { ids: { imdb: "tt0133093" } } }, "movie")).toBe(true);
 
     await pollTraktHistory(logger, profileId, { full: true });
     expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(0);
@@ -188,20 +218,87 @@ describe("Trakt history queue", () => {
 
   it("an add whose request failed after it was unmarked is looked for, and removed if it landed", async () => {
     const event = await markBackdated(profileId);
-    // Trakt took the play but the answer never arrived.
-    fakeTrakt.mockImplementationOnce(async (url, init) => {
-      const href = new URL(String(url));
-      const body = JSON.parse(init?.body as string) as { movies: { ids: { imdb: string }; watched_at: string }[] };
-      trakt.plays.push({ id: 99, watched_at: body.movies[0]!.watched_at, movie: { title: "Film", ids: body.movies[0]!.ids } });
-      throw new TypeError(`fetch failed: ${href.pathname}`);
-    });
+    addLandsThenFails();
     await drainTraktOutbox(profileId, logger);
     expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "pending", attempts: 1 });
 
     await unmark(profileId, event.id);
     await drainTraktOutbox(profileId, logger);
     expect(trakt.plays).toHaveLength(0);
+    expect(await pending()).toBe(0);
+  });
+
+  it("unmarked while the add is in flight: the play it put there is found and removed", async () => {
+    const event = await markBackdated(profileId);
+    let release!: () => void;
+    let reached!: () => void;
+    const posted = new Promise<void>((resolve) => (reached = resolve));
+    addLandsThenFails(new Promise<void>((resolve) => (release = resolve)), reached);
+
+    const drain = drainTraktOutbox(profileId, logger);
+    await posted;
+    await unmark(profileId, event.id);
+    expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "sending", cancelled: true });
+    release();
+    await drain;
+
+    expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "sent", cancelled: true });
+    await drainTraktOutbox(profileId, logger);
+    expect(trakt.plays).toHaveLength(0);
+    expect(await pending()).toBe(0);
+  });
+
+  it("never takes a play Trakt already held for the one an add put there", async () => {
+    // The same film at the same moment, added in another Trakt app.
+    trakt.plays.push({ id: 7, watched_at: watchedAt.toISOString(), movie: { title: "Film", ids: { imdb: "tt0133093" } } });
+    const event = await markBackdated(profileId);
+    // The add never reaches Trakt.
+    const original = fakeTrakt.getMockImplementation()!;
+    fakeTrakt.mockImplementation(async (url, init) => {
+      if (new URL(String(url)).pathname === "/sync/history" && init?.method === "POST") throw new TypeError("fetch failed");
+      return original(url, init);
+    });
+    await drainTraktOutbox(profileId, logger);
+    fakeTrakt.mockImplementation(original);
+    expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ historyIds: [7n], attempts: 1 });
+
+    await unmark(profileId, event.id);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await dueNow();
+      await drainTraktOutbox(profileId, logger);
+    }
+    expect(trakt.plays.map((play) => play.id)).toEqual([7]);
     expect(await prisma.traktHistoryOutbox.count()).toBe(0);
+    // Nor is it kept out of an import.
+    await pollTraktHistory(logger, profileId, { full: true });
+    expect(await prisma.watchEvent.count({ where: { profileId } })).toBe(1);
+  });
+
+  it("a send cut off by a restart is checked before it goes again: sent once if it landed, sent if it didn't", async () => {
+    const leftSending = async () => {
+      const event = await markBackdated(profileId);
+      await prisma.traktHistoryOutbox.updateMany({
+        data: { state: "sending", snapshotTaken: true, nextAttemptAt: new Date(Date.now() - 1000) },
+      });
+      return event;
+    };
+
+    // It never got there.
+    await leftSending();
+    await drainTraktOutbox(profileId, logger);
+    await drainTraktOutbox(profileId, logger);
+    expect(trakt.plays).toHaveLength(1);
+
+    // It did: not sent twice.
+    await prisma.traktHistoryOutbox.deleteMany();
+    await prisma.watchEvent.deleteMany({ where: { profileId } });
+    trakt.plays = [];
+    await leftSending();
+    trakt.plays.push({ id: 55, watched_at: watchedAt.toISOString(), movie: { title: "Film", ids: { imdb: "tt0133093" } } });
+    await drainTraktOutbox(profileId, logger);
+    await drainTraktOutbox(profileId, logger);
+    expect(trakt.plays.map((play) => play.id)).toEqual([55]);
+    expect(await prisma.traktHistoryOutbox.findFirst()).toMatchObject({ state: "sent" });
   });
 
   it("drops what was queued for a sign-in that has since been replaced", async () => {

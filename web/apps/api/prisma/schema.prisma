@@ -592,7 +592,9 @@ model TraktToken {
 // goes. Unmarking the play first deletes one never sent, and marks any other
 // `cancelled`, which has the worker find that very play on Trakt and remove it.
 //
-// action "remove": `historyIds` to take off Trakt's history.
+// action "remove": `historyIds` to take off Trakt's history. Once Trakt took
+// it, it is kept a while as state "done", so a poll holding history it read
+// before still skips the play.
 //
 // Only ever sent to the connection it was queued for (`connectedAt`).
 model TraktHistoryOutbox {
@@ -612,7 +614,11 @@ model TraktHistoryOutbox {
   season        Int?
   episode       Int?
   watchedAt     DateTime? @db.Timestamptz(6)
+  // remove: the plays to take off. add: the plays of its item at its time
+  // Trakt held before it was first sent (once `snapshotTaken`), none of which
+  // can be the one it put there.
   historyIds    BigInt[]
+  snapshotTaken Boolean   @default(false)
   attempts      Int       @default(0)
   nextAttemptAt DateTime  @default(now()) @db.Timestamptz(6)
   lastError     String?

@@ -19,6 +19,7 @@ CREATE TABLE "TraktHistoryOutbox" (
     "episode" INTEGER,
     "watchedAt" TIMESTAMPTZ(6),
     "historyIds" BIGINT[],
+    "snapshotTaken" BOOLEAN NOT NULL DEFAULT false,
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "nextAttemptAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastError" TEXT,

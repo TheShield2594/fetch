@@ -1703,6 +1703,40 @@ describe("trakt-client", () => {
       expect(kv.has("trakt:historyBacklog:profile-1")).toBe(false);
     });
 
+    it("runs one poll of a profile at a time, so one can't overwrite the backlog another left", async () => {
+      const watermark = "2026-01-01T00:00:00.000Z";
+      stubStatefulKv({ "trakt:lastPolledAt:profile-1": watermark, "trakt:historyBackfilledAt:profile-1": watermark });
+      const fetchMock = stubTraktHistory(
+        [play(1, "2026-01-04T00:00:00.000Z"), play(2, "2026-01-03T00:00:00.000Z"), play(3, "2026-01-02T00:00:00.000Z")],
+        () => null
+      );
+      const events: string[] = [];
+      fetchMock.mockImplementation(
+        ((original) => async (url: URL) => {
+          if (new URL(String(url)).pathname === "/sync/last_activities") events.push("read");
+          return original(url);
+        })(fetchMock.getMockImplementation()!)
+      );
+      prismaMock.$transaction.mockImplementation(async (operations: unknown) => {
+        events.push("write");
+        return typeof operations === "function"
+          ? (operations as (tx: unknown) => unknown)(prismaMock)
+          : Promise.all(operations as unknown[]);
+      });
+      const { pollTraktHistory } = await import("./trakt-client.js");
+
+      // A scheduled poll and a "Sync now" together.
+      const [first, second] = await Promise.all([
+        pollTraktHistory(makeLogger(), "profile-1"),
+        pollTraktHistory(makeLogger(), "profile-1"),
+      ]);
+      expect(events).toEqual(["read", "write", "read", "write"]);
+      // The second carried on through what the first left, rather than racing it.
+      expect(first).toMatchObject({ backlog: true });
+      expect(second).toMatchObject({ backlog: false });
+      expect(createdImdbIds()).toContain("tt3");
+    });
+
     it("drops the backlog after a full backfill", async () => {
       stubStatefulKv({
         "trakt:historyBacklog:profile-1": JSON.stringify({ movies: { startAt: null, endAt: "2025-01-01T00:00:00.000Z", page: 1 } }),
@@ -1964,7 +1998,7 @@ describe("trakt-client", () => {
     it("scrobbles a play that just ended and links the row to the history id", async () => {
       const fetchMock = okFetch();
       const { syncWatchEventToTrakt } = await import("./trakt-client.js");
-      await syncWatchEventToTrakt(
+      syncWatchEventToTrakt(
         { id: "we-1", traktHistoryId: null, watchedAt: new Date(Date.now() - 60_000) },
         { type: "movie", imdbId: "tt1", profileId: "p1" },
         makeLogger()
@@ -1980,13 +2014,14 @@ describe("trakt-client", () => {
       const watchedAt = new Date("2025-11-20T21:30:00.000Z");
       const connectedAt = new Date("2025-01-01T00:00:00.000Z");
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt", connectedAt });
-      const { syncWatchEventToTrakt } = await import("./trakt-client.js");
-      // Queued before it returns, so an unmark right after always finds it.
-      await syncWatchEventToTrakt(
-        { id: "we-2", traktHistoryId: null, watchedAt },
-        { type: "episode", imdbId: "tt5", seriesImdbId: "tt5", season: 2, episode: 3, profileId: "p1" },
-        makeLogger()
-      );
+      const { queueBackdatedTraktAdd, syncWatchEventToTrakt } = await import("./trakt-client.js");
+      // Queued in the transaction that records the watch, so an unmark right
+      // after always finds it.
+      const tx = prismaMock as never;
+      const event = { id: "we-2", traktHistoryId: null, watchedAt };
+      const params = { type: "episode" as const, imdbId: "tt5", seriesImdbId: "tt5", season: 2, episode: 3, profileId: "p1" };
+      expect(await queueBackdatedTraktAdd(tx, event, params)).toBe(true);
+      syncWatchEventToTrakt(event, params, makeLogger(), true);
 
       expect(prismaMock.traktHistoryOutbox.create).toHaveBeenCalledWith({
         data: {
@@ -2009,19 +2044,31 @@ describe("trakt-client", () => {
 
     it("queues nothing without Trakt connected", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue(null);
-      const { syncWatchEventToTrakt } = await import("./trakt-client.js");
-      await syncWatchEventToTrakt(
+      const { queueBackdatedTraktAdd } = await import("./trakt-client.js");
+      const queued = await queueBackdatedTraktAdd(
+        prismaMock as never,
         { id: "we-4", traktHistoryId: null, watchedAt: new Date("2025-01-01T00:00:00Z") },
-        { type: "movie", imdbId: "tt1", profileId: "p1" },
-        makeLogger()
+        { type: "movie", imdbId: "tt1", profileId: "p1" }
       );
+      expect(queued).toBe(false);
       expect(prismaMock.traktHistoryOutbox.create).not.toHaveBeenCalled();
+    });
+
+    it("queues nothing for a play that just ended: that one is scrobbled", async () => {
+      const { queueBackdatedTraktAdd } = await import("./trakt-client.js");
+      const queued = await queueBackdatedTraktAdd(
+        prismaMock as never,
+        { id: "we-5", traktHistoryId: null, watchedAt: new Date(Date.now() - 60_000) },
+        { type: "movie", imdbId: "tt1", profileId: "p1" }
+      );
+      expect(queued).toBe(false);
+      expect(prismaMock.traktToken.findUnique).not.toHaveBeenCalled();
     });
 
     it("sends nothing for a row already linked to a Trakt play", async () => {
       const fetchMock = okFetch();
       const { syncWatchEventToTrakt } = await import("./trakt-client.js");
-      await syncWatchEventToTrakt(
+      syncWatchEventToTrakt(
         { id: "we-3", traktHistoryId: 5n, watchedAt: new Date("2025-01-01T00:00:00Z") },
         { type: "movie", imdbId: "tt1", profileId: "p1" },
         makeLogger()

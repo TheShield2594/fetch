@@ -15,10 +15,20 @@ import { prisma } from "./prisma.js";
  * history id: unmarked before the next poll linked it, it had no id to remove,
  * so it stayed on Trakt. Either way the next full import recreated the watch.
  *
- * Now an add is queued, and an unmark queues its removal in the same
- * transaction as the local delete. An unmark that finds an add of the play
- * still queued cancels it; one that finds it already sent has the worker find
- * that play on Trakt, by its item and time, and remove it.
+ * Now an add is queued in the transaction that records its watch, and an
+ * unmark queues its removal in the transaction that deletes it. An unmark that
+ * finds an add of the play never sent cancels it; one that finds it sent, or
+ * perhaps sent, has the worker find that play on Trakt and remove it.
+ *
+ * Telling our play from one already there: before an add is first sent, the
+ * worker notes which plays of the same item at that time Trakt already holds
+ * (`historyIds` on an add). Only a play that wasn't among them can be the one
+ * this add put there. The same note lets a send whose answer never came (a
+ * timeout, a restart) be checked before it is sent again, rather than sent
+ * twice or dropped.
+ *
+ * A finished removal is kept for a while as `done`: a poll that read the
+ * history before it went still holds the play, and must still skip it.
  *
  * Every change is for the Trakt sign-in it was queued under, and is dropped if
  * the profile disconnects or signs in again: it may be another account now.
@@ -26,11 +36,15 @@ import { prisma } from "./prisma.js";
 
 const SEND_LEASE_MS = 10 * 60 * 1000;
 const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
-// A sent add the poll never linked, or a change Trakt kept refusing, stops
-// being tried after this.
+// An add that never reached Trakt, or a sent one the poll never linked, stops
+// being tried after this. Removals are never given up on: dropping one is how
+// a removed watch comes back.
 const GIVE_UP_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 // How long a sent add waits between checks for the poll to have linked it.
 const LINK_CHECK_MS = 15 * 60 * 1000;
+// How long a finished removal still keeps its play out of imports, for a poll
+// holding history it read before the removal.
+const KEEP_DONE_MS = 6 * 60 * 60 * 1000;
 // How far from the time it was sent with a play on Trakt may be and still be
 // that play: Trakt keeps whole seconds.
 const PLAY_MATCH_MS = 1500;
@@ -55,26 +69,30 @@ const backoff = (attempts: number) => Math.min(MAX_BACKOFF_MS, 60_000 * 2 ** Mat
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
 /**
- * Queues a backdated play for Trakt's history. Nothing is queued when the
- * profile hasn't connected Trakt, or for a title Trakt has no id for. The
- * caller drains the queue afterwards.
+ * Queues a backdated play for Trakt's history, inside the transaction that
+ * records its watch, so an unmark that follows always finds it. Nothing is
+ * queued when the profile hasn't connected Trakt, or for a title Trakt has no
+ * id for. Answers whether it queued; the caller drains once it has committed.
  */
-export const queueTraktHistoryAdd = async (play: {
-  watchEventId: string;
-  profileId: string;
-  type: "movie" | "episode";
-  imdbId: string;
-  seriesImdbId?: string | null | undefined;
-  season?: number | null | undefined;
-  episode?: number | null | undefined;
-  watchedAt: Date;
-}): Promise<boolean> => {
+export const queueTraktHistoryAdd = async (
+  tx: Tx,
+  play: {
+    watchEventId: string;
+    profileId: string;
+    type: "movie" | "episode";
+    imdbId: string;
+    seriesImdbId?: string | null | undefined;
+    season?: number | null | undefined;
+    episode?: number | null | undefined;
+    watchedAt: Date;
+  }
+): Promise<boolean> => {
   if (play.type === "episode" && (play.season == null || play.episode == null)) return false;
   const imdbId = play.type === "movie" ? play.imdbId : (play.seriesImdbId ?? play.imdbId);
   if (!externalIdsFor(imdbId, TRAKT_ID_SOURCES)) return false;
-  const token = await prisma.traktToken.findUnique({ where: { id: play.profileId }, select: { connectedAt: true } });
+  const token = await tx.traktToken.findUnique({ where: { id: play.profileId }, select: { connectedAt: true } });
   if (!token) return false;
-  await prisma.traktHistoryOutbox.create({
+  await tx.traktHistoryOutbox.create({
     data: {
       profileId: play.profileId,
       connectedAt: token.connectedAt,
@@ -122,8 +140,8 @@ export const queueTraktRemovals = async (
     });
   }
   if (unlinkedIds.length > 0) {
-    // Never tried: it simply never goes. One tried before may have landed
-    // even though the request failed, so it is looked for like a sent one.
+    // Never sent: it simply never goes. One sent before may have landed even
+    // though the request failed, so it is looked for like a sent one.
     await tx.traktHistoryOutbox.deleteMany({
       where: { profileId, action: "add", watchEventId: { in: unlinkedIds }, state: "pending", attempts: 0 },
     });
@@ -149,7 +167,7 @@ export const queueTraktRemovals = async (
 
 type HistoryEntry = TraktMovieHistoryPayload | TraktEpisodeHistoryPayload;
 
-/** Whether a Trakt history entry is the play a queued add sent. */
+/** Whether a Trakt history entry is a play of the item, at the time, a queued add sent. */
 export const isQueuedPlay = (play: QueuedPlay, entry: HistoryEntry): boolean => {
   if (!play.imdbId || !play.watchedAt || !entry.watched_at) return false;
   const ids = externalIdsFor(play.imdbId, TRAKT_ID_SOURCES);
@@ -167,16 +185,22 @@ export const isQueuedPlay = (play: QueuedPlay, entry: HistoryEntry): boolean => 
 };
 
 /**
- * What a history import must leave alone while queued changes are still on
- * their way: plays waiting to be removed from Trakt, and plays an unmark
- * cancelled after they were sent. Importing either would recreate a watch the
- * user removed.
+ * What a history import of this sign-in must leave alone while queued changes
+ * are on their way: plays waiting to come off Trakt, plays taken off it lately
+ * (a poll may hold history read before), and plays an unmark cancelled after
+ * they were sent. Importing any of them would recreate a watch the user
+ * removed.
  */
 export const loadTraktImportSkips = async (
-  profileId: string
+  profileId: string,
+  connectedAt: Date | null | undefined
 ): Promise<{ skips: (entry: HistoryEntry, kind: "movie" | "episode") => boolean }> => {
   const rows = await prisma.traktHistoryOutbox.findMany({
-    where: { profileId, OR: [{ action: "remove" }, { action: "add", cancelled: true }] },
+    where: {
+      profileId,
+      ...(connectedAt ? { connectedAt } : {}),
+      OR: [{ action: "remove" }, { action: "add", cancelled: true }],
+    },
   });
   if (!rows?.length) return { skips: () => false };
   const removing = new Set(rows.flatMap((row) => (row.action === "remove" ? row.historyIds.map(String) : [])));
@@ -184,7 +208,13 @@ export const loadTraktImportSkips = async (
   return {
     skips: (entry, kind) =>
       (entry.id != null && removing.has(String(entry.id))) ||
-      cancelled.some((row) => row.itemType === kind && isQueuedPlay(row, entry)),
+      cancelled.some(
+        (row) =>
+          row.itemType === kind &&
+          isQueuedPlay(row, entry) &&
+          // A play Trakt held before the add was sent is someone else's.
+          !(entry.id != null && row.historyIds.some((id) => String(id) === String(entry.id)))
+      ),
   };
 };
 
@@ -202,14 +232,66 @@ const historyAddPayload = (row: OutboxRow) => {
       : null;
 };
 
-const retryLater = (row: OutboxRow, error: unknown) =>
+/** The plays of this add's item, at its time, that Trakt holds now. */
+const matchingPlays = async (row: OutboxRow, client: Client, logger: Logger): Promise<HistoryEntry[]> => {
+  const at = row.watchedAt!.getTime();
+  const range = {
+    startAt: new Date(at - PLAY_MATCH_MS - 1000).toISOString(),
+    endAt: new Date(at + PLAY_MATCH_MS + 1000).toISOString(),
+    maxPages: 5,
+  };
+  const { items } =
+    row.itemType === "movie"
+      ? await client.fetchHistoryRange("movies", logger, range)
+      : await client.fetchHistoryRange("episodes", logger, range);
+  return (items as HistoryEntry[]).filter((entry) => entry.id != null && isQueuedPlay(row, entry));
+};
+
+/**
+ * The play this add put on Trakt, if it is there: one of its item at its time
+ * that Trakt didn't hold before the add was first sent, isn't linked to
+ * another watch here, and isn't on its way off already. The nearest in time if
+ * more than one.
+ */
+const findSentPlay = async (row: OutboxRow, client: Client, logger: Logger): Promise<HistoryEntry | null> => {
+  const before = new Set(row.historyIds.map(String));
+  const candidates = (await matchingPlays(row, client, logger)).filter((entry) => !before.has(String(entry.id)));
+  if (candidates.length === 0) return null;
+  const candidateIds = candidates.map((entry) => BigInt(entry.id!));
+  const [linked, removing] = await Promise.all([
+    prisma.watchEvent.findMany({ where: { traktHistoryId: { in: candidateIds } }, select: { traktHistoryId: true } }),
+    prisma.traktHistoryOutbox.findMany({
+      where: { profileId: row.profileId, action: "remove", id: { not: row.id } },
+      select: { historyIds: true },
+    }),
+  ]);
+  const taken = new Set([
+    ...linked.map((event) => String(event.traktHistoryId)),
+    ...removing.flatMap((other) => other.historyIds.map(String)),
+  ]);
+  const at = row.watchedAt!.getTime();
+  return (
+    candidates
+      .filter((entry) => !taken.has(String(entry.id)))
+      .sort((a, b) => Math.abs(Date.parse(a.watched_at!) - at) - Math.abs(Date.parse(b.watched_at!) - at))[0] ?? null
+  );
+};
+
+const retryLater = (row: OutboxRow, error: unknown, where: Prisma.TraktHistoryOutboxWhereInput = {}) =>
   prisma.traktHistoryOutbox.updateMany({
-    where: { id: row.id },
+    where: { id: row.id, ...where },
     data: {
       attempts: row.attempts + 1,
       nextAttemptAt: new Date(Date.now() + backoff(row.attempts + 1)),
       lastError: errorText(error),
     },
+  });
+
+/** Not sent after all, for now: back in the queue, unless an unmark got to it. */
+const releaseClaim = (row: OutboxRow, error: unknown) =>
+  prisma.traktHistoryOutbox.updateMany({
+    where: { id: row.id, state: "sending" },
+    data: { state: "pending", nextAttemptAt: new Date(Date.now() + backoff(row.attempts + 1)), lastError: errorText(error) },
   });
 
 const sendAdd = async (row: OutboxRow, client: Client, logger: Logger) => {
@@ -225,6 +307,32 @@ const sendAdd = async (row: OutboxRow, client: Client, logger: Logger) => {
     data: { state: "sending", nextAttemptAt: new Date(Date.now() + SEND_LEASE_MS) },
   });
   if (count === 0) return;
+
+  let claimed = row;
+  try {
+    if (!row.snapshotTaken) {
+      // What Trakt already holds of this item at this time, before anything
+      // is sent: none of it can be this add's play.
+      const before = await matchingPlays(row, client, logger);
+      const historyIds = before.map((entry) => BigInt(entry.id!));
+      await prisma.traktHistoryOutbox.updateMany({ where: { id: row.id }, data: { historyIds, snapshotTaken: true } });
+      claimed = { ...row, historyIds, snapshotTaken: true };
+    } else if (row.attempts > 0 && (await findSentPlay(row, client, logger))) {
+      // An earlier send whose answer never came did land: not sent twice.
+      await prisma.traktHistoryOutbox.updateMany({
+        where: { id: row.id },
+        data: { state: "sent", attempts: 0, lastError: null, nextAttemptAt: new Date() },
+      });
+      return;
+    }
+  } catch (error) {
+    logger.warn({ error }, "Trakt history add could not be checked; it will be retried");
+    // Nothing was sent: an unmark from here on can simply drop it.
+    await releaseClaim(row, error);
+    await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id, cancelled: true, attempts: 0, state: "pending" } });
+    return;
+  }
+
   try {
     await client.addToHistory(payload, logger);
     await prisma.traktHistoryOutbox.updateMany({
@@ -233,14 +341,15 @@ const sendAdd = async (row: OutboxRow, client: Client, logger: Logger) => {
     });
   } catch (error) {
     logger.warn({ error }, "Trakt history add failed; it will be retried");
-    // Tried again later. Once tried it counts as possibly on Trakt: an unmark
-    // from now on has it looked for rather than just dropped.
+    // Tried again later, after checking whether it landed. Once tried it
+    // counts as possibly on Trakt: an unmark from now on has it looked for
+    // rather than just dropped.
     await prisma.traktHistoryOutbox.updateMany({
       where: { id: row.id, cancelled: false },
       data: {
         state: "pending",
-        attempts: row.attempts + 1,
-        nextAttemptAt: new Date(Date.now() + backoff(row.attempts + 1)),
+        attempts: claimed.attempts + 1,
+        nextAttemptAt: new Date(Date.now() + backoff(claimed.attempts + 1)),
         lastError: errorText(error),
       },
     });
@@ -253,59 +362,37 @@ const sendAdd = async (row: OutboxRow, client: Client, logger: Logger) => {
   }
 };
 
-/** A sent add whose play was unmarked: finds that play on Trakt and removes it. */
+/**
+ * A sent add whose play was unmarked: finds that play on Trakt and turns this
+ * into its removal. The play's id is kept before anything is sent, so a retry
+ * removes that play and never looks for another.
+ */
 const resolveCancelledAdd = async (row: OutboxRow, client: Client, logger: Logger) => {
   if (!row.watchedAt || (row.itemType !== "movie" && row.itemType !== "episode")) {
     await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
     return;
   }
+  let play: HistoryEntry | null;
   try {
-    const at = row.watchedAt.getTime();
-    const range = {
-      startAt: new Date(at - PLAY_MATCH_MS - 1000).toISOString(),
-      endAt: new Date(at + PLAY_MATCH_MS + 1000).toISOString(),
-      maxPages: 5,
-    };
-    const { items } =
-      row.itemType === "movie"
-        ? await client.fetchHistoryRange("movies", logger, range)
-        : await client.fetchHistoryRange("episodes", logger, range);
-    const candidates = (items as HistoryEntry[]).filter((entry) => entry.id != null && isQueuedPlay(row, entry));
-    // Never another watch's play: one linked to a row here, or one already
-    // on its way off Trakt, is not this one.
-    const candidateIds = candidates.map((entry) => BigInt(entry.id!));
-    const [linked, removing] = await Promise.all([
-      candidateIds.length
-        ? prisma.watchEvent.findMany({ where: { traktHistoryId: { in: candidateIds } }, select: { traktHistoryId: true } })
-        : [],
-      candidateIds.length
-        ? prisma.traktHistoryOutbox.findMany({ where: { profileId: row.profileId, action: "remove" }, select: { historyIds: true } })
-        : [],
-    ]);
-    const taken = new Set([
-      ...linked.map((event) => String(event.traktHistoryId)),
-      ...removing.flatMap((other) => other.historyIds.map(String)),
-    ]);
-    const play = candidates
-      .filter((entry) => !taken.has(String(entry.id)))
-      .sort((a, b) => Math.abs(Date.parse(a.watched_at!) - at) - Math.abs(Date.parse(b.watched_at!) - at))[0];
-
-    if (!play) {
-      // Not there (yet): looked for again a few times, then taken as never
-      // having landed.
-      if (row.attempts + 1 >= RESOLVE_ATTEMPTS) {
-        await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
-      } else {
-        await retryLater(row, new Error("play not found on Trakt yet"));
-      }
-      return;
-    }
-    await client.removeFromHistory([play.id!], logger);
-    await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
+    play = await findSentPlay(row, client, logger);
   } catch (error) {
-    logger.warn({ error }, "Removing an unmarked play from Trakt failed; it will be retried");
+    logger.warn({ error }, "Looking for an unmarked play on Trakt failed; it will be retried");
     await retryLater(row, error);
+    return;
   }
+  if (!play) {
+    // Not there (yet): looked for again a few times, then taken as never
+    // having landed.
+    if (row.attempts + 1 >= RESOLVE_ATTEMPTS) {
+      await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
+    } else {
+      await retryLater(row, new Error("play not found on Trakt yet"));
+    }
+    return;
+  }
+  const removal = { action: "remove", state: "pending", historyIds: [BigInt(play.id!)], attempts: 0, lastError: null };
+  await prisma.traktHistoryOutbox.updateMany({ where: { id: row.id }, data: removal });
+  await sendRemoval({ ...row, ...removal }, client, logger);
 };
 
 const sendRemoval = async (row: OutboxRow, client: Client, logger: Logger) => {
@@ -316,26 +403,56 @@ const sendRemoval = async (row: OutboxRow, client: Client, logger: Logger) => {
   }
   try {
     await client.removeFromHistory(ids, logger);
-    await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
+    // Kept a while, so a poll holding history read before this still skips it.
+    await prisma.traktHistoryOutbox.updateMany({
+      where: { id: row.id },
+      data: { state: "done", lastError: null, nextAttemptAt: new Date(Date.now() + KEEP_DONE_MS) },
+    });
   } catch (error) {
     logger.warn({ error, count: ids.length }, "Trakt history removal failed; it will be retried");
     await retryLater(row, error);
   }
 };
 
-/** A sent add goes once the poll linked its play, or its watch is gone. */
+/**
+ * A sent add goes once the poll linked its play, or its watch is gone. Never
+ * one an unmark cancelled meanwhile: that one has its play to remove.
+ */
 const settleSentAdd = async (row: OutboxRow) => {
   const event = row.watchEventId
     ? await prisma.watchEvent.findUnique({ where: { id: row.watchEventId }, select: { traktHistoryId: true } })
     : null;
   if (!event || event.traktHistoryId != null) {
-    await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
+    await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id, cancelled: false } });
     return;
   }
   await prisma.traktHistoryOutbox.updateMany({
-    where: { id: row.id },
+    where: { id: row.id, cancelled: false },
     data: { nextAttemptAt: new Date(Date.now() + LINK_CHECK_MS) },
   });
+};
+
+/**
+ * A send whose sender stopped (a restart) without saying how it went. One that
+ * never got as far as noting what Trakt held never sent anything; one that did
+ * may have, so it is checked before it is sent again.
+ */
+const recoverExpiredSend = async (row: OutboxRow) => {
+  if (!row.snapshotTaken) {
+    await prisma.traktHistoryOutbox.updateMany({ where: { id: row.id, state: "sending" }, data: { state: "pending" } });
+  } else if (row.cancelled) {
+    await prisma.traktHistoryOutbox.updateMany({
+      where: { id: row.id, state: "sending" },
+      data: { state: "sent", attempts: 0, nextAttemptAt: new Date() },
+    });
+  } else {
+    await prisma.traktHistoryOutbox.updateMany({
+      where: { id: row.id, state: "sending" },
+      data: { state: "pending", attempts: row.attempts + 1, nextAttemptAt: new Date() },
+    });
+  }
+  // A cancelled one that never sent anything simply goes.
+  await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id, cancelled: true, state: "pending", attempts: 0 } });
 };
 
 const drainOnce = async (profileId: string, logger: Logger): Promise<void> => {
@@ -347,40 +464,51 @@ const drainOnce = async (profileId: string, logger: Logger): Promise<void> => {
   });
   if (!due?.length) return;
 
+  // Finished removals kept for overlapping polls have served their time.
+  const expired = due.filter((row) => row.state === "done");
+  if (expired.length > 0) {
+    await prisma.traktHistoryOutbox.deleteMany({ where: { id: { in: expired.map((row) => row.id) }, state: "done" } });
+  }
+
   const token = await prisma.traktToken.findUnique({ where: { id: profileId }, select: { connectedAt: true } });
   // Disconnected, or signed in again since: those changes were for an account
   // this profile may no longer have.
   const current = token?.connectedAt?.getTime();
-  const stale = due.filter((row) => current === undefined || row.connectedAt.getTime() !== current);
+  const stale = due.filter((row) => row.state !== "done" && (current === undefined || row.connectedAt.getTime() !== current));
   if (stale.length > 0) {
     await prisma.traktHistoryOutbox.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
   }
-  const live = due.filter((row) => !stale.includes(row));
+  const live = due.filter((row) => row.state !== "done" && !stale.includes(row));
   if (live.length === 0) return;
 
   const { getTraktClient } = await import("./trakt-client.js");
   const client = await getTraktClient(profileId);
+  // A sign-in landing while the client was fetched may have built it from the
+  // new account: nothing queued for the old one goes through it. The next
+  // drain drops those.
+  const after = await prisma.traktToken.findUnique({ where: { id: profileId }, select: { connectedAt: true } });
+  if (after?.connectedAt?.getTime() !== current) return;
+
   for (const row of live) {
-    if (now.getTime() - row.createdAt.getTime() > GIVE_UP_AFTER_MS) {
-      logger.warn({ action: row.action, lastError: row.lastError }, "Giving up on a Trakt history change after 30 days");
-      await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id } });
-      continue;
-    }
     if (row.action === "remove") {
       await sendRemoval(row, client, logger);
+      continue;
+    }
+    if (!row.cancelled && now.getTime() - row.createdAt.getTime() > GIVE_UP_AFTER_MS) {
+      logger.warn({ state: row.state, lastError: row.lastError }, "Giving up on a Trakt history add after 30 days");
+      await prisma.traktHistoryOutbox.deleteMany({ where: { id: row.id, cancelled: false } });
+      continue;
+    }
+    if (row.state === "sending") {
+      await recoverExpiredSend(row);
     } else if (row.state === "pending") {
       if (row.cancelled) {
-        // Tried before and cancelled since: it may have landed.
+        // Sent before and cancelled since: it may have landed.
         await prisma.traktHistoryOutbox.updateMany({ where: { id: row.id }, data: { state: "sent", attempts: 0 } });
         await resolveCancelledAdd({ ...row, state: "sent", attempts: 0 }, client, logger);
       } else {
         await sendAdd(row, client, logger);
       }
-    } else if (row.state === "sending") {
-      // Its sender stopped (a restart) without saying how it went. Sending it
-      // again could put the play on Trakt twice, so it counts as sent: the
-      // poll links it if it landed.
-      await prisma.traktHistoryOutbox.updateMany({ where: { id: row.id, state: "sending" }, data: { state: "sent", nextAttemptAt: new Date() } });
     } else if (row.cancelled) {
       await resolveCancelledAdd(row, client, logger);
     } else {

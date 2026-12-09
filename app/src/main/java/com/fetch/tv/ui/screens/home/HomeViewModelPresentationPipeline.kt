@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 
 private data class CoreLayoutPrefs(
     val kidsHome: Boolean,
+    val simpleHome: Boolean = false,
     val heroSectionEnabled: Boolean,
     val posterLabelsEnabled: Boolean,
     val catalogAddonNameEnabled: Boolean,
@@ -51,6 +52,7 @@ private data class FocusedBackdropPrefs(
 
 private data class LayoutUiPrefs(
     val kidsHome: Boolean,
+    val simpleHome: Boolean = false,
     val heroSectionEnabled: Boolean,
     val posterLabelsEnabled: Boolean,
     val catalogAddonNameEnabled: Boolean,
@@ -87,14 +89,18 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
             layoutPreferenceDataStore.heroSectionEnabled,
             layoutPreferenceDataStore.posterLabelsEnabled,
             layoutPreferenceDataStore.catalogAddonNameEnabled,
-            parentalControls.activeRestrictions.map { it.isKidsProfile }.distinctUntilChanged()
-        ) { heroSectionEnabled, posterLabelsEnabled, catalogAddonNameEnabled, kidsHome ->
-            // Kids profiles get a Home of their own: no hero, and no addon names on the rows.
+            parentalControls.activeRestrictions.map { it.isKidsProfile }.distinctUntilChanged(),
+            profileManager.activeProfileSimple
+        ) { heroSectionEnabled, posterLabelsEnabled, catalogAddonNameEnabled, kidsHome, simple ->
+            // Kids and Simple profiles get a Home of their own: no hero, and no addon names on the rows.
+            val simpleHome = simple && !kidsHome
+            val plainHome = kidsHome || simpleHome
             CoreLayoutPrefs(
                 kidsHome = kidsHome,
-                heroSectionEnabled = heroSectionEnabled && !kidsHome,
+                simpleHome = simpleHome,
+                heroSectionEnabled = heroSectionEnabled && !plainHome,
                 posterLabelsEnabled = posterLabelsEnabled,
-                catalogAddonNameEnabled = catalogAddonNameEnabled && !kidsHome,
+                catalogAddonNameEnabled = catalogAddonNameEnabled && !plainHome,
                 catalogTypeSuffixEnabled = true,
                 hideUnreleasedContent = false,
                 showFullReleaseDate = true
@@ -105,7 +111,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
         layoutPreferenceDataStore.showFullReleaseDate
     ) { corePrefs, catalogTypeSuffixEnabled, hideUnreleasedContent, showFullReleaseDate ->
         corePrefs.copy(
-            catalogTypeSuffixEnabled = catalogTypeSuffixEnabled && !corePrefs.kidsHome,
+            catalogTypeSuffixEnabled = catalogTypeSuffixEnabled && !corePrefs.kidsHome && !corePrefs.simpleHome,
             hideUnreleasedContent = hideUnreleasedContent,
             showFullReleaseDate = showFullReleaseDate
         )
@@ -150,10 +156,15 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
         layoutPreferenceDataStore.posterCardHeightDp,
         layoutPreferenceDataStore.posterCardCornerRadiusDp
     ) { corePrefs, focusedBackdropPrefs, posterCardWidthDp, posterCardHeightDp, posterCardCornerRadiusDp ->
-        // Bigger cards on a kids Home, so there's less on screen and each is easier to pick.
-        val cardScale = if (corePrefs.kidsHome) KIDS_HOME_CARD_SCALE else 1f
+        // Bigger cards on a kids or Simple Home, so there's less on screen and each is easier to pick.
+        val cardScale = when {
+            corePrefs.kidsHome -> KIDS_HOME_CARD_SCALE
+            corePrefs.simpleHome -> SIMPLE_HOME_CARD_SCALE
+            else -> 1f
+        }
         LayoutUiPrefs(
             kidsHome = corePrefs.kidsHome,
+            simpleHome = corePrefs.simpleHome,
             heroSectionEnabled = corePrefs.heroSectionEnabled,
             posterLabelsEnabled = corePrefs.posterLabelsEnabled,
             catalogAddonNameEnabled = corePrefs.catalogAddonNameEnabled,
@@ -199,6 +210,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
                 val previousState = _uiState.value
                 val shouldRefreshCatalogPresentation =
                     previousState.kidsHome != prefs.kidsHome ||
+                        previousState.simpleHome != prefs.simpleHome ||
                         previousState.hideUnreleasedContent != prefs.hideUnreleasedContent ||
                         previousState.posterCardWidthDp != prefs.posterCardWidthDp ||
                         previousState.homeImdbRatingsVisibility != prefs.homeImdbRatingsVisibility
@@ -206,6 +218,7 @@ internal fun HomeViewModel.observeLayoutPreferencesPipeline() {
                     it.copy(
                         layoutPreferencesReady = true,
                         kidsHome = prefs.kidsHome,
+                        simpleHome = prefs.simpleHome,
                         heroSectionEnabled = prefs.heroSectionEnabled,
                         posterLabelsEnabled = effectivePosterLabelsEnabled,
                         catalogAddonNameEnabled = prefs.catalogAddonNameEnabled,
@@ -345,15 +358,15 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     kidsHome = state.kidsHome,
                     approvedTitlesOnly = sources.approvedTitlesOnly
                 ) { parentalControls.isAllowed(it.certificationQuery()) }
-                ModernHomePresentationInput(
+                val input = ModernHomePresentationInput(
                     homeRows = state.homeRows,
                     catalogRows = state.catalogRows,
                     becauseYouWatchedRows = state.becauseYouWatchedRows,
                     continueWatchingItems = overlay.continueWatchingItems,
                     upcomingItems = overlay.upcomingItems,
-                    // Ready tonight is about sources, which a kids Home leaves out.
-                    readyTonightItems = if (state.kidsHome) emptyList() else readyTonightItems(overlay.continueWatchingItems, readyKeys),
-                    readyWatchlistMovies = if (state.kidsHome) emptyList() else readyWatchlistMovies(
+                    // Ready tonight is about sources, which a kids or Simple Home leaves out.
+                    readyTonightItems = if (state.plainHome) emptyList() else readyTonightItems(overlay.continueWatchingItems, readyKeys),
+                    readyWatchlistMovies = if (state.plainHome) emptyList() else readyWatchlistMovies(
                         movies = watchlist,
                         readyKeys = readyKeys,
                         exceptKeys = overlay.continueWatchingItems.mapNotNull { it.bestMatchKey() }.toSet()
@@ -371,13 +384,14 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     useLandscapePosters = state.modernLandscapePostersEnabled,
                     showCatalogTypeSuffix = state.catalogTypeSuffixEnabled,
                     showFullReleaseDate = state.showFullReleaseDate,
-                    showImdbRatings = state.homeImdbRatingsVisibility.showRatings && !state.kidsHome,
+                    showImdbRatings = state.homeImdbRatingsVisibility.showRatings && !state.plainHome,
                     detailImdbRatingsVisibility = state.detailImdbRatingsVisibility,
                     localeTag = localeTag,
                     contentFilter = contentFilter,
                     watchedStatus = state.movieWatchedStatus,
                     spotlightDay = spotlightDay()
                 )
+                if (state.simpleHome) input.forSimpleHome() else input
             }
             // Rows compare by reference, not content: the pipeline only swaps a row list when
             // it changed (an equal rebuild keeps the old reference), so this stays cheap and
@@ -396,6 +410,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     // New episodes' "Aired today" must turn to "Aired yesterday" overnight.
                     && (old.newEpisodeItems.isEmpty() || old.nowMs / HOUR_MS == new.nowMs / HOUR_MS)
                     && old.kidsHome == new.kidsHome
+                    && old.simpleHome == new.simpleHome
                     && old.useLandscapePosters == new.useLandscapePosters
                     && old.showCatalogTypeSuffix == new.showCatalogTypeSuffix
                     && old.showFullReleaseDate == new.showFullReleaseDate

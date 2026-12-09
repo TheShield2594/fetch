@@ -1,3 +1,4 @@
+import { findHelpGrant, markHelpChanged } from "./help-session.js";
 import type { Prisma } from "@prisma/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { matchesStremioProfileKey, STREMIO_PROFILE_KEY_HEADER } from "@fetch/shared";
@@ -473,7 +474,14 @@ export const resolveProfileParam = async (request: FastifyRequest, reply: Fastif
   }
   const profile = await findOwnedProfile(request, id);
   if (!profile) {
-    return reply.code(404).send({ error: "Profile not found" });
+    // Ask a helper: someone the TV let in may change this one profile while
+    // the session is open. The person at the TV started it from inside the
+    // profile, so its PIN has already been passed.
+    const grant = await findHelpGrant(request, id);
+    if (!grant) return reply.code(404).send({ error: "Profile not found" });
+    if (request.method !== "GET" && request.method !== "HEAD") await markHelpChanged(grant.id);
+    request.profileId = id;
+    return;
   }
   if (profile.pinHash && !hasValidProfileToken(request, profile)) {
     return reply.code(401).send(PROFILE_LOCKED_RESPONSE);

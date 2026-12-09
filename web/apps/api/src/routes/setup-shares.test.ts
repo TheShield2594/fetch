@@ -1,0 +1,253 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
+import type { AuthPrincipal } from "../lib/request-auth.js";
+
+const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
+const SHARE_ID = "55555555-5555-4555-8555-555555555555";
+const SHARER: AuthPrincipal = { kind: "session", sessionId: "s1", accountId: "sharer", isAdmin: false };
+const FRIEND: AuthPrincipal = { kind: "session", sessionId: "s2", accountId: "friend", isAdmin: false };
+
+const prismaMock = {
+  setupShare: {
+    create: vi.fn(),
+    count: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  profile: { findUnique: vi.fn(), findFirst: vi.fn() },
+  profileAddon: { findMany: vi.fn() },
+  profileDocument: { findUnique: vi.fn() },
+  accountEvent: { create: vi.fn() },
+};
+vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
+
+const ownedProfile = vi.fn<() => Promise<{ id: string } | null>>(async () => ({ id: PROFILE_ID }));
+vi.mock("../lib/profile.js", () => ({
+  resolveProfileParam: async (request: { profileId?: string }) => {
+    request.profileId = PROFILE_ID;
+  },
+  findOwnedProfile: () => ownedProfile(),
+}));
+
+const guardedFetch = vi.fn();
+vi.mock("../lib/ssrf.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/ssrf.js")>()),
+  guardedFetch: (...args: unknown[]) => guardedFetch(...args),
+}));
+vi.mock("../lib/integration-owner.js", () => ({ outboundScopeForOwner: async () => ({ allowPrivateNetwork: false }) }));
+
+const lockoutMock = {
+  getLockout: vi.fn(async () => ({ locked: false, retryAfterSec: 0 })),
+  recordFailure: vi.fn(async () => undefined),
+  clearAttempts: vi.fn(async () => undefined),
+};
+vi.mock("../lib/attempt-lockout.js", () => lockoutMock);
+
+const buildApp = (auth?: AuthPrincipal): Promise<FastifyInstance> =>
+  buildRouteApp(() => import("./setup-shares.js"), {}, auth);
+
+const KEYED = "https://torrents.example/realdebrid=SECRETKEY/manifest.json";
+const PLAIN = "https://v3-cinemeta.strem.io/manifest.json";
+const FETCH_OWN = "https://fetch.example/api/addon/stremio/abc/manifest.json";
+
+/** A stored share for `snapshot`, encrypted the way the route stores it. */
+const storedShare = async (snapshot: unknown, overrides: Record<string, unknown> = {}) => {
+  const { SECRET_CONTEXT, encryptSecret } = await import("../lib/secret-box.js");
+  return {
+    id: SHARE_ID,
+    codeHash: "hash",
+    code: encryptSecret(SECRET_CONTEXT.setupShareCode, "ABCDEFGHJKMN"),
+    accountId: "sharer",
+    profileId: PROFILE_ID,
+    label: "Sam",
+    snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
+    addonCount: 1,
+    hasSettings: true,
+    createdAt: new Date("2026-12-09T12:00:00Z"),
+    expiresAt: new Date(Date.now() + 86_400_000),
+    revokedAt: null,
+    ...overrides,
+  };
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  ownedProfile.mockResolvedValue({ id: PROFILE_ID });
+  prismaMock.profile.findUnique.mockResolvedValue({ name: "Sam", isKidsProfile: false, usesPrimaryAddons: false });
+  prismaMock.profileAddon.findMany.mockResolvedValue([
+    { id: "a-plain", name: "Cinemeta", manifestUrl: PLAIN, enabled: true },
+    { id: "a-keyed", name: "Torrents", manifestUrl: KEYED, enabled: true },
+    { id: "a-fetch", name: "Fetch", manifestUrl: FETCH_OWN, enabled: true },
+  ]);
+  prismaMock.profileDocument.findUnique.mockResolvedValue({ document: { version: 1 }, version: 3, updatedAt: new Date() });
+  prismaMock.setupShare.count.mockResolvedValue(0);
+});
+
+describe("setup shares: the sharer", () => {
+  it("offers the addons the TV runs, never Fetch's own", async () => {
+    const app = await buildApp(SHARER);
+    const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      addons: [
+        { id: "a-plain", name: "Cinemeta", manifestUrl: PLAIN, enabled: true },
+        { id: "a-keyed", name: "Torrents", manifestUrl: KEYED, enabled: true },
+      ],
+      hasSettings: true,
+    });
+  });
+
+  it("makes a link holding only the ticked addons, encrypted", async () => {
+    prismaMock.setupShare.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SHARE_ID,
+      createdAt: new Date(),
+      revokedAt: null,
+      ...data,
+    }));
+    const app = await buildApp(SHARER);
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: ["a-plain", "a-fetch"], includeSettings: true },
+    });
+
+    expect(response.statusCode).toBe(201);
+    const { share } = response.json<{ share: Record<string, unknown> }>();
+    expect(share).toMatchObject({ label: "Sam", addonCount: 1, hasSettings: true });
+    expect(share.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];
+    const { SECRET_CONTEXT, decryptSecret } = await import("../lib/secret-box.js");
+    expect(JSON.parse(decryptSecret(SECRET_CONTEXT.setupShareSnapshot, data.snapshot!)!)).toEqual({
+      addons: [{ name: "Cinemeta", manifestUrl: PLAIN }],
+      settings: { version: 1 },
+    });
+    expect(prismaMock.accountEvent.create).toHaveBeenCalled();
+  });
+
+  it("won't share a profile it was only let into to help, or a kids profile", async () => {
+    ownedProfile.mockResolvedValue(null);
+    let app = await buildApp(SHARER);
+    let response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: ["a-plain"], includeSettings: false },
+    });
+    expect(response.statusCode).toBe(404);
+
+    ownedProfile.mockResolvedValue({ id: PROFILE_ID });
+    prismaMock.profile.findUnique.mockResolvedValue({ name: "Kid", isKidsProfile: true, usesPrimaryAddons: false });
+    app = await buildApp(SHARER);
+    response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: ["a-plain"], includeSettings: false },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(prismaMock.setupShare.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty link, and a TV or access token", async () => {
+    let app = await buildApp(SHARER);
+    let response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: false },
+    });
+    expect(response.statusCode).toBe(400);
+
+    app = await buildApp({ kind: "device", deviceId: "d", accountId: "sharer" });
+    response = await app.inject({ method: "GET", url: "/setup-shares" });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("turns a link off for its own account only", async () => {
+    const app = await buildApp(SHARER);
+    const response = await app.inject({ method: "DELETE", url: `/setup-shares/${SHARE_ID}` });
+    expect(response.statusCode).toBe(204);
+    expect(prismaMock.setupShare.updateMany).toHaveBeenCalledWith({
+      where: { id: SHARE_ID, accountId: "sharer", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+});
+
+describe("setup shares: the friend", () => {
+  it("answers the public route with the snapshot, and 404 for anything wrong", async () => {
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(
+      await storedShare({ addons: [{ name: "Cinemeta", manifestUrl: PLAIN }], settings: null })
+    );
+    const app = await buildApp(undefined);
+    let response = await app.inject({ method: "GET", url: "/shared/setups/ABCD-EFGH-JKMN" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ label: "Sam", addons: [{ name: "Cinemeta" }], settings: null });
+    expect(response.headers["cache-control"]).toBe("no-store");
+
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(
+      await storedShare({ addons: [], settings: null }, { revokedAt: new Date() })
+    );
+    response = await app.inject({ method: "GET", url: "/shared/setups/ABCD-EFGH-JKMN" });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("opens a code made on this website without asking anywhere else", async () => {
+    prismaMock.setupShare.findUnique.mockResolvedValue(
+      await storedShare({ addons: [{ name: "Cinemeta", manifestUrl: PLAIN }], settings: { version: 1 } })
+    );
+    const app = await buildApp(FRIEND);
+    const response = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "abcd efgh jkmn" } });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      share: { label: "Sam", fromThisWebsite: true, addons: [{ name: "Cinemeta", manifestUrl: PLAIN }], settings: { version: 1 } },
+    });
+    expect(guardedFetch).not.toHaveBeenCalled();
+  });
+
+  it("asks the other website's API for a link made there", async () => {
+    guardedFetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          label: "Sam",
+          expiresAt: "2026-12-16T00:00:00.000Z",
+          addons: [{ name: "Cinemeta", manifestUrl: PLAIN }],
+          settings: null,
+        }),
+        { status: 200 }
+      )
+    );
+    const app = await buildApp(FRIEND);
+    const response = await app.inject({
+      method: "POST",
+      url: "/setup-shares/open",
+      payload: { link: "https://sam.example/shared/setup/ABCD-EFGH-JKMN?api=https%3A%2F%2Fapi.sam.example" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(guardedFetch).toHaveBeenCalledWith(
+      "https://api.sam.example/shared/setups/ABCD-EFGH-JKMN",
+      { allowPrivateNetwork: false },
+      expect.anything()
+    );
+    expect(response.json()).toMatchObject({ share: { fromThisWebsite: false, addons: [{ name: "Cinemeta" }] } });
+  });
+
+  it("counts a wrong code toward the lockout", async () => {
+    prismaMock.setupShare.findUnique.mockResolvedValue(null);
+    const app = await buildApp(FRIEND);
+    const response = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "ABCD-EFGH-JKMN" } });
+    expect(response.statusCode).toBe(404);
+    expect(lockoutMock.recordFailure).toHaveBeenCalledWith("setupcodeattempts:friend");
+  });
+
+  it("says plainly when the other website doesn't answer", async () => {
+    guardedFetch.mockRejectedValue(new Error("ECONNREFUSED"));
+    const app = await buildApp(FRIEND);
+    const response = await app.inject({
+      method: "POST",
+      url: "/setup-shares/open",
+      payload: { link: "https://sam.example/shared/setup/ABCD-EFGH-JKMN" },
+    });
+    expect(response.statusCode).toBe(502);
+  });
+});

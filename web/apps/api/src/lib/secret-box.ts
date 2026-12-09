@@ -64,6 +64,9 @@ export const SECRET_CONTEXT = {
   // An account's two-factor secret, on and being set up.
   accountTotpSecret: "account.totpSecret",
   accountTotpPendingSecret: "account.totpPendingSecret",
+  // Share my setup: the addons (whose addresses may hold a key) and the code.
+  setupShareSnapshot: "setupShare.snapshot",
+  setupShareCode: "setupShare.code",
 } as const;
 
 /** The context a KV row's value is encrypted under — its own key. */

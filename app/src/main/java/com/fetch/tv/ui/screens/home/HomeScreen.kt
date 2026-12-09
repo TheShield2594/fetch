@@ -484,8 +484,8 @@ private fun ModernHomeRoute(
     val showHoldHint by viewModel.showHoldHint.collectAsStateWithLifecycle()
     // Null on a kids Home or a profile with parental limits: Play/Pause then opens the card like OK.
     val onCatalogItemPlay: ((MetaPreview, String) -> Unit)? =
-        remember(catalogQuickPlayAllowed, uiState.kidsHome, onPlayCatalogTitle) {
-            if (!catalogQuickPlayAllowed || uiState.kidsHome) {
+        remember(catalogQuickPlayAllowed, uiState.plainHome, onPlayCatalogTitle) {
+            if (!catalogQuickPlayAllowed || uiState.plainHome) {
                 null
             } else {
                 { item: MetaPreview, addonBaseUrl: String -> onPlayCatalogTitle(item.id, item.apiType, addonBaseUrl) }
@@ -532,18 +532,18 @@ private fun ModernHomeRoute(
     // player, say) cancels it, so it never competes with playback.
     // A hidden Continue Watching row is never checked.
     // A kids Home shows nothing about sources, so it checks none.
-    val readyCheckItems = if (uiState.continueWatchingEnabled && !uiState.kidsHome) uiState.continueWatchingItems else emptyList()
+    val readyCheckItems = if (uiState.continueWatchingEnabled && !uiState.plainHome) uiState.continueWatchingItems else emptyList()
     LaunchedEffect(readyCheckItems) {
         delay(READY_CHECK_SETTLE_MS)
         viewModel.runReadyCheck(readyCheckItems)
     }
-    val shownBestMatches = if (uiState.kidsHome) emptyMap() else cachedBestMatches
+    val shownBestMatches = if (uiState.plainHome) emptyMap() else cachedBestMatches
     // The keys Home's cards draw the ready dot for, the one "Ready tonight" says marks them
     // elsewhere on Home (#796). Re-read on the view model's readiness timer so a pick past its
     // window loses its dot; a kids Home shows nothing about sources.
     val readyBestMatchKeys by remember(viewModel) { viewModel.readyBestMatchKeys }
         .collectAsStateWithLifecycle(initialValue = emptySet())
-    val shownReadyKeys = if (uiState.kidsHome) emptySet() else readyBestMatchKeys
+    val shownReadyKeys = if (uiState.plainHome) emptySet() else readyBestMatchKeys
     val pendingCwRemoval by viewModel.pendingContinueWatchingRemoval.collectAsStateWithLifecycle()
     val onTrailerPreviewFailed = remember(viewModel) { { url: String -> viewModel.onTrailerPreviewFailed(url) } }
     val heroKidsRules by viewModel.parentalControls.activeKidsRules.collectAsStateWithLifecycle()
@@ -580,7 +580,7 @@ private fun ModernHomeRoute(
             isCatalogItemWatched = isCatalogItemWatched,
             onCatalogItemLongPress = onCatalogItemLongPress,
             onCatalogItemPlay = onCatalogItemPlay,
-            showHoldHint = showHoldHint && !uiState.kidsHome,
+            showHoldHint = showHoldHint && !uiState.plainHome,
             onContentFilterSelected = remember(viewModel) { { filter: HomeContentFilter -> viewModel.setHomeContentFilter(filter) } },
             onNavigateToFolderDetail = onNavigateToFolderDetail,
             onSeeAllRow = onSeeAllRow,

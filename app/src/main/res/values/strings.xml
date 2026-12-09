@@ -383,6 +383,15 @@
     <string name="theme_color_white">White</string>
     <string name="theme_color_fetch">Fetch</string>
     <string name="best_match_cached">Cached</string>
+    <!-- Essential mode and Simple profiles: the spec line in plain words ("Best picture · Cinema sound · Starts now"). -->
+    <string name="plain_spec_best_picture">Best picture</string>
+    <string name="plain_spec_hd_picture">HD picture</string>
+    <string name="plain_spec_sd_picture">SD picture</string>
+    <string name="plain_spec_cinema_sound">Cinema sound</string>
+    <string name="plain_spec_surround_sound">Surround sound</string>
+    <string name="plain_spec_starts_now">Starts now</string>
+    <!-- Fetching panel on a Simple profile, in place of "3 of 5 addons answered". -->
+    <string name="fetching_simple_title">Getting it ready…</string>
     <string name="best_match_decided_by_reused_link">Plays your last link</string>
     <string name="best_match_decided_by_binge_group">Same release as last episode</string>
     <string name="prefer_next_time_title">Prefer this next time?</string>
@@ -585,6 +594,17 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <string name="help_section_title">Ask a helper</string>
+    <string name="help_section_subtitle">Someone you trust can see this screen and fix things from the Fetch website, for an hour or until you stop it.</string>
+    <string name="help_get_help">Get help</string>
+    <string name="help_get_help_sub">Shows a short code to give to your helper.</string>
+    <string name="help_starting">Getting a code…</string>
+    <string name="help_failed">Couldn’t get a code. Check the internet and try again.</string>
+    <string name="help_code_sub">Your code is %1$s. Your helper types it at %2$s. It works for an hour; select to stop.</string>
+    <string name="help_code_sub_no_link">Your code is %1$s. Your helper types it on the Fetch website, under Help. It works for an hour; select to stop.</string>
+    <string name="help_stop">Stop</string>
+    <string name="help_connected_sub">%1$s is helping. They can change settings and turn addons on or off. Select to stop.</string>
+    <string name="help_banner">%1$s is helping with this TV · Stop in Settings › Check everything</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_see_everything">See everything</string>
     <string name="about_whats_new_sub">Read the release notes before you install it</string>
@@ -1545,6 +1565,12 @@
     <string name="profile_setup_button">Profile setup</string>
     <string name="profile_setup_summary">Setup: %1$s</string>
     <string name="profile_setup_part_kids">Kids</string>
+    <string name="profile_setup_part_simple">Simple</string>
+    <!-- A preset next to Kids: big text and cards, a short Home, nothing technical. -->
+    <string name="profile_simple_toggle">Simple: %1$s</string>
+    <string name="profile_simple_toggle_sub">Big text, just Continue Watching and favourites, nothing technical</string>
+    <string name="profile_simple_saved_on">%1$s is now Simple</string>
+    <string name="profile_simple_saved_off">%1$s is no longer Simple</string>
     <string name="profile_setup_part_addons">%1$s’s addons</string>
     <string name="profile_setup_part_settings">settings from %1$s</string>
     <string name="profile_setup_title">Profile setup</string>

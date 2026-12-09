@@ -46,6 +46,11 @@ import {
   loadStatsPage,
   loadCommandPalette,
   loadPairPage,
+  loadHelpPage,
+  loadHelpSessionPage,
+  loadShareSetupPage,
+  loadImportSetupPage,
+  loadSharedSetupPage,
   loadLinkPage,
   loadTvPage,
   loadTvSetupPage,
@@ -92,6 +97,13 @@ const SettingsPage = lazyWithRetry(() => loadSettingsPage().then((m) => ({ defau
 const StatsPage = lazyWithRetry(() => loadStatsPage().then((m) => ({ default: m.StatsPage })));
 const ProfilePage = lazyWithRetry(() => loadProfilePage().then((m) => ({ default: m.ProfilePage })));
 const PairPage = lazyWithRetry(() => loadPairPage().then((m) => ({ default: m.PairPage })));
+// Ask a helper: someone else's TV, opened by the code it shows.
+const HelpPage = lazyWithRetry(() => loadHelpPage().then((m) => ({ default: m.HelpPage })));
+const HelpSessionPage = lazyWithRetry(() => loadHelpSessionPage().then((m) => ({ default: m.HelpSessionPage })));
+// Share my setup: a profile's addons and settings as a link, and the other end of it.
+const ShareSetupPage = lazyWithRetry(() => loadShareSetupPage().then((m) => ({ default: m.ShareSetupPage })));
+const ImportSetupPage = lazyWithRetry(() => loadImportSetupPage().then((m) => ({ default: m.ImportSetupPage })));
+const SharedSetupPage = lazyWithRetry(() => loadSharedSetupPage().then((m) => ({ default: m.SharedSetupPage })));
 const LinkPage = lazyWithRetry(() => loadLinkPage().then((m) => ({ default: m.LinkPage })));
 const TvPage = lazyWithRetry(() => loadTvPage().then((m) => ({ default: m.TvPage })));
 const TvSetupPage = lazyWithRetry(() => loadTvSetupPage().then((m) => ({ default: m.TvSetupPage })));
@@ -128,6 +140,9 @@ const ROUTE_TITLES: Record<string, string> = {
   "/tv": "shell.nav.tv",
   "/tv/setup": "shell.app.title.tvSetup",
   "/pair": "shell.app.title.pair",
+  "/help": "shell.app.title.help",
+  "/share-setup": "shell.app.title.shareSetup",
+  "/import-setup": "shell.app.title.importSetup",
 };
 
 const APP_NAME = "Fetch";
@@ -139,8 +154,24 @@ function routeTitle(pathname: string): string {
   // Normalised by dropping the trailing slashes; "/" itself is a destination,
   // not padding, and stays.
   const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  const key = ROUTE_TITLES[normalised] ?? (normalised.startsWith("/person/") ? "shell.app.title.person" : "shell.app.title.notFound");
+  const key =
+    ROUTE_TITLES[normalised] ??
+    (normalised.startsWith("/person/")
+      ? "shell.app.title.person"
+      : isHelpPath(normalised)
+        ? "shell.app.title.help"
+        : "shell.app.title.notFound");
   return documentTitle(i18n.t(key));
+}
+
+/** `/help` and `/help/<session>`: Ask a helper, which needs no profile of the helper's own. */
+function isHelpPath(pathname: string): boolean {
+  return pathname === "/help" || pathname.startsWith("/help/");
+}
+
+/** `/shared/setup/<code>`: a shared setup's public page, for anyone with the link. */
+function isSharedSetupPath(pathname: string): boolean {
+  return /^\/shared\/setup\/[^/]+\/?$/.test(pathname);
 }
 
 /** "Shelf · Fetch": a page's name, then the app's. */
@@ -165,8 +196,13 @@ function preShellTitleFor(
   showsLanding: boolean
 ): string | null {
   if (pathname === "/link") return i18n.t("shell.app.title.pair");
+  if (isSharedSetupPath(pathname)) return i18n.t("shell.app.title.sharedSetup");
   if (needsSetup) return showsLanding ? null : i18n.t("shell.app.title.signIn");
-  if (needsProfile) return pathname === "/pair" ? i18n.t("shell.app.title.pair") : i18n.t("shell.app.title.whosWatching");
+  if (needsProfile) {
+    if (pathname === "/pair") return i18n.t("shell.app.title.pair");
+    if (isHelpPath(pathname.replace(/\/+$/, ""))) return i18n.t("shell.app.title.help");
+    return i18n.t("shell.app.title.whosWatching");
+  }
   return null;
 }
 
@@ -305,6 +341,20 @@ export function App() {
     );
   }
 
+  // A shared setup's link is for someone who may have no account here (or
+  // use another Fetch website altogether), so it comes before the sign-in
+  // screen and stands alone, like `/link` above. Signed in here, it also
+  // offers to add the setup on this website.
+  if (isSharedSetupPath(location.pathname)) {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        <Routes>
+          <Route path="/shared/setup/:code" element={<SharedSetupPage />} />
+        </Routes>
+      </Suspense>
+    );
+  }
+
   if (needsSetup) {
     const setupDone = (next?: unknown) => {
       // An invite link, or the plain sign-in card, has done its job; the
@@ -358,6 +408,22 @@ export function App() {
       <Suspense fallback={<LoadingFallback />}>
         <main className="mx-auto max-w-4xl px-6 py-6">
           <PairPage />
+        </main>
+      </Suspense>
+    );
+  }
+
+  // Helping someone else's TV is the account's business too: the profile it
+  // changes is the TV's, by its id, so the helper isn't first asked to pick
+  // (and unlock) one of their own. Standalone, as `/pair` is above.
+  if (needsProfile && isHelpPath(location.pathname.replace(/\/+$/, ""))) {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        <main className="mx-auto max-w-4xl px-6 py-6">
+          <Routes>
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/help/:sessionId" element={<HelpSessionPage />} />
+          </Routes>
         </main>
       </Suspense>
     );
@@ -774,6 +840,10 @@ function AppShell({
                   <Route path={SIGN_IN_PATH} element={<Navigate to="/" replace />} />
                   <Route path="/person/:tmdbId" element={<PersonPage />} />
                   <Route path="/pair" element={<KidsGate title={t("shell.app.title.pair")} reason={t("shell.app.kidsGate.pair")}><PairPage /></KidsGate>} />
+                  <Route path="/help" element={<KidsGate title={t("shell.app.title.help")} reason={t("shell.app.kidsGate.help")}><HelpPage /></KidsGate>} />
+                  <Route path="/help/:sessionId" element={<KidsGate title={t("shell.app.title.help")} reason={t("shell.app.kidsGate.help")}><HelpSessionPage /></KidsGate>} />
+                  <Route path="/share-setup" element={<KidsGate title={t("shell.app.title.shareSetup")} reason={t("shell.app.kidsGate.shareSetup")}><ShareSetupPage /></KidsGate>} />
+                  <Route path="/import-setup" element={<KidsGate title={t("shell.app.title.importSetup")} reason={t("shell.app.kidsGate.tv")}><ImportSetupPage /></KidsGate>} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>

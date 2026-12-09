@@ -374,6 +374,39 @@ class FetchWebsiteClient internal constructor(
         authed("devices/me/report", method = "PUT", body = body, profileId = profileId).close()
     }
 
+    // ─── Ask a helper ───
+    //
+    // The person at the TV asks for help; someone signed in to the website types the code shown
+    // and may then change the profile in [profileSlot] for up to an hour. See HelpSessionController.
+
+    /** Starts a session for the profile in [profileSlot] (ending any this TV had) and returns its code. */
+    suspend fun startHelp(profileSlot: Int, report: WebsiteHelpReport?): WebsiteHelpStart {
+        val body = buildJsonObject {
+            put("profileSlot", profileSlot)
+            if (report != null) put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), report))
+        }.toString()
+        return authed("devices/me/help", method = "POST", body = body).use { response ->
+            json.decodeFromString(WebsiteHelpStart.serializer(), call { response.body?.string().orEmpty() })
+        }
+    }
+
+    /** The open session, or null once it ended (Stop, the hour, or another start). */
+    suspend fun helpSession(): WebsiteHelpSession? =
+        authed("devices/me/help").use { response ->
+            json.decodeFromString(WebsiteHelpSessionBody.serializer(), call { response.body?.string().orEmpty() }).session
+        }
+
+    suspend fun putHelpReport(report: WebsiteHelpReport) {
+        val body = buildJsonObject {
+            put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), report))
+        }.toString()
+        authed("devices/me/help/report", method = "PUT", body = body).close()
+    }
+
+    suspend fun stopHelp() {
+        authed("devices/me/help", method = "DELETE").close()
+    }
+
     // ─── Watch state and lists ───
     //
     // The website as a tracking provider for the active profile. Every call names the website

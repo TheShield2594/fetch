@@ -99,6 +99,9 @@ model Account {
   invitesCreated  Invite[]  @relation("InviteCreatedBy")
   inviteRedeemed  Invite?   @relation("InviteUsedBy")
   events          AccountEvent[]
+  // TVs this account is helping fix right now (Ask a helper).
+  helping         HelpSession[]
+  setupShares     SetupShare[]
 }
 
 // What happened to an account's security, for Settings → Account: sign-ins,
@@ -263,6 +266,9 @@ model Profile {
   listLinks         ListLink[]
   // Other profiles' lists shared with this one (#1016).
   listMemberships   ListMember[]
+  // Helpers let in to fix this profile from a TV (Ask a helper).
+  helpSessions      HelpSession[]
+  setupShares       SetupShare[]
 
   @@index([accountId])
 }
@@ -713,6 +719,7 @@ model Device {
   account   Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   profileSlots DeviceProfileSlot[]
+  helpSessions HelpSession[]
 
   @@index([accountId])
 }
@@ -851,4 +858,62 @@ model ProfileConnection {
 
   @@unique([profileId, provider, externalKey])
   @@index([provider])
+}
+
+/// Ask a helper: the person at a TV shows a short code, someone signed in to
+/// this website types it in, and for an hour (or until the TV says stop) that
+/// helper may read the TV's Check everything report and change one profile's
+/// TV settings and addons. See routes/help.ts and `findHelpGrant`.
+model HelpSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  // SHA-256 of the code shown on the TV; the code itself is never stored.
+  codeHash  String   @unique
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  // The profile in use on the TV when it asked: the only one the helper may change.
+  profileId String   @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt DateTime @db.Timestamptz(6)
+  // Set by Stop on the TV, by the helper leaving, or by a new request from the TV.
+  endedAt   DateTime? @db.Timestamptz(6)
+
+  helperAccountId String?   @db.Uuid
+  helperAccount   Account?  @relation(fields: [helperAccountId], references: [id], onDelete: SetNull)
+  joinedAt        DateTime? @db.Timestamptz(6)
+  // When the helper last changed something, so the TV knows to pull at once.
+  changedAt       DateTime? @db.Timestamptz(6)
+
+  // The TV's Check everything screen, in its own words, as it last sent it.
+  report   Json?
+  reportAt DateTime? @db.Timestamptz(6)
+
+  @@index([deviceId])
+  @@index([helperAccountId])
+}
+
+/// A profile's setup shared with someone outside the home: a link (with a
+/// code) that any Fetch website can open for a week, or until it is turned
+/// off. What it holds is a snapshot taken when it was made: the addons the
+/// sharer ticked and, if they chose, their TV settings. The snapshot and the
+/// code are encrypted (lib/secret-box.ts): addon addresses often carry a key.
+model SetupShare {
+  id          String    @id @default(uuid()) @db.Uuid
+  codeHash    String    @unique
+  /// The code itself, encrypted, so the link can be shown again.
+  code        String
+  accountId   String    @db.Uuid
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profileId   String    @db.Uuid
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// The name the friend sees it from: the profile's, unless the sharer typed another.
+  label       String
+  snapshot    String
+  addonCount  Int
+  hasSettings Boolean
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt   DateTime  @db.Timestamptz(6)
+  revokedAt   DateTime? @db.Timestamptz(6)
+
+  @@index([accountId])
 }

@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -316,6 +317,20 @@ enum class AudioOutputChannels(
 /**
  * Data class representing player settings
  */
+/**
+ * What a Simple profile plays with, whatever is stored: Best match picks the file so no list of
+ * sources is ever shown, the next episode always starts, and nobody is asked whether they're
+ * still watching. The stored settings are untouched, so turning Simple off brings them back.
+ */
+fun PlayerSettings.forSimpleProfile(): PlayerSettings = copy(
+    streamAutoPlayMode = StreamAutoPlayMode.BEST_MATCH,
+    streamAutoPlayNextSourceOnFailure = true,
+    streamAutoPlayNextEpisodeEnabled = true,
+    streamAutoPlayNextEpisodeFallbackEnabled = true,
+    stillWatchingEnabled = false,
+    postPlayRecommendationsEnabled = false
+)
+
 data class PlayerSettings(
     val playerPreference: PlayerPreference = PlayerPreference.INTERNAL,
     val internalPlayerEngine: InternalPlayerEngine = InternalPlayerEngine.EXOPLAYER,
@@ -1132,7 +1147,9 @@ class PlayerSettingsDataStore @Inject constructor(
      * Flow of current player settings
      */
     val playerSettings: Flow<PlayerSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
-        playerSettingsFor(pid)
+        combine(playerSettingsFor(pid), profileManager.activeProfileSimple) { settings, simple ->
+            if (simple) settings.forSimpleProfile() else settings
+        }
     }
 
     /** One profile's player settings, whichever profile is active; the profile editor reads these. */

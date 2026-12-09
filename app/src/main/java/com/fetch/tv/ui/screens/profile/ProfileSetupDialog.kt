@@ -14,18 +14,21 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.fetch.tv.R
+import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.domain.model.UserProfile
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.theme.FetchTheme
 
-/** Choices for a new profile beyond its name and look: kids limits, shared addons, copied settings. */
+/** Choices for a new profile beyond its name and look: kids limits or Simple, shared addons, copied settings. */
 @Composable
 internal fun ProfileSetupDialog(
     mainProfileName: String,
     isKidsProfile: Boolean,
+    isSimple: Boolean,
     usesMainAddons: Boolean,
     settingsSourceLabel: String,
     onKidsProfileChange: (Boolean) -> Unit,
+    onSimpleChange: (Boolean) -> Unit,
     onUsesMainAddonsChange: (Boolean) -> Unit,
     onChooseSettingsSource: () -> Unit,
     onDismiss: () -> Unit
@@ -64,6 +67,11 @@ internal fun ProfileSetupDialog(
                 )
             )
         }
+
+        SimpleProfileToggle(
+            isSimple = isSimple,
+            onClick = { onSimpleChange(!isSimple) }
+        )
 
         Button(
             onClick = { onUsesMainAddonsChange(!usesMainAddons) },
@@ -207,6 +215,36 @@ internal fun LockProfilesOfferDialog(
             )
         ) {
             Text(stringResource(R.string.parental_pin_nudge_later))
+        }
+    }
+}
+
+/**
+ * "Simple: On", with a line saying what it does. A preset next to Kids: big text and cards, a
+ * short Home and nothing technical, for anyone who wants Fetch to be like a channel.
+ */
+@Composable
+internal fun SimpleProfileToggle(
+    isSimple: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FetchButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = FetchTheme.shapes.button
+    ) {
+        androidx.compose.foundation.layout.Column {
+            Text(
+                stringResource(
+                    R.string.profile_simple_toggle,
+                    stringResource(if (isSimple) R.string.parental_on else R.string.parental_off)
+                )
+            )
+            Text(
+                stringResource(R.string.profile_simple_toggle_sub),
+                style = FetchTheme.textStyles.spec
+            )
         }
     }
 }

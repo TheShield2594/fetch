@@ -129,6 +129,17 @@ export const tvApi = {
   removeTvAddon(profileId: string, addonId: string) {
     return request<void>(profilePath(profileId, `addons/${encodeURIComponent(addonId)}`), { method: "DELETE" });
   },
+  /**
+   * Replaces the profile's whole addon list with these, in this order. Ask a
+   * helper's "Copy my setup" is the one caller: the helper's own addons onto
+   * the TV's profile.
+   */
+  replaceTvAddons(profileId: string, addons: { manifestUrl: string; enabled: boolean; name: string }[]) {
+    return request<{ addons: TvAddon[] }>(profilePath(profileId, "addons"), {
+      method: "PUT",
+      body: JSON.stringify({ addons }),
+    });
+  },
   reorderTvAddons(profileId: string, ids: string[]) {
     return request<{ addons: TvAddon[] }>(profilePath(profileId, "addons/order"), {
       method: "PUT",

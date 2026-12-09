@@ -1,0 +1,320 @@
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
+import { findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
+import { findAddonsProfileId } from "../lib/help-session.js";
+import { getProfileDocument } from "../lib/profile-document.js";
+import { decryptSecret, encryptSecret, SECRET_CONTEXT } from "../lib/secret-box.js";
+import { normalizeManifestUrl } from "../lib/addon-manifest.js";
+import { outboundScopeForOwner } from "../lib/integration-owner.js";
+import { guardedFetch, readBodyText } from "../lib/ssrf.js";
+import { clearAttempts, getLockout, recordFailure } from "../lib/attempt-lockout.js";
+import { recordAccountEvent } from "../lib/account-events.js";
+import { UUID_V4_PATTERN } from "../lib/types.js";
+import {
+  formatSetupCode,
+  generateSetupCode,
+  hashSetupCode,
+  isFetchProfileAddon,
+  isSetupCode,
+  MAX_OPEN_SETUP_SHARES,
+  normalizeSetupCode,
+  parseRemoteSnapshot,
+  parseSetupLink,
+  SETUP_SHARE_TTL_MS,
+  type SetupSnapshot,
+} from "../lib/setup-share.js";
+
+/*
+ * Share my setup (lib/setup-share.ts).
+ *
+ * - `GET    /profiles/:id/setup-shares/candidates`  what could go in a link
+ * - `POST   /profiles/:id/setup-shares`             make a link
+ * - `GET    /setup-shares`                          the account's open links
+ * - `DELETE /setup-shares/:id`                      turn one off
+ * - `GET    /shared/setups/:code`                   a link's contents: public, the code is the credential
+ * - `POST   /setup-shares/open`                     a link or code typed on this website, from here or elsewhere
+ */
+
+const WEB_PUBLIC = (process.env.FETCH_WEB_PUBLIC ?? process.env.WEB_PUBLIC_BASE)?.trim().replace(/\/+$/, "") || null;
+const API_PUBLIC = process.env.FETCH_API_PUBLIC?.trim().replace(/\/+$/, "") || null;
+
+const NOT_FOUND = "That link isn't one, or it was turned off or has run out.";
+const REMOTE_TIMEOUT_MS = 10_000;
+const MAX_REMOTE_BYTES = 512 * 1024;
+const MAX_LABEL = 60;
+
+/** The link a friend opens: this website's page for the share, with where its API is. */
+// Null without both public addresses: the website then builds the link from
+// where it is served and its API base, so another website always knows where
+// to ask.
+export const setupShareLink = (code: string): string | null =>
+  WEB_PUBLIC && API_PUBLIC
+    ? `${WEB_PUBLIC}/shared/setup/${formatSetupCode(code)}?api=${encodeURIComponent(API_PUBLIC)}`
+    : null;
+
+const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => {
+  if (request.auth?.kind !== "session") {
+    return reply.code(403).send({ error: "Sign in to the Fetch website to share a setup", code: "session_required" });
+  }
+};
+
+/** The profile's own, never one a helper was let into (Ask a helper): only its owner shares it. */
+const requireOwnProfile = async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+  const profile = await findOwnedProfile(request, request.params.id);
+  if (!profile) return reply.code(404).send({ error: "Profile not found" });
+};
+
+/** The addons a profile's TVs run, readable, without Fetch's own. */
+const shareableAddons = async (profileId: string) => {
+  const addonsProfileId = await findAddonsProfileId(profileId);
+  const rows = await prisma.profileAddon.findMany({
+    where: { profileId: addonsProfileId },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    select: { id: true, name: true, manifestUrl: true, enabled: true },
+  });
+  return rows.flatMap((row) => {
+    const manifestUrl = decryptSecret(SECRET_CONTEXT.profileAddonManifestUrl, row.manifestUrl);
+    if (!manifestUrl || isFetchProfileAddon(manifestUrl)) return [];
+    return [{ id: row.id, name: row.name, manifestUrl, enabled: row.enabled }];
+  });
+};
+
+type ShareRow = {
+  id: string;
+  code: string;
+  label: string;
+  addonCount: number;
+  hasSettings: boolean;
+  createdAt: Date;
+  expiresAt: Date;
+  profileId: string;
+};
+
+const toShareView = (row: ShareRow) => {
+  const code = decryptSecret(SECRET_CONTEXT.setupShareCode, row.code);
+  return {
+    id: row.id,
+    profileId: row.profileId,
+    label: row.label,
+    addonCount: row.addonCount,
+    hasSettings: row.hasSettings,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+    code: code ? formatSetupCode(code) : null,
+    link: code ? setupShareLink(code) : null,
+  };
+};
+
+const openShareWhere = (now: Date) => ({ revokedAt: null, expiresAt: { gt: now } });
+
+/** An open share's contents by its code, or null. */
+const findShareByCode = async (code: string, now = new Date()) => {
+  const row = await prisma.setupShare.findUnique({ where: { codeHash: hashSetupCode(code) } });
+  if (!row || row.revokedAt || row.expiresAt <= now) return null;
+  const json = decryptSecret(SECRET_CONTEXT.setupShareSnapshot, row.snapshot);
+  if (!json) return null;
+  const snapshot = JSON.parse(json) as SetupSnapshot;
+  return { label: row.label, expiresAt: row.expiresAt.toISOString(), ...snapshot };
+};
+
+const UNREACHABLE = "That website didn't answer. Check the link, or try again later.";
+
+type OpenedShare =
+  | { share: (SetupSnapshot & { label: string; expiresAt: string }) | null }
+  | { status: number; error: string };
+
+/** Another website's share, asked of its API by this server (never the browser: see lib/setup-share.ts). */
+const openRemoteShare = async (apiBase: string, code: string, accountId: string): Promise<OpenedShare> => {
+  let response: Response | null;
+  try {
+    response = await guardedFetch(
+      `${apiBase}/shared/setups/${formatSetupCode(code)}`,
+      await outboundScopeForOwner(accountId),
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS) }
+    );
+  } catch {
+    return { status: 502, error: UNREACHABLE };
+  }
+  if (!response) return { status: 400, error: "That address isn't one this server may fetch." };
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    return response.status === 404 ? { share: null } : { status: 502, error: UNREACHABLE };
+  }
+  let share: ReturnType<typeof parseRemoteSnapshot>;
+  try {
+    share = parseRemoteSnapshot(JSON.parse(await readBodyText(response, MAX_REMOTE_BYTES)));
+  } catch {
+    share = null;
+  }
+  return share ? { share } : { status: 502, error: "That website answered, but not with a shared setup." };
+};
+
+const setupShareRoutes: FastifyPluginAsync = async (app) => {
+  // ─── The sharer ───
+
+  app.get<{ Params: { id: string } }>(
+    "/profiles/:id/setup-shares/candidates",
+    { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
+    async (request) => {
+      const [addons, settings] = await Promise.all([
+        shareableAddons(request.profileId!),
+        getProfileDocument(request.profileId!, "tv-settings"),
+      ]);
+      return { addons, hasSettings: settings !== null };
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    "/profiles/:id/setup-shares",
+    {
+      preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile],
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
+      const profileId = request.profileId!;
+      const body = (request.body ?? {}) as { addonIds?: unknown; includeSettings?: unknown; label?: unknown };
+      const addonIds = Array.isArray(body.addonIds) ? body.addonIds.filter((id) => typeof id === "string") : null;
+      if (!addonIds || typeof body.includeSettings !== "boolean") {
+        return reply.code(400).send({ error: "addonIds (a list) and includeSettings (true or false) are required" });
+      }
+      const profile = await prisma.profile.findUnique({
+        where: { id: profileId },
+        select: { name: true, isKidsProfile: true },
+      });
+      if (!profile) return reply.code(404).send({ error: "Profile not found" });
+      if (profile.isKidsProfile) return reply.code(403).send({ error: "A kids profile's setup can't be shared" });
+
+      const chosen = new Set(addonIds);
+      const addons = (await shareableAddons(profileId))
+        .filter((addon) => chosen.has(addon.id))
+        .map(({ name, manifestUrl }) => ({ name, manifestUrl }));
+      const settingsDoc = body.includeSettings ? await getProfileDocument(profileId, "tv-settings") : null;
+      const settings =
+        settingsDoc && settingsDoc.document && typeof settingsDoc.document === "object" && !Array.isArray(settingsDoc.document)
+          ? (settingsDoc.document as Record<string, unknown>)
+          : null;
+      if (addons.length === 0 && !settings) {
+        return reply.code(400).send({ error: "Pick at least one addon, or share your settings" });
+      }
+
+      const now = new Date();
+      const open = await prisma.setupShare.count({ where: { accountId, ...openShareWhere(now) } });
+      if (open >= MAX_OPEN_SETUP_SHARES) {
+        return reply.code(409).send({ error: "You have too many links open. Turn one off first." });
+      }
+
+      const label =
+        typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, MAX_LABEL) : profile.name;
+      const snapshot: SetupSnapshot = { addons, settings };
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = generateSetupCode();
+        try {
+          const created = await prisma.setupShare.create({
+            data: {
+              codeHash: hashSetupCode(code),
+              code: encryptSecret(SECRET_CONTEXT.setupShareCode, code),
+              accountId,
+              profileId,
+              label,
+              snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
+              addonCount: addons.length,
+              hasSettings: settings !== null,
+              expiresAt: new Date(now.getTime() + SETUP_SHARE_TTL_MS),
+            },
+          });
+          await recordAccountEvent(accountId, "setup_shared", { request, detail: label });
+          return reply.code(201).send({ share: toShareView(created) });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+          throw error;
+        }
+      }
+      return reply.code(503).send({ error: "Couldn't make a link. Try again." });
+    }
+  );
+
+  app.get("/setup-shares", { preHandler: requireSignedIn }, async (request) => {
+    const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
+    const rows = await prisma.setupShare.findMany({
+      where: { accountId, ...openShareWhere(new Date()) },
+      orderBy: { createdAt: "desc" },
+    });
+    return { shares: rows.map(toShareView) };
+  });
+
+  app.delete<{ Params: { id: string } }>("/setup-shares/:id", { preHandler: requireSignedIn }, async (request, reply) => {
+    const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
+    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(404).send({ error: "Not found" });
+    await prisma.setupShare.updateMany({
+      where: { id: request.params.id, accountId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return reply.code(204).send();
+  });
+
+  // ─── The friend ───
+
+  // Public: another website's server asks here (and this website's page for
+  // the link). One answer for every way of being wrong.
+  app.get<{ Params: { code: string } }>(
+    "/shared/setups/:code",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const code = normalizeSetupCode(request.params.code);
+      const share = isSetupCode(code) ? await findShareByCode(code) : null;
+      reply.header("Cache-Control", "no-store");
+      if (!share) return reply.code(404).send({ error: NOT_FOUND });
+      return share;
+    }
+  );
+
+  app.post<{ Body: unknown }>(
+    "/setup-shares/open",
+    { preHandler: requireSignedIn, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
+      const raw = (request.body as { link?: unknown } | null)?.link;
+      const parsed = typeof raw === "string" ? parseSetupLink(raw) : null;
+      if (!parsed) {
+        return reply.code(400).send({ error: "Paste the whole link, or the twelve-character code" });
+      }
+
+      // Wrong codes lock this account out for a while, here as for help codes.
+      const lockKey = `setupcodeattempts:${accountId}`;
+      const lockout = await getLockout(lockKey);
+      if (lockout.locked) {
+        return reply.code(429).header("Retry-After", String(lockout.retryAfterSec)).send({
+          error: "Too many wrong links. Wait a few minutes and try again.",
+          retryAfterSec: lockout.retryAfterSec,
+        });
+      }
+
+      const here = parsed.apiBase === null || (API_PUBLIC !== null && parsed.apiBase === API_PUBLIC);
+      const opened = here
+        ? { share: await findShareByCode(parsed.code) }
+        : await openRemoteShare(parsed.apiBase!, parsed.code, accountId);
+      if ("error" in opened) return reply.code(opened.status).send({ error: opened.error });
+      const { share } = opened;
+      if (!share) {
+        await recordFailure(lockKey);
+        return reply.code(404).send({ error: NOT_FOUND });
+      }
+      await clearAttempts(lockKey);
+      return {
+        share: {
+          label: share.label,
+          expiresAt: share.expiresAt,
+          fromThisWebsite: here,
+          addons: share.addons
+            .map((addon) => ({ name: addon.name, manifestUrl: normalizeManifestUrl(addon.manifestUrl) }))
+            .filter((addon): addon is { name: string; manifestUrl: string } => addon.manifestUrl !== null),
+          settings: share.settings,
+        },
+      };
+    }
+  );
+};
+
+export default setupShareRoutes;

@@ -23,6 +23,10 @@
         "profile": "Profile",
         "tvSetup": "Set up your TV or computer",
         "pair": "Sign in a TV",
+        "help": "Help someone's TV",
+        "shareSetup": "Share my setup",
+        "importSetup": "Import a setup",
+        "sharedSetup": "Shared setup",
         "person": "Person",
         "notFound": "Page not found",
         "signIn": "Sign in",
@@ -31,7 +35,9 @@
       "kidsGate": {
         "settings": "Settings are",
         "tv": "Managing the TV is",
-        "pair": "Signing in a TV is"
+        "pair": "Signing in a TV is",
+        "help": "Helping with someone's TV is",
+        "shareSetup": "Sharing a setup is"
       }
     },
     "sidebar": {

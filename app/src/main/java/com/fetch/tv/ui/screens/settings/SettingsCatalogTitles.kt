@@ -337,6 +337,8 @@ internal val tvSettingsTitles: Map<String, Int> = mapOf(
     "check_storage_title" to R.string.check_storage_title,
     "check_update_title" to R.string.check_update_title,
     "check_clock_title" to R.string.check_clock_title,
+    "help_section_title" to R.string.help_section_title,
+    "help_get_help" to R.string.help_get_help,
     "phone_hub_title" to R.string.phone_hub_title,
     "phone_hub_open" to R.string.phone_hub_open,
     "settings_advanced" to R.string.settings_advanced,

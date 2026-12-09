@@ -59,6 +59,8 @@ const KEY = "[A-Za-z0-9_-]{43}";
 const PUBLIC_SHARE_PATHS = [
   new RegExp(`^/calendar/feed/${UUID}/${KEY}/calendar\\.ics$`, "i"),
   new RegExp(`^/shared/lists/${UUID}/${KEY}$`, "i"),
+  // Share my setup: the code in the path is the credential (lib/setup-share.ts).
+  /^\/shared\/setups\/[A-Za-z0-9-]{12,20}$/,
 ];
 
 /**

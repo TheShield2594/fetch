@@ -1,0 +1,283 @@
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { AlertCircle, LogOut } from "lucide-react";
+import type { TvSettingSectionId } from "@fetch/shared/tv-settings";
+import { ApiError } from "../api";
+import { helpApi, type HelperSession } from "../api/help";
+import { DotSpinner } from "../components/DotSpinner";
+import { PageFrame, PageHeader } from "../components/PageFrame";
+import { SelectField } from "../components/SelectField";
+import { SECTION_TITLE } from "../components/typography";
+import { ConfirmReview } from "../components/ConfirmReview";
+import { CopySetupSection } from "../components/help/CopySetupSection";
+import { HelpAddonsSection } from "../components/help/HelpAddonsSection";
+import { HelpReportSection } from "../components/help/HelpReportSection";
+import { TvSettingsForm } from "../components/tv/TvSettingsForm";
+import { useCountdown } from "../hooks/useCountdown";
+import { userMessage } from "../utils/userMessage";
+
+/** How often the page asks for the session: a new report, or the TV pressing Stop. */
+export const HELP_POLL_MS = 10_000;
+
+const SETTINGS_SECTIONS: { id: TvSettingSectionId; label: string }[] = [
+  { id: "playback", label: "Playback" },
+  { id: "streams", label: "Streams" },
+  { id: "subtitles", label: "Subtitles" },
+  { id: "appearance", label: "Appearance" },
+  { id: "layout", label: "Layout" },
+  { id: "content", label: "Content and metadata" },
+];
+
+function timeLeftText(seconds: number): string {
+  if (seconds <= 0) return "Time's up";
+  if (seconds < 60) return "Less than a minute left";
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes === 1 ? "" : "s"} left`;
+}
+
+function TimeLeft({ expiresAt }: { expiresAt: string }) {
+  const seconds = useCountdown(Date.parse(expiresAt));
+  return <>{timeLeftText(seconds)}</>;
+}
+
+function HelpSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="glass-panel space-y-4 rounded-2xl border p-5 sm:p-6"
+      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+    >
+      <h2 id={id} className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Why the session is over, in the helper's words. */
+function endedMessage(session: HelperSession, left: boolean): string {
+  if (left) return `You stopped helping ${session.deviceName}.`;
+  if (Date.parse(session.expiresAt) <= Date.now()) return `The hour is up: help on ${session.deviceName} has ended.`;
+  return `${session.deviceName} ended help. Ask them to press Get help again if there's more to fix.`;
+}
+
+/**
+ * `/help/:sessionId`: the helped TV's report, its addons, its settings and
+ * Copy my setup, for as long as the TV keeps the session open.
+ */
+export function HelpSessionPage() {
+  const { sessionId = "" } = useParams();
+  const [session, setSession] = useState<HelperSession | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [left, setLeft] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [settingsSection, setSettingsSection] = useState<TvSettingSectionId>("playback");
+  // Bumped after Copy my setup, so the lists below read what it wrote.
+  const [copiedAt, setCopiedAt] = useState(0);
+  const settingsSelectId = useId();
+  const endedRef = useRef<HTMLParagraphElement>(null);
+
+  const open = session?.open === true && !left;
+
+  const fetchSession = useCallback(
+    (signal?: AbortSignal) =>
+      helpApi.getHelpSession(sessionId, signal).then(
+        (result) => {
+          if (signal?.aborted) return;
+          setSession(result.session);
+          setLoadError(null);
+        },
+        (err: unknown) => {
+          if (signal?.aborted) return;
+          // Only shown while there is nothing on screen; a failed poll keeps what is.
+          setLoadError(
+            err instanceof ApiError && err.status === 404
+              ? "This help session isn't there. The code may be for someone else, or it ended a while ago."
+              : userMessage(err, "Couldn't load this help session."),
+          );
+        },
+      ),
+    [sessionId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchSession(controller.signal);
+    return () => controller.abort();
+  }, [fetchSession]);
+
+  // Asks again every few seconds while the session is open; stops for good
+  // once the TV (or the hour, or this helper) has ended it.
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const id = setInterval(() => void fetchSession(controller.signal), HELP_POLL_MS);
+    return () => {
+      clearInterval(id);
+      controller.abort();
+    };
+  }, [open, fetchSession]);
+
+  const ended = session !== null && !open;
+  useEffect(() => {
+    if (ended) endedRef.current?.focus();
+  }, [ended]);
+
+  const leave = async () => {
+    setLeaving(true);
+    setLeaveError(null);
+    try {
+      await helpApi.leaveHelpSession(sessionId);
+      setLeft(true);
+      setConfirmingLeave(false);
+    } catch (err) {
+      setLeaveError(userMessage(err, "Couldn't stop helping. Try again."));
+    } finally {
+      setLeaving(false);
+    }
+  };
+
+  if (!session) {
+    return (
+      <PageFrame className="space-y-4">
+        <PageHeader title="Help someone's TV" className="" />
+        {loadError ? (
+          <div className="space-y-3">
+            <p role="alert" className="flex items-center gap-2 text-sm text-danger">
+              <AlertCircle size={16} aria-hidden="true" /> {loadError}
+            </p>
+            <Link to="/help" className="btn-secondary">
+              Type a code
+            </Link>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+            <DotSpinner size={16} /> Loading…
+          </div>
+        )}
+      </PageFrame>
+    );
+  }
+
+  const { profile, deviceName } = session;
+
+  return (
+    <PageFrame className="space-y-6">
+      <PageHeader
+        title={`Helping ${deviceName} · ${profile.name}`}
+        className=""
+        summary={
+          open ? (
+            <p>
+              <TimeLeft key={session.expiresAt} expiresAt={session.expiresAt} />. Changes reach the TV within a few
+              seconds.
+            </p>
+          ) : undefined
+        }
+        actions={
+          open && !confirmingLeave ? (
+            <button type="button" className="btn-secondary" onClick={() => setConfirmingLeave(true)}>
+              <LogOut size={16} aria-hidden="true" /> Leave
+            </button>
+          ) : undefined
+        }
+      />
+
+      {open && confirmingLeave && (
+        <ConfirmReview
+          className="max-w-xl space-y-3 rounded-xl border p-3"
+          label="Stop helping?"
+          message={
+            <>
+              Stop helping {deviceName}? The code stops working, and they&apos;d need to press Get help again for you to
+              come back.
+            </>
+          }
+          confirmLabel="Stop helping"
+          icon={<LogOut size={14} />}
+          onConfirm={() => void leave()}
+          onCancel={() => setConfirmingLeave(false)}
+          busy={leaving}
+          error={leaveError}
+        />
+      )}
+
+      {ended && (
+        <div
+          className="space-y-3 rounded-2xl border px-4 py-3"
+          style={{
+            borderColor: "var(--border-strong)",
+            background: "var(--surface-strong)",
+          }}
+        >
+          <p
+            ref={endedRef}
+            tabIndex={-1}
+            role="status"
+            className="text-sm font-medium focus:outline-none"
+            style={{ color: "var(--text)" }}
+          >
+            {endedMessage(session, left)}
+          </p>
+          <Link to="/help" className="btn-secondary btn-sm">
+            Help with another code
+          </Link>
+        </div>
+      )}
+
+      <HelpSection id="help-check" title="Check everything">
+        <HelpReportSection report={session.report} reportAt={session.reportAt} deviceName={deviceName} />
+      </HelpSection>
+
+      {open && (
+        <>
+          <HelpSection id="help-addons" title="Addons">
+            <HelpAddonsSection
+              profile={profile}
+              addonsProfileId={session.addonsProfileId}
+              report={session.report}
+              disabled={!open}
+              reloadKey={copiedAt}
+            />
+          </HelpSection>
+
+          <HelpSection id="help-settings" title="Settings">
+            <div className="flex max-w-xs flex-col gap-1">
+              <label htmlFor={settingsSelectId} className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+                Which settings
+              </label>
+              <SelectField
+                id={settingsSelectId}
+                value={settingsSection}
+                onChange={(event) => setSettingsSection(event.target.value as TvSettingSectionId)}
+                className="w-full rounded-xl px-4 py-2.5 text-sm"
+                wrapperClassName="w-full"
+                chevronSize={16}
+              >
+                {SETTINGS_SECTIONS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+            <TvSettingsForm key={`${settingsSection}:${copiedAt}`} section={settingsSection} profile={profile} />
+          </HelpSection>
+
+          <HelpSection id="help-copy" title="Copy my setup">
+            <CopySetupSection
+              profile={profile}
+              addonsProfileId={session.addonsProfileId}
+              deviceName={deviceName}
+              disabled={!open}
+              onCopied={() => setCopiedAt((n) => n + 1)}
+            />
+          </HelpSection>
+        </>
+      )}
+    </PageFrame>
+  );
+}

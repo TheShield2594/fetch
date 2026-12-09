@@ -51,6 +51,8 @@ import { authApi } from "./api/auth";
 import { dataApi } from "./api/data";
 export type { DuplicateWatchGroup, ExternalImportFormat, StremioImportState } from "./api/data";
 import { devicesApi } from "./api/devices";
+// Share my setup's calls live in ./api/setupShares and are imported by its
+// own (lazy) pages, so they stay out of the first load.
 import { discoverApi } from "./api/discover";
 import { integrationsApi } from "./api/integrations";
 export type {

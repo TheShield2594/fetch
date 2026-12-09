@@ -133,6 +133,55 @@ own limits (kids rules included) or add a profile.
 
 The Stremio addon keeps its per-profile secret URL, which already works.
 
+### Ask a helper
+
+On a paired TV, Settings → Check everything → **Get help** shows a short code
+(`ABC-DEF`). Anyone signed in to the same Fetch website types it on the
+website's Help page (`/help`) and sees that TV's Check everything screen, in the
+TV's own words, with its addons and how each is answering. From there they can
+change the active profile's settings, turn a broken addon off, or copy their own
+profile's setup over. The TV notices a change within a few seconds and pulls it
+at once, so the helper sees it take effect.
+
+- Only the TV starts it; it ends after an hour, or when the TV's owner selects
+  Stop (or the helper leaves). While a helper is connected the TV shows a banner
+  over everything, the player included, naming them.
+- The grant covers that one profile and only through the profile routes the
+  website already uses (`resolveProfileParam` in `web/apps/api/src/lib/profile.ts`);
+  it skips the profile's PIN, as the TV owner asked for help, but never reaches
+  the account itself. A profile set to use the main profile's addons runs that
+  list on the TV, so the helper may change the main profile's addons (and only
+  those) while the session is open. Codes are stored hashed, wrong codes count toward a lockout,
+  and a join shows in Recent activity ("A helper joined a TV").
+- API: `POST|GET|DELETE /devices/me/help` and `PUT /devices/me/help/report`
+  (the TV), `POST /help/join` and `GET|DELETE /help/sessions/:id` (the helper),
+  in `web/apps/api/src/routes/help.ts`. On the TV: `HelpSessionController` and
+  `HelperBanner`. Hidden when the TV isn't paired.
+- The TV reports each addon's address; the website swaps it for its own id for
+  that addon and stores only the id, so two addons with one name are told apart
+  and no address (which may hold a key) is kept with the report.
+- Leaving ends the session for both sides; the TV shows a new code next time.
+
+### Share my setup
+
+For a friend or relative outside the home, who may use another Fetch website:
+the sharer makes a link (`<website>/shared/setup/ABCD-EFGH-JKMN?api=<api>`) that
+lasts a week and can be turned off sooner. It holds a snapshot of the addons
+they tick and, if they choose, their TV settings. Addons whose address looks
+like it carries a personal key (debrid and the like) start unticked and say so,
+and the profile's own Fetch addon is never offered. The snapshot and code are
+encrypted at rest.
+
+The friend opens the link (a public page that names the addons, never their
+addresses) and pastes it into Import a setup on their own website, which adds
+the addons next to theirs and, if they choose, replaces their TV settings. The
+friend's **server** fetches the share from the sharer's API
+(`GET /shared/setups/:code`, public, rate-limited) through the guarded fetcher,
+because the website's `connect-src` only allows its own API. A bare code works
+on the website it was made on. Wrong links count toward a lockout, kids
+profiles can't share, a helper can't share the profile they were let into,
+and a new link shows in Recent activity. API: `web/apps/api/src/routes/setup-shares.ts`.
+
 ## Choosing a backend
 
 Settings → Account starts with a **Sync** row with two choices:

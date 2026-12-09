@@ -302,3 +302,60 @@ data class WebsiteCalendarEntry(
 
 @Serializable
 internal data class WebsiteCalendarBody(val calendar: List<WebsiteCalendarEntry> = emptyList())
+
+/** What `POST /devices/me/help` answers: the code to read out, and where the helper types it. */
+@Serializable
+data class WebsiteHelpStart(
+    val id: String,
+    val code: String,
+    val expiresAt: String,
+    val helpUrl: String? = null,
+    val helper: WebsiteHelper? = null,
+    val pollIntervalSec: Int = 5
+)
+
+/** An open help session as the TV sees it. [changedAt] moves each time the helper changes something. */
+@Serializable
+data class WebsiteHelpSession(
+    val id: String,
+    val expiresAt: String,
+    val helper: WebsiteHelper? = null,
+    val changedAt: String? = null,
+    val pollIntervalSec: Int = 5
+)
+
+@Serializable
+data class WebsiteHelper(val name: String)
+
+@Serializable
+internal data class WebsiteHelpSessionBody(val session: WebsiteHelpSession? = null)
+
+/** The Check everything screen in this TV's own words, for the helper's page. */
+@Serializable
+data class WebsiteHelpReport(
+    val rows: List<WebsiteHelpReportRow>,
+    val addons: List<WebsiteHelpReportAddon> = emptyList(),
+    val appVersion: String? = null
+)
+
+@Serializable
+data class WebsiteHelpReportRow(
+    val key: String,
+    /** "good", "attention" or "checking". */
+    val tone: String,
+    val title: String,
+    val detail: String
+)
+
+@Serializable
+data class WebsiteHelpReportAddon(
+    val name: String,
+    val enabled: Boolean,
+    /** "ok", "slow", "failing" or "unknown". */
+    val status: String,
+    /**
+     * The manifest address, so the website can tell which of its addons this is. The website keeps
+     * only its own id for the addon, never this address.
+     */
+    val manifestUrl: String? = null
+)

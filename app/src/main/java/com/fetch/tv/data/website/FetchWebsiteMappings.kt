@@ -30,7 +30,9 @@ object FetchWebsiteMappings {
         // signed in to it.
         avatarUrl = null,
         profileBackgroundId = remote.profileBackgroundId,
-        profileBackgroundUrl = local?.profileBackgroundUrl?.takeIf { remote.profileBackgroundId == local.profileBackgroundId }
+        profileBackgroundUrl = local?.profileBackgroundUrl?.takeIf { remote.profileBackgroundId == local.profileBackgroundId },
+        // Kept on this TV: the website doesn't carry Simple profiles yet.
+        isSimple = local?.isSimple == true
     )
 
     /** The website's parental settings as the TV enforces them. */

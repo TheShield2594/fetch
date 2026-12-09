@@ -212,6 +212,9 @@ private const val SIDEBAR_AUTO_COLLAPSE_DELAY_MS = 3_000L
 // guards against phone-sized scales (up to 2.0) reaching TV layouts.
 private const val MAX_SUPPORTED_FONT_SCALE = 1.3f
 
+/** How much bigger text is on a Simple profile, still within [MAX_SUPPORTED_FONT_SCALE]. */
+private const val SIMPLE_PROFILE_FONT_SCALE = 1.2f
+
 private const val STATE_LAUNCH_PENDING = "fetch.launch_pending"
 private const val STATE_DEEP_LINK_PENDING = "fetch.deep_link_pending"
 
@@ -309,6 +312,9 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var deepLinkHandler: dagger.Lazy<DeepLinkHandler>
+
+    @Inject
+    lateinit var helpSessionController: dagger.Lazy<com.fetch.tv.core.help.HelpSessionController>
 
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
@@ -572,10 +578,13 @@ open class MainActivity : ComponentActivity() {
                     else -> FetchScrollDefaults.reducedMotionScrollSpec
                 }
                 val systemDensity = LocalDensity.current
-                val clampedFontScaleDensity = remember(systemDensity) {
+                // A Simple profile reads bigger, up to the same cap as the system's own text size.
+                val simpleProfile = activeProfile?.isSimple == true
+                val clampedFontScaleDensity = remember(systemDensity, simpleProfile) {
+                    val scale = if (simpleProfile) SIMPLE_PROFILE_FONT_SCALE else 1f
                     Density(
                         density = systemDensity.density,
-                        fontScale = systemDensity.fontScale.coerceAtMost(MAX_SUPPORTED_FONT_SCALE)
+                        fontScale = (systemDensity.fontScale * scale).coerceAtMost(MAX_SUPPORTED_FONT_SCALE)
                     )
                 }
                 val highlighterEnabled = BuildConfig.IS_DEBUG_BUILD && mainUiPrefs.composeHighlighterEnabled
@@ -643,7 +652,11 @@ open class MainActivity : ComponentActivity() {
                     com.fetch.tv.core.player.LocalTrailerPlayerPool provides trailerPlayerPool,
                     LocalSplashBackground provides splashBackground,
                     LocalStartupLoadingState provides startupLoadingState,
-                    LocalStartupSplashEnabled provides startupSplashEnabled
+                    LocalStartupSplashEnabled provides startupSplashEnabled,
+                    com.fetch.tv.ui.components.LocalSimpleProfile provides simpleProfile,
+                    // "Best picture · Cinema sound · Starts now" in Essential mode and on a Simple profile.
+                    com.fetch.tv.ui.components.LocalPlainSpecLines provides
+                        (simpleProfile || mainUiPrefs.experienceMode == ExperienceMode.ESSENTIAL)
                 ) {
                 val transparentPlayerBackdrop = PlayerWindowBackdrop.isTransparentRequested
                 Surface(
@@ -1243,6 +1256,9 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
                 } 
+                    // Ask a helper: while someone is helping from the website, the TV says so.
+                    // Shown over everything, the player too: it says someone else can change things.
+                    com.fetch.tv.ui.help.HelperBanner(controller = helpSessionController.get())
             } 
         } 
     }

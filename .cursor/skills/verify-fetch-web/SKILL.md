@@ -164,7 +164,7 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   Expected on this stack: `503` from `/api/trending…` and `/api/meta/…/bundle`
   (no TMDB key); `404` from `/api/ratings/<type>/<id>` when a title panel opens on
   an unrated title; and deliberate failures: `401`s from the wrong password in
-  `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
+  `sign-in`, the wrong PIN in `profiles` and `import-setup-pin`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
   and the two in `imdb-simkl-import`; in `home-folders`, `503`s from

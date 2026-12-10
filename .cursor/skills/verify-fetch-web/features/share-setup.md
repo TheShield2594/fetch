@@ -64,6 +64,34 @@ note), ticks "Use their TV settings" → Add; checks Guest's addons and
 keeps the addon. Cleanup stops any open link in the UI, deletes Guest, removes
 Default's addons and restores its settings and collections. TMDB is not needed.
 
+### Into a profile with a PIN
+
+```bash
+node $F/scripts/web.cjs "$RUN" run $F/journeys/import-setup-pin.cjs
+```
+
+`import-setup-pin.cjs` needs Default to be the only profile, with no addons on
+its TV and no open links. Through the API it adds the stand-in addon, Skip
+forward 30 s, a folder row "Shows for Locked", and a profile "Locked" with PIN
+2468. Then it:
+- shares from Default. "Share the setup of" offers "Locked (has a PIN)",
+  disabled;
+- opens the link on Import setup as Default. "Add to" offers "Locked (has a
+  PIN)", disabled, with "To add to a profile with a PIN, open that profile on
+  this website first.";
+- switches to Locked through "Switch profile": wrong PIN 9999 gives "Incorrect
+  PIN.", then 2468 and "Unlock";
+- opens the link again. "Add to" is now Locked and enabled, and as the open
+  profile it takes the folder row too;
+- adds everything. The done message is "Added 1 addon and their settings to
+  Locked. Added 1 Home folder row to Locked. …";
+- reads Locked's addons, `settings/tv` and collections with the profile's own
+  token, from `POST /profiles/<id>/verify {pin}` sent as `x-profile-id` plus
+  `x-profile-token`.
+
+Cleanup switches back to Default, stops the link, deletes Locked (`DELETE
+/profiles/<id>` with `{ currentPin }`) and restores Default.
+
 ### From another Fetch website (two stacks)
 
 ```bash
@@ -107,6 +135,15 @@ for a second pass. Both Defaults must be the only profile, with no addons.
   addons ("Added 1 addon to Guest.").
 - Home folders can't be added to another profile from Import setup; driving
   that needs switching the website to the target profile first (not mapped).
+- A PIN keeps the plain API token out of that profile's data: `GET
+  /profiles/<id>/addons` answers `401 profile_verification_required`. Read it
+  with a profile token from `/profiles/<id>/verify`. That route allows 10 calls
+  a minute, and the PIN entries in the UI count too. Verify once per run and
+  reuse the token. The first version verified on every read, and two quick runs
+  used up the limit. The reads came back empty, then `profiles` couldn't unlock
+  and `kids-no-pin-warning` failed half-way, leaving PIN 1357 on Default. Leave
+  a minute between PIN-heavy journeys (`import-setup-pin`, `profiles`,
+  `kids-no-pin-warning`, `kids-profiles`).
 - On one stack every link is "from this website" only by accident of
   configuration. `here` in `POST /setup-shares/open` means the link's `?api=`
   equals this server's `FETCH_API_PUBLIC`, which `fetchctl` derives from

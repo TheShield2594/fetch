@@ -1457,11 +1457,9 @@
     <string name="search_no_results_filter_subtitle">Essayez un autre filtre, ou Tout.</string>
 
     <string name="library_title">Bibliothèque</string>
-    <string name="library_filter_list">Liste</string>
     <string name="library_filter_type">Type</string>
     <string name="library_filter_sort">Tri</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">Année</string>
     <string name="library_filter_watched">Vus</string>
     <string name="library_watched_filter_all">Tous</string>
     <string name="library_watched_filter_watched">Vus</string>

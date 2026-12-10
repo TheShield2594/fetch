@@ -1436,11 +1436,9 @@
     <string name="search_no_results_filter_subtitle">Hãy thử bộ lọc khác, hoặc Tất cả.</string>
 
     <string name="library_title">Thư viện</string>
-    <string name="library_filter_list">Danh sách</string>
     <string name="library_filter_type">Loại</string>
     <string name="library_filter_sort">Sắp xếp</string>
     <string name="library_filter_genre">Thể loại</string>
-    <string name="library_filter_year">Năm</string>
     <string name="library_filter_watched">Đã xem</string>
     <string name="library_watched_filter_all">Tất cả</string>
     <string name="library_watched_filter_watched">Đã xem</string>

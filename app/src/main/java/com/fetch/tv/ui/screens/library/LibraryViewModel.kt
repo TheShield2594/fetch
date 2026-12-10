@@ -77,22 +77,17 @@ enum class LibrarySortOption(
     TITLE_DESC("title_desc", R.string.library_sort_title_desc);
 
     companion object {
-        val TrackingOptions = listOf(DEFAULT, ADDED_DESC, ADDED_ASC, TITLE_ASC, TITLE_DESC)
-        val MdbListOptions = listOf(DEFAULT, ADDED_DESC, ADDED_ASC, RELEASED_DESC, RELEASED_ASC, TITLE_ASC, TITLE_DESC)
-        val LocalOptions = listOf(ADDED_DESC, ADDED_ASC, TITLE_ASC, TITLE_DESC)
+        /** A provider's lists: its own order first, then the sorts every source offers. */
+        val ProviderOptions = listOf(DEFAULT, ADDED_DESC, ADDED_ASC, RELEASED_DESC, RELEASED_ASC, TITLE_ASC, TITLE_DESC)
+        /** This TV's own lists have no order of their own beyond when titles were added. */
+        val LocalOptions = listOf(ADDED_DESC, ADDED_ASC, RELEASED_DESC, RELEASED_ASC, TITLE_ASC, TITLE_DESC)
     }
 }
 
 enum class LibraryWatchedFilter(val key: String, val labelResId: Int) {
     ALL("all", R.string.library_watched_filter_all),
     WATCHED("watched", R.string.library_watched_filter_watched),
-    UNWATCHED("unwatched", R.string.library_watched_filter_unwatched),
-
-    /**
-     * Movies whose Best match is saved and fresh, so Play starts them at once: the same check as
-     * Home's ready dot and "Ready tonight". Offered only while at least one title is ready.
-     */
-    READY("ready", R.string.library_watched_filter_ready);
+    UNWATCHED("unwatched", R.string.library_watched_filter_unwatched);
 }
 
 /**
@@ -126,13 +121,36 @@ internal fun libraryListSelection(
         ?: scoped.firstOrNull()?.key
 }
 
-/** The watched filters to offer: Ready to play only while something is ready, or it's chosen. */
-internal fun libraryWatchedFilterOptions(
-    anythingReady: Boolean,
-    selected: LibraryWatchedFilter
-): List<LibraryWatchedFilter> = LibraryWatchedFilter.entries.filter {
-    it != LibraryWatchedFilter.READY || anythingReady || selected == LibraryWatchedFilter.READY
+/**
+ * Whether the Ready to play toggle is offered: while some title is ready (its Best match saved and
+ * fresh, the check behind Home's ready dot and "Ready tonight"), or while it is on, so it can be
+ * turned off after the picks have expired.
+ */
+internal fun libraryReadyToggleShown(anythingReady: Boolean, readyOnly: Boolean): Boolean = anythingReady || readyOnly
+
+/** One list on the Lists tab's tiles: its name, how many titles it holds, and a few posters. */
+data class LibraryListTile(
+    val list: LibraryListTab,
+    val count: Int,
+    val posters: List<String>
+)
+
+/** The tiles for [lists], counted over [items] (what the profile may see), in the lists' order. */
+internal fun libraryListTiles(
+    lists: List<LibraryListTab>,
+    items: List<LibraryEntry>,
+    maxPosters: Int = LIST_TILE_POSTERS
+): List<LibraryListTile> = lists.map { list ->
+    val held = items.filter { list.key in it.listKeys }
+        .sortedByDescending { it.listAddedAt[list.key] ?: it.listedAt }
+    LibraryListTile(
+        list = list,
+        count = held.size,
+        posters = held.asSequence().mapNotNull { it.poster?.takeIf(String::isNotBlank) }.take(maxPosters).toList()
+    )
 }
+
+private const val LIST_TILE_POSTERS = 3
 
 /**
  * Saved progress (0..1) by content id, from the Continue Watching list: each title's latest play,
@@ -223,11 +241,13 @@ data class LibraryUiState(
     val sortSelectionVersion: Long = 0L,
     val providerSortOrder: LibraryProviderOrder? = null,
     val availableGenres: List<FilterOption> = emptyList(),
-    val availableYears: List<FilterOption> = emptyList(),
     val selectedGenre: String? = null,
-    val selectedYear: String? = null,
     val selectedWatchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
-    // True when the list and type hold items but the genre, year or watched filter hides them all,
+    /** Only titles whose Best match is ready, so Play starts them at once. Not remembered. */
+    val readyOnly: Boolean = false,
+    /** The Lists tab's tiles: every list in [listScope] LISTS, with its count and posters. */
+    val listTiles: List<LibraryListTile> = emptyList(),
+    // True when the list and type hold items but the genre, watched or ready filter hides them all,
     // so the empty grid says "nothing matches" and offers to clear the filters (#327).
     val filtersHideAllItems: Boolean = false,
     val watchedMovieIds: Set<String> = emptySet(),
@@ -516,11 +536,6 @@ class LibraryViewModel @Inject constructor(
     /** The full meta of a title, when a prefetch or the detail page has cached it. */
     fun cachedMeta(id: String, type: String): com.fetch.tv.domain.model.Meta? = metaPrefetcher.cachedMeta(id, type)
 
-    /** The Layout setting for the hero band over the grid (#852). */
-    val heroEnabled: StateFlow<Boolean> = layoutPreferenceDataStore.browseHeroEnabled
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
     fun getCachedBackdrop(id: String, type: String): String? = metaPrefetcher.cachedBackdrop(id, type)
 
     /** Landscape art for an activity card from the cached meta (#848); null when not cached. */
@@ -574,14 +589,6 @@ class LibraryViewModel @Inject constructor(
         saveFilters(setOf(com.fetch.tv.data.local.StoredLibraryFilterField.GENRE))
     }
 
-    fun onSelectYear(key: String?) {
-        _uiState.update { current ->
-            val updated = current.copy(selectedYear = key)
-            updated.withVisibleItems()
-        }
-        saveFilters(setOf(com.fetch.tv.data.local.StoredLibraryFilterField.YEAR))
-    }
-
     fun onSelectWatchedFilter(filter: LibraryWatchedFilter) {
         _uiState.update { current ->
             val updated = current.copy(selectedWatchedFilter = filter)
@@ -590,9 +597,15 @@ class LibraryViewModel @Inject constructor(
         saveFilters(setOf(com.fetch.tv.data.local.StoredLibraryFilterField.SHOW))
     }
 
+    /** The Ready to play chip: on, only titles that start at once; off, everything again. */
+    fun onToggleReadyOnly() {
+        _uiState.update { current -> current.copy(readyOnly = !current.readyOnly).withVisibleItems() }
+    }
+
     /**
-     * Show, Genre and Year are remembered per profile (#851), as the list, type and sort are and
-     * as Discover keeps its filters. Ready to play is not: it depends on picks that expire.
+     * Show and Genre are remembered per profile (#851), as the list, type and sort are and as
+     * Discover keeps its filters. Ready to play is not: it depends on picks that expire. The Year
+     * filter is gone; its stored value is written empty, so an old one never comes back.
      */
     private fun saveFilters(fields: Set<com.fetch.tv.data.local.StoredLibraryFilterField>) {
         touchedSinceRestore += fields
@@ -604,7 +617,7 @@ class LibraryViewModel @Inject constructor(
         val stored = com.fetch.tv.data.local.StoredLibraryFilters(
             watchedFilter = state.selectedWatchedFilter.takeIf { it.isRemembered() }?.key,
             genre = state.selectedGenre,
-            year = state.selectedYear
+            year = null
         )
         viewModelScope.launch {
             if (profileManager.activeProfileId.value != profileId) return@launch
@@ -630,21 +643,18 @@ class LibraryViewModel @Inject constructor(
             .firstOrNull { it.key == stored.watchedFilter && it.isRemembered() }
             ?: LibraryWatchedFilter.ALL
         val genre = stored.genre?.takeIf { it.isNotBlank() }
-        val year = stored.year?.takeIf { it.isNotBlank() }
         _uiState.update { current ->
             current.copy(
                 selectedWatchedFilter = if (com.fetch.tv.data.local.StoredLibraryFilterField.SHOW in touched) current.selectedWatchedFilter else watched,
-                selectedGenre = if (com.fetch.tv.data.local.StoredLibraryFilterField.GENRE in touched) current.selectedGenre else genre,
-                selectedYear = if (com.fetch.tv.data.local.StoredLibraryFilterField.YEAR in touched) current.selectedYear else year
+                selectedGenre = if (com.fetch.tv.data.local.StoredLibraryFilterField.GENRE in touched) current.selectedGenre else genre
             ).withVisibleItems()
         }
         // On a profile switch the list on screen can still be the previous profile's, which may
-        // lack the genre or year (validation then drops them). They are put back, and validated,
-        // on this profile's own list: every list says whose it is (#905).
+        // lack the genre (validation then drops it). It is put back, and validated, on this
+        // profile's own list: every list says whose it is (#905).
         val genreWaits = com.fetch.tv.data.local.StoredLibraryFilterField.GENRE !in touched && genre != null
-        val yearWaits = com.fetch.tv.data.local.StoredLibraryFilterField.YEAR !in touched && year != null
-        restoredFiltersAwaitingItems = if ((genreWaits || yearWaits) && shownItemsProfileId != profileId) {
-            RestoredFilters(profileId, genre.takeIf { genreWaits }, year.takeIf { yearWaits })
+        restoredFiltersAwaitingItems = if (genreWaits && shownItemsProfileId != profileId) {
+            RestoredFilters(profileId, genre)
         } else {
             null
         }
@@ -652,13 +662,11 @@ class LibraryViewModel @Inject constructor(
 
     private class RestoredFilters(
         val profileId: Int,
-        /** Null for a filter that needs nothing put back. */
-        val genre: String?,
-        val year: String?
+        val genre: String
     )
 
     /**
-     * Puts a restored genre and year back on the first list of the profile they were stored
+     * Puts a restored genre back on the first list of the profile they were stored
      * for, where the usual validation keeps or drops them. Lists of another profile are passed
      * over; a pick, or the next restore, ends the wait.
      */
@@ -669,23 +677,20 @@ class LibraryViewModel @Inject constructor(
         // Any pick ends the wait, so a filter never springs back after the user moved on.
         if (touchedSinceRestore.isNotEmpty() || profileManager.activeProfileId.value != pending.profileId) return
         _uiState.update { current ->
-            current.copy(
-                selectedGenre = pending.genre ?: current.selectedGenre,
-                selectedYear = pending.year ?: current.selectedYear
-            ).withVisibleItems()
+            current.copy(selectedGenre = pending.genre).withVisibleItems()
         }
     }
 
     private fun LibraryWatchedFilter.isRemembered(): Boolean =
         this == LibraryWatchedFilter.WATCHED || this == LibraryWatchedFilter.UNWATCHED
 
-    /** Clears the genre, year and watched filters; list, type and sort are kept. */
+    /** Clears the genre, watched and ready filters; list, type and sort are kept. */
     fun onClearFilters() {
         _uiState.update { current ->
             current.copy(
                 selectedGenre = null,
-                selectedYear = null,
-                selectedWatchedFilter = LibraryWatchedFilter.ALL
+                selectedWatchedFilter = LibraryWatchedFilter.ALL,
+                readyOnly = false
             ).withVisibleItems()
         }
         saveFilters(com.fetch.tv.data.local.StoredLibraryFilterField.entries.toSet())
@@ -984,10 +989,10 @@ class LibraryViewModel @Inject constructor(
                     val nextSelectedType = current.selectedTypeTab
                         ?: persistedTypeKey?.let { key -> LibraryTypeTab(key = key, label = "") }
                         ?: LibraryTypeTab.All.copy(label = context.getString(R.string.library_type_all))
-                    val sortOptions = if (sourceMode == LibrarySourceMode.MDBLIST && isTrackingAuthenticated) {
-                        LibrarySortOption.MdbListOptions
-                    } else if (sourceMode.providerId != null && isTrackingAuthenticated) {
-                        LibrarySortOption.TrackingOptions
+                    // The same sorts on every source; Released reads each title's own year where the
+                    // provider doesn't sort by it.
+                    val sortOptions = if (sourceMode.providerId != null && isTrackingAuthenticated) {
+                        LibrarySortOption.ProviderOptions
                     } else {
                         LibrarySortOption.LocalOptions
                     }
@@ -1162,7 +1167,7 @@ class LibraryViewModel @Inject constructor(
         releaseInfo?.let { YEAR_REGEX.find(it)?.value }
 
     /**
-     * Recomputes the grid and its facets. A type, genre or year that the new facets no longer
+     * Recomputes the grid and its facets. A type or genre that the new facets no longer
      * offer is reset, and the grid is then recomputed with the reset selection, so it never shows
      * the empty result of a filter the chips already display as cleared.
      */
@@ -1172,7 +1177,6 @@ class LibraryViewModel @Inject constructor(
         repeat(MAX_FILTER_PASSES) {
             val next = state.computeVisibleItems()
             val selectionsChanged = next.selectedGenre != state.selectedGenre ||
-                next.selectedYear != state.selectedYear ||
                 next.selectedTypeTab?.key != state.selectedTypeTab?.key
             if (!selectionsChanged) return next
             state = next
@@ -1211,35 +1215,28 @@ class LibraryViewModel @Inject constructor(
             typeFiltered
         }
 
-        // Step 4: Year filter
-        val yearFiltered = if (selectedYear != null) {
-            genreFiltered.filter { entry -> entry.extractYear() == selectedYear }
-        } else {
-            genreFiltered
-        }
-
-        // Step 5: Watched status (Show) filter
-        val matchesShow: (LibraryEntry) -> Boolean = when (selectedWatchedFilter) {
+        // Step 4: Watched status (Show) and Ready to play
+        val matchesWatched: (LibraryEntry) -> Boolean = when (selectedWatchedFilter) {
             LibraryWatchedFilter.ALL -> { _ -> true }
             LibraryWatchedFilter.WATCHED -> { entry -> entry.isWatchedIn(watchedMovieIds, watchedSeriesIds) }
             LibraryWatchedFilter.UNWATCHED -> { entry -> !entry.isWatchedIn(watchedMovieIds, watchedSeriesIds) }
-            LibraryWatchedFilter.READY -> { entry -> libraryEntryReady(entry, readyBestMatchKeys) }
         }
-        val watchedFiltered = if (selectedWatchedFilter == LibraryWatchedFilter.ALL) {
-            yearFiltered
+        val matchesShow: (LibraryEntry) -> Boolean = if (readyOnly) {
+            { entry -> matchesWatched(entry) && libraryEntryReady(entry, readyBestMatchKeys) }
         } else {
-            yearFiltered.filter(matchesShow)
+            matchesWatched
+        }
+        val watchedFiltered = if (selectedWatchedFilter == LibraryWatchedFilter.ALL && !readyOnly) {
+            genreFiltered
+        } else {
+            genreFiltered.filter(matchesShow)
         }
 
         // Faceted counts — each filter counts items matching all OTHER active filters, Show
         // included (#933), so a choice's count is what picking it would show.
 
-        // Genre counts: from typeFiltered (after list+type), applying year filter but NOT genre filter
-        val itemsForGenreCounts = if (selectedYear != null) {
-            typeFiltered.filter { it.extractYear() == selectedYear }
-        } else {
-            typeFiltered
-        }
+        // Genre counts: from typeFiltered (after list+type), not applying the genre filter itself
+        val itemsForGenreCounts = typeFiltered
         val genreCounts = mutableMapOf<String, Int>()
         itemsForGenreCounts.filter(matchesShow).forEach { entry ->
             entry.genres.forEach { genre ->
@@ -1263,34 +1260,10 @@ class LibraryViewModel @Inject constructor(
             .sortedBy { it.key.lowercase(Locale.ROOT) }
             .map { (genre, count) -> FilterOption(key = genre, label = genre, count = count) }
 
-        // Year counts: from typeFiltered (after list+type), applying genre filter but NOT year filter
-        val itemsForYearCounts = if (selectedGenre != null) {
-            typeFiltered.filter { entry ->
-                entry.genres.any { it.equals(selectedGenre, ignoreCase = true) }
-            }
-        } else {
-            typeFiltered
-        }
-        val yearCounts = mutableMapOf<String, Int>()
-        itemsForYearCounts.filter(matchesShow).forEach { entry ->
-            val year = entry.extractYear() ?: return@forEach
-            yearCounts[year] = (yearCounts[year] ?: 0) + 1
-        }
-        // As for genre: the selected year stays listed (at 0) while the list still holds it.
-        selectedYear?.let { selected ->
-            if (selected !in yearCounts && itemsForYearCounts.any { it.extractYear() == selected }) {
-                yearCounts[selected] = 0
-            }
-        }
-        val yearOptions = yearCounts.entries
-            .sortedByDescending { it.key }
-            .map { (year, count) -> FilterOption(key = year, label = year, count = count) }
-
-        // Type tab counts: from listFiltered, applying genre+year+Show filters
+        // Type tab counts: from listFiltered, applying the genre and Show filters
         val itemsForTypeCounts = listFiltered.filter { entry ->
             val genreMatch = selectedGenre == null || entry.genres.any { it.equals(selectedGenre, ignoreCase = true) }
-            val yearMatch = selectedYear == null || entry.extractYear() == selectedYear
-            genreMatch && yearMatch && matchesShow(entry)
+            genreMatch && matchesShow(entry)
         }
 
         // Step 6: Sort
@@ -1341,12 +1314,11 @@ class LibraryViewModel @Inject constructor(
         val typeTabsWithCounts = buildTypeTabsWithCounts(listFiltered, itemsForTypeCounts)
 
         // Validate selections — clear if no longer valid
-        // While the list is still empty (loading), a genre or year restored from the profile's
+        // While the list is still empty (loading), a genre restored from the profile's
         // last visit (#851) is kept, as the type is below.
         val validGenre = selectedGenre?.takeIf { g ->
             listFiltered.isEmpty() || genreOptions.any { it.key.equals(g, ignoreCase = true) }
         }
-        val validYear = selectedYear?.takeIf { y -> listFiltered.isEmpty() || yearOptions.any { it.key == y } }
         // A type the list doesn't hold (e.g. a persisted "anime" on a list with no anime) falls
         // back to All. While the list is still empty (loading) the selection is kept.
         val validTypeTab = if (
@@ -1366,10 +1338,9 @@ class LibraryViewModel @Inject constructor(
             ),
             availableTypeTabs = typeTabsWithCounts,
             availableGenres = genreOptions,
-            availableYears = yearOptions,
+            listTiles = if (listScope == LibraryListScope.LISTS) libraryListTiles(scopedListTabs, profileItems) else emptyList(),
             selectedTypeTab = validTypeTab,
             selectedGenre = validGenre,
-            selectedYear = validYear,
             filtersHideAllItems = typeFiltered.isNotEmpty() && watchedFiltered.isEmpty()
         )
     }

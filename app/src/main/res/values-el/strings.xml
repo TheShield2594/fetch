@@ -1343,11 +1343,9 @@
   <string name="search_voice_unavailable">Η φωνητική αναζήτηση δεν είναι διαθέσιμη σε αυτή τη συσκευή.</string>
   <!-- LibraryScreen -->
   <string name="library_title">Βιβλιοθήκη</string>
-  <string name="library_filter_list">Λίστα</string>
   <string name="library_filter_type">Τύπος</string>
   <string name="library_filter_sort">Ταξινόμηση</string>
   <string name="library_filter_genre">Είδος</string>
-  <string name="library_filter_year">Έτος</string>
   <string name="library_filter_watched">Προβληθέντα</string>
   <string name="library_watched_filter_all">Όλα</string>
   <string name="library_watched_filter_watched">Προβληθέντα</string>

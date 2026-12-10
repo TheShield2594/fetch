@@ -647,7 +647,6 @@ Klaida: Bandomoji simuliuojama klaida — tai nėra tikras gedimas. Šaltinis gr
 
     <!-- LibraryScreen -->
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Sąrašas</string>
     <string name="library_filter_type">Tipas</string>
     <string name="library_filter_sort">Rūšiuoti</string>
     <string name="library_sort_added_desc">Pridėta (nuo naujausių)</string>

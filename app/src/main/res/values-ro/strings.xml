@@ -533,7 +533,6 @@
 
     !-- LibraryScreen -->
     <string name="library_title">Bibliotecă</string>
-    <string name="library_filter_list">Listă</string>
     <string name="library_filter_type">Tip</string>
     <string name="library_filter_sort">Sortare</string>
     <string name="library_manage_lists">Administrează listele</string>

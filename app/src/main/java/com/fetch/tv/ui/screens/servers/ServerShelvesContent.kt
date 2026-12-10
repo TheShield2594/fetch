@@ -1,4 +1,4 @@
-package com.fetch.tv.ui.screens.library
+package com.fetch.tv.ui.screens.servers
 
 import com.fetch.tv.ui.components.CatalogRowsSkeleton
 import androidx.compose.foundation.layout.height
@@ -22,8 +22,8 @@ import com.fetch.tv.ui.components.StateAction
 import com.fetch.tv.ui.components.PosterCardStyle
 import com.fetch.tv.ui.theme.FetchTheme
 
-internal fun LazyGridScope.libraryServerContent(
-    shelves: List<LibraryServerShelf>?,
+internal fun LazyGridScope.serverShelvesContent(
+    shelves: List<ServerShelf>?,
     onNavigateToSettings: () -> Unit,
     onRetry: () -> Unit,
     posterCardStyle: PosterCardStyle,

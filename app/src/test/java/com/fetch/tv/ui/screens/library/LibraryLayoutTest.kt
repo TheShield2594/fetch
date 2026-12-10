@@ -43,14 +43,10 @@ class LibraryLayoutTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun showLibrary(f: LibraryViewModelTestFixture) {
-        val servers = mockk<LibraryServersViewModel>(relaxed = true) {
-            every { servers } returns MutableStateFlow(ServersUiState())
-            every { shelves } returns MutableStateFlow(null)
-        }
         compose.setContent {
             // The poster menu's parental dialog needs Hilt, which this test has no component for.
             CompositionLocalProvider(LocalParentalTitleDialogHost provides {}) {
-                FetchTheme { LibraryScreen(viewModel = f.viewModel, serversViewModel = servers, onNavigateToDetail = { _, _, _ -> }) }
+                FetchTheme { LibraryScreen(viewModel = f.viewModel, onNavigateToDetail = { _, _, _ -> }) }
             }
         }
         settle()

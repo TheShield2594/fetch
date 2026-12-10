@@ -13,17 +13,16 @@ import java.time.ZoneId
  * The Library's tabs (audit C3), in the order the row shows them. With Upcoming and Stats out of
  * the row (#855) every tab switches the grid, and History stays two presses from Watchlist (C3).
  * Watchlist and Lists split the connected provider's lists (or this TV's own) in two: its
- * watchlist, and every other list, the profile's lists on this TV shown beside the provider's. In
- * progress and History are this profile's watch activity; Servers is the connected media servers.
- * Upcoming and Stats open their own pages, from icon buttons apart from the tabs, so the Library
- * is still the one place for "my things".
+ * watchlist, and every other list (as tiles, one opened in place), the profile's lists on this TV
+ * shown beside the provider's. In progress and History are this profile's watch activity. Media
+ * servers have their own page in the sidebar. Upcoming and Stats open their own pages, so the
+ * Library is the one place for "my things".
  */
 enum class LibraryTab {
     WATCHLIST,
     IN_PROGRESS,
     HISTORY,
     LISTS,
-    SERVERS,
     UPCOMING,
     STATS;
 

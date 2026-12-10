@@ -1344,11 +1344,9 @@
     <string name="search_no_results_filter_title">এই ফিল্টারের সাথে কিছুই মেলেনি</string>
     <string name="search_no_results_filter_subtitle">অন্য ফিল্টার বা সব চেষ্টা করুন।</string>
     <string name="library_title">লাইব্রেরি</string>
-    <string name="library_filter_list">তালিকা</string>
     <string name="library_filter_type">প্রকার</string>
     <string name="library_filter_sort">সাজান</string>
     <string name="library_filter_genre">জনরা</string>
-    <string name="library_filter_year">বছর</string>
     <string name="library_filter_watched">দেখেছি</string>
     <string name="library_watched_filter_all">সব</string>
     <string name="library_watched_filter_watched">দেখেছি</string>

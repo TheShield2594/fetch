@@ -1306,11 +1306,9 @@
     <string name="search_no_results_filter_subtitle">Probaj drugi filter ili Sve.</string>
 
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Tip</string>
     <string name="library_filter_sort">Sortiranje</string>
     <string name="library_filter_genre">Žanr</string>
-    <string name="library_filter_year">Godina</string>
     <string name="library_filter_watched">Odgledano</string>
     <string name="library_watched_filter_all">Sve</string>
     <string name="library_watched_filter_watched">Odgledano</string>

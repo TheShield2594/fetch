@@ -1143,11 +1143,9 @@
     <string name="search_no_results_filter_subtitle">Опитайте друг филтър или Всички.</string>
 
     <string name="library_title">Библиотека</string>
-    <string name="library_filter_list">Списък</string>
     <string name="library_filter_type">Тип</string>
     <string name="library_filter_sort">Сортиране</string>
     <string name="library_filter_genre">Жанр</string>
-    <string name="library_filter_year">Година</string>
     <string name="genre_action">Екшън</string>
     <string name="genre_adventure">Приключенски</string>
     <string name="genre_animation">Анимация</string>

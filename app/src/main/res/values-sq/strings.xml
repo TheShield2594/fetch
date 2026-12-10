@@ -1151,11 +1151,9 @@
     <string name="search_no_results_filter_title">Asgjë nuk përputhet me këtë filtër</string>
     <string name="search_no_results_filter_subtitle">Provo një filtër tjetër, ose Të gjitha.</string>
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Lloji</string>
     <string name="library_filter_sort">Renditja</string>
     <string name="library_filter_genre">Zhanri</string>
-    <string name="library_filter_year">Viti</string>
     <string name="library_filter_watched">Shikuar</string>
     <string name="library_watched_filter_all">Të gjitha</string>
     <string name="library_watched_filter_watched">Shikuar</string>

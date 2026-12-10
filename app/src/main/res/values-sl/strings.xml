@@ -1011,11 +1011,9 @@
     <string name="search_voice_unavailable">Glasovno iskanje v tej napravi ni na voljo.</string>													  
 	<!-- LibraryScreen -->
     <string name="library_title">Knjižnica</string>
-    <string name="library_filter_list">Seznam</string>
     <string name="library_filter_type">Vrsta</string>
     <string name="library_filter_sort">Razvrsti</string>
     <string name="library_filter_genre">Žanr</string>
-    <string name="library_filter_year">Leto</string>
     <!-- Genre names (from TMDB movie + TV) -->
     <string name="genre_action">Akcija</string>
     <string name="genre_adventure">Pustolovščina</string>

@@ -1354,11 +1354,9 @@
     <string name="search_no_results_filter_subtitle">请尝试其他筛选条件，或选择“全部”。</string>
 
     <string name="library_title">媒体库</string>
-    <string name="library_filter_list">列表</string>
     <string name="library_filter_type">类型</string>
     <string name="library_filter_sort">排序</string>
     <string name="library_filter_genre">类型</string>
-    <string name="library_filter_year">年份</string>
     <string name="library_filter_watched">已观看</string>
     <string name="library_watched_filter_all">全部</string>
     <string name="library_watched_filter_watched">已观看</string>

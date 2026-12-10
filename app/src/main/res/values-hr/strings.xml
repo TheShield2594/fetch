@@ -1409,11 +1409,9 @@
     <string name="search_no_results_filter_subtitle">Pokušajte drugi filtar ili Sve.</string>
 
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Popis</string>
     <string name="library_filter_type">Vrsta</string>
     <string name="library_filter_sort">Sortiranje</string>
     <string name="library_filter_genre">Žanr</string>
-    <string name="library_filter_year">Godina</string>
     <string name="library_filter_watched">Pogledano</string>
     <string name="library_watched_filter_all">Sve</string>
     <string name="library_watched_filter_watched">Pogledano</string>

@@ -923,11 +923,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Библиотека</string>
-    <string name="library_filter_list">Список</string>
     <string name="library_filter_type">Тип</string>
     <string name="library_filter_sort">Сортировка</string>
     <string name="library_filter_genre">Жанр</string>
-    <string name="library_filter_year">Год</string>
     <string name="library_filter_watched">Просмотрено</string>
     <string name="library_watched_filter_all">Все</string>
     <string name="library_watched_filter_watched">Просмотренные</string>

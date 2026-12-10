@@ -1273,6 +1273,26 @@ private fun PlaybackNavHost(
             )
         }
 
+        composable(Screen.Servers.route) {
+            com.fetch.tv.ui.screens.servers.ServersScreen(
+                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                    val heroBackdrop = HeroBackdropState.consumeAndClear()
+                    navController.navigate(
+                        Screen.Detail.createRoute(
+                            itemId = itemId,
+                            itemType = itemType,
+                            addonBaseUrl = addonBaseUrl,
+                            heroBackdropUrl = heroBackdrop
+                        )
+                    )
+                },
+                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
+                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) { launchSingleTop = true } }
+            )
+        }
+
         composable(Screen.Library.route) {
             LibraryScreen(
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
@@ -1288,11 +1308,7 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
-                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
-                },
                 onNavigateToSearch = { navController.navigate(Screen.Search.route) { launchSingleTop = true } },
-                onNavigateToSettings = { navController.navigate(Screen.Settings.route) { launchSingleTop = true } },
                 onNavigateToTrackingSettings = {
                     // Settings opens on its Tracking tab; there is no separate tracking screen.
                     navController.navigate(Screen.Settings.route) { launchSingleTop = true }

@@ -1135,11 +1135,9 @@
     <string name="search_no_results_filter_subtitle">Спробуйте інший фільтр або «Усі».</string>
 
     <string name="library_title">Бібліотека</string>
-    <string name="library_filter_list">Список</string>
     <string name="library_filter_type">Тип</string>
     <string name="library_filter_sort">Сортування</string>
     <string name="library_filter_genre">Жанр</string>
-    <string name="library_filter_year">Рік</string>
     <string name="genre_action">Бойовик</string>
     <string name="genre_adventure">Пригоди</string>
     <string name="genre_animation">Мультфільм</string>

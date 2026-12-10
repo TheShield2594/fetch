@@ -142,6 +142,8 @@ sealed class Screen(val route: String) {
     data object Search : Screen("search")
     data object Discover : Screen("discover")
     data object Library : Screen("library")
+    /** Media-server libraries; in the sidebar only while a server is enabled. */
+    data object Servers : Screen("servers")
     data object Stats : Screen("stats")
     data object Calendar : Screen("calendar")
     data object YouTube : Screen("youtube")

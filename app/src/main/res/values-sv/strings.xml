@@ -651,11 +651,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Bibliotek</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_sort">Sortera</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">År</string>
     <!-- Genre names -->
     <string name="genre_action">Action</string>
     <string name="genre_adventure">Äventyr</string>

@@ -817,11 +817,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Tip</string>
     <string name="library_filter_sort">Sortiraj</string>
     <string name="library_filter_genre">Žanr</string>
-    <string name="library_filter_year">Godina</string>
     <!-- Genre names (from TMDB movie + TV) -->
     <string name="genre_action">Akcija</string>
     <string name="genre_adventure">Avantura</string>

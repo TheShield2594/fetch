@@ -788,7 +788,6 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Biblioteka</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_sort">Sortuj</string>
     <string name="library_sort_added_desc">Dodane ↓</string>
@@ -1072,7 +1071,6 @@
     <string name="because_you_watched_reason_writer">Ten sam scenarzysta: %1$s</string>
     <string name="because_you_watched_reason_cast">Z udziałem: %1$s</string>
     <string name="library_filter_genre">Gatunek</string>
-    <string name="library_filter_year">Rok</string>
     <string name="library_filter_watched">Obejrzane</string>
     <string name="library_watched_filter_all">Wszystko</string>
     <string name="library_watched_filter_watched">Obejrzane</string>

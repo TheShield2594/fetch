@@ -1077,11 +1077,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">நூலகம்</string>
-    <string name="library_filter_list">பட்டியல்</string>
     <string name="library_filter_type">வகை</string>
     <string name="library_filter_sort">வரிசைப்படுத்து</string>
     <string name="library_filter_genre">வகைமை</string>
-    <string name="library_filter_year">ஆண்டு</string>
     <!-- Genre names (from TMDB movie + TV) -->
     <string name="genre_action">அதிரடி</string>
     <string name="genre_adventure">சாகசம்</string>

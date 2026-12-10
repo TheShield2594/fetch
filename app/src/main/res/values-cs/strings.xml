@@ -1155,11 +1155,9 @@
     <string name="search_no_results_filter_subtitle">Zkuste jiný filtr nebo Vše.</string>
 
     <string name="library_title">Knihovna</string>
-    <string name="library_filter_list">Seznam</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_sort">Řazení</string>
     <string name="library_filter_genre">Žánr</string>
-    <string name="library_filter_year">Rok</string>
     <string name="genre_action">Akční</string>
     <string name="genre_adventure">Dobrodružný</string>
     <string name="genre_animation">Animovaný</string>

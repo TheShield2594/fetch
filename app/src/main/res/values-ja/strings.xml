@@ -1137,11 +1137,9 @@
     <string name="search_no_results_filter_subtitle">別のフィルターか「すべて」をお試しください。</string>
 
     <string name="library_title">ライブラリ</string>
-    <string name="library_filter_list">リスト</string>
     <string name="library_filter_type">タイプ</string>
     <string name="library_filter_sort">並び替え</string>
     <string name="library_filter_genre">ジャンル</string>
-    <string name="library_filter_year">年</string>
     <string name="genre_action">アクション</string>
     <string name="genre_adventure">アドベンチャー</string>
     <string name="genre_animation">アニメーション</string>

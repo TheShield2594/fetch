@@ -2061,13 +2061,10 @@
     <string name="search_no_results_filter_subtitle">Try another filter, or All.</string>
 
     <string name="library_title">Library</string>
-    <string name="library_filter_list">List</string>
     <string name="library_filter_type">Type</string>
     <string name="library_filter_sort">Sort</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">Year</string>
     <!-- Library: the chip that reveals the Genre and Year filters (#862). -->
-    <string name="library_more_filters">More filters</string>
     <string name="library_filter_watched">Watched</string>
     <string name="library_watched_filter_all">All</string>
     <string name="library_watched_filter_watched">Watched</string>

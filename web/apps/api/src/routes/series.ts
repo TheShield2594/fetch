@@ -250,11 +250,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         const freshMeta = await Promise.allSettled(
           inlineBatch.map(async (id) => {
             const payload = await tmdb.findByImdbId(MetadataType.series, id);
-            if (payload) {
-              await upsertMetadata(payload);
-              return payload;
-            }
-            return null;
+            if (!payload) return null;
+            await upsertMetadata(payload);
+            return payload;
           })
         );
 

@@ -1030,11 +1030,9 @@ export class TmdbClient {
       with_genres: "16", // Animation
       sort_by: "popularity.desc",
     };
-    // For TV, filter by Japanese origin
     if (mediaType === "tv") {
       params.with_origin_country = "JP";
     }
-    // For movies, use original language
     if (mediaType === "movie") {
       params.with_original_language = "ja";
     }

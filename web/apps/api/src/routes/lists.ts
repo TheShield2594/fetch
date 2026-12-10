@@ -1502,7 +1502,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (listItems.length > 0) {
       const imdbIdsByType = new Map<MetadataType, Set<string>>();
       for (const item of listItems) {
-        const type = item.type as unknown as MetadataType;
+        const type: MetadataType = item.type;
         const ids = imdbIdsByType.get(type);
         if (ids) ids.add(item.imdbId);
         else imdbIdsByType.set(type, new Set([item.imdbId]));
@@ -1547,7 +1547,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
       const toBackfill = new Map(missing.map((item) => [`${item.imdbId}:${item.type}`, item]));
       backfillMissingMetadata(
-        [...toBackfill.values()].map((item) => ({ imdbId: item.imdbId, type: item.type as unknown as MetadataType })),
+        [...toBackfill.values()].map((item) => ({ imdbId: item.imdbId, type: item.type })),
         app.log
       );
     }

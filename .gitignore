@@ -27,3 +27,6 @@ __pycache__/
 .supabase_db.env
 logs/
 perf/
+
+# Proof artifacts from .cursor/skills/verify-fetch-web runs.
+/.verify-evidence/

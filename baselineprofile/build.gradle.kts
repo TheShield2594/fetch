@@ -49,12 +49,6 @@ android {
     }
 }
 
-androidComponents {
-    onVariants(selector().withBuildType("benchmark")) {
-        // Only benchmark variant is used for baseline profile generation
-    }
-}
-
 dependencies {
     implementation(libs.androidx.benchmark.macro.junit4)
     implementation(libs.androidx.test.ext.junit)

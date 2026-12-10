@@ -413,7 +413,7 @@ static bool filterSeiNal(const uint8_t* data, size_t nalOffset, size_t nalSize, 
         pos += payloadSize;
         size_t msgEnd = pos;
 
-        if (payloadType == 4 && 
+        if (payloadType == 4 &&
             payloadSize >= HDR10_PLUS_SIG_LEN &&
             matchesSignature(rbspData, payloadStart, HDR10_PLUS_SIG, HDR10_PLUS_SIG_LEN)
         ) {

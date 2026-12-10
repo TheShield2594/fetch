@@ -446,7 +446,6 @@ dependencies {
     implementation(libs.nanohttpd)
     implementation(libs.zxing.core)
 
-
     // Kotlinx Serialization
     implementation(libs.kotlinx.serialization.json)
 

@@ -75,7 +75,7 @@ Run values (ports, URLs, `API_TOKEN`, admin credentials, evidence dir) are in
 
 **Isolation.** Every run gets its own ports, Postgres data dir, browser session
 and Vite cache/lock (a per-run config wrapper; without it Vite refuses a second
-dev server for `web/apps/web`). Two runs side by side were tested and work.
+dev server for `web/apps/web`). Two runs side by side were tested and work; `import-setup-remote.cjs` relies on it (`OTHER_RUN=<run A> web.cjs <run B> run …`, the other run's sign-in read from its run dir).
 A run uses none of the default ports 7000–7002 or 5432, so it should also sit
 beside someone's own `pnpm dev` (not tested). Never
 point `web.cjs` at a stack `fetchctl` did not start.
@@ -164,10 +164,12 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   Expected on this stack: `503` from `/api/trending…` and `/api/meta/…/bundle`
   (no TMDB key); `404` from `/api/ratings/<type>/<id>` when a title panel opens on
   an unrated title; and deliberate failures: `401`s from the wrong password in
-  `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
+  `sign-in`, the wrong PIN in `profiles` and `import-setup-pin`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
-  and the two in `imdb-simkl-import`. Journeys that drive their own contexts
+  and the two in `imdb-simkl-import`; in `home-folders`, `503`s from
+  `/api/collections/preview` and `…/watch-providers` (no TMDB key) and a `404` from opening the stopped link. In `tv-addons`, three `400`s and a `409` from
+  the refused addresses. Journeys that drive their own contexts
   (`account-security`) record nothing here. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
@@ -188,6 +190,11 @@ Proof standards:
   records textbox values, password fields included, so a proof taken while a
   password is typed must mask the field first (`temporary-password.cjs` does);
   2FA keys, QR codes and recovery codes too (`account-security.cjs` `mask()`).
+  The Stremio addon URL (`/addon/u/<profileId>/<key>/…`) is a secret too: mask the key
+  (`stremio-addon.cjs`, `tv-addons.cjs` `shot()`). So are setup-share links and their
+  codes (`XXXX-XXXX-XXXX`): anyone with one can add the shared setup; `share-setup.cjs`
+  and `home-folders.cjs` blank the link field and the code before any proof, and never
+  `step()` them.
 
 ## Cleanup
 

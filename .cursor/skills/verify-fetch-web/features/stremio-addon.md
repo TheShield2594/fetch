@@ -36,3 +36,4 @@ Preconditions:
 - The manifest URL is a secret per profile; the journal records it with the key replaced by `<key>`.
 - The built-in catalogs (Trending, Popular, …) are listed in the manifest but need TMDB to return anything; don't use them as proof.
 - The addon only starts with `FETCH_ADDON_KEY`; `fetchctl up` derives it with `tsx src/cli.ts addon-key`. A `403 addon_scope` in `logs/addon.log` means the key and the API's `API_TOKEN` disagree.
+- The manifest URL holds the profile's signed key, and Settings shows it as text and a link: the journey masks the key in the page before each proof (`shot()`). Keep that for any new proof here.

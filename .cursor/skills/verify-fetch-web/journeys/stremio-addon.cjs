@@ -3,6 +3,16 @@
 // Needs a seeded run and `web.cjs RUN_ID signin` first.
 const NAME = `Addon list ${Date.now().toString(36)}`;
 module.exports = async ({ page, env, proof, api, step, expect }) => {
+  // The manifest URL carries the profile's signed key (anyone with it reads the addon): mask it before a proof.
+  const shot = async (name) => {
+    await page.evaluate(() => {
+      const hide = (t) => t.replace(/(\/addon\/u\/[^/]+\/)[0-9a-f]{64}\//g, "$1[masked]/");
+      document.querySelectorAll("code").forEach((el) => { el.textContent = hide(el.textContent); });
+      document.querySelectorAll('a[href*="/addon/u/"]').forEach((a) => { a.href = hide(a.href); });
+      document.querySelectorAll("input").forEach((el) => { if (el.value.includes("/addon/u/")) el.value = hide(el.value); });
+    });
+    await proof(name);
+  };
   // Precondition: a custom list to expose (made through the API: the list UI is lists.cjs's job).
   const made = await api("POST", "/lists", { name: NAME, kind: "custom" });
   if (made.status !== 201 && made.status !== 200) throw new Error(`precondition list: ${made.status} ${JSON.stringify(made.body)}`);
@@ -15,7 +25,7 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
   const manifestUrl = (await region.locator("code").first().textContent()).trim();
   step(`manifest URL shown: ${manifestUrl.replace(/\/[0-9a-f]{64}\//, "/<key>/")}`);
   if (!/\/addon\/u\/[0-9a-f-]{36}\/[0-9a-f]{64}\/manifest\.json$/.test(manifestUrl)) throw new Error("unexpected manifest URL shape");
-  await proof("addon-section");
+  await shot("addon-section");
 
   // What Stremio does: GET the manifest URL (through the website's /addon proxy to the addon service).
   const get = async () => { const r = await fetch(manifestUrl.replace(/^https?:\/\/[^/]+/, env.BASE_URL)); return { status: r.status, json: await r.json() }; };
@@ -31,7 +41,7 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
   await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByRole("region", { name: "Stremio addon" }).getByRole("checkbox", { name: NAME })).toBeChecked();
-  await proof("list-ticked-after-reload");
+  await shot("list-ticked-after-reload");
 
   // The manifest is cached ~60s by the addon service (see Gotchas); poll up to 90s.
   let after;

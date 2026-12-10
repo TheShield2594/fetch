@@ -56,6 +56,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [TV › Home folders](./home-folders.md): build a folder row (settings, two folders, own-list and TMDB network sources), save, move/remove/Undo/Discard; share as a link, delete, import it back; stop the link.
 - [TV › Home rows](./home-rows.md): rename, hide, move, pin and hero-tick catalog rows (from this stack's own Fetch addon, installed on the TV via API), save to the layout and TV settings, reload, Discard, Reset name.
 - [TV › Addons](./tv-addons.md): this server's addon and a stand-in third-party addon (served by the journey on loopback); bad addresses and a duplicate refused; reorder, turn off, replace the address, reload the manifest, remove with confirmation.
+- [TV › TV settings](./tv-settings.md): the six settings pages (one schema-driven form); Playback driven: a switch, number, choice and multi-pick, per-field reset, the auto-play pattern check blocking Save, save, reload, Discard, reset the page.
 - [Kids profiles](./kids-profiles.md): kids profile with TV rating limit and kids rules saved, grown-up pages refused with "Ask a grown-up", switch back, delete.
 - [Kids profile no-PIN warning](./kids-no-pin-warning.md): the warning on Settings › Profiles, setting the grown-up's PIN from it, the kid then meeting a PIN prompt; restores the baseline.
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
@@ -67,4 +68,4 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: the TV page's TV settings sections, Share my setup / Import setup beyond stopping a link; in Account, change username, sessions, recent activity and delete account.
+- Not yet mapped but reachable offline: the TV settings pages other than Playback, Share my setup / Import setup beyond stopping a link; in Account, change username, sessions, recent activity and delete account.

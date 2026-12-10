@@ -114,11 +114,19 @@ describe("ProfileSettings", () => {
 
   it("marks a kids profile", async () => {
     getProfiles.mockResolvedValue({
-      profiles: [ALEX, { ...KID, parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false } }],
+      profiles: [ALEX, { ...KID, hasPin: false, parental: { isKidsProfile: true, maxRating: "PARENTAL_GUIDANCE", allowUnrated: false } }],
     });
     await renderSettings();
 
     expect(cardFor("Kid").getByText("Kids")).toBeInTheDocument();
+    // Another profile's TV is set up from the one in use; a kids profile can't open the TV page.
+    expect(cardFor("Kid").getByRole("link", { name: "Set up Kid's TV" })).toHaveAttribute("href", `/tv?profile=${KID.id}`);
+    expect(cardFor("Alex").queryByRole("link", { name: /Set up/ })).not.toBeInTheDocument();
+  });
+
+  it("offers no TV setup for a profile with a PIN this browser hasn't opened", async () => {
+    await renderSettings();
+    expect(cardFor("Kid").queryByRole("link", { name: /Set up/ })).not.toBeInTheDocument();
   });
 
   it("says so when the profiles can't be loaded, and can be retried", async () => {

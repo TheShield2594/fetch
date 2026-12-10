@@ -29,7 +29,7 @@ import {
 } from "@fetch/shared/tv-settings";
 import { readBadgeRules, withBadgeRules } from "@fetch/shared/stream-badges";
 import { api } from "../../api";
-import { useProfile } from "../../hooks/useProfile";
+import { useTvProfile } from "./TvProfileContext";
 import { SelectField } from "../SelectField";
 import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
 import { DraftNumberInput, PendingDraftsContext } from "./DraftNumberInput";
@@ -419,7 +419,7 @@ export function TvSettingsForm({
 }
 
 function ActiveProfileTvSettingsForm({ section }: { section: TvSettingSectionId }) {
-  const { profile } = useProfile();
+  const { profile } = useTvProfile();
   return <TvSettingsFormFor section={section} profile={profile} />;
 }
 

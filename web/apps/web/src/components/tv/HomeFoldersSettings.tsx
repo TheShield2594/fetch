@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import {
   AlertCircle,
@@ -35,9 +35,8 @@ import type { AddonManifestSummary, TmdbEntityKind } from "../../api/collections
 import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
 import { useToast } from "../../hooks/useToast";
-import { useProfile } from "../../hooks/useProfile";
-import type { Profile } from "../../api";
-import { isKidsProfile, readableHere } from "../../utils/setupShare";
+import { useTvProfile } from "./TvProfileContext";
+
 import {
   describeSource,
   idFromPaste,
@@ -53,7 +52,7 @@ import { useVersionedDocument } from "./useVersionedDocument";
 import { announce, ReorderControls, inputClass, inputStyle, labelClass, labelStyle, moveItem, useDragReorder } from "./reorder";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { DiscoverFilterEditor, type DiscoverRules, EntityPicker, Field, NO_FILTERS } from "../DiscoverFilterEditor";
-import { SourcePreview } from "./SourcePreview";
+import { PreviewAsProfile, SourcePreview } from "./SourcePreview";
 import { homeFoldersApi } from "../../api/homeFolders";
 import { ImportPanel, SharePanel } from "./HomeFoldersTransfer";
 import { type BoardSpot, moveFolder, TILE_ASPECT } from "../../utils/homeFolderBoard";
@@ -911,94 +910,17 @@ type Open = { kind: "folder"; rowId: string; folderId: string } | { kind: "row";
 const VIEW_MODE_LABEL: Record<CollectionViewMode, string> = { TABBED_GRID: "tabs", ROWS: "rows", FOLLOW_LAYOUT: "like Home" };
 
 /**
- * Whose Home folders are open: this profile's, or one of the account's kids
- * profiles. Held while there are unsaved edits, so switching can't drop them.
- */
-function ProfilePicker({
-  you,
-  kids,
-  value,
-  locked,
-  onChange,
-}: {
-  you: string | null;
-  kids: Profile[];
-  value: string;
-  locked: boolean;
-  onChange: (profileId: string) => void;
-}) {
-  const id = useId();
-  const hintId = useId();
-  const lead = (
-    <span className="font-semibold" style={{ color: "var(--text-dim)" }}>
-      Applies to:{" "}
-    </span>
-  );
-  if (kids.length === 0) {
-    return (
-      <p className="-mt-3 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-        {lead}
-        {you ? `This profile (${you})` : "This profile"}
-      </p>
-    );
-  }
-  return (
-    <div className="-mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <label htmlFor={id}>{lead}</label>
-      <SelectField
-        id={id}
-        value={value}
-        disabled={locked}
-        aria-describedby={locked ? hintId : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg py-1.5 pl-3 pr-8 text-sm"
-        wrapperClassName="w-56 max-w-full"
-        chevronSize={14}
-      >
-        <option value="">{you ? `This profile (${you})` : "This profile"}</option>
-        {kids.map((kid) => (
-          <option key={kid.id} value={kid.id} disabled={!readableHere(kid)}>
-            {readableHere(kid) ? `${kid.name} (kids profile)` : `${kid.name} (kids profile, has a PIN)`}
-          </option>
-        ))}
-      </SelectField>
-      {locked && (
-        <span id={hintId} style={{ color: "var(--text-mute)" }}>
-          Save or discard your changes to switch.
-        </span>
-      )}
-    </div>
-  );
-}
-
-/**
  * Home folders for the active profile: its folder rows, each a set of folders
  * filled from sources, laid out as the TV shows them. Saved as one document per
  * profile, the way the TV saves them, and picked up by paired TVs on their next
  * sync.
  */
 export function HomeFoldersSettings() {
-  const { profile } = useProfile();
+  const { profile, isActive } = useTvProfile();
   const profileId = profile?.id ?? null;
-  // Whose folders are open: this profile's, or a kids profile's, which can't
-  // open this page itself (KidsGate) but whose Home a grown-up sets up here.
-  const [kidsProfiles, setKidsProfiles] = useState<Profile[]>([]);
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    api.getProfiles().then(
-      ({ profiles }) => {
-        if (live) setKidsProfiles(profiles.filter((p) => isKidsProfile(p) && p.id !== profileId));
-      },
-      () => {
-        /* No picker: this profile's folders are still here. */
-      }
-    );
-    return () => {
-      live = false;
-    };
-  }, [profileId]);
-  const forKid = kidsProfiles.find((p) => p.id === chosenId && readableHere(p)) ?? null;
+  // Another profile's, chosen on the TV page: saved by its
+  // id rather than as the profile this browser is open as.
+  const forOther = !isActive && profile ? profile : null;
   const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<"import" | "share" | null>(null);
   const [lists, setLists] = useState<CatalogList[]>([]);
@@ -1029,11 +951,11 @@ export function HomeFoldersSettings() {
     loadedAt,
   } = useVersionedDocument<Collection[]>({
     // Per profile: switching profile is switching whose Home this is.
-    resetKey: `${profileId}:${forKid?.id ?? ""}`,
+    resetKey: `${profileId}:${forOther?.id ?? ""}`,
     initial: [],
     load: async () => {
-      const [doc, { lists: fetched }] = forKid
-        ? await homeFoldersApi.getProfileCollections(forKid.id).then((d) => [d, d] as const)
+      const [doc, { lists: fetched }] = forOther
+        ? await homeFoldersApi.getProfileCollections(forOther.id).then((d) => [d, d] as const)
         : await Promise.all([api.getCollections(), api.getLists()]);
       // The watchlist, then the lists you made (#1013): the TV reads either
       // one as a folder. The collection is no TV row, so it isn't offered.
@@ -1044,15 +966,15 @@ export function HomeFoldersSettings() {
       return { doc: doc.collections, version: doc.version };
     },
     save: async (collections, version) => {
-      const doc = forKid
-        ? await homeFoldersApi.saveProfileCollections(forKid.id, collections, version)
+      const doc = forOther
+        ? await homeFoldersApi.saveProfileCollections(forOther.id, collections, version)
         : await api.saveCollections(collections, version);
       return { doc: doc.collections, version: doc.version };
     },
     merge: mergeCollections,
     loadErrorMessage: "Could not load Home folders.",
     saveErrorMessage: "Could not save Home folders.",
-    onSaved: () => showToast(forKid ? `${forKid.name}'s Home folders saved` : "Home folders saved"),
+    onSaved: () => showToast(forOther ? `${forOther.name}'s Home folders saved` : "Home folders saved"),
   });
   const knownListIds = useMemo(() => new Set(lists.map((list) => list.id)), [lists]);
   const moveRow = (from: number, to: number) => setDraft((d) => moveItem(d, from, to));
@@ -1183,24 +1105,10 @@ export function HomeFoldersSettings() {
     endDrag();
   };
 
-  const picker = (
-    <ProfilePicker
-      you={profile?.name ?? null}
-      kids={kidsProfiles}
-      value={forKid?.id ?? ""}
-      locked={dirty}
-      onChange={(id) => {
-        setChosenId(id || null);
-        setOpen(null);
-        setPanel(null);
-      }}
-    />
-  );
 
   if (loadError) {
     return (
       <div className="space-y-4">
-        {picker}
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> {loadError}
           <button type="button" onClick={reload} className="btn-secondary btn-sm">Try again</button>
@@ -1212,7 +1120,6 @@ export function HomeFoldersSettings() {
   if (loading) {
     return (
       <div className="space-y-4">
-        {picker}
         <div aria-busy="true" aria-label="Loading Home folders" className="space-y-3">
           <div className="skeleton h-24 rounded-xl" />
           <div className="skeleton h-40 rounded-xl" />
@@ -1225,233 +1132,233 @@ export function HomeFoldersSettings() {
   const showIntro = !introHidden || draft.length === 0;
 
   return (
-    <div className="space-y-4">
-      {picker}
-      {forKid && (
-        <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
-          <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>
-            You&apos;re setting up {forKid.name}&apos;s Home. Their TVs pick it up on the next sync, and their parental
-            limits still decide what each folder shows. Folders can use {forKid.name}&apos;s own lists, not yours.
-          </span>
-        </p>
-      )}
-      {showIntro && (
-        <HomeFoldersIntro
-          hidable={draft.length > 0}
-          onHide={() => {
-            setIntroHidden(true);
-            try {
-              localStorage.setItem(INTRO_KEY, "1");
-            } catch {
-              /* storage unavailable: hidden for this visit */
-            }
-          }}
-        />
-      )}
-
-      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Home folders">
-        <button type="button" onClick={addRow} className="btn-primary btn-sm">
-          <Plus size={14} /> New folder row
-        </button>
-        <button type="button" onClick={() => setPanel((p) => (p === "import" ? null : "import"))} aria-expanded={panel === "import"} className="btn-secondary btn-sm">
-          <FileUp size={14} /> Import
-        </button>
-        {!forKid && (
-          <button type="button" onClick={() => setPanel((p) => (p === "share" ? null : "share"))} aria-expanded={panel === "share"} disabled={base.length === 0} className="btn-secondary btn-sm">
-            <Share2 size={14} /> Share
-          </button>
+    <PreviewAsProfile.Provider value={forOther?.id ?? null}>
+      <div className="space-y-4">
+        {forOther && (
+          <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
+            <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              Folders here can use {forOther.name}&apos;s own lists, not yours.
+            </span>
+          </p>
         )}
-        {introHidden && draft.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setIntroHidden(false);
+        {showIntro && (
+          <HomeFoldersIntro
+            hidable={draft.length > 0}
+            onHide={() => {
+              setIntroHidden(true);
               try {
-                localStorage.removeItem(INTRO_KEY);
+                localStorage.setItem(INTRO_KEY, "1");
               } catch {
-                /* nothing to forget */
+                /* storage unavailable: hidden for this visit */
               }
             }}
-            className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={{ color: "var(--text-mute)" }}
-          >
-            <CircleHelp size={14} /> What are these?
-          </button>
+          />
         )}
-      </div>
 
-      {panel === "import" && (
-        <ImportPanel
-          current={draft}
-          knownListIds={knownListIds}
-          onClose={() => setPanel(null)}
-          onImport={(next, summary) => {
-            setDraft(() => next);
-            setPanel(null);
-            setOpen(null);
-            showToast(`${summary}. Save to send them to ${forKid ? `${forKid.name}'s` : "your"} TV.`);
-          }}
-        />
-      )}
-      {panel === "share" && !forKid && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
-
-      {conflict && (
-        <ConflictNotice subject="These Home folders were" labels={conflict.labels} disabled={saving} onResolve={(prefer) => void resolveConflict(prefer)} />
-      )}
-      {saveError && <p role="alert" className="flex items-center gap-1.5 text-sm text-danger"><AlertCircle size={14} /> {saveError}</p>}
-
-      {draft.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-6 text-center" style={{ borderColor: "var(--border-strong)" }}>
-          <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>No folder rows yet</p>
-          <p className="mx-auto mt-1 max-w-[52ch] text-sm" style={{ color: "var(--text-dim)" }}>
-            Start a row and add folders to it, or import a row someone shared: a file from a TV or Nuvio, or a Fetch link.
-          </p>
-          <div className="mt-3 flex justify-center gap-2">
-            <button type="button" onClick={addRow} className="btn-primary btn-sm"><Plus size={14} /> New folder row</button>
-            <button type="button" onClick={() => setPanel("import")} className="btn-secondary btn-sm"><FileUp size={14} /> Import</button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Home folders">
+          <button type="button" onClick={addRow} className="btn-primary btn-sm">
+            <Plus size={14} /> New folder row
+          </button>
+          <button type="button" onClick={() => setPanel((p) => (p === "import" ? null : "import"))} aria-expanded={panel === "import"} className="btn-secondary btn-sm">
+            <FileUp size={14} /> Import
+          </button>
+          {!forOther && (
+            <button type="button" onClick={() => setPanel((p) => (p === "share" ? null : "share"))} aria-expanded={panel === "share"} disabled={base.length === 0} className="btn-secondary btn-sm">
+              <Share2 size={14} /> Share
+            </button>
+          )}
+          {introHidden && draft.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setIntroHidden(false);
+                try {
+                  localStorage.removeItem(INTRO_KEY);
+                } catch {
+                  /* nothing to forget */
+                }
+              }}
+              className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              style={{ color: "var(--text-mute)" }}
+            >
+              <CircleHelp size={14} /> What are these?
+            </button>
+          )}
         </div>
-      ) : (
-        // Keyed on loadedAt: a Discard or reload starts the editors again from the
-        // document, so text an artwork field held back and an open source form
-        // don't outlive the edits they belonged to.
-        <ol key={loadedAt} aria-label="Folder rows, as they appear on Home" className="space-y-3">
-          {draft.map((row, rowIndex) => {
-            const label = row.title || "Untitled folder row";
-            const rp = rowProps(rowIndex);
-            const openFolder = open?.kind === "folder" && open.rowId === row.id ? row.folders.find((f) => f.id === open.folderId) : undefined;
-            const openFolderIndex = openFolder ? row.folders.indexOf(openFolder) : -1;
-            const settingsOpen = open?.kind === "row" && open.rowId === row.id;
-            const dropHere = dragging !== null && dropAt?.rowId === row.id;
-            return (
-              // The row is a drop target and, by mouse, a drag source; its grip is the keyboard's way to move it.
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-              <li
-                key={row.id}
-                {...rp}
-                // A folder dragged anywhere over the row lands at its end; a row dragged here moves the row.
-                onDragOver={(event) => {
-                  if (dragging) {
-                    event.preventDefault();
-                    if (dropAt?.rowId !== row.id || dropAt.index !== row.folders.length) setDropAt({ rowId: row.id, index: row.folders.length });
-                  } else rp.onDragOver(event);
-                }}
-                onDrop={(event) => (dragging ? dropTile(event) : rp.onDrop(event))}
-                className="rounded-xl border p-3 transition-[border-color,background-color] duration-fast sm:p-4"
-                style={{
-                  borderColor: dragOverIndex === rowIndex || dropHere ? "var(--accent)" : "var(--border)",
-                  background: "var(--bg-1)",
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <ReorderControls index={rowIndex} count={draft.length} label={label} onMove={moveRow} />
-                  <button
-                    type="button"
-                    onClick={() => setOpen(settingsOpen ? null : { kind: "row", rowId: row.id })}
-                    aria-expanded={settingsOpen}
-                    className="min-w-0 flex-1 rounded-lg px-1 py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  >
-                    <span className="block truncate text-base font-semibold" style={{ color: "var(--text)" }}>{label}</span>
-                    <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
-                      {row.folders.length} {row.folders.length === 1 ? "folder" : "folders"} · opens as {VIEW_MODE_LABEL[row.viewMode ?? "TABBED_GRID"]}
-                      {row.pinToTop ? " · pinned to the top" : ""}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(settingsOpen ? null : { kind: "row", rowId: row.id })}
-                    aria-label={`Settings for ${label}`}
-                    aria-pressed={settingsOpen}
-                    className={iconButton}
-                    style={{ color: settingsOpen ? "var(--accent-text)" : "var(--text-mute)" }}
-                  >
-                    <Settings2 size={16} />
-                  </button>
-                </div>
 
-                <ul className="-mx-1 mt-3 flex gap-3 overflow-x-auto px-1 pb-1 pt-1" aria-label={`Folders in ${label}`}>
-                  {row.folders.map((folder, index) => (
-                    <FolderTile
-                      key={folder.id}
-                      folder={folder}
-                      rowTitle={label}
-                      selected={openFolder?.id === folder.id}
-                      dropBefore={dropHere && dropAt?.index === index}
-                      dragging={dragging?.rowId === row.id && dragging.index === index}
-                      onSelect={() => setOpen(openFolder?.id === folder.id ? null : { kind: "folder", rowId: row.id, folderId: folder.id })}
-                      onDragStart={(event) => {
-                        // A tile's drag, not its row's.
-                        event.stopPropagation();
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", folder.title);
-                        setDragging({ rowId: row.id, index });
-                      }}
-                      onDragOver={overTile(row.id, index)}
-                      onDrop={dropTile}
-                      onDragEnd={endDrag}
-                      onKeyMove={(direction) => keyMove(rowIndex, index, direction)}
-                    />
-                  ))}
-                  <li className="relative flex-none">
-                    {dropHere && dropAt?.index === row.folders.length && row.folders.length > 0 && (
-                      <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28" style={{ background: "var(--accent)" }} />
-                    )}
+        {panel === "import" && (
+          <ImportPanel
+            current={draft}
+            knownListIds={knownListIds}
+            onClose={() => setPanel(null)}
+            onImport={(next, summary) => {
+              setDraft(() => next);
+              setPanel(null);
+              setOpen(null);
+              showToast(`${summary}. Save to send them to ${forOther ? `${forOther.name}'s` : "your"} TV.`);
+            }}
+          />
+        )}
+        {panel === "share" && !forOther && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
+
+        {conflict && (
+          <ConflictNotice subject="These Home folders were" labels={conflict.labels} disabled={saving} onResolve={(prefer) => void resolveConflict(prefer)} />
+        )}
+        {saveError && <p role="alert" className="flex items-center gap-1.5 text-sm text-danger"><AlertCircle size={14} /> {saveError}</p>}
+
+        {draft.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-6 text-center" style={{ borderColor: "var(--border-strong)" }}>
+            <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>No folder rows yet</p>
+            <p className="mx-auto mt-1 max-w-[52ch] text-sm" style={{ color: "var(--text-dim)" }}>
+              Start a row and add folders to it, or import a row someone shared: a file from a TV or Nuvio, or a Fetch link.
+            </p>
+            <div className="mt-3 flex justify-center gap-2">
+              <button type="button" onClick={addRow} className="btn-primary btn-sm"><Plus size={14} /> New folder row</button>
+              <button type="button" onClick={() => setPanel("import")} className="btn-secondary btn-sm"><FileUp size={14} /> Import</button>
+            </div>
+          </div>
+        ) : (
+          // Keyed on loadedAt: a Discard or reload starts the editors again from the
+          // document, so text an artwork field held back and an open source form
+          // don't outlive the edits they belonged to.
+          <ol key={loadedAt} aria-label="Folder rows, as they appear on Home" className="space-y-3">
+            {draft.map((row, rowIndex) => {
+              const label = row.title || "Untitled folder row";
+              const rp = rowProps(rowIndex);
+              const openFolder = open?.kind === "folder" && open.rowId === row.id ? row.folders.find((f) => f.id === open.folderId) : undefined;
+              const openFolderIndex = openFolder ? row.folders.indexOf(openFolder) : -1;
+              const settingsOpen = open?.kind === "row" && open.rowId === row.id;
+              const dropHere = dragging !== null && dropAt?.rowId === row.id;
+              return (
+                // The row is a drop target and, by mouse, a drag source; its grip is the keyboard's way to move it.
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                <li
+                  key={row.id}
+                  {...rp}
+                  // A folder dragged anywhere over the row lands at its end; a row dragged here moves the row.
+                  onDragOver={(event) => {
+                    if (dragging) {
+                      event.preventDefault();
+                      if (dropAt?.rowId !== row.id || dropAt.index !== row.folders.length) setDropAt({ rowId: row.id, index: row.folders.length });
+                    } else rp.onDragOver(event);
+                  }}
+                  onDrop={(event) => (dragging ? dropTile(event) : rp.onDrop(event))}
+                  className="rounded-xl border p-3 transition-[border-color,background-color] duration-fast sm:p-4"
+                  style={{
+                    borderColor: dragOverIndex === rowIndex || dropHere ? "var(--accent)" : "var(--border)",
+                    background: "var(--bg-1)",
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <ReorderControls index={rowIndex} count={draft.length} label={label} onMove={moveRow} />
                     <button
                       type="button"
-                      onClick={() => addFolder(row.id)}
-                      className={`${TILE_HEIGHT} flex w-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs font-medium transition-colors duration-fast hover:border-[var(--accent)] hover:text-[var(--accent-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
-                      style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+                      onClick={() => setOpen(settingsOpen ? null : { kind: "row", rowId: row.id })}
+                      aria-expanded={settingsOpen}
+                      className="min-w-0 flex-1 rounded-lg px-1 py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      <FolderPlus size={18} /> Folder
+                      <span className="block truncate text-base font-semibold" style={{ color: "var(--text)" }}>{label}</span>
+                      <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                        {row.folders.length} {row.folders.length === 1 ? "folder" : "folders"} · opens as {VIEW_MODE_LABEL[row.viewMode ?? "TABBED_GRID"]}
+                        {row.pinToTop ? " · pinned to the top" : ""}
+                      </span>
                     </button>
-                  </li>
-                </ul>
-
-                {settingsOpen && (
-                  <div className="mt-3">
-                    <RowSettings collection={row} onChange={updateRow} onRemove={() => removeRow(row)} onClose={() => setOpen(null)} />
+                    <button
+                      type="button"
+                      onClick={() => setOpen(settingsOpen ? null : { kind: "row", rowId: row.id })}
+                      aria-label={`Settings for ${label}`}
+                      aria-pressed={settingsOpen}
+                      className={iconButton}
+                      style={{ color: settingsOpen ? "var(--accent-text)" : "var(--text-mute)" }}
+                    >
+                      <Settings2 size={16} />
+                    </button>
                   </div>
-                )}
-                {openFolder && (
-                  <div className="mt-3">
-                    <FolderEditor
-                      key={openFolder.id}
-                      folder={openFolder}
-                      rowId={row.id}
-                      rows={draft}
-                      index={openFolderIndex}
-                      lists={lists}
-                      onChange={(next) => updateFolder(row.id, next)}
-                      onMove={(to) => moveTile({ rowId: row.id, index: openFolderIndex }, to)}
-                      onRemove={() => removeFolder(row.id, openFolder)}
-                      onRemoveSource={(sourceIndex) => removeSource(row.id, openFolder, sourceIndex)}
-                      onClose={() => setOpen(null)}
-                    />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
 
-      <UnsavedChangesGuard when={dirty} />
-      {/* Sticky so the decision is always in reach of the edit that made it. */}
-      <div
-        className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3"
-        style={{ borderColor: "var(--border)", background: "var(--bg-1)", boxShadow: dirty ? "var(--elevation-2)" : undefined }}
-      >
-        <span className="mr-auto text-xs" role="status" style={{ color: "var(--text-mute)" }}>
-          {dirty ? "Unsaved changes" : "Saved"}
-        </span>
-        <button type="button" onClick={discard} disabled={!dirty || saving} className="btn-secondary btn-sm">
-          <RotateCcw size={14} /> Discard
-        </button>
-        <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="btn-primary btn-sm">
-          {saving ? <DotSpinner size={14} /> : <Save size={14} />} Save
-        </button>
+                  <ul className="-mx-1 mt-3 flex gap-3 overflow-x-auto px-1 pb-1 pt-1" aria-label={`Folders in ${label}`}>
+                    {row.folders.map((folder, index) => (
+                      <FolderTile
+                        key={folder.id}
+                        folder={folder}
+                        rowTitle={label}
+                        selected={openFolder?.id === folder.id}
+                        dropBefore={dropHere && dropAt?.index === index}
+                        dragging={dragging?.rowId === row.id && dragging.index === index}
+                        onSelect={() => setOpen(openFolder?.id === folder.id ? null : { kind: "folder", rowId: row.id, folderId: folder.id })}
+                        onDragStart={(event) => {
+                          // A tile's drag, not its row's.
+                          event.stopPropagation();
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", folder.title);
+                          setDragging({ rowId: row.id, index });
+                        }}
+                        onDragOver={overTile(row.id, index)}
+                        onDrop={dropTile}
+                        onDragEnd={endDrag}
+                        onKeyMove={(direction) => keyMove(rowIndex, index, direction)}
+                      />
+                    ))}
+                    <li className="relative flex-none">
+                      {dropHere && dropAt?.index === row.folders.length && row.folders.length > 0 && (
+                        <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28" style={{ background: "var(--accent)" }} />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => addFolder(row.id)}
+                        className={`${TILE_HEIGHT} flex w-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs font-medium transition-colors duration-fast hover:border-[var(--accent)] hover:text-[var(--accent-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
+                        style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+                      >
+                        <FolderPlus size={18} /> Folder
+                      </button>
+                    </li>
+                  </ul>
+
+                  {settingsOpen && (
+                    <div className="mt-3">
+                      <RowSettings collection={row} onChange={updateRow} onRemove={() => removeRow(row)} onClose={() => setOpen(null)} />
+                    </div>
+                  )}
+                  {openFolder && (
+                    <div className="mt-3">
+                      <FolderEditor
+                        key={openFolder.id}
+                        folder={openFolder}
+                        rowId={row.id}
+                        rows={draft}
+                        index={openFolderIndex}
+                        lists={lists}
+                        onChange={(next) => updateFolder(row.id, next)}
+                        onMove={(to) => moveTile({ rowId: row.id, index: openFolderIndex }, to)}
+                        onRemove={() => removeFolder(row.id, openFolder)}
+                        onRemoveSource={(sourceIndex) => removeSource(row.id, openFolder, sourceIndex)}
+                        onClose={() => setOpen(null)}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <UnsavedChangesGuard when={dirty} />
+        {/* Sticky so the decision is always in reach of the edit that made it. */}
+        <div
+          className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3"
+          style={{ borderColor: "var(--border)", background: "var(--bg-1)", boxShadow: dirty ? "var(--elevation-2)" : undefined }}
+        >
+          <span className="mr-auto text-xs" role="status" style={{ color: "var(--text-mute)" }}>
+            {dirty ? "Unsaved changes" : "Saved"}
+          </span>
+          <button type="button" onClick={discard} disabled={!dirty || saving} className="btn-secondary btn-sm">
+            <RotateCcw size={14} /> Discard
+          </button>
+          <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="btn-primary btn-sm">
+            {saving ? <DotSpinner size={14} /> : <Save size={14} />} Save
+          </button>
+        </div>
       </div>
-    </div>
+    </PreviewAsProfile.Provider>
   );
 }

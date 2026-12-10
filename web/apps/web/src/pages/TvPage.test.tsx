@@ -1,21 +1,55 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StrictMode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { ToastProvider } from "../hooks/useToast";
+import { ProfileContext } from "../hooks/useProfile";
 import { TvPage } from "./TvPage";
+
+const { api } = await import("../api");
+const JO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const KID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const GROWN_UP = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const LOCKED_KID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const withKids = () =>
+  vi.mocked(api.getProfiles).mockResolvedValue({
+    profiles: [
+      { id: JO, name: "Jo", hasPin: false },
+      { id: GROWN_UP, name: "Dana", hasPin: false },
+      { id: KID, name: "Mia", hasPin: false, parental: { isKidsProfile: true, maxRating: "OLDER_KIDS", allowUnrated: false } },
+      { id: LOCKED_KID, name: "Ben", hasPin: true, parental: { isKidsProfile: true, maxRating: "ALL_AGES", allowUnrated: false } },
+    ],
+  });
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
-  return { ...actual, api: { getDevices: vi.fn().mockResolvedValue({ devices: [] }), confirmPairing: vi.fn() } };
+  return {
+    ...actual,
+    api: { getDevices: vi.fn().mockResolvedValue({ devices: [] }), confirmPairing: vi.fn(), getProfiles: vi.fn().mockResolvedValue({ profiles: [] }) },
+  };
 });
+
+// The sections ask whose TV they set up; the page itself reads the open profile from context.
+vi.mock("../hooks/useProfile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/useProfile")>()),
+  useProfile: () => ({ profile: null }),
+}));
 
 // Each has its own suite; this one is about the page that gathers them.
 vi.mock("../components/tv/TvOverview", () => ({ TvOverview: () => <p>tv overview body</p> }));
 vi.mock("../components/tv/TvAddonsSettings", () => ({ TvAddonsSettings: () => <p>tv addons body</p> }));
 vi.mock("../components/tv/HomeLayoutSettings", () => ({ HomeLayoutSettings: () => <p>home rows body</p> }));
 vi.mock("../components/tv/TvSettingsForm", () => ({ TvSettingsForm: () => <p>tv settings body</p> }));
-vi.mock("../components/tv/HomeFoldersSettings", () => ({ HomeFoldersSettings: () => <p>home folders body</p> }));
+vi.mock("../components/tv/HomeFoldersSettings", async () => {
+  const { useTvProfile } = await import("../components/tv/TvProfileContext");
+  return {
+    HomeFoldersSettings: function HomeFoldersBody() {
+      const { profile, isActive } = useTvProfile();
+      return <p>home folders body for {isActive ? "the open profile" : profile?.name}</p>;
+    },
+  };
+});
 
 // #1051: the address a short name resolves to is asserted, so the tree
 // reports its own location.
@@ -27,8 +61,9 @@ function LocationSpy() {
 }
 const lastLocation = () => locations[locations.length - 1];
 
-const renderAt = (url = "/tv") =>
-  render(
+/** `openAs`: the profile this browser is open as; none by default. */
+const renderAt = (url = "/tv", openAs?: { id: string; name: string }) => {
+  const page = (
     <MemoryRouter initialEntries={[url]}>
       <LocationSpy />
       <ToastProvider>
@@ -36,6 +71,10 @@ const renderAt = (url = "/tv") =>
       </ToastProvider>
     </MemoryRouter>
   );
+  if (!openAs) return render(page);
+  const value = { profile: { ...openAs, hasPin: false } } as unknown as NonNullable<React.ContextType<typeof ProfileContext>>;
+  return render(<ProfileContext.Provider value={value}>{page}</ProfileContext.Provider>);
+};
 
 describe("TvPage", () => {
   // #527: the empty state is where pairing happens.
@@ -133,5 +172,111 @@ describe("TvPage", () => {
     const title = screen.getByRole("heading", { level: 1, name: "TV" });
     expect(title).toHaveFocus();
     expect(title.className).toContain("focus:outline-none");
+  });
+
+  describe("setting up another profile's TV", () => {
+    beforeEach(() => {
+      vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [] });
+    });
+
+    it("picks a kids profile on the hub, and its sections open for that profile", async () => {
+      const user = userEvent.setup();
+      withKids();
+      renderAt();
+
+      const picker = await screen.findByRole("combobox", { name: "Setting up" });
+      expect(within(picker).getByRole("option", { name: "Ben (kids profile, has a PIN)" })).toBeDisabled();
+      await user.selectOptions(picker, KID);
+
+      expect(lastLocation()).toBe(`/tv?profile=${KID}`);
+      expect(screen.getByRole("heading", { name: "Mia on the TV" })).toBeInTheDocument();
+      expect(screen.getByText(/setting up Mia's TV/)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("link", { name: /Home folders/ }));
+      expect(lastLocation()).toBe(`/tv?section=home-folders&profile=${KID}`);
+      expect(screen.getByText("home folders body for Mia")).toBeInTheDocument();
+      // Back keeps the choice.
+      expect(screen.getByRole("link", { name: "TV" })).toHaveAttribute("href", `/tv?profile=${KID}`);
+    });
+
+    it("switches back to the open profile from a section's Applies to", async () => {
+      const user = userEvent.setup();
+      withKids();
+      renderAt(`/tv?section=home-folders&profile=${KID}`);
+
+      expect(await screen.findByText("home folders body for Mia")).toBeInTheDocument();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Applies to:" }), "");
+      expect(lastLocation()).toBe("/tv?section=home-folders");
+      expect(screen.getByText("home folders body for the open profile")).toBeInTheDocument();
+    });
+
+    it("ignores a profile in the address this browser can't open", async () => {
+      withKids();
+      renderAt(`/tv?section=home-folders&profile=${LOCKED_KID}`);
+      expect(await screen.findByRole("combobox", { name: "Applies to:" })).toHaveValue("");
+      expect(screen.getByText("home folders body for the open profile")).toBeInTheDocument();
+    });
+
+    it("sets up a grown-up's profile the same way, without the parental note", async () => {
+      const user = userEvent.setup();
+      withKids();
+      renderAt();
+
+      await user.selectOptions(await screen.findByRole("combobox", { name: "Setting up" }), GROWN_UP);
+      expect(screen.getByRole("heading", { name: "Dana on the TV" })).toBeInTheDocument();
+      expect(screen.getByText(/setting up Dana's TV/)).not.toHaveTextContent(/parental limits/);
+      await user.click(screen.getByRole("link", { name: /Home folders/ }));
+      expect(screen.getByText("home folders body for Dana")).toBeInTheDocument();
+    });
+
+    it("shows no picker on an account with one profile", async () => {
+      vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [{ id: JO, name: "Jo", hasPin: false }] });
+      renderAt("/tv", { id: JO, name: "Jo" });
+      // Settled: the profiles were read and the open one left out of the others.
+      await vi.waitFor(() => expect(api.getProfiles).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.getByRole("heading", { name: "Jo on the TV" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Setting up" })).not.toBeInTheDocument();
+    });
+
+    it("lists the others beside the open profile, which is the one marked you", async () => {
+      withKids();
+      renderAt("/tv", { id: JO, name: "Jo" });
+      const picker = await screen.findByRole("combobox", { name: "Setting up" });
+      expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Jo (you)",
+        "Dana",
+        "Mia (kids profile)",
+        "Ben (kids profile, has a PIN)",
+      ]);
+    });
+
+    it("waits for the profiles before opening a section for the one in the address", async () => {
+      let resolve!: (value: Awaited<ReturnType<typeof api.getProfiles>>) => void;
+      vi.mocked(api.getProfiles).mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      renderAt(`/tv?section=home-folders&profile=${KID}`, { id: JO, name: "Jo" });
+
+      expect(screen.getByText("Loading profiles…")).toHaveAttribute("role", "status");
+      expect(screen.queryByText(/home folders body/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "TV" })).toHaveAttribute("href", `/tv?profile=${KID}`);
+
+      await act(async () => {
+        resolve({ profiles: [{ id: JO, name: "Jo", hasPin: false }, { id: KID, name: "Mia", hasPin: false }] });
+      });
+      expect(screen.getByText("home folders body for Mia")).toBeInTheDocument();
+    });
+
+    it("says so, and tries again, when the profiles can't be read", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.getProfiles).mockRejectedValueOnce(new Error("offline"));
+      renderAt(`/tv?section=home-folders&profile=${KID}`, { id: JO, name: "Jo" });
+
+      expect(await screen.findByText("Couldn't load this account's profiles.")).toBeInTheDocument();
+      expect(screen.queryByText(/home folders body/)).not.toBeInTheDocument();
+
+      vi.mocked(api.getProfiles).mockResolvedValueOnce({ profiles: [{ id: KID, name: "Mia", hasPin: false }] });
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByText("home folders body for Mia")).toBeInTheDocument();
+    });
   });
 });

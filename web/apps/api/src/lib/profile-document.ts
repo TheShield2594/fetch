@@ -1,6 +1,7 @@
 import type { FastifyReply } from "fastify";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 /**
  * Per-profile JSON documents that the website stores for the TV: its settings,
@@ -136,7 +137,7 @@ export const writeProfileDocument = async (
       });
       return { ok: true, stored: created };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (isUniqueConstraintError(error)) {
         return { ok: false, current: await getProfileDocument(profileId, kind) };
       }
       throw error;

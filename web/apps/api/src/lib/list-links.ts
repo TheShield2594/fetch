@@ -13,6 +13,7 @@ import {
   renameMdbListList,
 } from "./mdblist.js";
 import { getTmdb, getTmdbApiKey } from "./tmdb-client.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 /**
  * A custom Fetch list kept in step with one of the same profile's own lists on
@@ -644,7 +645,7 @@ export const linkList = async (
             },
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (isUniqueConstraintError(error)) {
         throw new ListLinkError(`That ${PROVIDER_NAMES[provider]} list is already linked to another Fetch list`, 409);
       }
       throw error;

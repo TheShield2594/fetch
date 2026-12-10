@@ -30,6 +30,7 @@ import type { FastifyRequest } from "fastify";
 import { TRAKT_ID_SOURCES, externalIdsFor } from "./content-id.js";
 import { sendAdminAlert, traktSignInAlert } from "./admin-alerts.js";
 import { drainTraktOutbox, loadTraktImportSkips, queueTraktHistoryAdd, queueTraktRemovals } from "./trakt-outbox.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 export { computeTokenExpiresAt };
 
@@ -465,7 +466,7 @@ export const syncTraktWatchlist = async (
       });
       addedLocally += 1;
     } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+      if (!isUniqueConstraintError(error)) throw error;
     }
   }
 
@@ -1101,7 +1102,7 @@ const pollTraktHistoryOnce = async (
       if (count === 0) return "taken" as const;
     } catch (error) {
       // This entry's id landed on another row meanwhile: it is stored.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "stored" as const;
+      if (isUniqueConstraintError(error)) return "stored" as const;
       throw error;
     }
     return "stored" as const;
@@ -1129,7 +1130,7 @@ const pollTraktHistoryOnce = async (
     try {
       await prisma.watchEvent.create({ data });
     } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+      if (!isUniqueConstraintError(error)) throw error;
       const winner = historyId
         ? await prisma.watchEvent.findUnique({ where: { traktHistoryId: historyId } })
         : await prisma.watchEvent.findFirst({ where: watchEventDedupWhere(dedupKey) });

@@ -1,4 +1,4 @@
-import { ItemType, ListItemType, MetadataType, Prisma } from "@prisma/client";
+import { ItemType, ListItemType, MetadataType } from "@prisma/client";
 import type { FastifyPluginAsync, RouteHandlerMethod } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
@@ -348,7 +348,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
         await prisma.listItem.create({ data: { listId: watchlist.id, type: ListItemType.movie, imdbId } });
         imported.watchlistMovies += 1;
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+        if (!isUniqueConstraintError(error)) throw error;
       }
     }
 
@@ -367,7 +367,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
         await prisma.listItem.create({ data: { listId: watchlist.id, type: ListItemType.series, imdbId } });
         imported.watchlistShows += 1;
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+        if (!isUniqueConstraintError(error)) throw error;
       }
     }
 

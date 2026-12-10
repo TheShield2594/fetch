@@ -19,6 +19,7 @@ import { UUID_V4_PATTERN } from "../lib/types.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret, secretLookupKey } from "../lib/secret-box.js";
 import { pruneHomeLayoutForAddons } from "../lib/home-layout.js";
 import { getProfileDocument, touchAddonList } from "../lib/profile-document.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 /**
  * Each profile's installed Stremio addons, in the order the TV lists them.
@@ -252,7 +253,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(201).send({ addon: toAddonData({ row: created, manifestUrl }) });
       } catch (error) {
         // Two adds of the same URL racing past the check above.
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "That addon is already installed on this profile." });
         }
         throw error;
@@ -301,7 +302,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         await touchAddonList(row.profileId);
         return { addon: toAddonData({ row: updated, manifestUrl: nextUrl }) };
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "That addon is already installed on this profile." });
         }
         throw error;

@@ -1,10 +1,10 @@
 // web-push 4 is ESM with named exports only; a default import crashes the API at startup.
 import * as webpush from "web-push";
-import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { invalidateKv, readKv } from "./kv.js";
 import { decryptSecret, encryptSecret, kvSecretContext } from "./secret-box.js";
 import { readSecretKv } from "./secret-store.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 export const VAPID_KEYS_KV = "push:vapidKeys";
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT ?? "mailto:admin@fetch.local";
@@ -51,7 +51,7 @@ const getOrCreateVapidKeys = async (): Promise<{ publicKey: string; privateKey: 
     invalidateKv(VAPID_KEYS_KV);
     return generated;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueConstraintError(error)) {
       // Another concurrent call already created the row; use that one.
       invalidateKv(VAPID_KEYS_KV);
       const existing = await readSecretKv(VAPID_KEYS_KV);

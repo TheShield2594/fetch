@@ -41,6 +41,7 @@ import {
   PairingHubUnavailableError,
   parsePublicAddress,
 } from "../lib/pairing-hub.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 /** How long a code shown on the TV can be confirmed for. */
 export const PAIRING_TTL_MS = 5 * 60 * 1000;
@@ -196,7 +197,7 @@ const confirmThroughHub = async (
       },
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueConstraintError(error)) {
       return reply.code(409).send({ error: "That code has already been confirmed." });
     }
     throw error;
@@ -253,7 +254,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
             intervalSec: POLL_INTERVAL_SEC,
           });
         } catch (error) {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+          if (isUniqueConstraintError(error)) continue;
           throw error;
         }
       }

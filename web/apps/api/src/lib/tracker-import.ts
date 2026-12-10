@@ -1,4 +1,4 @@
-import { ItemType, ListItemType, MetadataType, Prisma, WatchEventType } from "@prisma/client";
+import { ItemType, ListItemType, MetadataType, WatchEventType } from "@prisma/client";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./prisma.js";
 import { watchEventDedupWhere } from "./watch-event-dedup.js";
@@ -6,6 +6,7 @@ import { upsertSeriesProgressIfNewer } from "./series-progress.js";
 import { getDefaultWatchlist } from "./watchlist.js";
 import { backfillMissingMetadata } from "./metadata.js";
 import type { SeriesProgressCandidate } from "./types.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 // What a tracker or media server sync brings into a profile: plays it knows
 // about and titles on its watchlist. Shared by Simkl, MDBList, Plex, Jellyfin
@@ -132,7 +133,7 @@ export const importTrackerItems = async (
       });
     } catch (error) {
       // Another writer landed the same play first; it exists, which is all this wanted.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+      if (isUniqueConstraintError(error)) continue;
       throw error;
     }
 
@@ -189,7 +190,7 @@ export const importTrackerItems = async (
         });
         summary.watchlist += 1;
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+        if (!isUniqueConstraintError(error)) throw error;
       }
     }
   }

@@ -1,8 +1,8 @@
 import type { FastifyBaseLogger } from "fastify";
-import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { getUpcomingEpisodes } from "./upcoming-episodes.js";
 import { deliverNotification, getNotifiableProfileIds } from "./notify.js";
+import { isUniqueConstraintError } from "./prisma-tolerant.js";
 
 export const checkUpcomingEpisodesAndNotify = async (log: FastifyBaseLogger): Promise<void> => {
   // Notification targets are per-profile, so only profiles with at least one
@@ -86,7 +86,7 @@ export const checkUpcomingEpisodesAndNotify = async (log: FastifyBaseLogger): Pr
           data: { profileId, seriesImdbId: ep.seriesImdbId, season: ep.season, episode: ep.episode },
         });
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintError(error)) {
           continue;
         }
         throw error;

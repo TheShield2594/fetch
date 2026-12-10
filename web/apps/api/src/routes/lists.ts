@@ -33,6 +33,7 @@ import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName, listSharePath } from "./shared-lists.js";
 import { ensureFresh, parseSmartRules, readSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
@@ -1358,7 +1359,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
         return reply.code(201).send({ listItem });
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "Item already exists in this list" });
         }
         throw error;

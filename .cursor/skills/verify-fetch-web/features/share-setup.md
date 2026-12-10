@@ -92,6 +92,39 @@ forward 30 s, a folder row "Shows for Locked", and a profile "Locked" with PIN
 Cleanup switches back to Default, stops the link, deletes Locked (`DELETE
 /profiles/<id>` with `{ currentPin }`) and restores Default.
 
+### As a member account
+
+```bash
+node $F/scripts/web.cjs "$RUN" run $F/journeys/import-setup-member.cjs
+```
+
+What this server fetches for an account depends on who it is
+(`outboundScopeForOwner`, `lib/integration-owner.ts`): the admin's requests
+may reach private and loopback addresses, a member's only public ones.
+`import-setup-member.cjs` shows both sides on one stack.
+
+Preconditions, made through the API: a member (invite + register), the stand-in
+addon, Skip forward 50 s and a folder row on the admin's Default, and a stand-in
+"website" on 127.0.0.1 that answers every path with other JSON. Then:
+- the admin shares the addon, the row and the settings;
+- the admin opens `<stand-in>/shared/setup/ABCD-EFGH-JKMN` (the placeholder
+  code) and gets "That website answered, but not with a shared setup.";
+- the member opens the same link and gets "That address isn't one this server
+  may fetch.". The journey counts the stand-in's requests: 1 from the admin's
+  server, 0 from the member's;
+- the member opens the admin's real link ("Shared on this website": it is
+  read from this server's own database, so nothing is fetched) and adds
+  everything. The message is "Added their settings to <member>. Added 1 Home
+  folder row to <member>. … Verify Addon couldn't be added: the addon may be
+  down, or this server can't reach it.", because adding the addon fetches its
+  loopback manifest under the member's scope;
+- the member's profile is read back with the member's own session
+  (`m.request.get("/api/profiles/<id>/…")` with `X-Fetch-Client: web` and
+  `x-profile-id`): no addons, the setting, the row.
+
+Cleanup stops the link, deletes the member account and restores the admin's
+Default.
+
 ### From another Fetch website (two stacks)
 
 ```bash
@@ -152,8 +185,8 @@ for a second pass. Both Defaults must be the only profile, with no addons.
   `GET /shared/setups/<code>` through `guardedFetch`.
 - That server-to-server call reaches the other stack's 127.0.0.1 only
   because both accounts are their server's admin (loopback is allowed for the
-  admin, `lib/ssrf.ts`). A member account would get "That address isn't one
-  this server may fetch." (not driven).
+  admin, `lib/ssrf.ts`). A member account gets "That address isn't one this
+  server may fetch." (`import-setup-member.cjs`).
 - The bad links are opened before the real one, because a wrong code counts
   toward the account's lockout. Only a 404 (an unknown or stopped code)
   counts. Unreachable and wrong-answer links do not.

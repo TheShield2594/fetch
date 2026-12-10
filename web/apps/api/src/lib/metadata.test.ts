@@ -112,6 +112,21 @@ describe("backfillMissingMetadata", () => {
     expect(cooldownKeys.has(`tt0000004:${MetadataType.movie}`)).toBe(true);
   });
 
+  it("logs a failed OMDb lookup and keeps the TMDB row", async () => {
+    tmdbMock.findByImdbId.mockResolvedValue(payloadFor("tt0000006"));
+    omdbMock.getOmdbApiKey.mockResolvedValue("key" as never);
+    omdbMock.fetchOmdbRatings.mockRejectedValueOnce(new Error("OMDb responded 429"));
+    const log = { warn: vi.fn() };
+
+    backfillMissingMetadata(movies("tt0000006"), log);
+
+    await vi.waitFor(() =>
+      expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ imdbId: "tt0000006" }), "OMDb enrichment failed")
+    );
+    expect(prismaMock.metadata.upsert).toHaveBeenCalledTimes(1);
+    expect(log.warn).toHaveBeenCalledTimes(1);
+  });
+
   it("does not start a second sync for an item already in flight", async () => {
     let release: (value: null) => void = () => {};
     tmdbMock.findByImdbId.mockReturnValue(new Promise((resolve) => { release = resolve; }));

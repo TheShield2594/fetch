@@ -44,7 +44,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
 
-      return loadRecommendations(rawType, type, imdbId);
+      return loadRecommendations(rawType, type, imdbId, request.log);
     }
   );
 
@@ -161,7 +161,10 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
             });
             if (r.tmdbId !== null) void upsertMetadata(r);
           }
-        } catch { /* skip failed seeds */ }
+        } catch (err) {
+          // One failed seed shouldn't sink the row; the other seeds still fill it.
+          request.log.warn({ tmdbId, type: rawType, err }, "Seed recommendations failed");
+        }
       }
 
       const rpdbKey = await getRpdbApiKey();

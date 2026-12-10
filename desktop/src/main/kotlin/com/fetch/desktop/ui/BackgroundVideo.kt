@@ -52,6 +52,8 @@ fun BackgroundVideo(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
+            // No background video is fine, but say why rather than failing silently.
+            System.err.println("Fetch: background video player didn't start (${e.javaClass.simpleName}: ${e.message})")
             return@LaunchedEffect
         }
         created.load(

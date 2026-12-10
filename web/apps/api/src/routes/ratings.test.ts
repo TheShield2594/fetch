@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { Prisma } from "@prisma/client";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import { first } from "../lib/test-fixtures/present.js";
 
@@ -139,6 +140,24 @@ describe("ratings routes", () => {
           },
         },
       });
+    });
+
+    it("answers 204 when deleting a rating that doesn't exist", async () => {
+      prismaMock.rating.delete.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("Record not found", { code: "P2025", clientVersion: "test" })
+      );
+      const app = await buildApp();
+
+      const removed = await app.inject({ method: "DELETE", url: "/ratings/movie/tt1" });
+      expect(removed.statusCode).toBe(204);
+    });
+
+    it("reports a failed delete instead of answering 204", async () => {
+      prismaMock.rating.delete.mockRejectedValueOnce(new Error("connection lost"));
+      const app = await buildApp();
+
+      const removed = await app.inject({ method: "DELETE", url: "/ratings/movie/tt1" });
+      expect(removed.statusCode).toBe(500);
     });
 
     it("refuses to read or delete a season rating with no season, rather than answering for Specials", async () => {

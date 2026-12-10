@@ -1,4 +1,5 @@
 import type { MetadataType } from "@prisma/client";
+import type { FastifyBaseLogger } from "fastify";
 import { getTmdb } from "./tmdb-client.js";
 import { upsertMetadata } from "./metadata.js";
 import { applyRpdbToMetaList, getRpdbApiKey } from "./rpdb.js";
@@ -14,7 +15,8 @@ import type { StremioMetaPreview, StremioMetaType } from "./types.js";
 export async function loadRecommendations(
   rawType: string,
   type: MetadataType,
-  imdbId: string
+  imdbId: string,
+  log?: FastifyBaseLogger
 ): Promise<{ metas: StremioMetaPreview[] }> {
   // Keyed on the validated type rather than on whatever the caller spelled, so
   // two requests meaning the same thing share one entry instead of filling two.
@@ -30,7 +32,7 @@ export async function loadRecommendations(
   // panel then asks `/recommendations` for the same title: that request joins
   // the run already under way instead of starting the fan-out a second time.
   return coalesce(cacheKey, async () => {
-    const tmdbId = await resolveTmdbId(type, imdbId);
+    const tmdbId = await resolveTmdbId(type, imdbId, log);
     if (!tmdbId) return { metas: [] };
     return getRecommendations(rawType, type, tmdbId, cacheKey);
   });

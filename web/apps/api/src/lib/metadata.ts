@@ -51,7 +51,11 @@ export const upsertMetadata = async (metadata: MetadataPayload) => {
   });
 };
 
-const enrichWithOmdb = async (imdbId: string, type: MetadataType) => {
+type BackfillLogger = { warn: (obj: object, msg: string) => void };
+
+// Best-effort: the TMDB row is already saved, so failing to look the ratings up is logged,
+// not thrown. Saving them is returned unawaited, so a failed write still reaches the caller.
+const enrichWithOmdb = async (imdbId: string, type: MetadataType, log?: BackfillLogger) => {
   // OMDb looks titles up by IMDb id only.
   if (!isImdbId(imdbId)) return undefined;
   try {
@@ -60,13 +64,16 @@ const enrichWithOmdb = async (imdbId: string, type: MetadataType) => {
       const omdb = await fetchOmdbRatings(imdbId, omdbKey);
       if (omdb) return upsertOmdbRatings(imdbId, type, omdb);
     }
-  } catch { /* best-effort enrichment, ignore failures */ }
+  } catch (err) {
+    log?.warn({ imdbId, type, err }, "OMDb enrichment failed");
+  }
   return undefined;
 };
 
 export const fetchMetadata = async (
   type: MetadataType,
-  imdbId: string
+  imdbId: string,
+  log?: BackfillLogger
 ): Promise<MetadataPayload | null> => {
   const tmdb = await getTmdb();
   const metadata = await tmdb.findByImdbId(type, imdbId);
@@ -74,12 +81,12 @@ export const fetchMetadata = async (
   if (!metadata) return null;
 
   await upsertMetadata(metadata);
-  await enrichWithOmdb(imdbId, type);
+  await enrichWithOmdb(imdbId, type, log);
 
   return metadata;
 };
 
-export const syncMetadata = async (imdbId: string, type: MetadataType) => {
+export const syncMetadata = async (imdbId: string, type: MetadataType, log?: BackfillLogger) => {
   const existing = await prisma.metadata.findUnique({
     where: { imdbId_type: { imdbId, type } },
   });
@@ -90,7 +97,7 @@ export const syncMetadata = async (imdbId: string, type: MetadataType) => {
       existing.rtScore === null &&
       existing.mcScore === null
     ) {
-      const enriched = await enrichWithOmdb(imdbId, type);
+      const enriched = await enrichWithOmdb(imdbId, type, log);
       if (enriched) return enriched;
     }
     return existing;
@@ -102,7 +109,7 @@ export const syncMetadata = async (imdbId: string, type: MetadataType) => {
   if (!payload) return existing ?? null;
 
   const row = await upsertMetadata(payload);
-  const enriched = await enrichWithOmdb(imdbId, type);
+  const enriched = await enrichWithOmdb(imdbId, type, log);
 
   return enriched ?? row;
 };
@@ -144,8 +151,6 @@ const BACKFILL_CONCURRENCY = 4;
 
 const backfillInFlight = new Set<string>();
 
-type BackfillLogger = { warn: (obj: object, msg: string) => void };
-
 export const backfillMissingMetadata = (
   items: { imdbId: string; type: MetadataType }[],
   log?: BackfillLogger
@@ -164,7 +169,7 @@ export const backfillMissingMetadata = (
 
   void mapWithConcurrency(pending, BACKFILL_CONCURRENCY, async (item) => {
     try {
-      const row = await syncMetadata(item.imdbId, item.type);
+      const row = await syncMetadata(item.imdbId, item.type, log);
       // No row means TMDB had no match, not a transient failure — hold off before
       // asking again rather than retrying on every subsequent list load.
       if (!row) metadataBackfillCooldownCache.set(item.key, true);

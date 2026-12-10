@@ -1196,10 +1196,10 @@ class TraktProgressService @Inject constructor(
                 null
             }
             watchedMoviesDeferred?.let {
-                try { it.await() } catch (_: Exception) { }
+                try { it.await() } catch (_: Exception) { currentCoroutineContext().ensureActive() }
             }
             seedsDeferred?.let {
-                try { it.await() } catch (_: Exception) { }
+                try { it.await() } catch (_: Exception) { currentCoroutineContext().ensureActive() }
             }
 
             if (snapshot == null) {
@@ -1967,7 +1967,9 @@ class TraktProgressService @Inject constructor(
                 val imdbFromTmdb = tmdbService.tmdbToImdb(parsed.tmdb, "series")
                     ?: tmdbService.tmdbToImdb(parsed.tmdb, "movie")
                 if (!imdbFromTmdb.isNullOrBlank()) return imdbFromTmdb
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+            }
             // 3) Try Trakt search API (network call)
             try {
                 val response = traktAuthService.executeAuthorizedRequest { authHeader ->
@@ -1984,7 +1986,9 @@ class TraktProgressService @Inject constructor(
                 val imdbId = result?.show?.ids?.imdb?.takeIf { it.isNotBlank() }
                 val resolved = imdbId ?: slug ?: traktId?.toString()
                 if (resolved != null) return resolved
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+            }
             // Last resort - try tmdb:X anyway
             return "tmdb:${parsed.tmdb}"
         }

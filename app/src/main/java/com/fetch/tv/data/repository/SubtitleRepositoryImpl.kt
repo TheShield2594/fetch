@@ -20,6 +20,8 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
@@ -216,6 +218,7 @@ class SubtitleRepositoryImpl @Inject constructor(
                 NetworkResult.Loading -> emptyList()
             }
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Log.e(TAG, "Exception fetching subtitles from ${addon.name}", e)
             emptyList()
         }

@@ -167,7 +167,8 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
-  and the two in `imdb-simkl-import`. Anything else deserves a look.
+  and the two in `imdb-simkl-import`. Journeys that drive their own contexts
+  (`account-security`) record nothing here. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
 Proof standards:
@@ -185,7 +186,8 @@ Proof standards:
 - Do not record secrets in proof. `access-tokens.cjs` masks the token before its
   screenshot; follow that pattern for anything similar. The `.aria.txt` snapshot
   records textbox values, password fields included, so a proof taken while a
-  password is typed must mask the field first (`temporary-password.cjs` does).
+  password is typed must mask the field first (`temporary-password.cjs` does);
+  2FA keys, QR codes and recovery codes too (`account-security.cjs` `mask()`).
 
 ## Cleanup
 

@@ -2289,6 +2289,8 @@
         <item quantity="other">From %d catalogs</item>
     </plurals>
     <!-- Discover's summary line for movies and series browsed through TMDB, after the title count. -->
+    <!-- Discover filter row: opens the Year and Rating filters; "· 2" is added while two are set -->
+    <string name="discover_more_filters">More filters</string>
     <string name="discover_source_tmdb">From TMDB</string>
     <string name="discover_clear_filters">Clear filters</string>
     <string name="discover_empty_filtered_title">Nothing matches these filters</string>

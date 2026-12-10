@@ -301,10 +301,7 @@ internal fun DiscoverSection(
                     if (filtersAtSource) {
                         val moreSet = listOf(filters.yearRange, filters.minRating).count { it != null }
                         com.fetch.tv.ui.components.FetchChip(
-                            label = com.fetch.tv.ui.screens.library.libraryMoreFiltersLabel(
-                                base = stringResource(R.string.library_more_filters),
-                                setCount = moreSet
-                            ),
+                            label = discoverMoreFiltersLabel(stringResource(R.string.discover_more_filters), moreSet),
                             // Lit while Year or Rating is set, so a filter behind the chip still shows.
                             selected = moreSet > 0,
                             focusEnabled = !blockFilterFocus,
@@ -847,3 +844,7 @@ private fun DiscoverActionCard(
         )
     }
 }
+
+/** "More filters", or "More filters · 2" while Year and Rating are both set. */
+internal fun discoverMoreFiltersLabel(base: String, setCount: Int): String =
+    if (setCount > 0) "$base · $setCount" else base

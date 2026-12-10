@@ -456,6 +456,88 @@ static int startCodeLength(const uint8_t* data, int offset, int limit) {
     return 3;
 }
 
+// What becomes of one NAL unit in a video sample.
+enum class NalAction { Keep, Drop, Replace };
+
+struct NalOptions {
+    bool convertDovi;
+    jint doviMode;
+    bool stripDoviRpu;
+    bool stripHdr10Plus;
+};
+
+// An RPU NAL's header carries the EL's layer id; clearing it marks the RPU as base layer.
+static void clearRpuLayerId(std::vector<uint8_t>& nal) {
+    if (nal.size() < 2) return;
+    nal[0] &= 0xFE;
+    nal[1] &= 0x07;
+}
+
+#if DOVI_REAL_LINKED
+// Converts one RPU NAL with libdovi into `out`. False when it can't be parsed, converted or
+// written; `out` is then untouched.
+static bool convertRpuNal(const uint8_t* nal, int nalSize, jint doviMode, std::vector<uint8_t>& out) {
+    DoviRpuOpaque* rpu = dovi_parse_unspec62_nalu(nal, nalSize);
+    if (rpu == nullptr || dovi_has_error(rpu, nullptr)) {
+        if (rpu != nullptr) dovi_rpu_free(rpu);
+        rpu = dovi_parse_rpu(nal, nalSize);
+        if (rpu != nullptr && dovi_has_error(rpu, nullptr)) {
+            dovi_rpu_free(rpu);
+            rpu = nullptr;
+        }
+    }
+    if (rpu == nullptr) return false;
+
+    bool converted = false;
+    uint8_t conversion_mode = map_conversion_mode(doviMode);
+    if (dovi_convert_rpu_with_mode(rpu, conversion_mode) >= 0) {
+        const DoviData* out_data = dovi_write_unspec62_nalu(rpu);
+        if (out_data != nullptr && out_data->data != nullptr && out_data->len > 0U) {
+            out.assign(out_data->data, out_data->data + out_data->len);
+            converted = true;
+            dovi_data_free(out_data);
+        }
+    }
+    dovi_rpu_free(rpu);
+    return converted;
+}
+#endif
+
+// Decides what happens to the NAL unit of `nalSize` bytes at `nalStart`. For Replace, its new
+// bytes are in `out`.
+static NalAction processNal(
+    const uint8_t* data,
+    int nalStart,
+    int nalSize,
+    int nalType,
+    int layerId,
+    const NalOptions& options,
+    std::vector<uint8_t>& out
+) {
+    if (options.convertDovi || options.stripDoviRpu) {
+        if (nalType == 62) {
+            if (options.stripDoviRpu) return NalAction::Drop;
+            const uint8_t* nal = data + nalStart;
+#if DOVI_REAL_LINKED
+            if (!convertRpuNal(nal, nalSize, options.doviMode, out)) out.assign(nal, nal + nalSize);
+#else
+            out.assign(nal, nal + nalSize);
+#endif
+            clearRpuLayerId(out);
+            return NalAction::Replace;
+        }
+        // Type 63 = P7 EL on single-track remuxes (layer 0).
+        if (layerId > 0 || nalType == 63) return NalAction::Drop;
+    }
+
+    if (!options.stripHdr10Plus || (nalType != 39 && nalType != 40)) return NalAction::Keep;
+    std::vector<uint8_t> filtered;
+    if (!filterSeiNal(data, nalStart, nalSize, filtered)) return NalAction::Keep;
+    if (filtered.empty()) return NalAction::Drop;
+    out = std::move(filtered);
+    return NalAction::Replace;
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_fetch_tv_core_player_DoviBridge_nativeProcessVideoSample(
     JNIEnv* env,
@@ -487,6 +569,9 @@ Java_com_fetch_tv_core_player_DoviBridge_nativeProcessVideoSample(
         env->ReleasePrimitiveArrayCritical(sample, samplePtr, JNI_ABORT);
     }
 
+    const NalOptions options{
+        convertDovi != JNI_FALSE, doviMode, stripDoviRpu != JNI_FALSE, stripHdr10Plus != JNI_FALSE
+    };
     bool changed = false;
     outputBuffer.clear();
 
@@ -512,77 +597,12 @@ Java_com_fetch_tv_core_player_DoviBridge_nativeProcessVideoSample(
                 layerId = ((nalHeader & 0x01) << 5) | ((sampleBuffer[nalStart + 1] >> 3) & 0x1F);
             }
 
-            bool shouldDrop = false;
-            bool processed = false;
             std::vector<uint8_t> processedNal;
+            NalAction action = processNal(sampleBuffer.data(), nalStart, nalSize, nalType, layerId, options, processedNal);
 
-            if (convertDovi || stripDoviRpu) {
-                bool isRpu = (nalType == 62);
-                // Type 63 = P7 EL on single-track remuxes (layer 0).
-                bool isEl = (layerId > 0) || (nalType == 63);
-                if (isRpu) {
-                    if (stripDoviRpu) {
-                        shouldDrop = true;
-                    } else if (convertDovi) {
-#if DOVI_REAL_LINKED
-                        DoviRpuOpaque* rpu = dovi_parse_unspec62_nalu(sampleBuffer.data() + nalStart, nalSize);
-                        if (rpu == nullptr || dovi_has_error(rpu, nullptr)) {
-                            if (rpu != nullptr) dovi_rpu_free(rpu);
-                            rpu = dovi_parse_rpu(sampleBuffer.data() + nalStart, nalSize);
-                            if (rpu != nullptr && dovi_has_error(rpu, nullptr)) {
-                                dovi_rpu_free(rpu);
-                                rpu = nullptr;
-                            }
-                        }
-                        if (rpu != nullptr) {
-                            uint8_t conversion_mode = map_conversion_mode(doviMode);
-                            if (dovi_convert_rpu_with_mode(rpu, conversion_mode) >= 0) {
-                                const DoviData* out_data = dovi_write_unspec62_nalu(rpu);
-                                if (out_data != nullptr && out_data->data != nullptr && out_data->len > 0U) {
-                                    processed = true;
-                                    processedNal.resize(out_data->len);
-                                    std::memcpy(processedNal.data(), out_data->data, out_data->len);
-                                    if (processedNal.size() >= 2) {
-                                        processedNal[0] &= 0xFE;
-                                        processedNal[1] &= 0x07;
-                                    }
-                                    dovi_data_free(out_data);
-                                }
-                            }
-                            dovi_rpu_free(rpu);
-                        }
-#endif
-                        if (!processed) {
-                            processed = true;
-                            processedNal.resize(nalSize);
-                            std::memcpy(processedNal.data(), sampleBuffer.data() + nalStart, nalSize);
-                            if (processedNal.size() >= 2) {
-                                processedNal[0] &= 0xFE;
-                                processedNal[1] &= 0x07;
-                            }
-                        }
-                    }
-                } else if (isEl) {
-                    shouldDrop = true;
-                }
-            }
-
-            if (!shouldDrop && !processed && stripHdr10Plus) {
-                if (nalType == 39 || nalType == 40) {
-                    std::vector<uint8_t> filtered;
-                    if (filterSeiNal(sampleBuffer.data(), nalStart, nalSize, filtered)) {
-                        processed = true;
-                        processedNal = std::move(filtered);
-                        if (processedNal.empty()) {
-                            shouldDrop = true;
-                        }
-                    }
-                }
-            }
-
-            if (shouldDrop) {
+            if (action == NalAction::Drop) {
                 changed = true;
-            } else if (processed) {
+            } else if (action == NalAction::Replace) {
                 changed = true;
                 int outNalSize = processedNal.size();
                 for (int i = nalLengthFieldLength - 1; i >= 0; --i) {
@@ -623,77 +643,12 @@ Java_com_fetch_tv_core_player_DoviBridge_nativeProcessVideoSample(
                     layerId = ((nalHeader & 0x01) << 5) | ((sampleBuffer[nalBegin + 1] >> 3) & 0x1F);
                 }
 
-                bool shouldDrop = false;
-                bool processed = false;
                 std::vector<uint8_t> processedNal;
+                NalAction action = processNal(sampleBuffer.data(), nalBegin, nalSize, nalType, layerId, options, processedNal);
 
-                if (convertDovi || stripDoviRpu) {
-                    bool isRpu = (nalType == 62);
-                    // Type 63 = P7 EL on single-track remuxes (layer 0).
-                    bool isEl = (layerId > 0) || (nalType == 63);
-                    if (isRpu) {
-                        if (stripDoviRpu) {
-                            shouldDrop = true;
-                        } else if (convertDovi) {
-#if DOVI_REAL_LINKED
-                            DoviRpuOpaque* rpu = dovi_parse_unspec62_nalu(sampleBuffer.data() + nalBegin, nalSize);
-                            if (rpu == nullptr || dovi_has_error(rpu, nullptr)) {
-                                if (rpu != nullptr) dovi_rpu_free(rpu);
-                                rpu = dovi_parse_rpu(sampleBuffer.data() + nalBegin, nalSize);
-                                if (rpu != nullptr && dovi_has_error(rpu, nullptr)) {
-                                    dovi_rpu_free(rpu);
-                                    rpu = nullptr;
-                                }
-                            }
-                            if (rpu != nullptr) {
-                                uint8_t conversion_mode = map_conversion_mode(doviMode);
-                                if (dovi_convert_rpu_with_mode(rpu, conversion_mode) >= 0) {
-                                    const DoviData* out_data = dovi_write_unspec62_nalu(rpu);
-                                    if (out_data != nullptr && out_data->data != nullptr && out_data->len > 0U) {
-                                        processed = true;
-                                        processedNal.resize(out_data->len);
-                                        std::memcpy(processedNal.data(), out_data->data, out_data->len);
-                                        if (processedNal.size() >= 2) {
-                                            processedNal[0] &= 0xFE;
-                                            processedNal[1] &= 0x07;
-                                        }
-                                        dovi_data_free(out_data);
-                                    }
-                                }
-                                dovi_rpu_free(rpu);
-                            }
-#endif
-                            if (!processed) {
-                                processed = true;
-                                processedNal.resize(nalSize);
-                                std::memcpy(processedNal.data(), sampleBuffer.data() + nalBegin, nalSize);
-                                if (processedNal.size() >= 2) {
-                                    processedNal[0] &= 0xFE;
-                                    processedNal[1] &= 0x07;
-                                }
-                            }
-                        }
-                    } else if (isEl) {
-                        shouldDrop = true;
-                    }
-                }
-
-                if (!shouldDrop && !processed && stripHdr10Plus) {
-                    if (nalType == 39 || nalType == 40) {
-                        std::vector<uint8_t> filtered;
-                        if (filterSeiNal(sampleBuffer.data(), nalBegin, nalSize, filtered)) {
-                            processed = true;
-                            processedNal = std::move(filtered);
-                            if (processedNal.empty()) {
-                                shouldDrop = true;
-                            }
-                        }
-                    }
-                }
-
-                if (shouldDrop) {
+                if (action == NalAction::Drop) {
                     changed = true;
-                } else if (processed) {
+                } else if (action == NalAction::Replace) {
                     changed = true;
                     outputBuffer.insert(outputBuffer.end(), sampleBuffer.begin() + startCode, sampleBuffer.begin() + nalBegin);
                     outputBuffer.insert(outputBuffer.end(), processedNal.begin(), processedNal.end());

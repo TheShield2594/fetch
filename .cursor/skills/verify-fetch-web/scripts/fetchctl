@@ -102,7 +102,8 @@ EOF
     || die "migrations failed, see $RUN_DIR/migrate.log"
 
   # 4. Services. Outbound-calling schedulers are off or unconfigured: no
-  #    pairing hub, no episode notifications, no Trakt/Simkl/TMDB keys.
+  #    pairing hub, no episode notifications, no Trakt/Simkl keys; TMDB only
+  #    when the caller exports TMDB_API_KEY (env passes it through).
   spawn api "$WEB/apps/api" env DATABASE_URL="$db_url" PORT="$api_port" API_TOKEN="$token" \
     FETCH_PAIRING_HUB_URL=off NOTIFICATION_CHECK_INTERVAL_SEC=0 LOG_LEVEL=info \
     FETCH_PUBLIC_URL="http://127.0.0.1:$web_port" pnpm exec tsx src/index.ts
@@ -158,6 +159,7 @@ cmd_doctor() {
   local status; status=$(curl -s "$API_URL/auth/status" || true)
   echo "info setup state: $status"
   echo "info build: api reports $(curl -s "$API_URL/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'), checkout $GIT_SHA (now $(git -C "$REPO" rev-parse --short HEAD))"
+  echo "info tmdb: $(curl -s -H "authorization: Bearer $API_TOKEN" "$API_URL/tmdb/status") (TMDB_API_KEY in the environment of \`up\` sets it; letterboxd-import needs it)"
   echo "info url: $BASE_URL   evidence: $EVIDENCE_DIR"
   return $ok
 }

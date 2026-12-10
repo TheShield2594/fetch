@@ -58,7 +58,10 @@ node $F/scripts/web.cjs "$RUN" signin # signs in through /signin, saves the brow
 
 The API runs with `FETCH_PAIRING_HUB_URL=off` and
 `NOTIFICATION_CHECK_INTERVAL_SEC=0`, and with no TMDB/Trakt/Simkl/MDBList keys,
-so it makes no outbound calls on its own.
+so it makes no outbound calls on its own. The one exception, for journeys that
+need TMDB (`letterboxd-import`): `TMDB_API_KEY=<key> $F/scripts/fetchctl up`
+passes the key to the API, which then calls `api.themoviedb.org` (reachable from
+this sandbox). `doctor` prints an `info tmdb:` line saying whether a key is set.
 
 **Seeded vs fresh.** Right after `up` the install is empty
 (`/auth/status` → `setupRequired: true`) and the browser lands in the first-run
@@ -163,7 +166,7 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   an unrated title; and deliberate failures: `401`s from the wrong password in
   `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
-  the rename clash in `tags`. Anything else deserves a look.
+  the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
 Proof standards:

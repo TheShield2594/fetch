@@ -132,9 +132,10 @@ private fun PlayerRuntimeController.disposeExoPlayerBeforeRebuild() {
     notifyAudioSessionUpdate(false)
     try {
         currentMediaSession?.release()
-        currentMediaSession = null
     } catch (_: Exception) {
     }
+    // Dropped even when release threw, so the rebuild doesn't keep a dead session.
+    currentMediaSession = null
     _exoPlayer?.let { player ->
         runCatching { player.playWhenReady = false }
         runCatching { player.pause() }

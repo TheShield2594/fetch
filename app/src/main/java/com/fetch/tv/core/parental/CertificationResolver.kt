@@ -32,9 +32,24 @@ data class CertificationQuery(
     /** Rating the source already provided (addon, Trakt, media server), if any. */
     val knownCertification: String? = null
 ) {
-    /** Base id used for caching: series episode ids share the series' rating. */
+    /**
+     * Base id used for caching: series episode ids share the series' rating. A namespaced id such
+     * as "tmdb:603" or "kitsu:12:5" keeps its namespace and number, so different titles under one
+     * namespace never share (and pass on) a rating.
+     */
     val cacheKey: String
-        get() = "${type.name}:${(imdbId ?: contentId).substringBefore(':').trim()}"
+        get() = "${type.name}:${certificationBaseId(imdbId ?: contentId)}"
+}
+
+/**
+ * The part of a title id that names the title: "tt9:1:2" -> "tt9", "tmdb:603" -> "tmdb:603",
+ * "tmdb:movie:603" -> "tmdb:movie:603", "kitsu:12:5" -> "kitsu:12". Bare words before the id are
+ * namespaces and stay; what follows the id (an episode's season and number) goes.
+ */
+internal fun certificationBaseId(id: String): String {
+    val parts = id.trim().split(':').map { it.trim() }
+    val idIndex = parts.indexOfFirst { part -> part.isEmpty() || !part.all { it.isLetter() } }
+    return if (idIndex < 0) parts.joinToString(":") else parts.subList(0, idIndex + 1).joinToString(":")
 }
 
 /** Looks up certifications by country for a title; null when the title can't be found. */

@@ -31,9 +31,7 @@
         <item quantity="other">%1$d тайтла</item>
     </plurals>
     <string name="library_card_ready">Готово</string>
-    <string name="layout_browse_hero">Обложка в Навигаторе и Библиотеке</string>
     <string name="layout_browse_hero_sub">Показывает изображение, логотип и описание выбранного тайтла над сеткой.</string>
     <string name="card_state_saved">Сохранено</string>
-    <string name="discover_include_unrated">Включая без оценки</string>
     <string name="discover_reset_filters">Сбросить</string>
 </resources>

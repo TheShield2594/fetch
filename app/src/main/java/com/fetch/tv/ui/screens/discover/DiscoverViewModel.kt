@@ -46,12 +46,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
 /**
- * Discover: every browsable addon and media-server catalog of one type, merged into one grid that
- * pages, filters and sorts on the device (#861, split from the Search view model).
+ * Discover: one grid per content type (#861, split from the Search view model). Movies and series
+ * come from TMDB when TMDB is on, which takes the genre, year, rating and sort (DiscoverTmdb.kt);
+ * every other type, and movies and series without TMDB, merge every browsable addon and
+ * media-server catalog of the type, which take the genre alone. Hide watched runs on the device.
  */
 @HiltViewModel
 class DiscoverViewModel @Inject constructor(
@@ -68,6 +71,8 @@ class DiscoverViewModel @Inject constructor(
     libraryRepository: com.fetch.tv.domain.repository.LibraryRepository,
     /** "Not interested" titles (#650), left out of the grid and the shelves. */
     private val titleVisibility: com.fetch.tv.core.hidden.TitleVisibilityFilter,
+    /** Movies and series through TMDB, when the build has a key and TMDB metadata is on. */
+    private val tmdbDiscover: DiscoverTmdbSource,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -94,20 +99,6 @@ class DiscoverViewModel @Inject constructor(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    /**
-     * Per content type, the genres of the titles saved most recently, for the "Because it's in
-     * your library" shelf (#858).
-     */
-    val librarySeedGenres: StateFlow<Map<String, List<String>>> = libraryRepository.libraryItems
-        .map { entries ->
-            entries.map { it.type.trim().lowercase(java.util.Locale.ROOT) }.distinct()
-                .associateWith { type -> discoverLibrarySeedGenres(entries, type) }
-                .filterValues { it.isNotEmpty() }
-        }
-        .distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
     private val _watchedMovieIds = MutableStateFlow<Set<String>>(emptySet())
     val watchedMovieIds: StateFlow<Set<String>> = _watchedMovieIds.asStateFlow()
     val watchedSeriesIds: StateFlow<Set<String>> = watchedSeriesStateHolder.fullyWatchedSeriesIds
@@ -131,24 +122,11 @@ class DiscoverViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     }
 
-    /** The Layout setting for the hero band over the grid (#852); read only once the screen asks. */
-    val heroEnabled: StateFlow<Boolean> by lazy {
-        layoutPreferenceDataStore.browseHeroEnabled
-            .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-    }
-
     private val metaPrefetcher =
         com.fetch.tv.ui.components.FocusMetaPrefetcher(viewModelScope, metaRepository, watchProgressRepository)
 
     /** Warms the meta cache for a focused card, so its detail page opens at once (debounced). */
     fun prefetchMetaOnFocus(id: String, type: String) = metaPrefetcher.prefetch(id, type)
-
-    /** Goes up each time a focus prefetch lands, so the hero band can fill in what it now has. */
-    val metaCacheVersion: StateFlow<Int> get() = metaPrefetcher.version
-
-    /** The full meta of a title, when a prefetch or the detail page has cached it. */
-    fun cachedMeta(id: String, type: String): com.fetch.tv.domain.model.Meta? = metaPrefetcher.cachedMeta(id, type)
 
     private var fetchJob: Job? = null
     private var filtersJob: Job? = null
@@ -161,6 +139,18 @@ class DiscoverViewModel @Inject constructor(
      * background is applied only when nothing was changed while it was read.
      */
     private var selectionRevision = 0L
+
+    /**
+     * A saved genre for the selected type that can't be shown yet because the type's genre list
+     * hasn't loaded (TMDB's timed out or failed). Saving the filters keeps it, so a filter changed
+     * before Retry doesn't lose it, and Retry puts it back once the genres are in. Picking a genre,
+     * "All genres" included, Reset and a type change all replace it.
+     */
+    private var pendingGenre: String? = null
+
+    /** [genre] when [offered] is empty (not loaded yet) and so can't say whether it still exists. */
+    private fun pendingGenreFor(genre: String?, offered: List<String>): String? =
+        genre?.takeIf { offered.isEmpty() }
 
     /** Type and catalog the Trending shelf was last loaded for, so a filter change doesn't refetch it. */
     private var trendingKey: List<String>? = null
@@ -246,15 +236,20 @@ class DiscoverViewModel @Inject constructor(
             is DiscoverEvent.SelectMinRating -> updateFilters { it.copy(minRating = event.minRating) }
             is DiscoverEvent.SelectSort -> updateFilters { it.copy(sort = event.sort) }
             DiscoverEvent.ToggleHideWatched -> updateFilters { it.copy(hideWatched = !it.hideWatched) }
-            DiscoverEvent.ToggleIncludeUnrated -> updateFilters { it.copy(includeUnrated = !it.includeUnrated) }
-            DiscoverEvent.ResetFilters -> resetFilters()
+            DiscoverEvent.ResetFilters -> resetTo(DISCOVER_DEFAULT_FILTERS)
+            DiscoverEvent.ClearFilters -> resetTo(DISCOVER_CLEARED_FILTERS)
             DiscoverEvent.LoadNextResults -> loadNextResults()
             // With no catalogs (their load failed), Retry reads the addons again (#845).
             DiscoverEvent.Retry -> if (_uiState.value.catalogs.isEmpty()) {
                 if (!_uiState.value.loading) observeCatalogs()
             } else {
-                // A failed addon read ended the observer; from now on it follows addon changes again.
-                if (catalogsJob?.isActive != true) observeCatalogs()
+                // A failed addon read ended the observer; from now on it follows addon changes
+                // again. TMDB genres that failed to load are asked for again the same way.
+                if (catalogsJob?.isActive != true ||
+                    _uiState.value.catalogs.any { it.tmdb != null && it.genres.isEmpty() }
+                ) {
+                    observeCatalogs()
+                }
                 fetchContent(reset = true)
             }
         }
@@ -278,17 +273,18 @@ class DiscoverViewModel @Inject constructor(
     /**
      * Loads the catalogs and follows them from then on: addons or media-server catalogs installed,
      * removed, enabled or reordered reach Discover without a restart (#845), keeping the type,
-     * genre and filters where they still apply. One observer runs at a time; starting it again
-     * (Retry) replaces the last. A list that arrives while the previous one is still being applied
-     * replaces it, so the newest list is the one that ends up on screen.
+     * genre and filters where they still apply, and so does TMDB being turned on or off or its
+     * language changed. One observer runs at a time; starting it again (Retry) replaces the last.
+     * A list that arrives while the previous one is still being applied replaces it, so the newest
+     * list is the one that ends up on screen.
      */
     private fun observeCatalogs() {
         catalogsJob?.cancel()
         if (!paging.value.catalogsLoaded) _uiState.update { it.copy(loading = true, error = null) }
         catalogsJob = viewModelScope.launch {
             try {
-                browsableAddons()
-                    .map { addons -> buildCatalogs(addons) }
+                combine(browsableAddons(), tmdbDiscover.language) { addons, language -> addons to language }
+                    .map { (addons, language) -> buildCatalogs(addons) + tmdbCatalogs(language) }
                     .distinctUntilChanged()
                     .collectLatest { catalogs ->
                         if (paging.value.catalogsLoaded && catalogs == _uiState.value.catalogs) return@collectLatest
@@ -346,6 +342,37 @@ class DiscoverViewModel @Inject constructor(
         }
 
     /**
+     * Discover's TMDB catalogs, one per type in [DISCOVER_TMDB_TYPES], while TMDB can be used
+     * ([language] not null). The genre lists are read together and waited for only so long
+     * ([DISCOVER_TMDB_GENRES_TIMEOUT_MS]), since every catalog waits on them. A type whose genres
+     * failed to load or took too long is still browsed through TMDB, with no genre to pick until
+     * Retry reads them again.
+     */
+    private suspend fun tmdbCatalogs(language: String?): List<DiscoverCatalog> {
+        if (language == null) return emptyList()
+        val genreLists = coroutineScope {
+            DISCOVER_TMDB_TYPES.map { type ->
+                async { withTimeoutOrNull(DISCOVER_TMDB_GENRES_TIMEOUT_MS) { tmdbDiscover.genres(type, language) } }
+            }.awaitAll()
+        }
+        return DISCOVER_TMDB_TYPES.zip(genreLists) { type, loaded ->
+            val genres = loaded.orEmpty()
+            DiscoverCatalog(
+                addonId = DISCOVER_TMDB_ADDON_ID,
+                addonName = "TMDB",
+                addonBaseUrl = "",
+                catalogId = DISCOVER_TMDB_CATALOG_ID,
+                catalogName = "TMDB",
+                type = type,
+                genres = genres.map { it.first },
+                supportsSkip = true,
+                skipStep = DISCOVER_TMDB_PAGE_SIZE,
+                tmdb = DiscoverTmdbConfig(language = language, genreIds = linkedMapOf(*genres.toTypedArray()))
+            )
+        }
+    }
+
+    /**
      * Puts [catalogs] on screen and loads them. The first time, the type, genre and filters come
      * from what this profile last used; on a rebuild (an addon change, #845) the ones on screen
      * are kept where the new catalogs still offer them.
@@ -369,15 +396,19 @@ class DiscoverViewModel @Inject constructor(
         val loadedBefore = paging.value.catalogsLoaded
         val stored = com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.getFilters(selectedType) }.getOrNull()
         val keepLive = loadedBefore && selectedType == _uiState.value.selectedType
+        // Year, rating and sort only where the type is browsed through TMDB: turning TMDB off
+        // drops them rather than leaving filters on screen that nothing applies.
         val storedFilters = if (keepLive) {
             _uiState.value.filters
         } else {
-            stored?.toDiscoverFilters() ?: DiscoverFilters()
-        }
-        val genre = if (keepLive) _uiState.value.selectedGenre ?: stored?.genre else stored?.genre
-        val keptGenre = genre?.takeIf { g ->
-            discoverGenres(catalogs, selectedType).any { it.equals(g, ignoreCase = true) }
-        }
+            stored?.toDiscoverFilters() ?: DISCOVER_DEFAULT_FILTERS
+        }.supportedBy(discoverFiltersAtSource(catalogs, selectedType))
+        // A same-type rebuild takes the genre from this screen, not the store: one still waiting
+        // on TMDB's genres survives a failed read, and a clear whose save hasn't landed stays cleared.
+        val genre = if (keepLive) _uiState.value.selectedGenre ?: pendingGenre else stored?.genre
+        val offeredGenres = discoverGenres(catalogs, selectedType)
+        val keptGenre = genre?.takeIf { g -> offeredGenres.any { it.equals(g, ignoreCase = true) } }
+        pendingGenre = if (keptGenre == null) pendingGenreFor(genre, offeredGenres) else null
 
         selectionRevision++
         _uiState.update {
@@ -407,8 +438,16 @@ class DiscoverViewModel @Inject constructor(
         val state = _uiState.value
         if (type == state.selectedType) return
         val offered = discoverGenres(state.catalogs, type)
+        val atSource = discoverFiltersAtSource(state.catalogs, type)
         fun offeredGenre(genre: String?) = genre?.takeIf { g -> offered.any { it.equals(g, ignoreCase = true) } }
-        _uiState.update { it.copy(selectedType = type, selectedGenre = offeredGenre(state.selectedGenre)) }
+        pendingGenre = null
+        _uiState.update {
+            it.copy(
+                selectedType = type,
+                selectedGenre = offeredGenre(state.selectedGenre),
+                filters = it.filters.supportedBy(atSource)
+            )
+        }
         val revision = ++selectionRevision
         filtersJob?.cancel()
         filtersJob = viewModelScope.launch {
@@ -416,8 +455,15 @@ class DiscoverViewModel @Inject constructor(
             val stored = com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.getFilters(type) }.getOrNull()
             // A filter, genre or type picked while the store was read wins over what it holds.
             if (stored != null && selectionRevision == revision) {
-                updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
-                _uiState.update { it.copy(filters = stored.toDiscoverFilters(), selectedGenre = offeredGenre(stored.genre)) }
+                updatePaging { it.copy(unproductiveRounds = 0) }
+                val shown = offeredGenre(stored.genre)
+                pendingGenre = if (shown == null) pendingGenreFor(stored.genre, offered) else null
+                _uiState.update {
+                    it.copy(
+                        filters = stored.toDiscoverFilters().supportedBy(atSource),
+                        selectedGenre = shown
+                    )
+                }
             }
             fetchContent(reset = true)
         }
@@ -425,7 +471,15 @@ class DiscoverViewModel @Inject constructor(
 
     private fun selectGenre(genre: String?) {
         val normalized = genre?.takeIf { it.isNotBlank() }
-        if (normalized == _uiState.value.selectedGenre) return
+        if (normalized == _uiState.value.selectedGenre) {
+            // "All genres" while a saved genre waits on the genre list: that choice replaces it.
+            if (normalized == null && pendingGenre != null) {
+                pendingGenre = null
+                saveFilters(_uiState.value.filters)
+            }
+            return
+        }
+        pendingGenre = null
         selectionRevision++
         _uiState.update { it.copy(selectedGenre = normalized) }
         saveFilters(_uiState.value.filters)
@@ -435,30 +489,36 @@ class DiscoverViewModel @Inject constructor(
     /** Remembers [filters] and the genre for the type on screen, on this profile (#851, #857). */
     private fun saveFilters(filters: DiscoverFilters) {
         val state = _uiState.value
-        val stored = filters.toStored().copy(genre = state.selectedGenre)
+        val stored = filters.toStored().copy(genre = state.selectedGenre ?: pendingGenre)
         val type = state.selectedType
         viewModelScope.launch {
             com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.setFilters(stored, type) }
         }
     }
 
-    /** The Reset chip (#857): every filter and the genre back to their defaults. */
-    private fun resetFilters() {
+    /**
+     * The Reset chip (#857), back to Discover's defaults, or an empty grid's Clear filters, every
+     * filter off: the genre goes too either way (#849).
+     */
+    private fun resetTo(target: DiscoverFilters) {
+        val hadPendingGenre = pendingGenre != null
+        pendingGenre = null
         if (_uiState.value.selectedGenre == null) {
-            updateFilters { DiscoverFilters() }
+            updateFilters { target }
+            // The waiting genre goes too, even when the filters were already at [target].
+            if (hadPendingGenre) saveFilters(_uiState.value.filters)
             return
         }
         selectionRevision++
-        updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
-        _uiState.update { it.copy(selectedGenre = null, filters = DiscoverFilters(), sortedTitleCount = 0) }
-        saveFilters(DiscoverFilters())
+        updatePaging { it.copy(unproductiveRounds = 0) }
+        _uiState.update { it.copy(selectedGenre = null, filters = target) }
+        saveFilters(target)
         fetchContent(reset = true)
     }
 
     /**
      * Watched titles changed: with Hide watched on, the grid drops them at once (and takes back a
-     * title marked unwatched). A sorted grid rebuilds the batches it has placed, in the same order,
-     * so nothing already shown moves except the titles that changed.
+     * title marked unwatched), the rest staying in place.
      */
     private fun refilterForWatched() {
         val filters = _uiState.value.filters
@@ -466,61 +526,42 @@ class DiscoverViewModel @Inject constructor(
         // During a keep-grid refresh the merged titles are reset and the grid on screen is the old
         // one; the new first page, or the restore if it fails, applies the watched titles (#845).
         if (paging.value.refreshSnapshot != null) return
-        if (!filters.sorted) {
-            val merged = paging.value.merged
-            _uiState.update { it.copy(results = applyDiscoverFilters(merged, filters, isWatched)) }
-            return
-        }
-        val replayed = updatePaging { it.withSortedBatchesReplayed(filters, isWatched) }
-        _uiState.update { it.copy(results = replayed.sortedShown) }
+        val merged = paging.value.merged
+        _uiState.update { it.copy(results = applyDiscoverFilters(merged, filters.forDevice(), isWatched)) }
     }
 
     /**
-     * Year, rating and sort run on the titles already loaded. In catalog order they apply at once.
-     * A Rating, Newest or Title sort orders one batch of [DISCOVER_SORT_BATCH_SIZE] titles: when
-     * fewer are loaded and more can come, the rest load behind the loading state first, so the
-     * order is set once rather than reshuffled as pages arrive (#843).
+     * A filter change. Year, rating and sort are TMDB's to apply, to the whole catalog, so a change
+     * to any of them loads the grid again from the first page; types browsed through the addons
+     * don't offer them. Hide watched runs on the titles already loaded, at once.
      */
     private fun updateFilters(transform: (DiscoverFilters) -> DiscoverFilters) {
-        val current = _uiState.value.filters
-        val next = transform(current)
+        val state = _uiState.value
+        val current = state.filters
+        val next = transform(current).supportedBy(discoverFiltersAtSource(state.catalogs, state.selectedType))
         if (next == current) return
         selectionRevision++
-        val reset = updatePaging { it.copy(unproductiveRounds = 0).withoutSortedBatches() }
         saveFilters(next)
-        val state = _uiState.value
-        val canLoadMore = state.initialized && reset.canFetch(next)
-        if (next.sorted) {
-            val needsFill = canLoadMore && reset.merged.size < DISCOVER_SORT_BATCH_SIZE
-            val placed = if (needsFill) reset else updatePaging { it.withNextSortedBatch(next, isWatched) }
-            _uiState.update {
-                it.copy(
-                    filters = next,
-                    results = placed.sortedShown,
-                    sortedTitleCount = placed.sortedCount,
-                    hasMore = needsFill || placed.hasMoreTitles(next),
-                    // A load already running carries on into the fill; it reads the new filters.
-                    loading = needsFill || it.loading,
-                    pagingPaused = false
-                )
-            }
-            if (needsFill) fetchContent(reset = false)
+        if (next.copy(hideWatched = current.hideWatched) != current) {
+            updatePaging { it.copy(unproductiveRounds = 0) }
+            _uiState.update { it.copy(filters = next) }
+            // Before the catalogs are in, the first load reads the filters just saved.
+            if (paging.value.catalogsLoaded) fetchContent(reset = true)
             return
         }
+        val reset = updatePaging { it.copy(unproductiveRounds = 0) }
         _uiState.update {
             it.copy(
                 filters = next,
-                results = applyDiscoverFilters(reset.merged, next, isWatched),
-                sortedTitleCount = 0,
-                // A Rating filter leaves catalogs without ratings out of paging, and clearing it
-                // brings them back (#864).
-                hasMore = if (it.initialized) reset.canFetch(next) else it.hasMore,
+                results = applyDiscoverFilters(reset.merged, next.forDevice(), isWatched),
+                hasMore = if (it.initialized) reset.canFetch() else it.hasMore,
                 pagingPaused = false
             )
         }
         // A narrower filter can leave the grid short; top it up from the catalogs still paging.
         if (fetchJob?.isActive != true &&
-            canLoadMore &&
+            state.initialized &&
+            reset.canFetch() &&
             shownCount(_uiState.value.results) < DISCOVER_MIN_RESULTS
         ) {
             fetchContent(reset = false)
@@ -530,26 +571,7 @@ class DiscoverViewModel @Inject constructor(
     private fun loadNextResults() {
         val state = _uiState.value
         if (state.loading || state.loadingMore) return
-        val filters = state.filters
-        val current = paging.value
-        val canFetch = current.canFetch(filters)
-        // A full batch already loaded, or the last titles once the catalogs are done, is placed
-        // without a request.
-        if (filters.sorted &&
-            (current.bufferedCount >= DISCOVER_SORT_BATCH_SIZE || (!canFetch && current.bufferedCount > 0))
-        ) {
-            val placed = updatePaging { it.withNextSortedBatch(filters, isWatched) }
-            _uiState.update {
-                it.copy(
-                    results = placed.sortedShown,
-                    sortedTitleCount = placed.sortedCount,
-                    hasMore = placed.hasMoreTitles(filters),
-                    pagingPaused = false
-                )
-            }
-            return
-        }
-        if (!canFetch) return
+        if (!paging.value.canFetch()) return
         // Scroll paging never asks while paused, so a request now is the Load more cell resuming it.
         if (state.pagingPaused) updatePaging { it.copy(unproductiveRounds = 0) }
         fetchContent(reset = false)
@@ -586,19 +608,17 @@ class DiscoverViewModel @Inject constructor(
                         cursors = sources.map { catalog -> DiscoverSourceCursor(catalog = catalog) },
                         merged = emptyList(),
                         unproductiveRounds = 0
-                    ).withoutSortedBatches()
+                    )
                 }
                 _uiState.update {
                     it.copy(
                         loading = sources.isNotEmpty(),
                         loadingMore = false,
                         results = if (keep) it.results else emptyList(),
-                        sortedTitleCount = if (keep) it.sortedTitleCount else 0,
                         sourceCount = sources.size,
                         hasMore = sources.isNotEmpty(),
                         error = null,
-                        pagingPaused = false,
-                        unratedSourceCount = 0
+                        pagingPaused = false
                     )
                 }
                 if (sources.isEmpty()) {
@@ -619,21 +639,16 @@ class DiscoverViewModel @Inject constructor(
                 val keepFilling = runRound(
                     firstRound = firstRound,
                     genre = state.selectedGenre,
-                    lastSortedRound = rounds + 1 >= DISCOVER_SORT_MAX_ROUNDS,
                     keptGrid = if (firstRound) kept else null
                 )
                 firstRound = false
                 rounds++
                 if (!keepFilling) break
-                // A sorted batch runs until it is full (runRound says when). In catalog order, an
-                // empty grid keeps paging past the fill cap: with every loaded title hidden there
-                // is nothing to scroll, so nothing else would fetch the next page. The
+                // An empty grid keeps paging past the fill cap: with every loaded title hidden
+                // there is nothing to scroll, so nothing else would fetch the next page. The
                 // unproductive-round pause still bounds it, and the empty state then offers Load
                 // more (#789).
-                if (!_uiState.value.filters.sorted &&
-                    rounds > DISCOVER_MAX_FILL_ROUNDS &&
-                    shownCount(_uiState.value.results) > 0
-                ) {
+                if (rounds > DISCOVER_MAX_FILL_ROUNDS && shownCount(_uiState.value.results) > 0) {
                     break
                 }
             }
@@ -677,7 +692,7 @@ class DiscoverViewModel @Inject constructor(
             _uiState.update { it.copy(trending = null) }
         }
         trendingJob = viewModelScope.launch {
-            val result = fetchPage(DiscoverSourceCursor(catalog = catalog), genre = null)
+            val result = fetchPage(DiscoverSourceCursor(catalog = catalog), genre = null, filters = DiscoverFilters())
             if (result !is NetworkResult.Success) return@launch
             if (trendingKey != key) return@launch
             val today = LocalDate.now()
@@ -712,11 +727,12 @@ class DiscoverViewModel @Inject constructor(
      * how it pages. A cursor saved for one declaration is wrong for another with the same identity.
      */
     private fun DiscoverCatalog.browseDeclaration(): List<Any?> =
-        sourceIdentity() + listOf(genreRequired, defaultGenre, requiredExtraArgs, supportsSkip, skipStep)
+        sourceIdentity() + listOf(genreRequired, defaultGenre, requiredExtraArgs, supportsSkip, skipStep, tmdb)
 
     /**
-     * Puts back the paging state and grid a failed refetch replaced. Filters or Hide unreleased
-     * changed while it ran are applied to the restored titles, so the grid matches what is set.
+     * Puts back the paging state and grid a failed refetch replaced. Hide watched or Hide
+     * unreleased changed while it ran are applied to the restored titles, so the grid matches what
+     * is set. (A year, rating or sort change starts a new load, which ends this one.)
      */
     private fun restoreSnapshot(snapshot: DiscoverSnapshot) {
         val filters = _uiState.value.filters
@@ -728,61 +744,40 @@ class DiscoverViewModel @Inject constructor(
             old.merged
         }
         val unchanged = filters == snapshot.state.filters && merged.size == old.merged.size
-        val restored = updatePaging { current ->
-            val base = current.copy(cursors = old.cursors, merged = merged).withoutSortedBatches()
-            when {
-                unchanged -> base.copy(
-                    sortedShown = old.sortedShown,
-                    sortedCount = old.sortedCount,
-                    sortedBatchEnds = old.sortedBatchEnds
-                )
-                filters.sorted -> base.withNextSortedBatch(filters, isWatched)
-                else -> base
-            }
-        }
-        val results = when {
-            unchanged -> snapshot.state.results
-            filters.sorted -> restored.sortedShown
-            else -> applyDiscoverFilters(merged, filters, isWatched)
-        }
+        val restored = updatePaging { it.copy(cursors = old.cursors, merged = merged) }
         _uiState.update {
             it.copy(
                 loading = false,
                 loadingMore = false,
-                results = results,
-                sortedTitleCount = if (filters.sorted) restored.sortedCount else 0,
-                hasMore = restored.hasMoreTitles(filters),
+                results = if (unchanged) snapshot.state.results else applyDiscoverFilters(merged, filters.forDevice(), isWatched),
+                hasMore = restored.canFetch(),
                 error = null,
-                pagingPaused = if (unchanged) snapshot.state.pagingPaused else false,
-                unratedSourceCount = old.cursors.count { c -> c.sendsNoRatings }
+                pagingPaused = if (unchanged) snapshot.state.pagingPaused else false
             )
         }
-        // Titles watched while the refresh ran leave the restored grid too, batches kept in place.
+        // Titles watched while the refresh ran leave the restored grid too.
         refilterForWatched()
     }
 
     /**
      * Fetches one page from every catalog that has more, appends them in catalog order, and
-     * re-applies the filters. Returns whether the grid is still short and another round should run.
-     * Under a sort, the grid only changes once a batch is full; [lastSortedRound] closes the batch
-     * with what has come.
+     * applies Hide watched. Returns whether the grid is still short and another round should run.
      */
     private suspend fun runRound(
         firstRound: Boolean,
         genre: String?,
-        lastSortedRound: Boolean = false,
         keptGrid: DiscoverSnapshot? = null
     ): Boolean {
         val cursors = paging.value.cursors
         val roundFilters = _uiState.value.filters
-        val activeIndices = cursors.indices.filter { cursors[it].pageable(roundFilters) }
+        val activeIndices = cursors.indices.filter { cursors[it].hasMore }
         if (activeIndices.isEmpty()) {
             _uiState.update { it.copy(loading = false, loadingMore = false, hasMore = false) }
             return false
         }
 
         val results = coroutineScope {
-            activeIndices.map { index -> async { fetchPage(cursors[index], genre) } }.awaitAll()
+            activeIndices.map { index -> async { fetchPage(cursors[index], genre, roundFilters) } }.awaitAll()
         }
 
         val mergedBefore = paging.value.merged
@@ -797,10 +792,12 @@ class DiscoverViewModel @Inject constructor(
                 is NetworkResult.Success -> {
                     successes++
                     val row = result.data
-                    // Results from several addons share one grid, so each title keeps its own source.
+                    // Results from several addons share one grid, so each title keeps its own
+                    // source. TMDB titles have none: the detail page finds them by id.
+                    val baseUrl = cursor.catalog.addonBaseUrl
                     val items = row.items.map { item ->
-                        if (item.sourceAddonBaseUrl == null) {
-                            item.copy(sourceAddonBaseUrl = cursor.catalog.addonBaseUrl)
+                        if (item.sourceAddonBaseUrl == null && baseUrl.isNotBlank()) {
+                            item.copy(sourceAddonBaseUrl = baseUrl)
                         } else {
                             item
                         }
@@ -810,9 +807,7 @@ class DiscoverViewModel @Inject constructor(
                         nextSkip = row.nextSkip,
                         // A page with nothing new (an addon ignoring skip) ends that catalog.
                         hasMore = row.hasMore && addsNew && row.nextSkip > cursor.nextSkip,
-                        failures = 0,
-                        sawTitles = cursor.sawTitles || items.isNotEmpty(),
-                        sawRating = cursor.sawRating || items.any { it.imdbRating != null }
+                        failures = 0
                     )
                     pages.add(items)
                 }
@@ -844,7 +839,6 @@ class DiscoverViewModel @Inject constructor(
         }
         // A first page that came from somewhere dates the results, for the refetch on entry.
         val loadedAt = if (firstRound && !allFailed) clockMs() else null
-        val unratedSources = nextCursors.count { it.sendsNoRatings }
 
         val releasedPages = if (hideUnreleasedContent) {
             val today = LocalDate.now()
@@ -861,39 +855,9 @@ class DiscoverViewModel @Inject constructor(
             )
         }
 
-        val filters = _uiState.value.filters
-        val hasMore = nextCursors.any { it.pageable(filters) }
-        if (filters.sorted) {
-            // A round counts when it loads titles: the batch is sorted once it is full, so how
-            // many the filters keep cannot tell yet, and catalogs without ratings still count.
-            val counted = if (firstRound) loaded else updatePaging {
-                it.copy(unproductiveRounds = if (mergedAfter.size > mergedBefore.size) 0 else it.unproductiveRounds + 1)
-            }
-            val paused = hasMore && (allFailed || counted.unproductiveRounds >= DISCOVER_MAX_UNPRODUCTIVE_ROUNDS)
-            val batchFull = counted.merged.size - counted.sortedCount >= DISCOVER_SORT_BATCH_SIZE
-            if (!hasMore || paused || batchFull || lastSortedRound) {
-                val placed = updatePaging { it.withNextSortedBatch(filters, isWatched) }
-                val error = firstError
-                _uiState.update {
-                    it.copy(
-                        loading = false,
-                        loadingMore = false,
-                        results = placed.sortedShown,
-                        sortedTitleCount = placed.sortedCount,
-                        hasMore = placed.hasMoreTitles(filters),
-                        error = if (firstRound && allFailed) error else null,
-                        pagingPaused = paused,
-                        unratedSourceCount = unratedSources
-                    )
-                }
-                return false
-            }
-            _uiState.update { it.copy(hasMore = hasMore, unratedSourceCount = unratedSources) }
-            return true
-        }
-
+        val hasMore = nextCursors.any { it.hasMore }
         val previousShown = shownCount(_uiState.value.results)
-        val visible = applyDiscoverFilters(mergedAfter, _uiState.value.filters, isWatched)
+        val visible = applyDiscoverFilters(mergedAfter, _uiState.value.filters.forDevice(), isWatched)
         // Counted as shown: "Not interested" titles and titles above the profile's limit are left
         // out on the way to the grid (#650, #789), so a round of hidden titles adds nothing.
         val shown = shownCount(visible)
@@ -911,8 +875,7 @@ class DiscoverViewModel @Inject constructor(
                 // Only a first page that failed everywhere is an error screen; a later failure
                 // keeps the grid and pauses paging instead.
                 error = if (firstRound && allFailed) error else null,
-                pagingPaused = paused,
-                unratedSourceCount = unratedSources
+                pagingPaused = paused
             )
         }
         return hasMore && !paused && shown < DISCOVER_MIN_RESULTS
@@ -926,9 +889,21 @@ class DiscoverViewModel @Inject constructor(
 
     private suspend fun fetchPage(
         cursor: DiscoverSourceCursor,
-        genre: String?
+        genre: String?,
+        filters: DiscoverFilters
     ): NetworkResult<CatalogRow> {
         val catalog = cursor.catalog
+        catalog.tmdb?.let { config ->
+            return try {
+                tmdbDiscover.page(catalog.type, genre, filters, cursor.nextSkip, config)
+                    ?.let { NetworkResult.Success(it) }
+                    ?: NetworkResult.Error(context.getString(R.string.search_error_failed))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                NetworkResult.Error(context.getString(R.string.search_error_failed))
+            }
+        }
         val extraArgs = buildMap<String, String> {
             putAll(catalog.requiredExtraArgs)
             discoverGenreArg(catalog, genre)?.let { put("genre", it) }

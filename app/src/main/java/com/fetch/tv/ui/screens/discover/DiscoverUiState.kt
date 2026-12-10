@@ -15,11 +15,14 @@ data class DiscoverUiState(
     val catalogs: List<DiscoverCatalog> = emptyList(),
     val selectedType: String = "movie",
     val selectedGenre: String? = null,
-    /** Year, rating and sort, applied to the merged catalog items on the device. */
-    val filters: DiscoverFilters = DiscoverFilters(),
+    /**
+     * Year, rating and sort, sent to TMDB for a type browsed through it (and always at their
+     * defaults otherwise), and Hide watched, applied to the loaded titles on the device.
+     */
+    val filters: DiscoverFilters = DISCOVER_DEFAULT_FILTERS,
     /** How many catalogs the current results are merged from. */
     val sourceCount: Int = 0,
-    /** Merged, filtered and sorted results across every catalog of the selected type. */
+    /** Merged results across every catalog of the selected type, Hide watched applied. */
     val results: List<MetaPreview> = emptyList(),
     /** At least one catalog can still page further. */
     val hasMore: Boolean = true,
@@ -31,10 +34,6 @@ data class DiscoverUiState(
      * offline grid or a narrow filter doesn't page through every catalog in a tight loop.
      */
     val pagingPaused: Boolean = false,
-    /** Under a Rating, Newest or Title sort: how many loaded titles the sort covers (#843). */
-    val sortedTitleCount: Int = 0,
-    /** Catalogs being browsed whose titles came with no ratings, left out by a Rating filter (#864). */
-    val unratedSourceCount: Int = 0,
     /**
      * The Trending shelf over the grid (#858): the first page of the selected type's popular or
      * trending catalog, null while there is none for the type. Its title is the catalog's name.
@@ -61,7 +60,9 @@ data class DiscoverCatalog(
     /** Genre sent when [genreRequired] and none is chosen: the manifest default, else the first option. */
     val defaultGenre: String? = null,
     /** Values for any other required extras, sent with every request. */
-    val requiredExtraArgs: Map<String, String> = emptyMap()
+    val requiredExtraArgs: Map<String, String> = emptyMap(),
+    /** Set on Discover's TMDB catalog for a type (DiscoverTmdb.kt), which takes year, rating and sort too. */
+    val tmdb: DiscoverTmdbConfig? = null
 )
 
 /** Applies the active profile's certification limit to the grid and the Trending shelf. */

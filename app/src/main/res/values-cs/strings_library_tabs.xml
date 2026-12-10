@@ -34,9 +34,7 @@
         <item quantity="other">%1$d titulů</item>
     </plurals>
     <string name="library_card_ready">Připraveno</string>
-    <string name="layout_browse_hero">Úvodní pás v Objevovat a Knihovně</string>
     <string name="layout_browse_hero_sub">Zobrazí obrázek, logo a podrobnosti vybraného titulu nad mřížkou.</string>
     <string name="card_state_saved">Uloženo</string>
-    <string name="discover_include_unrated">Včetně nehodnocených</string>
     <string name="discover_reset_filters">Obnovit</string>
 </resources>

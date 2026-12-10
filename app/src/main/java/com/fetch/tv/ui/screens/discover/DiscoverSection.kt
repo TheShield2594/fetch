@@ -97,10 +97,6 @@ internal fun DiscoverSection(
     watchedSeriesIds: Set<String> = emptySet(),
     /** Saved progress by content id, drawn along the cards' bottom edge (#854). */
     progressByContentId: Map<String, Float> = emptyMap(),
-    /** The hero band over the grid (#852): the Layout setting, and the cache it fills in from. */
-    heroEnabled: Boolean = false,
-    heroMetaVersion: Int = 0,
-    cachedMeta: (id: String, type: String) -> com.fetch.tv.domain.model.Meta? = { _, _ -> null },
     /** The title last focused in the grid ([discoverItemKey]), or null for the first card. */
     focusedItemKey: String?,
     shouldRestoreFocusedItem: Boolean,
@@ -118,9 +114,8 @@ internal fun DiscoverSection(
     onSelectMinRating: (Int?) -> Unit,
     onSelectSort: (DiscoverSort) -> Unit,
     onClearFilters: () -> Unit,
-    /** Hide watched, Include unrated and the Reset chip (#857). */
+    /** Hide watched and the Reset chip (#857). */
     onToggleHideWatched: () -> Unit = {},
-    onToggleIncludeUnrated: () -> Unit = {},
     onResetFilters: () -> Unit = {},
     /** Ids of saved titles, for the cards' bookmark (#857). */
     libraryIds: Set<String> = emptySet(),
@@ -129,8 +124,6 @@ internal fun DiscoverSection(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onItemLongPress: (MetaPreview, String) -> Unit = { _, _ -> },
-    /** Genres of the titles saved most recently, per content type, for "Because it's in your library" (#858). */
-    librarySeedGenres: Map<String, List<String>> = emptyMap(),
     /** A shelf card took focus; [key] ([discoverShelfFocusKey]) is what focus comes back to. */
     onShelfItemFocused: (key: String, item: MetaPreview) -> Unit = { _, _ -> },
 ) {
@@ -141,8 +134,25 @@ internal fun DiscoverSection(
     }
     val filters = uiState.filters
     val results = uiState.results
+    // Year, rating and sort only where TMDB applies them to the whole catalog (DiscoverTmdb.kt).
+    val filtersAtSource = remember(uiState.catalogs, uiState.selectedType) {
+        discoverFiltersAtSource(uiState.catalogs, uiState.selectedType)
+    }
 
     var openFilter by remember { mutableStateOf<DiscoverFilterKind?>(null) }
+    var moreFiltersOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // A chip can go while its panel is open: TMDB turned off (here or by a website sync) takes
+    // Sort, Year and Rating away, and a type with no genres has no Genre chip. A panel left open
+    // for a chip that's gone would keep Back from the grid disabled with nothing on screen.
+    LaunchedEffect(filtersAtSource, genres.isEmpty()) {
+        val gone = when (openFilter) {
+            null -> false
+            DiscoverFilterKind.GENRE -> genres.isEmpty()
+            else -> !filtersAtSource
+        }
+        if (gone) openFilter = null
+        if (!filtersAtSource) moreFiltersOpen = false
+    }
     val typeFocusRequester = remember { FocusRequester() }
     val filterScope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
@@ -168,14 +178,12 @@ internal fun DiscoverSection(
     val restoreSettled = uiState.initialized && !uiState.loading &&
         !(results.isEmpty() && uiState.loadingMore)
     // A title focused on a shelf (#858) comes back there while the shelves are still up.
-    // An error or empty state keeps the shelves that loaded on their own, Trending and Genres
+    // An error or empty state keeps the shelves that loaded on their own: Trending
     // (#906); a loading grid and a Discover with no catalogs show none.
     val shelvesAllowed = discoverShelvesAllowed(uiState)
     val shelves = rememberDiscoverShelves(
         enabled = shelvesAllowed,
         uiState = uiState,
-        librarySeedGenres = librarySeedGenres,
-        libraryIds = libraryIds,
         watchedMovieIds = watchedMovieIds,
         watchedSeriesIds = watchedSeriesIds
     )
@@ -202,35 +210,14 @@ internal fun DiscoverSection(
         if (typeFocusRequester.requestFocusAfterFrames(frames = 1)) onInitialFocusHandled()
     }
 
-    // "120 titles · 7 catalogs"; a sort orders the titles loaded, not the whole catalog, so it
-    // says how many it covers (#843, #850).
-    // Under a Rating filter, says which catalogs it leaves out for sending no ratings (#864).
-    val unratedNote = if (filters.excludesUnrated && uiState.unratedSourceCount > 0) {
-        pluralStringResource(
-            R.plurals.discover_unrated_sources_left_out,
-            uiState.unratedSourceCount,
-            uiState.unratedSourceCount
-        )
-    } else {
-        null
-    }
+    // "120 titles · From 7 catalogs", or "· From TMDB" where TMDB is asked (#850).
     val summary = if (uiState.sourceCount > 0 && results.isNotEmpty()) {
-        val sourceLine = pluralStringResource(R.plurals.library_title_count, results.size, results.size) + " · " +
-            pluralStringResource(R.plurals.discover_source_count, uiState.sourceCount, uiState.sourceCount) +
-            unratedNote?.let { " · $it" }.orEmpty()
-        if (filters.sorted && uiState.sortedTitleCount > 0) {
-            stringResource(
-                R.string.discover_summary_sorted,
-                sourceLine,
-                pluralStringResource(
-                    R.plurals.discover_sort_coverage,
-                    uiState.sortedTitleCount,
-                    uiState.sortedTitleCount
-                )
-            )
-        } else {
-            sourceLine
-        }
+        pluralStringResource(R.plurals.library_title_count, results.size, results.size) + " · " +
+            if (filtersAtSource) {
+                stringResource(R.string.discover_source_tmdb)
+            } else {
+                pluralStringResource(R.plurals.discover_source_count, uiState.sourceCount, uiState.sourceCount)
+            }
     } else {
         null
     }
@@ -242,67 +229,11 @@ internal fun DiscoverSection(
         }
     )
     fun isWatchedItem(item: MetaPreview): Boolean = isDiscoverItemWatched(item, watchedMovieIds, watchedSeriesIds)
-    // A genre tile or a shelf's See all (#858): focus moves to the grid's first card once the
-    // filtered grid is in.
-    var pendingGridFocus by remember { mutableStateOf(false) }
-    val firstItemFocusRequester = remember { FocusRequester() }
-    val shelfScope = rememberCoroutineScope()
-    val gridReadyForFocus = pendingGridFocus && results.isNotEmpty() && !uiState.loading && !shelvesAllowed
-    LaunchedEffect(gridReadyForFocus) {
-        if (!gridReadyForFocus) return@LaunchedEffect
-        pendingGridFocus = false
-        firstItemFocusRequester.requestFocusAfterFrames(frames = 1)
-    }
-    LaunchedEffect(uiState.loading, results.isEmpty()) {
-        // Nothing came back: the type tab keeps focus and the hand-off is dropped.
-        if (pendingGridFocus && !uiState.loading && results.isEmpty() && uiState.initialized) {
-            pendingGridFocus = false
-        }
-    }
     val collapsed = com.fetch.tv.ui.components.rememberBrowseHeaderCollapsed(gridState)
-    val onShelfGenre: (String) -> Unit = { genre ->
-        openFilter = null
-        onSelectGenre(genre)
-        // The shelves go with the genre set; the type tab holds focus until the genre's first
-        // cards are in.
-        pendingGridFocus = true
-        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
-    }
-    val onShelfYearRange: (DiscoverYearRange) -> Unit = { range ->
-        openFilter = null
-        onSelectYearRange(range)
-        pendingGridFocus = true
-        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
-    }
     val onShelfItemClick: (MetaPreview) -> Unit = { item ->
         HeroBackdropState.update(item.backdropUrl)
         onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
     }
-
-    // The hero band (#852): the focused title, else the first, filled in from the cached meta once
-    // the focus prefetch lands. Off in Layout and on low-RAM devices.
-    val heroAllowed = heroEnabled && !FetchTheme.lowRamDevice
-    val heroItem = remember(heroAllowed, results, focusedItemIndex, shelfFocusTarget, shelves) {
-        if (!heroAllowed) {
-            null
-        } else {
-            results.getOrNull(focusedItemIndex)
-                // A focused shelf card (#858) leads the hero as a grid card does.
-                ?: shelfFocusTarget?.let { (shelfId, index) ->
-                    shelves.firstOrNull { it.id == shelfId }?.row?.items?.getOrNull(index)
-                }
-                ?: results.firstOrNull()
-        }
-    }
-    val heroTypeLabel = heroItem?.let { localizedContentType(localContext, it.apiType) }
-    val heroCandidate = remember(heroItem, heroMetaVersion, heroTypeLabel) {
-        heroItem?.let { com.fetch.tv.ui.components.hero.browseHeroPreview(it, cachedMeta(it.id, it.apiType), heroTypeLabel) }
-    }
-    val heroTarget = com.fetch.tv.ui.components.hero.rememberBrowseHeroTarget(heroCandidate)
-    // While a new type, genre or sort loads, and while later pages are fetched to fill a filtered
-    // grid, the grid is briefly empty: the band keeps the last title instead of vanishing, so the
-    // filter row doesn't jump up by its height and back down.
-    val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.loading || uiState.loadingMore)
 
     com.fetch.tv.ui.components.BrowseScaffold(
         gridState = gridState,
@@ -310,13 +241,7 @@ internal fun DiscoverSection(
         collapsed = collapsed,
         modifier = modifier,
         layoutKey = uiState.selectedType,
-        heroBackdrop = heroTarget?.backdrop,
-        heroPoster = heroTarget?.poster,
-        hero = if (showHero) {
-            @Composable { com.fetch.tv.ui.components.hero.BrowseHeroTitle(heroTarget) }
-        } else {
-            null
-        },
+        // No hero band (#852) on Discover: the grid gets the height.
         tabs = if (types.isNotEmpty()) {
             @Composable {
                 types.forEach { type ->
@@ -360,6 +285,9 @@ internal fun DiscoverSection(
                             }
                         )
                     }
+                    // Genre and Sort in view; Year and Rating behind More filters, as on the
+                    // Library (#862), revealed beside it and open while either is set. Types
+                    // browsed through the addons' catalogs offer the genre alone.
                     DiscoverFilterChips(
                         genres = genres,
                         selectedGenre = uiState.selectedGenre,
@@ -370,20 +298,14 @@ internal fun DiscoverSection(
                         onSelectYearRange = onSelectYearRange,
                         onSelectMinRating = onSelectMinRating,
                         onSelectSort = onSelectSort,
-                        focusEnabled = !blockFilterFocus
+                        focusEnabled = !blockFilterFocus,
+                        kinds = if (filtersAtSource) {
+                            listOf(DiscoverFilterKind.GENRE, DiscoverFilterKind.SORT)
+                        } else {
+                            listOf(DiscoverFilterKind.GENRE)
+                        },
+                        catalogOrderIsPopularity = filtersAtSource
                     )
-                    // Beside the rating once one is set: keep titles that have no rating (#857).
-                    if (filters.minRating != null) {
-                        com.fetch.tv.ui.components.FetchChip(
-                            label = stringResource(R.string.discover_include_unrated),
-                            selected = filters.includeUnrated,
-                            focusEnabled = !blockFilterFocus,
-                            onClick = {
-                                openFilter = null
-                                onToggleIncludeUnrated()
-                            }
-                        )
-                    }
                     com.fetch.tv.ui.components.FetchChip(
                         label = stringResource(R.string.catalog_see_all_hide_watched),
                         selected = filters.hideWatched,
@@ -393,6 +315,36 @@ internal fun DiscoverSection(
                             onToggleHideWatched()
                         }
                     )
+                    if (filtersAtSource) {
+                        val moreSet = listOf(filters.yearRange, filters.minRating).count { it != null }
+                        com.fetch.tv.ui.components.FetchChip(
+                            label = discoverMoreFiltersLabel(stringResource(R.string.discover_more_filters), moreSet),
+                            // Lit while Year or Rating is set, so a filter behind the chip still shows.
+                            selected = moreSet > 0,
+                            focusEnabled = !blockFilterFocus,
+                            onClick = {
+                                if (openFilter == DiscoverFilterKind.YEAR || openFilter == DiscoverFilterKind.RATING) {
+                                    openFilter = null
+                                }
+                                moreFiltersOpen = !moreFiltersOpen
+                            }
+                        )
+                        if (moreFiltersOpen || moreSet > 0) {
+                            DiscoverFilterChips(
+                                genres = genres,
+                                selectedGenre = uiState.selectedGenre,
+                                filters = filters,
+                                openFilter = openFilter,
+                                onOpenFilterChange = { openFilter = it },
+                                onSelectGenre = onSelectGenre,
+                                onSelectYearRange = onSelectYearRange,
+                                onSelectMinRating = onSelectMinRating,
+                                onSelectSort = onSelectSort,
+                                focusEnabled = !blockFilterFocus,
+                                kinds = listOf(DiscoverFilterKind.YEAR, DiscoverFilterKind.RATING)
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -407,7 +359,7 @@ internal fun DiscoverSection(
         )
         // States other than the grid sit inside the screen's side margins, as the grid's cards do.
         val stateModifier = Modifier.padding(horizontal = FetchTheme.spacing.screen.horizontal)
-        // An error or empty state under the Trending and Genres shelves when they loaded (#906).
+        // An error or empty state under the Trending shelf when it loaded (#906).
         val withShelves: @Composable (@Composable () -> Unit) -> Unit = { stateCard ->
             if (shelves.isEmpty()) {
                 stateCard()
@@ -422,8 +374,6 @@ internal fun DiscoverSection(
                     onItemFocused = onShelfItemFocused,
                     onItemClick = onShelfItemClick,
                     onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
-                    onSelectGenre = onShelfGenre,
-                    onSelectYearRange = onShelfYearRange,
                     backEnabled = openFilter == null,
                     onFocusHeader = { typeFocusRequester.requestFocusAfterFrames(frames = 0) },
                     state = stateCard
@@ -453,16 +403,13 @@ internal fun DiscoverSection(
                         posterCardStyle = posterCardStyle,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
-                        focusResults = pendingGridFocus,
-                        firstItemFocusRequester = firstItemFocusRequester,
                         focusedItemIndex = focusedItemIndex.coerceAtLeast(0),
                         shouldRestoreFocusedItem = shouldRestoreFocusedItem && focusedItemIndex >= 0,
                         onRestoreFocusedItemHandled = onRestoreFocusedItemHandled,
                         onItemFocused = { index -> results.getOrNull(index)?.let(onDiscoverItemFocused) },
                         canLoadMore = uiState.hasMore,
                         isLoadingMore = uiState.loadingMore,
-                        // A sorted grid adds a sorted batch only when asked, below what is shown (#843).
-                        autoLoadPaused = uiState.pagingPaused || filters.sorted,
+                        autoLoadPaused = uiState.pagingPaused,
                         onLoadMore = onLoadMore,
                         onItemClick = { item ->
                             HeroBackdropState.update(item.backdropUrl)
@@ -487,9 +434,7 @@ internal fun DiscoverSection(
                                     isWatched = ::isWatchedItem,
                                     onItemFocused = onShelfItemFocused,
                                     onItemClick = onShelfItemClick,
-                                    onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
-                                    onSelectGenre = onShelfGenre,
-                                    onSelectYearRange = onShelfYearRange
+                                    onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) }
                                 )
                             }
                         }
@@ -498,8 +443,8 @@ internal fun DiscoverSection(
             }
 
             uiState.loading || uiState.loadingMore -> {
-                // The grid's own shape while it loads (a sorted batch takes a few pages), so the
-                // screen doesn't change shape when the titles arrive (#843, #848).
+                // The grid's own shape while it loads, so the screen doesn't change shape when the
+                // titles arrive (#848).
                 PosterGridSkeleton(
                     modifier = stateModifier.padding(top = com.fetch.tv.ui.components.BrowseDefaults.gridTopPadding),
                     cardWidth = posterCardStyle.width,
@@ -545,13 +490,19 @@ internal fun DiscoverSection(
                 }
             }
 
-            uiState.initialized && filters.narrowsResults && uiState.sourceCount > 0 -> {
+            // Hide watched counts: it is on by default and can empty a grid on its own, and Clear
+            // filters turns it off along with the genre and the rest (#849).
+            uiState.initialized && (filters.narrowsResults || uiState.selectedGenre != null) && uiState.sourceCount > 0 -> {
                 withShelves {
                     EmptyScreenState(
                         title = stringResource(R.string.discover_empty_filtered_title),
-                        subtitle = unratedNote?.let {
-                            stringResource(R.string.discover_empty_filtered_subtitle_with_note, stringResource(R.string.discover_empty_filtered_subtitle), it)
-                        } ?: stringResource(R.string.discover_empty_filtered_subtitle),
+                        subtitle = stringResource(
+                            if (filters.yearRange != null || filters.minRating != null) {
+                                R.string.discover_empty_filtered_subtitle
+                            } else {
+                                R.string.discover_empty_filtered_subtitle_clear
+                            }
+                        ),
                         icon = Icons.Default.FilterListOff,
                         action = StateAction(stringResource(R.string.discover_clear_filters), onClearFilters),
                         height = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight,
@@ -606,9 +557,6 @@ internal fun DiscoverGrid(
     posterCardStyle: PosterCardStyle,
     watchedMovieIds: Set<String> = emptySet(),
     watchedSeriesIds: Set<String> = emptySet(),
-    /** Hand focus to the first card through [firstItemFocusRequester] (a genre tile or See all, #858). */
-    focusResults: Boolean = false,
-    firstItemFocusRequester: FocusRequester? = null,
     focusedItemIndex: Int,
     shouldRestoreFocusedItem: Boolean,
     onRestoreFocusedItemHandled: () -> Unit,
@@ -751,7 +699,6 @@ internal fun DiscoverGrid(
             if (headerItemCount > 0) return@onFocusFirstCard false
             val firstCard = when {
                 effectiveShouldRestoreFocusedItem && effectiveFocusedItemIndex == 0 -> restoreFocusRequester
-                focusResults && firstItemFocusRequester != null -> firstItemFocusRequester
                 else -> itemFocusRequesters.focusRequesterFor(0)
             }
             firstCard.requestFocusAfterFrames()
@@ -790,7 +737,6 @@ internal fun DiscoverGrid(
             val itemFocusReq = remember(index) { itemFocusRequesters.focusRequesterFor(index) }
             val focusReq = when {
                 effectiveShouldRestoreFocusedItem && index == effectiveFocusedItemIndex -> restoreFocusRequester
-                focusResults && index == 0 && firstItemFocusRequester != null -> firstItemFocusRequester
                 else -> itemFocusReq
             }
             GridContentCard(
@@ -915,3 +861,7 @@ private fun DiscoverActionCard(
         )
     }
 }
+
+/** "More filters", or "More filters · 2" while Year and Rating are both set. */
+internal fun discoverMoreFiltersLabel(base: String, setCount: Int): String =
+    if (setCount > 0) "$base · $setCount" else base

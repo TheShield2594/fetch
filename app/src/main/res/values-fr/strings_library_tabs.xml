@@ -30,9 +30,7 @@
         <item quantity="other">%1$d titres</item>
     </plurals>
     <string name="library_card_ready">Prêt</string>
-    <string name="layout_browse_hero">Bandeau dans Découvrir et Bibliothèque</string>
     <string name="layout_browse_hero_sub">Affiche l’image, le logo et les détails du titre sélectionné au-dessus de la grille.</string>
     <string name="card_state_saved">Enregistré</string>
-    <string name="discover_include_unrated">Inclure les titres non notés</string>
     <string name="discover_reset_filters">Réinitialiser</string>
 </resources>

@@ -21,6 +21,8 @@ class DiscoverSelectionDataStore @Inject constructor(
         const val YEAR_RANGE = "year_range"
         const val GENRE = "genre"
         const val HIDE_WATCHED = "hide_watched"
+
+        /** Once Discover's "Include unrated" chip; no longer read, and removed on the next save. */
         const val INCLUDE_UNRATED = "include_unrated"
 
         /** Written with a type's filters, so a type stored with every filter at its default counts as stored. */
@@ -50,8 +52,11 @@ class DiscoverSelectionDataStore @Inject constructor(
     /**
      * Discover's filters as last chosen on this profile for [type] (#851, #857), so it opens as the
      * Library does, on the view left. Stored as plain strings: a sort's name, a minimum rating, a
-     * year range as "from..to" with an empty side for an open bound, the genre and two toggles. A
-     * type not stored since #857 starts from the filters once shared by every type.
+     * year range as "from..to" with an empty side for an open bound, the genre, and Hide watched as
+     * "1" or "0". Hide watched was once stored only when on, so for a type saved that way a
+     * missing value is a choice of off; with nothing saved for the type it reads as null, never
+     * chosen, which Discover takes as its default. A type not stored since #857 starts from the
+     * filters once shared by every type.
      */
     suspend fun getFilters(type: String? = null): StoredDiscoverFilters {
         val preferences = store(profileManager.currentProfileId()).data.first()
@@ -62,8 +67,12 @@ class DiscoverSelectionDataStore @Inject constructor(
             minRating = read(MIN_RATING)?.toIntOrNull(),
             yearRange = read(YEAR_RANGE),
             genre = read(GENRE)?.takeIf { it.isNotBlank() },
-            hideWatched = read(HIDE_WATCHED) == "1",
-            includeUnrated = read(INCLUDE_UNRATED) == "1"
+            hideWatched = when (read(HIDE_WATCHED)) {
+                "1" -> true
+                "0" -> false
+                // Saved for this type by the old writer, which dropped the key for off.
+                else -> if (stored != null) false else null
+            }
         )
     }
 
@@ -77,8 +86,8 @@ class DiscoverSelectionDataStore @Inject constructor(
             write(MIN_RATING, filters.minRating?.toString())
             write(YEAR_RANGE, filters.yearRange)
             write(GENRE, filters.genre)
-            write(HIDE_WATCHED, if (filters.hideWatched) "1" else null)
-            write(INCLUDE_UNRATED, if (filters.includeUnrated) "1" else null)
+            write(HIDE_WATCHED, filters.hideWatched?.let { if (it) "1" else "0" })
+            write(INCLUDE_UNRATED, null)
             if (type != null) preferences[key(STORED_MARKER, type)] = "1"
         }
     }
@@ -90,6 +99,6 @@ data class StoredDiscoverFilters(
     val minRating: Int? = null,
     val yearRange: String? = null,
     val genre: String? = null,
-    val hideWatched: Boolean = false,
-    val includeUnrated: Boolean = false
+    /** Null when never chosen on this profile. */
+    val hideWatched: Boolean? = null
 )

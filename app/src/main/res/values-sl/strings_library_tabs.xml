@@ -32,9 +32,7 @@
         <item quantity="other">%1$d naslovov</item>
     </plurals>
     <string name="library_card_ready">Pripravljeno</string>
-    <string name="layout_browse_hero">Izpostavljeno v Odkrij in Knjižnici</string>
     <string name="layout_browse_hero_sub">Nad mrežo prikaže sliko, logotip in podrobnosti izbranega naslova.</string>
     <string name="card_state_saved">Shranjeno</string>
-    <string name="discover_include_unrated">Vključi neocenjene</string>
     <string name="discover_reset_filters">Ponastavi</string>
 </resources>

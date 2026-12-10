@@ -2,8 +2,6 @@ package com.fetch.tv.ui.screens.discover
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -18,7 +16,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
-import com.fetch.tv.ui.screens.search.isLibraryItem
 import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.ContentType
 import androidx.activity.compose.BackHandler
@@ -36,32 +33,24 @@ import com.fetch.tv.ui.components.BrowseDefaults
 import kotlinx.coroutines.launch
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.ui.components.CatalogRowSection
-import com.fetch.tv.ui.components.FetchChip
 import com.fetch.tv.ui.components.PosterCardStyle
-import com.fetch.tv.ui.components.focusSafeHorizontalScroll
 import com.fetch.tv.ui.theme.FetchTheme
-import com.fetch.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 /**
- * Discover's shelves (#858): rows over the grid that suggest where to start while no genre or
- * filter is set. Each title row uses the catalog row component Search and Home's catalogs use.
+ * Discover's shelves (#858) over the grid while no genre or filter is set: the Trending row, which
+ * uses the catalog row component Search and Home's catalogs use. (The "Because it's in your
+ * library" and "New this year" shelves were filters of the titles already loaded; Home's "Because
+ * you watched" and the Year filter do those jobs better. The genre tiles repeated the filter row's
+ * Genre chip, which stays in view with the genre picked.)
  */
 @Immutable
 internal data class DiscoverShelf(
     val id: String,
-    val row: CatalogRow,
-    /** The genre tiles shelf: chips, not cards. */
-    val genres: List<String> = emptyList(),
-    /** What the shelf's See all sets on the grid; null when it has no filter to stand for. */
-    val seeAllYearRange: DiscoverYearRange? = null
+    val row: CatalogRow
 )
 
 internal const val DISCOVER_SHELF_TRENDING = "trending"
-internal const val DISCOVER_SHELF_GENRES = "genres"
-internal const val DISCOVER_SHELF_LIBRARY = "library"
-internal const val DISCOVER_SHELF_NEW = "new"
 
 private const val SHELF_FOCUS_PREFIX = "shelf|"
 
@@ -89,34 +78,26 @@ internal fun resolveDiscoverShelfFocus(key: String?, shelves: List<DiscoverShelf
 }
 
 /**
- * The shelves for what Discover shows now; empty when [enabled] is false or none has titles. With
- * no grid results (an error or empty state, #906) only Trending and Genres can have any.
+ * The shelves for what Discover shows now: Trending; empty when [enabled] is false or it has
+ * nothing. It needs no grid results, so it can show over an error or empty state (#906). With
+ * Hide watched on, watched titles leave it as they leave the grid; the row itself keeps them, so
+ * turning Hide watched off brings them back.
  */
 @Composable
 internal fun rememberDiscoverShelves(
     enabled: Boolean,
     uiState: DiscoverUiState,
-    librarySeedGenres: Map<String, List<String>>,
-    libraryIds: Set<String>,
-    watchedMovieIds: Set<String>,
-    watchedSeriesIds: Set<String>
+    watchedMovieIds: Set<String> = emptySet(),
+    watchedSeriesIds: Set<String> = emptySet()
 ): List<DiscoverShelf> {
     val trendingTitle = stringResource(R.string.discover_shelf_trending)
-    val genresTitle = stringResource(R.string.discover_shelf_genres)
-    val libraryTitle = stringResource(R.string.discover_shelf_because_library)
-    val newTitle = stringResource(R.string.discover_shelf_new_this_year)
     val type = uiState.selectedType
-    val results = uiState.results
     val trending = uiState.trending
-    val seeds = librarySeedGenres[type.trim().lowercase(Locale.ROOT)].orEmpty()
-    val currentYear = remember { java.time.Year.now().value }
-    return remember(
-        enabled, type, results, trending, seeds, libraryIds, watchedMovieIds, watchedSeriesIds,
-        uiState.catalogs, currentYear, trendingTitle, genresTitle, libraryTitle, newTitle
-    ) {
+    val hideWatched = uiState.filters.hideWatched
+    return remember(enabled, type, trending, trendingTitle, hideWatched, watchedMovieIds, watchedSeriesIds) {
         if (!enabled) return@remember emptyList()
-        // Over an error or empty state there is no title to read the type from: the tab says it.
-        val contentType = results.firstOrNull()?.type ?: ContentType.fromString(type)
+        // The tab says the type: over an error or empty state there is no title to read it from.
+        val contentType = ContentType.fromString(type)
         fun shelfRow(id: String, title: String, items: List<MetaPreview>) = CatalogRow(
             addonId = "discover_shelf",
             addonName = "",
@@ -128,33 +109,15 @@ internal fun rememberDiscoverShelves(
             items = items,
             hasMore = false
         )
-        val isWatched: (MetaPreview) -> Boolean = { item -> isDiscoverItemWatched(item, watchedMovieIds, watchedSeriesIds) }
         buildList {
             trending
-                ?.takeIf { it.items.isNotEmpty() && it.apiType.equals(type, ignoreCase = true) }
-                ?.let { add(DiscoverShelf(DISCOVER_SHELF_TRENDING, shelfRow(DISCOVER_SHELF_TRENDING, trendingTitle, it.items))) }
-            val genres = discoverGenres(uiState.catalogs, type)
-            if (genres.isNotEmpty()) {
-                add(DiscoverShelf(DISCOVER_SHELF_GENRES, shelfRow(DISCOVER_SHELF_GENRES, genresTitle, emptyList()), genres = genres))
-            }
-            if (results.isEmpty()) return@buildList
-            discoverBecauseInLibrary(
-                items = results,
-                seedGenres = seeds,
-                isSaved = { isLibraryItem(it, libraryIds) },
-                isWatched = isWatched
-            ).takeIf { it.isNotEmpty() }?.let {
-                add(DiscoverShelf(DISCOVER_SHELF_LIBRARY, shelfRow(DISCOVER_SHELF_LIBRARY, libraryTitle, it)))
-            }
-            discoverNewThisYear(results, currentYear).takeIf { it.isNotEmpty() }?.let {
-                add(
-                    DiscoverShelf(
-                        DISCOVER_SHELF_NEW,
-                        shelfRow(DISCOVER_SHELF_NEW, newTitle, it),
-                        seeAllYearRange = DiscoverYearRange(from = currentYear, to = currentYear)
-                    )
-                )
-            }
+                ?.takeIf { it.apiType.equals(type, ignoreCase = true) }
+                ?.items
+                ?.let { items ->
+                    if (hideWatched) items.filterNot { isDiscoverItemWatched(it, watchedMovieIds, watchedSeriesIds) } else items
+                }
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { items -> add(DiscoverShelf(DISCOVER_SHELF_TRENDING, shelfRow(DISCOVER_SHELF_TRENDING, trendingTitle, items))) }
         }
     }
 }
@@ -174,22 +137,19 @@ internal fun LazyGridScope.discoverShelfItems(
     isWatched: (MetaPreview) -> Boolean,
     onItemFocused: (key: String, item: MetaPreview) -> Unit,
     onItemClick: (MetaPreview) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit,
-    onSelectGenre: (String) -> Unit,
-    onSelectYearRange: (DiscoverYearRange) -> Unit
+    onItemLongPress: (MetaPreview) -> Unit
 ) {
     shelves.forEach { shelf ->
         item(
             key = "discover_shelf_${shelf.id}",
             span = { GridItemSpan(maxLineSpan) },
-            contentType = if (shelf.genres.isNotEmpty()) "discover_genre_shelf" else "discover_shelf"
+            contentType = "discover_shelf"
         ) {
             // The grid insets its cells by the screen margin and the row pads itself by the same
             // margin, so the shelf spans the margins to line up with the cards below.
             DiscoverShelfBlock(
                 shelf = shelf,
                 rowModifier = Modifier.spanScreenMargins(FetchTheme.spacing.screen.horizontal),
-                genreModifier = Modifier,
                 posterCardStyle = posterCardStyle,
                 showPosterLabels = showPosterLabels,
                 restoreTarget = restoreTarget,
@@ -197,9 +157,7 @@ internal fun LazyGridScope.discoverShelfItems(
                 isWatched = isWatched,
                 onItemFocused = onItemFocused,
                 onItemClick = onItemClick,
-                onItemLongPress = onItemLongPress,
-                onSelectGenre = onSelectGenre,
-                onSelectYearRange = onSelectYearRange
+                onItemLongPress = onItemLongPress
             )
         }
     }
@@ -218,7 +176,7 @@ internal fun LazyGridScope.discoverShelfItems(
 }
 
 /**
- * The Trending and Genres shelves over Discover's error or empty state (#906), when the grid has
+ * The Trending shelf over Discover's error or empty state (#906), when the grid has
  * nothing to show but the shelves loaded on their own. [state] is the state card, below them.
  * Down from the tabs goes through the shelves to the card's action; Back from any of them goes to
  * the tabs, as the grid's ladder does from its top rows.
@@ -234,8 +192,6 @@ internal fun DiscoverShelvesOverState(
     onItemFocused: (key: String, item: MetaPreview) -> Unit,
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit,
-    onSelectGenre: (String) -> Unit,
-    onSelectYearRange: (DiscoverYearRange) -> Unit,
     backEnabled: Boolean,
     onFocusHeader: suspend () -> Unit,
     state: @Composable () -> Unit
@@ -249,7 +205,6 @@ internal fun DiscoverShelvesOverState(
             onFocusHeader()
         }
     }
-    val margin = FetchTheme.spacing.screen.horizontal
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -262,9 +217,8 @@ internal fun DiscoverShelvesOverState(
             key(shelf.id) {
                 DiscoverShelfBlock(
                     shelf = shelf,
-                    // Outside the grid the row's own margin is the screen's; the chips take it here.
+                    // Outside the grid the row's own margin is the screen's.
                     rowModifier = Modifier,
-                    genreModifier = Modifier.padding(horizontal = margin),
                     posterCardStyle = posterCardStyle,
                     showPosterLabels = showPosterLabels,
                     restoreTarget = restoreTarget,
@@ -272,9 +226,7 @@ internal fun DiscoverShelvesOverState(
                     isWatched = isWatched,
                     onItemFocused = onItemFocused,
                     onItemClick = onItemClick,
-                    onItemLongPress = onItemLongPress,
-                    onSelectGenre = onSelectGenre,
-                    onSelectYearRange = onSelectYearRange
+                    onItemLongPress = onItemLongPress
                 )
             }
         }
@@ -282,12 +234,11 @@ internal fun DiscoverShelvesOverState(
     }
 }
 
-/** One shelf: the genre chips, or a title row with its focus restore. */
+/** One shelf: a title row with its focus restore. */
 @Composable
 private fun DiscoverShelfBlock(
     shelf: DiscoverShelf,
     rowModifier: Modifier,
-    genreModifier: Modifier,
     posterCardStyle: PosterCardStyle,
     showPosterLabels: Boolean,
     restoreTarget: Pair<String, Int>?,
@@ -295,19 +246,8 @@ private fun DiscoverShelfBlock(
     isWatched: (MetaPreview) -> Boolean,
     onItemFocused: (key: String, item: MetaPreview) -> Unit,
     onItemClick: (MetaPreview) -> Unit,
-    onItemLongPress: (MetaPreview) -> Unit,
-    onSelectGenre: (String) -> Unit,
-    onSelectYearRange: (DiscoverYearRange) -> Unit
+    onItemLongPress: (MetaPreview) -> Unit
 ) {
-    if (shelf.genres.isNotEmpty()) {
-        DiscoverGenreShelf(
-            title = shelf.row.catalogName,
-            genres = shelf.genres,
-            onSelectGenre = onSelectGenre,
-            modifier = genreModifier
-        )
-        return
-    }
     val restoreIndex = restoreTarget?.takeIf { it.first == shelf.id }?.second ?: -1
     if (restoreIndex >= 0) {
         // The row puts focus back itself; the screen's restore is done once it has.
@@ -322,10 +262,10 @@ private fun DiscoverShelfBlock(
             shelf.row.items.firstOrNull { it.id == id }?.let(onItemClick)
         },
         modifier = rowModifier,
-        // Scrolls as the Genres shelf, the filters and the tabs do, not snapped to the edge.
+        // Scrolls as the filters and the tabs do, not snapped to the edge.
         pinFocusToStart = false,
-        onSeeAll = { shelf.seeAllYearRange?.let(onSelectYearRange) },
-        showSeeAll = shelf.seeAllYearRange != null,
+        onSeeAll = {},
+        showSeeAll = false,
         posterCardStyle = posterCardStyle,
         showPosterLabels = showPosterLabels,
         showAddonName = false,
@@ -350,40 +290,6 @@ private fun Modifier.spanScreenMargins(margin: Dp): Modifier = layout { measurab
     val width = constraints.maxWidth + extra * 2
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
-}
-
-/** The genre tiles (#858): OK applies the genre to the grid below, which then takes focus. */
-@Composable
-private fun DiscoverGenreShelf(
-    title: String,
-    genres: List<String>,
-    onSelectGenre: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = FetchTheme.colors.TextPrimary
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusSafeHorizontalScroll(),
-            horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)
-        ) {
-            genres.forEach { genre ->
-                FetchChip(
-                    label = localizedGenreLabel(genre),
-                    selected = false,
-                    onClick = { onSelectGenre(genre) }
-                )
-            }
-        }
-    }
 }
 
 /** Watched as the grid's Hide watched counts it: by id, or by the IMDb id it may be stored under. */

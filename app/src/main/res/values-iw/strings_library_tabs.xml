@@ -30,9 +30,7 @@
         <item quantity="other">%1$d כותרים</item>
     </plurals>
     <string name="library_card_ready">מוכן</string>
-    <string name="layout_browse_hero">תצוגה מובלטת בגילוי ובספרייה</string>
     <string name="layout_browse_hero_sub">הצגת התמונה, הלוגו והפרטים של הכותר הנבחר מעל הרשת.</string>
     <string name="card_state_saved">נשמר</string>
-    <string name="discover_include_unrated">כולל ללא דירוג</string>
     <string name="discover_reset_filters">איפוס</string>
 </resources>

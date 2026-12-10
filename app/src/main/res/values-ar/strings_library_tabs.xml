@@ -33,9 +33,7 @@
         <item quantity="other">%1$d عنوان</item>
     </plurals>
     <string name="library_card_ready">جاهز</string>
-    <string name="layout_browse_hero">الواجهة في استكشاف والمكتبة</string>
     <string name="layout_browse_hero_sub">عرض صورة العنوان المحدد وشعاره وتفاصيله فوق الشبكة.</string>
     <string name="card_state_saved">محفوظ</string>
-    <string name="discover_include_unrated">تضمين غير المقيَّمة</string>
     <string name="discover_reset_filters">إعادة ضبط</string>
 </resources>

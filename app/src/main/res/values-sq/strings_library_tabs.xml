@@ -29,9 +29,7 @@
         <item quantity="other">%1$d tituj</item>
     </plurals>
     <string name="library_card_ready">Gati</string>
-    <string name="layout_browse_hero">Paraqitja në Zbulo dhe Bibliotekë</string>
     <string name="layout_browse_hero_sub">Shfaq imazhin, logon dhe detajet e titullit të zgjedhur mbi rrjetë.</string>
     <string name="card_state_saved">Ruajtur</string>
-    <string name="discover_include_unrated">Përfshi pa vlerësim</string>
     <string name="discover_reset_filters">Rivendos</string>
 </resources>

@@ -28,9 +28,7 @@
         <item quantity="other">%1$d 部</item>
     </plurals>
     <string name="library_card_ready">就緒</string>
-    <string name="layout_browse_hero">在探索和媒體庫中顯示焦點大圖</string>
     <string name="layout_browse_hero_sub">在網格上方顯示所選影片的圖片、標誌和詳細資訊。</string>
     <string name="card_state_saved">已儲存</string>
-    <string name="discover_include_unrated">包含無評分</string>
     <string name="discover_reset_filters">重設</string>
 </resources>

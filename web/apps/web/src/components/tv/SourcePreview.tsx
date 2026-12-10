@@ -1,10 +1,11 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { api, type CatalogMeta, type CollectionSource } from "../../api";
 import { Poster } from "../Poster";
 import { addonBaseUrl, describeSource, rememberAddonUrl, rememberedAddonUrl } from "../../utils/collections";
 import { inputClass, inputStyle } from "./reorder";
+import { request as apiRequest } from "../../api/client";
 
 function PreviewSkeleton({ count = 8 }: { count?: number }) {
   return (
@@ -17,6 +18,14 @@ function PreviewSkeleton({ count = 8 }: { count?: number }) {
 }
 
 // ─── Preview ───
+
+/**
+ * Set while the TV page sets up another profile: that profile's own lists are
+ * only found as it, so previews are asked for as it (`x-profile-id`; a
+ * profile with no PIN lets any signed-in member do that). Here rather than in
+ * a module of its own, which would be one more file a cold start lists.
+ */
+export const PreviewAsProfile = createContext<string | null>(null);
 
 /**
  * What one source yields, drawn as the row it will be on the TV. Used inline
@@ -34,19 +43,27 @@ export function SourcePreview({ source, compact = false }: { source: CollectionS
   const knownAddonUrl = source.addonUrl ?? rememberedAddonUrl(source.addonId);
   const needsAddonUrl = source.provider === "addon" && !knownAddonUrl;
   const sourceKey = JSON.stringify(source);
+  const asProfileId = useContext(PreviewAsProfile);
 
   useEffect(() => {
     if (needsAddonUrl || source.provider === "local") return;
     let cancelled = false;
     const request = source.provider === "addon" ? { ...source, addonUrl: knownAddonUrl! } : source;
-    api.previewCollectionSource(request).then(
+    (asProfileId
+      ? apiRequest<{ metas: CatalogMeta[] }>("/collections/preview", {
+          method: "POST",
+          body: JSON.stringify({ source: request }),
+          headers: { "x-profile-id": asProfileId },
+        })
+      : api.previewCollectionSource(request)
+    ).then(
       (result) => { if (!cancelled) setMetas(result.metas); },
       (err: unknown) => { if (!cancelled) setError(userMessage(err, "Could not load a preview.")); }
     );
     return () => { cancelled = true; };
     // `sourceKey` stands for `source`, which a parent rebuilds every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceKey, needsAddonUrl, knownAddonUrl, attempt]);
+  }, [sourceKey, needsAddonUrl, knownAddonUrl, attempt, asProfileId]);
 
   if (source.provider === "local") {
     return <p className="text-xs" style={{ color: "var(--text-mute)" }}>Kept on the TV — it can only be previewed there.</p>;

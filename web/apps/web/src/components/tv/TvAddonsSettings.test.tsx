@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TvAddonsSettings } from "./TvAddonsSettings";
+import { TvProfileContext } from "./TvProfileContext";
 import type { TvAddon } from "../../api";
 
 const PROFILE = { id: "11111111-1111-4111-8111-111111111111", name: "Alex", hasPin: false };
@@ -24,7 +25,13 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+vi.mock("../../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/client")>()),
+  request: vi.fn().mockResolvedValue({ stremioProfileKey: "m".repeat(64) }),
+}));
+
 const { api, ApiError } = await import("../../api");
+const { request } = await import("../../api/client");
 const getTvAddons = vi.mocked(api.getTvAddons);
 const addTvAddon = vi.mocked(api.addTvAddon);
 const reorderTvAddons = vi.mocked(api.reorderTvAddons);
@@ -78,6 +85,23 @@ describe("TvAddonsSettings", () => {
     expect(screen.getByText(/torrentio\.example/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("SECRET");
     expect(screen.getByRole("link", { name: "Configure Torrentio" })).toHaveAttribute("target", "_blank");
+  });
+
+  it("asks for the signed install key as the profile being set up", async () => {
+    await renderAddons();
+    expect(getAddonConfig).toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+
+    const kid = { id: "22222222-2222-4222-8222-222222222222", name: "Mia", hasPin: false };
+    getAddonConfig.mockClear();
+    render(
+      <TvProfileContext.Provider value={{ profile: kid, isActive: false }}>
+        <TvAddonsSettings />
+      </TvProfileContext.Provider>
+    );
+    await waitFor(() => expect(getTvAddons).toHaveBeenCalledWith(kid.id));
+    expect(request).toHaveBeenCalledWith("/addon/config", { headers: { "x-profile-id": kid.id } });
+    expect(getAddonConfig).not.toHaveBeenCalled();
   });
 
   it("adds an addon by manifest address", async () => {

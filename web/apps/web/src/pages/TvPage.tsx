@@ -167,6 +167,12 @@ const tvLink = (params: Record<string, string>, setupProfileId: string | null): 
   return text ? `/tv?${text}` : "/tv";
 };
 
+/** "Mia (kids profile)", "Ben (has a PIN)": a profile as the picker lists it. */
+const optionLabel = (profile: Profile): string => {
+  const notes = [isKidsProfile(profile) && "kids profile", !readableHere(profile) && "has a PIN"].filter(Boolean);
+  return notes.length > 0 ? `${profile.name} (${notes.join(", ")})` : profile.name;
+};
+
 /**
  * Whose TV is being set up: the open profile, or any other profile on the
  * account, so one person can set up the whole household's Home screens,
@@ -175,12 +181,6 @@ const tvLink = (params: Record<string, string>, setupProfileId: string | null): 
  * changes on their next sync. One with a PIN this browser hasn't been given
  * is listed but can't be picked.
  */
-/** "Mia (kids profile)", "Ben (has a PIN)": a profile as the picker lists it. */
-const optionLabel = (profile: Profile): string => {
-  const notes = [isKidsProfile(profile) && "kids profile", !readableHere(profile) && "has a PIN"].filter(Boolean);
-  return notes.length > 0 ? `${profile.name} (${notes.join(", ")})` : profile.name;
-};
-
 function SetupProfilePicker({
   you,
   others,
@@ -240,6 +240,28 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
   );
 }
 
+/**
+ * A `?profile=` link opened before the account's profiles have loaded: the
+ * section waits rather than showing (and saving to) the open profile.
+ */
+function ProfileWait({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  if (!failed) {
+    return (
+      <p role="status" className="text-sm" style={{ color: "var(--text-mute)" }}>
+        Loading profiles…
+      </p>
+    );
+  }
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm" style={{ color: "var(--text-dim)" }}>
+      <span>Couldn&apos;t load this account&apos;s profiles.</span>
+      <button type="button" className="btn-secondary btn-sm" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /** What changes when one profile sets up another's TV. */
 function SetupNote({ profile }: { profile: Profile }) {
   const name = profile.name;
@@ -267,23 +289,36 @@ export function TvPage() {
 
   // The account's other profiles, any of which can be set up from here.
   const [others, setOthers] = useState<Profile[]>([]);
+  const [profilesState, setProfilesState] = useState<"loading" | "ready" | "failed">("loading");
+  const [profilesAttempt, setProfilesAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     api.getProfiles().then(
       ({ profiles }) => {
-        if (live) setOthers(profiles.filter((p) => p.id !== openProfile?.id));
+        if (!live) return;
+        setOthers(profiles.filter((p) => p.id !== openProfile?.id));
+        setProfilesState("ready");
       },
       () => {
-        /* No picker: the open profile's TV is still here. */
+        // No picker: the open profile's TV is still here.
+        if (live) setProfilesState("failed");
       }
     );
     return () => {
       live = false;
     };
-  }, [openProfile?.id]);
-  const chosen = others.find((p) => p.id === searchParams.get("profile") && readableHere(p)) ?? null;
-  const setupProfile = chosen ?? openProfile;
-  const setupProfileId = chosen?.id ?? null;
+  }, [openProfile?.id, profilesAttempt]);
+  const retryProfiles = () => {
+    setProfilesState("loading");
+    setProfilesAttempt((n) => n + 1);
+  };
+  const requested = searchParams.get("profile");
+  const chosen = others.find((p) => p.id === requested && readableHere(p)) ?? null;
+  // Asked for a profile that can't be checked yet: nothing falls back to the
+  // open one meanwhile, and links keep the request.
+  const waiting = requested !== null && requested !== openProfile?.id && profilesState !== "ready";
+  const setupProfile = chosen ?? (waiting ? null : openProfile);
+  const setupProfileId = chosen?.id ?? (waiting ? requested : null);
   const profileName = setupProfile?.name;
   const chooseProfile = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -378,7 +413,9 @@ export function TvPage() {
               <p className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
                 <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
                 {current.scope === "profile"
-                  ? profileName
+                  ? waiting
+                    ? "The chosen profile"
+                    : profileName
                     ? `This profile (${profileName})`
                     : "This profile"
                   : "Your account: every profile"}
@@ -387,9 +424,13 @@ export function TvPage() {
           </header>
           {current.scope === "profile" && chosen && <SetupNote profile={chosen} />}
           {/* Keyed by profile: a section's unsaved edits and loaded state belong to one profile. */}
-          <TvProfileContext.Provider value={tvProfile}>
-            <div key={setupProfile?.id ?? "none"}>{current.content}</div>
-          </TvProfileContext.Provider>
+          {current.scope === "profile" && waiting ? (
+            <ProfileWait failed={profilesState === "failed"} onRetry={retryProfiles} />
+          ) : (
+            <TvProfileContext.Provider value={tvProfile}>
+              <div key={setupProfile?.id ?? "none"}>{current.content}</div>
+            </TvProfileContext.Provider>
+          )}
         </section>
       </PageFrame>
     );
@@ -517,6 +558,7 @@ export function TvPage() {
           )}
         </div>
         {chosen && <SetupNote profile={chosen} />}
+        {waiting && profilesState === "failed" && <ProfileWait failed onRetry={retryProfiles} />}
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {profileSections.map((section) => <SectionTile key={section.id} section={section} setupProfileId={setupProfileId} />)}
         </ul>

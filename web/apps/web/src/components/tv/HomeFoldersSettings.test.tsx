@@ -22,12 +22,17 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+vi.mock("../../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/client")>()),
+  request: vi.fn().mockResolvedValue({ metas: [] }),
+}));
 vi.mock("../../api/homeFolders", () => ({
   homeFoldersApi: { getProfileCollections: vi.fn(), saveProfileCollections: vi.fn(), readHomeFoldersUrl: vi.fn() },
 }));
 
 const { api, ApiError } = await import("../../api");
 const { homeFoldersApi } = await import("../../api/homeFolders");
+const { request } = await import("../../api/client");
 const getCollections = vi.mocked(api.getCollections);
 const saveCollections = vi.mocked(api.saveCollections);
 const previewCollectionSource = vi.mocked(api.previewCollectionSource);
@@ -97,7 +102,13 @@ describe("HomeFoldersSettings", () => {
     const user = userEvent.setup();
     const KID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     vi.mocked(homeFoldersApi.getProfileCollections).mockResolvedValue({
-      collections: [{ id: "k1", title: "Cartoons", folders: [] }],
+      collections: [
+        {
+          id: "k1",
+          title: "Cartoons",
+          folders: [{ id: "kf", title: "Picks", sources: [{ provider: "fetch", listId: "mia-list", title: "Mia's picks" }] }],
+        },
+      ],
       updatedAt: null,
       version: 5,
       lists: [{ id: "mia-list", name: "Mia's picks", kind: "custom", itemCount: 2 }],
@@ -122,6 +133,16 @@ describe("HomeFoldersSettings", () => {
     expect(homeFoldersApi.getProfileCollections).toHaveBeenCalledWith(KID);
     expect(getCollections).not.toHaveBeenCalled();
     expect(screen.getByText(/can use Mia's own lists/)).toBeInTheDocument();
+    // Her own list is only found as her, so its preview is asked as her.
+    await user.click(screen.getByRole("button", { name: /^Picks, in Cartoons/ }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/collections/preview", {
+        method: "POST",
+        body: JSON.stringify({ source: { provider: "fetch", listId: "mia-list", title: "Mia's picks" } }),
+        headers: { "x-profile-id": KID },
+      })
+    );
+    await user.click(screen.getByRole("button", { name: /^Picks, in Cartoons/ }));
     // A kids profile's setup can't be shared.
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
 

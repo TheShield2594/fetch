@@ -4,6 +4,7 @@ import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2, 
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useTvProfile } from "./TvProfileContext";
+import { request as apiRequest } from "../../api/client";
 import { useOptionalToast } from "../../hooks/useToast";
 import { ConfirmReview } from "../ConfirmReview";
 import { StatusBadge } from "../settings/StatusBadge";
@@ -110,13 +111,15 @@ export function TvAddonsSettings() {
     let cancelled = false;
     void (async () => {
       try {
-        // The key comes from the addon config, which answers for the profile
-        // this browser is open as. Setting up another (a kids profile), it
-        // would be the wrong one's key, so it is left out and the own-addon
-        // button falls back to the unsigned URL rather than hiding.
+        // The key comes from the addon config, asked as the profile being set
+        // up (`x-profile-id`, which a profile with no PIN lets any signed-in
+        // member use): another one's TV needs its own signed install URL.
         const [{ addons: loaded }, addonConfig] = await Promise.all([
           api.getTvAddons(profileId),
-          isActive ? api.getAddonConfig().catch(() => null) : Promise.resolve(null),
+          (isActive
+            ? api.getAddonConfig()
+            : apiRequest<{ stremioProfileKey?: string | null }>("/addon/config", { headers: { "x-profile-id": profileId } })
+          ).catch(() => null),
         ]);
         if (cancelled) return;
         setAddons(loaded);

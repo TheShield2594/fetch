@@ -4,10 +4,10 @@ import { useProfile } from "../../hooks/useProfile";
 
 /**
  * The profile the TV page is setting up: the one this browser is open as, or
- * a kids profile a grown-up chose (`/tv?profile=<id>`). Kids profiles can't
- * open the TV page themselves (KidsGate), so this is how their Home, addons
- * and settings get set up on the website; the TV picks them up on its next
- * sync like any other change.
+ * any other profile of the account this browser can read, chosen with
+ * `/tv?profile=<id>`. That is how one person sets up the household's Home
+ * screens, addons and settings (a kids profile can't open the TV page itself);
+ * each profile's TVs pick the changes up on their next sync.
  */
 export type TvProfile = {
   profile: Profile | null;

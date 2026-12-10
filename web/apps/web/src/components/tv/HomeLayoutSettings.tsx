@@ -10,7 +10,7 @@ import {
   type TvSettingsDocument,
 } from "@fetch/shared/tv-settings";
 import { api, type HomeRow } from "../../api";
-import { useProfile } from "../../hooks/useProfile";
+import { useTvProfile } from "./TvProfileContext";
 import { StatusBadge } from "../settings/StatusBadge";
 import { ReorderControls, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
 import { ConflictNotice } from "./ConflictNotice";
@@ -68,7 +68,7 @@ const storedRow = (row: HomeRow): { key: string; hidden: boolean; title?: string
  * that match no row here are kept as they are.
  */
 export function HomeLayoutSettings() {
-  const { profile } = useProfile();
+  const { profile } = useTvProfile();
   const profileId = profile?.id ?? null;
 
   const {

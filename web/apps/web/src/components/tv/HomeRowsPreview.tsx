@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { AlertCircle, ChevronRight } from "lucide-react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type HomeRow } from "../../api";
-import { useProfile } from "../../hooks/useProfile";
+import { useTvProfile } from "./TvProfileContext";
 import { errorMessage } from "./reorder";
 
 /** How many rows the preview lists before "and N more". */
@@ -42,7 +42,7 @@ export function useHomeRows(profileId: string | null) {
  * changing it.
  */
 export function HomeRowsPreview() {
-  const { profile } = useProfile();
+  const { profile } = useTvProfile();
   const profileId = profile?.id ?? null;
   const { rows, error } = useHomeRows(profileId);
 

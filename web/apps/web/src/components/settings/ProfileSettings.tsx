@@ -2,7 +2,7 @@ import { userMessage } from "../../utils/userMessage";
 import { useEffect, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
-import { KeyRound, Pencil, Plus, ShieldAlert, Users } from "lucide-react";
+import { KeyRound, Monitor, Pencil, Plus, ShieldAlert, Users } from "lucide-react";
 import { SectionError } from "../SectionError";
 import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
@@ -39,6 +39,16 @@ function ProfileCard({
         <p className="truncate text-base font-semibold" style={{ color: "var(--text)" }}>{profile.name}</p>
         <ProfileBadges profile={profile} isActive={isActive} isPrimary={isPrimary} className="mt-1.5" />
       </div>
+      {/* A kids profile can't open the TV page itself: a grown-up sets up its TV from theirs. */}
+      {profile.parental?.isKidsProfile && !isActive && (
+        <Link
+          to={`/tv?profile=${encodeURIComponent(profile.id)}`}
+          className="btn-secondary btn-sm flex-none"
+          aria-label={`Set up ${profile.name}'s TV`}
+        >
+          <Monitor size={14} aria-hidden="true" /> Set up TV
+        </Link>
+      )}
       <button type="button" onClick={onEdit} className="btn-secondary btn-sm flex-none" aria-label={`Edit ${profile.name}`}>
         <Pencil size={14} aria-hidden="true" /> Edit
       </button>

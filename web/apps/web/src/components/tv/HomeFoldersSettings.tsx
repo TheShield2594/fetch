@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import {
   AlertCircle,
@@ -35,9 +35,8 @@ import type { AddonManifestSummary, TmdbEntityKind } from "../../api/collections
 import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
 import { useToast } from "../../hooks/useToast";
-import { useProfile } from "../../hooks/useProfile";
-import type { Profile } from "../../api";
-import { isKidsProfile, readableHere } from "../../utils/setupShare";
+import { useTvProfile } from "./TvProfileContext";
+
 import {
   describeSource,
   idFromPaste,
@@ -911,94 +910,17 @@ type Open = { kind: "folder"; rowId: string; folderId: string } | { kind: "row";
 const VIEW_MODE_LABEL: Record<CollectionViewMode, string> = { TABBED_GRID: "tabs", ROWS: "rows", FOLLOW_LAYOUT: "like Home" };
 
 /**
- * Whose Home folders are open: this profile's, or one of the account's kids
- * profiles. Held while there are unsaved edits, so switching can't drop them.
- */
-function ProfilePicker({
-  you,
-  kids,
-  value,
-  locked,
-  onChange,
-}: {
-  you: string | null;
-  kids: Profile[];
-  value: string;
-  locked: boolean;
-  onChange: (profileId: string) => void;
-}) {
-  const id = useId();
-  const hintId = useId();
-  const lead = (
-    <span className="font-semibold" style={{ color: "var(--text-dim)" }}>
-      Applies to:{" "}
-    </span>
-  );
-  if (kids.length === 0) {
-    return (
-      <p className="-mt-3 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-        {lead}
-        {you ? `This profile (${you})` : "This profile"}
-      </p>
-    );
-  }
-  return (
-    <div className="-mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <label htmlFor={id}>{lead}</label>
-      <SelectField
-        id={id}
-        value={value}
-        disabled={locked}
-        aria-describedby={locked ? hintId : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg py-1.5 pl-3 pr-8 text-sm"
-        wrapperClassName="w-56 max-w-full"
-        chevronSize={14}
-      >
-        <option value="">{you ? `This profile (${you})` : "This profile"}</option>
-        {kids.map((kid) => (
-          <option key={kid.id} value={kid.id} disabled={!readableHere(kid)}>
-            {readableHere(kid) ? `${kid.name} (kids profile)` : `${kid.name} (kids profile, has a PIN)`}
-          </option>
-        ))}
-      </SelectField>
-      {locked && (
-        <span id={hintId} style={{ color: "var(--text-mute)" }}>
-          Save or discard your changes to switch.
-        </span>
-      )}
-    </div>
-  );
-}
-
-/**
  * Home folders for the active profile: its folder rows, each a set of folders
  * filled from sources, laid out as the TV shows them. Saved as one document per
  * profile, the way the TV saves them, and picked up by paired TVs on their next
  * sync.
  */
 export function HomeFoldersSettings() {
-  const { profile } = useProfile();
+  const { profile, isActive } = useTvProfile();
   const profileId = profile?.id ?? null;
-  // Whose folders are open: this profile's, or a kids profile's, which can't
-  // open this page itself (KidsGate) but whose Home a grown-up sets up here.
-  const [kidsProfiles, setKidsProfiles] = useState<Profile[]>([]);
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    api.getProfiles().then(
-      ({ profiles }) => {
-        if (live) setKidsProfiles(profiles.filter((p) => isKidsProfile(p) && p.id !== profileId));
-      },
-      () => {
-        /* No picker: this profile's folders are still here. */
-      }
-    );
-    return () => {
-      live = false;
-    };
-  }, [profileId]);
-  const forKid = kidsProfiles.find((p) => p.id === chosenId && readableHere(p)) ?? null;
+  // Another profile's, a kids profile's, chosen on the TV page: saved by its
+  // id rather than as the profile this browser is open as.
+  const forKid = !isActive && profile ? profile : null;
   const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<"import" | "share" | null>(null);
   const [lists, setLists] = useState<CatalogList[]>([]);
@@ -1183,24 +1105,10 @@ export function HomeFoldersSettings() {
     endDrag();
   };
 
-  const picker = (
-    <ProfilePicker
-      you={profile?.name ?? null}
-      kids={kidsProfiles}
-      value={forKid?.id ?? ""}
-      locked={dirty}
-      onChange={(id) => {
-        setChosenId(id || null);
-        setOpen(null);
-        setPanel(null);
-      }}
-    />
-  );
 
   if (loadError) {
     return (
       <div className="space-y-4">
-        {picker}
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> {loadError}
           <button type="button" onClick={reload} className="btn-secondary btn-sm">Try again</button>
@@ -1212,7 +1120,6 @@ export function HomeFoldersSettings() {
   if (loading) {
     return (
       <div className="space-y-4">
-        {picker}
         <div aria-busy="true" aria-label="Loading Home folders" className="space-y-3">
           <div className="skeleton h-24 rounded-xl" />
           <div className="skeleton h-40 rounded-xl" />
@@ -1226,13 +1133,11 @@ export function HomeFoldersSettings() {
 
   return (
     <div className="space-y-4">
-      {picker}
       {forKid && (
         <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
           <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            You&apos;re setting up {forKid.name}&apos;s Home. Their TVs pick it up on the next sync, and their parental
-            limits still decide what each folder shows. Folders can use {forKid.name}&apos;s own lists, not yours.
+            Folders here can use {forKid.name}&apos;s own lists, not yours.
           </span>
         </p>
       )}

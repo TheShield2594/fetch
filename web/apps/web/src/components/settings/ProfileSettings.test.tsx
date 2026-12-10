@@ -119,6 +119,9 @@ describe("ProfileSettings", () => {
     await renderSettings();
 
     expect(cardFor("Kid").getByText("Kids")).toBeInTheDocument();
+    // A kids profile can't open the TV page: its TV is set up from here.
+    expect(cardFor("Kid").getByRole("link", { name: "Set up Kid's TV" })).toHaveAttribute("href", `/tv?profile=${KID.id}`);
+    expect(cardFor("Alex").queryByRole("link", { name: /Set up/ })).not.toBeInTheDocument();
   });
 
   it("says so when the profiles can't be loaded, and can be retried", async () => {

@@ -1,6 +1,6 @@
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Palette, Puzzle, Share2, SlidersHorizontal, Wand2, X } from "lucide-react";
+import { Activity, Baby, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Palette, Puzzle, Share2, SlidersHorizontal, Wand2, X } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -10,6 +10,10 @@ import { TvSettingsForm } from "../components/tv/TvSettingsForm";
 import { TvOverview } from "../components/tv/TvOverview";
 import { SECTION_TITLE } from "../components/typography";
 import { ProfileContext } from "../hooks/useProfile";
+import { api, type Profile } from "../api";
+import { SelectField } from "../components/SelectField";
+import { TvProfileContext } from "../components/tv/TvProfileContext";
+import { isKidsProfile, readableHere } from "../utils/setupShare";
 
 export type TvSection = {
   /** Also the section's address: `/tv?section=<id>`, the ids Settings used. */
@@ -20,8 +24,6 @@ export type TvSection = {
   icon: ReactNode;
   /** Whose it is: the open profile's, or every profile on the account. */
   scope: "profile" | "account";
-  /** The section says whose it is itself: Home folders, which a grown-up can open for a kids profile. */
-  scopeInside?: true;
   content: ReactNode;
 };
 
@@ -50,7 +52,6 @@ export const TV_SECTIONS: TvSection[] = [
     blurb: "Rows of your own, built from lists, catalogs and searches.",
     icon: <FolderTree size={20} />,
     scope: "profile",
-    scopeInside: true,
     content: <HomeFoldersSettings />,
   },
   {
@@ -158,11 +159,64 @@ function resolveTvSection(
   return { section: null, canonicalId: null, unknown: true };
 }
 
-function SectionTile({ section }: { section: TvSection }) {
+/** `/tv` with these query values, keeping the profile being set up when it isn't the open one. */
+const tvLink = (params: Record<string, string>, setupProfileId: string | null): string => {
+  const query = new URLSearchParams(params);
+  if (setupProfileId) query.set("profile", setupProfileId);
+  const text = query.toString();
+  return text ? `/tv?${text}` : "/tv";
+};
+
+/**
+ * Whose TV is being set up: the open profile, or one of the account's kids
+ * profiles. A kids profile can't open this page, so a grown-up sets up its
+ * Home, addons, look and playback here, and its TVs pick them up on their
+ * next sync. One with a PIN this browser hasn't been given is listed but
+ * can't be picked.
+ */
+function SetupProfilePicker({
+  you,
+  kids,
+  value,
+  onChange,
+  label = "Setting up",
+}: {
+  you: string | null;
+  kids: Profile[];
+  value: string;
+  onChange: (profileId: string) => void;
+  label?: string;
+}) {
+  const id = useId();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <label htmlFor={id} className="font-semibold" style={{ color: "var(--text-dim)" }}>
+        {label}
+      </label>
+      <SelectField
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-lg py-1.5 pl-3 pr-8 text-sm"
+        wrapperClassName="w-60 max-w-full"
+        chevronSize={14}
+      >
+        <option value="">{you ? `${you} (you)` : "This profile (you)"}</option>
+        {kids.map((kid) => (
+          <option key={kid.id} value={kid.id} disabled={!readableHere(kid)}>
+            {readableHere(kid) ? `${kid.name} (kids profile)` : `${kid.name} (kids profile, has a PIN)`}
+          </option>
+        ))}
+      </SelectField>
+    </span>
+  );
+}
+
+function SectionTile({ section, setupProfileId }: { section: TvSection; setupProfileId: string | null }) {
   return (
     <li>
       <Link
-        to={`/tv?section=${encodeURIComponent(section.id)}`}
+        to={tvLink({ section: section.id }, section.scope === "profile" ? setupProfileId : null)}
         className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
@@ -179,6 +233,19 @@ function SectionTile({ section }: { section: TvSection }) {
   );
 }
 
+/** What changes when a grown-up sets up a kids profile's TV from their own. */
+function KidsSetupNote({ name }: { name: string }) {
+  return (
+    <p className="mb-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
+      <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>
+        You&apos;re setting up {name}&apos;s TV. Changes save to {name}&apos;s profile and reach their TVs on the next
+        sync. Their parental limits still decide what shows.
+      </span>
+    </p>
+  );
+}
+
 /**
  * `/tv`: the TVs signed in to this account, with the pairing box in the empty
  * state, then what the open profile looks like on them. `?section=<id>` opens
@@ -188,7 +255,35 @@ export function TvPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const sectionId = searchParams.get("section");
   const { section: current, canonicalId, unknown } = resolveTvSection(sectionId);
-  const profileName = useContext(ProfileContext)?.profile?.name;
+  const openProfile = useContext(ProfileContext)?.profile ?? null;
+
+  // The account's kids profiles, any of which a grown-up can set up from here.
+  const [kids, setKids] = useState<Profile[]>([]);
+  useEffect(() => {
+    let live = true;
+    api.getProfiles().then(
+      ({ profiles }) => {
+        if (live) setKids(profiles.filter((p) => isKidsProfile(p) && p.id !== openProfile?.id));
+      },
+      () => {
+        /* No picker: the open profile's TV is still here. */
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [openProfile?.id]);
+  const chosenKid = kids.find((p) => p.id === searchParams.get("profile") && readableHere(p)) ?? null;
+  const setupProfile = chosenKid ?? openProfile;
+  const setupProfileId = chosenKid?.id ?? null;
+  const profileName = setupProfile?.name;
+  const chooseProfile = (id: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set("profile", id);
+    else next.delete("profile");
+    setSearchParams(next);
+  };
+  const tvProfile = { profile: setupProfile, isActive: chosenKid === null };
   const profileSections = TV_SECTIONS.filter((s) => s.scope === "profile");
   const accountSections = TV_SECTIONS.filter((s) => s.scope === "account");
 
@@ -224,7 +319,15 @@ export function TvPage() {
   // #1051: a short name or a prefix-less id resolved to a real section; put
   // its id in the address so links and shares land on it directly.
   useEffect(() => {
-    if (canonicalId) setSearchParams({ section: canonicalId }, { replace: true });
+    if (!canonicalId) return;
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("section", canonicalId);
+        return next;
+      },
+      { replace: true }
+    );
   }, [canonicalId, setSearchParams]);
 
   // #1051: an unknown `?section=` shows the hub with a notice that says so;
@@ -236,7 +339,7 @@ export function TvPage() {
     return (
       <PageFrame className="space-y-4">
         <Link
-          to="/tv"
+          to={tvLink({}, setupProfileId)}
           className="inline-flex items-center gap-1 rounded-lg py-1 text-sm font-medium text-accent-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <ChevronLeft size={16} /> TV
@@ -253,7 +356,17 @@ export function TvPage() {
             <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
               {current.title}
             </h1>
-            {!current.scopeInside && (
+            {current.scope === "profile" && kids.length > 0 ? (
+              <div className="w-full basis-full text-xs">
+                <SetupProfilePicker
+                  label="Applies to:"
+                  you={openProfile?.name ?? null}
+                  kids={kids}
+                  value={setupProfileId ?? ""}
+                  onChange={chooseProfile}
+                />
+              </div>
+            ) : (
               <p className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
                 <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
                 {current.scope === "profile"
@@ -264,7 +377,11 @@ export function TvPage() {
               </p>
             )}
           </header>
-          {current.content}
+          {current.scope === "profile" && chosenKid && <KidsSetupNote name={chosenKid.name} />}
+          {/* Keyed by profile: a section's unsaved edits and loaded state belong to one profile. */}
+          <TvProfileContext.Provider value={tvProfile}>
+            <div key={setupProfile?.id ?? "none"}>{current.content}</div>
+          </TvProfileContext.Provider>
         </section>
       </PageFrame>
     );
@@ -385,16 +502,22 @@ export function TvPage() {
           <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
             Each profile has its own Home screen, addons, look and playback settings.
           </p>
+          {kids.length > 0 && (
+            <div className="mt-3 text-sm">
+              <SetupProfilePicker you={openProfile?.name ?? null} kids={kids} value={setupProfileId ?? ""} onChange={chooseProfile} />
+            </div>
+          )}
         </div>
+        {chosenKid && <KidsSetupNote name={chosenKid.name} />}
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {profileSections.map((section) => <SectionTile key={section.id} section={section} />)}
+          {profileSections.map((section) => <SectionTile key={section.id} section={section} setupProfileId={setupProfileId} />)}
         </ul>
       </section>
 
       <section aria-labelledby="tv-account" className="space-y-3">
         <h2 id="tv-account" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Every profile</h2>
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {accountSections.map((section) => <SectionTile key={section.id} section={section} />)}
+          {accountSections.map((section) => <SectionTile key={section.id} section={section} setupProfileId={null} />)}
         </ul>
       </section>
     </PageFrame>

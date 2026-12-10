@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, Check, Trash2 } from "lucide-react";
 import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, type ProviderKeyNames } from "../../api";
-import { useProfile } from "../../hooks/useProfile";
+import { useTvProfile } from "./TvProfileContext";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { StatusBadge } from "../settings/StatusBadge";
 import { errorMessage, inputClass, inputStyle, labelClass, labelStyle, rowClass, rowStyle } from "./reorder";
@@ -154,7 +154,7 @@ function KeyRow({
  * never what they are, and the devices pick a new one up on their next sync.
  */
 export function ProviderKeysSettings() {
-  const { profile } = useProfile();
+  const { profile } = useTvProfile();
   const profileId = profile?.id ?? null;
   const [names, setNamesState] = useState<ProviderKeyNames | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

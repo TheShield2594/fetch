@@ -3,7 +3,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2, Wrench } from "lucide-react";
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
-import { useProfile } from "../../hooks/useProfile";
+import { useTvProfile } from "./TvProfileContext";
 import { useOptionalToast } from "../../hooks/useToast";
 import { ConfirmReview } from "../ConfirmReview";
 import { StatusBadge } from "../settings/StatusBadge";
@@ -77,7 +77,7 @@ function AddonLogo({ src }: { src: string | null }) {
  * saved as it is made; the TV picks the list up on its next sync.
  */
 export function TvAddonsSettings() {
-  const { profile } = useProfile();
+  const { profile, isActive } = useTvProfile();
   const profileId = profile?.id ?? null;
   // Bonus-only toasts (#1042): the row's own state is the real feedback, the
   // toast just names what happened. Never the address — it can hold secrets.
@@ -110,12 +110,13 @@ export function TvAddonsSettings() {
     let cancelled = false;
     void (async () => {
       try {
-        // The key comes from the addon config, which answers for the active
-        // profile, the same one useProfile names. Without it the own-addon
+        // The key comes from the addon config, which answers for the profile
+        // this browser is open as. Setting up another (a kids profile), it
+        // would be the wrong one's key, so it is left out and the own-addon
         // button falls back to the unsigned URL rather than hiding.
         const [{ addons: loaded }, addonConfig] = await Promise.all([
           api.getTvAddons(profileId),
-          api.getAddonConfig().catch(() => null),
+          isActive ? api.getAddonConfig().catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setAddons(loaded);
@@ -131,7 +132,7 @@ export function TvAddonsSettings() {
     return () => {
       cancelled = true;
     };
-  }, [profileId]);
+  }, [profileId, isActive]);
 
   const install = async (url: string, withBrowserFallback: boolean) => {
     if (!profileId) return;

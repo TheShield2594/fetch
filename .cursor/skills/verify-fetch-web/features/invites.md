@@ -13,7 +13,7 @@ listed and can remove one, with everything their profiles own.
 - `invites-used` a used link shows `This invite can't be used` and the API refuses the code (`400 invite_invalid`).
 - `accounts-list` lists accounts: the admin (`Admin`, `You`) and members with `Temporary password`, `Make admin`, `Remove <name>`.
 - `accounts-remove` removes a member after the alertdialog `Remove <name>?`.
-- `invites-revoke`, `accounts-temp-password`, `accounts-make-admin` exist but are not in the journey.
+- `accounts-temp-password`, `accounts-make-admin` exist but are not in the journey. Revoking an invite has its own journey: `invites-revoke.md`.
 
 ## How to get to it (user POV)
 

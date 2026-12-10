@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.data.local.ContinueWatchingRemovals
 import com.fetch.tv.data.local.NextUpDismissal
 import com.fetch.tv.data.local.hides
 import com.fetch.tv.data.local.knownAired
@@ -77,7 +78,9 @@ private data class ContinueWatchingSettingsSnapshot(
     val nextUpFromFurthestEpisode: Boolean,
     val continueWatchingSortMode: ContinueWatchingSortMode,
     val watchedItemsVersion: Int,  // triggers re-evaluation when watched items change
-    val hasLoadedRemoteProgress: Boolean
+    val hasLoadedRemoteProgress: Boolean,
+    /** Resume points the user removed; also applied to the cached snapshot restored while loading. */
+    val removals: ContinueWatchingRemovals = ContinueWatchingRemovals.EMPTY
 )
 
 /**
@@ -291,7 +294,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 nextUpFromFurthestEpisode = nextUpFromFurthestEpisode,
                 continueWatchingSortMode = continueWatchingSortMode,
                 watchedItemsVersion = watchedItemsSize,
-                hasLoadedRemoteProgress = hasLoadedRemoteProgress
+                hasLoadedRemoteProgress = hasLoadedRemoteProgress,
+                removals = removals
             )
         }.debounce(CW_PROGRESS_DEBOUNCE_MS).holdWhilePlayerOpen().collectLatest { snapshot ->
             val pipelineProfileId = profileManager.activeProfileId.value
@@ -441,24 +445,27 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     )
                 ) {
                     cachedInProgress.forEach { cached ->
+                        val cachedProgress = WatchProgress(
+                            contentId = cached.contentId,
+                            contentType = cached.contentType,
+                            name = cached.name,
+                            poster = cached.poster,
+                            backdrop = cached.backdrop,
+                            logo = cached.logo,
+                            videoId = cached.videoId,
+                            season = cached.season,
+                            episode = cached.episode,
+                            episodeTitle = cached.episodeTitle,
+                            position = cached.position,
+                            duration = cached.duration,
+                            lastWatched = cached.lastWatched,
+                            progressPercent = cached.progressPercent
+                        )
+                        // An older snapshot can still hold a title the user removed since.
+                        if (snapshot.removals.hides(cachedProgress)) return@forEach
                         add(
                             ContinueWatchingItem.InProgress(
-                                progress = WatchProgress(
-                                    contentId = cached.contentId,
-                                    contentType = cached.contentType,
-                                    name = cached.name,
-                                    poster = cached.poster,
-                                    backdrop = cached.backdrop,
-                                    logo = cached.logo,
-                                    videoId = cached.videoId,
-                                    season = cached.season,
-                                    episode = cached.episode,
-                                    episodeTitle = cached.episodeTitle,
-                                    position = cached.position,
-                                    duration = cached.duration,
-                                    lastWatched = cached.lastWatched,
-                                    progressPercent = cached.progressPercent
-                                ),
+                                progress = cachedProgress,
                                 episodeThumbnail = cached.episodeThumbnail,
                                 episodeDescription = cached.episodeDescription,
                                 episodeImdbRating = cached.episodeImdbRating,

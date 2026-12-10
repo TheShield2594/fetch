@@ -141,8 +141,19 @@ fun releaseLabel(preview: MetaPreview, full: Boolean): String? {
 /** Movies from the watchlist Ready tonight considers: Trakt's when connected, else the local library. */
 fun AppState.readyWatchlist(): List<LibraryEntry> = ReadyTonight.watchlistMovies(lists.traktWatchlist ?: library.toList())
 
-/** The keys the ready dot marks on Continue Watching cards; none on a kids Home, as Ready tonight. */
-fun AppState.readyDotKeys(): Set<String> = if (kidsHome) emptySet() else homeExtras.readyKeys()
+/**
+ * Whether a Continue Watching card gets the ready dot: its Best match starts at once. None on a kids
+ * Home, as Ready tonight, and none on a Next Up card that shuffles, since Play picks another episode.
+ */
+fun AppState.readyDot(): (ProgressEntry) -> Boolean {
+    if (kidsHome) return { false }
+    val keys = homeExtras.readyKeys()
+    val shuffle = settings.layout.randomEpisodeEnabled
+    return { entry ->
+        val shuffles = shuffle && entry.upNext && homeExtras.shuffleFor(entry.contentId).enabled
+        !shuffles && entry.bestMatchKey()?.let { it in keys } == true
+    }
+}
 
 /**
  * The Ready tonight row's contents: ready watchlist movies not already in Continue Watching.

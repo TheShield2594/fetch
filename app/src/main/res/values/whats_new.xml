@@ -8,7 +8,7 @@
          what got better, not how. No issue numbers, no feature names from the code. -->
     <string name="whats_new_version" translatable="false">2.0.0-beta.3</string>
     <string-array name="whats_new_lines">
-        <item>Something you remove from Continue Watching stays gone until you watch it again.</item>
+        <item>Something you remove from Continue Watching no longer comes back when you return to Home.</item>
         <item>Ready tonight shows movies from your watchlist that start instantly, without repeating Continue Watching.</item>
         <item>Discover and Library open their header again when you go back to the top.</item>
     </string-array>

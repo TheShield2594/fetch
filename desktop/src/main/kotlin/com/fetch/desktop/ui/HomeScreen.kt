@@ -234,7 +234,7 @@ private fun HomeContent(state: AppState) {
                     item(key = "continue-watching") {
                         ContinueWatchingRow(
                             continueWatching, cwActions, onHover = { hovered = HeroSubject.Resume(it) },
-                            readyKeys = state.readyDotKeys()
+                            isReady = state.readyDot()
                         )
                     }
                 }

@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.home.ReadyTonight
 import com.fetch.desktop.data.episodeTag
 import com.fetch.desktop.data.remainingLabel
 
@@ -103,7 +102,7 @@ fun ProgressEntry.playLabel(): String {
 /**
  * The TV app's Continue Watching row: landscape cards with the time left, a progress bar in the
  * accent and the episode under the title. Clicking resumes; right-click (or the × on hover)
- * offers the TV long-press options. A card whose Best match is in [readyKeys] gets the ready dot:
+ * offers the TV long-press options. A card [isReady] picks gets the ready dot:
  * it will start at once.
  */
 @Composable
@@ -112,7 +111,7 @@ fun ContinueWatchingRow(
     actions: ContinueWatchingActions,
     onHover: (ProgressEntry) -> Unit,
     title: String = tr("Continue Watching"),
-    readyKeys: Set<String> = emptySet()
+    isReady: (ProgressEntry) -> Boolean = { false }
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
@@ -129,7 +128,7 @@ fun ContinueWatchingRow(
                 modifier = Modifier.arrowKeyRow()
             ) {
                 items(entries, key = { it.contentId }) { entry ->
-                    ContinueCard(entry, actions, onHover, ready = with(ReadyTonight) { entry.bestMatchKey() }?.let { it in readyKeys } == true)
+                    ContinueCard(entry, actions, onHover, ready = isReady(entry))
                 }
             }
         }

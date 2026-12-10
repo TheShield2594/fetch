@@ -891,6 +891,55 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun `a saved genre waiting on TMDB's genres survives a filter change and comes back on Retry`() = runTest(mainDispatcher.dispatcher) {
+        val saved = mutableMapOf<String, StoredDiscoverFilters>("movie" to StoredDiscoverFilters(genre = "Drama"))
+        val store = mockk<DiscoverSelectionDataStore>(relaxed = true) {
+            coEvery { getSelectedType() } returns "movie"
+            coEvery { getFilters(any()) } answers { saved[firstArg<String?>()] ?: StoredDiscoverFilters() }
+            coEvery { setFilters(any(), any()) } answers { saved[secondArg<String?>()!!] = firstArg() }
+        }
+        val tmdb = FakeTmdb().apply { failGenres = true }
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), selectionStore = store, tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedGenre)
+
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
+        advanceUntilIdle()
+        assertEquals("Drama", saved["movie"]?.genre)
+        assertEquals("RATING", saved["movie"]?.sort)
+
+        tmdb.failGenres = false
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+        assertEquals("Drama", viewModel.uiState.value.selectedGenre)
+        assertEquals("Drama", tmdb.calls.last().genre)
+    }
+
+    @Test
+    fun `All genres replaces a saved genre waiting on TMDB's genres`() = runTest(mainDispatcher.dispatcher) {
+        val saved = mutableMapOf<String, StoredDiscoverFilters>("movie" to StoredDiscoverFilters(genre = "Drama"))
+        val store = mockk<DiscoverSelectionDataStore>(relaxed = true) {
+            coEvery { getSelectedType() } returns "movie"
+            coEvery { getFilters(any()) } answers { saved[firstArg<String?>()] ?: StoredDiscoverFilters() }
+            coEvery { setFilters(any(), any()) } answers { saved[secondArg<String?>()!!] = firstArg() }
+        }
+        val tmdb = FakeTmdb().apply { failGenres = true }
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), selectionStore = store, tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        viewModel.onEvent(DiscoverEvent.SelectGenre(null))
+        advanceUntilIdle()
+        assertNull(saved["movie"]?.genre)
+
+        tmdb.failGenres = false
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedGenre)
+    }
+
+    @Test
     fun `a stored year and rating come back when TMDB browses the type`() = runTest(mainDispatcher.dispatcher) {
         val tmdb = FakeTmdb()
         val stored = StoredDiscoverFilters(sort = "RATING", minRating = 7, yearRange = "2000..2009")

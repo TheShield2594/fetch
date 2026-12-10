@@ -141,13 +141,17 @@ internal fun DiscoverSection(
 
     var openFilter by remember { mutableStateOf<DiscoverFilterKind?>(null) }
     var moreFiltersOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // TMDB turned off (here or by a website sync) takes Sort, Year and Rating away; a panel left
-    // open for one of them would keep Back from the grid disabled with nothing on screen.
-    LaunchedEffect(filtersAtSource) {
-        if (!filtersAtSource) {
-            if (openFilter != null && openFilter != DiscoverFilterKind.GENRE) openFilter = null
-            moreFiltersOpen = false
+    // A chip can go while its panel is open: TMDB turned off (here or by a website sync) takes
+    // Sort, Year and Rating away, and a type with no genres has no Genre chip. A panel left open
+    // for a chip that's gone would keep Back from the grid disabled with nothing on screen.
+    LaunchedEffect(filtersAtSource, genres.isEmpty()) {
+        val gone = when (openFilter) {
+            null -> false
+            DiscoverFilterKind.GENRE -> genres.isEmpty()
+            else -> !filtersAtSource
         }
+        if (gone) openFilter = null
+        if (!filtersAtSource) moreFiltersOpen = false
     }
     val typeFocusRequester = remember { FocusRequester() }
     val filterScope = rememberCoroutineScope()

@@ -140,6 +140,18 @@ class DiscoverViewModel @Inject constructor(
      */
     private var selectionRevision = 0L
 
+    /**
+     * A saved genre for the selected type that can't be shown yet because the type's genre list
+     * hasn't loaded (TMDB's timed out or failed). Saving the filters keeps it, so a filter changed
+     * before Retry doesn't lose it, and Retry puts it back once the genres are in. Picking a genre,
+     * "All genres" included, Reset and a type change all replace it.
+     */
+    private var pendingGenre: String? = null
+
+    /** [genre] when [offered] is empty (not loaded yet) and so can't say whether it still exists. */
+    private fun pendingGenreFor(genre: String?, offered: List<String>): String? =
+        genre?.takeIf { offered.isEmpty() }
+
     /** Type and catalog the Trending shelf was last loaded for, so a filter change doesn't refetch it. */
     private var trendingKey: List<String>? = null
     private var trendingShownKey: List<String>? = null
@@ -392,9 +404,9 @@ class DiscoverViewModel @Inject constructor(
             stored?.toDiscoverFilters() ?: DISCOVER_DEFAULT_FILTERS
         }.supportedBy(discoverFiltersAtSource(catalogs, selectedType))
         val genre = if (keepLive) _uiState.value.selectedGenre ?: stored?.genre else stored?.genre
-        val keptGenre = genre?.takeIf { g ->
-            discoverGenres(catalogs, selectedType).any { it.equals(g, ignoreCase = true) }
-        }
+        val offeredGenres = discoverGenres(catalogs, selectedType)
+        val keptGenre = genre?.takeIf { g -> offeredGenres.any { it.equals(g, ignoreCase = true) } }
+        pendingGenre = if (keptGenre == null) pendingGenreFor(genre, offeredGenres) else null
 
         selectionRevision++
         _uiState.update {
@@ -426,6 +438,7 @@ class DiscoverViewModel @Inject constructor(
         val offered = discoverGenres(state.catalogs, type)
         val atSource = discoverFiltersAtSource(state.catalogs, type)
         fun offeredGenre(genre: String?) = genre?.takeIf { g -> offered.any { it.equals(g, ignoreCase = true) } }
+        pendingGenre = null
         _uiState.update {
             it.copy(
                 selectedType = type,
@@ -441,10 +454,12 @@ class DiscoverViewModel @Inject constructor(
             // A filter, genre or type picked while the store was read wins over what it holds.
             if (stored != null && selectionRevision == revision) {
                 updatePaging { it.copy(unproductiveRounds = 0) }
+                val shown = offeredGenre(stored.genre)
+                pendingGenre = if (shown == null) pendingGenreFor(stored.genre, offered) else null
                 _uiState.update {
                     it.copy(
                         filters = stored.toDiscoverFilters().supportedBy(atSource),
-                        selectedGenre = offeredGenre(stored.genre)
+                        selectedGenre = shown
                     )
                 }
             }
@@ -454,7 +469,15 @@ class DiscoverViewModel @Inject constructor(
 
     private fun selectGenre(genre: String?) {
         val normalized = genre?.takeIf { it.isNotBlank() }
-        if (normalized == _uiState.value.selectedGenre) return
+        if (normalized == _uiState.value.selectedGenre) {
+            // "All genres" while a saved genre waits on the genre list: that choice replaces it.
+            if (normalized == null && pendingGenre != null) {
+                pendingGenre = null
+                saveFilters(_uiState.value.filters)
+            }
+            return
+        }
+        pendingGenre = null
         selectionRevision++
         _uiState.update { it.copy(selectedGenre = normalized) }
         saveFilters(_uiState.value.filters)
@@ -464,7 +487,7 @@ class DiscoverViewModel @Inject constructor(
     /** Remembers [filters] and the genre for the type on screen, on this profile (#851, #857). */
     private fun saveFilters(filters: DiscoverFilters) {
         val state = _uiState.value
-        val stored = filters.toStored().copy(genre = state.selectedGenre)
+        val stored = filters.toStored().copy(genre = state.selectedGenre ?: pendingGenre)
         val type = state.selectedType
         viewModelScope.launch {
             com.fetch.tv.core.util.runSuspendCatching { discoverSelectionDataStore.setFilters(stored, type) }
@@ -476,8 +499,12 @@ class DiscoverViewModel @Inject constructor(
      * filter off: the genre goes too either way (#849).
      */
     private fun resetTo(target: DiscoverFilters) {
+        val hadPendingGenre = pendingGenre != null
+        pendingGenre = null
         if (_uiState.value.selectedGenre == null) {
             updateFilters { target }
+            // The waiting genre goes too, even when the filters were already at [target].
+            if (hadPendingGenre) saveFilters(_uiState.value.filters)
             return
         }
         selectionRevision++

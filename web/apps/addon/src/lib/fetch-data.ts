@@ -66,6 +66,7 @@ export const fetchGenres = async (profile: ApiProfile, logger: FastifyBaseLogger
   }
 };
 
+// One entry for every profile: the RPDB key is server-wide, not per account.
 let cachedRpdb: CacheEntry<RpdbConfigResponse> | null = null;
 const RPDB_CACHE_TTL_MS = 120_000;
 const RPDB_BASE_URL = "https://api.ratingposterdb.com";

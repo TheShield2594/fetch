@@ -171,11 +171,7 @@ export function useSearchFilters() {
         for (const [key, paramName] of Object.entries(PARAM_MAP)) {
           const val = merged[key as keyof SearchFilters];
           const def = DEFAULTS[key as keyof SearchFilters];
-          if (val && val !== def) {
-            next.set(paramName, val);
-          } else {
-            next.delete(paramName);
-          }
+          if (val && val !== def) next.set(paramName, val);
         }
 
         return next;

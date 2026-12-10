@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAskWatchDate } from "../utils/watchDatePreference";
@@ -116,7 +116,10 @@ describe("useMarkNextEpisode", () => {
     expect(markNextEpisodeWatched).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /Unknown date/ }));
-    expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt11280740", { watchedAt: expect.any(String), dateUnknown: true });
+    // The mark goes out after a lazy import, which can outlast the click.
+    await waitFor(() =>
+      expect(markNextEpisodeWatched).toHaveBeenCalledWith("tt11280740", { watchedAt: expect.any(String), dateUnknown: true })
+    );
   });
 
   it("marks the next episode with a toast naming it, and refetches", async () => {

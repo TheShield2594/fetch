@@ -79,17 +79,22 @@ internal fun resolveDiscoverShelfFocus(key: String?, shelves: List<DiscoverShelf
 
 /**
  * The shelves for what Discover shows now: Trending; empty when [enabled] is false or it has
- * nothing. It needs no grid results, so it can show over an error or empty state (#906).
+ * nothing. It needs no grid results, so it can show over an error or empty state (#906). With
+ * Hide watched on, watched titles leave it as they leave the grid; the row itself keeps them, so
+ * turning Hide watched off brings them back.
  */
 @Composable
 internal fun rememberDiscoverShelves(
     enabled: Boolean,
-    uiState: DiscoverUiState
+    uiState: DiscoverUiState,
+    watchedMovieIds: Set<String> = emptySet(),
+    watchedSeriesIds: Set<String> = emptySet()
 ): List<DiscoverShelf> {
     val trendingTitle = stringResource(R.string.discover_shelf_trending)
     val type = uiState.selectedType
     val trending = uiState.trending
-    return remember(enabled, type, trending, trendingTitle) {
+    val hideWatched = uiState.filters.hideWatched
+    return remember(enabled, type, trending, trendingTitle, hideWatched, watchedMovieIds, watchedSeriesIds) {
         if (!enabled) return@remember emptyList()
         // The tab says the type: over an error or empty state there is no title to read it from.
         val contentType = ContentType.fromString(type)
@@ -106,8 +111,13 @@ internal fun rememberDiscoverShelves(
         )
         buildList {
             trending
-                ?.takeIf { it.items.isNotEmpty() && it.apiType.equals(type, ignoreCase = true) }
-                ?.let { add(DiscoverShelf(DISCOVER_SHELF_TRENDING, shelfRow(DISCOVER_SHELF_TRENDING, trendingTitle, it.items))) }
+                ?.takeIf { it.apiType.equals(type, ignoreCase = true) }
+                ?.items
+                ?.let { items ->
+                    if (hideWatched) items.filterNot { isDiscoverItemWatched(it, watchedMovieIds, watchedSeriesIds) } else items
+                }
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { items -> add(DiscoverShelf(DISCOVER_SHELF_TRENDING, shelfRow(DISCOVER_SHELF_TRENDING, trendingTitle, items))) }
         }
     }
 }

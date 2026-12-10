@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -30,6 +32,12 @@ import javax.inject.Singleton
  * so with TMDB on, Discover asks it for movies and series and the filters cover the whole catalog.
  * Other types (anime, channels, TV) stay on the addons' catalogs, which keep type and genre only.
  */
+
+/**
+ * How long Discover waits for TMDB's genre lists before showing its catalogs without them, so a
+ * TMDB that stops answering can't keep the addons' catalogs off screen. Retry reads them again.
+ */
+internal const val DISCOVER_TMDB_GENRES_TIMEOUT_MS = 5_000L
 
 /** The content types Discover browses through TMDB when it can. */
 internal val DISCOVER_TMDB_TYPES: List<String> = listOf("movie", "series")
@@ -224,7 +232,11 @@ class DiscoverTmdbSource internal constructor(
                     val imdbId = try {
                         tmdbService.tmdbToImdb(result.id, mediaType)?.takeIf { it.isNotBlank() }
                     } catch (error: CancellationException) {
-                        throw error
+                        // TmdbService shares a lookup in flight between callers, and the caller
+                        // that started it being cancelled cancels it for the others too. Only this
+                        // load's own cancellation stops it; otherwise the TMDB id stands in.
+                        currentCoroutineContext().ensureActive()
+                        null
                     } catch (_: Exception) {
                         null
                     }

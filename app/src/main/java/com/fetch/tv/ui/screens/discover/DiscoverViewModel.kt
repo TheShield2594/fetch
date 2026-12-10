@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -330,13 +331,20 @@ class DiscoverViewModel @Inject constructor(
 
     /**
      * Discover's TMDB catalogs, one per type in [DISCOVER_TMDB_TYPES], while TMDB can be used
-     * ([language] not null). A type whose genres failed to load is still browsed through TMDB, with
-     * no genre to pick until Retry reads them again.
+     * ([language] not null). The genre lists are read together and waited for only so long
+     * ([DISCOVER_TMDB_GENRES_TIMEOUT_MS]), since every catalog waits on them. A type whose genres
+     * failed to load or took too long is still browsed through TMDB, with no genre to pick until
+     * Retry reads them again.
      */
     private suspend fun tmdbCatalogs(language: String?): List<DiscoverCatalog> {
         if (language == null) return emptyList()
-        return DISCOVER_TMDB_TYPES.map { type ->
-            val genres = tmdbDiscover.genres(type, language).orEmpty()
+        val genreLists = coroutineScope {
+            DISCOVER_TMDB_TYPES.map { type ->
+                async { withTimeoutOrNull(DISCOVER_TMDB_GENRES_TIMEOUT_MS) { tmdbDiscover.genres(type, language) } }
+            }.awaitAll()
+        }
+        return DISCOVER_TMDB_TYPES.zip(genreLists) { type, loaded ->
+            val genres = loaded.orEmpty()
             DiscoverCatalog(
                 addonId = DISCOVER_TMDB_ADDON_ID,
                 addonName = "TMDB",

@@ -80,4 +80,28 @@ class DiscoverTmdbTest {
         assertNull(TmdbDiscoverResult(id = 1, name = "Show", voteAverage = 0.0, voteCount = 0).toDiscoverPreview("series", null, emptyMap())!!.imdbRating)
         assertNull(TmdbDiscoverResult(id = 2).toDiscoverPreview("movie", null, emptyMap()))
     }
+
+    @Test
+    fun `a lookup cancelled by another load falls back to the TMDB id`() = kotlinx.coroutines.runBlocking {
+        val api = io.mockk.mockk<com.fetch.tv.data.remote.api.TmdbApi> {
+            io.mockk.coEvery {
+                discoverMovies(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns retrofit2.Response.success(
+                com.fetch.tv.data.remote.api.TmdbDiscoverResponse(
+                    page = 1,
+                    results = listOf(TmdbDiscoverResult(id = 603, title = "The Matrix")),
+                    totalPages = 1
+                )
+            )
+        }
+        val service = io.mockk.mockk<com.fetch.tv.core.tmdb.TmdbService> {
+            // The shared lookup's owner was cancelled; this load is not.
+            io.mockk.coEvery { tmdbToImdb(any(), any()) } throws kotlinx.coroutines.CancellationException("another load")
+        }
+        val source = DiscoverTmdbSource(api, service, io.mockk.mockk(relaxed = true), "key") { today }
+
+        val row = source.page("movie", null, DiscoverFilters(), 0, DiscoverTmdbConfig("en-US", emptyMap()))
+
+        assertEquals(listOf("tmdb:603"), row!!.items.map { it.id })
+    }
 }

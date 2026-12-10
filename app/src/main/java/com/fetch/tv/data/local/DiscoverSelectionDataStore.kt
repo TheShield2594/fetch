@@ -53,9 +53,10 @@ class DiscoverSelectionDataStore @Inject constructor(
      * Discover's filters as last chosen on this profile for [type] (#851, #857), so it opens as the
      * Library does, on the view left. Stored as plain strings: a sort's name, a minimum rating, a
      * year range as "from..to" with an empty side for an open bound, the genre, and Hide watched as
-     * "1" or "0". Hide watched was once stored only when on, so a missing value reads as null:
-     * never chosen, which Discover takes as its default. A type not stored since #857 starts from
-     * the filters once shared by every type.
+     * "1" or "0". Hide watched was once stored only when on, so for a type saved that way a
+     * missing value is a choice of off; with nothing saved for the type it reads as null, never
+     * chosen, which Discover takes as its default. A type not stored since #857 starts from the
+     * filters once shared by every type.
      */
     suspend fun getFilters(type: String? = null): StoredDiscoverFilters {
         val preferences = store(profileManager.currentProfileId()).data.first()
@@ -69,7 +70,8 @@ class DiscoverSelectionDataStore @Inject constructor(
             hideWatched = when (read(HIDE_WATCHED)) {
                 "1" -> true
                 "0" -> false
-                else -> null
+                // Saved for this type by the old writer, which dropped the key for off.
+                else -> if (stored != null) false else null
             }
         )
     }

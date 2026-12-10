@@ -874,6 +874,23 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun `TMDB genres that don't answer in time don't hold back the catalogs`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs()
+        val tmdb = FakeTmdb()
+        coEvery { tmdb.source.genres(any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val viewModel = newViewModel(catalogs, listOf(catalog("anime-top", ContentType.fromString("anime"))), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.initialized)
+        assertTrue(discoverFiltersAtSource(state.catalogs, "movie"))
+        assertTrue(discoverGenres(state.catalogs, "movie").isEmpty())
+        assertTrue(state.catalogs.any { it.catalogId == "anime-top" })
+        assertTrue(state.results.isNotEmpty())
+    }
+
+    @Test
     fun `a stored year and rating come back when TMDB browses the type`() = runTest(mainDispatcher.dispatcher) {
         val tmdb = FakeTmdb()
         val stored = StoredDiscoverFilters(sort = "RATING", minRating = 7, yearRange = "2000..2009")

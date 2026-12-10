@@ -141,6 +141,14 @@ internal fun DiscoverSection(
 
     var openFilter by remember { mutableStateOf<DiscoverFilterKind?>(null) }
     var moreFiltersOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // TMDB turned off (here or by a website sync) takes Sort, Year and Rating away; a panel left
+    // open for one of them would keep Back from the grid disabled with nothing on screen.
+    LaunchedEffect(filtersAtSource) {
+        if (!filtersAtSource) {
+            if (openFilter != null && openFilter != DiscoverFilterKind.GENRE) openFilter = null
+            moreFiltersOpen = false
+        }
+    }
     val typeFocusRequester = remember { FocusRequester() }
     val filterScope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
@@ -169,7 +177,12 @@ internal fun DiscoverSection(
     // An error or empty state keeps the shelves that loaded on their own: Trending
     // (#906); a loading grid and a Discover with no catalogs show none.
     val shelvesAllowed = discoverShelvesAllowed(uiState)
-    val shelves = rememberDiscoverShelves(enabled = shelvesAllowed, uiState = uiState)
+    val shelves = rememberDiscoverShelves(
+        enabled = shelvesAllowed,
+        uiState = uiState,
+        watchedMovieIds = watchedMovieIds,
+        watchedSeriesIds = watchedSeriesIds
+    )
     val shelfFocusTarget = remember(focusedItemKey, shelves) { resolveDiscoverShelfFocus(focusedItemKey, shelves) }
     val restoreTargetMissing = shouldRestoreFocusedItem && restoreSettled && focusedItemIndex < 0 &&
         shelfFocusTarget == null

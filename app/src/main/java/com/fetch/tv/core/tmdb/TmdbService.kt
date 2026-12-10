@@ -6,8 +6,6 @@ import com.fetch.tv.data.remote.api.TmdbApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -32,8 +30,6 @@ class TmdbService @Inject constructor(
 
     private val imdbToTmdbInFlight = ConcurrentHashMap<String, CompletableDeferred<Int?>>()
     private val tmdbToImdbInFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
-
-    private val cacheMutex = Mutex()
 
     /**
      * Convert an IMDB ID to a TMDB ID.
@@ -94,10 +90,8 @@ class TmdbService @Inject constructor(
                 Log.d(TAG, "Found TMDB ID: ${found.id} for IMDB: $imdbId")
 
                 // Cache both directions
-                cacheMutex.withLock {
-                    imdbToTmdbCache[cacheKey] = found.id
-                    tmdbToImdbCache["${found.id}:$normalizedType"] = imdbId
-                }
+                imdbToTmdbCache[cacheKey] = found.id
+                tmdbToImdbCache["${found.id}:$normalizedType"] = imdbId
 
                 requestDeferred.complete(found.id)
 
@@ -167,10 +161,8 @@ class TmdbService @Inject constructor(
                 Log.d(TAG, "Found IMDB ID: $imdbId for TMDB: $tmdbId")
 
                 // Cache both directions
-                cacheMutex.withLock {
-                    tmdbToImdbCache[cacheKey] = imdbId
-                    imdbToTmdbCache["$imdbId:$normalizedType"] = tmdbId
-                }
+                tmdbToImdbCache[cacheKey] = imdbId
+                imdbToTmdbCache["$imdbId:$normalizedType"] = tmdbId
 
                 requestDeferred.complete(imdbId)
 

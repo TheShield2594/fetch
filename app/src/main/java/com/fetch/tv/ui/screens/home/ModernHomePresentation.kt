@@ -23,9 +23,10 @@ internal data class ModernHomePresentationInput(
     val becauseYouWatchedRows: List<CatalogRow> = emptyList(),
     val continueWatchingItems: List<ContinueWatchingItem>,
     val upcomingItems: List<ContinueWatchingItem>,
-    /** Continue Watching items whose Best match is ready; see [readyTonightItems]. */
-    val readyTonightItems: List<ContinueWatchingItem> = emptyList(),
-    /** Ready watchlist movies not already in Continue Watching; shown after [readyTonightItems]. */
+    /**
+     * Ready watchlist movies not already in Continue Watching: all Ready tonight shows. Ready
+     * Continue Watching titles carry the ready dot in their own row instead of repeating here.
+     */
     val readyWatchlistMovies: List<com.fetch.tv.domain.model.LibraryEntry> = emptyList(),
     /** The Watchlist row's titles (#815), newest first and already as this Home may show them. */
     val watchlistEntries: List<com.fetch.tv.domain.model.LibraryEntry> = emptyList(),
@@ -133,21 +134,10 @@ internal fun buildModernHomePresentation(
             }
         }
 
-        // Ready tonight: titles that will start instantly. A single one would only repeat a card
-        // from the row above, so the row needs at least two.
-        // Watchlist movies follow as catalog cards: OK opens their detail page, where Play
-        // names the same ready pick.
-        if (input.readyTonightItems.size + input.readyWatchlistMovies.size >= READY_TONIGHT_MIN_ITEMS) {
-            val continueWatchingCards = input.readyTonightItems.map { item ->
-                buildContinueWatchingItem(
-                    item = item,
-                    useLandscapePosters = input.useLandscapePosters,
-                    detailImdbRatingsVisibility = input.detailImdbRatingsVisibility,
-                    airsDateTemplate = strAirsDate,
-                    upcomingLabel = strUpcoming,
-                    context = localizedContext
-                )
-            }
+        // Ready tonight: watchlist movies that will start instantly. Continue Watching titles
+        // aren't repeated here; the ready dot marks them in the row above. The cards open their
+        // detail page, where Play names the same ready pick.
+        if (input.readyWatchlistMovies.size >= READY_TONIGHT_MIN_ITEMS) {
             val watchlistCards = input.readyWatchlistMovies.map { entry ->
                 buildCatalogItem(
                     item = entry.toMetaPreview(),
@@ -165,7 +155,7 @@ internal fun buildModernHomePresentation(
                     title = localizedContext.getString(R.string.home_row_ready_tonight),
                     subtitle = localizedContext.getString(R.string.home_row_ready_tonight_explainer),
                     globalRowIndex = -1,
-                    items = (continueWatchingCards + watchlistCards).asStable()
+                    items = watchlistCards.asStable()
                 )
             )
         }
@@ -736,7 +726,6 @@ internal fun ModernHomePresentationInput.forSimpleHome(): ModernHomePresentation
     catalogRows = emptyList(),
     becauseYouWatchedRows = emptyList(),
     upcomingItems = emptyList(),
-    readyTonightItems = emptyList(),
     readyWatchlistMovies = emptyList(),
     newEpisodeItems = emptyList(),
     chartRowKeys = emptySet(),

@@ -141,27 +141,26 @@ fun releaseLabel(preview: MetaPreview, full: Boolean): String? {
 /** Movies from the watchlist Ready tonight considers: Trakt's when connected, else the local library. */
 fun AppState.readyWatchlist(): List<LibraryEntry> = ReadyTonight.watchlistMovies(lists.traktWatchlist ?: library.toList())
 
-/** The Ready tonight row's contents: Continue Watching's ready titles, then ready watchlist movies. */
-fun AppState.readyTonight(): Pair<List<ProgressEntry>, List<LibraryEntry>> {
-    if (kidsHome || !settings.showContinueWatching) return emptyList<ProgressEntry>() to emptyList()
-    val keys = homeExtras.readyKeys()
-    if (keys.isEmpty()) return emptyList<ProgressEntry>() to emptyList()
-    val entries = ReadyTonight.readyEntries(continueWatching, keys)
-    val except = continueWatching.mapNotNull { it.bestMatchKey() }.toSet()
-    val movies = ReadyTonight.readyMovies(readyWatchlist(), keys, except)
-    return if (entries.size + movies.size >= ReadyTonight.MIN_ITEMS) entries to movies else emptyList<ProgressEntry>() to emptyList()
-}
+/** The keys the ready dot marks on Continue Watching cards; none on a kids Home, as Ready tonight. */
+fun AppState.readyDotKeys(): Set<String> = if (kidsHome) emptySet() else homeExtras.readyKeys()
 
 /**
- * "Ready tonight": what will start at once, Continue Watching's first, then watchlist movies,
- * as on TV (only with two or more).
+ * The Ready tonight row's contents: ready watchlist movies not already in Continue Watching.
+ * Ready Continue Watching titles carry the ready dot in their own row rather than repeating here.
  */
+fun AppState.readyTonight(): List<LibraryEntry> {
+    if (kidsHome || !settings.showContinueWatching) return emptyList()
+    val keys = homeExtras.readyKeys()
+    if (keys.isEmpty()) return emptyList()
+    val except = continueWatching.mapNotNull { it.bestMatchKey() }.toSet()
+    val movies = ReadyTonight.readyMovies(readyWatchlist(), keys, except)
+    return if (movies.size >= ReadyTonight.MIN_ITEMS) movies else emptyList()
+}
+
+/** "Ready tonight": watchlist movies that will start at once, as on TV. */
 @Composable
 fun ReadyTonightRow(
-    entries: List<ProgressEntry>,
     movies: List<LibraryEntry>,
-    actions: ContinueWatchingActions,
-    onHoverEntry: (ProgressEntry) -> Unit,
     onHoverTitle: (MetaPreview) -> Unit,
     onOpenMovie: (MetaPreview) -> Unit
 ) {
@@ -173,7 +172,6 @@ fun ReadyTonightRow(
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                items(entries, key = { "cw|${it.contentId}" }) { entry -> ContinueCard(entry, actions, onHoverEntry) }
                 items(movies, key = { "movie|${it.id}" }) { movie ->
                     val preview = movie.toPreview()
                     PosterCard(preview, onClick = { onOpenMovie(preview) }, onHover = onHoverTitle, shape = PosterShape.LANDSCAPE)

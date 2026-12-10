@@ -270,9 +270,12 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 arrayOf(daysCap, dismissedNextUp, showUnairedNextUp, nextUpFromFurthest, sortMode)
             },
             sharedWatchedItems.map { it.size },
-            cwPipelineRefreshTrigger
-        ) { progressSnapshot, settingsSnapshot, watchedItemsSize, _ ->
-            val (items, nextUpSeeds, hasLoadedRemoteProgress) = progressSnapshot
+            cwPipelineRefreshTrigger,
+            traktSettingsDataStore.continueWatchingRemovals.distinctUntilChanged()
+        ) { progressSnapshot, settingsSnapshot, watchedItemsSize, _, removals ->
+            val (allItems, nextUpSeeds, hasLoadedRemoteProgress) = progressSnapshot
+            // A resume point the user removed stays out even when a service reports it again.
+            val items = allItems.filterNot(removals::hides)
             @Suppress("UNCHECKED_CAST")
             val daysCap = settingsSnapshot[0] as Int
             val dismissedNextUp = settingsSnapshot[1] as NextUpDismissals
@@ -3254,10 +3257,14 @@ internal fun HomeViewModel.removeContinueWatchingPipeline(
             }
         )
     }
+    val removedAtMs = System.currentTimeMillis()
     scope.launch {
         // Before the removal, so the pipeline run it triggers already sees the dismissal.
         // Playing the show again clears it (WatchProgressRepositoryImpl.saveProgress).
         dismissal?.let { traktSettingsDataStore.addNextUpDismissal(it, profileId) }
+        // A service can report the deleted resume point again (a delete that didn't land, a
+        // sync that read it back first), which brought the card back once Home was revisited.
+        traktSettingsDataStore.addContinueWatchingRemoval(contentId, removedAtMs, profileId)
         watchProgressRepository.removeProgress(
             contentId = contentId,
             season = null,

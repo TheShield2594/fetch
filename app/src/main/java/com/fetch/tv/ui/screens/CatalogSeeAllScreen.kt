@@ -307,6 +307,7 @@ fun CatalogSeeAllScreen(
     ).joinToString(" · ").ifBlank { null }
 
     com.fetch.tv.ui.components.BrowseScaffold(
+        gridState = gridState,
         title = catalogRow?.catalogName ?: stringResource(R.string.catalog_see_all_title_fallback),
         collapsed = collapsed,
         layoutKey = catalogKey,

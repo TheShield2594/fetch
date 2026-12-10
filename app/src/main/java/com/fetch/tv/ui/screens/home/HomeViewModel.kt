@@ -1014,6 +1014,7 @@ class HomeViewModel @Inject constructor(
             val cachedNextUp = runCatching { cwEnrichmentCache.getNextUpSnapshot(profileId) }.getOrDefault(emptyList())
             if (cachedInProgress.isEmpty() && cachedNextUp.isEmpty()) return@launch
             val dismissedNextUp = traktSettingsDataStore.nextUpDismissals.first()
+            val removedFromContinueWatching = traktSettingsDataStore.continueWatchingRemovals.first()
             // Render cached items immediately — don't wait for Trakt/allProgress.
             // The pipeline will replace these with live data once it completes.
             val inProgressItems = cachedInProgress
@@ -1043,6 +1044,7 @@ class HomeViewModel @Inject constructor(
                         releaseInfo = cached.releaseInfo
                     )
                 }
+                .filterNot { removedFromContinueWatching.hides(it.progress) }
             val nextUpItems = cachedNextUp
                 .filter { !watchProgressRepository.isDroppedShow(it.contentId) }
                 .filter { !dismissedNextUp.hides(it) }

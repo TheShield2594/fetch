@@ -18,7 +18,10 @@ internal const val READY_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
 /** How long Continue Watching must stay unchanged before a background check starts. */
 internal const val READY_CHECK_SETTLE_MS = 5_000L
 
-/** "Ready tonight" shows once this many titles are ready: one is already worth starting from. */
+/**
+ * "Ready tonight" shows once this many watchlist movies are ready: one is already worth starting
+ * from. Continue Watching titles aren't repeated there: the ready dot marks them in their own row.
+ */
 internal const val READY_TONIGHT_MIN_ITEMS = 1
 
 /** How many watchlist movies, newest first, Home considers for Ready tonight. */
@@ -98,12 +101,6 @@ internal fun readyWatchlistMovies(
     val key = movie.bestMatchKey()
     key in readyKeys && key !in exceptKeys
 }
-
-/** Continue Watching items whose Best match is ready, in the row's own order. */
-internal fun readyTonightItems(
-    items: List<ContinueWatchingItem>,
-    readyKeys: Set<String>
-): List<ContinueWatchingItem> = items.filter { item -> item.bestMatchKey()?.let { it in readyKeys } == true }
 
 /** What a background ready check asks the previewer for. */
 internal data class ReadyCheckRequest(

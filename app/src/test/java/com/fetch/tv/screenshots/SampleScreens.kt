@@ -97,9 +97,9 @@ internal fun SampleHome() {
     val context = LocalContext.current
     val rows = Samples.catalogRows
     val cw = Samples.continueWatching
-    // The first two titles have a cached Best match: they get the ready dot and "Ready tonight".
+    // The first two titles have a cached Best match: they get the ready dot in Continue Watching.
     val ready = cw.take(2)
-    // A movie from the watchlist with a ready pick follows them in Ready tonight.
+    // A movie from the watchlist with a ready pick fills Ready tonight.
     val readyMovie = rows.first().items.first().let { movie ->
         com.fetch.tv.domain.model.LibraryEntry(
             id = movie.id, type = "movie", name = movie.name, poster = movie.poster,
@@ -116,7 +116,6 @@ internal fun SampleHome() {
                 catalogRows = rows,
                 continueWatchingItems = cw,
                 upcomingItems = emptyList(),
-                readyTonightItems = ready,
                 readyWatchlistMovies = listOf(readyMovie),
                 useLandscapePosters = true,
                 showCatalogTypeSuffix = true,

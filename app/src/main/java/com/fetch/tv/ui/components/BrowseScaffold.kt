@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -85,9 +86,27 @@ fun BrowseScaffold(
     /** The focused title's poster, whose colour washes the band until a backdrop has loaded. */
     heroPoster: String? = null,
     hero: (@Composable () -> Unit)? = null,
+    /**
+     * The grid under the header. When focus moves up into the header (the tabs, the filters) with
+     * the grid's first row still on screen, the grid goes back to its very top, so the header
+     * opens again: a grid left a few pixels from its top kept it folded with nothing to scroll it.
+     */
+    gridState: LazyGridState? = null,
     content: @Composable BoxScope.(gridViewport: Dp) -> Unit
 ) {
     val density = LocalDensity.current
+    var headerHasFocus by remember { mutableStateOf(false) }
+    if (gridState != null) {
+        androidx.compose.runtime.LaunchedEffect(gridState, headerHasFocus) {
+            // Only a grid whose first row is still on screen: that is the grid left a few pixels
+            // from its top. One scrolled further is a focus restore or the Back ladder at work,
+            // which put the grid where they want it themselves.
+            val firstRowShown = gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.row == 0
+            if (headerHasFocus && firstRowShown && gridState.firstVisibleItemScrollOffset > 0) {
+                runSuspendCatching { gridState.scrollToItem(0) }
+            }
+        }
+    }
     var totalHeightPx by remember { mutableIntStateOf(0) }
     // The open header's height, for this layout: the tallest seen while it is open, so a fold or
     // its animation never shrinks the fitted cards' viewport.
@@ -116,6 +135,7 @@ fun BrowseScaffold(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onFocusChanged { headerHasFocus = it.hasFocus }
                 // Measured with its top padding, which the grid doesn't get either.
                 .onSizeChanged { if (!collapsed && it.height > openHeaderHeightPx) openHeaderHeightPx = it.height }
                 .padding(
@@ -213,7 +233,10 @@ fun BrowseScaffold(
                 .onSizeChanged { gridAreaHeightPx.intValue = it.height }
         ) {
             val baseSpec = LocalBringIntoViewSpec.current
-            val gridSpec = remember(baseSpec) { browseGridBringIntoViewSpec(baseSpec) { gridAreaHeightPx.intValue } }
+            val gridTopPaddingPx = with(density) { BrowseDefaults.gridTopPadding.toPx() }
+            val gridSpec = remember(baseSpec, gridTopPaddingPx) {
+                browseGridBringIntoViewSpec(baseSpec, gridTopPaddingPx) { gridAreaHeightPx.intValue }
+            }
             CompositionLocalProvider(LocalBringIntoViewSpec provides gridSpec, LocalBrowseFoldSlack provides foldSlack) {
                 content(viewport)
             }
@@ -232,10 +255,16 @@ private fun <T> snapSpec() = androidx.compose.animation.core.snap<T>()
  * rule centres every focused title at 42% of the viewport, which under a header that folds when
  * the grid scrolls made a loop: a first-row card below that line scrolled the grid, the header
  * folded, the taller grid moved the line, the grid scrolled back and the header opened again.
+ *
+ * One exception: a title in view but closer to the top than [gridTopPaddingPx] is moved down to
+ * that padding. For the first row that is the grid's very top, so the header opens again; left
+ * where it was, the grid sat a few pixels from its top and the header stayed folded over a first
+ * row whose focused card was clipped. For a later row it only gives its focus ring room.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun browseGridBringIntoViewSpec(
+internal fun browseGridBringIntoViewSpec(
     base: BringIntoViewSpec,
+    gridTopPaddingPx: Float,
     gridAreaHeightPx: () -> Int
 ): BringIntoViewSpec = object : BringIntoViewSpec {
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -252,7 +281,8 @@ private fun browseGridBringIntoViewSpec(
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         if (isGridScroll(containerSize) && containerSize > 0f && offset >= 0f && offset + size <= containerSize) {
-            0f
+            // Negative scrolls toward the top; the grid stops at its first row.
+            if (offset < gridTopPaddingPx) offset - gridTopPaddingPx else 0f
         } else {
             base.calculateScrollDistance(offset, size, containerSize)
         }

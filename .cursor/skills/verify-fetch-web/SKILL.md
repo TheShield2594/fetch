@@ -168,7 +168,8 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
   and the two in `imdb-simkl-import`; in `home-folders`, `503`s from
-  `/api/collections/preview` and `…/watch-providers` (no TMDB key) and a `404` from opening the stopped link. Journeys that drive their own contexts
+  `/api/collections/preview` and `…/watch-providers` (no TMDB key) and a `404` from opening the stopped link. In `tv-addons`, three `400`s and a `409` from
+  the refused addresses. Journeys that drive their own contexts
   (`account-security`) record nothing here. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
@@ -189,6 +190,8 @@ Proof standards:
   records textbox values, password fields included, so a proof taken while a
   password is typed must mask the field first (`temporary-password.cjs` does);
   2FA keys, QR codes and recovery codes too (`account-security.cjs` `mask()`).
+  The Stremio addon URL (`/addon/u/<profileId>/<key>/…`) is a secret too: mask the key
+  (`stremio-addon.cjs`, `tv-addons.cjs` `shot()`).
 
 ## Cleanup
 

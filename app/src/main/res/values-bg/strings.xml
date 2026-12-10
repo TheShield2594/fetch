@@ -2113,7 +2113,6 @@
     <string name="library_watched_filter_all">Всички</string>
     <string name="library_watched_filter_watched">Гледани</string>
     <string name="library_watched_filter_unwatched">Негледани</string>
-    <string name="library_watched_filter_ready">Готово за пускане</string>
     <string name="library_sort_provider_order">Ред на доставчика</string>
     <string name="library_sort_released_desc">Най-нови издания</string>
     <string name="library_sort_released_asc">Най-стари издания</string>

@@ -18,13 +18,16 @@ vi.mock("../../api", async (importOriginal) => {
       getRegionWatchProviders: vi.fn(),
       getLists: vi.fn(),
       getProfiles: vi.fn(),
-      getProfileCollections: vi.fn(),
-      saveProfileCollections: vi.fn(),
     },
   };
 });
 
+vi.mock("../../api/homeFolders", () => ({
+  homeFoldersApi: { getProfileCollections: vi.fn(), saveProfileCollections: vi.fn(), readHomeFoldersUrl: vi.fn() },
+}));
+
 const { api, ApiError } = await import("../../api");
+const { homeFoldersApi } = await import("../../api/homeFolders");
 const getCollections = vi.mocked(api.getCollections);
 const saveCollections = vi.mocked(api.saveCollections);
 const previewCollectionSource = vi.mocked(api.previewCollectionSource);
@@ -100,13 +103,13 @@ describe("HomeFoldersSettings", () => {
         { id: KID, name: "Mia", hasPin: false, parental: { isKidsProfile: true, maxRating: "OLDER_KIDS", allowUnrated: false } },
       ],
     });
-    vi.mocked(api.getProfileCollections).mockResolvedValue({
+    vi.mocked(homeFoldersApi.getProfileCollections).mockResolvedValue({
       collections: [{ id: "k1", title: "Cartoons", folders: [] }],
       updatedAt: null,
       version: 5,
       lists: [{ id: "mia-list", name: "Mia's picks", kind: "custom", itemCount: 2 }],
     });
-    vi.mocked(api.saveProfileCollections).mockImplementation(async (_id, collections, version) => ({
+    vi.mocked(homeFoldersApi.saveProfileCollections).mockImplementation(async (_id, collections, version) => ({
       collections,
       updatedAt: null,
       version: version + 1,
@@ -115,7 +118,7 @@ describe("HomeFoldersSettings", () => {
 
     await user.selectOptions(await screen.findByRole("combobox", { name: /Applies to/ }), KID);
     expect(await screen.findByRole("list", { name: "Folders in Cartoons" })).toBeInTheDocument();
-    expect(api.getProfileCollections).toHaveBeenCalledWith(KID);
+    expect(homeFoldersApi.getProfileCollections).toHaveBeenCalledWith(KID);
     expect(screen.getByText(/setting up Mia's Home/)).toBeInTheDocument();
     // A kids profile's setup can't be shared.
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
@@ -125,8 +128,8 @@ describe("HomeFoldersSettings", () => {
     expect(screen.getByRole("combobox", { name: /Applies to/ })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(api.saveProfileCollections).toHaveBeenCalled());
-    const [id, rows, version] = vi.mocked(api.saveProfileCollections).mock.calls[0]!;
+    await waitFor(() => expect(homeFoldersApi.saveProfileCollections).toHaveBeenCalled());
+    const [id, rows, version] = vi.mocked(homeFoldersApi.saveProfileCollections).mock.calls[0]!;
     expect(id).toBe(KID);
     expect(rows.map((row) => row.title)).toEqual(["Cartoons", "New folder row"]);
     expect(version).toBe(5);

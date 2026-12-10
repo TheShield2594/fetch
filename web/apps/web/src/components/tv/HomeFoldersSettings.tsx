@@ -54,6 +54,7 @@ import { announce, ReorderControls, inputClass, inputStyle, labelClass, labelSty
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { DiscoverFilterEditor, type DiscoverRules, EntityPicker, Field, NO_FILTERS } from "../DiscoverFilterEditor";
 import { SourcePreview } from "./SourcePreview";
+import { homeFoldersApi } from "../../api/homeFolders";
 import { ImportPanel, SharePanel } from "./HomeFoldersTransfer";
 import { type BoardSpot, moveFolder, TILE_ASPECT } from "../../utils/homeFolderBoard";
 
@@ -1032,7 +1033,7 @@ export function HomeFoldersSettings() {
     initial: [],
     load: async () => {
       const [doc, { lists: fetched }] = forKid
-        ? await api.getProfileCollections(forKid.id).then((d) => [d, d] as const)
+        ? await homeFoldersApi.getProfileCollections(forKid.id).then((d) => [d, d] as const)
         : await Promise.all([api.getCollections(), api.getLists()]);
       // The watchlist, then the lists you made (#1013): the TV reads either
       // one as a folder. The collection is no TV row, so it isn't offered.
@@ -1044,7 +1045,7 @@ export function HomeFoldersSettings() {
     },
     save: async (collections, version) => {
       const doc = forKid
-        ? await api.saveProfileCollections(forKid.id, collections, version)
+        ? await homeFoldersApi.saveProfileCollections(forKid.id, collections, version)
         : await api.saveCollections(collections, version);
       return { doc: doc.collections, version: doc.version };
     },

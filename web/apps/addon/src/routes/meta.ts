@@ -63,7 +63,6 @@ export const registerMetaRoute = (routes: AddonRouter): void => {
     const genres = Array.isArray(payload.genres) ? payload.genres : undefined;
     const rating = typeof payload.rating === "number" ? payload.rating : undefined;
 
-    // Use RPDB poster if configured, otherwise fall back to TMDB poster
     const poster = rpdb.apiKey
       ? applyRpdbPoster(imdbId, rpdb.apiKey)
       : (typeof payload.poster === "string" ? payload.poster : undefined);
@@ -72,21 +71,23 @@ export const registerMetaRoute = (routes: AddonRouter): void => {
     let description = typeof payload.description === "string" ? payload.description : undefined;
     if (spoilerEnabled && type === "series" && description) {
       const spoilerMsg = "[Spoiler protection enabled — description hidden until you finish this series]";
-      let shouldHide = true; // default: hide unless confirmed completed
+      let shouldHide = true;
       try {
         const progressRes = await apiGet(
           `/series/progress/${encodeURIComponent(imdbId)}`,
           scope,
           parseSeriesProgressResponse
         );
-        if (progressRes.progress) {
-          const { watchedEpisodes, totalEpisodes } = progressRes.progress;
-          // Only show description if user has finished all episodes
-          if (typeof watchedEpisodes === "number" && typeof totalEpisodes === "number" && watchedEpisodes >= totalEpisodes) {
-            shouldHide = false;
-          }
-        }
         // No progress row = not started = hide
+        const progress = progressRes.progress;
+        if (
+          progress &&
+          typeof progress.watchedEpisodes === "number" &&
+          typeof progress.totalEpisodes === "number" &&
+          progress.watchedEpisodes >= progress.totalEpisodes
+        ) {
+          shouldHide = false;
+        }
       } catch (error) {
         request.log.debug(error, "Failed to fetch series progress for spoiler check, hiding description");
       }

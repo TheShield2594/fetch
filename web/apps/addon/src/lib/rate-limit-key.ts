@@ -24,9 +24,10 @@ export const rateLimitKey = (request: FastifyRequest): string => {
   if (
     typeof profileId === "string" &&
     typeof profileKey === "string" &&
-    UUID_V4_PATTERN.test(profileId)
+    UUID_V4_PATTERN.test(profileId) &&
+    isConfirmedStremioKey(profileId, profileKey)
   ) {
-    if (isConfirmedStremioKey(profileId, profileKey)) return `profile:${profileId}`;
+    return `profile:${profileId}`;
   }
   return `ip:${request.ip}`;
 };

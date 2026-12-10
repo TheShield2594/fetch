@@ -257,7 +257,7 @@ export function prepareHomeFoldersForSharing(
   { keepAddonUrls = false }: { keepAddonUrls?: boolean } = {}
 ): { rows: HomeFolderRowJson[]; notes: HomeFoldersShareNotes } {
   const notes: HomeFoldersShareNotes = { removedListSources: 0, removedAddonUrls: 0, removedEmpty: 0 };
-  const read = readHomeFolders(rows as unknown[]);
+  const read = readHomeFolders(rows);
   if (!read.ok) return { rows: [], notes };
   const out: HomeFolderRowJson[] = [];
   for (const row of read.rows) {

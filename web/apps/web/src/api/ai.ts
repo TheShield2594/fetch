@@ -10,7 +10,6 @@ import type {
 } from "./types";
 
 export const aiApi = {
-  // AI Recommendations
   getAiConfig() {
     return request<{ configured: boolean; config: Record<string, unknown> | null; lastGeneratedAt: string | null }>("/ai/config");
   },

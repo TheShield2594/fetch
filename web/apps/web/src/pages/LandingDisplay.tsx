@@ -327,7 +327,7 @@ export function TravellingRing({ rootRef }: { rootRef: RefObject<HTMLElement | n
       }
     };
 
-    const onFocusIn = (event: FocusEvent) => {
+    const onFocusIn = (event: Pick<FocusEvent, "target">) => {
       const target = event.target instanceof HTMLElement ? event.target : null;
       const tile = tileOf(target);
       const keyboard = !!target && typeof target.matches === "function" && safeMatches(target, ":focus-visible");
@@ -364,7 +364,7 @@ export function TravellingRing({ rootRef }: { rootRef: RefObject<HTMLElement | n
     window.addEventListener("resize", onMove);
     // Focus that arrived before this ran (the username field, on load).
     if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) {
-      onFocusIn({ target: document.activeElement } as unknown as FocusEvent);
+      onFocusIn({ target: document.activeElement });
     }
     return () => {
       layout.disconnect();

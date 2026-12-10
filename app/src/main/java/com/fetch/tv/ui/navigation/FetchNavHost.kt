@@ -321,10 +321,10 @@ private fun PlaybackNavHost(
                 ?.getString("returnToHomeOnBack")
                 ?.toBooleanStrictOrNull() == true
             val returnFocusSeason by savedState.getStateFlow(
-                "returnFocusSeason", detailArgs?.getString("returnFocusSeason")?.toIntOrNull()
+                DETAIL_RETURN_FOCUS_SEASON_KEY, detailArgs?.getString("returnFocusSeason")?.toIntOrNull()
             ).collectAsStateWithLifecycle()
             val returnFocusEpisode by savedState.getStateFlow(
-                "returnFocusEpisode", detailArgs?.getString("returnFocusEpisode")?.toIntOrNull()
+                DETAIL_RETURN_FOCUS_EPISODE_KEY, detailArgs?.getString("returnFocusEpisode")?.toIntOrNull()
             ).collectAsStateWithLifecycle()
             val heroRestoreToken by savedState.getStateFlow(
                 "heroRestoreToken", 0
@@ -343,8 +343,8 @@ private fun PlaybackNavHost(
                 playOnLoadManually = manualSelection,
                 leaveOnPlaybackReturn = leaveOnPlaybackReturn,
                 onReturnFocusConsumed = {
-                    savedState["returnFocusSeason"] = null
-                    savedState["returnFocusEpisode"] = null
+                    savedState[DETAIL_RETURN_FOCUS_SEASON_KEY] = null
+                    savedState[DETAIL_RETURN_FOCUS_EPISODE_KEY] = null
                 },
                 onBackPress = {
                     if (returnToHomeOnBack) {
@@ -568,8 +568,8 @@ private fun PlaybackNavHost(
                     if (streamContentType.equals("series", ignoreCase = true) && streamContentId.isNotBlank()) {
                         val detailEntry = runCatching { navController.getBackStackEntry(Screen.Detail.route) }.getOrNull()
                         if (detailEntry != null) {
-                            detailEntry.savedStateHandle["returnFocusSeason"] = season
-                            detailEntry.savedStateHandle["returnFocusEpisode"] = episode
+                            detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_SEASON_KEY] = season
+                            detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_EPISODE_KEY] = episode
                             navController.popBackStack(Screen.Detail.route, inclusive = false)
                         } else {
                             navController.navigate(
@@ -927,8 +927,8 @@ private fun PlaybackNavHost(
                                     (itemType.isBlank() || contentType.isBlank() || itemType.equals(contentType, ignoreCase = true))
                             }
                         if (detailEntry != null) {
-                            detailEntry.savedStateHandle["returnFocusSeason"] = focusSeason
-                            detailEntry.savedStateHandle["returnFocusEpisode"] = focusEpisode
+                            detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_SEASON_KEY] = focusSeason
+                            detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_EPISODE_KEY] = focusEpisode
                             navController.popBackStack(Screen.Detail.route, inclusive = false)
                         } else {
                             navController.navigate(
@@ -1052,8 +1052,8 @@ private fun PlaybackNavHost(
                             val detailEntry = navController.backStackEntries()
                                 .lastOrNull { it.destination.route?.startsWith("detail/") == true }
                             if (detailEntry != null) {
-                                detailEntry.savedStateHandle["returnFocusSeason"] = null
-                                detailEntry.savedStateHandle["returnFocusEpisode"] = null
+                                detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_SEASON_KEY] = null
+                                detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_EPISODE_KEY] = null
                                 val token = (detailEntry.savedStateHandle.get<Int>("heroRestoreToken") ?: 0) + 1
                                 detailEntry.savedStateHandle["heroRestoreToken"] = token
                                 navController.popBackStack(Screen.Detail.route, inclusive = false)
@@ -1099,8 +1099,8 @@ private fun PlaybackNavHost(
                                             (itemType.isBlank() || contentType.isBlank() || itemType.equals(contentType, ignoreCase = true))
                                     }
                                 if (detailEntry != null) {
-                                    detailEntry.savedStateHandle["returnFocusSeason"] = focusSeason
-                                    detailEntry.savedStateHandle["returnFocusEpisode"] = focusEpisode
+                                    detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_SEASON_KEY] = focusSeason
+                                    detailEntry.savedStateHandle[DETAIL_RETURN_FOCUS_EPISODE_KEY] = focusEpisode
                                     navController.popBackStack(Screen.Detail.route, inclusive = false)
                                 } else {
                                     navController.navigate(
@@ -1680,6 +1680,15 @@ private fun PlaybackNavHost(
 
 /** Saved-state key on the Settings entry naming the [com.fetch.tv.ui.screens.settings.SettingsCategory] to open. */
 private const val SETTINGS_OPEN_PAGE_KEY = "settings_open_page"
+
+/*
+ * Where playback leaves the episode the detail page should focus on return, as Ints in the detail
+ * entry's saved state. Not "returnFocusSeason"/"returnFocusEpisode": those are also the route's
+ * String arguments, and since Navigation 2.9 an entry's saved state starts out holding its
+ * arguments, so reading the route's "" as an Int crashed every detail page as it opened.
+ */
+internal const val DETAIL_RETURN_FOCUS_SEASON_KEY = "detail_return_focus_season"
+internal const val DETAIL_RETURN_FOCUS_EPISODE_KEY = "detail_return_focus_episode"
 
 /**
  * A live channel is marked before every hand-off to the player, wherever it was opened from

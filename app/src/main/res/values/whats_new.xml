@@ -6,7 +6,7 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.1</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.2</string>
     <string-array name="whats_new_lines">
         <item>A new Simple profile: bigger text, just what you\'re watching, and Play. Nothing else to figure out.</item>
         <item>Kids profiles can have YouTube Kids, with only videos picked for kids.</item>

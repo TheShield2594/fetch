@@ -57,7 +57,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       }
 
       try {
-        const meta = await loadMeta(type, imdbId);
+        const meta = await loadMeta(type, imdbId, request.log);
         if (!meta) return reply.code(404).send({ error: "Metadata not found" });
         return meta;
       } catch (error) {
@@ -176,9 +176,9 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       // All six start together. `meta` used to be awaited first, so a title
       // whose row needed a TMDB refetch held every other section back until
       // that had finished.
-      const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId), { metas: [] });
+      const recommendationsWork = settled(loadRecommendations(request.params.type, type, imdbId, request.log), { metas: [] });
       const [meta, cast, providers, seasons, specials, dropped, recommendations, logo, nextEpisode, collection] = await Promise.all([
-        loadMeta(type, imdbId),
+        loadMeta(type, imdbId, request.log),
         settled(loadCast(type, imdbId, request.log), { cast: [], director: null }),
         settled(
           ownerForRequest(request).then((owner) => loadProviders(type, imdbId, owner, request.log)),

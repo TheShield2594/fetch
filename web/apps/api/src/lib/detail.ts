@@ -282,7 +282,7 @@ export async function loadNextEpisode(imdbId: string, log?: FastifyBaseLogger): 
  * The row behind `GET /meta/:type/:imdbId`, with the RPDB poster substitution
  * applied. Returns null when TMDB has nothing under this ID and type.
  */
-export async function loadMeta(type: MetadataType, imdbId: string) {
+export async function loadMeta(type: MetadataType, imdbId: string, log?: FastifyBaseLogger) {
   const [existing, rpdbKey] = await Promise.all([
     prisma.metadata.findUnique({ where: { imdbId_type: { imdbId, type } } }),
     getRpdbApiKey(),
@@ -327,7 +327,7 @@ export async function loadMeta(type: MetadataType, imdbId: string) {
   try {
     // Coalesced: the bundle's other sections resolve the TMDB id at the same
     // moment, and for a title with no row yet that is this same fetch.
-    metadata = await coalesce(`detailMeta:${cooldownKey}`, () => fetchMetadata(type, imdbId));
+    metadata = await coalesce(`detailMeta:${cooldownKey}`, () => fetchMetadata(type, imdbId, log));
   } catch (error) {
     // A row to show beats a panel that won't open because TMDB is having a
     // moment. Not parked: the next open asks again.

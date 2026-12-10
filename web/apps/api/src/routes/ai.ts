@@ -44,7 +44,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
 
-      return loadRecommendations(rawType, type, imdbId);
+      return loadRecommendations(rawType, type, imdbId, request.log);
     }
   );
 

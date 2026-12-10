@@ -101,7 +101,7 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "GET", url: "/meta/movie/tt1" });
 
       expect(res.statusCode).toBe(200);
-      expect(loadMeta).toHaveBeenCalledWith("movie", "tt1");
+      expect(loadMeta).toHaveBeenCalledWith("movie", "tt1", expect.anything());
     });
 
     it("rejects a type that is not movie or series", async () => {

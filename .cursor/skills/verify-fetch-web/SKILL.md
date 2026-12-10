@@ -166,7 +166,8 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   an unrated title; and deliberate failures: `401`s from the wrong password in
   `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
-  the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`. Anything else deserves a look.
+  the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
+  and the two in `imdb-simkl-import`. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
 Proof standards:

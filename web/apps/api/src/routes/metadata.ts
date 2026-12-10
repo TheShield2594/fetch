@@ -306,7 +306,9 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
           try {
             const omdb = await fetchOmdbRatings(item.imdbId, omdbKey);
             if (omdb) await upsertOmdbRatings(item.imdbId, item.type, omdb);
-          } catch { /* best-effort */ }
+          } catch (err) {
+            request.log.warn({ imdbId: item.imdbId, type: item.type, err }, "OMDb enrichment failed");
+          }
           return true;
         })
       );

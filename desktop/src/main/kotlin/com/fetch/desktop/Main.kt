@@ -53,6 +53,9 @@ object AppShutdown {
     const val TIMEOUT_MS = 4_000L
 
     @Volatile var onClose: (suspend () -> Unit)? = null
+
+    /** Closes the window as its close button does (the update's restart), once the window is up. */
+    @Volatile var requestClose: (() -> Unit)? = null
 }
 
 fun main(args: Array<String>) {
@@ -63,6 +66,8 @@ fun main(args: Array<String>) {
     SingleInstance.listen(onLink = DeepLinks::offer, onPing = { DeepLinks.onArrive() })
     // Claim fetch:// (and stremio:// when free) for this install, in the background.
     thread(name = "fetch-link-registration", isDaemon = true) { LinkRegistration.register() }
+    // The folder a tarball update replaced, and update downloads left behind.
+    thread(name = "fetch-update-cleanup", isDaemon = true) { runCatching { UpdateInstaller.cleanUp() } }
     // Appearance › Language (or the system's), read before the first frame.
     I18n.init()
 
@@ -76,22 +81,24 @@ fun main(args: Array<String>) {
         }
         val closeScope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
+        val requestClose: () -> Unit = {
+            if (!closing) {
+                closing = true
+                // Should the UI thread itself hang (a stuck libmpv call), exit anyway.
+                thread(name = "fetch-exit-watchdog", isDaemon = true) {
+                    Thread.sleep(AppShutdown.TIMEOUT_MS + 2_000)
+                    exitProcess(0)
+                }
+                closeScope.launch {
+                    withTimeoutOrNull(AppShutdown.TIMEOUT_MS) { runCatching { AppShutdown.onClose?.invoke() } }
+                    exitApplication()
+                }
+            }
+        }
+        remember { AppShutdown.requestClose = { SwingUtilities.invokeLater(requestClose) } }
         Window(
             // The window goes at once; playback's last save, scrobble and sync get a few seconds.
-            onCloseRequest = {
-                if (!closing) {
-                    closing = true
-                    // Should the UI thread itself hang (a stuck libmpv call), exit anyway.
-                    thread(name = "fetch-exit-watchdog", isDaemon = true) {
-                        Thread.sleep(AppShutdown.TIMEOUT_MS + 2_000)
-                        exitProcess(0)
-                    }
-                    closeScope.launch {
-                        withTimeoutOrNull(AppShutdown.TIMEOUT_MS) { runCatching { AppShutdown.onClose?.invoke() } }
-                        exitApplication()
-                    }
-                }
-            },
+            onCloseRequest = requestClose,
             visible = !closing,
             title = "Fetch",
             icon = icon,

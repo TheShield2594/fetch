@@ -10,7 +10,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalUriHandler
 import com.fetch.desktop.AppInfo
 import com.fetch.desktop.AppState
-import com.fetch.desktop.UpdateChecker
 import com.fetch.desktop.data.AppDirs
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -39,30 +38,7 @@ internal fun AboutPage(state: AppState) {
         )
         SettingsRow("Settings folder", AppDirs.config.absolutePath)
     }
-    SettingsSection("Updates") {
-        val s = state.settings
-        val updates = state.updates
-        SettingsToggle("Check for updates", "Look for a newer Fetch on GitHub at start-up and every few hours. Installing stays with apt, dnf or the tarball.", s.checkForUpdates) { v ->
-            state.updateSettings { it.copy(checkForUpdates = v) }
-        }
-        SettingsToggle("Include beta releases", null, s.betaUpdates) { v -> state.updateSettings { it.copy(betaUpdates = v) } }
-        SettingsRow(
-            if (updates.checking) "Checking…" else "Check now",
-            updates.status,
-            onClick = { updates.dismissed = false; updates.check(beta = s.betaUpdates) }
-        ) { Chevron() }
-        updates.available?.let { update ->
-            val clipboard = LocalClipboardManager.current
-            if (update.viaApt) {
-                SettingsRow(tr("Install Fetch %1\$s with apt", update.version), tr("%1\$s (click to copy)", UpdateChecker.APT_UPGRADE_COMMAND), onClick = {
-                    clipboard.setText(AnnotatedString(UpdateChecker.APT_UPGRADE_COMMAND))
-                    state.message = "Copied. Run it in a terminal, then restart Fetch."
-                }) { Chevron() }
-            } else {
-                SettingsRow(tr("Download Fetch %1\$s", update.version), update.packageUrl ?: update.pageUrl, onClick = { state.openInBrowser(update.packageUrl ?: update.pageUrl) }) { Chevron() }
-            }
-        }
-    }
+    SettingsSection("Updates") { UpdateSettingsRows(state, beta = true) }
     SettingsSection("Links") {
         var status by remember { mutableStateOf<Pair<String?, String?>?>(null) }
         var registering by remember { mutableStateOf(false) }

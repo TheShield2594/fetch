@@ -111,9 +111,9 @@ class ParityRoundTest {
     @Test
     fun `an install that follows the APT repository is told to upgrade with apt, betas still download`() {
         val releases = listOf(release("v1.3.1"), release("v1.4.0-beta.1", prerelease = true))
-        assertTrue(UpdateChecker.pick(releases, "1.3.0", beta = false, kind = ".deb", apt = true)!!.viaApt)
-        assertFalse(UpdateChecker.pick(releases, "1.3.0", beta = false, kind = ".deb", apt = false)!!.viaApt)
-        val beta = UpdateChecker.pick(releases, "1.3.0", beta = true, kind = ".deb", apt = true)!!
+        assertTrue(UpdateChecker.pick(releases, "1.3.0", beta = false, kind = ".deb", repo = PackageRepo.APT)!!.viaApt)
+        assertFalse(UpdateChecker.pick(releases, "1.3.0", beta = false, kind = ".deb", repo = null)!!.viaApt)
+        val beta = UpdateChecker.pick(releases, "1.3.0", beta = true, kind = ".deb", repo = PackageRepo.APT)!!
         assertEquals("1.4.0-beta.1", beta.version)
         assertFalse("the repo only carries stable releases", beta.viaApt)
     }

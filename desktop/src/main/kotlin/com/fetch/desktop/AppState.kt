@@ -372,6 +372,8 @@ class AppState(
 
     /** A newer Fetch on GitHub, when About › Updates found one. */
     val updates = UpdateChecker(scope)
+    /** Its one-click install and the restart after it. */
+    val updateInstaller = UpdateInstaller(scope, updates)
 
     // --- Limits (profile PIN and parental limits live in ProfilesState) ---
 
@@ -863,6 +865,16 @@ class AppState(
             while (true) {
                 delay(UPDATE_RECHECK_MS)
                 if (settings.checkForUpdates) updates.check(beta = settings.betaUpdates, notify = true)
+            }
+        }
+        // A newer Fetch installed over this one while it runs (apt upgrade, the software centre, the
+        // one-click install): checked every minute, so the banner can ask for a restart.
+        scope.launch {
+            while (true) {
+                delay(INSTALLED_RECHECK_MS)
+                if (updates.installedVersion == null) {
+                    withContext(Dispatchers.IO) { InstalledBuild.replacedBy(AppInfo.version) }?.let(updates::markInstalled)
+                }
             }
         }
         syncAccount()
@@ -3593,6 +3605,7 @@ class AppState(
         /** How often Trakt and Simkl are synced while Fetch runs. */
         const val TRACKING_SYNC_INTERVAL_MS = 15 * 60 * 1000L
         const val UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000L
+        const val INSTALLED_RECHECK_MS = 60 * 1000L
         /** In each profile's folder, beside `synced-keys.json`. */
         const val SETTINGS_BASE_FILE = "synced-settings.json"
     }

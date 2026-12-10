@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router";
-import { AlertCircle, ArrowRight, Download, Puzzle, SlidersHorizontal, FolderOpen } from "lucide-react";
+import { AlertCircle, ArrowRight, Download, Puzzle, SlidersHorizontal, FolderTree } from "lucide-react";
 import { runtimeConfig } from "../api";
 import { getSharedSetup, type SharedSetup } from "../api/setupShares";
 import { CopyLinkField } from "../components/CopyLinkField";
@@ -139,7 +139,7 @@ export function SharedSetupPage() {
                     className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
                     style={{ borderColor: "var(--border)" }}
                   >
-                    <FolderOpen size={16} aria-hidden="true" style={hint} /> {row.title || "Untitled row"}
+                    <FolderTree size={16} aria-hidden="true" style={hint} /> {row.title || "Untitled row"}
                     <span className="ml-auto text-xs" style={hint}>
                       {row.folders.length} {row.folders.length === 1 ? "folder" : "folders"}
                     </span>

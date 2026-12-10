@@ -10,7 +10,8 @@ import {
   readHomeFolders,
   readHomeFoldersText,
 } from "@fetch/shared/home-folders";
-import { api, ApiError, type Collection } from "../../api";
+import { ApiError, type Collection } from "../../api";
+import { homeFoldersApi } from "../../api/homeFolders";
 import { homeFoldersJsonUrl, setupShareLink, setupSharesApi, type SetupShare } from "../../api/setupShares";
 import { userMessage } from "../../utils/userMessage";
 import { downloadFile } from "../../utils/listExport";
@@ -212,7 +213,7 @@ export function ImportPanel({
         }
         take(readHomeFolders(share.homeFolders, { knownListIds }), `${share.label}'s link`);
       } else {
-        const { body } = await api.readHomeFoldersUrl(what.url);
+        const { body } = await homeFoldersApi.readHomeFoldersUrl(what.url);
         take(readHomeFoldersText(body, { knownListIds }), new URL(what.url).hostname);
       }
     } catch (err) {

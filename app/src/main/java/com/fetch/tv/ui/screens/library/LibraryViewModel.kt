@@ -299,9 +299,13 @@ internal fun LibraryUiState.filteredForProfile(
     parentalControls: com.fetch.tv.core.parental.ParentalControls
 ): LibraryUiState {
     if (!parentalControls.filtersContent()) return this
+    val allowed = parentalControls.filterAllowed(allItems) { it.certificationQuery() }
     return copy(
-        allItems = parentalControls.filterAllowed(allItems) { it.certificationQuery() },
-        visibleItems = parentalControls.filterAllowed(visibleItems) { it.certificationQuery() }
+        allItems = allowed,
+        visibleItems = parentalControls.filterAllowed(visibleItems) { it.certificationQuery() },
+        // The tiles count and show posters from the allowed titles only, even before the next
+        // recompute catches up with a title that was just hidden.
+        listTiles = if (listTiles.isEmpty()) listTiles else libraryListTiles(listTiles.map { it.list }, allowed)
     )
 }
 

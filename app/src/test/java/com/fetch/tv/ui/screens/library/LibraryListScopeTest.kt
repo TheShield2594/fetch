@@ -103,6 +103,25 @@ class LibraryListScopeTest {
         assertEquals(listOf("On this TV"), f.viewModel.uiState.value.visibleItems.map { it.name })
     }
 
+    @Test
+    fun `a title hidden from the profile leaves the tiles at once`() {
+        val shown = entry("tt2", "Shown", personal.key).copy(poster = "p-shown")
+        val hidden = entry("tt3", "Hidden", personal.key).copy(poster = "p-hidden")
+        val state = LibraryUiState(
+            allItems = listOf(shown, hidden),
+            listTiles = libraryListTiles(listOf(personal), listOf(shown, hidden))
+        )
+        val controls = io.mockk.mockk<com.fetch.tv.core.parental.ParentalControls>(relaxed = true) {
+            io.mockk.every { filtersContent() } returns true
+            io.mockk.every { filterAllowed(any<List<LibraryEntry>>(), any()) } answers {
+                firstArg<List<LibraryEntry>>().filter { it.id != "tt3" }
+            }
+        }
+        val tile = state.filteredForProfile(controls).listTiles.single()
+        assertEquals(1, tile.count)
+        assertEquals(listOf("p-shown"), tile.posters)
+    }
+
     private fun entry(id: String, name: String, listKey: String) = LibraryEntry(
         id = id,
         type = "movie",

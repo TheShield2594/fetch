@@ -32,6 +32,14 @@ class ServerRepositoryTest {
     )
 
     @Test
+    fun isNotLoadedUntilTheProfileServersAreRead() {
+        // The sidebar only drops Servers once an empty list is known, not before the first read.
+        assertEquals(false, repository.uiState.value.loaded)
+        repository.ensureLoaded()
+        assertEquals(true, repository.uiState.value.loaded)
+    }
+
+    @Test
     fun keepsConnectionsAndTokensPerProfile() {
         repository.store(connection("c1", "k1"), "token-one")
         assertEquals("token-one", repository.session("c1")?.token)

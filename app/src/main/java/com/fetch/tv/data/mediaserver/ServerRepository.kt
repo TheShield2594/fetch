@@ -21,7 +21,9 @@ import kotlin.random.Random
 data class ServersUiState(
     val connections: List<ServerConnection> = emptyList(),
     val failures: Map<String, ServerFailure> = emptyMap(),
-    val revision: Int = 0
+    val revision: Int = 0,
+    /** False until the profile's servers have been read, so an empty list isn't taken as "none". */
+    val loaded: Boolean = false
 ) {
     val enabledConnections: List<ServerConnection>
         get() = connections.filter { it.enabled }
@@ -276,7 +278,8 @@ class ServerRepository(
         pendingPush = false
         syncedKeys = null
         runCatching { persistence.clear() }.onFailure { Log.w(TAG, "Unable to clear server storage", it) }
-        mutableState.value = ServersUiState(revision = mutableState.value.revision + 1)
+        // Every profile's servers are gone: known empty, not waiting to load.
+        mutableState.value = ServersUiState(revision = mutableState.value.revision + 1, loaded = true)
     }
 
     private fun load(profileId: Int) {
@@ -288,7 +291,8 @@ class ServerRepository(
         loadedProfileId = profileId
         mutableState.value = ServersUiState(
             connections = stored.connections,
-            revision = mutableState.value.revision + 1
+            revision = mutableState.value.revision + 1,
+            loaded = true
         )
     }
 

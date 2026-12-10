@@ -135,7 +135,7 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "GET", url: "/recommendations?imdbId=tt1&type=series" });
 
       expect(res.statusCode).toBe(200);
-      expect(loadRecommendations).toHaveBeenCalledWith("series", "series", "tt1");
+      expect(loadRecommendations).toHaveBeenCalledWith("series", "series", "tt1", expect.anything());
     });
 
     it("requires an imdbId", async () => {

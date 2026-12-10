@@ -22,7 +22,8 @@ export const fetchOmdbRatings = async (imdbId: string, apiKey: string): Promise<
   // re-asking for once the wait it names has passed rather than silently
   // leaving a title without its Rotten Tomatoes and Metacritic scores.
   const res = await fetchWithPolicy(url, {}, { timeoutMs: 8_000, concurrency: 4 });
-  if (!res.ok) return null;
+  // A failed request throws so callers can log it; null means OMDb has no entry for the title.
+  if (!res.ok) throw new Error(`OMDb responded ${res.status}`);
   const data = await res.json() as {
     Response?: string;
     imdbRating?: string;

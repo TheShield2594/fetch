@@ -1,6 +1,7 @@
 import { MetadataType } from "@prisma/client";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { isRecordNotFoundError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 
@@ -139,7 +140,10 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
             profileId_type_imdbId_season_episode: { profileId: request.profileId!, type, imdbId, season, episode },
           },
         });
-      } catch { /* not found is fine */ }
+      } catch (error) {
+        // Deleting a rating that isn't there is a no-op; any other failure is real.
+        if (!isRecordNotFoundError(error)) throw error;
+      }
 
       return reply.code(204).send();
     }

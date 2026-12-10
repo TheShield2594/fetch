@@ -3,6 +3,9 @@ import { Prisma } from "@prisma/client";
 export const isUniqueConstraintError = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
+export const isRecordNotFoundError = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+
 // Finds an existing row, or creates one if none exists yet. If a concurrent
 // request wins a create-vs-create race (P2002), re-runs the lookup instead of
 // throwing — the loser ends up returning the winner's row, like a real

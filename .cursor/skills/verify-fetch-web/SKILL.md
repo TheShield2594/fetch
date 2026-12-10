@@ -167,7 +167,8 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   `sign-in`, the wrong PIN in `profiles`, the used invite in `invites`, the reload
   onto a newly PIN-protected profile in `kids-no-pin-warning`, and the `409` from
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
-  and the two in `imdb-simkl-import`. Journeys that drive their own contexts
+  and the two in `imdb-simkl-import`; in `home-folders`, `503`s from
+  `/api/collections/preview` and `…/watch-providers` (no TMDB key) and a `404` from opening the stopped link. Journeys that drive their own contexts
   (`account-security`) record nothing here. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 

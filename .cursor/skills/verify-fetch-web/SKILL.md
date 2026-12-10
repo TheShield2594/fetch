@@ -156,8 +156,9 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
 - `NN-<name>.aria.txt` (first line is the URL) and `NN-<name>.png` per `proof()`.
 - `console.log` — browser console errors/warnings, failed requests, HTTP 5xx (only
   present if there were any; read it — a passing journey with 5xx is suspect).
-  Expected on this stack: `503` from `/api/trending…` (no TMDB key) and a `401`
-  in `sign-in` (its wrong-password step). Anything else deserves a look.
+  Expected on this stack: `503` from `/api/trending…` (no TMDB key), and `401`s
+  from deliberate failures: the wrong password in `sign-in`, the wrong PIN in
+  `profiles`, the used invite in `invites`. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 
 Proof standards:

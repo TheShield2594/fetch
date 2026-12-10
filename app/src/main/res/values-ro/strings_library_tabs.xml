@@ -32,9 +32,7 @@
         <item quantity="other">%1$d de titluri</item>
     </plurals>
     <string name="library_card_ready">Gata</string>
-    <string name="layout_browse_hero">Prezentare în Descoperă și Bibliotecă</string>
     <string name="layout_browse_hero_sub">Afișează imaginea, sigla și detaliile titlului selectat deasupra grilei.</string>
     <string name="card_state_saved">Salvat</string>
-    <string name="discover_include_unrated">Include fără evaluare</string>
     <string name="discover_reset_filters">Resetează</string>
 </resources>

@@ -28,8 +28,8 @@ private const val ALL_KEY = "__all__"
 
 /**
  * Discover's and See all's filter chips (#851): Genre (only when there are genres), Year, Rating
- * and Sort, each a [FetchFilterChip]. Emitted into the caller's row; [openFilter] says which one
- * has its panel open.
+ * and Sort, each a [FetchFilterChip], or the [kinds] asked for. Emitted into the caller's row;
+ * [openFilter] says which one has its panel open.
  */
 @Composable
 internal fun DiscoverFilterChips(
@@ -42,15 +42,25 @@ internal fun DiscoverFilterChips(
     onSelectYearRange: (DiscoverYearRange?) -> Unit,
     onSelectMinRating: (Int?) -> Unit,
     onSelectSort: (DiscoverSort) -> Unit,
-    focusEnabled: Boolean = true
+    focusEnabled: Boolean = true,
+    /** Which filters to show, in this order; Genre only when there are genres. */
+    kinds: List<DiscoverFilterKind> = DiscoverFilterKind.entries,
+    /** Catalog order is TMDB's popularity order (Discover through TMDB), and is labelled so. */
+    catalogOrderIsPopularity: Boolean = false
 ) {
     val resources = LocalResources.current
+    fun sortLabel(sort: DiscoverSort): String =
+        if (catalogOrderIsPopularity && sort == DiscoverSort.CATALOG) {
+            resources.getString(R.string.discover_sort_popular)
+        } else {
+            discoverSortLabel(resources, sort)
+        }
     val currentYear = remember { java.time.Year.now().value }
     val yearRanges = remember(currentYear) { listOf<DiscoverYearRange?>(null) + discoverYearRanges(currentYear) }
     val ratings = remember { listOf<Int?>(null) + DISCOVER_RATING_THRESHOLDS }
     val allGenresLabel = stringResource(R.string.discover_genre_default)
 
-    DiscoverFilterKind.entries
+    kinds
         .filter { it != DiscoverFilterKind.GENRE || genres.isNotEmpty() }
         .forEach { kind ->
             val expanded = openFilter == kind
@@ -105,11 +115,11 @@ internal fun DiscoverFilterChips(
                 )
                 DiscoverFilterKind.SORT -> FetchFilterChip(
                     title = stringResource(R.string.discover_filter_sort),
-                    value = discoverSortLabel(resources, filters.sort),
+                    value = sortLabel(filters.sort),
                     active = filters.sort != DiscoverSort.CATALOG,
                     expanded = expanded,
                     options = DiscoverSort.entries.map { sort ->
-                        FetchFilterOption(sort.name, discoverSortLabel(resources, sort), sort == filters.sort)
+                        FetchFilterOption(sort.name, sortLabel(sort), sort == filters.sort)
                     },
                     onExpandedChange = ::onExpandedChange,
                     onSelect = { option -> onSelectSort(DiscoverSort.valueOf(option.key)) },

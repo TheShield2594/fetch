@@ -30,9 +30,7 @@
         <item quantity="other">%1$d títulos</item>
     </plurals>
     <string name="library_card_ready">Pronto</string>
-    <string name="layout_browse_hero">Destaque em Descobrir e Biblioteca</string>
     <string name="layout_browse_hero_sub">Mostra a imagem, o logo e os detalhes do título selecionado acima da grade.</string>
     <string name="card_state_saved">Salvo</string>
-    <string name="discover_include_unrated">Incluir sem avaliação</string>
     <string name="discover_reset_filters">Redefinir</string>
 </resources>

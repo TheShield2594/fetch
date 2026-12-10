@@ -44,9 +44,9 @@ import org.junit.Test
 private typealias PageFn = (catalogId: String, skip: Int) -> NetworkResult<CatalogRow>
 
 /**
- * Discover's own view model (#861): the first load and the type it opens on, genre and type
- * changes, paging rounds and their caps, failing and misbehaving catalogs, and filters that run
- * on the titles already loaded.
+ * Discover's own view model (#861) over addon catalogs: the first load and the type it opens on,
+ * genre and type changes, paging rounds and their caps, failing and misbehaving catalogs, and Hide
+ * watched, which runs on the titles already loaded. TMDB browsing is at the end.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverViewModelTest {
@@ -147,7 +147,7 @@ class DiscoverViewModelTest {
         val catalogs = FakeCatalogs()
         val store = selectionStore(
             storedType = null,
-            filtersByType = mapOf("series" to StoredDiscoverFilters(minRating = 7, genre = "Drama"))
+            filtersByType = mapOf("series" to StoredDiscoverFilters(hideWatched = false, genre = "Drama"))
         )
         val viewModel = newViewModel(
             catalogs,
@@ -168,7 +168,7 @@ class DiscoverViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("series", state.selectedType)
         assertEquals("Drama", state.selectedGenre)
-        assertEquals(7, state.filters.minRating)
+        assertFalse(state.filters.hideWatched)
         assertTrue(state.results.isNotEmpty())
         assertTrue(state.results.all { it.id.startsWith("shows-") })
         assertEquals("Drama", catalogs.log.last().extraArgs["genre"])
@@ -278,22 +278,17 @@ class DiscoverViewModelTest {
 
     @Test
     fun `rounds that add nothing the filters keep pause paging until Load more`() = runTest(mainDispatcher.dispatcher) {
-        // Ten titles from the 2020s, then only 1990s titles on every later page.
-        val catalogs = FakeCatalogs().apply {
-            pages["films"] = paged(pageSize = 10, pages = 100, year = { index -> if (index < 10) "2021" else "1995" })
-        }
-        val viewModel = newViewModel(catalogs, listOf(catalog("films")))
+        // Ten titles nobody has seen, then only watched ones on every later page: Hide watched,
+        // on by default, keeps nothing from them.
+        val catalogs = FakeCatalogs().apply { pages["films"] = paged(pageSize = 10, pages = 100) }
+        val watched = (10 until 1000).mapTo(HashSet()) { "films-$it" }
+        val viewModel = newViewModel(catalogs, listOf(catalog("films")), watchedMovies = flowOf(watched))
         viewModel.ensureLoaded()
-        advanceUntilIdle()
-        assertEquals(3, catalogs.requests("films"))
-        assertEquals(30, viewModel.uiState.value.results.size)
-
-        viewModel.onEvent(DiscoverEvent.SelectYearRange(DiscoverYearRange(2020, 2029)))
         advanceUntilIdle()
 
         var state = viewModel.uiState.value
         assertEquals(10, state.results.size)
-        assertEquals(3 + DISCOVER_MAX_UNPRODUCTIVE_ROUNDS, catalogs.requests("films"))
+        assertEquals(1 + DISCOVER_MAX_UNPRODUCTIVE_ROUNDS, catalogs.requests("films"))
         assertTrue("paging pauses after rounds that add nothing", state.pagingPaused)
         assertTrue(state.hasMore)
         assertFalse(state.loading || state.loadingMore)
@@ -302,7 +297,7 @@ class DiscoverViewModelTest {
         viewModel.onEvent(DiscoverEvent.LoadNextResults)
         advanceUntilIdle()
         state = viewModel.uiState.value
-        assertEquals(3 + 2 * DISCOVER_MAX_UNPRODUCTIVE_ROUNDS, catalogs.requests("films"))
+        assertEquals(1 + 2 * DISCOVER_MAX_UNPRODUCTIVE_ROUNDS, catalogs.requests("films"))
         assertTrue(state.pagingPaused)
         assertEquals(10, state.results.size)
     }
@@ -440,61 +435,79 @@ class DiscoverViewModelTest {
     // Filters applied without a new request
 
     @Test
-    fun `year, rating and hide watched run on the loaded titles without a request`() = runTest(mainDispatcher.dispatcher) {
-        // One page of 50; one title in five is rated 5, the rest 8.
-        val catalogs = FakeCatalogs().apply {
-            pages["films"] = paged(pageSize = 50, pages = 10, rating = { index -> if (index % 5 == 0) 5f else 8f })
-        }
+    fun `hide watched is on by default and runs on the loaded titles without a request`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs().apply { pages["films"] = paged(pageSize = 50, pages = 10) }
         val watched = MutableStateFlow(setOf("films-1"))
         val viewModel = newViewModel(catalogs, listOf(catalog("films")), watchedMovies = watched)
         viewModel.ensureLoaded()
         advanceUntilIdle()
-        assertEquals(1, catalogs.requests("films"))
-
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
-        advanceUntilIdle()
         var state = viewModel.uiState.value
-        assertEquals(40, state.results.size)
-        assertTrue(state.results.all { (it.imdbRating ?: 0f) >= 7f })
+        assertEquals(1, catalogs.requests("films"))
+        assertEquals(DISCOVER_DEFAULT_FILTERS, state.filters)
+        assertTrue(state.filters.hideWatched)
+        assertEquals(49, state.results.size)
+        assertTrue(state.results.none { it.id == "films-1" })
 
-        viewModel.onEvent(DiscoverEvent.SelectYearRange(DiscoverYearRange(2020, 2029)))
-        advanceUntilIdle()
+        // Turned off, the watched title comes back; on again, it goes. No request either way.
         viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         advanceUntilIdle()
-        state = viewModel.uiState.value
-        assertEquals(39, state.results.size)
-        assertTrue(state.results.none { it.id == "films-1" })
-        assertEquals(DiscoverFilters(DiscoverYearRange(2020, 2029), minRating = 7, hideWatched = true), state.filters)
-
-        assertEquals("every filter ran on the titles already loaded", 1, catalogs.requests("films"))
-
-        // Reset puts the whole grid back, again without asking the catalog.
-        viewModel.onEvent(DiscoverEvent.ResetFilters)
-        advanceUntilIdle()
         assertEquals(50, viewModel.uiState.value.results.size)
-        assertEquals(DiscoverFilters(), viewModel.uiState.value.filters)
-        assertEquals(1, catalogs.requests("films"))
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
+        advanceUntilIdle()
+        assertEquals(49, viewModel.uiState.value.results.size)
+
+        // A title watched now leaves the grid at once.
+        watched.value = setOf("films-1", "films-2")
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(48, state.results.size)
+        assertEquals("every change ran on the titles already loaded", 1, catalogs.requests("films"))
     }
 
     @Test
-    fun `a sort over a finished catalog orders what is loaded without a request`() = runTest(mainDispatcher.dispatcher) {
+    fun `addon catalogs take no year, rating or sort, so those are not applied (#843)`() = runTest(mainDispatcher.dispatcher) {
         val catalogs = FakeCatalogs().apply {
-            pages["films"] = paged(pageSize = 60, pages = 1, rating = { index -> 1f + (index * 37 % 90) / 10f })
+            pages["films"] = paged(pageSize = 50, pages = 10, rating = { index -> if (index % 5 == 0) 5f else 8f })
         }
         val viewModel = newViewModel(catalogs, listOf(catalog("films")))
         viewModel.ensureLoaded()
         advanceUntilIdle()
 
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
+        viewModel.onEvent(DiscoverEvent.SelectYearRange(DiscoverYearRange(1990, 1999)))
         viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
+        assertEquals(DISCOVER_DEFAULT_FILTERS, state.filters)
+        assertEquals(50, state.results.size)
         assertEquals(1, catalogs.requests("films"))
-        assertEquals(60, state.results.size)
-        assertEquals(60, state.sortedTitleCount)
-        val ratings = state.results.map { it.imdbRating ?: 0f }
-        assertEquals(ratings.sortedDescending(), ratings)
-        assertFalse(state.hasMore)
+    }
+
+    @Test
+    fun `Clear filters drops the genre and Hide watched, while Reset goes back to the defaults`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs()
+        val watched = flowOf(setOf("films-0"))
+        val viewModel = newViewModel(catalogs, listOf(catalog("films", genres = listOf("Drama"))), watchedMovies = watched)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        viewModel.onEvent(DiscoverEvent.SelectGenre("Drama"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DiscoverEvent.ClearFilters)
+        advanceUntilIdle()
+        var state = viewModel.uiState.value
+        assertNull(state.selectedGenre)
+        assertEquals(DiscoverFilters(), state.filters)
+        assertTrue(state.results.any { it.id == "films-0" })
+        assertTrue(state.filters.anySet)
+
+        viewModel.onEvent(DiscoverEvent.ResetFilters)
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(DISCOVER_DEFAULT_FILTERS, state.filters)
+        assertFalse(state.filters.anySet)
+        assertTrue(state.results.none { it.id == "films-0" })
     }
 
     @Test
@@ -504,17 +517,18 @@ class DiscoverViewModelTest {
         viewModel.ensureLoaded()
         advanceUntilIdle()
 
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         advanceUntilIdle()
 
-        coVerify { store.setFilters(StoredDiscoverFilters(minRating = 7), "movie") }
+        coVerify { store.setFilters(StoredDiscoverFilters(hideWatched = false), "movie") }
     }
 
     @Test
     fun `stored filters and genre come back on the first load`() = runTest(mainDispatcher.dispatcher) {
         val store = selectionStore(
             storedType = "movie",
-            storedFilters = StoredDiscoverFilters(minRating = 7, genre = "Drama")
+            // A rating stored while TMDB was on: the addons' catalogs can't apply it.
+            storedFilters = StoredDiscoverFilters(minRating = 7, genre = "Drama", hideWatched = false)
         )
         val catalogs = FakeCatalogs()
         val viewModel = newViewModel(catalogs, listOf(catalog("films", genres = listOf("Drama"))), selectionStore = store)
@@ -523,9 +537,18 @@ class DiscoverViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals("Drama", state.selectedGenre)
-        assertEquals(7, state.filters.minRating)
+        assertEquals(DiscoverFilters(hideWatched = false), state.filters)
         assertEquals("Drama", catalogs.log.first().extraArgs["genre"])
         assertNotNull(state.results.firstOrNull())
+    }
+
+    @Test
+    fun `hide watched never stored is on`() = runTest(mainDispatcher.dispatcher) {
+        val store = selectionStore(storedType = "movie", storedFilters = StoredDiscoverFilters(genre = null, hideWatched = null))
+        val viewModel = newViewModel(FakeCatalogs(), listOf(catalog("films")), selectionStore = store)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.filters.hideWatched)
     }
 
     // Catalog observation and rebuilds (review fixes)
@@ -621,7 +644,7 @@ class DiscoverViewModelTest {
         runTest(mainDispatcher.dispatcher) {
             val store = selectionStore(
                 storedType = null,
-                filtersByType = mapOf("series" to StoredDiscoverFilters(minRating = 7, genre = "Drama"))
+                filtersByType = mapOf("series" to StoredDiscoverFilters(hideWatched = false, genre = "Drama"))
             )
             val films = catalog("films", ContentType.MOVIE)
             val shows = catalog("shows", ContentType.SERIES, genres = listOf("Drama"))
@@ -629,22 +652,21 @@ class DiscoverViewModelTest {
             val viewModel = newViewModel(FakeCatalogs(), emptyList(), selectionStore = store, addons = installed)
             viewModel.ensureLoaded()
             advanceUntilIdle()
-            val years = DiscoverYearRange(2020, 2029)
-            viewModel.onEvent(DiscoverEvent.SelectYearRange(years))
+            viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
             advanceUntilIdle()
 
             // Same type: the filters on screen stay.
             installed.value = addonsOf(films, catalog("more"), shows)
             advanceUntilIdle()
             assertEquals("movie", viewModel.uiState.value.selectedType)
-            assertEquals(DiscoverFilters(yearRange = years), viewModel.uiState.value.filters)
+            assertEquals(DiscoverFilters(hideWatched = false), viewModel.uiState.value.filters)
 
             // The last movie catalogs removed: Series opens with what was saved for Series.
             installed.value = addonsOf(shows)
             advanceUntilIdle()
             val state = viewModel.uiState.value
             assertEquals("series", state.selectedType)
-            assertEquals(DiscoverFilters(minRating = 7), state.filters)
+            assertEquals(DiscoverFilters(hideWatched = false), state.filters)
             assertEquals("Drama", state.selectedGenre)
         }
 
@@ -654,11 +676,11 @@ class DiscoverViewModelTest {
         val store = selectionStore(storedType = null)
         coEvery { store.getFilters("series") } coAnswers {
             gate.await()
-            StoredDiscoverFilters(minRating = 7)
+            StoredDiscoverFilters(hideWatched = true, genre = "Drama")
         }
         val viewModel = newViewModel(
             FakeCatalogs(),
-            listOf(catalog("films", ContentType.MOVIE), catalog("shows", ContentType.SERIES)),
+            listOf(catalog("films", ContentType.MOVIE), catalog("shows", ContentType.SERIES, genres = listOf("Drama"))),
             selectionStore = store
         )
         viewModel.ensureLoaded()
@@ -666,13 +688,14 @@ class DiscoverViewModelTest {
 
         viewModel.onEvent(DiscoverEvent.SelectType("series"))
         runCurrent()
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(5))
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         gate.complete(Unit)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals("series", state.selectedType)
-        assertEquals(5, state.filters.minRating)
+        assertFalse(state.filters.hideWatched)
+        assertNull("the stored genre doesn't land over the choice made meanwhile", state.selectedGenre)
         assertTrue(state.results.all { it.id.startsWith("shows-") })
     }
 
@@ -719,7 +742,199 @@ class DiscoverViewModelTest {
         assertEquals(0, after.last().skip)
     }
 
+    // TMDB browsing: movies and series come from TMDB while it is on
+
+    @Test
+    fun `with TMDB on, movies come from TMDB with its genres, not from the addon's catalog`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs()
+        val tmdb = FakeTmdb()
+        val viewModel = newViewModel(catalogs, listOf(catalog("films", genres = listOf("Westerns"))), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("movie", state.selectedType)
+        assertEquals(0, catalogs.requests("films"))
+        assertTrue(discoverFiltersAtSource(state.catalogs, "movie"))
+        assertEquals(listOf("Action", "Drama"), discoverGenres(state.catalogs, "movie"))
+        assertTrue(state.results.isNotEmpty())
+        assertTrue(state.results.all { it.id.startsWith("tt") })
+    }
+
+    @Test
+    fun `a year, rating or sort change asks TMDB again from its first page`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb()
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        val before = tmdb.calls.size
+
+        viewModel.onEvent(DiscoverEvent.SelectYearRange(DiscoverYearRange(1990, 1999)))
+        advanceUntilIdle()
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.RATING))
+        advanceUntilIdle()
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
+        advanceUntilIdle()
+
+        val asked = tmdb.calls.drop(before)
+        val firstPages = asked.filter { it.skip == 0 }
+        assertEquals(3, firstPages.size)
+        assertEquals(DiscoverYearRange(1990, 1999), firstPages[0].filters.yearRange)
+        assertEquals(DiscoverSort.RATING, firstPages[1].filters.sort)
+        assertEquals(DiscoverFilters(DiscoverYearRange(1990, 1999), 7, DiscoverSort.RATING, hideWatched = true), firstPages[2].filters)
+        // What is on screen is TMDB's answer for the last query, in its order.
+        val state = viewModel.uiState.value
+        assertEquals(firstPages[2].filters, state.filters)
+        assertEquals(tmdb.idsFor(firstPages[2]), state.results.take(DISCOVER_TMDB_PAGE_SIZE).map { it.id })
+    }
+
+    @Test
+    fun `a TMDB genre is sent to TMDB`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb()
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        viewModel.onEvent(DiscoverEvent.SelectGenre("Drama"))
+        advanceUntilIdle()
+
+        assertEquals("Drama", tmdb.calls.last().genre)
+        assertEquals("Drama", viewModel.uiState.value.selectedGenre)
+    }
+
+    @Test
+    fun `Hide watched leaves out TMDB titles by their IMDb ids`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb()
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), watchedMovies = flowOf(setOf("tt0", "tt1")), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        val ids = viewModel.uiState.value.results.map { it.id }
+        assertFalse("tt0" in ids)
+        assertFalse("tt1" in ids)
+
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
+        advanceUntilIdle()
+        assertTrue("tt0" in viewModel.uiState.value.results.map { it.id })
+    }
+
+    @Test
+    fun `turning TMDB off goes back to the addons and drops the filters they can't apply`() = runTest(mainDispatcher.dispatcher) {
+        val catalogs = FakeCatalogs()
+        val tmdb = FakeTmdb()
+        val viewModel = newViewModel(catalogs, listOf(catalog("films")), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        viewModel.onEvent(DiscoverEvent.SelectSort(DiscoverSort.NEWEST))
+        viewModel.onEvent(DiscoverEvent.SelectMinRating(6))
+        advanceUntilIdle()
+
+        tmdb.language.value = null
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(discoverFiltersAtSource(state.catalogs, "movie"))
+        assertEquals(DISCOVER_DEFAULT_FILTERS, state.filters)
+        assertTrue(catalogs.requests("films") > 0)
+        assertTrue(state.results.all { it.id.startsWith("films-") })
+    }
+
+    @Test
+    fun `a failed TMDB page shows the error and Retry asks again`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb().apply { failPages = true }
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.results.isEmpty())
+
+        tmdb.failPages = false
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
+    }
+
+    @Test
+    fun `TMDB genres that failed to load are read again on Retry`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb().apply { failGenres = true }
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+        // Still browsable, with no genre to pick.
+        assertTrue(discoverGenres(viewModel.uiState.value.catalogs, "movie").isEmpty())
+        assertTrue(viewModel.uiState.value.results.isNotEmpty())
+
+        tmdb.failGenres = false
+        viewModel.onEvent(DiscoverEvent.Retry)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Action", "Drama"), discoverGenres(viewModel.uiState.value.catalogs, "movie"))
+    }
+
+    @Test
+    fun `a stored year and rating come back when TMDB browses the type`() = runTest(mainDispatcher.dispatcher) {
+        val tmdb = FakeTmdb()
+        val stored = StoredDiscoverFilters(sort = "RATING", minRating = 7, yearRange = "2000..2009")
+        val viewModel = newViewModel(FakeCatalogs(), emptyList(), selectionStore = selectionStore(null, stored), tmdb = tmdb.source)
+        viewModel.ensureLoaded()
+        advanceUntilIdle()
+
+        val filters = viewModel.uiState.value.filters
+        assertEquals(DiscoverYearRange(2000, 2009), filters.yearRange)
+        assertEquals(7, filters.minRating)
+        assertEquals(DiscoverSort.RATING, filters.sort)
+        assertEquals(filters, tmdb.calls.first().filters)
+    }
+
     // Fixture
+
+    private class TmdbCall(val type: String, val genre: String?, val filters: DiscoverFilters, val skip: Int)
+
+    /** A TMDB source answering every query with titles "tt<n>"; its language turns it on and off. */
+    private class FakeTmdb {
+        val language = MutableStateFlow<String?>("en-US")
+        val calls = mutableListOf<TmdbCall>()
+        var failPages = false
+        var failGenres = false
+        private val genres = listOf("Action" to 28, "Drama" to 18)
+
+        /** The ids TMDB answers [call] with: each query gets its own run, so a refetch shows. */
+        fun idsFor(call: TmdbCall): List<String> {
+            val offset = (call.filters.hashCode() + (call.genre?.hashCode() ?: 0)).mod(1000) * 10_000
+            return (0 until DISCOVER_TMDB_PAGE_SIZE).map { "tt${if (call.filters.queriesSource || call.genre != null) offset + call.skip + it else call.skip + it}" }
+        }
+
+        val source: DiscoverTmdbSource = mockk {
+            every { language } returns this@FakeTmdb.language
+            coEvery { genres(any(), any()) } answers { if (failGenres) null else genres }
+            coEvery { page(any(), any(), any(), any(), any()) } answers {
+                val call = TmdbCall(arg(0), arg(1), arg(2), arg(3))
+                calls += call
+                if (failPages) {
+                    null
+                } else {
+                    CatalogRow(
+                        addonId = DISCOVER_TMDB_ADDON_ID,
+                        addonName = "TMDB",
+                        addonBaseUrl = "",
+                        catalogId = DISCOVER_TMDB_CATALOG_ID,
+                        catalogName = "TMDB",
+                        type = ContentType.fromString(call.type),
+                        rawType = call.type,
+                        items = idsFor(call).map { id ->
+                            MetaPreview(id = id, type = ContentType.fromString(call.type), rawType = call.type, name = id, poster = null, posterShape = PosterShape.POSTER, background = null, logo = null, description = null, releaseInfo = "2020", imdbRating = 7f, genres = emptyList(), imdbId = id)
+                        },
+                        hasMore = call.skip < 200,
+                        supportsSkip = true,
+                        skipStep = DISCOVER_TMDB_PAGE_SIZE,
+                        nextSkip = call.skip + DISCOVER_TMDB_PAGE_SIZE
+                    )
+                }
+            }
+        }
+    }
 
     private class Request(val catalogId: String, val skip: Int, val extraArgs: Map<String, String>)
 
@@ -811,7 +1026,8 @@ class DiscoverViewModelTest {
         selectionStore: DiscoverSelectionDataStore = selectionStore(storedType),
         watchedMovies: Flow<Set<String>> = flowOf(emptySet()),
         /** The installed addons as a flow, for tests that change them; [descriptors] otherwise. */
-        addons: Flow<List<Addon>>? = null
+        addons: Flow<List<Addon>>? = null,
+        tmdb: DiscoverTmdbSource = noTmdb()
     ): DiscoverViewModel {
         val installed = addons ?: flowOf(addonsOf(*descriptors.toTypedArray()))
         val layoutPreferences = mockk<LayoutPreferenceDataStore> {
@@ -839,6 +1055,7 @@ class DiscoverViewModelTest {
             parentalControls = com.fetch.tv.unrestrictedParentalControls(),
             libraryRepository = mockk { every { libraryItems } returns flowOf(emptyList()) },
             titleVisibility = com.fetch.tv.unfilteredTitleVisibility(),
+            tmdbDiscover = tmdb,
             context = mockk<Context>(relaxed = true)
         )
     }

@@ -226,26 +226,6 @@ class DiscoverBrowseTest {
     }
 
     @Test
-    fun `a sorted batch goes below what is shown and never moves it`() {
-        val shown = listOf(item("a", rating = 9f), item("b", rating = 5f))
-        val batch = listOf(item("c", rating = 6f), item("d", rating = 9.5f), item("a", rating = 9f))
-
-        val next = appendDiscoverSortedBatch(shown, batch, DiscoverFilters(sort = DiscoverSort.RATING))
-
-        // "d" rates higher than everything, but it arrived later, so it leads the new batch only.
-        assertEquals(listOf("a", "b", "d", "c"), next.map { it.id })
-    }
-
-    @Test
-    fun `a sorted batch keeps only what the filters keep`() {
-        val batch = listOf(item("low", rating = 4f), item("high", rating = 8f))
-
-        val next = appendDiscoverSortedBatch(emptyList(), batch, DiscoverFilters(minRating = 7, sort = DiscoverSort.RATING))
-
-        assertEquals(listOf("high"), next.map { it.id })
-    }
-
-    @Test
     fun `stored filters come back as they were saved`() {
         val filters = DiscoverFilters(
             yearRange = DiscoverYearRange(from = null, to = 1979),
@@ -255,24 +235,29 @@ class DiscoverBrowseTest {
 
         assertEquals(filters, filters.toStored().toDiscoverFilters())
         assertEquals(DiscoverFilters(), DiscoverFilters().toStored().toDiscoverFilters())
+        assertEquals(DISCOVER_DEFAULT_FILTERS, DISCOVER_DEFAULT_FILTERS.toStored().toDiscoverFilters())
     }
 
     @Test
     fun `unreadable stored filters fall back to the defaults`() {
         val stored = com.fetch.tv.data.local.StoredDiscoverFilters(sort = "SHUFFLE", minRating = 3, yearRange = "soon")
 
-        assertEquals(DiscoverFilters(), stored.toDiscoverFilters())
+        // Hide watched never stored reads as Discover's default, on.
+        assertEquals(DISCOVER_DEFAULT_FILTERS, stored.toDiscoverFilters())
+        assertEquals(DiscoverFilters(), stored.copy(hideWatched = false).toDiscoverFilters())
     }
 
     // Shelves (#858)
 
     @Test
-    fun `shelves show only while no genre or filter is set`() {
+    fun `shelves show only while no genre or filter is set, Hide watched aside`() {
         assertTrue(discoverShowsShelves(DiscoverFilters(), genre = null))
         assertFalse(discoverShowsShelves(DiscoverFilters(), genre = "Drama"))
         assertFalse(discoverShowsShelves(DiscoverFilters(minRating = 7), genre = null))
         assertFalse(discoverShowsShelves(DiscoverFilters(sort = DiscoverSort.TITLE), genre = null))
-        assertFalse(discoverShowsShelves(DiscoverFilters(hideWatched = true), genre = null))
+        assertFalse(discoverShowsShelves(DiscoverFilters(yearRange = DiscoverYearRange(2020, 2029)), genre = null))
+        // On by default: it doesn't hide the shelves.
+        assertTrue(discoverShowsShelves(DISCOVER_DEFAULT_FILTERS, genre = null))
     }
 
     @Test
@@ -288,55 +273,43 @@ class DiscoverBrowseTest {
         assertEquals("top", discoverTrendingCatalog(catalogs, "movie")?.catalogId)
         assertEquals("series", discoverTrendingCatalog(catalogs, "series")?.type)
         assertNull(discoverTrendingCatalog(listOf(catalog("featured", "movie"), catalog("stopwatch", "movie")), "movie"))
+        // Never the TMDB catalog the grid itself reads.
+        val tmdb = tmdbCatalog("movie").copy(catalogName = "Popular")
+        assertNull(discoverTrendingCatalog(listOf(tmdb), "movie"))
+        assertEquals("top", discoverTrendingCatalog(listOf(tmdb, catalog("top", "movie")), "movie")?.catalogId)
+    }
+
+    // TMDB catalogs (DiscoverTmdb.kt)
+
+    @Test
+    fun `a type browsed through TMDB asks TMDB alone, with TMDB's genres`() {
+        val catalogs = listOf(
+            catalog("top", "movie", genres = listOf("Sci-Fi")),
+            tmdbCatalog("movie", "Science Fiction", "Drama"),
+            catalog("anime", "anime", genres = listOf("Mecha"))
+        )
+
+        assertTrue(discoverFiltersAtSource(catalogs, "movie"))
+        assertFalse(discoverFiltersAtSource(catalogs, "anime"))
+        assertEquals(listOf("tmdb_discover"), selectDiscoverSources(catalogs, "movie", genre = null).map { it.catalogId })
+        assertEquals(listOf("tmdb_discover"), selectDiscoverSources(catalogs, "movie", genre = "drama").map { it.catalogId })
+        assertTrue("a genre TMDB doesn't list asks nothing", selectDiscoverSources(catalogs, "movie", genre = "Sci-Fi").isEmpty())
+        assertEquals(listOf("Science Fiction", "Drama"), discoverGenres(catalogs, "movie"))
+        assertEquals(listOf("Mecha"), discoverGenres(catalogs, "anime"))
     }
 
     @Test
-    fun `library seeds come from the most recently saved titles of the type, most shared first`() {
-        val entries = listOf(
-            libraryEntry("old", "movie", listOf("Western"), listedAt = 1),
-            libraryEntry("a", "movie", listOf("Drama", "Crime"), listedAt = 100),
-            libraryEntry("b", "movie", listOf("crime"), listedAt = 90),
-            libraryEntry("s", "series", listOf("Comedy"), listedAt = 200)
-        )
-
-        val seeds = discoverLibrarySeedGenres(entries, "movie")
-
-        assertEquals("Crime", seeds.first())
-        assertTrue("Drama" in seeds)
-        assertTrue(discoverLibrarySeedGenres(entries, "anime").isEmpty())
-    }
-
-    @Test
-    fun `because it's in your library keeps catalog order and leaves out saved and watched titles`() {
-        val items = listOf(
-            item("one", genres = listOf("Drama")),
-            item("two", genres = listOf("Drama", "Crime")),
-            item("saved", genres = listOf("Drama", "Crime")),
-            item("watched", genres = listOf("Crime")),
-            item("other", genres = listOf("Horror"))
-        )
-
-        val shelf = discoverBecauseInLibrary(
-            items = items,
-            seedGenres = listOf("crime", "Drama"),
-            isSaved = { it.id == "saved" },
-            isWatched = { it.id == "watched" }
-        )
-
-        assertEquals(listOf("one", "two"), shelf.map { it.id })
-        assertTrue(discoverBecauseInLibrary(items, emptyList(), { false }, { false }).isEmpty())
-    }
-
-    @Test
-    fun `new this year keeps the loaded titles released this year`() {
-        val items = listOf(item("now", releaseInfo = "2026"), item("then", releaseInfo = "2019"), item("range", releaseInfo = "2026–"))
-
-        assertEquals(listOf("now", "range"), discoverNewThisYear(items, currentYear = 2026).map { it.id })
+    fun `addon catalogs keep only Hide watched of the filters`() {
+        val filters = DiscoverFilters(DiscoverYearRange(1990, 1999), minRating = 7, sort = DiscoverSort.RATING, hideWatched = true)
+        assertEquals(filters, filters.supportedBy(filtersAtSource = true))
+        assertEquals(DiscoverFilters(hideWatched = true), filters.supportedBy(filtersAtSource = false))
+        assertTrue(filters.queriesSource)
+        assertFalse(DISCOVER_DEFAULT_FILTERS.queriesSource)
     }
 
     @Test
     fun `shelf focus keys round-trip and grid keys are not shelf keys`() {
-        assertEquals("library" to "movie:a|b", parseDiscoverShelfFocusKey(discoverShelfFocusKey("library", "movie:a|b")))
+        assertEquals("trending" to "movie:a|b", parseDiscoverShelfFocusKey(discoverShelfFocusKey("trending", "movie:a|b")))
         assertNull(parseDiscoverShelfFocusKey(discoverItemKey(item("a"))))
         assertNull(parseDiscoverShelfFocusKey(null))
     }
@@ -348,17 +321,17 @@ class DiscoverBrowseTest {
         val c = item("c")
         fun shelves(vararg items: MetaPreview) = listOf(
             DiscoverShelf(
-                id = "library",
+                id = "trending",
                 row = com.fetch.tv.domain.model.CatalogRow(
                     addonId = "x", addonName = "", addonBaseUrl = "", catalogId = "x", catalogName = "",
                     type = ContentType.MOVIE, items = items.toList()
                 )
             )
         )
-        val key = discoverShelfFocusKey("library", discoverItemKey(b))
+        val key = discoverShelfFocusKey("trending", discoverItemKey(b))
 
-        assertEquals("library" to 1, resolveDiscoverShelfFocus(key, shelves(a, b, c)))
-        assertEquals("library" to 0, resolveDiscoverShelfFocus(key, shelves(b, c)))
+        assertEquals("trending" to 1, resolveDiscoverShelfFocus(key, shelves(a, b, c)))
+        assertEquals("trending" to 0, resolveDiscoverShelfFocus(key, shelves(b, c)))
         assertNull(resolveDiscoverShelfFocus(key, shelves(a, c)))
     }
 
@@ -368,22 +341,6 @@ class DiscoverBrowseTest {
         assertTrue(isDiscoverItemWatched(preview, watchedMovieIds = setOf("tt42"), watchedSeriesIds = emptySet()))
         assertFalse(isDiscoverItemWatched(preview, watchedMovieIds = emptySet(), watchedSeriesIds = setOf("tt42")))
     }
-
-    private fun libraryEntry(id: String, type: String, genres: List<String>, listedAt: Long) =
-        com.fetch.tv.domain.model.LibraryEntry(
-            id = id,
-            type = type,
-            name = id,
-            poster = null,
-            background = null,
-            logo = null,
-            description = null,
-            releaseInfo = null,
-            imdbRating = null,
-            genres = genres,
-            addonBaseUrl = null,
-            listedAt = listedAt
-        )
 
     private fun catalog(
         key: String,
@@ -405,6 +362,19 @@ class DiscoverBrowseTest {
         defaultGenre = defaultGenre
     )
 
+    private fun tmdbCatalog(type: String, vararg genres: String) = DiscoverCatalog(
+        addonId = DISCOVER_TMDB_ADDON_ID,
+        addonName = "TMDB",
+        addonBaseUrl = "",
+        catalogId = DISCOVER_TMDB_CATALOG_ID,
+        catalogName = "TMDB",
+        type = type,
+        genres = genres.toList(),
+        supportsSkip = true,
+        skipStep = DISCOVER_TMDB_PAGE_SIZE,
+        tmdb = DiscoverTmdbConfig("en", genres.withIndex().associate { (index, name) -> name to index + 1 })
+    )
+
     @Test
     fun `hide watched leaves out watched titles and counts as narrowing (#857)`() {
         val items = listOf(item("a"), item("b"), item("c"))
@@ -414,27 +384,17 @@ class DiscoverBrowseTest {
     }
 
     @Test
-    fun `include unrated keeps titles with no rating beside a minimum rating (#857)`() {
-        val items = listOf(item("high", rating = 8.2f), item("low", rating = 5.1f), item("none"))
-        assertEquals(listOf("high"), applyDiscoverFilters(items, DiscoverFilters(minRating = 7)).map { it.id })
-        assertEquals(
-            listOf("high", "none"),
-            applyDiscoverFilters(items, DiscoverFilters(minRating = 7, includeUnrated = true)).map { it.id }
-        )
-    }
-
-    @Test
-    fun `reset shows once anything is set, sort and include unrated included (#857)`() {
-        assertEquals(false, DiscoverFilters().anySet)
-        assertTrue(DiscoverFilters(sort = DiscoverSort.TITLE).anySet)
-        assertTrue(DiscoverFilters(includeUnrated = true).anySet)
-        assertTrue(DiscoverFilters(hideWatched = true).anySet)
+    fun `reset shows once anything is away from Discover's defaults (#857)`() {
+        assertFalse(DISCOVER_DEFAULT_FILTERS.anySet)
+        assertTrue(DISCOVER_DEFAULT_FILTERS.copy(sort = DiscoverSort.TITLE).anySet)
+        assertTrue("Hide watched turned off", DiscoverFilters().anySet)
     }
 
     @Test
     fun `the toggles survive being stored (#857)`() {
-        val filters = DiscoverFilters(minRating = 6, sort = DiscoverSort.RATING, hideWatched = true, includeUnrated = true)
+        val filters = DiscoverFilters(minRating = 6, sort = DiscoverSort.RATING, hideWatched = true)
         assertEquals(filters, filters.toStored().toDiscoverFilters())
+        assertEquals(filters.copy(hideWatched = false), filters.copy(hideWatched = false).toStored().toDiscoverFilters())
     }
 
     @Test

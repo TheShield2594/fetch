@@ -14,14 +14,13 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
-    <!-- Layout setting for the art and details over Discover and the Library that follow the focused card (#852). -->
-    <string name="layout_browse_hero">Hero on Discover and Library</string>
+    <!-- Layout setting for the art and details over the Library that follow the focused card (#852). Discover has none. -->
+    <string name="layout_browse_hero">Hero on the Library</string>
     <string name="layout_browse_hero_sub">Show the focused title’s art, logo and details above the grid.</string>
 
     <!-- TalkBack state of a card whose title is on the watchlist or a list (#857). -->
     <string name="card_state_saved">Saved</string>
-    <!-- Discover filter chips (#857): keep unrated titles with a minimum rating, and clear every filter. -->
-    <string name="discover_include_unrated">Include unrated</string>
+    <!-- Discover's chip that puts the genre and every filter back to their defaults (#857). -->
     <string name="discover_reset_filters">Reset</string>
 
     <!-- The corner chip on a card that starts at once; shown when the stream's quality isn't known (#854). -->
@@ -44,8 +43,6 @@
     <!-- Discover shelves over the grid (#858) -->
     <string name="discover_shelf_trending">Trending now</string>
     <string name="discover_shelf_genres">Genres</string>
-    <string name="discover_shelf_because_library">Because it\'s in your library</string>
-    <string name="discover_shelf_new_this_year">New this year</string>
     <string name="discover_shelf_all_movies">All movies</string>
     <string name="discover_shelf_all_series">All series</string>
     <string name="discover_shelf_all_titles">All titles</string>

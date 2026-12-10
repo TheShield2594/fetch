@@ -30,9 +30,7 @@
         <item quantity="other">%1$d naslova</item>
     </plurals>
     <string name="library_card_ready">Spremno</string>
-    <string name="layout_browse_hero">Istaknuti prikaz u Otkrij i Biblioteci</string>
     <string name="layout_browse_hero_sub">Prikazuje sliku, logotip i pojedinosti odabranog naslova iznad mreže.</string>
     <string name="card_state_saved">Spremljeno</string>
-    <string name="discover_include_unrated">Uključi bez ocjene</string>
     <string name="discover_reset_filters">Poništi</string>
 </resources>

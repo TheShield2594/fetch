@@ -29,9 +29,7 @@
         <item quantity="other">%1$d titels</item>
     </plurals>
     <string name="library_card_ready">Klaar</string>
-    <string name="layout_browse_hero">Uitgelicht in Ontdekken en Bibliotheek</string>
     <string name="layout_browse_hero_sub">Toont de afbeelding, het logo en de details van de geselecteerde titel boven het raster.</string>
     <string name="card_state_saved">Opgeslagen</string>
-    <string name="discover_include_unrated">Zonder beoordeling meenemen</string>
     <string name="discover_reset_filters">Herstellen</string>
 </resources>

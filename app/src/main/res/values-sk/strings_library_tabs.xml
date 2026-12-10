@@ -31,9 +31,7 @@
         <item quantity="other">%1$d titulov</item>
     </plurals>
     <string name="library_card_ready">Pripravené</string>
-    <string name="layout_browse_hero">Úvodný pás v Objavovať a Knižnici</string>
     <string name="layout_browse_hero_sub">Zobrazí obrázok, logo a podrobnosti vybraného titulu nad mriežkou.</string>
     <string name="card_state_saved">Uložené</string>
-    <string name="discover_include_unrated">Vrátane nehodnotených</string>
     <string name="discover_reset_filters">Obnoviť</string>
 </resources>

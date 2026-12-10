@@ -32,9 +32,7 @@
         <item quantity="other">%1$d Titel</item>
     </plurals>
     <string name="library_card_ready">Bereit</string>
-    <string name="layout_browse_hero">Hero in Entdecken und Bibliothek</string>
     <string name="layout_browse_hero_sub">Zeigt Bild, Logo und Details des ausgewählten Titels über dem Raster.</string>
     <string name="card_state_saved">Gespeichert</string>
-    <string name="discover_include_unrated">Ohne Bewertung einbeziehen</string>
     <string name="discover_reset_filters">Zurücksetzen</string>
 </resources>

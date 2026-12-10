@@ -30,9 +30,7 @@
         <item quantity="other">%1$d títulos</item>
     </plurals>
     <string name="library_card_ready">Listo</string>
-    <string name="layout_browse_hero">Portada en Descubrir y Biblioteca</string>
     <string name="layout_browse_hero_sub">Muestra la imagen, el logo y los detalles del título seleccionado sobre la cuadrícula.</string>
     <string name="card_state_saved">Guardado</string>
-    <string name="discover_include_unrated">Incluir sin valoración</string>
     <string name="discover_reset_filters">Restablecer</string>
 </resources>

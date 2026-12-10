@@ -34,10 +34,7 @@ fun DiscoverScreen(
     val watchedSeriesIds by viewModel.watchedSeriesIds.collectAsStateWithLifecycle()
     val progressByContentId by viewModel.progressByContentId.collectAsStateWithLifecycle()
     val libraryIds by viewModel.libraryIds.collectAsStateWithLifecycle()
-    val librarySeedGenres by viewModel.librarySeedGenres.collectAsStateWithLifecycle()
     val quickPlayAllowed by viewModel.quickPlayAllowed.collectAsStateWithLifecycle()
-    val heroSetting by viewModel.heroEnabled.collectAsStateWithLifecycle()
-    val metaCacheVersion by viewModel.metaCacheVersion.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     // The focused title's key, not its index, so it survives re-sorts and new pages (#844).
     var discoverFocusedItemKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -77,9 +74,6 @@ fun DiscoverScreen(
             watchedMovieIds = watchedMovieIds,
             watchedSeriesIds = watchedSeriesIds,
             progressByContentId = progressByContentId,
-            heroEnabled = heroSetting,
-            heroMetaVersion = metaCacheVersion,
-            cachedMeta = viewModel::cachedMeta,
             focusedItemKey = discoverFocusedItemKey,
             shouldRestoreFocusedItem = restoreDiscoverFocus,
             restorePending = restoreDiscoverFocus || pendingDiscoverRestoreOnResume,
@@ -94,7 +88,6 @@ fun DiscoverScreen(
                 discoverFocusedItemKey = discoverItemKey(item)
                 viewModel.prefetchMetaOnFocus(item.id, item.rawType)
             },
-            librarySeedGenres = librarySeedGenres,
             onShelfItemFocused = { key, item ->
                 discoverFocusedItemKey = key
                 viewModel.prefetchMetaOnFocus(item.id, item.rawType)
@@ -130,19 +123,15 @@ fun DiscoverScreen(
                 discoverFocusedItemKey = null
                 viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
             },
-            onToggleIncludeUnrated = {
-                discoverFocusedItemKey = null
-                viewModel.onEvent(DiscoverEvent.ToggleIncludeUnrated)
-            },
             onResetFilters = {
                 discoverFocusedItemKey = null
                 viewModel.onEvent(DiscoverEvent.ResetFilters)
             },
-            // The empty grid's Clear filters resets the genre and sort too, since the genre is
-            // often what emptied it (#849): the same as the Reset chip.
+            // The empty grid's Clear filters drops the genre too, since the genre is often what
+            // emptied it (#849), and Hide watched, which is on by default.
             onClearFilters = {
                 discoverFocusedItemKey = null
-                viewModel.onEvent(DiscoverEvent.ResetFilters)
+                viewModel.onEvent(DiscoverEvent.ClearFilters)
             },
             onLoadMore = { viewModel.onEvent(DiscoverEvent.LoadNextResults) },
             onRetry = { viewModel.onEvent(DiscoverEvent.Retry) },

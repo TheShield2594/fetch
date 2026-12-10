@@ -2282,26 +2282,19 @@
     <string name="discover_sort_rating">Highest rated</string>
     <string name="discover_sort_newest">Newest</string>
     <string name="discover_sort_title">Title A–Z</string>
+    <!-- Discover's default order for movies and series browsed through TMDB: its popularity order. -->
+    <string name="discover_sort_popular">Popular</string>
     <plurals name="discover_source_count">
         <item quantity="one">From %d catalog</item>
         <item quantity="other">From %d catalogs</item>
     </plurals>
-    <!-- Discover's summary line under a Rating, Newest or Title sort: "From 3 catalogs · 300 titles sorted". -->
-    <string name="discover_summary_sorted">%1$s · %2$s</string>
-    <plurals name="discover_sort_coverage">
-        <item quantity="one">%d title sorted</item>
-        <item quantity="other">%d titles sorted</item>
-    </plurals>
+    <!-- Discover's summary line for movies and series browsed through TMDB, after the title count. -->
+    <string name="discover_source_tmdb">From TMDB</string>
     <string name="discover_clear_filters">Clear filters</string>
     <string name="discover_empty_filtered_title">Nothing matches these filters</string>
     <string name="discover_empty_filtered_subtitle">Try a wider year range or a lower rating</string>
-    <!-- The filtered-empty subtitle, then which catalogs the Rating filter leaves out (#864). -->
-    <string name="discover_empty_filtered_subtitle_with_note">%1$s. %2$s.</string>
-    <!-- Under a Rating filter: catalogs whose titles come with no ratings, which the filter leaves out (#864). -->
-    <plurals name="discover_unrated_sources_left_out">
-        <item quantity="one">%d catalog sends no ratings and is left out</item>
-        <item quantity="other">%d catalogs send no ratings and are left out</item>
-    </plurals>
+    <!-- An empty Discover grid when no year or rating is set: the genre or Hide watched emptied it. -->
+    <string name="discover_empty_filtered_subtitle_clear">Try another genre, or clear the filters to include what you\'ve watched</string>
     <string name="discover_empty_no_catalogs_title">No catalogs to browse</string>
     <string name="discover_empty_no_catalogs_subtitle">Add a source with catalogs to browse them here</string>
     <string name="discover_empty_no_content_title">No content found</string>

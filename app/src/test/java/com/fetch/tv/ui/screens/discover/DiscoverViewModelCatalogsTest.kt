@@ -38,8 +38,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Discover's catalogs follow addon changes, stale results are fetched again on entry, a failed
- * load offers Retry (#845), and a Rating filter leaves catalogs without ratings out of paging (#864).
+ * Discover's catalogs follow addon changes, stale results are fetched again on entry, and a failed
+ * load offers Retry (#845).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverViewModelCatalogsTest {
@@ -54,47 +54,6 @@ class DiscoverViewModelCatalogsTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-    }
-
-    @Test
-    fun `a rating filter stops paging catalogs that send no ratings (#864)`() = runTest(mainDispatcher) {
-        val catalogs = FakeCatalogs()
-        val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated", "unrated"))))
-        viewModel.ensureLoaded()
-        advanceUntilIdle()
-        assertEquals(1, catalogs.requests("unrated"))
-
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertTrue("the rated catalog keeps paging", catalogs.requests("rated") > 1)
-        assertEquals("the unrated catalog is not asked again", 1, catalogs.requests("unrated"))
-        assertEquals(1, state.unratedSourceCount)
-        assertTrue(state.results.all { (it.imdbRating ?: 0f) >= 7f })
-        assertTrue(state.hasMore)
-
-        // Clearing the filter brings the unrated catalog back into paging.
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(null))
-        advanceUntilIdle()
-        viewModel.onEvent(DiscoverEvent.LoadNextResults)
-        advanceUntilIdle()
-        assertEquals(2, catalogs.requests("unrated"))
-    }
-
-    @Test
-    fun `include unrated keeps paging catalogs without ratings (#864)`() = runTest(mainDispatcher) {
-        val catalogs = FakeCatalogs()
-        val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated", "unrated"))))
-        viewModel.ensureLoaded()
-        advanceUntilIdle()
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
-        viewModel.onEvent(DiscoverEvent.ToggleIncludeUnrated)
-        advanceUntilIdle()
-        viewModel.onEvent(DiscoverEvent.LoadNextResults)
-        advanceUntilIdle()
-
-        assertTrue(catalogs.requests("unrated") > 1)
     }
 
     @Test
@@ -238,11 +197,12 @@ class DiscoverViewModelCatalogsTest {
     @Test
     fun `a filter set during a failed refresh applies to the grid put back (#845)`() = runTest(mainDispatcher) {
         val catalogs = FakeCatalogs()
-        val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))))
+        val viewModel = newViewModel(catalogs, MutableStateFlow(listOf(addon("rated"))), watchedMovies = flowOf(setOf("rated3")))
         var now = 0L
         viewModel.clockMs = { now }
         viewModel.ensureLoaded()
         advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.results.none { it.id == "rated3" })
 
         catalogs.failing = true
         val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -250,13 +210,13 @@ class DiscoverViewModelCatalogsTest {
         now = 31 * 60 * 1000L
         viewModel.ensureLoaded()
         runCurrent()
-        viewModel.onEvent(DiscoverEvent.SelectMinRating(7))
+        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
         hold.complete(Unit)
         advanceUntilIdle()
 
         val results = viewModel.uiState.value.results
         assertTrue(results.isNotEmpty())
-        assertTrue(results.all { (it.imdbRating ?: 0f) >= 7f })
+        assertTrue("Hide watched, turned off meanwhile, no longer hides it", results.any { it.id == "rated3" })
     }
 
     @Test
@@ -268,8 +228,8 @@ class DiscoverViewModelCatalogsTest {
         viewModel.clockMs = { now }
         viewModel.ensureLoaded()
         advanceUntilIdle()
-        viewModel.onEvent(DiscoverEvent.ToggleHideWatched)
-        advanceUntilIdle()
+        // Hide watched is on by default.
+        assertTrue(viewModel.uiState.value.filters.hideWatched)
         val before = viewModel.uiState.value.results.map { it.id }
         val title = before[3]
 
@@ -473,7 +433,10 @@ class DiscoverViewModelCatalogsTest {
             catalogRepository = repository,
             serverCatalog = mockk { every { searchAddons } returns flowOf(emptyList()) },
             metaRepository = mockk(relaxed = true),
-            discoverSelectionDataStore = mockk(relaxed = true),
+            discoverSelectionDataStore = mockk(relaxed = true) {
+                io.mockk.coEvery { getSelectedType() } returns null
+                io.mockk.coEvery { getFilters(any()) } returns com.fetch.tv.data.local.StoredDiscoverFilters()
+            },
             layoutPreferenceDataStore = layoutPreferences,
             watchProgressRepository = watchProgress,
             watchedSeriesStateHolder = watchedSeries,
@@ -481,6 +444,7 @@ class DiscoverViewModelCatalogsTest {
             parentalControls = com.fetch.tv.unrestrictedParentalControls(),
             libraryRepository = mockk { every { libraryItems } returns flowOf(emptyList()) },
             titleVisibility = com.fetch.tv.unfilteredTitleVisibility(),
+            tmdbDiscover = noTmdb(),
             context = mockk<Context>(relaxed = true)
         )
     }

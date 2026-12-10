@@ -4,15 +4,18 @@ import com.fetch.tv.domain.model.MetaPreview
 import java.util.Locale
 
 /**
- * Discover browses every addon catalog of the chosen type at once. This file holds the pure parts:
- * which catalogs to ask, how their pages merge, and the year, rating and sort filters, which run on
- * the merged items because addon catalogs only take a genre. A sort therefore orders the titles
- * loaded, not the whole catalog: it covers a fixed batch at a time, and says how many.
+ * Discover browses every addon catalog of the chosen type at once, or, for movies and series with
+ * TMDB on, TMDB's discover endpoint (DiscoverTmdb.kt). This file holds the pure parts: which
+ * catalogs to ask, how their pages merge, and the filters. Year, rating and sort are sent to TMDB,
+ * which applies them to the whole catalog; addon catalogs only take a genre, so on them Discover
+ * offers the genre and Hide watched alone rather than filters that could only cover a sample.
+ *
+ * See all still filters and sorts its one loaded row on the device with [applyDiscoverFilters].
  */
 
-/** Order of the merged Discover grid. */
+/** Order of the Discover grid (and of See all's row). */
 enum class DiscoverSort {
-    /** Interleaved catalog order: each catalog's first title, then each one's second, and so on. */
+    /** Catalog order: TMDB's popularity order, or each addon catalog's first title, then each one's second. */
     CATALOG,
     RATING,
     NEWEST,
@@ -30,29 +33,36 @@ data class DiscoverFilters(
     /** Lowest IMDb rating kept, or null for any rating (unrated titles included). */
     val minRating: Int? = null,
     val sort: DiscoverSort = DiscoverSort.CATALOG,
-    /** Leaves out titles already watched, as See all can (#857). */
-    val hideWatched: Boolean = false,
-    /** With a minimum rating, keeps titles that have no rating at all (#857). */
-    val includeUnrated: Boolean = false
+    /** Leaves out titles already watched (#857); on by default in Discover, off in See all. */
+    val hideWatched: Boolean = false
 ) {
     val narrowsResults: Boolean
         get() = yearRange != null || minRating != null || hideWatched
 
-    /** A minimum rating without "Include unrated": titles with no rating are left out (#864). */
-    val excludesUnrated: Boolean
-        get() = minRating != null && !includeUnrated
-
-    /** Anything set away from Discover's defaults, which the Reset chip clears (#857). */
-    val anySet: Boolean
-        get() = narrowsResults || sorted || includeUnrated
-
-    /**
-     * Whether the grid is re-ordered (Rating, Newest, Title). Sorted grids load and sort a fixed
-     * batch of titles at a time, so a page arriving never moves titles already shown (#843).
-     */
+    /** Whether the grid is re-ordered (Rating, Newest, Title) rather than in catalog order. */
     val sorted: Boolean
         get() = sort != DiscoverSort.CATALOG
+
+    /** Year, rating or sort set: what Discover sends to TMDB rather than applies on the device. */
+    val queriesSource: Boolean
+        get() = yearRange != null || minRating != null || sorted
+
+    /** Anything away from Discover's defaults ([DISCOVER_DEFAULT_FILTERS]), which the Reset chip clears (#857). */
+    val anySet: Boolean
+        get() = this != DISCOVER_DEFAULT_FILTERS
+
+    /** Only what Discover applies to loaded titles on the device: Hide watched. */
+    fun forDevice(): DiscoverFilters = DiscoverFilters(hideWatched = hideWatched)
+
+    /** What a catalog that can't take year, rating or sort keeps of these filters. */
+    fun supportedBy(filtersAtSource: Boolean): DiscoverFilters = if (filtersAtSource) this else forDevice()
 }
+
+/** Discover opens with watched titles left out: it is for finding something new. */
+internal val DISCOVER_DEFAULT_FILTERS = DiscoverFilters(hideWatched = true)
+
+/** What "Clear filters" sets when a filtered grid comes back empty: nothing narrowing it, Hide watched included. */
+internal val DISCOVER_CLEARED_FILTERS = DiscoverFilters()
 
 /** Rating thresholds offered by the Rating filter. */
 internal val DISCOVER_RATING_THRESHOLDS: List<Int> = listOf(5, 6, 7, 8)
@@ -111,25 +121,39 @@ internal fun resolveDiscoverType(
 internal fun isNoGenreOption(genre: String): Boolean =
     genre.isBlank() || genre.trim().equals("none", ignoreCase = true)
 
-/** Every genre any catalog of [type] offers, de-duplicated ignoring case, first spelling kept. */
+/** The TMDB catalog Discover browses [type] through, or null when that type uses the addons' catalogs. */
+internal fun discoverTmdbCatalog(catalogs: List<DiscoverCatalog>, type: String): DiscoverCatalog? =
+    catalogs.firstOrNull { it.type == type && it.tmdb != null }
+
+/** Whether [type] is browsed through TMDB, which takes year, rating and sort as well as genre. */
+internal fun discoverFiltersAtSource(catalogs: List<DiscoverCatalog>, type: String): Boolean =
+    discoverTmdbCatalog(catalogs, type) != null
+
+/**
+ * Every genre any catalog of [type] offers, de-duplicated ignoring case, first spelling kept. A
+ * type browsed through TMDB offers TMDB's genres only, since only its catalog is asked.
+ */
 internal fun discoverGenres(catalogs: List<DiscoverCatalog>, type: String): List<String> =
-    catalogs.asSequence()
-        .filter { it.type == type }
+    (discoverTmdbCatalog(catalogs, type)?.let(::listOf) ?: catalogs.filter { it.type == type && it.tmdb == null })
+        .asSequence()
         .flatMap { it.genres.asSequence() }
         .filterNot(::isNoGenreOption)
         .distinctBy { it.trim().lowercase(Locale.ROOT) }
         .toList()
 
 /**
- * The catalogs a Discover query asks. With a genre, only catalogs that list it. Without one, every
- * catalog that can be browsed without a genre; only when none of those exist do genre-required
- * catalogs join, on their default genre.
+ * The catalogs a Discover query asks. A type browsed through TMDB asks TMDB alone. Otherwise, with
+ * a genre, only catalogs that list it. Without one, every catalog that can be browsed without a
+ * genre; only when none of those exist do genre-required catalogs join, on their default genre.
  */
 internal fun selectDiscoverSources(
     catalogs: List<DiscoverCatalog>,
     type: String,
     genre: String?
 ): List<DiscoverCatalog> {
+    discoverTmdbCatalog(catalogs, type)?.let { tmdb ->
+        return if (genre.isNullOrBlank() || tmdb.genres.any { it.equals(genre, ignoreCase = true) }) listOf(tmdb) else emptyList()
+    }
     val ofType = catalogs.filter { it.type == type }
     if (!genre.isNullOrBlank()) {
         return ofType.filter { catalog -> catalog.genres.any { it.equals(genre, ignoreCase = true) } }
@@ -190,7 +214,7 @@ internal fun applyDiscoverFilters(
         items.filter { item ->
             val yearOk = yearRange == null || item.discoverYear()?.let { it in yearRange } == true
             val rating = item.imdbRating
-            val ratingOk = minRating == null || (rating ?: -1f) >= minRating || (filters.includeUnrated && rating == null)
+            val ratingOk = minRating == null || (rating ?: -1f) >= minRating
             val watchedOk = !filters.hideWatched || !isWatched(item)
             yearOk && ratingOk && watchedOk
         }
@@ -208,33 +232,19 @@ internal fun applyDiscoverFilters(
     }
 }
 
-/**
- * Appends one sorted batch to a sorted grid (#843): [batch] (titles loaded since the last batch)
- * is filtered and sorted on its own and goes below [shown], so titles already on screen never move.
- */
-internal fun appendDiscoverSortedBatch(
-    shown: List<MetaPreview>,
-    batch: List<MetaPreview>,
-    filters: DiscoverFilters,
-    isWatched: (MetaPreview) -> Boolean = { false }
-): List<MetaPreview> {
-    if (batch.isEmpty()) return shown
-    val seen = shown.mapTo(HashSet(shown.size * 2)) { discoverItemKey(it) }
-    val added = applyDiscoverFilters(batch, filters, isWatched).filter { seen.add(discoverItemKey(it)) }
-    return if (added.isEmpty()) shown else shown + added
-}
-
 /** [DiscoverFilters] as stored per profile (#851). */
 internal fun DiscoverFilters.toStored(): com.fetch.tv.data.local.StoredDiscoverFilters =
     com.fetch.tv.data.local.StoredDiscoverFilters(
         sort = sort.takeIf { it != DiscoverSort.CATALOG }?.name,
         minRating = minRating,
         yearRange = yearRange?.let { "${it.from ?: ""}..${it.to ?: ""}" },
-        hideWatched = hideWatched,
-        includeUnrated = includeUnrated
+        hideWatched = hideWatched
     )
 
-/** Stored filters back as [DiscoverFilters]; anything unreadable falls back to its default. */
+/**
+ * Stored filters back as [DiscoverFilters]; anything unreadable falls back to its default, and
+ * Hide watched never stored falls back to Discover's default, on.
+ */
 internal fun com.fetch.tv.data.local.StoredDiscoverFilters.toDiscoverFilters(): DiscoverFilters {
     val range = yearRange?.split("..")?.takeIf { it.size == 2 }?.let { (from, to) ->
         DiscoverYearRange(from = from.toIntOrNull(), to = to.toIntOrNull())
@@ -244,28 +254,25 @@ internal fun com.fetch.tv.data.local.StoredDiscoverFilters.toDiscoverFilters(): 
         yearRange = range,
         minRating = minRating?.takeIf { it in DISCOVER_RATING_THRESHOLDS },
         sort = DiscoverSort.entries.firstOrNull { it.name == sort } ?: DiscoverSort.CATALOG,
-        hideWatched = hideWatched,
-        includeUnrated = includeUnrated
+        hideWatched = hideWatched ?: DISCOVER_DEFAULT_FILTERS.hideWatched
     )
 }
 
 /*
- * Shelves above the grid (#858). With no genre or filter set, Discover opens on a few rows that
- * suggest where to start, then the full grid under an "All movies" heading. Any filter hides them.
+ * Shelves above the grid (#858). With no genre, year, rating or sort set, Discover opens on the
+ * Trending row and the genre tiles, then the full grid under an "All movies" heading. Setting one
+ * of those hides them; Hide watched, on by default, doesn't.
  */
 
 /** How many titles a Discover shelf holds. */
 internal const val DISCOVER_SHELF_SIZE = 20
 
-/** How many of the most recently saved titles seed "Because it's in your library". */
-internal const val DISCOVER_LIBRARY_SEED_COUNT = 10
-
 /** Catalog ids or names that read as popular right now; Cinemeta's is id "top", name "Popular". */
 private val TRENDING_CATALOG_PATTERN = Regex("""(?i)trending|popular|\btop\b|\bhot\b""")
 
-/** Whether the shelves show: nothing is narrowing or re-ordering the grid. */
+/** Whether the shelves show: no genre, and nothing narrowing or re-ordering the grid but Hide watched. */
 internal fun discoverShowsShelves(filters: DiscoverFilters, genre: String?): Boolean =
-    genre.isNullOrBlank() && !filters.anySet
+    genre.isNullOrBlank() && !filters.queriesSource
 
 /**
  * Whether Discover shows its shelves now: with no genre or filter set, over the grid, and over an
@@ -279,70 +286,14 @@ internal fun discoverShelvesAllowed(state: DiscoverUiState): Boolean {
 }
 
 /**
- * The catalog the Trending shelf reads: the first catalog of [type] whose id or name says it is
- * popular or trending and that can be browsed without a genre. Null when no addon has one.
+ * The catalog the Trending shelf reads: the first addon catalog of [type] whose id or name says it
+ * is popular or trending and that can be browsed without a genre. Null when no addon has one.
  */
 internal fun discoverTrendingCatalog(catalogs: List<DiscoverCatalog>, type: String): DiscoverCatalog? =
     catalogs.firstOrNull { catalog ->
         catalog.type == type &&
+            catalog.tmdb == null &&
             !catalog.genreRequired &&
             (TRENDING_CATALOG_PATTERN.containsMatchIn(catalog.catalogId) ||
                 TRENDING_CATALOG_PATTERN.containsMatchIn(catalog.catalogName))
     }
-
-/**
- * The genres of the [DISCOVER_LIBRARY_SEED_COUNT] titles of [type] saved most recently, most
- * shared first. Empty when nothing of that type is saved or none of it carries genres.
- */
-internal fun discoverLibrarySeedGenres(
-    entries: List<com.fetch.tv.domain.model.LibraryEntry>,
-    type: String
-): List<String> {
-    val recent = entries.asSequence()
-        .filter { it.type.equals(type, ignoreCase = true) && it.genres.isNotEmpty() }
-        .sortedByDescending { it.listedAt }
-        .take(DISCOVER_LIBRARY_SEED_COUNT)
-        .toList()
-    if (recent.isEmpty()) return emptyList()
-    val counts = LinkedHashMap<String, Pair<String, Int>>()
-    recent.forEach { entry ->
-        entry.genres.asSequence()
-            .filter { it.isNotBlank() }
-            .distinctBy { it.trim().lowercase(Locale.ROOT) }
-            .forEach { genre ->
-                val key = genre.trim().lowercase(Locale.ROOT)
-                val (spelling, count) = counts[key] ?: (genre.trim() to 0)
-                counts[key] = spelling to count + 1
-            }
-    }
-    return counts.values.sortedByDescending { it.second }.map { it.first }
-}
-
-/**
- * "Because it's in your library": loaded titles sharing a genre with [seedGenres], leaving out
- * anything already saved or watched. In catalog order, so a page loading under the shelf only
- * adds to its end and never moves the card in focus.
- */
-internal fun discoverBecauseInLibrary(
-    items: List<MetaPreview>,
-    seedGenres: List<String>,
-    isSaved: (MetaPreview) -> Boolean,
-    isWatched: (MetaPreview) -> Boolean,
-    limit: Int = DISCOVER_SHELF_SIZE
-): List<MetaPreview> {
-    if (seedGenres.isEmpty() || items.isEmpty()) return emptyList()
-    val seeds = seedGenres.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
-    return items.asSequence()
-        .filter { item -> item.genres.any { it.trim().lowercase(Locale.ROOT) in seeds } }
-        .filter { item -> !isSaved(item) && !isWatched(item) }
-        .take(limit)
-        .toList()
-}
-
-/** "New this year": loaded titles released in [currentYear], in catalog order. */
-internal fun discoverNewThisYear(
-    items: List<MetaPreview>,
-    currentYear: Int,
-    limit: Int = DISCOVER_SHELF_SIZE
-): List<MetaPreview> =
-    items.asSequence().filter { it.discoverYear() == currentYear }.take(limit).toList()

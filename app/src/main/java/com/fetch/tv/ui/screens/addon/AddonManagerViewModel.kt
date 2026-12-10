@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 
 @HiltViewModel
@@ -738,7 +739,9 @@ class AddonManagerViewModel @Inject constructor(
                     val newCollections = parseCollectionsFromJson(pending.proposedCollectionsJson)
                     collectionsDataStore.setCollections(newCollections)
                     collectionSyncService.triggerPush()
-                } catch (_: Exception) { }
+                } catch (_: Exception) {
+                    ensureActive()
+                }
             }
             // Apply disabled collection key changes
             if (pending.proposedDisabledCollectionKeys.isNotEmpty() || disabledHomeCatalogKeys.any { it.startsWith("collection_") }) {

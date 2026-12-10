@@ -130,6 +130,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay as coroutineDelay
 import kotlinx.coroutines.launch as coroutineLaunch
+import kotlinx.coroutines.ensureActive
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1288,7 +1289,9 @@ internal fun StreamsList(
                     .coerceIn(0, (streamListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                 try {
                     streamListState.scrollToItem(correctedFirst, streamListState.firstVisibleItemScrollOffset)
-                } catch (_: Exception) { }
+                } catch (_: Exception) {
+                    ensureActive()
+                }
                 withFrameNanos { }
                 runCatching { streamFocusRequesters[key]?.requestFocus() }
             }

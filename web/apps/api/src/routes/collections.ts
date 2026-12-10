@@ -1,7 +1,7 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { MetadataType, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { resolveProfile } from "../lib/profile.js";
+import { resolveProfile, resolveProfileParam } from "../lib/profile.js";
 import { validateCollections, validateSource } from "../lib/collections.js";
 import { fillListNames } from "../lib/list-sources.js";
 import { etagFor, parseIfMatch } from "../lib/profile-document.js";
@@ -17,6 +17,7 @@ import { regionWatchProvidersCache } from "../lib/cache.js";
 import { fetchManifest, manifestUrlForLog, normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
+import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -86,96 +87,105 @@ const writeCollectionsAtStamp = async (
   }
 };
 
+/**
+ * The Home folders document's read and save, for whichever profile the request
+ * resolved: the one in `x-profile-id` (`/collections`, as the TV asks), or the
+ * one in the path (`/profiles/:id/collections`, so a grown-up on the website
+ * can set up a kids profile's folders without switching to it).
+ */
+// A website list's source is named after the list as it is now, not as it
+// was when added (#997): the TV titles the row with it. The version stays
+// the stored one; a rename doesn't need a save to reach the TV.
+const readCollections = async (request: FastifyRequest, reply: FastifyReply) => {
+  const row = await prisma.profileCollections.findUnique({ where: { profileId: request.profileId! } });
+  const version = row?.version ?? 0;
+  reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
+  return {
+    collections: await fillListNames(request.profileId!, (row?.collections as unknown[] | undefined) ?? []),
+    updatedAt: row?.updatedAt.toISOString() ?? null,
+    version,
+  };
+};
+
+// Replaces the whole list, as saving does on the TV. Every save is the next
+// version.
+//
+// A client that must not overwrite a save it hasn't seen sends `If-Match`
+// with the version it last read ("0" when there was none): a mismatch is a
+// 412 carrying what is there now, for it to merge with and try again. The
+// check and the write are one statement, so two TVs racing on one version
+// can't both win. That is what the TV and desktop apps do.
+//
+// Without the header the save goes through whatever is stored, which is what
+// an app from before versions existed still sends. `baseUpdatedAt` is the
+// older guard the website's editor used before it sent `If-Match` (a cached
+// older page may still): a 409 on a mismatch, checked in the same statement
+// as the write.
+const writeCollections = async (request: FastifyRequest, reply: FastifyReply) => {
+  const body = (request.body ?? {}) as { collections?: unknown; baseUpdatedAt?: unknown };
+  const result = validateCollections(body.collections);
+  if (!result.ok) return reply.code(400).send({ error: result.error });
+
+  const profileId = request.profileId!;
+  const updatedAt = new Date();
+  const collections = result.value as unknown as Prisma.InputJsonValue;
+  const saved = (version: number) => {
+    reply.header("ETag", etagFor(version));
+    return { collections: result.value, updatedAt: updatedAt.toISOString(), version };
+  };
+
+  const ifMatch = parseIfMatch(request.headers["if-match"]);
+  if (ifMatch === null) return reply.code(400).send({ error: "If-Match must be a version, like \"3\"" });
+  if (ifMatch !== undefined) {
+    const stored = await writeCollectionsAtVersion(profileId, collections, ifMatch, updatedAt);
+    if (stored !== null) return saved(stored);
+
+    const current = await prisma.profileCollections.findUnique({ where: { profileId } });
+    const version = current?.version ?? 0;
+    reply.header("ETag", etagFor(version));
+    return reply.code(412).send({
+      error: "These collections were changed somewhere else since you loaded them. Reload to see the latest.",
+      code: "version_conflict",
+      version,
+      collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
+      updatedAt: current?.updatedAt.toISOString() ?? null,
+    });
+  }
+
+  if (typeof body.baseUpdatedAt === "string" || body.baseUpdatedAt === null) {
+    // The same one-statement check-and-write as `If-Match`, on the stamp
+    // instead of the version, so two saves from one stamp can't both win.
+    const base = body.baseUpdatedAt === null ? null : new Date(body.baseUpdatedAt);
+    if (base !== null && Number.isNaN(base.getTime())) {
+      return reply.code(400).send({ error: "baseUpdatedAt must be a timestamp" });
+    }
+    const stored = await writeCollectionsAtStamp(profileId, collections, base, updatedAt);
+    if (stored !== null) return saved(stored);
+
+    const current = await prisma.profileCollections.findUnique({ where: { profileId } });
+    return reply.code(409).send({
+      error: "These collections were changed somewhere else. Reload to see the latest.",
+      code: "collections_conflict",
+      collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
+      updatedAt: current?.updatedAt.toISOString() ?? null,
+      version: current?.version ?? 0,
+    });
+  }
+
+  const row = await prisma.profileCollections.upsert({
+    where: { profileId },
+    create: { profileId, collections, updatedAt, version: 1 },
+    update: { collections, updatedAt, version: { increment: 1 } },
+    select: { version: true },
+  });
+  return saved(row.version);
+};
+
 const collectionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  // A website list's source is named after the list as it is now, not as it
-  // was when added (#997): the TV titles the row with it. The version stays
-  // the stored one; a rename doesn't need a save to reach the TV.
-  app.get("/collections", async (request, reply) => {
-    const row = await prisma.profileCollections.findUnique({ where: { profileId: request.profileId! } });
-    const version = row?.version ?? 0;
-    reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
-    return {
-      collections: await fillListNames(request.profileId!, (row?.collections as unknown[] | undefined) ?? []),
-      updatedAt: row?.updatedAt.toISOString() ?? null,
-      version,
-    };
-  });
-
-  // Replaces the whole list, as saving does on the TV. Every save is the next
-  // version.
-  //
-  // A client that must not overwrite a save it hasn't seen sends `If-Match`
-  // with the version it last read ("0" when there was none): a mismatch is a
-  // 412 carrying what is there now, for it to merge with and try again. The
-  // check and the write are one statement, so two TVs racing on one version
-  // can't both win. That is what the TV and desktop apps do.
-  //
-  // Without the header the save goes through whatever is stored, which is what
-  // an app from before versions existed still sends. `baseUpdatedAt` is the
-  // older guard the website's editor used before it sent `If-Match` (a cached
-  // older page may still): a 409 on a mismatch, checked in the same statement
-  // as the write.
-  app.put<{ Body: unknown }>("/collections", async (request, reply) => {
-    const body = (request.body ?? {}) as { collections?: unknown; baseUpdatedAt?: unknown };
-    const result = validateCollections(body.collections);
-    if (!result.ok) return reply.code(400).send({ error: result.error });
-
-    const profileId = request.profileId!;
-    const updatedAt = new Date();
-    const collections = result.value as unknown as Prisma.InputJsonValue;
-    const saved = (version: number) => {
-      reply.header("ETag", etagFor(version));
-      return { collections: result.value, updatedAt: updatedAt.toISOString(), version };
-    };
-
-    const ifMatch = parseIfMatch(request.headers["if-match"]);
-    if (ifMatch === null) return reply.code(400).send({ error: "If-Match must be a version, like \"3\"" });
-    if (ifMatch !== undefined) {
-      const stored = await writeCollectionsAtVersion(profileId, collections, ifMatch, updatedAt);
-      if (stored !== null) return saved(stored);
-
-      const current = await prisma.profileCollections.findUnique({ where: { profileId } });
-      const version = current?.version ?? 0;
-      reply.header("ETag", etagFor(version));
-      return reply.code(412).send({
-        error: "These collections were changed somewhere else since you loaded them. Reload to see the latest.",
-        code: "version_conflict",
-        version,
-        collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
-        updatedAt: current?.updatedAt.toISOString() ?? null,
-      });
-    }
-
-    if (typeof body.baseUpdatedAt === "string" || body.baseUpdatedAt === null) {
-      // The same one-statement check-and-write as `If-Match`, on the stamp
-      // instead of the version, so two saves from one stamp can't both win.
-      const base = body.baseUpdatedAt === null ? null : new Date(body.baseUpdatedAt);
-      if (base !== null && Number.isNaN(base.getTime())) {
-        return reply.code(400).send({ error: "baseUpdatedAt must be a timestamp" });
-      }
-      const stored = await writeCollectionsAtStamp(profileId, collections, base, updatedAt);
-      if (stored !== null) return saved(stored);
-
-      const current = await prisma.profileCollections.findUnique({ where: { profileId } });
-      return reply.code(409).send({
-        error: "These collections were changed somewhere else. Reload to see the latest.",
-        code: "collections_conflict",
-        collections: await fillListNames(profileId, (current?.collections as unknown[] | undefined) ?? []),
-        updatedAt: current?.updatedAt.toISOString() ?? null,
-        version: current?.version ?? 0,
-      });
-    }
-
-    const row = await prisma.profileCollections.upsert({
-      where: { profileId },
-      create: { profileId, collections, updatedAt, version: 1 },
-      update: { collections, updatedAt, version: { increment: 1 } },
-      select: { version: true },
-    });
-    return saved(row.version);
-  });
+  app.get("/collections", readCollections);
+  app.put<{ Body: unknown }>("/collections", writeCollections);
 
   // People, studios and film collections by name, so the builder can pick a
   // TMDB source instead of asking for its numeric id.
@@ -268,6 +278,26 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: result.reason, code: "badge_pack_invalid" });
       }
       return { url: packUrl, body: result.body };
+    }
+  );
+
+  // A Home folders file at a web address, for the website's Import
+  // (lib/home-folders-file.ts): the browser can't fetch other sites itself.
+  app.post<{ Body: unknown }>(
+    "/collections/import-url",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const raw = ((request.body ?? {}) as { url?: unknown }).url;
+      const fileUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeHomeFoldersUrl(raw) : null;
+      if (!fileUrl) {
+        return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
+      }
+      const result = await fetchHomeFoldersFile(fileUrl, await outboundScopeForProfile(request.profileId!));
+      if (!result.ok) {
+        if (result.detail) request.log.info({ file: homeFoldersUrlForLog(fileUrl), detail: result.detail }, "Home folders file refused");
+        return reply.code(400).send({ error: result.reason, code: "home_folders_invalid" });
+      }
+      return { url: fileUrl, body: result.body };
     }
   );
 
@@ -373,6 +403,30 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       return { metas: result.metas };
     }
   );
+};
+
+/**
+ * `/profiles/:id/collections`: one profile's Home folders, named in the path,
+ * past the same PIN gate as its addons. The website's editor uses it for a
+ * profile other than the one it is open as, a kids profile above all: those
+ * can't open the TV page themselves, and a grown-up shouldn't have to switch
+ * into one to set up its Home. The read also lists that profile's own lists,
+ * since a folder can only show lists of the profile it is on.
+ */
+export const profileCollectionsRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/profiles/:id/collections", { preHandler: resolveProfileParam }, async (request, reply) => {
+    const doc = await readCollections(request, reply);
+    const lists = await prisma.list.findMany({
+      where: { profileId: request.profileId!, kind: { in: ["watchlist", "custom"] } },
+      orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, kind: true, _count: { select: { items: true } } },
+    });
+    return {
+      ...doc,
+      lists: lists.map(({ _count, ...list }) => ({ ...list, itemCount: _count.items })),
+    };
+  });
+  app.put<{ Body: unknown }>("/profiles/:id/collections", { preHandler: resolveProfileParam }, writeCollections);
 };
 
 export default collectionsRoutes;

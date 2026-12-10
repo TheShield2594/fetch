@@ -27,6 +27,8 @@ describe("setup codes", () => {
   it("are a public path only in the shape of one", () => {
     expect(isShareLinkPath("/shared/setups/ABCD-EFGH-JKMN")).toBe(true);
     expect(isShareLinkPath("/shared/setups/ABCD-EFGH-JKMN/x")).toBe(false);
+    expect(isShareLinkPath("/shared/setups/ABCD-EFGH-JKMN/home-folders.json")).toBe(true);
+    expect(isShareLinkPath("/shared/setups/ABCD-EFGH-JKMN/home-folders.json/x")).toBe(false);
     expect(isShareLinkPath("/setup-shares")).toBe(false);
   });
 });

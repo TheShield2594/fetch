@@ -16,6 +16,8 @@ vi.mock("../api", async (importOriginal) => {
       addTvAddon: vi.fn(),
       getTvSettings: vi.fn(),
       saveTvSettings: vi.fn(),
+      getCollections: vi.fn(),
+      saveCollections: vi.fn(),
     },
   };
 });
@@ -33,6 +35,10 @@ const getTvAddons = vi.mocked(api.getTvAddons);
 const addTvAddon = vi.mocked(api.addTvAddon);
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
+const getCollections = vi.mocked(api.getCollections);
+const saveCollections = vi.mocked(api.saveCollections);
+
+const ROW = (id: string, title: string) => ({ id, title, folders: [{ id: `${id}-f`, title: "Picks", sources: [] }] }) as never;
 
 const MAIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -263,7 +269,7 @@ describe("ImportSetupPage", () => {
 
     expect(wait).toHaveBeenCalledWith(20_000);
     expect(addTvAddon.mock.calls.map(([, url]) => url)).toEqual([CINEMETA, TORRENTIO, TORRENTIO, SUBS]);
-    expect(result).toEqual({ addons: 3, failed: [], limited: [], settings: false });
+    expect(result).toEqual({ addons: 3, failed: [], limited: [], settings: false, homeFolderRows: 0 });
   });
 
   it("says an addon the limit still turns away can be added by importing again", async () => {
@@ -302,5 +308,52 @@ describe("ImportSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Open" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Paste the link they sent you");
     expect(openSetupShare).not.toHaveBeenCalled();
+  });
+});
+
+describe("Home folders in a shared setup", () => {
+  it("adds the ticked rows beside the open profile's own, and retries once over a TV's save", async () => {
+    getCollections
+      .mockResolvedValueOnce({ collections: [ROW("mine", "Mine")], updatedAt: null, version: 2 })
+      .mockResolvedValueOnce({ collections: [ROW("mine", "Mine"), ROW("tv", "From TV")], updatedAt: null, version: 3 });
+    saveCollections
+      .mockRejectedValueOnce(new ApiError("Changed", 412))
+      .mockResolvedValueOnce({ collections: [], updatedAt: null, version: 4 });
+
+    const result = await applySharedSetup({
+      share: shared({ addons: [], settings: null, homeFolders: [ROW("r1", "Studios"), ROW("r2", "Moods")] }),
+      addonUrls: new Set(),
+      useSettings: false,
+      homeFolderIds: new Set(["r2"]),
+      profileId: SAM,
+      addonsProfileId: SAM,
+    });
+
+    expect(result.homeFolderRows).toBe(1);
+    const [rows, version] = saveCollections.mock.calls[1]!;
+    expect(rows.map((row) => row.id)).toEqual(["mine", "tv", "r2"]);
+    expect(version).toBe(3);
+  });
+
+  it("offers the rows for the open profile only", async () => {
+    const user = userEvent.setup();
+    openSetupShare.mockResolvedValue({ share: shared({ addons: [], settings: null, homeFolders: [ROW("r1", "Studios")] }) });
+    getCollections.mockResolvedValue({ collections: [], updatedAt: null, version: 1 });
+    saveCollections.mockResolvedValue({ collections: [], updatedAt: null, version: 2 });
+    render(
+      <MemoryRouter initialEntries={[`/import-setup?link=${encodeURIComponent(LINK)}`]}>
+        <ImportSetupPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Studios/ })).toBeChecked());
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add to" }), MAIN);
+    expect(screen.getByRole("checkbox", { name: /Studios/ })).toBeDisabled();
+    expect(screen.getByText(/switch to Jo first/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add to" }), SAM);
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/Added 1 Home folder row to Sam/)).toBeInTheDocument();
+    expect(saveCollections.mock.calls[0]![0].map((r) => r.id)).toEqual(["r1"]);
   });
 });

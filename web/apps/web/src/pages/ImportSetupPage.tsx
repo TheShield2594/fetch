@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AlertCircle, ArrowRight, ChevronLeft, Download } from "lucide-react";
+import { mergeImportedHomeFolders } from "@fetch/shared/home-folders";
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
 import { api, ApiError, type Profile, runtimeConfig, type TvAddon } from "../api";
 import { type OpenedSetupShare, setupSharesApi } from "../api/setupShares";
@@ -53,6 +54,8 @@ type ImportResult = {
   /** Addons still turned away by the server's rate limit after waiting for it. */
   limited: string[];
   settings: boolean;
+  /** Home folder rows added or brought up to date. */
+  homeFolderRows: number;
 };
 
 /** Tries of one addon the server's rate limit turns away before it is left for later. */
@@ -75,6 +78,7 @@ export async function applySharedSetup({
   share,
   addonUrls,
   useSettings,
+  homeFolderIds = new Set(),
   profileId,
   addonsProfileId,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -83,6 +87,12 @@ export async function applySharedSetup({
   /** The chosen addons' addresses. */
   addonUrls: ReadonlySet<string>;
   useSettings: boolean;
+  /**
+   * The chosen Home folder rows. They go on the profile open on this website,
+   * the only one whose Home folders this website saves, beside the rows it has:
+   * one with the same id is brought up to date.
+   */
+  homeFolderIds?: ReadonlySet<string>;
   profileId: string;
   /** Where the profile's addons are kept: the main profile's id when it uses those. */
   addonsProfileId: string;
@@ -132,7 +142,21 @@ export async function applySharedSetup({
       await save();
     }
   }
-  return { addons: added, failed, limited, settings: settings !== null };
+  const rows = (share.homeFolders ?? []).filter((row) => homeFolderIds.has(row.id));
+  if (rows.length > 0) {
+    const save = async () => {
+      const { collections, version } = await api.getCollections();
+      await api.saveCollections(mergeImportedHomeFolders(collections, rows, "add"), version);
+    };
+    try {
+      await save();
+    } catch (err) {
+      // A TV saved its folders in between (412): read them again and add to those.
+      if (!(err instanceof ApiError && err.status === 412)) throw err;
+      await save();
+    }
+  }
+  return { addons: added, failed, limited, settings: settings !== null, homeFolderRows: rows.length };
 }
 
 /** "Added 3 addons and their settings to Sam. Your TVs pick it up in a few seconds." */
@@ -148,11 +172,24 @@ function doneMessage(result: ImportResult, profile: Profile, addonsProfile: Prof
   ]
     .filter((part) => part !== null)
     .join(" ");
-  if (result.addons === 0 && !result.settings) return missed;
+  if (result.addons === 0 && !result.settings && result.homeFolderRows === 0) return missed;
   return `${addedMessage(result, profile, addonsProfile)} ${missed}`;
 }
 
-function addedMessage(result: { addons: number; settings: boolean }, profile: Profile, addonsProfile: Profile): string {
+function addedMessage(
+  result: { addons: number; settings: boolean; homeFolderRows?: number },
+  profile: Profile,
+  addonsProfile: Profile
+): string {
+  const rows = result.homeFolderRows ?? 0;
+  const folders = rows > 0 ? ` Added ${plural(rows, "Home folder row")} to ${profile.name}.` : "";
+  if (rows > 0 && result.addons === 0 && !result.settings) {
+    return `Added ${plural(rows, "Home folder row")} to ${profile.name}. Your TVs pick it up in a few seconds.`;
+  }
+  return addedOnly(result, profile, addonsProfile, folders);
+}
+
+function addedOnly(result: { addons: number; settings: boolean }, profile: Profile, addonsProfile: Profile, folders: string): string {
   const addons = plural(result.addons, "addon");
   const shared = addonsProfile.id !== profile.id;
   let what: string;
@@ -167,7 +204,7 @@ function addedMessage(result: { addons: number; settings: boolean }, profile: Pr
   } else {
     return `Nothing new to add: ${profile.name} already has these.`;
   }
-  return `${what} Your TVs pick it up in a few seconds.`;
+  return `${what}${folders} Your TVs pick it up in a few seconds.`;
 }
 
 /**
@@ -225,7 +262,7 @@ export function ImportSetupPage() {
         </Link>
         <PageHeader title="Import a setup" className="" />
         <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={dim}>
-          Someone shared their addons and TV settings with you. Paste the link they sent, even if it&apos;s from another
+          Someone shared their addons, Home folders or TV settings with you. Paste the link they sent, even if it&apos;s from another
           Fetch website, and choose what to add to which profile.
         </p>
       </div>
@@ -282,6 +319,8 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(share.addons.map((addon) => addon.manifestUrl)));
   // Off until chosen: it replaces this profile's TV settings.
   const [useSettings, setUseSettings] = useState(false);
+  // Every shared folder row starts ticked.
+  const [chosenRows, setChosenRows] = useState<Set<string>>(() => new Set((share.homeFolders ?? []).map((row) => row.id)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
@@ -338,11 +377,15 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
     ? []
     : share.addons.filter((addon) => chosen.has(addon.manifestUrl) && !isInstalled(addon.manifestUrl));
   const settingsChosen = share.settings !== null && useSettings;
+  const sharedRows = share.homeFolders ?? [];
+  // Home folders are saved for the profile open on this website only.
+  const foldersHere = target !== null && target.id === runtimeConfig.getProfileId();
+  const rowsChosen = foldersHere ? sharedRows.filter((row) => chosenRows.has(row.id)) : [];
 
   const apply = async () => {
     if (!target || !addonsProfile) return;
-    if (addable.length === 0 && !settingsChosen) {
-      setError("Pick at least one addon, or their TV settings.");
+    if (addable.length === 0 && !settingsChosen && rowsChosen.length === 0) {
+      setError("Pick at least one addon, Home folder row, or their TV settings.");
       return;
     }
     setBusy(true);
@@ -353,6 +396,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
         share,
         addonUrls: new Set(addable.map((addon) => addon.manifestUrl)),
         useSettings: settingsChosen,
+        homeFolderIds: new Set(rowsChosen.map((row) => row.id)),
         profileId: target.id,
         addonsProfileId: addonsProfile.id,
       });
@@ -478,6 +522,48 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
                 </li>
               );
             })}
+          </ul>
+        </fieldset>
+      )}
+
+      {sharedRows.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+            Home folders
+          </legend>
+          <p className="text-xs" style={hint}>
+            {foldersHere || !target
+              ? "Added beside your own folder rows. A row you already had from them is brought up to date."
+              : `Home folders go on the profile open on this website. To add these to ${target.name}, switch to ${target.name} first.`}
+          </p>
+          <ul className="space-y-1.5">
+            {sharedRows.map((row) => (
+              <li key={row.id}>
+                <label
+                  className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
+                  style={{ borderColor: "var(--border)", color: foldersHere ? "var(--text)" : "var(--text-mute)" }}
+                >
+                  <input
+                    type="checkbox"
+                    className="checkbox-control"
+                    checked={foldersHere && chosenRows.has(row.id)}
+                    disabled={busy || !foldersHere}
+                    onChange={(event) =>
+                      setChosenRows((current) => {
+                        const next = new Set(current);
+                        if (event.target.checked) next.add(row.id);
+                        else next.delete(row.id);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="min-w-0 flex-1">{row.title || "Untitled row"}</span>
+                  <span className="text-xs" style={hint}>
+                    {plural(row.folders.length, "folder")}
+                  </span>
+                </label>
+              </li>
+            ))}
           </ul>
         </fieldset>
       )}

@@ -6,7 +6,7 @@
  */
 
 import { request } from "./client";
-import type { CatalogMeta, Collection, CollectionSource, CollectionsDocument } from "./types";
+import type { CatalogList, CatalogMeta, Collection, CollectionSource, CollectionsDocument } from "./types";
 
 /** An addon's manifest as the server read it: what the builder's catalog picker needs. */
 export type AddonManifestSummary = {
@@ -41,6 +41,21 @@ export const collectionsApi = {
   getCollections() {
     return request<CollectionsDocument>("/collections");
   },
+  /**
+   * Another profile's Home folders, a kids profile's above all, named in the
+   * path rather than switched to, with that profile's own lists for its
+   * folders to show.
+   */
+  getProfileCollections(profileId: string) {
+    return request<CollectionsDocument & { lists: CatalogList[] }>(`/profiles/${encodeURIComponent(profileId)}/collections`);
+  },
+  saveProfileCollections(profileId: string, collections: Collection[], version: number) {
+    return request<CollectionsDocument>(`/profiles/${encodeURIComponent(profileId)}/collections`, {
+      method: "PUT",
+      headers: { "If-Match": `"${version}"` },
+      body: JSON.stringify({ collections }),
+    });
+  },
   // `version` is the one last read, sent as `If-Match`: the server answers 412
   // rather than overwrite a save made on the TV in the meantime, as it does for
   // the TV's own saves.
@@ -62,6 +77,16 @@ export const collectionsApi = {
   /** A stream badge pack file's text, fetched by the server; parsed with `@fetch/shared/stream-badges`. */
   readBadgePack(url: string) {
     return request<{ url: string; body: string }>("/collections/badge-pack", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+  },
+  /**
+   * A Home folders file at a web address, fetched by the server (the page may
+   * only reach its own API): its text, for `readHomeFoldersText`.
+   */
+  readHomeFoldersUrl(url: string) {
+    return request<{ url: string; body: string }>("/collections/import-url", {
       method: "POST",
       body: JSON.stringify({ url }),
     });

@@ -21,6 +21,7 @@ const prismaMock = {
   profile: { findUnique: vi.fn(), findFirst: vi.fn() },
   profileAddon: { findMany: vi.fn() },
   profileDocument: { findUnique: vi.fn() },
+  profileCollections: { findUnique: vi.fn() },
   accountEvent: { create: vi.fn() },
 };
 prismaMock.$transaction.mockImplementation(async (run: (tx: typeof prismaMock) => Promise<unknown>) => run(prismaMock));
@@ -56,6 +57,21 @@ const buildApp = (auth?: AuthPrincipal): Promise<FastifyInstance> =>
 const KEYED = "https://torrents.example/realdebrid=SECRETKEY/manifest.json";
 const PLAIN = "https://v3-cinemeta.strem.io/manifest.json";
 const FETCH_OWN = "https://fetch.example/api/addon/stremio/abc/manifest.json";
+const LIST_ID = "33333333-3333-4333-8333-333333333333";
+
+/** A profile's Home folders: one row to share, one only the sharer's own list fills. */
+const HOME_FOLDERS = [
+  {
+    id: "studios",
+    title: "Studios",
+    folders: [
+      { id: "pixar", title: "Pixar", sources: [{ provider: "tmdb", tmdbSourceType: "COMPANY", tmdbId: 3 }] },
+      { id: "anime", title: "Anime", sources: [{ provider: "addon", addonId: "x", type: "anime", catalogId: "top", addonUrl: KEYED }] },
+      { id: "mine", title: "Watchlist", sources: [{ provider: "fetch", listId: LIST_ID }] },
+    ],
+  },
+  { id: "lists", title: "My lists", folders: [{ id: "wl", title: "Watchlist", sources: [{ provider: "fetch", listId: LIST_ID }] }] },
+];
 
 /** A stored share for `snapshot`, encrypted the way the route stores it. */
 const storedShare = async (snapshot: unknown, overrides: Record<string, unknown> = {}) => {
@@ -70,6 +86,7 @@ const storedShare = async (snapshot: unknown, overrides: Record<string, unknown>
     snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
     addonCount: 1,
     hasSettings: true,
+    homeFolderCount: 0,
     createdAt: new Date("2026-12-09T12:00:00Z"),
     expiresAt: new Date(Date.now() + 86_400_000),
     revokedAt: null,
@@ -88,6 +105,7 @@ beforeEach(() => {
   ]);
   prismaMock.profileDocument.findUnique.mockResolvedValue({ document: { version: 1 }, version: 3, updatedAt: new Date() });
   prismaMock.setupShare.count.mockResolvedValue(0);
+  prismaMock.profileCollections.findUnique.mockResolvedValue({ collections: HOME_FOLDERS });
   canUnlock.mockResolvedValue(true);
 });
 
@@ -103,6 +121,7 @@ describe("setup shares: the sharer", () => {
       ],
       addonsLocked: false,
       hasSettings: true,
+      homeFolders: expect.any(Array),
     });
   });
 
@@ -113,7 +132,7 @@ describe("setup shares: the sharer", () => {
     canUnlock.mockImplementation(async (profileId: string) => profileId !== PRIMARY);
     const app = await buildApp(SHARER);
     const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
-    expect(response.json()).toEqual({ addons: [], addonsLocked: true, hasSettings: true });
+    expect(response.json()).toEqual({ addons: [], addonsLocked: true, hasSettings: true, homeFolders: expect.any(Array) });
     expect(prismaMock.profileAddon.findMany).not.toHaveBeenCalled();
   });
 
@@ -166,6 +185,71 @@ describe("setup shares: the sharer", () => {
       settings: { version: 1 },
     });
     expect(prismaMock.accountEvent.create).toHaveBeenCalled();
+  });
+
+  it("offers the Home folder rows that would still hold something", async () => {
+    const app = await buildApp(SHARER);
+    const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/setup-shares/candidates` });
+    expect(response.json<{ homeFolders: unknown }>().homeFolders).toEqual([{ id: "studios", title: "Studios", folderCount: 2 }]);
+  });
+
+  it("makes a link of Home folders alone, without the sharer's lists or addon keys", async () => {
+    prismaMock.setupShare.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SHARE_ID,
+      createdAt: new Date(),
+      revokedAt: null,
+      ...data,
+    }));
+    const app = await buildApp(SHARER);
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: false, homeFolderIds: ["studios", "lists"] },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json<{ share: Record<string, unknown> }>().share).toMatchObject({ addonCount: 0, hasSettings: false, homeFolderCount: 1 });
+    const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];
+    const { SECRET_CONTEXT, decryptSecret } = await import("../lib/secret-box.js");
+    const snapshot = JSON.parse(decryptSecret(SECRET_CONTEXT.setupShareSnapshot, data.snapshot!)!);
+    expect(snapshot.homeFolders).toEqual([
+      {
+        id: "studios",
+        title: "Studios",
+        folders: [
+          { id: "pixar", title: "Pixar", sources: [{ provider: "tmdb", tmdbSourceType: "COMPANY", tmdbId: 3 }] },
+          { id: "anime", title: "Anime", sources: [{ provider: "addon", addonId: "x", type: "anime", catalogId: "top" }] },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(snapshot)).not.toContain("SECRETKEY");
+  });
+
+  it("keeps addon addresses in shared Home folders only when asked", async () => {
+    prismaMock.setupShare.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SHARE_ID,
+      createdAt: new Date(),
+      revokedAt: null,
+      ...data,
+    }));
+    const app = await buildApp(SHARER);
+    await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: false, homeFolderIds: ["studios"], keepAddonUrls: true },
+    });
+    const [{ data }] = prismaMock.setupShare.create.mock.calls[0] as [{ data: Record<string, string> }];
+    const { SECRET_CONTEXT, decryptSecret } = await import("../lib/secret-box.js");
+    expect(decryptSecret(SECRET_CONTEXT.setupShareSnapshot, data.snapshot!)).toContain("SECRETKEY");
+  });
+
+  it("refuses a link of Home folder rows that would all be empty", async () => {
+    const app = await buildApp(SHARER);
+    const response = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: [], includeSettings: false, homeFolderIds: ["lists"] },
+    });
+    expect(response.statusCode).toBe(400);
   });
 
   it("won't share a profile it was only let into to help, or a kids profile", async () => {
@@ -271,6 +355,50 @@ describe("setup shares: the friend", () => {
       expect.anything()
     );
     expect(response.json()).toMatchObject({ share: { fromThisWebsite: false, addons: [{ name: "Cinemeta" }] } });
+  });
+
+  it("serves a link's Home folders as the bare array a TV imports", async () => {
+    const rows = [{ id: "studios", title: "Studios", folders: [{ id: "pixar", title: "Pixar", sources: [{ provider: "tmdb", tmdbSourceType: "COMPANY", tmdbId: 3 }] }] }];
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(await storedShare({ addons: [], settings: null, homeFolders: rows }));
+    const app = await buildApp(undefined);
+    let response = await app.inject({ method: "GET", url: "/shared/setups/ABCD-EFGH-JKMN/home-folders.json" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(rows);
+
+    // A link of addons only has none to give.
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(await storedShare({ addons: [], settings: { version: 1 } }));
+    response = await app.inject({ method: "GET", url: "/shared/setups/ABCD-EFGH-JKMN/home-folders.json" });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("passes Home folders on when a link is opened, and none for an older one", async () => {
+    const rows = [{ id: "studios", title: "Studios", folders: [{ id: "pixar", title: "Pixar", sources: [{ provider: "tmdb", tmdbSourceType: "COMPANY", tmdbId: 3 }] }] }];
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(await storedShare({ addons: [], settings: null, homeFolders: rows }));
+    const app = await buildApp(FRIEND);
+    let response = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "ABCD-EFGH-JKMN" } });
+    expect(response.json()).toMatchObject({ share: { homeFolders: rows } });
+
+    prismaMock.setupShare.findUnique.mockResolvedValueOnce(await storedShare({ addons: [], settings: { version: 1 } }));
+    response = await app.inject({ method: "POST", url: "/setup-shares/open", payload: { link: "ABCD-EFGH-JKMN" } });
+    expect(response.json()).toMatchObject({ share: { homeFolders: [] } });
+  });
+
+  it("drops another website's lists from the Home folders it sends", async () => {
+    guardedFetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({ label: "Sam", expiresAt: "2026-12-16T00:00:00.000Z", addons: [], settings: null, homeFolders: HOME_FOLDERS }),
+        { status: 200 }
+      )
+    );
+    const app = await buildApp(FRIEND);
+    const response = await app.inject({
+      method: "POST",
+      url: "/setup-shares/open",
+      payload: { link: "https://sam.example/shared/setup/ABCD-EFGH-JKMN" },
+    });
+    const { share } = response.json<{ share: { homeFolders: { id: string; folders: { id: string }[] }[] } }>();
+    expect(share.homeFolders.map((row) => row.id)).toEqual(["studios"]);
+    expect(share.homeFolders[0]!.folders.map((folder) => folder.id)).toEqual(["pixar", "anime"]);
   });
 
   it("counts a wrong code toward the lockout", async () => {

@@ -66,7 +66,7 @@ import { markHelpChangedReliably } from "./lib/help-session.js";
 import setupShareRoutes from "./routes/setup-shares.js";
 import pairingHubRoutes from "./routes/pairing-hub.js";
 import { servesPairingHub } from "./lib/pairing-hub.js";
-import collectionsRoutes from "./routes/collections.js";
+import collectionsRoutes, { profileCollectionsRoutes } from "./routes/collections.js";
 import searchRoutes from "./routes/search.js";
 import metadataRoutes from "./routes/metadata.js";
 import watchRoutes from "./routes/watch.js";
@@ -352,6 +352,7 @@ app.register(setupShareRoutes);
 // answers these; everywhere else they don't exist.
 if (servesPairingHub()) app.register(pairingHubRoutes);
 app.register(collectionsRoutes);
+app.register(profileCollectionsRoutes);
 app.register(searchRoutes);
 app.register(metadataRoutes);
 app.register(watchRoutes);

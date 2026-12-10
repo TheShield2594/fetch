@@ -15,7 +15,8 @@
     "./stream-badges": "./dist/stream-badges.js",
     "./auto-play-pattern": "./dist/auto-play-pattern.js",
     "./genres": "./dist/genres.js",
-    "./list-order": "./dist/list-order.js"
+    "./list-order": "./dist/list-order.js",
+    "./home-folders": "./dist/home-folders.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

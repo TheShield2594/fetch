@@ -248,7 +248,11 @@ export function useDragReorder(
       endPointerDrag();
       if (active.over !== active.from && !disabled) onMove(active.from, active.over);
     },
-    onPointerCancel: () => endPointerDrag(),
+    // Only a touch drag ends here. Chromium also cancels the pointer the moment a mouse starts an
+    // HTML drag, and ending then would forget the row being dragged before it could be dropped.
+    onPointerCancel: () => {
+      if (pointer.current) endPointerDrag();
+    },
     onKeyDown: (event: KeyboardEvent) => {
       const handle = (event.target as Element).closest?.(HANDLE_SELECTOR);
       if (!handle || handle.hasAttribute("disabled")) return;

@@ -61,6 +61,8 @@ const PUBLIC_SHARE_PATHS = [
   new RegExp(`^/shared/lists/${UUID}/${KEY}$`, "i"),
   // Share my setup: the code in the path is the credential (lib/setup-share.ts).
   /^\/shared\/setups\/[A-Za-z0-9-]{12,20}$/,
+  // Its Home folders alone, as the TV's "Import from URL" reads them.
+  /^\/shared\/setups\/[A-Za-z0-9-]{12,20}\/home-folders\.json$/,
 ];
 
 /**

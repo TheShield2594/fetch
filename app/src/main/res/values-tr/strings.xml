@@ -1447,11 +1447,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Kütüphane</string>
-    <string name="library_filter_list">Liste</string>
     <string name="library_filter_type">Tür</string>
     <string name="library_filter_sort">Sırala</string>
     <string name="library_filter_genre">Kategori</string>
-    <string name="library_filter_year">Yıl</string>
     <string name="library_filter_watched">İzleme Durumu</string>
     <string name="library_watched_filter_all">Tümü</string>
     <string name="library_watched_filter_watched">İzlendi</string>

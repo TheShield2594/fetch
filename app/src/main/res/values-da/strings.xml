@@ -1139,11 +1139,9 @@
     <string name="search_no_results_filter_subtitle">Prøv et andet filter, eller Alle.</string>
 
     <string name="library_title">Bibliotek</string>
-    <string name="library_filter_list">Liste</string>
     <string name="library_filter_type">Type</string>
     <string name="library_filter_sort">Sorter</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">År</string>
     <string name="genre_action">Action</string>
     <string name="genre_adventure">Eventyr</string>
     <string name="genre_animation">Animation</string>

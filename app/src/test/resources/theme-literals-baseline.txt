@@ -174,7 +174,7 @@ com/fetch/tv/ui/screens/home/ModernHomeRows.kt|DP|1
 com/fetch/tv/ui/screens/home/ModernHomeRows.kt|WHITE_BLACK|1
 com/fetch/tv/ui/screens/library/LibraryListDialogs.kt|DP|4
 com/fetch/tv/ui/screens/library/LibraryScreen.kt|DP|2
-com/fetch/tv/ui/screens/library/LibraryServerContent.kt|DP|2
+com/fetch/tv/ui/screens/servers/ServerShelvesContent.kt|DP|2
 com/fetch/tv/ui/screens/phone/PhoneAddonConfirmDialog.kt|DP|2
 com/fetch/tv/ui/screens/phone/PhoneHubScreen.kt|DP|1
 com/fetch/tv/ui/screens/player/AudioSelectionOverlay.kt|DP|8

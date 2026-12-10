@@ -70,6 +70,39 @@ class LibraryListScopeTest {
         assertTrue(f.viewModel.uiState.value.scopedListTabs.isEmpty())
     }
 
+    @Test
+    fun `the Lists tab offers its lists as tiles, counted, newest posters first`() = runTest {
+        val f = LibraryViewModelTestFixture(scope = LibraryListScope.WATCHLIST)
+        f.tabs.value = listOf(watchlist, personal, onThisTv)
+        f.items.value = listOf(
+            entry("tt1", "On the watchlist", watchlist.key),
+            entry("tt2", "Older", personal.key).copy(poster = "p-old", listAddedAt = mapOf(personal.key to 1L)),
+            entry("tt3", "Newer", personal.key).copy(poster = "p-new", listAddedAt = mapOf(personal.key to 2L))
+        )
+        runCurrent()
+        // Not on the Watchlist tab: it has no tiles.
+        assertTrue(f.viewModel.uiState.value.listTiles.isEmpty())
+
+        f.viewModel.onSelectListScope(LibraryListScope.LISTS)
+        runCurrent()
+        val tiles = f.viewModel.uiState.value.listTiles
+        assertEquals(listOf(personal, onThisTv), tiles.map { it.list })
+        assertEquals(listOf(2, 0), tiles.map { it.count })
+        assertEquals(listOf("p-new", "p-old"), tiles.first().posters)
+    }
+
+    @Test
+    fun `opening a tile shows that list in the grid`() = runTest {
+        val f = LibraryViewModelTestFixture(scope = LibraryListScope.LISTS)
+        f.tabs.value = listOf(watchlist, personal, onThisTv)
+        f.items.value = listOf(entry("tt2", "On a list", personal.key), entry("tt3", "On this TV", onThisTv.key))
+        runCurrent()
+        f.viewModel.onSelectListScope(LibraryListScope.LISTS)
+        f.viewModel.onSelectListTab(onThisTv.key)
+        runCurrent()
+        assertEquals(listOf("On this TV"), f.viewModel.uiState.value.visibleItems.map { it.name })
+    }
+
     private fun entry(id: String, name: String, listKey: String) = LibraryEntry(
         id = id,
         type = "movie",

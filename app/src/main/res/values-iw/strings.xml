@@ -1455,11 +1455,9 @@
     <string name="search_no_results_filter_subtitle">נסו מסנן אחר, או הכול.</string>
 
     <string name="library_title">ספרייה</string>
-    <string name="library_filter_list">רשימה</string>
     <string name="library_filter_type">סוג</string>
     <string name="library_filter_sort">מיון</string>
     <string name="library_filter_genre">ז׳אנר</string>
-    <string name="library_filter_year">שנה</string>
     <string name="library_filter_watched">נצפה</string>
     <string name="library_watched_filter_all">הכול</string>
     <string name="library_watched_filter_watched">נצפה</string>

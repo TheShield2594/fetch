@@ -725,7 +725,6 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Bibliotek</string>
-    <string name="library_filter_list">Liste</string>
     <string name="library_filter_type">Type</string>
     <string name="library_filter_sort">Sortering</string>
     <string name="library_sort_added_desc">Lagt til ↓</string>

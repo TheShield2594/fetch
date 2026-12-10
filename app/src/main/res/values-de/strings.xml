@@ -1098,11 +1098,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Bibliothek</string>
-    <string name="library_filter_list">Liste</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_sort">Sortieren</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">Jahr</string>
     <!-- Genre names (from TMDB movie + TV) -->
     <string name="genre_action">Action</string>
     <string name="genre_adventure">Abenteuer</string>

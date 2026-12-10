@@ -1108,11 +1108,9 @@
     <string name="search_no_results_filter_title">Nada corresponde a este filtro</string>
     <string name="search_no_results_filter_subtitle">Experimente outro filtro, ou Tudo.</string>
     <string name="library_title">Biblioteca</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Tipo</string>
     <string name="library_filter_sort">Ordenar</string>
     <string name="library_filter_genre">Género</string>
-    <string name="library_filter_year">Ano</string>
     <string name="genre_action">Ação</string>
     <string name="genre_adventure">Aventura</string>
     <string name="genre_animation">Animação</string>

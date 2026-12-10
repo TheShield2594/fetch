@@ -39,9 +39,6 @@ class LibraryFilterCountsTest {
     private fun LibraryViewModelTestFixture.genreCounts() =
         viewModel.uiState.value.availableGenres.associate { it.key to it.count }
 
-    private fun LibraryViewModelTestFixture.yearCounts() =
-        viewModel.uiState.value.availableYears.associate { it.key to it.count }
-
     @Test
     fun `with Show at All every title is counted`() = runTest {
         val f = fixture()
@@ -50,14 +47,13 @@ class LibraryFilterCountsTest {
         assertEquals(4, f.typeCounts()[LibraryTypeTab.ALL_KEY])
         assertEquals(3, f.typeCounts()["movie"])
         assertEquals(mapOf("Comedy" to 1, "Drama" to 3), f.genreCounts())
-        assertEquals(mapOf("2021" to 1, "2020" to 3), f.yearCounts())
     }
 
     @Test
-    fun `type counts apply the Show filter`() = runTest {
+    fun `type counts apply the Ready to play filter`() = runTest {
         val f = fixture()
         runCurrent()
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
 
         assertEquals(1, f.viewModel.uiState.value.visibleItems.size)
@@ -68,32 +64,22 @@ class LibraryFilterCountsTest {
     }
 
     @Test
-    fun `genre counts apply the Show filter`() = runTest {
+    fun `genre counts apply the Ready to play filter`() = runTest {
         val f = fixture()
         runCurrent()
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
 
         assertEquals(mapOf("Drama" to 1), f.genreCounts())
     }
 
     @Test
-    fun `year counts apply the Show filter`() = runTest {
-        val f = fixture()
-        runCurrent()
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
-        runCurrent()
-
-        assertEquals(mapOf("2020" to 1), f.yearCounts())
-    }
-
-    @Test
-    fun `a chosen genre that Show hides stays chosen and listed at zero`() = runTest {
+    fun `a chosen genre that Ready to play hides stays chosen and listed at zero`() = runTest {
         val f = fixture()
         runCurrent()
         f.viewModel.onSelectGenre("Comedy")
         runCurrent()
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
 
         val state = f.viewModel.uiState.value

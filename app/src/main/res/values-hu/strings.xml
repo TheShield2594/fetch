@@ -1431,11 +1431,9 @@
     <string name="search_no_results_filter_subtitle">Próbálj másik szűrőt, vagy az Összes lehetőséget.</string>
 
     <string name="library_title">Könyvtár</string>
-    <string name="library_filter_list">Lista</string>
     <string name="library_filter_type">Típus</string>
     <string name="library_filter_sort">Rendezés</string>
     <string name="library_filter_genre">Műfaj</string>
-    <string name="library_filter_year">Év</string>
     <string name="library_filter_watched">Megnézve</string>
     <string name="library_watched_filter_all">Összes</string>
     <string name="library_watched_filter_watched">Megnézett</string>

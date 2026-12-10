@@ -56,9 +56,11 @@ class LibraryStoredFiltersTest {
         runCurrent()
         assertEquals("watched", f.savedFilters?.watchedFilter)
 
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        // Ready to play is a toggle beside Show now: turning it on leaves the saved Show alone
+        // and saves nothing of its own.
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
-        assertNull(f.savedFilters?.watchedFilter)
+        assertEquals("watched", f.savedFilters?.watchedFilter)
 
         f.viewModel.onClearFilters()
         runCurrent()

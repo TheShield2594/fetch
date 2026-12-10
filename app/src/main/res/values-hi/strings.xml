@@ -649,7 +649,6 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">लाइब्रेरी</string>
-    <string name="library_filter_list">लिस्ट</string>
     <string name="library_filter_type">प्रकार</string>
     <string name="library_filter_sort">सॉर्ट</string>
     <string name="library_sort_added_desc">जोड़ा गया ↓</string>

@@ -1091,11 +1091,9 @@
 
     
     <string name="library_title">Knižnica</string>
-    <string name="library_filter_list">Zoznam</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_sort">Zoradiť</string>
     <string name="library_filter_genre">Žáner</string>
-    <string name="library_filter_year">Rok</string>
     
     <string name="genre_action">Akčný</string>
     <string name="genre_adventure">Dobrodružný</string>

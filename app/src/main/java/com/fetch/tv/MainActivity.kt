@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
@@ -273,6 +274,9 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var liveTvRepository: dagger.Lazy<com.fetch.tv.core.livetv.LiveTvRepository>
+
+    @Inject
+    lateinit var serverRepository: dagger.Lazy<com.fetch.tv.data.mediaserver.ServerRepository>
 
     @Inject
     lateinit var experienceModeDataStore: ExperienceModeDataStore
@@ -1034,12 +1038,29 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val rootRoutes = remember(youTubeInSidebar, youTubeKidsInSidebar, liveTvInSidebar) {
+                    // Servers is in the sidebar while a media server is enabled: browsing a
+                    // server's libraries used to be a Library tab that came and went the same way.
+                    val serversState by remember(serverRepository) { serverRepository.get().uiState }
+                        .collectAsStateWithLifecycle()
+                    val serversInSidebar = serversState.enabledConnections.isNotEmpty()
+                    LaunchedEffect(serversInSidebar, currentRoute) {
+                        if (!serversInSidebar && currentRoute == Screen.Servers.route) {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+
+                    val rootRoutes = remember(youTubeInSidebar, youTubeKidsInSidebar, liveTvInSidebar, serversInSidebar) {
                         buildSet {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
                             add(Screen.Discover.route)
                             add(Screen.Library.route)
+                            if (serversInSidebar) {
+                                add(Screen.Servers.route)
+                            }
                             add(Screen.Settings.route)
                             if (youTubeInSidebar) {
                                 add(Screen.YouTube.route)
@@ -1061,6 +1082,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavYouTube = stringResource(R.string.nav_youtube)
                     val strNavYouTubeKids = stringResource(R.string.nav_youtube_kids)
                     val strNavLiveTv = stringResource(R.string.nav_live_tv)
+                    val strNavServers = stringResource(R.string.library_source_servers)
                     val drawerItems = remember(
                         strNavHome,
                         strNavDiscover,
@@ -1072,7 +1094,9 @@ open class MainActivity : ComponentActivity() {
                         strNavYouTubeKids,
                         youTubeKidsInSidebar,
                         strNavLiveTv,
-                        liveTvInSidebar
+                        liveTvInSidebar,
+                        strNavServers,
+                        serversInSidebar
                     ) {
                         buildList {
                             add(
@@ -1103,6 +1127,15 @@ open class MainActivity : ComponentActivity() {
                                     icon = Icons.Default.VideoLibrary
                                 )
                             )
+                            if (serversInSidebar) {
+                                add(
+                                    DrawerItem(
+                                        route = Screen.Servers.route,
+                                        label = strNavServers,
+                                        icon = Icons.Default.Dns
+                                    )
+                                )
+                            }
                             if (youTubeInSidebar) {
                                 add(
                                     DrawerItem(

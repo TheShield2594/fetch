@@ -29,9 +29,7 @@ import kotlinx.coroutines.flow.map
 internal class LibraryViewModelTestFixture(
     sorter: TrackingLibrarySorter? = null,
     scope: LibraryListScope = LibraryListScope.LISTS,
-    /** The Layout setting for the hero band (#852); off so layout tests measure the grid alone. */
-    heroEnabled: Boolean = false,
-    /** The Show, Genre and Year filters the profile last used (#851). */
+    /** The Show and Genre filters the profile last used (#851). */
     storedFilters: com.fetch.tv.data.local.StoredLibraryFilters = com.fetch.tv.data.local.StoredLibraryFilters(),
     /** When set, the stored-filters read waits on it (a slow disk). */
     filtersRead: kotlinx.coroutines.CompletableDeferred<Unit>? = null
@@ -81,7 +79,6 @@ internal class LibraryViewModelTestFixture(
             every { posterCardCornerRadiusDp } returns flowOf(12)
             every { customPosterUrlPattern } returns flowOf("")
             every { customPosterEnabledScreens } returns flowOf(com.fetch.tv.core.poster.CustomPosterScreen.ALL)
-            every { browseHeroEnabled } returns flowOf(heroEnabled)
         },
         libraryViewPreferences = mockk<LibraryViewPreferences>(relaxed = true) {
             every { sortOption } returns persistedSort

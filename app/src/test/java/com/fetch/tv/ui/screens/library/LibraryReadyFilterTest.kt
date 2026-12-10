@@ -43,7 +43,7 @@ class LibraryReadyFilterTest {
         f.markReady("Ready movie")
         runCurrent()
 
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
 
         assertEquals(listOf("Ready movie"), f.viewModel.uiState.value.visibleItems.map { it.name })
@@ -56,7 +56,7 @@ class LibraryReadyFilterTest {
         f.markReady("Ready movie", savedAtMs = System.currentTimeMillis() - 2L * 24 * 60 * 60 * 1000)
         runCurrent()
 
-        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.READY)
+        f.viewModel.onToggleReadyOnly()
         runCurrent()
 
         assertTrue(f.viewModel.uiState.value.visibleItems.isEmpty())
@@ -64,9 +64,27 @@ class LibraryReadyFilterTest {
     }
 
     @Test
-    fun `the option shows only while something is ready or it is chosen`() {
-        assertFalse(LibraryWatchedFilter.READY in libraryWatchedFilterOptions(anythingReady = false, LibraryWatchedFilter.ALL))
-        assertTrue(LibraryWatchedFilter.READY in libraryWatchedFilterOptions(anythingReady = true, LibraryWatchedFilter.ALL))
-        assertTrue(LibraryWatchedFilter.READY in libraryWatchedFilterOptions(anythingReady = false, LibraryWatchedFilter.READY))
+    fun `the toggle shows only while something is ready or it is on`() {
+        assertFalse(libraryReadyToggleShown(anythingReady = false, readyOnly = false))
+        assertTrue(libraryReadyToggleShown(anythingReady = true, readyOnly = false))
+        assertTrue(libraryReadyToggleShown(anythingReady = false, readyOnly = true))
+    }
+
+    @Test
+    fun `Ready to play combines with Show, and Clear filters turns it off`() = runTest {
+        val f = fixture()
+        runCurrent()
+        f.markReady("Ready movie")
+        runCurrent()
+
+        f.viewModel.onToggleReadyOnly()
+        f.viewModel.onSelectWatchedFilter(LibraryWatchedFilter.UNWATCHED)
+        runCurrent()
+        assertEquals(listOf("Ready movie"), f.viewModel.uiState.value.visibleItems.map { it.name })
+
+        f.viewModel.onClearFilters()
+        runCurrent()
+        assertFalse(f.viewModel.uiState.value.readyOnly)
+        assertEquals(LibraryWatchedFilter.ALL, f.viewModel.uiState.value.selectedWatchedFilter)
     }
 }

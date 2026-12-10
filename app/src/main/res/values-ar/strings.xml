@@ -1157,11 +1157,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">المكتبة</string>
-    <string name="library_filter_list">القائمة</string>
     <string name="library_filter_type">النوع</string>
     <string name="library_filter_sort">الترتيب</string>
     <string name="library_filter_genre">التصنيف</string>
-    <string name="library_filter_year">السنة</string>
     <!-- Genre names (from TMDB movie + TV) -->
     <string name="genre_action">أكشن</string>
     <string name="genre_adventure">مغامرة</string>

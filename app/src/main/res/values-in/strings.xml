@@ -1106,11 +1106,9 @@
 
     <!-- LibraryScreen -->
     <string name="library_title">Pustaka</string>
-    <string name="library_filter_list">Daftar</string>
     <string name="library_filter_type">Tipe</string>
     <string name="library_filter_sort">Urutkan</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_year">Tahun</string>
     <!-- Genre names -->
     <string name="genre_action">Aksi</string>
     <string name="genre_adventure">Petualangan</string>

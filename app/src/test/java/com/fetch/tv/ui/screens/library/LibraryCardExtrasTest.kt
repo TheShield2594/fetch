@@ -75,7 +75,7 @@ class LibraryCardExtrasTest {
     fun `upcoming and stats stay out of the tab row, which holds only grid tabs`() {
         val rowTabs = LibraryTab.entries.filter { !it.opensPage }
         assertEquals(
-            listOf(LibraryTab.WATCHLIST, LibraryTab.IN_PROGRESS, LibraryTab.HISTORY, LibraryTab.LISTS, LibraryTab.SERVERS),
+            listOf(LibraryTab.WATCHLIST, LibraryTab.IN_PROGRESS, LibraryTab.HISTORY, LibraryTab.LISTS),
             rowTabs
         )
         assertTrue(LibraryTab.UPCOMING.opensPage)

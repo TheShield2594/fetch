@@ -1143,11 +1143,9 @@
     <string name="search_no_results_filter_subtitle">Опитайте друг филтър или Всички.</string>
 
     <string name="library_title">Библиотека</string>
-    <string name="library_filter_list">Списък</string>
     <string name="library_filter_type">Тип</string>
     <string name="library_filter_sort">Сортиране</string>
     <string name="library_filter_genre">Жанр</string>
-    <string name="library_filter_year">Година</string>
     <string name="genre_action">Екшън</string>
     <string name="genre_adventure">Приключенски</string>
     <string name="genre_animation">Анимация</string>
@@ -2111,6 +2109,13 @@
     <string name="library_empty_type_items">елементи</string>
     <string name="library_empty_type_movies">филми</string>
     <string name="library_empty_type_series">сериали</string>
+    <string name="library_filter_watched">Гледани</string>
+    <string name="library_watched_filter_all">Всички</string>
+    <string name="library_watched_filter_watched">Гледани</string>
+    <string name="library_watched_filter_unwatched">Негледани</string>
+    <string name="library_sort_provider_order">Ред на доставчика</string>
+    <string name="library_sort_released_desc">Най-нови издания</string>
+    <string name="library_sort_released_asc">Най-стари издания</string>
     <string name="licenses_attributions_fetch_body">Fetch е свободен софтуер под GNU General Public License v3.0. Той е форк на NuvioTV от сътрудниците на Nuvio (github.com/NuvioMedia/NuvioTV), чиято работа съставлява по-голямата част от това приложение.</string>
     <string name="parental_addons_blocked">Този профил не може да инсталира добавки. Попитай родител.</string>
     <string name="parental_allow_unrated">Показвай заглавия без рейтинг: %1$s</string>

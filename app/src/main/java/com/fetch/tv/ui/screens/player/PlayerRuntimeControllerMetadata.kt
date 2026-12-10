@@ -168,47 +168,47 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
 
     // Fill in content language from TMDB if still unknown, so "original
     // audio" can resolve correctly even when the addon meta lacks it.
-    if (contentLanguage == null) {
-        val tmdbLang = normalizeLanguageCode(enrichment.language)
-        if (tmdbLang != null) {
-            contentLanguage = tmdbLang
-            val hasUserAudioSelection = persistedTrackPreference?.audio != null
-            if (!hasUserAudioSelection) {
-                val playerSettings = playerSettingsDataStore.playerSettings.first()
-                if (playerSettings.preferredAudioLanguage == AudioLanguageOption.ORIGINAL) {
-                    val resolved = resolvePreferredAudioLanguages(
-                        preferredAudioLanguage = playerSettings.preferredAudioLanguage,
-                        secondaryPreferredAudioLanguage = playerSettings.secondaryPreferredAudioLanguage,
-                        deviceLanguages = resolveDeviceAudioLanguages(),
-                        contentOriginalLanguage = tmdbLang
-                    )
-                    // Once playback has started, or the user has picked a track this session,
-                    // re-running track selection would switch the audio under them. The new
-                    // language still applies to the next build: initialization reads
-                    // contentLanguage and mpvPreferredAudioLanguages.
-                    val mayReselectAudio = !hasRenderedFirstFrame &&
-                        rememberedTrackPreference?.audio == null
-                    if (resolved.isNotEmpty()) {
-                        if (mayReselectAudio) {
-                            _exoPlayer?.let { player ->
-                                player.trackSelectionParameters = player.trackSelectionParameters
-                                    .buildUpon()
-                                    .setPreferredAudioLanguages(*resolved.toTypedArray())
-                                    .build()
-                            }
-                        }
-                        if (isUsingMpvEngine()) {
-                            mpvPreferredAudioLanguages = resolved
-                            mpvView?.applyAudioLanguagePreferences(resolved, reselect = mayReselectAudio)
-                        }
-                    }
-                }
-            }
-        }
-    }
+    if (contentLanguage == null) adoptTmdbContentLanguage(enrichment.language)
 
     // Refresh MediaSession metadata with TMDB-enriched title / artwork.
     updateMediaSessionMetadata()
+}
+
+/**
+ * Takes TMDB's original language as the content language and, when the user asked for
+ * original audio and hasn't chosen a track for this title, points audio selection at it.
+ */
+private suspend fun PlayerRuntimeController.adoptTmdbContentLanguage(language: String?) {
+    val tmdbLang = normalizeLanguageCode(language) ?: return
+    contentLanguage = tmdbLang
+    if (persistedTrackPreference?.audio != null) return
+    val playerSettings = playerSettingsDataStore.playerSettings.first()
+    if (playerSettings.preferredAudioLanguage != AudioLanguageOption.ORIGINAL) return
+    val resolved = resolvePreferredAudioLanguages(
+        preferredAudioLanguage = playerSettings.preferredAudioLanguage,
+        secondaryPreferredAudioLanguage = playerSettings.secondaryPreferredAudioLanguage,
+        deviceLanguages = resolveDeviceAudioLanguages(),
+        contentOriginalLanguage = tmdbLang
+    )
+    // Once playback has started, or the user has picked a track this session,
+    // re-running track selection would switch the audio under them. The new
+    // language still applies to the next build: initialization reads
+    // contentLanguage and mpvPreferredAudioLanguages.
+    val mayReselectAudio = !hasRenderedFirstFrame &&
+        rememberedTrackPreference?.audio == null
+    if (resolved.isEmpty()) return
+    if (mayReselectAudio) {
+        _exoPlayer?.let { player ->
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setPreferredAudioLanguages(*resolved.toTypedArray())
+                .build()
+        }
+    }
+    if (isUsingMpvEngine()) {
+        mpvPreferredAudioLanguages = resolved
+        mpvView?.applyAudioLanguagePreferences(resolved, reselect = mayReselectAudio)
+    }
 }
 
 internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boolean) {

@@ -177,7 +177,9 @@ Proof standards:
   Plex…) are simply unconfigured. Features that need them are listed as
   unverifiable in `features/README.md` — report them as not verified, do not fake them.
 - Do not record secrets in proof. `access-tokens.cjs` masks the token before its
-  screenshot; follow that pattern for anything similar.
+  screenshot; follow that pattern for anything similar. The `.aria.txt` snapshot
+  records textbox values, password fields included, so a proof taken while a
+  password is typed must mask the field first (`temporary-password.cjs` does).
 
 ## Cleanup
 

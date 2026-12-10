@@ -45,6 +45,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Stremio addon](./stremio-addon.md): the profile's manifest URL, and a list ticked under "My lists" appearing as addon catalogs.
 - [Profiles](./profiles.md): add a PIN-protected profile, switch to it (wrong then right PIN), switch back, delete it.
 - [Revoke an invite](./invites-revoke.md): cancel then confirm revoking an open invite; the link and its code are refused afterwards.
+- [Temporary password](./temporary-password.md): the admin gives a member a temporary password; the member is signed out, must choose a new one at sign-in, and only the new one works after.
 - [Kids profiles](./kids-profiles.md): kids profile with TV rating limit and kids rules saved, grown-up pages refused with "Ask a grown-up", switch back, delete.
 - [Kids profile no-PIN warning](./kids-no-pin-warning.md): the warning on Settings › Profiles, setting the grown-up's PIN from it, the kid then meeting a PIN prompt; restores the baseline.
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
@@ -56,5 +57,5 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data.
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: temporary passwords and handing over admin, Tags, Letterboxd/IMDb/Simkl
+- Not yet mapped but reachable offline: handing over admin, Tags, Letterboxd/IMDb/Simkl
   imports, duplicate merging, Appearance, Account (password, 2FA), the TV page's Home folders.

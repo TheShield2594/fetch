@@ -10,6 +10,7 @@ import { useToast } from "../../hooks/useToast";
 import { ProfileAvatar } from "../ProfileAvatar";
 import { ProfileBadges } from "../profile/ProfileBadges";
 import { ProfileSheet } from "../profile/ProfileSheet";
+import { readableHere } from "../../utils/setupShare";
 import { CreateProfileFlow } from "../profile/CreateProfileFlow";
 import { SelectField } from "../SelectField";
 import { IDLE_LOCK_CHOICES, setIdleLockMinutes, useIdleLockMinutes } from "../../hooks/useIdleLock";
@@ -39,8 +40,8 @@ function ProfileCard({
         <p className="truncate text-base font-semibold" style={{ color: "var(--text)" }}>{profile.name}</p>
         <ProfileBadges profile={profile} isActive={isActive} isPrimary={isPrimary} className="mt-1.5" />
       </div>
-      {/* A kids profile can't open the TV page itself: a grown-up sets up its TV from theirs. */}
-      {profile.parental?.isKidsProfile && !isActive && (
+      {/* Any profile's TV can be set up from the one in use; a kids profile can't open the TV page itself. */}
+      {!isActive && readableHere(profile) && (
         <Link
           to={`/tv?profile=${encodeURIComponent(profile.id)}`}
           className="btn-secondary btn-sm flex-none"

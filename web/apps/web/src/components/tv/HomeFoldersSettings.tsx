@@ -918,9 +918,9 @@ const VIEW_MODE_LABEL: Record<CollectionViewMode, string> = { TABBED_GRID: "tabs
 export function HomeFoldersSettings() {
   const { profile, isActive } = useTvProfile();
   const profileId = profile?.id ?? null;
-  // Another profile's, a kids profile's, chosen on the TV page: saved by its
+  // Another profile's, chosen on the TV page: saved by its
   // id rather than as the profile this browser is open as.
-  const forKid = !isActive && profile ? profile : null;
+  const forOther = !isActive && profile ? profile : null;
   const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<"import" | "share" | null>(null);
   const [lists, setLists] = useState<CatalogList[]>([]);
@@ -951,11 +951,11 @@ export function HomeFoldersSettings() {
     loadedAt,
   } = useVersionedDocument<Collection[]>({
     // Per profile: switching profile is switching whose Home this is.
-    resetKey: `${profileId}:${forKid?.id ?? ""}`,
+    resetKey: `${profileId}:${forOther?.id ?? ""}`,
     initial: [],
     load: async () => {
-      const [doc, { lists: fetched }] = forKid
-        ? await homeFoldersApi.getProfileCollections(forKid.id).then((d) => [d, d] as const)
+      const [doc, { lists: fetched }] = forOther
+        ? await homeFoldersApi.getProfileCollections(forOther.id).then((d) => [d, d] as const)
         : await Promise.all([api.getCollections(), api.getLists()]);
       // The watchlist, then the lists you made (#1013): the TV reads either
       // one as a folder. The collection is no TV row, so it isn't offered.
@@ -966,15 +966,15 @@ export function HomeFoldersSettings() {
       return { doc: doc.collections, version: doc.version };
     },
     save: async (collections, version) => {
-      const doc = forKid
-        ? await homeFoldersApi.saveProfileCollections(forKid.id, collections, version)
+      const doc = forOther
+        ? await homeFoldersApi.saveProfileCollections(forOther.id, collections, version)
         : await api.saveCollections(collections, version);
       return { doc: doc.collections, version: doc.version };
     },
     merge: mergeCollections,
     loadErrorMessage: "Could not load Home folders.",
     saveErrorMessage: "Could not save Home folders.",
-    onSaved: () => showToast(forKid ? `${forKid.name}'s Home folders saved` : "Home folders saved"),
+    onSaved: () => showToast(forOther ? `${forOther.name}'s Home folders saved` : "Home folders saved"),
   });
   const knownListIds = useMemo(() => new Set(lists.map((list) => list.id)), [lists]);
   const moveRow = (from: number, to: number) => setDraft((d) => moveItem(d, from, to));
@@ -1133,11 +1133,11 @@ export function HomeFoldersSettings() {
 
   return (
     <div className="space-y-4">
-      {forKid && (
+      {forOther && (
         <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
           <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            Folders here can use {forKid.name}&apos;s own lists, not yours.
+            Folders here can use {forOther.name}&apos;s own lists, not yours.
           </span>
         </p>
       )}
@@ -1162,7 +1162,7 @@ export function HomeFoldersSettings() {
         <button type="button" onClick={() => setPanel((p) => (p === "import" ? null : "import"))} aria-expanded={panel === "import"} className="btn-secondary btn-sm">
           <FileUp size={14} /> Import
         </button>
-        {!forKid && (
+        {!forOther && (
           <button type="button" onClick={() => setPanel((p) => (p === "share" ? null : "share"))} aria-expanded={panel === "share"} disabled={base.length === 0} className="btn-secondary btn-sm">
             <Share2 size={14} /> Share
           </button>
@@ -1195,11 +1195,11 @@ export function HomeFoldersSettings() {
             setDraft(() => next);
             setPanel(null);
             setOpen(null);
-            showToast(`${summary}. Save to send them to ${forKid ? `${forKid.name}'s` : "your"} TV.`);
+            showToast(`${summary}. Save to send them to ${forOther ? `${forOther.name}'s` : "your"} TV.`);
           }}
         />
       )}
-      {panel === "share" && !forKid && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
+      {panel === "share" && !forOther && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
 
       {conflict && (
         <ConflictNotice subject="These Home folders were" labels={conflict.labels} disabled={saving} onResolve={(prefer) => void resolveConflict(prefer)} />

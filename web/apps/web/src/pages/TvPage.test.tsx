@@ -8,11 +8,13 @@ import { TvPage } from "./TvPage";
 
 const { api } = await import("../api");
 const KID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const GROWN_UP = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const LOCKED_KID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const withKids = () =>
   vi.mocked(api.getProfiles).mockResolvedValue({
     profiles: [
       { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Jo", hasPin: false },
+      { id: GROWN_UP, name: "Dana", hasPin: false },
       { id: KID, name: "Mia", hasPin: false, parental: { isKidsProfile: true, maxRating: "OLDER_KIDS", allowUnrated: false } },
       { id: LOCKED_KID, name: "Ben", hasPin: true, parental: { isKidsProfile: true, maxRating: "ALL_AGES", allowUnrated: false } },
     ],
@@ -165,7 +167,7 @@ describe("TvPage", () => {
     expect(title.className).toContain("focus:outline-none");
   });
 
-  describe("setting up a kids profile's TV", () => {
+  describe("setting up another profile's TV", () => {
     beforeEach(() => {
       vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [] });
     });
@@ -208,7 +210,19 @@ describe("TvPage", () => {
       expect(screen.getByText("home folders body for the open profile")).toBeInTheDocument();
     });
 
-    it("shows no picker on an account without kids profiles", async () => {
+    it("sets up a grown-up's profile the same way, without the parental note", async () => {
+      const user = userEvent.setup();
+      withKids();
+      renderAt();
+
+      await user.selectOptions(await screen.findByRole("combobox", { name: "Setting up" }), GROWN_UP);
+      expect(screen.getByRole("heading", { name: "Dana on the TV" })).toBeInTheDocument();
+      expect(screen.getByText(/setting up Dana's TV/)).not.toHaveTextContent(/parental limits/);
+      await user.click(screen.getByRole("link", { name: /Home folders/ }));
+      expect(screen.getByText("home folders body for Dana")).toBeInTheDocument();
+    });
+
+    it("shows no picker on an account with one profile", async () => {
       renderAt();
       await screen.findByRole("heading", { name: /on the TV$/ });
       expect(screen.queryByRole("combobox", { name: "Setting up" })).not.toBeInTheDocument();

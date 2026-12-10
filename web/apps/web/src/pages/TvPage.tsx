@@ -1,6 +1,6 @@
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Activity, Baby, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Palette, Puzzle, Share2, SlidersHorizontal, Wand2, X } from "lucide-react";
+import { Activity, Captions, ChevronLeft, ChevronRight, Clapperboard, FolderTree, LayoutList, LayoutTemplate, LifeBuoy, ListFilter, Monitor, Palette, Puzzle, Share2, SlidersHorizontal, Wand2, X } from "lucide-react";
 import { PageFrame, PageHeader } from "../components/PageFrame";
 import { DevicesSettings } from "../components/settings/DevicesSettings";
 import { HomeLayoutSettings } from "../components/tv/HomeLayoutSettings";
@@ -168,21 +168,28 @@ const tvLink = (params: Record<string, string>, setupProfileId: string | null): 
 };
 
 /**
- * Whose TV is being set up: the open profile, or one of the account's kids
- * profiles. A kids profile can't open this page, so a grown-up sets up its
- * Home, addons, look and playback here, and its TVs pick them up on their
- * next sync. One with a PIN this browser hasn't been given is listed but
- * can't be picked.
+ * Whose TV is being set up: the open profile, or any other profile on the
+ * account, so one person can set up the whole household's Home screens,
+ * addons and settings from here. A kids profile can't open this page itself,
+ * so this is its only way in on the website. Each profile's TVs pick up the
+ * changes on their next sync. One with a PIN this browser hasn't been given
+ * is listed but can't be picked.
  */
+/** "Mia (kids profile)", "Ben (has a PIN)": a profile as the picker lists it. */
+const optionLabel = (profile: Profile): string => {
+  const notes = [isKidsProfile(profile) && "kids profile", !readableHere(profile) && "has a PIN"].filter(Boolean);
+  return notes.length > 0 ? `${profile.name} (${notes.join(", ")})` : profile.name;
+};
+
 function SetupProfilePicker({
   you,
-  kids,
+  others,
   value,
   onChange,
   label = "Setting up",
 }: {
   you: string | null;
-  kids: Profile[];
+  others: Profile[];
   value: string;
   onChange: (profileId: string) => void;
   label?: string;
@@ -202,9 +209,9 @@ function SetupProfilePicker({
         chevronSize={14}
       >
         <option value="">{you ? `${you} (you)` : "This profile (you)"}</option>
-        {kids.map((kid) => (
-          <option key={kid.id} value={kid.id} disabled={!readableHere(kid)}>
-            {readableHere(kid) ? `${kid.name} (kids profile)` : `${kid.name} (kids profile, has a PIN)`}
+        {others.map((other) => (
+          <option key={other.id} value={other.id} disabled={!readableHere(other)}>
+            {optionLabel(other)}
           </option>
         ))}
       </SelectField>
@@ -233,14 +240,15 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
   );
 }
 
-/** What changes when a grown-up sets up a kids profile's TV from their own. */
-function KidsSetupNote({ name }: { name: string }) {
+/** What changes when one profile sets up another's TV. */
+function SetupNote({ profile }: { profile: Profile }) {
+  const name = profile.name;
   return (
     <p className="mb-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
-      <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <Monitor size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span>
         You&apos;re setting up {name}&apos;s TV. Changes save to {name}&apos;s profile and reach their TVs on the next
-        sync. Their parental limits still decide what shows.
+        sync.{isKidsProfile(profile) && " Their parental limits still decide what shows."}
       </span>
     </p>
   );
@@ -257,13 +265,13 @@ export function TvPage() {
   const { section: current, canonicalId, unknown } = resolveTvSection(sectionId);
   const openProfile = useContext(ProfileContext)?.profile ?? null;
 
-  // The account's kids profiles, any of which a grown-up can set up from here.
-  const [kids, setKids] = useState<Profile[]>([]);
+  // The account's other profiles, any of which can be set up from here.
+  const [others, setOthers] = useState<Profile[]>([]);
   useEffect(() => {
     let live = true;
     api.getProfiles().then(
       ({ profiles }) => {
-        if (live) setKids(profiles.filter((p) => isKidsProfile(p) && p.id !== openProfile?.id));
+        if (live) setOthers(profiles.filter((p) => p.id !== openProfile?.id));
       },
       () => {
         /* No picker: the open profile's TV is still here. */
@@ -273,9 +281,9 @@ export function TvPage() {
       live = false;
     };
   }, [openProfile?.id]);
-  const chosenKid = kids.find((p) => p.id === searchParams.get("profile") && readableHere(p)) ?? null;
-  const setupProfile = chosenKid ?? openProfile;
-  const setupProfileId = chosenKid?.id ?? null;
+  const chosen = others.find((p) => p.id === searchParams.get("profile") && readableHere(p)) ?? null;
+  const setupProfile = chosen ?? openProfile;
+  const setupProfileId = chosen?.id ?? null;
   const profileName = setupProfile?.name;
   const chooseProfile = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -283,7 +291,7 @@ export function TvPage() {
     else next.delete("profile");
     setSearchParams(next);
   };
-  const tvProfile = { profile: setupProfile, isActive: chosenKid === null };
+  const tvProfile = { profile: setupProfile, isActive: chosen === null };
   const profileSections = TV_SECTIONS.filter((s) => s.scope === "profile");
   const accountSections = TV_SECTIONS.filter((s) => s.scope === "account");
 
@@ -356,12 +364,12 @@ export function TvPage() {
             <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
               {current.title}
             </h1>
-            {current.scope === "profile" && kids.length > 0 ? (
+            {current.scope === "profile" && others.length > 0 ? (
               <div className="w-full basis-full text-xs">
                 <SetupProfilePicker
                   label="Applies to:"
                   you={openProfile?.name ?? null}
-                  kids={kids}
+                  others={others}
                   value={setupProfileId ?? ""}
                   onChange={chooseProfile}
                 />
@@ -377,7 +385,7 @@ export function TvPage() {
               </p>
             )}
           </header>
-          {current.scope === "profile" && chosenKid && <KidsSetupNote name={chosenKid.name} />}
+          {current.scope === "profile" && chosen && <SetupNote profile={chosen} />}
           {/* Keyed by profile: a section's unsaved edits and loaded state belong to one profile. */}
           <TvProfileContext.Provider value={tvProfile}>
             <div key={setupProfile?.id ?? "none"}>{current.content}</div>
@@ -502,13 +510,13 @@ export function TvPage() {
           <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
             Each profile has its own Home screen, addons, look and playback settings.
           </p>
-          {kids.length > 0 && (
+          {others.length > 0 && (
             <div className="mt-3 text-sm">
-              <SetupProfilePicker you={openProfile?.name ?? null} kids={kids} value={setupProfileId ?? ""} onChange={chooseProfile} />
+              <SetupProfilePicker you={openProfile?.name ?? null} others={others} value={setupProfileId ?? ""} onChange={chooseProfile} />
             </div>
           )}
         </div>
-        {chosenKid && <KidsSetupNote name={chosenKid.name} />}
+        {chosen && <SetupNote profile={chosen} />}
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {profileSections.map((section) => <SectionTile key={section.id} section={section} setupProfileId={setupProfileId} />)}
         </ul>

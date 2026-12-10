@@ -37,7 +37,7 @@ export function resolveTmdbId(
     });
     if (existing?.tmdbId) return existing.tmdbId;
 
-    await coalesce(`detailMeta:${type}:${imdbId}`, () => fetchMetadata(type, imdbId)).catch((err) =>
+    await coalesce(`detailMeta:${type}:${imdbId}`, () => fetchMetadata(type, imdbId, log)).catch((err) =>
       log?.warn({ imdbId, type, err }, "Background metadata fetch failed")
     );
 

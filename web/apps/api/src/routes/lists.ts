@@ -1342,7 +1342,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           name: body.title,
           poster: body.poster,
         });
-        void syncMetadata(imdbId, metadataTypeForSync).catch((err) =>
+        void syncMetadata(imdbId, metadataTypeForSync, app.log).catch((err) =>
           app.log.warn({ imdbId, type: metadataTypeForSync, err }, "Background metadata sync failed")
         );
 

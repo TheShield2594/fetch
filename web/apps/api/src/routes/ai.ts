@@ -161,7 +161,10 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
             });
             if (r.tmdbId !== null) void upsertMetadata(r);
           }
-        } catch { /* skip failed seeds */ }
+        } catch (err) {
+          // One failed seed shouldn't sink the row; the other seeds still fill it.
+          request.log.warn({ tmdbId, type: rawType, err }, "Seed recommendations failed");
+        }
       }
 
       const rpdbKey = await getRpdbApiKey();

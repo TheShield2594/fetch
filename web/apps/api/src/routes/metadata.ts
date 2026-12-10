@@ -250,7 +250,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
-      const metadata = await syncMetadata(imdbId, type);
+      const metadata = await syncMetadata(imdbId, type, request.log);
       if (!metadata) {
         return reply.code(404).send({ error: "Metadata not found on TMDB" });
       }

@@ -433,7 +433,7 @@ describe("metadata routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(syncMetadata).toHaveBeenCalledWith("tt1", "movie");
+      expect(syncMetadata).toHaveBeenCalledWith("tt1", "movie", expect.anything());
     });
 
     it("404s when TMDB has no record of the title", async () => {

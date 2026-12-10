@@ -1,0 +1,55 @@
+# Fetch website verification map
+
+The maintained source for verifying user-facing behaviour of the Fetch website
+(`web/`). Read this index before driving the app, then use the matching feature
+file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
+`../SKILL.md`; each feature has a ready journey in `../journeys/`.
+
+## Baseline preconditions
+
+- A run started by `fetchctl up` in this session, and `fetchctl doctor <RUN>` all `ok`.
+- **Fresh** baseline (only `first-run.md`): no `seed`; `/auth/status` says `setupRequired: true`.
+- **Seeded** baseline (everything else): `fetchctl seed <RUN>` (admin `verify` /
+  `verify-pass-123`), then `web.cjs <RUN> signin`. The account has one profile,
+  `Default`, with an empty Watchlist; there are no titles anywhere.
+- No TMDB key and no outbound integrations. Anything that needs titles,
+  artwork or search results is out of reach (see below).
+
+## Driving conventions
+
+- Run a journey with `node $F/scripts/web.cjs <RUN> run $F/journeys/<feature>.cjs [--fresh]`.
+- Prefer roles and accessible names: page `heading` level 1, Settings `region`s,
+  named `dialog`s, buttons by text. Settings sections open at `/settings?section=<id>`.
+- Destructive actions confirm inline (an `alert` or a named `group` holding a
+  second button with the same name), not in a dialog.
+- Names a journey creates carry a random suffix, so journeys can be re-run on
+  the same stack without colliding.
+- Preconditions that another feature already proves through the UI may be set up
+  with `api()`; the feature being verified is always driven in the browser.
+
+## Proof and skip reporting
+
+- Each journey writes `journal.md`, before/after `proof()` pairs and its API
+  checks to `.verify-evidence/<RUN>/<journey>/`.
+- A feature is verified only through the entry point that was driven. If you
+  drove one of several entry points listed in a feature file, say which.
+- Report a precondition the stack can't meet (a TMDB key, a real TV, a Trakt
+  account) as **not verified: <reason>**. Never weaken a journey to make it pass.
+
+## Features
+
+- [First-run setup](./first-run.md): the wizard on an empty install — admin account, first profile, skippable TMDB/history/TV steps.
+- [Sign in and out](./sign-in.md): password sign-in, wrong-password error, profile picker, session persistence, sign-out.
+- [Lists](./lists.md): create a custom list, read-only share link opened signed out, delete.
+- [Access tokens](./access-tokens.md): make a read-only personal access token, use it against the API, revoke it.
+- [Stremio addon](./stremio-addon.md): the profile's manifest URL, and a list ticked under "My lists" appearing as addon catalogs.
+
+## Not mapped yet / not verifiable on this stack
+
+- Need a TMDB key (and network to `api.themoviedb.org`): Search, Discover,
+  Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data.
+- Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
+  (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
+- Not yet mapped but reachable offline: Profiles (add, edit, PIN, kids), Invites &
+  accounts (admin), Tags, Data export/import, Appearance, Account (password, 2FA),
+  the TV page's Home folders.

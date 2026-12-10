@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# fetchctl — launch, check and tear down a disposable Fetch website stack
+# (Postgres + api + addon + Vite web) for verification runs.
+#
+#   fetchctl up [RUN_ID]          start a fresh, empty stack; prints RUN_ID
+#   fetchctl seed RUN_ID          create the admin account "verify" via /auth/bootstrap
+#   fetchctl doctor RUN_ID        read-only: is this instance worth driving?
+#   fetchctl env RUN_ID           print the run's env file (ports, URLs, paths)
+#   fetchctl logs RUN_ID SERVICE  tail a service log (pg|api|addon|web)
+#   fetchctl down RUN_ID          stop everything this run started; keep evidence
+#
+# State lives in $FETCH_VERIFY_ROOT/<RUN_ID> (default /tmp/fetch-verify).
+# Evidence lives in <repo>/.verify-evidence/<RUN_ID> and is never deleted here.
+set -euo pipefail
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="$(cd "$SKILL_DIR/../../.." && pwd)"
+WEB="$REPO/web"
+ROOT="${FETCH_VERIFY_ROOT:-/tmp/fetch-verify}"
+PG_BIN="${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
+ADMIN_USER="verify"
+ADMIN_PASS="verify-pass-123"
+
+die() { echo "fetchctl: $*" >&2; exit 1; }
+need_run() { [[ -n "${1:-}" ]] || die "RUN_ID required"; RUN_DIR="$ROOT/$1"; [[ -f "$RUN_DIR/run.env" ]] || die "no run $1 under $ROOT"; set -a; . "$RUN_DIR/run.env"; set +a; }
+
+# Postgres refuses to run as root, so as root it runs as the postgres user.
+as_pg() { if [[ "$(id -u)" == 0 ]]; then su postgres -s /bin/bash -c "$*"; else bash -c "$*"; fi; }
+
+free_port() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+
+# Start a command in its own session/process group; record the group id so
+# `down` kills exactly what we started (never by process name).
+spawn() { # name dir cmd...
+  local name=$1 dir=$2; shift 2
+  # setsid may fork, so the new session's leader writes its own id ($$ == pgid).
+  local pgidf="$RUN_DIR/$name.pgid"; rm -f "$pgidf"
+  ( cd "$dir" && exec setsid bash -c 'echo $$ > "$0"; exec "$@"' "$pgidf" "$@" >"$RUN_DIR/$name.log" 2>&1 < /dev/null ) &
+  for _ in $(seq 50); do [[ -s "$pgidf" ]] && return 0; sleep 0.1; done
+  die "could not start $name"
+}
+
+wait_for() { # description seconds command...
+  local what=$1 secs=$2; shift 2
+  for _ in $(seq "$secs"); do if "$@" >/dev/null 2>&1; then return 0; fi; sleep 1; done
+  die "timed out after ${secs}s waiting for $what (see $RUN_DIR/*.log)"
+}
+
+cmd_up() {
+  local run_id="${1:-$(date +%Y%m%d-%H%M%S)-$$}"
+  RUN_DIR="$ROOT/$run_id"
+  [[ -e "$RUN_DIR" ]] && die "$RUN_DIR already exists"
+  [[ -x "$PG_BIN/initdb" ]] || die "no Postgres binaries (set PG_BIN); apt-get install postgresql"
+  command -v pnpm >/dev/null || die "pnpm not on PATH (corepack enable)"
+  mkdir -p "$ROOT" && chmod 755 "$ROOT"
+  mkdir -p "$RUN_DIR" && chmod 755 "$RUN_DIR"
+  local evidence="$REPO/.verify-evidence/$run_id"
+  mkdir -p "$evidence"
+
+  local pg_port api_port addon_port web_port
+  pg_port=$(free_port); api_port=$(free_port); addon_port=$(free_port); web_port=$(free_port)
+  local token; token=$(openssl rand -hex 32)
+  local db_url="postgresql://postgres@127.0.0.1:$pg_port/fetch"
+
+  cat > "$RUN_DIR/run.env" <<EOF
+RUN_ID=$run_id
+RUN_DIR=$RUN_DIR
+EVIDENCE_DIR=$evidence
+REPO=$REPO
+GIT_SHA=$(git -C "$REPO" rev-parse --short HEAD)$(git -C "$REPO" diff --quiet HEAD -- web || echo -dirty)
+PG_PORT=$pg_port
+API_PORT=$api_port
+ADDON_PORT=$addon_port
+WEB_PORT=$web_port
+BASE_URL=http://127.0.0.1:$web_port
+API_URL=http://127.0.0.1:$api_port
+ADDON_URL=http://127.0.0.1:$addon_port
+DATABASE_URL=$db_url
+API_TOKEN=$token
+ADMIN_USER=$ADMIN_USER
+ADMIN_PASS=$ADMIN_PASS
+EOF
+  chmod 600 "$RUN_DIR/run.env"
+  echo "run $run_id: state $RUN_DIR, evidence $evidence" >&2
+
+  # 1. Dependencies and generated code (idempotent, fast when current).
+  ( cd "$WEB" && { [[ -d node_modules ]] || pnpm install --frozen-lockfile; } \
+      && pnpm --filter @fetch/shared build \
+      && pnpm --filter @fetch/api prisma:generate ) > "$RUN_DIR/build.log" 2>&1 \
+    || die "build failed, see $RUN_DIR/build.log"
+
+  # 2. Throwaway Postgres on its own port and socket dir.
+  mkdir -p "$RUN_DIR/pg"
+  if [[ "$(id -u)" == 0 ]]; then chown postgres "$RUN_DIR/pg"; fi
+  as_pg "'$PG_BIN/initdb' -D '$RUN_DIR/pg/data' -U postgres --auth=trust" > "$RUN_DIR/initdb.log" 2>&1 || die "initdb failed, see $RUN_DIR/initdb.log"
+  as_pg "'$PG_BIN/pg_ctl' -D '$RUN_DIR/pg/data' -o \"-p $pg_port -k '$RUN_DIR/pg' -c listen_addresses=127.0.0.1\" -l '$RUN_DIR/pg/pg.log' -w start" > /dev/null \
+    || die "postgres did not start, see $RUN_DIR/pg/pg.log"
+  psql -h 127.0.0.1 -p "$pg_port" -U postgres -q -c 'CREATE DATABASE "fetch"' || die "create database failed"
+
+  # 3. Migrations (the same `prisma migrate deploy` the migrate container runs).
+  ( cd "$WEB" && DATABASE_URL="$db_url" pnpm --filter @fetch/api exec prisma migrate deploy ) > "$RUN_DIR/migrate.log" 2>&1 \
+    || die "migrations failed, see $RUN_DIR/migrate.log"
+
+  # 4. Services. Outbound-calling schedulers are off or unconfigured: no
+  #    pairing hub, no episode notifications, no Trakt/Simkl/TMDB keys.
+  spawn api "$WEB/apps/api" env DATABASE_URL="$db_url" PORT="$api_port" API_TOKEN="$token" \
+    FETCH_PAIRING_HUB_URL=off NOTIFICATION_CHECK_INTERVAL_SEC=0 LOG_LEVEL=info \
+    FETCH_PUBLIC_URL="http://127.0.0.1:$web_port" pnpm exec tsx src/index.ts
+  wait_for "api /health/ready" 90 curl -sf "http://127.0.0.1:$api_port/health/ready"
+
+  local key
+  key=$(cd "$WEB/apps/api" && DATABASE_URL="$db_url" API_TOKEN="$token" pnpm exec tsx src/cli.ts addon-key 2>/dev/null | grep '^fak1_' || true)
+  [[ -n "$key" ]] || die "could not derive FETCH_ADDON_KEY"
+  echo "FETCH_ADDON_KEY=$key" >> "$RUN_DIR/run.env"
+
+  spawn addon "$WEB/apps/addon" env PORT="$addon_port" FETCH_API_BASE="http://127.0.0.1:$api_port" \
+    FETCH_ADDON_KEY="$key" FETCH_PUBLIC_URL="http://127.0.0.1:$web_port" pnpm exec tsx src/index.ts
+  # Vite allows one dev server per (root, config, mode) and shares its cache
+  # under node_modules/.vite; a per-run config wrapper gives this run its own
+  # lock and cache, so it can sit beside another run or the user's `pnpm dev`.
+  printf 'import base from "%s";\nexport default { ...base, root: "%s", cacheDir: "%s" };\n' \
+    "$WEB/apps/web/vite.config.ts" "$WEB/apps/web" "$RUN_DIR/vite-cache" > "$RUN_DIR/vite.config.mjs"
+  spawn web "$WEB/apps/web" env FETCH_API_UPSTREAM="http://127.0.0.1:$api_port" \
+    FETCH_ADDON_UPSTREAM="http://127.0.0.1:$addon_port" VITE_CONFIG_NATIVE_IGNORE_WARNING=true \
+    pnpm exec vite --config "$RUN_DIR/vite.config.mjs" --host 127.0.0.1 --port "$web_port" --strictPort
+  wait_for "addon /health" 60 curl -sf "http://127.0.0.1:$addon_port/health"
+  # Ready = the page is served AND its same-origin /api proxy reaches the API.
+  wait_for "web + /api proxy" 90 bash -c "curl -sf 'http://127.0.0.1:$web_port/' >/dev/null && curl -sf 'http://127.0.0.1:$web_port/api/auth/status' | grep -q setupRequired"
+  echo "ready: http://127.0.0.1:$web_port  (fetchctl doctor $run_id)" >&2
+  echo "$run_id"
+}
+
+cmd_seed() {
+  need_run "$1"
+  local out
+  out=$(curl -s -w '\n%{http_code}' -X POST "$API_URL/auth/bootstrap" -H "Authorization: Bearer $API_TOKEN" \
+    -H 'content-type: application/json' -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
+  case "$(tail -1 <<<"$out")" in
+    200|201) echo "seeded admin $ADMIN_USER / $ADMIN_PASS" ;;
+    409) echo "admin already exists" ;;
+    *) die "bootstrap failed: $out" ;;
+  esac
+}
+
+cmd_doctor() {
+  need_run "$1"
+  local ok=0
+  check() { if eval "$2" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; ok=1; fi; }
+  for s in api addon web; do
+    check "$s process group alive (pgid $(cat "$RUN_DIR/$s.pgid"))" "kill -0 -$(cat "$RUN_DIR/$s.pgid")"
+  done
+  check "postgres :$PG_PORT accepts connections" "psql -h 127.0.0.1 -p $PG_PORT -U postgres -d fetch -qtAc 'select 1'"
+  check "api :$API_PORT ready with database" "curl -sf $API_URL/health/ready | grep -q '\"database\":{\"ok\":true'"
+  check "addon :$ADDON_PORT healthy" "curl -sf $ADDON_URL/health | grep -q '\"service\":\"addon\"'"
+  check "web :$WEB_PORT serves the Fetch page" "curl -sf $BASE_URL/ | grep -qi '<title>.*fetch'"
+  check "web /api proxy reaches this run's api" "curl -sf $BASE_URL/api/auth/status | grep -q setupRequired"
+  check "API_TOKEN accepted" "curl -sf -H 'Authorization: Bearer $API_TOKEN' $API_URL/auth/me"
+  local status; status=$(curl -s "$API_URL/auth/status" || true)
+  echo "info setup state: $status"
+  echo "info build: api reports $(curl -s "$API_URL/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'), checkout $GIT_SHA (now $(git -C "$REPO" rev-parse --short HEAD))"
+  echo "info url: $BASE_URL   evidence: $EVIDENCE_DIR"
+  return $ok
+}
+
+cmd_env() { need_run "$1"; cat "$RUN_DIR/run.env"; }
+
+cmd_logs() { need_run "$1"; local f="$RUN_DIR/${2:?service}.log"; [[ "$2" == pg ]] && f="$RUN_DIR/pg/pg.log"; tail -n "${3:-60}" "$f"; }
+
+cmd_down() {
+  need_run "$1"
+  for s in web addon api; do
+    [[ -f "$RUN_DIR/$s.pgid" ]] || continue
+    local g; g=$(cat "$RUN_DIR/$s.pgid")
+    kill -TERM -"$g" 2>/dev/null || true
+    for _ in $(seq 10); do kill -0 -"$g" 2>/dev/null || break; sleep 0.5; done
+    kill -KILL -"$g" 2>/dev/null || true
+    if pgrep -g "$g" >/dev/null 2>&1; then echo "warning: $s group $g still has processes: $(pgrep -g "$g" | tr '\n' ' ')" >&2; fi
+  done
+  [[ -d "$RUN_DIR/pg/data" ]] && as_pg "'$PG_BIN/pg_ctl' -D '$RUN_DIR/pg/data' -m fast -w stop" >/dev/null 2>&1 || true
+  # Logs are evidence too: keep a copy beside the artifacts.
+  mkdir -p "$EVIDENCE_DIR/logs"
+  cp "$RUN_DIR"/*.log "$EVIDENCE_DIR/logs/" 2>/dev/null || true
+  cp "$RUN_DIR/pg/pg.log" "$EVIDENCE_DIR/logs/pg.log" 2>/dev/null || true
+  rm -rf "$RUN_DIR"
+  echo "stopped run $RUN_ID; evidence kept in $EVIDENCE_DIR"
+}
+
+case "${1:-}" in
+  up) shift; cmd_up "$@" ;;
+  seed) cmd_seed "${2:-}" ;;
+  doctor) cmd_doctor "${2:-}" ;;
+  env) cmd_env "${2:-}" ;;
+  logs) cmd_logs "${2:-}" "${3:-}" "${4:-}" ;;
+  down) cmd_down "${2:-}" ;;
+  list) ls "$ROOT" 2>/dev/null || true ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
+esac

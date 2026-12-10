@@ -49,6 +49,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Hand over admin](./admin-handover.md): the admin makes a member the admin; the old admin loses Invites & accounts, the new one gains it and hands it back.
 - [Tags](./tags.md): tag titles from their panel, remove one, then in Settings › Tags see counts, a rename refused for a taken name, rename, open the Shelf narrowed to a tag, delete.
 - [Letterboxd import](./letterboxd-import.md): wrong file refused, diary.csv into history and ratings, re-import adds nothing, watchlist.csv onto the Watchlist. **Needs a TMDB key**; without one it fails at the diary step by design.
+- [Duplicate watches](./duplicate-watches.md): find near-duplicate plays, untick a real rewatch, merge the rest after a review; each title keeps the watch marked "kept".
 - [Kids profiles](./kids-profiles.md): kids profile with TV rating limit and kids rules saved, grown-up pages refused with "Ask a grown-up", switch back, delete.
 - [Kids profile no-PIN warning](./kids-no-pin-warning.md): the warning on Settings › Profiles, setting the grown-up's PIN from it, the kid then meeting a PIN prompt; restores the baseline.
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
@@ -60,4 +61,4 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: IMDb/Simkl imports, duplicate merging, Appearance, Account (password, 2FA), the TV page's Home folders.
+- Not yet mapped but reachable offline: IMDb/Simkl imports, Appearance, Account (password, 2FA), the TV page's Home folders.

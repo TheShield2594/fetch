@@ -260,7 +260,7 @@ internal fun com.fetch.tv.data.local.StoredDiscoverFilters.toDiscoverFilters(): 
 
 /*
  * Shelves above the grid (#858). With no genre, year, rating or sort set, Discover opens on the
- * Trending row and the genre tiles, then the full grid under an "All movies" heading. Setting one
+ * Trending row, then the full grid under an "All movies" heading. Setting one
  * of those hides them; Hide watched, on by default, doesn't.
  */
 

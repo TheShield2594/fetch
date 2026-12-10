@@ -37,7 +37,6 @@
     <string name="discover_reset_filters">மீட்டமை</string>
     <!-- Discover shelves over the grid (#858) -->
     <string name="discover_shelf_trending">இப்போது பிரபலமானவை</string>
-    <string name="discover_shelf_genres">வகைகள்</string>
     <string name="discover_shelf_all_movies">அனைத்து திரைப்படங்கள்</string>
     <string name="discover_shelf_all_series">அனைத்து தொடர்கள்</string>
     <string name="discover_shelf_all_titles">அனைத்து தலைப்புகள்</string>

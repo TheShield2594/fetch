@@ -36,7 +36,6 @@
     <string name="discover_reset_filters">Atur ulang</string>
     <!-- Discover shelves over the grid (#858) -->
     <string name="discover_shelf_trending">Sedang tren</string>
-    <string name="discover_shelf_genres">Genre</string>
     <string name="discover_shelf_all_movies">Semua film</string>
     <string name="discover_shelf_all_series">Semua serial</string>
     <string name="discover_shelf_all_titles">Semua judul</string>

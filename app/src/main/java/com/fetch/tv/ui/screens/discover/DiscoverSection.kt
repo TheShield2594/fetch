@@ -166,7 +166,7 @@ internal fun DiscoverSection(
     val restoreSettled = uiState.initialized && !uiState.loading &&
         !(results.isEmpty() && uiState.loadingMore)
     // A title focused on a shelf (#858) comes back there while the shelves are still up.
-    // An error or empty state keeps the shelves that loaded on their own, Trending and Genres
+    // An error or empty state keeps the shelves that loaded on their own: Trending
     // (#906); a loading grid and a Discover with no catalogs show none.
     val shelvesAllowed = discoverShelvesAllowed(uiState)
     val shelves = rememberDiscoverShelves(enabled = shelvesAllowed, uiState = uiState)
@@ -212,32 +212,7 @@ internal fun DiscoverSection(
         }
     )
     fun isWatchedItem(item: MetaPreview): Boolean = isDiscoverItemWatched(item, watchedMovieIds, watchedSeriesIds)
-    // A genre tile or a shelf's See all (#858): focus moves to the grid's first card once the
-    // filtered grid is in.
-    var pendingGridFocus by remember { mutableStateOf(false) }
-    val firstItemFocusRequester = remember { FocusRequester() }
-    val shelfScope = rememberCoroutineScope()
-    val gridReadyForFocus = pendingGridFocus && results.isNotEmpty() && !uiState.loading && !shelvesAllowed
-    LaunchedEffect(gridReadyForFocus) {
-        if (!gridReadyForFocus) return@LaunchedEffect
-        pendingGridFocus = false
-        firstItemFocusRequester.requestFocusAfterFrames(frames = 1)
-    }
-    LaunchedEffect(uiState.loading, results.isEmpty()) {
-        // Nothing came back: the type tab keeps focus and the hand-off is dropped.
-        if (pendingGridFocus && !uiState.loading && results.isEmpty() && uiState.initialized) {
-            pendingGridFocus = false
-        }
-    }
     val collapsed = com.fetch.tv.ui.components.rememberBrowseHeaderCollapsed(gridState)
-    val onShelfGenre: (String) -> Unit = { genre ->
-        openFilter = null
-        onSelectGenre(genre)
-        // The shelves go with the genre set; the type tab holds focus until the genre's first
-        // cards are in.
-        pendingGridFocus = true
-        shelfScope.launch { typeFocusRequester.requestFocusAfterFrames(frames = 1) }
-    }
     val onShelfItemClick: (MetaPreview) -> Unit = { item ->
         HeroBackdropState.update(item.backdropUrl)
         onNavigateToDetail(item.id, item.apiType, item.sourceAddonBaseUrl.orEmpty())
@@ -370,7 +345,7 @@ internal fun DiscoverSection(
         )
         // States other than the grid sit inside the screen's side margins, as the grid's cards do.
         val stateModifier = Modifier.padding(horizontal = FetchTheme.spacing.screen.horizontal)
-        // An error or empty state under the Trending and Genres shelves when they loaded (#906).
+        // An error or empty state under the Trending shelf when it loaded (#906).
         val withShelves: @Composable (@Composable () -> Unit) -> Unit = { stateCard ->
             if (shelves.isEmpty()) {
                 stateCard()
@@ -385,7 +360,6 @@ internal fun DiscoverSection(
                     onItemFocused = onShelfItemFocused,
                     onItemClick = onShelfItemClick,
                     onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
-                    onSelectGenre = onShelfGenre,
                     backEnabled = openFilter == null,
                     onFocusHeader = { typeFocusRequester.requestFocusAfterFrames(frames = 0) },
                     state = stateCard
@@ -415,8 +389,6 @@ internal fun DiscoverSection(
                         posterCardStyle = posterCardStyle,
                         watchedMovieIds = watchedMovieIds,
                         watchedSeriesIds = watchedSeriesIds,
-                        focusResults = pendingGridFocus,
-                        firstItemFocusRequester = firstItemFocusRequester,
                         focusedItemIndex = focusedItemIndex.coerceAtLeast(0),
                         shouldRestoreFocusedItem = shouldRestoreFocusedItem && focusedItemIndex >= 0,
                         onRestoreFocusedItemHandled = onRestoreFocusedItemHandled,
@@ -448,8 +420,7 @@ internal fun DiscoverSection(
                                     isWatched = ::isWatchedItem,
                                     onItemFocused = onShelfItemFocused,
                                     onItemClick = onShelfItemClick,
-                                    onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) },
-                                    onSelectGenre = onShelfGenre
+                                    onItemLongPress = { item -> onItemLongPress(item, item.sourceAddonBaseUrl.orEmpty()) }
                                 )
                             }
                         }
@@ -572,9 +543,6 @@ internal fun DiscoverGrid(
     posterCardStyle: PosterCardStyle,
     watchedMovieIds: Set<String> = emptySet(),
     watchedSeriesIds: Set<String> = emptySet(),
-    /** Hand focus to the first card through [firstItemFocusRequester] (a genre tile or See all, #858). */
-    focusResults: Boolean = false,
-    firstItemFocusRequester: FocusRequester? = null,
     focusedItemIndex: Int,
     shouldRestoreFocusedItem: Boolean,
     onRestoreFocusedItemHandled: () -> Unit,
@@ -717,7 +685,6 @@ internal fun DiscoverGrid(
             if (headerItemCount > 0) return@onFocusFirstCard false
             val firstCard = when {
                 effectiveShouldRestoreFocusedItem && effectiveFocusedItemIndex == 0 -> restoreFocusRequester
-                focusResults && firstItemFocusRequester != null -> firstItemFocusRequester
                 else -> itemFocusRequesters.focusRequesterFor(0)
             }
             firstCard.requestFocusAfterFrames()
@@ -756,7 +723,6 @@ internal fun DiscoverGrid(
             val itemFocusReq = remember(index) { itemFocusRequesters.focusRequesterFor(index) }
             val focusReq = when {
                 effectiveShouldRestoreFocusedItem && index == effectiveFocusedItemIndex -> restoreFocusRequester
-                focusResults && index == 0 && firstItemFocusRequester != null -> firstItemFocusRequester
                 else -> itemFocusReq
             }
             GridContentCard(

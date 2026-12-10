@@ -577,3 +577,51 @@ describe("collections routes", () => {
     });
   });
 });
+
+describe("one profile's Home folders, named in the path", () => {
+  const KIDS_ID = "22222222-2222-4222-8222-222222222222";
+  const buildProfileApp = (): Promise<FastifyInstance> =>
+    buildRouteApp(async () => ({ default: (await import("./collections.js")).profileCollectionsRoutes }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.profile.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === KIDS_ID ? { id: KIDS_ID, pinHash: null, accountId: null } : null
+    );
+  });
+
+  it("reads that profile's folders and its own lists, whoever the request is open as", async () => {
+    prismaMock.profileCollections.findUnique.mockResolvedValue({ collections: [], version: 2, updatedAt: new Date("2026-12-01T00:00:00Z") });
+    prismaMock.list.findMany.mockResolvedValue([{ id: LIST_ID, name: "Cartoons", kind: "custom", _count: { items: 4 } }]);
+    const app = await buildProfileApp();
+
+    const response = await app.inject({ method: "GET", url: `/profiles/${KIDS_ID}/collections`, headers });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ collections: [], version: 2, lists: [{ id: LIST_ID, name: "Cartoons", kind: "custom", itemCount: 4 }] });
+    expect(prismaMock.profileCollections.findUnique).toHaveBeenCalledWith({ where: { profileId: KIDS_ID } });
+    expect(prismaMock.list.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ profileId: KIDS_ID }) }));
+  });
+
+  it("saves to that profile with the same version check", async () => {
+    prismaMock.profileCollections.updateMany.mockResolvedValue({ count: 1 });
+    const app = await buildProfileApp();
+
+    const response = await app.inject({
+      method: "PUT",
+      url: `/profiles/${KIDS_ID}/collections`,
+      headers: { ...headers, "if-match": '"2"' },
+      payload: { collections: [collection] },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().version).toBe(3);
+    expect(prismaMock.profileCollections.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { profileId: KIDS_ID, version: 2 } }));
+  });
+
+  it("answers 404 for a profile that isn't there", async () => {
+    const app = await buildProfileApp();
+    const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/collections`, headers });
+    expect(response.statusCode).toBe(404);
+  });
+});

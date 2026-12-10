@@ -17,6 +17,9 @@ vi.mock("../../api", async (importOriginal) => {
       searchTmdbEntities: vi.fn(),
       getRegionWatchProviders: vi.fn(),
       getLists: vi.fn(),
+      getProfiles: vi.fn(),
+      getProfileCollections: vi.fn(),
+      saveProfileCollections: vi.fn(),
     },
   };
 });
@@ -84,9 +87,52 @@ beforeEach(() => {
   saveCollections.mockImplementation(async (collections, version) => ({ collections, updatedAt: "2026-10-26T11:00:00.000Z", version: version + 1 }));
   previewCollectionSource.mockResolvedValue({ metas: [] });
   getRegionWatchProviders.mockResolvedValue({ region: "US", providers: SERVICES });
+  vi.mocked(api.getProfiles).mockResolvedValue({ profiles: [] });
 });
 
 describe("HomeFoldersSettings", () => {
+  it("sets up a kids profile's folders from a grown-up's, with that profile's own lists", async () => {
+    const user = userEvent.setup();
+    const KID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    vi.mocked(api.getProfiles).mockResolvedValue({
+      profiles: [
+        { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Jo", hasPin: false },
+        { id: KID, name: "Mia", hasPin: false, parental: { isKidsProfile: true, maxRating: "OLDER_KIDS", allowUnrated: false } },
+      ],
+    });
+    vi.mocked(api.getProfileCollections).mockResolvedValue({
+      collections: [{ id: "k1", title: "Cartoons", folders: [] }],
+      updatedAt: null,
+      version: 5,
+      lists: [{ id: "mia-list", name: "Mia's picks", kind: "custom", itemCount: 2 }],
+    });
+    vi.mocked(api.saveProfileCollections).mockImplementation(async (_id, collections, version) => ({
+      collections,
+      updatedAt: null,
+      version: version + 1,
+    }));
+    await renderSection({ openFolder: false });
+
+    await user.selectOptions(await screen.findByRole("combobox", { name: /Applies to/ }), KID);
+    expect(await screen.findByRole("list", { name: "Folders in Cartoons" })).toBeInTheDocument();
+    expect(api.getProfileCollections).toHaveBeenCalledWith(KID);
+    expect(screen.getByText(/setting up Mia's Home/)).toBeInTheDocument();
+    // A kids profile's setup can't be shared.
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "New folder row" })[0]!);
+    // Unsaved edits hold the picker, so switching can't drop them.
+    expect(screen.getByRole("combobox", { name: /Applies to/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.saveProfileCollections).toHaveBeenCalled());
+    const [id, rows, version] = vi.mocked(api.saveProfileCollections).mock.calls[0]!;
+    expect(id).toBe(KID);
+    expect(rows.map((row) => row.title)).toEqual(["Cartoons", "New folder row"]);
+    expect(version).toBe(5);
+    expect(saveCollections).not.toHaveBeenCalled();
+  });
+
   it("adds one of your lists as a source and saves the TV's fields untouched", async () => {
     const user = userEvent.setup();
     await renderSection();

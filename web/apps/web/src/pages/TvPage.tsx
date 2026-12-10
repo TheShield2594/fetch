@@ -20,6 +20,8 @@ export type TvSection = {
   icon: ReactNode;
   /** Whose it is: the open profile's, or every profile on the account. */
   scope: "profile" | "account";
+  /** The section says whose it is itself: Home folders, which a grown-up can open for a kids profile. */
+  scopeInside?: true;
   content: ReactNode;
 };
 
@@ -48,6 +50,7 @@ export const TV_SECTIONS: TvSection[] = [
     blurb: "Rows of your own, built from lists, catalogs and searches.",
     icon: <FolderTree size={20} />,
     scope: "profile",
+    scopeInside: true,
     content: <HomeFoldersSettings />,
   },
   {
@@ -250,14 +253,16 @@ export function TvPage() {
             <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
               {current.title}
             </h1>
-            <p className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-              <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
-              {current.scope === "profile"
-                ? profileName
-                  ? `This profile (${profileName})`
-                  : "This profile"
-                : "Your account: every profile"}
-            </p>
+            {!current.scopeInside && (
+              <p className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+                <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+                {current.scope === "profile"
+                  ? profileName
+                    ? `This profile (${profileName})`
+                    : "This profile"
+                  : "Your account: every profile"}
+              </p>
+            )}
           </header>
           {current.content}
         </section>

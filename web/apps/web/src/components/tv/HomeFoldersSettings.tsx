@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  Baby,
   CircleHelp,
   Eye,
   FileUp,
@@ -35,6 +36,8 @@ import { SegmentedControl } from "../SegmentedControl";
 import { SelectField } from "../SelectField";
 import { useToast } from "../../hooks/useToast";
 import { useProfile } from "../../hooks/useProfile";
+import type { Profile } from "../../api";
+import { isKidsProfile, readableHere } from "../../utils/setupShare";
 import {
   describeSource,
   idFromPaste,
@@ -907,6 +910,67 @@ type Open = { kind: "folder"; rowId: string; folderId: string } | { kind: "row";
 const VIEW_MODE_LABEL: Record<CollectionViewMode, string> = { TABBED_GRID: "tabs", ROWS: "rows", FOLLOW_LAYOUT: "like Home" };
 
 /**
+ * Whose Home folders are open: this profile's, or one of the account's kids
+ * profiles. Held while there are unsaved edits, so switching can't drop them.
+ */
+function ProfilePicker({
+  you,
+  kids,
+  value,
+  locked,
+  onChange,
+}: {
+  you: string | null;
+  kids: Profile[];
+  value: string;
+  locked: boolean;
+  onChange: (profileId: string) => void;
+}) {
+  const id = useId();
+  const hintId = useId();
+  const lead = (
+    <span className="font-semibold" style={{ color: "var(--text-dim)" }}>
+      Applies to:{" "}
+    </span>
+  );
+  if (kids.length === 0) {
+    return (
+      <p className="-mt-3 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        {lead}
+        {you ? `This profile (${you})` : "This profile"}
+      </p>
+    );
+  }
+  return (
+    <div className="-mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <label htmlFor={id}>{lead}</label>
+      <SelectField
+        id={id}
+        value={value}
+        disabled={locked}
+        aria-describedby={locked ? hintId : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-lg py-1.5 pl-3 pr-8 text-sm"
+        wrapperClassName="w-56 max-w-full"
+        chevronSize={14}
+      >
+        <option value="">{you ? `This profile (${you})` : "This profile"}</option>
+        {kids.map((kid) => (
+          <option key={kid.id} value={kid.id} disabled={!readableHere(kid)}>
+            {readableHere(kid) ? `${kid.name} (kids profile)` : `${kid.name} (kids profile, has a PIN)`}
+          </option>
+        ))}
+      </SelectField>
+      {locked && (
+        <span id={hintId} style={{ color: "var(--text-mute)" }}>
+          Save or discard your changes to switch.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Home folders for the active profile: its folder rows, each a set of folders
  * filled from sources, laid out as the TV shows them. Saved as one document per
  * profile, the way the TV saves them, and picked up by paired TVs on their next
@@ -915,6 +979,25 @@ const VIEW_MODE_LABEL: Record<CollectionViewMode, string> = { TABBED_GRID: "tabs
 export function HomeFoldersSettings() {
   const { profile } = useProfile();
   const profileId = profile?.id ?? null;
+  // Whose folders are open: this profile's, or a kids profile's, which can't
+  // open this page itself (KidsGate) but whose Home a grown-up sets up here.
+  const [kidsProfiles, setKidsProfiles] = useState<Profile[]>([]);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.getProfiles().then(
+      ({ profiles }) => {
+        if (live) setKidsProfiles(profiles.filter((p) => isKidsProfile(p) && p.id !== profileId));
+      },
+      () => {
+        /* No picker: this profile's folders are still here. */
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [profileId]);
+  const forKid = kidsProfiles.find((p) => p.id === chosenId && readableHere(p)) ?? null;
   const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<"import" | "share" | null>(null);
   const [lists, setLists] = useState<CatalogList[]>([]);
@@ -945,10 +1028,12 @@ export function HomeFoldersSettings() {
     loadedAt,
   } = useVersionedDocument<Collection[]>({
     // Per profile: switching profile is switching whose Home this is.
-    resetKey: profileId,
+    resetKey: `${profileId}:${forKid?.id ?? ""}`,
     initial: [],
     load: async () => {
-      const [doc, { lists: fetched }] = await Promise.all([api.getCollections(), api.getLists()]);
+      const [doc, { lists: fetched }] = forKid
+        ? await api.getProfileCollections(forKid.id).then((d) => [d, d] as const)
+        : await Promise.all([api.getCollections(), api.getLists()]);
       // The watchlist, then the lists you made (#1013): the TV reads either
       // one as a folder. The collection is no TV row, so it isn't offered.
       setLists([
@@ -958,13 +1043,15 @@ export function HomeFoldersSettings() {
       return { doc: doc.collections, version: doc.version };
     },
     save: async (collections, version) => {
-      const doc = await api.saveCollections(collections, version);
+      const doc = forKid
+        ? await api.saveProfileCollections(forKid.id, collections, version)
+        : await api.saveCollections(collections, version);
       return { doc: doc.collections, version: doc.version };
     },
     merge: mergeCollections,
     loadErrorMessage: "Could not load Home folders.",
     saveErrorMessage: "Could not save Home folders.",
-    onSaved: () => showToast("Home folders saved"),
+    onSaved: () => showToast(forKid ? `${forKid.name}'s Home folders saved` : "Home folders saved"),
   });
   const knownListIds = useMemo(() => new Set(lists.map((list) => list.id)), [lists]);
   const moveRow = (from: number, to: number) => setDraft((d) => moveItem(d, from, to));
@@ -1095,21 +1182,41 @@ export function HomeFoldersSettings() {
     endDrag();
   };
 
+  const picker = (
+    <ProfilePicker
+      you={profile?.name ?? null}
+      kids={kidsProfiles}
+      value={forKid?.id ?? ""}
+      locked={dirty}
+      onChange={(id) => {
+        setChosenId(id || null);
+        setOpen(null);
+        setPanel(null);
+      }}
+    />
+  );
+
   if (loadError) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-        <AlertCircle size={16} /> {loadError}
-        <button type="button" onClick={reload} className="btn-secondary btn-sm">Try again</button>
+      <div className="space-y-4">
+        {picker}
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+          <AlertCircle size={16} /> {loadError}
+          <button type="button" onClick={reload} className="btn-secondary btn-sm">Try again</button>
+        </div>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div aria-busy="true" aria-label="Loading Home folders" className="space-y-3">
-        <div className="skeleton h-24 rounded-xl" />
-        <div className="skeleton h-40 rounded-xl" />
-        <div className="skeleton h-40 rounded-xl" />
+      <div className="space-y-4">
+        {picker}
+        <div aria-busy="true" aria-label="Loading Home folders" className="space-y-3">
+          <div className="skeleton h-24 rounded-xl" />
+          <div className="skeleton h-40 rounded-xl" />
+          <div className="skeleton h-40 rounded-xl" />
+        </div>
       </div>
     );
   }
@@ -1118,6 +1225,16 @@ export function HomeFoldersSettings() {
 
   return (
     <div className="space-y-4">
+      {picker}
+      {forKid && (
+        <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
+          <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            You&apos;re setting up {forKid.name}&apos;s Home. Their TVs pick it up on the next sync, and their parental
+            limits still decide what each folder shows. Folders can use {forKid.name}&apos;s own lists, not yours.
+          </span>
+        </p>
+      )}
       {showIntro && (
         <HomeFoldersIntro
           hidable={draft.length > 0}
@@ -1139,9 +1256,11 @@ export function HomeFoldersSettings() {
         <button type="button" onClick={() => setPanel((p) => (p === "import" ? null : "import"))} aria-expanded={panel === "import"} className="btn-secondary btn-sm">
           <FileUp size={14} /> Import
         </button>
-        <button type="button" onClick={() => setPanel((p) => (p === "share" ? null : "share"))} aria-expanded={panel === "share"} disabled={base.length === 0} className="btn-secondary btn-sm">
-          <Share2 size={14} /> Share
-        </button>
+        {!forKid && (
+          <button type="button" onClick={() => setPanel((p) => (p === "share" ? null : "share"))} aria-expanded={panel === "share"} disabled={base.length === 0} className="btn-secondary btn-sm">
+            <Share2 size={14} /> Share
+          </button>
+        )}
         {introHidden && draft.length > 0 && (
           <button
             type="button"
@@ -1170,11 +1289,11 @@ export function HomeFoldersSettings() {
             setDraft(() => next);
             setPanel(null);
             setOpen(null);
-            showToast(`${summary}. Save to send them to your TV.`);
+            showToast(`${summary}. Save to send them to ${forKid ? `${forKid.name}'s` : "your"} TV.`);
           }}
         />
       )}
-      {panel === "share" && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
+      {panel === "share" && !forKid && <SharePanel profileId={profileId} saved={base} dirty={dirty} onClose={() => setPanel(null)} />}
 
       {conflict && (
         <ConflictNotice subject="These Home folders were" labels={conflict.labels} disabled={saving} onResolve={(prefer) => void resolveConflict(prefer)} />

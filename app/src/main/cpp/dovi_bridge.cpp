@@ -495,8 +495,8 @@ static bool convertRpuNal(const uint8_t* nal, int nalSize, jint doviMode, std::v
         if (out_data != nullptr && out_data->data != nullptr && out_data->len > 0U) {
             out.assign(out_data->data, out_data->data + out_data->len);
             converted = true;
-            dovi_data_free(out_data);
         }
+        if (out_data != nullptr) dovi_data_free(out_data);
     }
     dovi_rpu_free(rpu);
     return converted;

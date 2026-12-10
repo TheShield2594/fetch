@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CertificationResolverTest {
@@ -73,5 +74,15 @@ class CertificationResolverTest {
         val episode = CertificationQuery(contentId = "tt9:1:2", type = ContentType.SERIES)
         val series = CertificationQuery(contentId = "tt9", type = ContentType.SERIES)
         assertEquals(series.cacheKey, episode.cacheKey)
+    }
+
+    @Test
+    fun `namespaced ids keep their number, so titles never share a rating`() {
+        fun key(id: String) = CertificationQuery(contentId = id, type = ContentType.MOVIE).cacheKey
+        assertEquals("MOVIE:tmdb:603", key("tmdb:603"))
+        assertTrue(key("tmdb:1") != key("tmdb:2"))
+        assertEquals(key("kitsu:12"), key("kitsu:12:5"))
+        assertEquals("MOVIE:tt9", key("tt9"))
+        assertEquals("MOVIE:tmdb:movie:603", key("tmdb:movie:603"))
     }
 }

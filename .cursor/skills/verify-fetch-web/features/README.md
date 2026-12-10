@@ -44,6 +44,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Access tokens](./access-tokens.md): make a read-only personal access token, use it against the API, revoke it.
 - [Stremio addon](./stremio-addon.md): the profile's manifest URL, and a list ticked under "My lists" appearing as addon catalogs.
 - [Profiles](./profiles.md): add a PIN-protected profile, switch to it (wrong then right PIN), switch back, delete it.
+- [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
 - [Invites and accounts](./invites.md): admin invite link, signed-out sign-up through it, used link refused, admin removes the member.
 
 ## Not mapped yet / not verifiable on this stack
@@ -53,5 +54,5 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
 - Not yet mapped but reachable offline: kids profiles and parental limits, revoking
-  invites, temporary passwords and handing over admin, Tags, Data export/import,
-  Appearance, Account (password, 2FA), the TV page's Home folders.
+  invites, temporary passwords and handing over admin, Tags, Letterboxd/IMDb/Simkl
+  imports, duplicate merging, Appearance, Account (password, 2FA), the TV page's Home folders.

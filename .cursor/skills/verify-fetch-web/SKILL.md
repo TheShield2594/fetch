@@ -115,7 +115,7 @@ held; on failure it saves a `NN-failure` snapshot and screenshot and exits 1.
 A journey is a CommonJS module:
 
 ```js
-module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
+module.exports = async ({ page, ctx, env, proof, api, step, expect, outDir }) => {
   step('open /lists; click "New list"');                      // journal line: what the user did
   await page.goto("/lists");                                  // relative to the run's BASE_URL
   await page.getByRole("button", { name: "New list" }).click();
@@ -132,7 +132,9 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   up preconditions another journey already proves through the UI — never to do
   the thing being verified.
 - `proof(name, otherPage?)` snapshots any page, e.g. a second signed-out context.
-- `env` holds the `run.env` values (`BASE_URL`, `API_URL`, `ADMIN_USER`, …).
+- `env` holds the `run.env` values (`BASE_URL`, `API_URL`, `ADMIN_USER`, …);
+  `outDir` is this invocation's evidence folder, for files a journey keeps
+  (inputs it wrote, downloads it captured).
 
 Handles: the website is well labelled. Use `getByRole` with accessible names —
 headings (`level: 1` names the page: "Shelf", "Lists", "Settings"), regions

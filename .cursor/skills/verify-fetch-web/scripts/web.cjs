@@ -16,6 +16,7 @@
 //   api(method, path, body?, token?)  JSON call straight to this run's API with
 //                       API_TOKEN (or `token`) — for reading side effects, not for driving
 //   expect              Playwright's expect, for assertions that wait
+//   outDir              this invocation's evidence directory, for files a journey keeps
 // Console errors and failed requests are written to <evidence>/console.log.
 const fs = require("fs");
 const path = require("path");
@@ -81,7 +82,7 @@ async function withPage(fresh, fn) {
   const step = (text) => log(`- ${text}`);
   log(`\n## ${journeyName} — run ${env.RUN_ID}, checkout ${env.GIT_SHA}, ${new Date().toISOString()}`);
   try {
-    await fn({ page, ctx, env, proof, api, step, expect });
+    await fn({ page, ctx, env, proof, api, step, expect, outDir });
     // Only `signin` writes the saved session; journeys never replace it.
     if (cmd === "signin") await ctx.storageState({ path: statePath });
     log(`- RESULT: PASS`);

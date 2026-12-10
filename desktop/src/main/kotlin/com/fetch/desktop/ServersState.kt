@@ -279,7 +279,7 @@ class ServersState(
     }
 
     /** A filter row's page of a library, narrowed by the server. */
-    suspend fun filtered(accountId: String, libId: String, filters: com.fetch.desktop.FilterRowFilters, start: Int, limit: Int): ServerPageResult? {
+    suspend fun filtered(accountId: String, libId: String, filters: FilterRowFilters, start: Int, limit: Int): ServerPageResult? {
         val account = accounts.firstOrNull { it.id == accountId } ?: return null
         val lib = account.libraries.firstOrNull { it.id == libId } ?: return null
         return withContext(Dispatchers.IO) { client(account.kind).filteredPage(account, lib, filters, start, limit) }

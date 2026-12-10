@@ -2810,7 +2810,7 @@ class AppState(
                     playerSession = it
                     showInNowPlaying(it)
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 message = "The built-in player couldn't start (${e.message}). Using mpv's window."
@@ -3477,7 +3477,7 @@ class AppState(
     }
 
     /** Adds one episode of [preview] to the queue. */
-    fun addEpisodeToQueue(preview: MetaPreview, video: Video, meta: com.fetch.tv.domain.model.Meta? = detailMeta?.takeIf { it.id == preview.id }) {
+    fun addEpisodeToQueue(preview: MetaPreview, video: Video, meta: Meta? = detailMeta?.takeIf { it.id == preview.id }) {
         extras.add(com.fetch.desktop.playback.QueueItem(
             contentId = preview.id, contentType = preview.apiType, videoId = video.id, name = meta?.name ?: preview.name,
             season = video.season, episode = video.episode, episodeTitle = video.title.takeIf { it.isNotBlank() },

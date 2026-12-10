@@ -401,11 +401,11 @@ fun PosterCard(
             }
             if (actions?.isWatched(item) == true) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.7f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    androidx.compose.material3.Icon(FetchIcons.Check, contentDescription = tr("Watched"), tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(FetchIcons.Check, contentDescription = tr("Watched"), tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
         }

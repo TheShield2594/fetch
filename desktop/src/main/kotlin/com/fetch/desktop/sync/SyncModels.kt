@@ -76,7 +76,7 @@ data class RemoteSharedSettings(
      * Layout's other settings ([com.fetch.desktop.data.LayoutSync]): the blob's typed entries
      * (`{"type":…,"value":…}`) by `feature/key`; only the ones present.
      */
-    val layoutValues: Map<String, kotlinx.serialization.json.JsonObject>? = null,
+    val layoutValues: Map<String, JsonObject>? = null,
     /** `stream_badge_settings`: the badge packs and how badges show ([RemoteStreamBadges]). */
     val streamBadges: RemoteStreamBadges? = null,
     /** `trakt_settings` strings by key (`library_source_mode`, `watch_progress_source`, …); only the ones present. */

@@ -51,6 +51,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Letterboxd import](./letterboxd-import.md): wrong file refused, diary.csv into history and ratings, re-import adds nothing, watchlist.csv onto the Watchlist. **Needs a TMDB key**; without one it fails at the diary step by design.
 - [IMDb and Simkl imports](./imdb-simkl-import.md): IMDb ratings, watchlist and a list into a named custom list; Simkl into history and ratings; skipped rows counted; wrong files refused. Works without TMDB.
 - [Duplicate watches](./duplicate-watches.md): find near-duplicate plays, untick a real rewatch, merge the rest after a review; each title keeps the watch marked "kept".
+- [Appearance](./appearance.md): theme saved to the profile and following to a second browser; text size, contrast, motion, week start and language per browser; back to defaults.
 - [Kids profiles](./kids-profiles.md): kids profile with TV rating limit and kids rules saved, grown-up pages refused with "Ask a grown-up", switch back, delete.
 - [Kids profile no-PIN warning](./kids-no-pin-warning.md): the warning on Settings › Profiles, setting the grown-up's PIN from it, the kid then meeting a PIN prompt; restores the baseline.
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
@@ -62,4 +63,4 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: Appearance, Account (password, 2FA), the TV page's Home folders.
+- Not yet mapped but reachable offline: Account (password, 2FA), the TV page's Home folders.

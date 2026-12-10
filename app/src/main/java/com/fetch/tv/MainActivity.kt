@@ -1043,8 +1043,10 @@ open class MainActivity : ComponentActivity() {
                     val serversState by remember(serverRepository) { serverRepository.get().uiState }
                         .collectAsStateWithLifecycle()
                     val serversInSidebar = serversState.enabledConnections.isNotEmpty()
-                    LaunchedEffect(serversInSidebar, currentRoute) {
-                        if (!serversInSidebar && currentRoute == Screen.Servers.route) {
+                    // Servers restored before the profile's servers are read waits for them,
+                    // rather than leaving the page over a list that hasn't loaded yet.
+                    LaunchedEffect(serversInSidebar, serversState.loaded, currentRoute) {
+                        if (serversState.loaded && !serversInSidebar && currentRoute == Screen.Servers.route) {
                             navController.navigate(Screen.Home.route) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = false }
                                 launchSingleTop = true

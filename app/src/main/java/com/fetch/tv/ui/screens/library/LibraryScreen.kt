@@ -122,6 +122,11 @@ fun LibraryScreen(
     val watchedSeriesIds = uiState.watchedSeriesIds
     var showDeleteConfirm by remember(uiState.showManageDialog) { mutableStateOf(false) }
     var expandedPicker by remember { mutableStateOf<String?>(null) }
+    // The Genre picker leaves the row when no genre is left to offer; an open panel goes with it,
+    // or Back would stay blocked behind a panel that is no longer there.
+    LaunchedEffect(expandedPicker, uiState.availableGenres.isEmpty()) {
+        if (expandedPicker == "genre" && uiState.availableGenres.isEmpty()) expandedPicker = null
+    }
     var selectedTab by rememberSaveable { mutableStateOf(LibraryTab.WATCHLIST) }
     // Upcoming and Stats open their own pages, so they are not tabs (#855).
     val tabs = LibraryTab.entries.filter { !it.opensPage }
@@ -135,6 +140,12 @@ fun LibraryScreen(
         if (tab != LibraryTab.LISTS || (openedListKey != null && openedList == null && uiState.scopedListTabs.isNotEmpty())) {
             openedListKey = null
         }
+    }
+    // The opened list is the one the grid shows: after the process is recreated the view model
+    // may have picked another list for the scope, so it follows the restored key.
+    LaunchedEffect(openedList?.key, uiState.selectedListKey) {
+        val key = openedList?.key ?: return@LaunchedEffect
+        if (uiState.selectedListKey != key) viewModel.onSelectListTab(key)
     }
     val showingTiles = tab == LibraryTab.LISTS && openedList == null
     // The saved-titles grid: the watchlist, or the list opened on the Lists tab.
@@ -231,7 +242,10 @@ fun LibraryScreen(
 
     // A sync no longer takes the screen (#846): the header stays, so focus stays where it is and
     // isn't sent back to the tab when the sync starts or ends.
-    val savedGridLoading = uiState.isLoading && tab.listScope != null
+    // An opened list the view model hasn't switched to yet counts as loading, so the grid's count
+    // and fade wait for that list's titles.
+    val openedListPending = openedList != null && uiState.selectedListKey != openedList.key
+    val savedGridLoading = (uiState.isLoading && tab.listScope != null) || openedListPending
     val activityLoading = (tab == LibraryTab.IN_PROGRESS && inProgressItems == null) ||
         (tab == LibraryTab.HISTORY && historyMonths == null)
 
@@ -247,10 +261,13 @@ fun LibraryScreen(
         contentAlpha.animateTo(1f, com.fetch.tv.ui.theme.FetchMotion.enterTween())
     }
     var shownView by remember { mutableStateOf(tab to openedListKey) }
+    // Set by Back on an opened list: the tile it came from, which focus goes back to.
+    var pendingFocusKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tab, openedListKey) {
         if (shownView != tab to openedListKey) {
             shownView = tab to openedListKey
-            runSuspendCatching { gridState.scrollToItem(0) }
+            // Back to the tiles scrolls to the list it came from, not to the top.
+            if (pendingFocusKey == null) runSuspendCatching { gridState.scrollToItem(0) }
             fadeContentIn()
         }
     }
@@ -300,7 +317,6 @@ fun LibraryScreen(
 
     // An opened list: Back goes back to the tiles, on the list it came from. The tile's requester
     // exists only once the tiles are composed again, so focus waits for the new map.
-    var pendingFocusKey by remember { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = openedList != null && expandedPicker == null && !selection.active) {
         val closing = openedList ?: return@BackHandler
         val tileKey = "list:${closing.key}"
@@ -310,9 +326,14 @@ fun LibraryScreen(
     }
     LaunchedEffect(focusRequesters, pendingFocusKey) {
         val key = pendingFocusKey ?: return@LaunchedEffect
-        val requester = focusRequesters[key] ?: return@LaunchedEffect
+        if (!showingTiles) return@LaunchedEffect
         pendingFocusKey = null
-        if (requester.requestFocusAfterFrames(frames = 1) != true) primaryFocusRequester.requestFocusAfterFrames(frames = 0)
+        // A tile far down isn't composed, so it is scrolled to before focus moves; a list that
+        // is gone leaves focus on the tabs.
+        val index = tileKeys.indexOf(key)
+        val requester = focusRequesters[key]
+        val focused = requester != null && gridState.restoreBrowseFocus(index, requester)
+        if (!focused) primaryFocusRequester.requestFocusAfterFrames(frames = 0)
     }
 
     // Declared last, so while choosing titles Back ends selection first.
@@ -519,7 +540,16 @@ fun LibraryScreen(
         ) {
             when {
                 showingTiles -> {
-                    if (uiState.listTiles.isEmpty()) {
+                    if (uiState.listTiles.isEmpty() && uiState.refreshFailed) {
+                        // A failed sync with no lists cached isn't "no lists yet" (#850).
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            com.fetch.tv.ui.components.ErrorState(
+                                message = stringResource(R.string.library_error_refresh_failed),
+                                onRetry = viewModel::onRefresh,
+                                modifier = Modifier.height(LibraryEmptyStateHeight)
+                            )
+                        }
+                    } else if (uiState.listTiles.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             val canManage = uiState.listManagement != null && uiState.isTrackingAuthenticated
                             EmptyScreenState(

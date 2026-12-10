@@ -173,6 +173,8 @@ class LibraryRedesignScreenshots {
         showLibrary(library())
         focus(hasText("Genre", substring = true))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+        // Only the open panel lists the genres; no title is named after one.
+        waitFor(hasText("Thriller"))
         shoot("library-6-genre-panel")
     }
 
@@ -190,6 +192,8 @@ class LibraryRedesignScreenshots {
         openTab("Lists")
         focus(hasContentDescription("Sci-fi to rewatch", substring = true))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+        // The summary names the opened list; the tiles show its name without the count after it.
+        waitFor(hasText("Sci-fi to rewatch · ", substring = true))
         settle()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         shoot("library-4-list-opened")
@@ -199,9 +203,11 @@ class LibraryRedesignScreenshots {
     fun history() {
         showLibrary(library())
         openTab("History")
-        // History loads off the main thread; wait for its cards before moving onto them.
+        // History loads off the main thread; wait for its cards before moving onto them. Dune is
+        // on both tabs, so Interstellar, saved but never watched, must also be gone.
+        waitFor(hasText("Dune: Part Two"))
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodes(hasText("Dune: Part Two"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("Interstellar"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
         settle()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -251,6 +257,12 @@ class LibraryRedesignScreenshots {
         }
         settle()
         shoot("servers-page")
+    }
+
+    private fun waitFor(matcher: androidx.compose.ui.test.SemanticsMatcher) {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun openTab(label: String) {

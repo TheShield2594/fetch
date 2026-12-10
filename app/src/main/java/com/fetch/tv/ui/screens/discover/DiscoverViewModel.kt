@@ -403,7 +403,9 @@ class DiscoverViewModel @Inject constructor(
         } else {
             stored?.toDiscoverFilters() ?: DISCOVER_DEFAULT_FILTERS
         }.supportedBy(discoverFiltersAtSource(catalogs, selectedType))
-        val genre = if (keepLive) _uiState.value.selectedGenre ?: stored?.genre else stored?.genre
+        // A same-type rebuild takes the genre from this screen, not the store: one still waiting
+        // on TMDB's genres survives a failed read, and a clear whose save hasn't landed stays cleared.
+        val genre = if (keepLive) _uiState.value.selectedGenre ?: pendingGenre else stored?.genre
         val offeredGenres = discoverGenres(catalogs, selectedType)
         val keptGenre = genre?.takeIf { g -> offeredGenres.any { it.equals(g, ignoreCase = true) } }
         pendingGenre = if (keptGenre == null) pendingGenreFor(genre, offeredGenres) else null

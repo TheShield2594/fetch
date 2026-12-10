@@ -12,6 +12,12 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.2] - 2026-12-10
+
+### Fixed
+
+- **TV: opening a title no longer closes the app.** Since 2.0.0-beta.1, choosing a title in Library, Discover or anywhere else that opens its page crashed the TV app. The newer navigation library fills a page's saved state with its address, and two of the page's numbers were kept under the same names as text in that address; they now have their own names.
+
 ## [2.0.0-beta.1] - 2026-12-09
 
 ### Fixed

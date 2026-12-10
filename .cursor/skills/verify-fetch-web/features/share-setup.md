@@ -64,6 +64,34 @@ note), ticks "Use their TV settings" → Add; checks Guest's addons and
 keeps the addon. Cleanup stops any open link in the UI, deletes Guest, removes
 Default's addons and restores its settings and collections. TMDB is not needed.
 
+### From another Fetch website (two stacks)
+
+```bash
+A=$($F/scripts/fetchctl up a$RANDOM); $F/scripts/fetchctl seed "$A"; node $F/scripts/web.cjs "$A" signin
+B=$($F/scripts/fetchctl up b$RANDOM); $F/scripts/fetchctl seed "$B"; node $F/scripts/web.cjs "$B" signin
+OTHER_RUN=$A node $F/scripts/web.cjs "$B" run $F/journeys/import-setup-remote.cjs
+```
+
+`import-setup-remote.cjs` treats `OTHER_RUN` as the friend's website. It reads
+that run's `run.env` and its saved browser sign-in, and shares from A's own
+`/share-setup` page: the stand-in addon, a folder row "Friend's studios" and
+Skip forward 45 s. The link is `<A website>/shared/setup/<code>?api=<A website>/api`.
+On B's `/import-setup` it then:
+- opens two bad links first: one on a closed port ("That website didn't
+  answer. Check the link, or try again later.") and one whose `?api=` points
+  at a stand-in that answers other JSON ("That website answered, but not with
+  a shared setup.");
+- opens the real link: "Shared from another Fetch website";
+- adds the addon, the folder row and the TV settings to Default, the profile
+  open in the browser, so the row can go too. The done message is "Added 1
+  addon and their settings to Default. Added 1 Home folder row to Default. …".
+  B's API is checked for the addon, the setting and the row;
+- has A stop sharing, then sees the link refused on B, with what was added
+  kept.
+
+Cleanup restores both Defaults. Swap the roles (`OTHER_RUN=$B … run on $A`)
+for a second pass. Both Defaults must be the only profile, with no addons.
+
 ## Gotchas
 
 - The link and its code are secrets. The journey blanks the textbox and the
@@ -79,5 +107,16 @@ Default's addons and restores its settings and collections. TMDB is not needed.
   addons ("Added 1 addon to Guest.").
 - Home folders can't be added to another profile from Import setup; driving
   that needs switching the website to the target profile first (not mapped).
-- The link's origin is this stack's; opening it as if from another Fetch
-  website (the "Shared from another website" path) is not mapped.
+- On one stack every link is "from this website" only by accident of
+  configuration. `here` in `POST /setup-shares/open` means the link's `?api=`
+  equals this server's `FETCH_API_PUBLIC`, which `fetchctl` derives from
+  `FETCH_PUBLIC_URL`. A second stack has a different port, so its links take
+  the remote path. That path is this server calling the other one's
+  `GET /shared/setups/<code>` through `guardedFetch`.
+- That server-to-server call reaches the other stack's 127.0.0.1 only
+  because both accounts are their server's admin (loopback is allowed for the
+  admin, `lib/ssrf.ts`). A member account would get "That address isn't one
+  this server may fetch." (not driven).
+- The bad links are opened before the real one, because a wrong code counts
+  toward the account's lockout. Only a 404 (an unknown or stopped code)
+  counts. Unreachable and wrong-answer links do not.

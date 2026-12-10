@@ -75,7 +75,7 @@ Run values (ports, URLs, `API_TOKEN`, admin credentials, evidence dir) are in
 
 **Isolation.** Every run gets its own ports, Postgres data dir, browser session
 and Vite cache/lock (a per-run config wrapper; without it Vite refuses a second
-dev server for `web/apps/web`). Two runs side by side were tested and work.
+dev server for `web/apps/web`). Two runs side by side were tested and work; `import-setup-remote.cjs` relies on it (`OTHER_RUN=<run A> web.cjs <run B> run …`, the other run's sign-in read from its run dir).
 A run uses none of the default ports 7000–7002 or 5432, so it should also sit
 beside someone's own `pnpm dev` (not tested). Never
 point `web.cjs` at a stack `fetchctl` did not start.

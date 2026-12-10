@@ -191,7 +191,10 @@ Proof standards:
   password is typed must mask the field first (`temporary-password.cjs` does);
   2FA keys, QR codes and recovery codes too (`account-security.cjs` `mask()`).
   The Stremio addon URL (`/addon/u/<profileId>/<key>/…`) is a secret too: mask the key
-  (`stremio-addon.cjs`, `tv-addons.cjs` `shot()`).
+  (`stremio-addon.cjs`, `tv-addons.cjs` `shot()`). So are setup-share links and their
+  codes (`XXXX-XXXX-XXXX`): anyone with one can add the shared setup; `share-setup.cjs`
+  and `home-folders.cjs` blank the link field and the code before any proof, and never
+  `step()` them.
 
 ## Cleanup
 

@@ -304,7 +304,7 @@ internal fun ModernHeroGradientLayer(
                         topLeft = Offset(rectLeft, 0f),
                         size = Size(horizontalFadeEndX, size.height)
                     )
-                    
+
                     // 2. Bottom vertical strip
                     drawRect(
                         brush = verticalGradient,

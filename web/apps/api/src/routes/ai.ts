@@ -62,26 +62,25 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
         if (aiResult) return { metas: aiResult.metas };
       }
 
-      const recentItems =
-        rawType === "movie"
-          ? await prisma.watchEvent.findMany({
-              where: { type: "movie", profileId },
-              orderBy: { watchedAt: "desc" },
-              take: 5,
-              distinct: ["imdbId"],
-              select: { imdbId: true },
-            })
-          : await prisma.seriesProgress.findMany({
-              where: { profileId },
-              orderBy: { lastWatchedAt: "desc" },
-              take: 5,
-              select: { seriesImdbId: true },
-            });
-
       const seedImdbIds =
         rawType === "movie"
-          ? recentItems.map((r) => (r as { imdbId: string }).imdbId)
-          : recentItems.map((r) => (r as { seriesImdbId: string }).seriesImdbId);
+          ? (
+              await prisma.watchEvent.findMany({
+                where: { type: "movie", profileId },
+                orderBy: { watchedAt: "desc" },
+                take: 5,
+                distinct: ["imdbId"],
+                select: { imdbId: true },
+              })
+            ).map((r) => r.imdbId)
+          : (
+              await prisma.seriesProgress.findMany({
+                where: { profileId },
+                orderBy: { lastWatchedAt: "desc" },
+                take: 5,
+                select: { seriesImdbId: true },
+              })
+            ).map((r) => r.seriesImdbId);
 
       if (seedImdbIds.length === 0) return { metas: [] };
 
@@ -180,26 +179,25 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       const profileId = request.profileId!;
 
       if (!(await isAiConfiguredForProfile(profileId))) {
-        const recentItems =
-          type === "movie"
-            ? await prisma.watchEvent.findMany({
-                where: { type: "movie", profileId },
-                orderBy: { watchedAt: "desc" },
-                take: 3,
-                distinct: ["imdbId"],
-                select: { imdbId: true },
-              })
-            : await prisma.seriesProgress.findMany({
-                where: { profileId },
-                orderBy: { lastWatchedAt: "desc" },
-                take: 3,
-                select: { seriesImdbId: true },
-              });
-
         const seedIds =
           type === "movie"
-            ? (recentItems as { imdbId: string }[]).map((r) => r.imdbId)
-            : (recentItems as { seriesImdbId: string }[]).map((r) => r.seriesImdbId);
+            ? (
+                await prisma.watchEvent.findMany({
+                  where: { type: "movie", profileId },
+                  orderBy: { watchedAt: "desc" },
+                  take: 3,
+                  distinct: ["imdbId"],
+                  select: { imdbId: true },
+                })
+              ).map((r) => r.imdbId)
+            : (
+                await prisma.seriesProgress.findMany({
+                  where: { profileId },
+                  orderBy: { lastWatchedAt: "desc" },
+                  take: 3,
+                  select: { seriesImdbId: true },
+                })
+              ).map((r) => r.seriesImdbId);
 
         if (seedIds.length === 0) return { metas: [], reasons: {} };
 

@@ -19,11 +19,11 @@ val LocalRecompositionHighlighterEnabled = compositionLocalOf { false }
 
 /**
  * A [Modifier] that draws a border around elements that are recomposing.
- * 
+ *
  * - Green: 1-2 recompositions
  * - Yellow: 3-5 recompositions
  * - Red: 6+ recompositions
- * 
+ *
  * Includes a "cool down" mechanism: if no recompositions occur for 3 seconds,
  * the counter resets and the highlighter disappears.
  */

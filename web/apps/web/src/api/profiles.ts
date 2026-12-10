@@ -11,7 +11,6 @@ import type {
 } from "./types";
 
 export const profilesApi = {
-  // Profiles
   getProfiles() {
     return request<{ profiles: Profile[] }>("/profiles");
   },

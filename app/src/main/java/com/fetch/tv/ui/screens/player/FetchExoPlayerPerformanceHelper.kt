@@ -91,7 +91,7 @@ object FetchExoPlayerPerformanceHelper {
     fun updateSettings(settings: PlayerSettings, context: Context) {
         val customBuffers = settings.bufferEngineEnabled
         val bufferSettings = settings.bufferSettings
-        
+
         minBufferMs = if (customBuffers) bufferSettings.minBufferMs else DEFAULT_FETCH_MIN_BUFFER_MS
         maxBufferMs = if (customBuffers) bufferSettings.maxBufferMs else DEFAULT_FETCH_MAX_BUFFER_MS
         bufferForPlaybackMs = if (customBuffers) bufferSettings.bufferForPlaybackMs else 3_000

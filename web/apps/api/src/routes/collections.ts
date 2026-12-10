@@ -18,6 +18,7 @@ import { fetchManifest, manifestUrlForLog, normalizeManifestUrl } from "../lib/a
 import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
 import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -43,7 +44,7 @@ const writeCollectionsAtVersion = async (
       await prisma.profileCollections.create({ data: { profileId, collections, updatedAt, version: 1 } });
       return 1;
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+      if (isUniqueConstraintError(error)) return null;
       throw error;
     }
   }
@@ -70,7 +71,7 @@ const writeCollectionsAtStamp = async (
       await prisma.profileCollections.create({ data: { profileId, collections, updatedAt, version: 1 } });
       return 1;
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+      if (isUniqueConstraintError(error)) return null;
       throw error;
     }
   }

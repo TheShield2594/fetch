@@ -17,6 +17,7 @@ import {
   mergeDuplicateGroups,
   recomputeSeriesProgress,
 } from "../lib/watch-duplicates.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 /**
  * A note is a sentence or two about a watch, and `note` is a `text` column, so
@@ -384,7 +385,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       return { watchEvent: serializeWatchEvent(updated) };
     } catch (err: unknown) {
       // `watchevent_dedup_key`: one row per title per day.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      if (isUniqueConstraintError(err)) {
         return reply.code(409).send({ error: "There's already a watch of this on that day" });
       }
       throw err;

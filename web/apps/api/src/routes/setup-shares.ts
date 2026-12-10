@@ -1,5 +1,4 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { canUnlockProfile, findOwnedProfile, resolveProfileParam } from "../lib/profile.js";
 import { findAddonsProfileId } from "../lib/help-session.js";
@@ -25,6 +24,7 @@ import {
   shareableHomeFolders,
   type SetupSnapshot,
 } from "../lib/setup-share.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -270,7 +270,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
           await recordAccountEvent(accountId, "setup_shared", { request, detail: label });
           return reply.code(201).send({ share: toShareView(created) });
         } catch (error) {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+          if (isUniqueConstraintError(error)) continue;
           throw error;
         }
       }

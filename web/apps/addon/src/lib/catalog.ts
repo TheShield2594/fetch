@@ -88,7 +88,6 @@ export const handleCatalog = async (
   logger: FastifyBaseLogger,
   extra?: string
 ) => {
-  // Check discovery catalogs first
   const discovery = getDiscoveryCatalog(id);
   if (discovery) {
     if (discovery.type !== type) return { metas: [] };

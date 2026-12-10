@@ -582,7 +582,7 @@ class FolderDetailViewModel @Inject constructor(
         val isFirst = !mdbBatchHasFired
         mdbBatchJob?.cancel()
         mdbBatchJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            if (!isFirst) kotlinx.coroutines.delay(250)
+            if (!isFirst) delay(250)
             mdbBatchHasFired = true
             val homeState = _uiState.value.followLayoutHomeState ?: return@launch
             val allRows = homeState.modernHomePresentation.rows.list
@@ -940,7 +940,6 @@ class FolderDetailViewModel @Inject constructor(
             return
         }
 
-        // Mark the tab's catalogRow as loading
         _uiState.update { s ->
             val tabs = s.tabs.toMutableList()
             if (tabIndex < tabs.size) {
@@ -1309,7 +1308,7 @@ class FolderDetailViewModel @Inject constructor(
 
         enrichFocusJob?.cancel()
         enrichFocusJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            kotlinx.coroutines.delay(350)
+            delay(350)
 
             // Background-prefetch meta from addons so detail screen opens instantly.
             if (backgroundMetaPrefetchedIds.add(item.id)) {
@@ -1317,7 +1316,7 @@ class FolderDetailViewModel @Inject constructor(
                     metaRepository.getMetaFromAllAddons(
                         type = item.apiType,
                         id = item.id
-                    ).first { it !is com.fetch.tv.core.network.NetworkResult.Loading }
+                    ).first { it !is NetworkResult.Loading }
                 }
             }
 
@@ -1622,7 +1621,7 @@ class FolderDetailViewModel @Inject constructor(
         pendingAdjacentPrefetchItemId = item.id
         adjacentItemPrefetchJob?.cancel()
         adjacentItemPrefetchJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            kotlinx.coroutines.delay(600)
+            delay(600)
             if (pendingAdjacentPrefetchItemId != item.id) return@launch
             if (item.id in prefetchedTmdbIds || item.id in prefetchedExternalMetaIds) return@launch
 
@@ -1695,8 +1694,8 @@ class FolderDetailViewModel @Inject constructor(
                 if (!tmdbEnriched && externalMetaEnabled && item.id !in prefetchedExternalMetaIds) {
                     prefetchedExternalMetaIds.add(item.id)
                     val result = metaRepository.getMetaFromAllAddons(item.apiType, item.id, item.sourceAddonBaseUrl)
-                        .first { it is com.fetch.tv.core.network.NetworkResult.Success || it is com.fetch.tv.core.network.NetworkResult.Error }
-                    if (result is com.fetch.tv.core.network.NetworkResult.Success) {
+                        .first { it is NetworkResult.Success || it is NetworkResult.Error }
+                    if (result is NetworkResult.Success) {
                         enrichedItemIds.add(item.id)
                         val meta = result.data
                         updateItemInTabs(item.id) { merged ->
@@ -1715,7 +1714,7 @@ class FolderDetailViewModel @Inject constructor(
                         if (enrichedItem != null) {
                             publishEnrichedPreview(item.id, enrichedItem)
                         }
-                    } else if (result is com.fetch.tv.core.network.NetworkResult.Error && result.code == com.fetch.tv.core.network.NetworkResult.SOURCE_SUFFICIENT_CODE) {
+                    } else if (result is NetworkResult.Error && result.code == NetworkResult.SOURCE_SUFFICIENT_CODE) {
                         enrichedItemIds.add(item.id)
                         val enrichedItem = _uiState.value.tabs
                             .firstNotNullOfOrNull { tab -> tab.catalogRow?.items?.firstOrNull { it.id == item.id } }
@@ -1730,8 +1729,8 @@ class FolderDetailViewModel @Inject constructor(
                 if (adjArtworkMissing && externalMetaEnabled) {
                     prefetchedExternalMetaIds.add(item.id)
                     val result = metaRepository.getMetaFromAllAddons(item.apiType, item.id, item.sourceAddonBaseUrl)
-                        .first { it is com.fetch.tv.core.network.NetworkResult.Success || it is com.fetch.tv.core.network.NetworkResult.Error }
-                    if (result is com.fetch.tv.core.network.NetworkResult.Success) {
+                        .first { it is NetworkResult.Success || it is NetworkResult.Error }
+                    if (result is NetworkResult.Success) {
                         val meta = result.data
                         updateItemInTabs(item.id) { merged ->
                             merged.copy(
@@ -1748,7 +1747,7 @@ class FolderDetailViewModel @Inject constructor(
                         }
                         enrichedItemIds.add(item.id)
                         rebuildFollowLayoutState()
-                    } else if (result is com.fetch.tv.core.network.NetworkResult.Error && result.code == com.fetch.tv.core.network.NetworkResult.SOURCE_SUFFICIENT_CODE) {
+                    } else if (result is NetworkResult.Error && result.code == NetworkResult.SOURCE_SUFFICIENT_CODE) {
                         // Source addon matched — catalog data is sufficient, mark as enriched.
                         enrichedItemIds.add(item.id)
                     } else {

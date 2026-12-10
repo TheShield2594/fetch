@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
@@ -98,7 +99,7 @@ object MpvProgress {
                         val kind = event["event"]?.jsonPrimitive?.content
                         if (kind == "end-file" && event["reason"]?.jsonPrimitive?.content == "eof") reachedEnd = true
                         if (kind == "client-message") {
-                            val args = (event["args"] as? kotlinx.serialization.json.JsonArray)
+                            val args = (event["args"] as? JsonArray)
                                 ?.mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
                             send(onClientMessage(args))
                             continue

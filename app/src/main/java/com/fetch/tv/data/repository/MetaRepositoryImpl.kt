@@ -268,7 +268,7 @@ class MetaRepositoryImpl @Inject constructor(
                     } else {
                         null
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "getMeta failed for ${url.hostOnlyUrlForLog()}: ${e.message.redactUrlsForLog(url, addonBaseUrl)}")
@@ -408,7 +408,7 @@ class MetaRepositoryImpl @Inject constructor(
                             detail = response.message() ?: "HTTP ${response.code()}"
                         )
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     attemptedFailures += MetaAttemptFailure(
@@ -460,11 +460,9 @@ class MetaRepositoryImpl @Inject constructor(
                         // data for this item, the item already carries its meta —
                         // return immediately without making a request and without
                         // trying further addons.
-                        if (normalizedSourceUrl != null) {
-                            if (normalizedAddonKey(addon.baseUrl) == normalizedSourceUrl) {
-                                Log.d(TAG, "Source addon matched, catalog meta is sufficient addon=${addon.name} type=$candidateType id=$id")
-                                return@async MetaLookupResult.SourceSufficient
-                            }
+                        if (normalizedSourceUrl != null && normalizedAddonKey(addon.baseUrl) == normalizedSourceUrl) {
+                            Log.d(TAG, "Source addon matched, catalog meta is sufficient addon=${addon.name} type=$candidateType id=$id")
+                            return@async MetaLookupResult.SourceSufficient
                         }
 
                         val url = buildMetaUrl(addon.baseUrl, candidateType, id)
@@ -494,7 +492,7 @@ class MetaRepositoryImpl @Inject constructor(
                                 )
                                 if (response.code() != 404) allMissing = false
                             }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
+                        } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             Log.d(TAG, "Meta fetch failed addonId=${addon.id} type=$candidateType id=$id: ${e.message}")
@@ -604,7 +602,7 @@ class MetaRepositoryImpl @Inject constructor(
                     } else {
                         null
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Primary meta fetch failed for ${url.hostOnlyUrlForLog()}: ${e.message.redactUrlsForLog(url, addon.baseUrl)}")
@@ -796,7 +794,7 @@ class MetaRepositoryImpl @Inject constructor(
             }
         }
     }
-    
+
     /**
      * Parses the max-age directive from a Cache-Control header value.
      * Returns the TTL in milliseconds, or [DEFAULT_TTL_MS] if the header is

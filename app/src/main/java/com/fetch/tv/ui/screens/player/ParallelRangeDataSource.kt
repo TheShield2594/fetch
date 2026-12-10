@@ -928,10 +928,10 @@ internal class ParallelRangeDataSource(
             // A torn-down session is not the end of the file: reporting END_OF_INPUT would end
             // playback early, an IOException lets the player retry or recover.
             val activeSession = session
-                ?: throw java.io.IOException("Parallel chunk session was torn down")
+                ?: throw IOException("Parallel chunk session was torn down")
             ensureChunkScheduled(chunkIndex)
             val future = activeSession.futures[chunkIndex]
-                ?: throw java.io.IOException("Chunk $chunkIndex is no longer scheduled")
+                ?: throw IOException("Chunk $chunkIndex is no longer scheduled")
             activeSession.noteRead(chunkIndex)
 
             if (!future.isDone) {

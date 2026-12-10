@@ -307,7 +307,6 @@ export function DetailPanel({
   const [checkinLoading, setCheckinLoading] = useState(true);
   const [showCheckinModal, setShowCheckinModal] = useState(false);
 
-  // Watch log modal
   const [watchTarget, setWatchTarget] = useState<WatchLogTarget | null>(null);
 
   useEffect(() => {

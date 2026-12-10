@@ -48,8 +48,7 @@ class SubtitleRepositoryImpl @Inject constructor(
         val requestType = canonicalSubtitleType(type)
         val startedAtMs = System.currentTimeMillis()
         Log.d(TAG, "Fetching subtitles for type=$requestType, id=$id, videoId=$videoId")
-        
-        // Get installed addons
+
         val addons = try {
             addonRepository.getInstalledAddons().first().enabledAddons()
         } catch (e: Exception) {
@@ -57,13 +56,12 @@ class SubtitleRepositoryImpl @Inject constructor(
             return@withContext emptyList()
         }
 
-        // Filter addons that support subtitles resource
         val subtitleAddons = addons.filter { addon ->
             addon.resources.any { resource ->
                 isSubtitleResource(resource.name) && supportsType(addon, resource, requestType, id)
             }
         }
-        
+
         Log.d(TAG, "Found ${subtitleAddons.size} subtitle addons: ${subtitleAddons.map { it.name }}")
 
         if (subtitleAddons.isEmpty()) {
@@ -129,7 +127,7 @@ class SubtitleRepositoryImpl @Inject constructor(
     private fun canonicalSubtitleType(type: String): String {
         return if (type.equals("tv", ignoreCase = true)) "series" else type.lowercase()
     }
-    
+
     private fun supportsType(addon: Addon, resource: com.fetch.tv.domain.model.AddonResource, type: String, id: String): Boolean {
         // Check if type is supported (normalizing "tv" and "series" to be equivalent)
         if (resource.types.isNotEmpty()) {
@@ -139,14 +137,14 @@ class SubtitleRepositoryImpl @Inject constructor(
             }
             if (!matchesType) return false
         }
-        
+
         // Check if id prefix is supported (check resource first, then fallback to addon top-level idPrefixes)
         val prefixes = resource.idPrefixes?.takeIf { it.isNotEmpty() }
             ?: addon.idPrefixes.takeIf { it.isNotEmpty() }
         if (prefixes != null && prefixes.isNotEmpty()) {
             return prefixes.any { prefix -> id.startsWith(prefix) }
         }
-        
+
         return true
     }
 
@@ -154,7 +152,7 @@ class SubtitleRepositoryImpl @Inject constructor(
         return name.equals("subtitles", ignoreCase = true) ||
             name.equals("subtitle", ignoreCase = true)
     }
-    
+
     private suspend fun fetchSubtitlesFromAddon(
         addon: Addon,
         type: String,
@@ -170,7 +168,7 @@ class SubtitleRepositoryImpl @Inject constructor(
         } else {
             videoId?.takeIf { it.isNotBlank() } ?: id
         }
-        
+
         val encodedType = encodePathSegment(normalizedType)
         val encodedActualId = encodePathSegment(actualId)
 
@@ -185,9 +183,9 @@ class SubtitleRepositoryImpl @Inject constructor(
         } else {
             "$basePath/subtitles/$encodedType/$encodedActualId.json$baseQuery"
         }
-        
+
         Log.d(TAG, "Fetching subtitles from ${addon.name}: $subtitleUrl")
-        
+
         return try {
             when (val result = safeApiCall(context) { api.getSubtitles(subtitleUrl) }) {
                 is NetworkResult.Success -> {
@@ -207,7 +205,7 @@ class SubtitleRepositoryImpl @Inject constructor(
                             hearingImpaired = Subtitle.isHearingImpaired(dto.hearingImpaired ?: dto.hi, dto.releaseName, dto.release, dto.label, dto.title)
                         )
                     } ?: emptyList()
-                    
+
                     Log.d(TAG, "Got ${subtitles.size} subtitles from ${addon.name}")
                     subtitles
                 }
@@ -222,20 +220,20 @@ class SubtitleRepositoryImpl @Inject constructor(
             emptyList()
         }
     }
-    
+
     private fun buildExtraParams(
         videoHash: String?,
         videoSize: Long?,
         filename: String?
     ): String {
         val params = mutableListOf<String>()
-        
+
         videoHash?.let { params.add("videoHash=$it") }
         videoSize?.let { params.add("videoSize=$it") }
         filename?.let {
             params.add("filename=${encodePathSegment(it)}")
         }
-        
+
         return if (params.isNotEmpty()) {
             params.joinToString("&")
         } else {

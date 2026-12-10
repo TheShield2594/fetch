@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.addon
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.addon.followAddonOrder
 import com.fetch.tv.core.sync.HomeCatalogSettingsSyncService
 import com.fetch.tv.core.sync.homeCatalogKey
 import com.fetch.tv.core.sync.homeLegacyDisabledCatalogKey
@@ -286,46 +287,7 @@ class CatalogOrderViewModel @Inject constructor(
             val savedValid = savedOrderKeys.filter { it in availableMap }.distinct()
 
             if (savedValid.isNotEmpty()) {
-                // Rebuild order: take saved order but replace addon sequence with manifest order.
-                // Strategy: walk through savedValid, output addon keys in manifest order,
-                // insert collections at their saved positions relative to addon boundaries.
-                val result = mutableListOf<String>()
-                var addonPointer = 0 // pointer into addonKeys (manifest order)
-
-                for (savedKey in savedValid) {
-                    if (savedKey in freeKeys) {
-                        // Place collection here - but first flush any addon keys up to this point
-                        // that haven't been placed yet
-                        result.add(savedKey)
-                    } else {
-                        // It's an addon catalog key in saved order - advance manifest pointer
-                        // to include all addon keys up to and including this one
-                        val targetManifestIdx = addonKeys.indexOf(savedKey)
-                        if (targetManifestIdx >= 0) {
-                            while (addonPointer <= targetManifestIdx) {
-                                val ak = addonKeys[addonPointer]
-                                if (ak !in result) {
-                                    result.add(ak)
-                                }
-                                addonPointer++
-                            }
-                        }
-                    }
-                }
-                // Append any remaining addon keys not yet placed
-                while (addonPointer < addonKeys.size) {
-                    val ak = addonKeys[addonPointer]
-                    if (ak !in result) {
-                        result.add(ak)
-                    }
-                    addonPointer++
-                }
-                // Append any collections not in savedValid
-                for (ck in collectionKeys) {
-                    if (ck !in result) {
-                        result.add(ck)
-                    }
-                }
+                val result = followAddonOrder(savedValid, addonKeys, freeKeys, collectionKeys)
                 // Normalize: ensure collections sit at addon block boundaries, not mid-block.
                 // If a collection is between two catalogs of the same addon, push it after that block.
                 effectiveOrder = withBuiltInHomeRows(normalizeCollectionPositions(result, availableMap))

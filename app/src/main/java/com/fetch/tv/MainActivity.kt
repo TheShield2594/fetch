@@ -1290,12 +1290,12 @@ open class MainActivity : ComponentActivity() {
                         }
                         }
                     }
-                } 
+                }
                     // Ask a helper: while someone is helping from the website, the TV says so.
                     // Shown over everything, the player too: it says someone else can change things.
                     com.fetch.tv.ui.help.HelperBanner(controller = helpSessionController.get())
-            } 
-        } 
+            }
+        }
     }
 
                     LaunchedEffect(startupDestination, startupLoadingState) {

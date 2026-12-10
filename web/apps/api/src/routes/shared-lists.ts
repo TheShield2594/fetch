@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { listItemOrderBy, orderedListItemKeys } from "../lib/list-sort.js";
-import { ItemType, ListKind, ListSortMode, MetadataType } from "@prisma/client";
+import { ListKind, ListSortMode, MetadataType } from "@prisma/client";
 import { backfillMissingMetadata } from "../lib/metadata.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
@@ -148,7 +148,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
       const idsByType = new Map<MetadataType, string[]>();
       for (const item of items) {
-        const type = item.type as unknown as MetadataType;
+        const type: MetadataType = item.type;
         idsByType.set(type, [...(idsByType.get(type) ?? []), item.imdbId]);
       }
       const metadata = (
@@ -178,7 +178,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
         backfillMissingMetadata(
           missing.map((item) => ({
             imdbId: item.imdbId,
-            type: (item.type as unknown as ItemType) === ItemType.movie ? MetadataType.movie : MetadataType.series,
+            type: item.type === "movie" ? MetadataType.movie : MetadataType.series,
           })),
           request.log
         );

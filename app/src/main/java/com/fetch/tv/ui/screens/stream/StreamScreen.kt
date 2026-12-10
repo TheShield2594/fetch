@@ -742,9 +742,7 @@ internal fun LeftContentSection(
                 )
             }
 
-            // Show episode info or movie info
             if (isEpisode && season != null && episode != null) {
-                // Episode info
                 Spacer(modifier = Modifier.height(FetchTheme.spacing.sm))
                 Text(
                     text = stringResource(R.string.stream_episode_label, season, episode),

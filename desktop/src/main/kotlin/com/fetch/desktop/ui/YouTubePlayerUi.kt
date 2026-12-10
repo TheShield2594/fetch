@@ -350,7 +350,7 @@ private fun BoxScope.YouTubeCaptionText(state: AppState, session: PlayerSession,
         // mpv's sizes are in a 720-line view: its 55 px default font, and the outline in the same units.
         val unit = maxHeight / 720f
         val fontSize = with(density) { (unit * 55f * 0.8f * look.scale).toSp() }
-        val text = androidx.compose.ui.text.TextStyle(
+        val text = TextStyle(
             fontSize = fontSize,
             lineHeight = fontSize * 1.2f,
             fontWeight = if (look.bold) FontWeight.Bold else FontWeight.Medium,

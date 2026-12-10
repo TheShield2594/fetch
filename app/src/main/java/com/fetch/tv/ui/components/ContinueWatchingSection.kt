@@ -394,7 +394,7 @@ fun ContinueWatchingCard(
             else -> bgColor.copy(alpha = 0.8f)
         }
     }
-    
+
     val bgCardColor = FetchTheme.colors.BackgroundCard
     val backgroundPainter = remember(bgCardColor) { androidx.compose.ui.graphics.painter.ColorPainter(bgCardColor) }
 

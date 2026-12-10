@@ -735,7 +735,7 @@ fun YouTubeAboutDialog(yt: YouTubeState) {
                         }
                     }
                     LaunchedEffect(nearEnd, details.comments.size) { if (nearEnd) yt.loadMoreComments() }
-                    androidx.compose.foundation.lazy.LazyColumn(
+                    LazyColumn(
                         state = listState,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.widthIn(min = 420.dp, max = 640.dp).heightIn(max = 560.dp)

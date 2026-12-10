@@ -1156,7 +1156,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             addonRefreshService.manualAddonRefreshes.collect {
                 if (addonsCache.isEmpty()) return@collect
-                lastHomeCatalogRefreshAtMs = android.os.SystemClock.elapsedRealtime()
+                lastHomeCatalogRefreshAtMs = SystemClock.elapsedRealtime()
                 refreshVisibleCatalogsPipeline(requestedByUser = true)
             }
         }
@@ -1168,7 +1168,7 @@ class HomeViewModel @Inject constructor(
         // Failed rows are retried on every return, not only once the TTL has passed: there is
         // nothing on screen to refresh, so waiting would only keep the row missing (#799).
         retryFailedHomeCatalogsPipeline()
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
         if (now - lastHomeCatalogRefreshAtMs < HOME_CATALOG_REFRESH_TTL_MS) return
         lastHomeCatalogRefreshAtMs = now
         refreshVisibleCatalogsPipeline()
@@ -1212,7 +1212,7 @@ class HomeViewModel @Inject constructor(
                         }
                         HomeReachReload.VISIBLE_ROWS -> {
                             // Rows kept from the cache stay; refresh them in place.
-                            lastHomeCatalogRefreshAtMs = android.os.SystemClock.elapsedRealtime()
+                            lastHomeCatalogRefreshAtMs = SystemClock.elapsedRealtime()
                             refreshVisibleCatalogsPipeline(requestedByUser = true)
                         }
                         HomeReachReload.NONE -> Unit
@@ -1233,7 +1233,7 @@ class HomeViewModel @Inject constructor(
         catalogUpdateJob?.cancel()
         // Each call restarts the debounce, so a steady trickle of arrivals could otherwise put
         // the rebuild off indefinitely. Cap how long the first waiting request is held.
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
         val firstRequestedAt = catalogUpdateFirstRequestedAtMs.takeIf { it > 0L } ?: now
         catalogUpdateFirstRequestedAtMs = firstRequestedAt
         catalogUpdateJob = viewModelScope.launch {
@@ -1251,7 +1251,7 @@ class HomeViewModel @Inject constructor(
                 pendingCatalogLoads > 0 -> 200L
                 else -> 80L
             }
-            val waitedMs = android.os.SystemClock.elapsedRealtime() - firstRequestedAt
+            val waitedMs = SystemClock.elapsedRealtime() - firstRequestedAt
             delay(debounceMs.coerceAtMost((CATALOG_UPDATE_MAX_WAIT_MS - waitedMs).coerceAtLeast(0L)))
             catalogUpdateFirstRequestedAtMs = 0L
             updateCatalogRows()

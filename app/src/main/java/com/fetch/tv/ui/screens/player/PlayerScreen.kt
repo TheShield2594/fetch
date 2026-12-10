@@ -584,7 +584,6 @@ fun PlayerScreen(
         }
     }
 
-    // Handle lifecycle events
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -1327,9 +1326,9 @@ fun PlayerScreen(
             LaunchedEffect(postPlayRecommendationState.isVisible) {
                 val playerView = viewModel.controller.exoPlayerView
                 val vis = if (postPlayRecommendationState.isVisible) {
-                    android.view.View.GONE
+                    View.GONE
                 } else {
-                    android.view.View.VISIBLE
+                    View.VISIBLE
                 }
                 playerView?.subtitleView?.visibility = vis
                 playerView?.setAssOverlayVisibility(vis)
@@ -2522,8 +2521,8 @@ private fun PlayerView.syncLibassOverlay(
     overlayContainer.addView(
         assSubtitleView,
         android.widget.FrameLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
         )
     )
     setTag(R.id.libass_overlay_bound_player, player)
@@ -2536,7 +2535,7 @@ private fun PlayerView.syncLibassOverlay(
  */
 private fun PlayerView.matchOverlayToVideoFrame(overlayContainer: android.widget.FrameLayout) {
     if (overlayContainer.getTag(R.id.libass_overlay_frame_listener) != null) return
-    val contentFrame = findViewById<android.view.View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+    val contentFrame = findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
     val mirrorFrame = {
         val params = overlayContainer.layoutParams as? android.widget.FrameLayout.LayoutParams
         val width = contentFrame.width
@@ -2550,7 +2549,7 @@ private fun PlayerView.matchOverlayToVideoFrame(overlayContainer: android.widget
             overlayContainer.layoutParams = params
         }
     }
-    val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+    val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         // Re-laying out the overlay from inside this pass would be ignored until the next one.
         overlayContainer.post(mirrorFrame)
     }
@@ -2585,7 +2584,7 @@ private fun android.widget.FrameLayout.removeAssOverlayChildren() {
  * [syncLibassOverlay] re-creates them on the next Compose update cycle.
  */
 private fun PlayerView.setAssOverlayVisibility(visibility: Int) {
-    if (visibility == android.view.View.GONE) {
+    if (visibility == View.GONE) {
         for (containerId in intArrayOf(R.id.libass_overlay_container, R.id.libass_overlay_container_gl)) {
             val container = findViewById<android.widget.FrameLayout>(containerId) ?: continue
             container.removeAssOverlayChildren()
@@ -4135,7 +4134,6 @@ private fun AspectRatioIndicator(text: String) {
 
         Spacer(modifier = Modifier.width(FetchTheme.spacing.md))
 
-        // Text
         Text(
             text = text,
             style = FetchTheme.textStyles.titleStrong,

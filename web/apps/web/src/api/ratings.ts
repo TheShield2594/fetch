@@ -34,7 +34,6 @@ const RATINGS_PAGE = 200;
 const RATINGS_MAX_PAGES = 50;
 
 export const ratingsApi = {
-  // Ratings
   setRating(imdbId: string, type: RatingType, rating: number, target?: RatingTarget) {
     return request<{ rating: UserRating }>("/ratings", {
       method: "POST",

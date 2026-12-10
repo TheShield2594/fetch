@@ -20,9 +20,7 @@ import { registerScrobbleRoute } from "./routes/scrobble.js";
 /**
  * The Stremio addon service: the server itself, and the routes it carries.
  *
- * This file was 1,283 lines — routing, caching, an HTTP client and auth in
- * one scroll, with a single lib file beside it. It is now the assembly,
- * mirroring how `apps/api` is laid out:
+ * This file is the assembly, mirroring how `apps/api` is laid out:
  * `lib/` for everything that is a decision (who this request is acting as,
  * what may write, what is worth caching and for how long), `routes/` for the
  * endpoints Stremio actually calls.
@@ -38,7 +36,7 @@ export const app = Fastify({
     serializers: { req: redactedRequestSerializer },
   },
   ...(trustProxy !== undefined ? { trustProxy } : {}),
-  rewriteUrl: (request: RawRequestDefaultExpression) => normalizeProxyPath(request.url ?? "/", PROXY_PATH_PREFIXES)
+  rewriteUrl: (request: RawRequestDefaultExpression) => normalizeProxyPath(request.url ?? "/", PROXY_PATH_PREFIXES),
 });
 
 // ─── Credentials ───
@@ -88,9 +86,8 @@ Sentry.setupFastifyErrorHandler(app);
 // ─── Routes ───
 //
 // Everything Stremio calls is registered through `addonRouter`, which serves it
-// both bare and under the per-profile prefix — see `lib/profile.ts`. `/health`
+// bare and under both per-profile prefixes — see `lib/profile.ts`. `/health`
 // is the exception: it is this container's own, not part of the addon protocol.
-
 //
 // They go in a plugin rather than straight onto `app`: `@fastify/rate-limit`
 // attaches itself to routes through an `onRoute` hook that only exists once the

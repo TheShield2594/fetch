@@ -456,10 +456,9 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
         for (const seedId of tmdbIds.slice(0, 3)) {
           const recs = await tmdb.recommendations(metaType, seedId);
           for (const r of recs) {
-            if (!seen.has(r.imdbId)) {
-              seen.add(r.imdbId);
-              merged.push(r);
-            }
+            if (seen.has(r.imdbId)) continue;
+            seen.add(r.imdbId);
+            merged.push(r);
           }
         }
         results = merged;

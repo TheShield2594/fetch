@@ -33,6 +33,7 @@ import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName, listSharePath } from "./shared-lists.js";
 import { ensureFresh, parseSmartRules, readSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
@@ -1358,7 +1359,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
         return reply.code(201).send({ listItem });
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintError(error)) {
           return reply.code(409).send({ error: "Item already exists in this list" });
         }
         throw error;
@@ -1502,7 +1503,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (listItems.length > 0) {
       const imdbIdsByType = new Map<MetadataType, Set<string>>();
       for (const item of listItems) {
-        const type = item.type as unknown as MetadataType;
+        const type: MetadataType = item.type;
         const ids = imdbIdsByType.get(type);
         if (ids) ids.add(item.imdbId);
         else imdbIdsByType.set(type, new Set([item.imdbId]));
@@ -1547,7 +1548,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
       const toBackfill = new Map(missing.map((item) => [`${item.imdbId}:${item.type}`, item]));
       backfillMissingMetadata(
-        [...toBackfill.values()].map((item) => ({ imdbId: item.imdbId, type: item.type as unknown as MetadataType })),
+        [...toBackfill.values()].map((item) => ({ imdbId: item.imdbId, type: item.type })),
         app.log
       );
     }

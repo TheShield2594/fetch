@@ -118,7 +118,7 @@ internal fun PlayerRuntimeController.selectAudioTrack(trackIndex: Int) {
     _exoPlayer?.let { player ->
         val tracks = player.currentTracks
         var currentAudioIndex = 0
-        
+
         tracks.groups.forEach { trackGroup ->
             if (trackGroup.type == C.TRACK_TYPE_AUDIO) {
                 for (i in 0 until trackGroup.length) {
@@ -241,7 +241,7 @@ internal fun PlayerRuntimeController.selectSubtitleTrack(trackIndex: Int) {
         stopSidecarAddonSubtitle(clearView = true)
         val tracks = player.currentTracks
         var currentSubIndex = 0
-        
+
         tracks.groups.forEach { trackGroup ->
             if (trackGroup.type == C.TRACK_TYPE_TEXT) {
                 for (i in 0 until trackGroup.length) {
@@ -461,7 +461,7 @@ internal fun PlayerRuntimeController.toSubtitleConfiguration(subtitle: Subtitle)
     val normalizedLang = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang)
     val subtitleMimeType = addonSubtitleMimeType(subtitle.url)
     val addonTrackId = buildAddonSubtitleTrackId(subtitle)
-    
+
     val baseUri = subtitle.url.toUri()
     val subtitleUri = baseUri.buildUpon()
         .appendQueryParameter("fetch_type", "subtitle")

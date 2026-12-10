@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.core.addon.followAddonOrder
 import com.fetch.tv.domain.model.pinnedFirst
 import com.fetch.tv.domain.model.HomeBuiltInRow
 import com.fetch.tv.domain.model.isFreeHomeRowKey
@@ -240,40 +241,7 @@ internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
         val collectionKeysSet = freeRowKeys.toSet()
 
         if (savedValid.isNotEmpty()) {
-            val result = mutableListOf<String>()
-            var addonPointer = 0
-
-            for (savedKey in savedValid) {
-                if (savedKey in collectionKeysSet) {
-                    result.add(savedKey)
-                } else {
-                    // Addon catalog - advance manifest pointer to include all up to this one
-                    val targetIdx = defaultOrder.indexOf(savedKey)
-                    if (targetIdx >= 0) {
-                        while (addonPointer <= targetIdx) {
-                            val ak = defaultOrder[addonPointer]
-                            if (ak !in result) {
-                                result.add(ak)
-                            }
-                            addonPointer++
-                        }
-                    }
-                }
-            }
-            // Append remaining addon keys
-            while (addonPointer < defaultOrder.size) {
-                val ak = defaultOrder[addonPointer]
-                if (ak !in result) {
-                    result.add(ak)
-                }
-                addonPointer++
-            }
-            // Append any collections not in saved order
-            for (ck in collectionKeys) {
-                if (ck !in result) {
-                    result.add(ck)
-                }
-            }
+            val result = followAddonOrder(savedValid, defaultOrder, collectionKeysSet, collectionKeys)
 
             // Normalize: push collections that ended up mid-addon-block to the block boundary
             val addonKeyToOwner = buildAddonKeyOwnerMap(addons)

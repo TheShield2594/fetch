@@ -10,7 +10,7 @@ interface MetaRepository {
         type: String,
         id: String
     ): Flow<NetworkResult<Meta>>
-    
+
     fun getMetaFromAllAddons(
         type: String,
         id: String,
@@ -27,6 +27,6 @@ interface MetaRepository {
      * reading backdrop URLs synchronously before navigation.
      */
     fun getCachedMeta(type: String, id: String): Meta?
-    
+
     fun clearCache()
 }

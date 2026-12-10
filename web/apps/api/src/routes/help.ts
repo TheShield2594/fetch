@@ -19,6 +19,7 @@ import {
   parseHelpReport,
   withAddonIds,
 } from "../lib/help-session.js";
+import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 
 /**
  * Ask a helper (see lib/help-session.ts).
@@ -171,7 +172,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
             helpUrl: helpPageUrl(),
           });
         } catch (error) {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+          if (isUniqueConstraintError(error)) continue;
           throw error;
         }
       }

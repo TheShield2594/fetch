@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.addon
 
+import com.fetch.tv.core.addon.followAddonOrder
 import com.fetch.tv.core.streams.AddonHealth
 import com.fetch.tv.core.streams.AddonHealthTracker
 import android.content.Context
@@ -444,30 +445,7 @@ class AddonManagerViewModel @Inject constructor(
                     val savedValid = homeCatalogOrderKeys.filter { it in catalogByKey }.distinct()
 
                     if (savedValid.isNotEmpty()) {
-                        val result = mutableListOf<String>()
-                        var addonPointer = 0
-                        for (savedKey in savedValid) {
-                            if (savedKey in collectionKeysSet) {
-                                result.add(savedKey)
-                            } else {
-                                val targetIdx = addonKeys.indexOf(savedKey)
-                                if (targetIdx >= 0) {
-                                    while (addonPointer <= targetIdx) {
-                                        val ak = addonKeys[addonPointer]
-                                        if (ak !in result) result.add(ak)
-                                        addonPointer++
-                                    }
-                                }
-                            }
-                        }
-                        while (addonPointer < addonKeys.size) {
-                            val ak = addonKeys[addonPointer]
-                            if (ak !in result) result.add(ak)
-                            addonPointer++
-                        }
-                        for (ck in collectionKeysSet) {
-                            if (ck !in result) result.add(ck)
-                        }
+                        val result = followAddonOrder(savedValid, addonKeys, collectionKeysSet, collectionKeysSet)
                         unifiedCatalogs = result.mapNotNull { catalogByKey[it] }
                     } else {
                         unifiedCatalogs = catalogInfos + collectionInfos

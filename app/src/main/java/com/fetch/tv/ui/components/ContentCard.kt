@@ -643,7 +643,6 @@ fun ContentCard(
                     val ageRating = item.ageRating?.trim()?.takeIf { it.isNotBlank() }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (metaTokens.isNotEmpty()) {
@@ -666,7 +665,6 @@ fun ContentCard(
                             }
                             Box(
                                 modifier = Modifier
-                                    
                                     .border(
                                         border = BorderStroke(
                                             FetchTheme.spacing.hairline,

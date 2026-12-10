@@ -1897,7 +1897,7 @@ class PlayerSettingsDataStore @Inject constructor(
 
     private fun resolveDeviceSubtitleLanguage(): String {
         val locale = android.content.res.Resources.getSystem().configuration.locales[0]
-        
+
         val rawLanguage = locale?.language.orEmpty()
         val legacyMapped = when (rawLanguage) {
             "iw" -> "he"

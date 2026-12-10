@@ -1045,7 +1045,6 @@ class MetaDetailsViewModel @Inject constructor(
         // Calculate next to watch after meta is loaded
         reevaluateSeriesWatchedBadge()
 
-        // Start fetching trailer after meta is loaded
         fetchTrailerUrl()
 
         if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {

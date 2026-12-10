@@ -369,7 +369,7 @@ private fun Hero(
     mdbListRatings: com.fetch.tv.domain.model.MDBListRatings? = null,
     mdbListOrder: List<String> = emptyList(),
     /** More entries from outside the hero (queue, shuffle), listed after its own in More. */
-    extraMore: List<androidx.compose.foundation.ContextMenuItem> = emptyList()
+    extraMore: List<ContextMenuItem> = emptyList()
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
@@ -456,15 +456,15 @@ private fun Hero(
             // peers, and the two that matter were lost among them.
             val trailer = meta?.trailerYtIds?.firstOrNull() ?: preview.trailerYtIds.firstOrNull()
             val more = buildList {
-                if (resume != null && sources != null) add(androidx.compose.foundation.ContextMenuItem(tr("Start over"), onStartOver))
-                if (sources != null && sources.ranked.isNotEmpty()) add(androidx.compose.foundation.ContextMenuItem(tr("All sources"), onAllSources))
-                add(androidx.compose.foundation.ContextMenuItem(tr("Lists"), onManageLists))
+                if (resume != null && sources != null) add(ContextMenuItem(tr("Start over"), onStartOver))
+                if (sources != null && sources.ranked.isNotEmpty()) add(ContextMenuItem(tr("All sources"), onAllSources))
+                add(ContextMenuItem(tr("Lists"), onManageLists))
                 if (!isSeries || meta?.videos?.any { (it.season ?: 0) > 0 } == true) {
                     val label = if (watched) "Mark unwatched" else if (isSeries) "Mark all watched" else "Mark watched"
-                    add(androidx.compose.foundation.ContextMenuItem(tr(label)) { onToggleWatched(!watched) })
+                    add(ContextMenuItem(tr(label)) { onToggleWatched(!watched) })
                 }
-                if (!watched && onWatchedOn != null) add(androidx.compose.foundation.ContextMenuItem(tr("Watched on…"), onWatchedOn))
-                if (trailer != null && layout.detailTrailerButton) add(androidx.compose.foundation.ContextMenuItem(tr("Play trailer")) { onTrailer(trailer) })
+                if (!watched && onWatchedOn != null) add(ContextMenuItem(tr("Watched on…"), onWatchedOn))
+                if (trailer != null && layout.detailTrailerButton) add(ContextMenuItem(tr("Play trailer")) { onTrailer(trailer) })
                 addAll(extraMore)
             }
             if (more.isNotEmpty()) {

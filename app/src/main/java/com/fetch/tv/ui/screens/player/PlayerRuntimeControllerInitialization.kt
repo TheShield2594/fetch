@@ -2560,7 +2560,7 @@ private class SubtitleOffsetRenderer(
         val subtitleOffsetUs = subtitleDelayUsProvider()
         val audioOffsetUs = audioDelayUsProvider()
         val adjustedPositionUs = (positionUs + audioOffsetUs - subtitleOffsetUs).coerceAtLeast(0L)
-        
+
         super.render(adjustedPositionUs, elapsedRealtimeUs)
     }
 }

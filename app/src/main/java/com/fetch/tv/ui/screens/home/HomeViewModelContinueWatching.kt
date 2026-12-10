@@ -279,7 +279,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val (allItems, nextUpSeeds, hasLoadedRemoteProgress) = progressSnapshot
             // A resume point the user removed stays out even when a service reports it again.
             val items = allItems.filterNot(removals::hides)
-            @Suppress("UNCHECKED_CAST")
             val daysCap = settingsSnapshot[0] as Int
             val dismissedNextUp = settingsSnapshot[1] as NextUpDismissals
             val showUnairedNextUp = settingsSnapshot[2] as Boolean
@@ -484,7 +483,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val cachedNextUpItems = cachedNextUp.mapNotNull { cached ->
                 // Skip if this show is already in-progress (suppression)
                 if (inProgressOnly.any { it.progress.contentId == cached.contentId }) return@mapNotNull null
-                // Skip dismissed items
                 if (dismissedNextUp.hides(cached)) return@mapNotNull null
                 // Recalculate release alert flags from persisted timestamps so that
                 // badges appear correctly even when the cache was written before the
@@ -1961,7 +1959,6 @@ private suspend fun HomeViewModel.enrichInProgressItem(
         // Use early-resolved TMDB ID if available, otherwise fall back to full resolve
         val earlyTmdbId = tmdbIdDeferred?.await()
         if (earlyTmdbId != null) {
-            // Cache the early result
             val cacheKey = "${item.progress.contentType}:${item.progress.contentId}"
             synchronized(cwTmdbIdCache) { cwTmdbIdCache[cacheKey] = earlyTmdbId }
         }

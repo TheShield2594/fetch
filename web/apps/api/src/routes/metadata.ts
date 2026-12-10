@@ -300,17 +300,14 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       const results = await Promise.allSettled(
         batch.map(async (item) => {
           const payload = await tmdb.findByImdbId(item.type, item.imdbId);
-          if (payload) {
-            await upsertMetadata(payload);
-            if (omdbKey) {
-              try {
-                const omdb = await fetchOmdbRatings(item.imdbId, omdbKey);
-                if (omdb) await upsertOmdbRatings(item.imdbId, item.type, omdb);
-              } catch { /* best-effort */ }
-            }
-            return true;
-          }
-          return false;
+          if (!payload) return false;
+          await upsertMetadata(payload);
+          if (!omdbKey) return true;
+          try {
+            const omdb = await fetchOmdbRatings(item.imdbId, omdbKey);
+            if (omdb) await upsertOmdbRatings(item.imdbId, item.type, omdb);
+          } catch { /* best-effort */ }
+          return true;
         })
       );
 

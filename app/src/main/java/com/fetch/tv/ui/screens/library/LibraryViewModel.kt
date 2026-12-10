@@ -1314,7 +1314,6 @@ class LibraryViewModel @Inject constructor(
             )
         }
 
-        // Rebuild type tabs with counts
         val typeTabsWithCounts = buildTypeTabsWithCounts(listFiltered, itemsForTypeCounts)
 
         // Validate selections — clear if no longer valid

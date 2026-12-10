@@ -871,7 +871,6 @@ private fun EpisodeItem(
                     }
 
                     if (isPreviousKey) {
-                        // Navigate to previous season
                         if (currentSeason != null && availableSeasons.isNotEmpty()) {
                             val currentIndex = availableSeasons.indexOf(currentSeason)
                             if (currentIndex > 0) {
@@ -882,7 +881,6 @@ private fun EpisodeItem(
                             if (onPreviousFromFirstSeason()) return@onPreviewKeyEvent true
                         }
                     } else if (isNextKey) {
-                        // Navigate to next season
                         if (currentSeason != null && availableSeasons.isNotEmpty()) {
                             val currentIndex = availableSeasons.indexOf(currentSeason)
                             if (currentIndex < availableSeasons.size - 1) {

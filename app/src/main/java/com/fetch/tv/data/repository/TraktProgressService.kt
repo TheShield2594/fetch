@@ -2026,7 +2026,7 @@ class TraktProgressService @Inject constructor(
             val episodesDeferred = async {
                 val playback = getPlayback("episodes", force = force, startAt = playbackStartAt)
                     ?: return@async null
-                
+
                 playback.map { item ->
                     async {
                         try {
@@ -2255,7 +2255,7 @@ class TraktProgressService @Inject constructor(
                     val seasonNum = progress.season ?: return@forEach
                     val episodeNum = progress.episode ?: return@forEach
                     completed[seasonNum to episodeNum] = progress
-                } 
+                }
             }
         }
 

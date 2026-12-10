@@ -8,20 +8,20 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface TmdbApi {
-    
+
     @GET("find/{external_id}")
     suspend fun findByExternalId(
         @Path("external_id") externalId: String,
         @Query("api_key") apiKey: String,
         @Query("external_source") externalSource: String = "imdb_id"
     ): Response<TmdbFindResponse>
-    
+
     @GET("movie/{movie_id}/external_ids")
     suspend fun getMovieExternalIds(
         @Path("movie_id") movieId: Int,
         @Query("api_key") apiKey: String
     ): Response<TmdbExternalIdsResponse>
-    
+
     @GET("tv/{tv_id}/external_ids")
     suspend fun getTvExternalIds(
         @Path("tv_id") tvId: Int,

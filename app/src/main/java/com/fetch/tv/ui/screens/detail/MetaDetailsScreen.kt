@@ -2024,13 +2024,8 @@ private fun MetaDetailsContent(
     val commentsBelowPeople =
         if (shouldShowCommentsSection && canToggleEpisodeComments) commentsSelectedModeFocusRequester else null
 
-
-    // Backdrop alpha for crossfade
     val backgroundColor = FetchTheme.colors.Background
 
-    // Pre-compute gradient brushes once
-
-    // Stable hero play callback
     val heroPlayClick = remember(heroVideo, meta.id, onEpisodeClick, onPlayClick, isPlayEnabled) {
         {
             if (isPlayEnabled) markHeroRestore()

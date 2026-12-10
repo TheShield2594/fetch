@@ -697,10 +697,10 @@ fun ModernHomeContent(
                 // Home screen didn't have focus, don't overwrite the saved state
                 return@onDispose
             }
-            
+
             val focusedRowIndex = focusedRowKey?.let { latestRowIndexByKey.value.map[it] } ?: -1
             val focusedItemIndex = activeItemIndex.value
-            
+
             val focusedItemKeyByRow = latestCarouselRows
                 .associate { rowState ->
                     val focusedIdx = focusedItemByRow[rowState.key] ?: 0
@@ -788,7 +788,7 @@ fun ModernHomeContent(
                     val activeKey = activeRowKey.value
                     val row = if (activeKey == null) null
                     else rowByKey[activeKey]
-                    
+
                     val index = activeItemIndex.value
                     val clampedIdx = row?.let {
                         index.coerceIn(0, (it.items.size - 1).coerceAtLeast(0))
@@ -804,7 +804,7 @@ fun ModernHomeContent(
                     val activeItemId = activeCarouselItem?.metaPreview?.id
                     val enrichingId = enrichingItemId.value
                     val enrichmentActive = enrichingId != null && enrichingId == activeItemId
-                    
+
                     val enrichedItem = activeItemId?.let { enrichedPreviews.value[it] }
                     val enrichedHero = if (enrichedItem != null) {
                         HeroPreview(
@@ -847,7 +847,7 @@ fun ModernHomeContent(
                         enrichedHero != null -> enrichedHero
                         else -> activeCarouselItem.heroPreview
                     }
-                    
+
                     // Only use the real enrichmentActive flag from the ViewModel.
                     // Additionally, if enrichment is enabled but no enriched data exists yet
                     // for this item, treat as pending to avoid showing un-enriched addon data.
@@ -857,20 +857,20 @@ fun ModernHomeContent(
                     val enrichmentFailed = activeItemId != null && activeItemId in failedEnrichmentIds.value
                     val effectiveEnrichmentActive = activeCarouselItem == null || enrichmentActive ||
                         (enrichedHero == null && activeItemId != null && heroEnrichmentEnabled && !enrichmentFailed)
-                    
+
                     val activeRowKeyVal = activeRowKey.value
                     val activeRow = activeRowKeyVal?.let { rowByKey[it] }
                     val activeRowFallbackBackdrop = activeRow?.items?.list?.firstNotNullOfOrNull { item ->
                         item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
                     }
-                    
+
                     val heroBackdrop = firstNonBlank(
                         resolvedHero?.backdrop,
                         resolvedHero?.imageUrl,
                         resolvedHero?.poster,
                         activeRowFallbackBackdrop
                     )
-                    
+
                     // The See all card (index items.size) has a hero of its own: the row's title and
                     // "See all" over the backdrop already showing, not the last card's title.
                     val seeAllRow = activeRow?.takeIf {

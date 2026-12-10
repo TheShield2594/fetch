@@ -221,9 +221,7 @@ class StreamScreenViewModel @Inject constructor(
                         )
                     }
                 }
-                // Mark processed addons as done
                 badgedAddonNames = badgedAddonNames + pending.map { it.addonName }.toSet()
-                // Check if new addons arrived while we were processing
                 val currentAddons = _uiState.value.addonStreams
                 pending = currentAddons.filter { it.addonName !in badgedAddonNames }
             }

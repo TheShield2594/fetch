@@ -317,7 +317,7 @@ private class NativeOptimizedVideoTrackOutput(
 
         val rewriteSamples = converting && !(profile == 5 && !config.convertDv5Rpu)
         val shouldStripDovi = stripDvRpu && strippedCodecs != null && strippedCodecs != format.codecs
-        
+
         shouldProcess = rewriteSamples || shouldStripDovi || stripHdr10PlusSei
         codecs = outFormat.codecs
         delegate.format(outFormat)

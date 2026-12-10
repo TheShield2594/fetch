@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.flowOf
  * Repository for managing watch progress data.
  */
 interface WatchProgressRepository {
-    
+
     /**
      * Get all watch progress items sorted by last watched (most recent first)
      */
     val allProgress: Flow<List<WatchProgress>>
-    
+
     /**
      * Get items currently in progress (not completed, suitable for "Continue Watching")
      */
@@ -22,7 +22,7 @@ interface WatchProgressRepository {
 
     val watchedItems: Flow<List<WatchedItem>>
         get() = flowOf(emptyList())
-    
+
     /**
      * Get watch progress for a specific content item (movie or series)
      */
@@ -30,7 +30,7 @@ interface WatchProgressRepository {
 
     fun getProgress(contentId: String, profileId: Int): Flow<WatchProgress?> =
         getProgress(contentId)
-    
+
     /**
      * Get watch progress for a specific episode
      */
@@ -42,7 +42,7 @@ interface WatchProgressRepository {
         episode: Int,
         profileId: Int
     ): Flow<WatchProgress?> = getEpisodeProgress(contentId, season, episode)
-    
+
     /**
      * This device's own saved progress for a movie ([season] and [episode] null) or an episode,
      * leaving out anything a tracker or media server synced in; null when this device has none.
@@ -53,7 +53,7 @@ interface WatchProgressRepository {
         season: Int?,
         episode: Int?,
         profileId: Int
-    ): Flow<WatchProgress?> = kotlinx.coroutines.flow.flowOf(null)
+    ): Flow<WatchProgress?> = flowOf(null)
 
     /**
      * Get all episode progress for a series as a map of (season, episode) to progress
@@ -94,7 +94,7 @@ interface WatchProgressRepository {
      * For series episodes pass both [season] and [episode].
      */
     fun isWatched(contentId: String, videoId: String? = null, season: Int? = null, episode: Int? = null): Flow<Boolean>
-    
+
     fun observeWatchedMovieIds(): Flow<Set<String>>
 
     /**
@@ -145,7 +145,7 @@ interface WatchProgressRepository {
      * Save or update multiple watch progress entries in a single batch.
      */
     suspend fun saveProgressBatch(progressList: List<WatchProgress>, syncRemote: Boolean = true)
-    
+
     suspend fun removeProgress(contentId: String, season: Int? = null, episode: Int? = null)
 
     /**
@@ -225,7 +225,7 @@ interface WatchProgressRepository {
         videoId: String?,
         episodes: List<Triple<Int, Int, String?>>
     )
-    
+
     /**
      * Clear all watch progress
      */

@@ -182,19 +182,15 @@ class StreamRepositoryImpl @Inject constructor(
                 mutableListOf<StreamAttemptFailure>()
             )
 
-            // Accumulate results as they arrive
             val accumulatedResults = mutableListOf<AddonStreams>()
 
             coroutineScope {
-                // Channel to receive results as they complete
                 val resultChannel = Channel<AddonStreams>(Channel.UNLIMITED)
-                
-                // Track number of pending jobs
+
                 val totalJobs = streamAddons.size + serverSources.size
                 val completedJobs = java.util.concurrent.atomic.AtomicInteger(0)
                 if (totalJobs == 0) resultChannel.close()
 
-                // Launch addon jobs
                 streamAddons.forEach { addon ->
                     launch {
                         try {
@@ -236,7 +232,7 @@ class StreamRepositoryImpl @Inject constructor(
                                     attemptedFailures += StreamAttemptFailure(
                                         addonName = addon.displayName,
                                         kind = StreamFailureKind.REQUEST_FAILED,
-                                        detail = context.getString(com.fetch.tv.R.string.stream_error_detail_addon_timeout)
+                                        detail = context.getString(R.string.stream_error_detail_addon_timeout)
                                     )
                                     onSourceFinished(addon.displayName, StreamSourceOutcome.TIMED_OUT)
                                     return@launch
@@ -277,7 +273,7 @@ class StreamRepositoryImpl @Inject constructor(
                             attemptedFailures += StreamAttemptFailure(
                                 addonName = addon.displayName,
                                 kind = StreamFailureKind.REQUEST_FAILED,
-                                detail = e.message ?: context.getString(com.fetch.tv.R.string.stream_error_detail_addon_request_failed)
+                                detail = e.message ?: context.getString(R.string.stream_error_detail_addon_request_failed)
                             )
                             onSourceFinished(addon.displayName, StreamSourceOutcome.FAILED)
                         } finally {
@@ -339,7 +335,6 @@ class StreamRepositoryImpl @Inject constructor(
                     }
                 }
 
-                // Emit results as they arrive
                 for (result in resultChannel) {
                     mergePresentedResult(accumulatedResults, result)
                     emit(NetworkResult.Success(accumulatedResults.toList()))
@@ -365,7 +360,7 @@ class StreamRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "Failed to fetch streams: ${e.message}", e)
-            emit(NetworkResult.Error(e.message ?: context.getString(com.fetch.tv.R.string.stream_error_fetch_failed)))
+            emit(NetworkResult.Error(e.message ?: context.getString(R.string.stream_error_fetch_failed)))
         }
     }
 
@@ -449,8 +444,8 @@ class StreamRepositoryImpl @Inject constructor(
 
         return when (val result = safeApiCall(context) { api.getStreams(streamUrl, cacheControlFor(forceRefresh)) }) {
             is NetworkResult.Success -> {
-                val streams = result.data.streams?.map { 
-                    it.toDomain(addonName, addonLogo) 
+                val streams = result.data.streams?.map {
+                    it.toDomain(addonName, addonLogo)
                 } ?: emptyList()
                 Log.d(TAG, "Streams success addon=$addonName count=${streams.size} url=$streamUrl")
                 NetworkResult.Success(streams)
@@ -528,7 +523,7 @@ class StreamRepositoryImpl @Inject constructor(
         return StreamAttemptFailure(
             addonName = addon.displayName,
             kind = StreamFailureKind.MISSING,
-            detail = context.getString(com.fetch.tv.R.string.stream_error_detail_no_streams_for_id)
+            detail = context.getString(R.string.stream_error_detail_no_streams_for_id)
         )
     }
 
@@ -538,15 +533,15 @@ class StreamRepositoryImpl @Inject constructor(
         }
         val normalizedReason = when {
             error.message.contains("Unable to resolve host", ignoreCase = true) ->
-                context.getString(com.fetch.tv.R.string.stream_error_detail_addon_unreachable)
+                context.getString(R.string.stream_error_detail_addon_unreachable)
             error.message.contains("Failed to connect", ignoreCase = true) ->
-                context.getString(com.fetch.tv.R.string.stream_error_detail_addon_connection_failed)
+                context.getString(R.string.stream_error_detail_addon_connection_failed)
             error.message.contains("timeout", ignoreCase = true) ->
-                context.getString(com.fetch.tv.R.string.stream_error_detail_addon_timeout)
+                context.getString(R.string.stream_error_detail_addon_timeout)
             error.message.contains("CLEARTEXT communication", ignoreCase = true) ->
-                context.getString(com.fetch.tv.R.string.stream_error_detail_addon_cleartext_blocked)
+                context.getString(R.string.stream_error_detail_addon_cleartext_blocked)
             error.message.isBlank() ->
-                context.getString(com.fetch.tv.R.string.stream_error_detail_addon_request_failed)
+                context.getString(R.string.stream_error_detail_addon_request_failed)
             else -> error.message.replaceFirstChar { char ->
                 if (char.isLowerCase()) char.titlecase() else char.toString()
             }

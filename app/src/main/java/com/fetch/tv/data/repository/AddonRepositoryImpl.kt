@@ -97,7 +97,7 @@ class AddonRepositoryImpl(
         internal fun preferencesRetryDelayMs(attempt: Long): Long =
             (PREFERENCES_RETRY_BASE_DELAY_MS shl attempt.coerceIn(0L, 10L).toInt())
                 .coerceAtMost(PREFERENCES_RETRY_MAX_DELAY_MS)
-        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
+        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
     }
 
     private val syncScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -453,7 +453,7 @@ class AddonRepositoryImpl(
             removeMissingLocal
         }
 
-     
+
         val localByNormalized = linkedMapOf<String, String>()
         initialLocalUrls.forEach { url ->
             localByNormalized.putIfAbsent(normalizeUrl(url), canonicalizeUrl(url))

@@ -762,12 +762,10 @@ internal fun HomeViewModel.onItemFocusPipeline(item: MetaPreview) {
                     .also { d -> d.invokeOnCompletion { externalMetaPrefetchInFlightIds.remove(item.id) } }
             } else null
 
-            // Await both results
             val tmdbEnrichment = tmdbDeferred?.await()
             val externalOutcome = externalMetaDeferred?.await()
             val externalMeta = (externalOutcome as? ExternalMetaOutcome.Resolved)?.meta
 
-            // Mark as prefetched
             if (tmdbEnrichment != null) prefetchedTmdbIds.add(item.id)
             if (externalOutcome != null && externalOutcome != ExternalMetaOutcome.Failed) {
                 prefetchedExternalMetaIds.add(item.id)

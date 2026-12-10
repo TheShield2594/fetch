@@ -332,9 +332,9 @@ fun TrailerSeekOverlay(
                         .background(FetchTheme.colors.Secondary)
                 )
             }
-    
+
             Spacer(modifier = Modifier.height(FetchTheme.spacing.md))
-    
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -347,7 +347,7 @@ fun TrailerSeekOverlay(
                 )
             }
         }
-    }  
+    }
 }
 
 fun formatPlaybackTime(milliseconds: Long): String {

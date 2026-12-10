@@ -164,7 +164,6 @@ class AddonConfigServer(
             .filter { it.status == AddonChangeStatus.PENDING }
             .forEach { it.status = AddonChangeStatus.REJECTED }
 
-        // Parse request body
         val bodyMap = HashMap<String, String>()
         session.parseBody(bodyMap)
         val body = bodyMap["postData"] ?: ""

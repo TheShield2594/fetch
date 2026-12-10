@@ -72,6 +72,7 @@ fun ServersScreen(
     )
 
     BrowseScaffold(
+        gridState = gridState,
         title = stringResource(R.string.library_source_servers),
         collapsed = rememberBrowseHeaderCollapsed(gridState)
     ) { gridViewport ->

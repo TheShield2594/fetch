@@ -144,7 +144,11 @@ class UpdateInstallerTest {
         val update = UpdateChecker.pick(listOf(release), "1.3.0", beta = false, kind = ".deb")!!
         assertEquals("abc", update.packageSha256)
         assertEquals("https://dl/sums", update.sumsUrl)
-        assertEquals("Highlights", update.notes)
+        assertEquals("One-click updates", update.notes)
+        assertEquals(
+            "Faster start",
+            UpdateChecker.summary("## Website and server\n\nDocker images\n- Web thing\n\n## What's Changed\n* **Faster** start by @someone in https://github.com/x/pull/1\n")
+        )
         assertEquals("Highlights\n• One-click updates", releaseNotesText(update.releaseNotes))
     }
 

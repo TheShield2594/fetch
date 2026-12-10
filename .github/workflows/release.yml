@@ -280,6 +280,10 @@ jobs:
     name: Build and attach Linux packages
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Starts pages.yml to refresh the package repositories.
+      actions: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -332,6 +336,14 @@ jobs:
           cp "$RUNNER_TEMP"/arch/*.pkg.tar.zst "dist/fetch-${{ inputs.tag }}-linux-x86_64.pkg.tar.zst"
           ls -l dist
 
+      # The desktop's one-click update checks the package it downloads against this (as well as
+      # GitHub's own asset digest), and the AUR package takes the tarball's from it.
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum *.deb *.rpm *.tar.gz *.pkg.tar.zst > SHA256SUMS
+          cat SHA256SUMS
+
       # Adds the packages to the release the publish job created under the same tag.
       - uses: softprops/action-gh-release@v3
         with:
@@ -341,4 +353,38 @@ jobs:
             dist/*.rpm
             dist/*.tar.gz
             dist/*.pkg.tar.zst
+            dist/SHA256SUMS
           fail_on_unmatched_files: true
+
+      # A stable release goes into the APT and RPM repositories on GitHub Pages (pages.yml), so
+      # installs that follow them update with the system. A workflow_dispatch is the one event the
+      # job's own token may start another workflow with.
+      - name: Refresh the package repositories
+        if: ${{ !inputs.prerelease }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+  # The AUR's fetch-desktop-bin, for Arch users who update with an AUR helper. Needs the
+  # AUR_SSH_PRIVATE_KEY secret (the key of the AUR account that maintains the package); without
+  # it this job does nothing. Stable releases only, like the repositories.
+  aur:
+    name: Update the AUR package
+    needs: linux
+    if: ${{ !inputs.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Push fetch-desktop-bin
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
+            echo "::notice::AUR_SSH_PRIVATE_KEY is not set; the AUR package isn't updated."
+            exit 0
+          fi
+          scripts/publish-aur.sh "$TAG

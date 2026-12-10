@@ -19,8 +19,8 @@ import java.io.File
 enum class PackageRepo(
     /** What a user runs in a terminal to install the update from it. */
     val upgradeCommand: String,
-    /** The same, run as root by the one-click install (through pkexec). */
-    val rootCommand: List<String>
+    /** The same, run as root by the one-click install (through pkexec); null when it can't be. */
+    val rootCommand: List<String>?
 ) {
     APT(
         "sudo apt update && sudo apt install --only-upgrade fetch",
@@ -33,7 +33,9 @@ enum class PackageRepo(
     ZYPPER(
         "sudo zypper refresh && sudo zypper update fetch",
         listOf("sh", "-c", "zypper --non-interactive refresh && zypper --non-interactive update fetch")
-    )
+    ),
+    /** The AUR's fetch-desktop-bin: AUR helpers build as the user, so no one-click install. */
+    AUR("yay -Syu fetch-desktop-bin", null)
 }
 
 /**
@@ -225,6 +227,7 @@ class UpdateChecker(
             val repo = when (kind) {
                 ".deb" -> PackageRepo.APT.takeIf { aptRepoConfigured() }
                 ".rpm" -> rpmRepo()
+                ".pkg.tar.zst" -> PackageRepo.AUR.takeIf { pacmanOwner() == AUR_PACKAGE }
                 else -> null
             }
             return kind to repo
@@ -253,6 +256,21 @@ class UpdateChecker(
         fun ownedPath(home: String = System.getProperty("java.home").orEmpty()): String =
             File(home, "release").takeIf { it.isFile }?.path
                 ?: ("/opt/" + home.removePrefix("/opt/").substringBefore('/'))
+
+        /** The AUR package's name (its PKGBUILD is desktop/packaging/aur). */
+        const val AUR_PACKAGE = "fetch-desktop-bin"
+
+        /** The pacman package that owns this install, if pacman knows it. */
+        fun pacmanOwner(): String? = runCatching {
+            val process = ProcessBuilder("pacman", "-Qqo", ownedPath()).redirectErrorStream(true).start()
+            val out = process.inputStream.bufferedReader().readText()
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                null
+            } else {
+                out.trim().takeIf { process.exitValue() == 0 && it.isNotEmpty() }
+            }
+        }.getOrNull()
 
         /** True when [command] runs and exits 0 within a few seconds; false if it's missing. */
         private fun succeeds(command: List<String>): Boolean = runCatching {
@@ -323,6 +341,27 @@ class UpdateChecker(
             }
         }
 
+        /**
+         * One line for the banner from a release's notes: the first change under GitHub's
+         * "What's Changed" when there is one, else the first bullet, else the first line of text;
+         * without Markdown marks or the generated " by @someone in <link>".
+         */
+        fun summary(body: String?): String? {
+            val lines = body?.lines()?.map { it.trim() } ?: return null
+            val bullet = Regex("^[-*+]\\s+(.+)$")
+            val changed = lines.indexOfFirst { it.trimStart('#', ' ').equals("What's Changed", ignoreCase = true) }
+            val pick = (if (changed >= 0) lines.drop(changed + 1).firstNotNullOfOrNull { bullet.matchEntire(it)?.groupValues?.get(1) } else null)
+                ?: lines.firstNotNullOfOrNull { bullet.matchEntire(it)?.groupValues?.get(1) }
+                ?: lines.firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                ?: return null
+            return pick
+                .replace(Regex("\\s+by @\\S+ in \\S+$"), "")
+                .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+                .replace(Regex("[*_`]"), "")
+                .trim()
+                .takeIf { it.isNotEmpty() }
+        }
+
         /** The newest release above [current] (betas only when [beta]), or null. */
         fun pick(releases: List<Release>, current: String, beta: Boolean, kind: String, repo: PackageRepo? = null): AvailableUpdate? {
             val local = Version.parse(current) ?: return null
@@ -338,7 +377,7 @@ class UpdateChecker(
                         version = r.tag_name.removePrefix("v"),
                         pageUrl = r.html_url,
                         packageUrl = asset?.browser_download_url,
-                        notes = r.body?.lines()?.map { it.trim().trimStart('#', ' ') }?.firstOrNull { it.isNotBlank() },
+                        notes = summary(r.body),
                         // The repositories only carry stable releases, so a beta still downloads.
                         repo = repo?.takeIf { stable },
                         releaseNotes = r.body?.takeIf { it.isNotBlank() },

@@ -107,13 +107,13 @@ class UpdateInstaller(
 
     /** Whether [update] can be installed from inside Fetch; else the banner shows how to by hand. */
     fun canInstall(update: AvailableUpdate): Boolean {
-        if (update.repo != null) return exists("pkexec")
+        if (update.repo != null) return update.repo.rootCommand != null && exists("pkexec")
         if (update.packageUrl == null || (update.packageSha256 == null && update.sumsUrl == null)) return false
         return when (update.kind) {
             ".tar.gz" -> tarballTarget() != null
             ".deb" -> exists("pkexec") && (exists("apt-get") || exists("dpkg"))
             ".rpm" -> exists("pkexec") && (exists("dnf") || exists("zypper") || exists("rpm"))
-            ".pkg.tar.zst" -> exists("pkexec") && exists("pacman") && pacmanOwnerIsFetch()
+            ".pkg.tar.zst" -> exists("pkexec") && exists("pacman") && UpdateChecker.pacmanOwner() == "fetch"
             else -> false
         }
     }
@@ -162,7 +162,7 @@ class UpdateInstaller(
     private suspend fun perform(update: AvailableUpdate) {
         update.repo?.let { repo ->
             step = InstallStep.Installing
-            asRoot(repo.rootCommand, repo.upgradeCommand)
+            asRoot(repo.rootCommand ?: throw InstallFailure("Update it from a terminal:", repo.upgradeCommand), repo.upgradeCommand)
             return
         }
         val url = update.packageUrl ?: throw InstallFailure("This release has no package for this install.")
@@ -282,10 +282,6 @@ class UpdateInstaller(
         }
         staging.deleteRecursively()
     }
-
-    /** Whether pacman's owner of this install is the `fetch` package (not an AUR build of it). */
-    private fun pacmanOwnerIsFetch(): Boolean =
-        run(listOf("pacman", "-Qqo", UpdateChecker.ownedPath())).let { it.exit == 0 && it.output.trim() == "fetch" }
 
     /**
      * Reopens Fetch once this process has exited: a small shell waits for it, then starts the

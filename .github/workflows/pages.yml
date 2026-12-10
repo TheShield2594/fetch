@@ -1,13 +1,17 @@
 name: Pages
 
 # Publishes site/ to GitHub Pages: the MyAnimeList sign-in callback the TV's phone page
-# sends people to (MAL_REDIRECT_URI). Turn Pages on under Settings → Pages with
-# "GitHub Actions" as the source.
+# sends people to (MAL_REDIRECT_URI), and the desktop app's APT and RPM repositories
+# (scripts/build-package-repos.sh), rebuilt from the newest stable releases on every deploy.
+# Turn Pages on under Settings → Pages with "GitHub Actions" as the source. The repositories
+# need the FETCH_REPO_GPG_PRIVATE_KEY secret (and FETCH_REPO_GPG_PASSPHRASE if the key has
+# one); without it only site/ is published. release.yml starts this after a stable release.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
+      - "scripts/build-package-repos.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,14 +27,32 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+
+      - name: Site
+        run: cp -a site _site
+
+      - name: Package repositories
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FETCH_REPO_GPG_PRIVATE_KEY: ${{ secrets.FETCH_REPO_GPG_PRIVATE_KEY }}
+          FETCH_REPO_GPG_PASSPHRASE: ${{ secrets.FETCH_REPO_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$FETCH_REPO_GPG_PRIVATE_KEY" ]; then
+            echo "::warning::FETCH_REPO_GPG_PRIVATE_KEY is not set; the APT and RPM repositories aren't published."
+            exit 0
+          fi
+          sudo apt-get update && sudo apt-get install -y apt-utils createrepo-c
+          scripts/build-package-repos.sh _site
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

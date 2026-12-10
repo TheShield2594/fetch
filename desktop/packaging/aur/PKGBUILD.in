@@ -1,0 +1,40 @@
+# Maintainer: TheShield2594 <82059300+TheShield2594@users.noreply.github.com>
+#
+# Fetch for desktop from the AUR: the release's app image (which bundles its own Java runtime),
+# installed as the native Arch package (desktop/packaging/arch) installs it. Generated for each
+# stable release by scripts/publish-aur.sh; edit desktop/packaging/aur/PKGBUILD.in, not the AUR copy.
+
+pkgname=fetch-desktop-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc="A Stremio-addon media player"
+arch=('x86_64')
+url="https://github.com/TheShield2594/fetch"
+license=('GPL-3.0-or-later')
+provides=('fetch')
+conflicts=('fetch')
+depends=('glibc' 'gcc-libs' 'zlib' 'alsa-lib' 'fontconfig' 'freetype2' 'libglvnd'
+         'libx11' 'libxext' 'libxi' 'libxrender' 'libxtst' 'hicolor-icon-theme' 'ttf-font')
+optdepends=('mpv: play streams (the built-in player loads its libmpv)'
+            'yt-dlp: YouTube page and trailers in mpv')
+options=('!strip' '!debug')
+source=("fetch-@TAG@-linux-x64.tar.gz::https://github.com/TheShield2594/fetch/releases/download/@TAG@/fetch-@TAG@-linux-x64.tar.gz"
+        "fetch.desktop"
+        "fetch.png"
+        "LICENSE")
+sha256sums=('@SHA_TARBALL@'
+            '@SHA_DESKTOP@'
+            '@SHA_ICON@'
+            '@SHA_LICENSE@')
+
+package() {
+    install -d "$pkgdir/opt"
+    cp -a "$srcdir/fetch" "$pkgdir/opt/fetch"
+
+    install -d "$pkgdir/usr/bin"
+    ln -s /opt/fetch/bin/fetch "$pkgdir/usr/bin/fetch"
+
+    install -Dm644 "$srcdir/fetch.desktop" "$pkgdir/usr/share/applications/fetch.desktop"
+    install -Dm644 "$srcdir/fetch.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/fetch.png"
+    install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

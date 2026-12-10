@@ -96,6 +96,31 @@ release. If it fails, the TV release stands as published; fix the desktop and at
 packages later. The desktop app takes its version from `versionName`, so there is nothing else
 to bump.
 
+The job also attaches `SHA256SUMS` for those packages; the desktop's one-click update checks its
+download against it (and against GitHub's own asset digest). For a stable release (not marked
+pre-release) it then:
+
+- starts the **Pages** workflow, which rebuilds the APT and RPM repositories on GitHub Pages from
+  the two newest stable releases (`scripts/build-package-repos.sh`). They're signed with the key in
+  the `FETCH_REPO_GPG_PRIVATE_KEY` secret (armored; `FETCH_REPO_GPG_PASSPHRASE` if it has one).
+  Without it, Pages publishes only `site/`. Make the key once, keep it, and never change it
+  casually: every apt and dnf install trusts that key.
+
+  ```bash
+  gpg --quick-gen-key "Fetch packages" ed25519 sign never
+  ```
+
+  ```bash
+  gpg --armor --export-secret-keys "Fetch packages"
+  ```
+
+- updates the AUR's `fetch-desktop-bin` (`scripts/publish-aur.sh`, from
+  `desktop/packaging/aur/PKGBUILD.in`) when the `AUR_SSH_PRIVATE_KEY` secret holds the SSH key of
+  the AUR account that maintains it. Without it, that job does nothing.
+
+Pre-releases reach desktop users only through the app's own update check, with "Include beta
+releases" on.
+
 ## Device smoke test
 
 Run this on an Android TV, a Fire TV and a Google TV device before marking a release stable.

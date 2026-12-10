@@ -23,6 +23,55 @@ Each GitHub release carries the Linux packages beside the APKs:
 Every CI run of the **Desktop** workflow also uploads the same four as a `fetch-linux-x64`
 artifact.
 
+### Updates through your package manager
+
+Stable releases are also published to Fetch's own package repositories, so they come with
+your system's updates (`apt upgrade`, `dnf upgrade`, GNOME Software, KDE Discover).
+
+Debian, Ubuntu and Mint:
+
+```bash
+sudo install -d /etc/apt/keyrings && curl -fsSL https://theshield2594.github.io/fetch/fetch.gpg | sudo tee /etc/apt/keyrings/fetch.gpg >/dev/null
+```
+
+```bash
+curl -fsSL https://theshield2594.github.io/fetch/fetch.sources | sudo tee /etc/apt/sources.list.d/fetch.sources >/dev/null
+```
+
+```bash
+sudo apt update && sudo apt install fetch
+```
+
+Fedora (dnf); on openSUSE, add the same `.repo` file with `sudo zypper addrepo`:
+
+```bash
+sudo curl -fsSL -o /etc/yum.repos.d/fetch.repo https://theshield2594.github.io/fetch/rpm/fetch.repo
+```
+
+```bash
+sudo dnf install fetch
+```
+
+Arch Linux: `fetch-desktop-bin` in the AUR, with your AUR helper (`yay -S fetch-desktop-bin`).
+
+Betas aren't in these repositories; with "Include beta releases" on, the app offers them itself.
+
+### Updating from the app
+
+Fetch checks GitHub for a newer release at start-up and every six hours (Settings › About ›
+Updates). When there is one, a banner offers **Install and restart**: Fetch downloads this
+install's package, checks it against the release's SHA-256, and installs it with your package
+manager through `pkexec` (your system asks for your password). A tarball install is unpacked
+next to itself and swapped in, no password needed when you own its folder. An install that
+follows one of the repositories above runs its upgrade instead. Then **Restart now** reopens
+Fetch on the new version. Fetch also offers that restart when a newer version arrives some
+other way while it's open, such as `apt upgrade`.
+
+Where it can't install by itself (no `pkexec`, or an AUR install), the banner shows the command
+to run, with a Copy button. **Later** hides the banner for a day; **Skip this version** hides it
+until a newer one is out. A newer version found while Fetch runs also raises a desktop
+notification, once per version, with an **Open Fetch** button where the desktop supports it.
+
 The desktop app has the same version as the TV app, read from `versionName` in
 `app/build.gradle.kts`. Packages need a plain `MAJOR.MINOR.PATCH`, so a beta such as
 `1.3.0-beta.2` is packaged as `1.3.0` with package release `0.beta.2`. That sorts before the
@@ -426,10 +475,8 @@ These are the main profile's. Every other profile keeps its own copies in `profi
   styling, downmix channels, normalization, volume boost, cache size; an IntroDB server of
   your own and the Skip button toggle.
 - **Recent searches**, hide unreleased titles, a Configure button for configurable addons, and
-  an update check (Settings › About) at start-up and every six hours that links the package
-  for this install. A newer version found while Fetch is running also raises a desktop
-  notification (through `notify-send`), once per version. An install that follows Fetch's APT
-  repository is shown the `apt` command to run instead of a download.
+  an update check (Settings › About) at start-up and every six hours with a one-click install
+  and restart (see [Updating from the app](#updating-from-the-app)).
 - **Ambient Mode** (Settings › Appearance), on by default as on TV: after five minutes (or the
   time you pick) with no mouse or keyboard input, and never while something plays, the window
   shows a slideshow of backdrops from up to three Home rows, or a clock with what to resume.

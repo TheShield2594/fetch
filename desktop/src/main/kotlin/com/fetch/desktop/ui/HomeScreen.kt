@@ -232,16 +232,18 @@ private fun HomeContent(state: AppState) {
                 }
                 if (continueWatching.isNotEmpty()) {
                     item(key = "continue-watching") {
-                        ContinueWatchingRow(continueWatching, cwActions, onHover = { hovered = HeroSubject.Resume(it) })
+                        ContinueWatchingRow(
+                            continueWatching, cwActions, onHover = { hovered = HeroSubject.Resume(it) },
+                            isReady = state.readyDot()
+                        )
                     }
                 }
-                // "Ready tonight": what starts at once (not on a kids Home).
-                val (readyEntries, readyMovies) = state.readyTonight()
-                if (readyEntries.size + readyMovies.size > 0) {
+                // "Ready tonight": watchlist movies that start at once (not on a kids Home).
+                val readyMovies = state.readyTonight()
+                if (readyMovies.isNotEmpty()) {
                     item(key = "ready-tonight") {
                         ReadyTonightRow(
-                            readyEntries, readyMovies, cwActions,
-                            onHoverEntry = { hovered = HeroSubject.Resume(it) },
+                            readyMovies,
                             onHoverTitle = { hovered = HeroSubject.Title(it) },
                             onOpenMovie = { state.navigate(Screen.Detail(it)) }
                         )

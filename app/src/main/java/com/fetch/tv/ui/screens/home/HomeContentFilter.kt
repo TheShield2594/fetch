@@ -51,11 +51,8 @@ internal fun availableHomeContentFilters(input: ModernHomePresentationInput): Li
         }
         input.continueWatchingItems.forEach { add(it.contentType()) }
         input.upcomingItems.forEach { add(it.contentType()) }
-        // Ready tonight's watchlist cards are movies, and count only when the row would show under
-        // Movies; recommendation rows show on all but a kids Home.
-        val readyMovies = input.readyWatchlistMovies.size +
-            input.readyTonightItems.count { HomeContentFilter.MOVIES.matchesType(it.contentType()) }
-        if (input.readyWatchlistMovies.isNotEmpty() && readyMovies >= READY_TONIGHT_MIN_ITEMS) add("movie")
+        // Ready tonight's cards are watchlist movies; recommendation rows show on all but a kids Home.
+        if (input.readyWatchlistMovies.size >= READY_TONIGHT_MIN_ITEMS) add("movie")
         if (!input.kidsHome) input.becauseYouWatchedRows.filter { it.items.isNotEmpty() }.forEach { add(it.apiType) }
     }
     val offered = HomeContentFilter.entries
@@ -87,7 +84,6 @@ internal fun ModernHomePresentationInput.filteredBy(filter: HomeContentFilter): 
         becauseYouWatchedRows = becauseYouWatchedRows.filter { it.kept() },
         continueWatchingItems = continueWatchingItems.filter { filter.matchesType(it.contentType()) },
         upcomingItems = upcomingItems.filter { filter.matchesType(it.contentType()) },
-        readyTonightItems = readyTonightItems.filter { filter.matchesType(it.contentType()) },
         readyWatchlistMovies = if (filter == HomeContentFilter.MOVIES) readyWatchlistMovies else emptyList(),
         youTubeVideos = emptyList()
     )

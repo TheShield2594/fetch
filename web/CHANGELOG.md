@@ -12,6 +12,17 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.3] - 2026-12-10
+
+### Fixed
+
+- **TV: a title removed from Continue Watching stays removed.** Trakt or the website could report its old resume point again after the removal, and it came back the next time Home was opened. Fetch now remembers the removal, on every device the profile syncs to, and keeps the title hidden until it is watched again; a removal is kept for 60 days.
+- **TV: Discover, Library and See all open their header again at the top.** Going back up to the first row could leave the grid a few pixels down, with its first row cut off and the header (title, synopsis and filters) folded until another tab was chosen.
+
+### Changed
+
+- **Ready tonight no longer repeats Continue Watching.** It now shows only watchlist movies that will start instantly; ready titles in Continue Watching carry the ready dot instead, now on desktop too.
+
 ## [2.0.0-beta.2] - 2026-12-10
 
 ### Fixed

@@ -69,16 +69,11 @@ class ReadyTonightTest {
     }
 
     @Test
-    fun `ready tonight keeps row order and skips unknown episodes`() {
-        val items = listOf(
-            inProgress("a"),
-            nextUp("b"),
-            nextUp("c", hasAired = false),
-            nextUp("d", shuffle = true)
-        )
-        val ready = setOf(key("b"), key("a"), key("c"), key("d"))
-
-        assertEquals(listOf(items[0], items[1]), readyTonightItems(items, ready))
+    fun `only cards that know their video have a ready key`() {
+        assertEquals(key("a"), inProgress("a").bestMatchKey())
+        assertEquals(key("b"), nextUp("b").bestMatchKey())
+        assertNull("an unaired episode has no streams", nextUp("c", hasAired = false).bestMatchKey())
+        assertNull("a shuffled show picks its episode on press", nextUp("d", shuffle = true).bestMatchKey())
     }
 
     @Test

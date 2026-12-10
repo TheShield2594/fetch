@@ -352,6 +352,7 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "next_up_from_furthest_episode": "boolean",
         "remembered_library_source_mode": "string",
         "remembered_watch_progress_source": "string",
+        "removed_continue_watching_keys": "string_set",
         "show_meta_comments": "boolean",
         "show_unaired_next_up": "boolean",
         "simkl_anime_id_preference": "string",

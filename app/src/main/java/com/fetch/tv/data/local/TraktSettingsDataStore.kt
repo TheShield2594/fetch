@@ -73,6 +73,7 @@ class TraktSettingsDataStore @Inject constructor(
 
     private val continueWatchingDaysCapKey = intPreferencesKey("continue_watching_days_cap")
     private val dismissedNextUpKeysKey = stringSetPreferencesKey("dismissed_next_up_keys")
+    private val removedContinueWatchingKeysKey = stringSetPreferencesKey("removed_continue_watching_keys")
     private val showUnairedNextUpKey = booleanPreferencesKey("show_unaired_next_up")
     private val nextUpFromFurthestEpisodeKey = booleanPreferencesKey("next_up_from_furthest_episode")
     private val showMetaCommentsKey = booleanPreferencesKey("show_meta_comments")
@@ -96,6 +97,13 @@ class TraktSettingsDataStore @Inject constructor(
     val nextUpDismissals: Flow<NextUpDismissals> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
             NextUpDismissals.fromStored(prefs[dismissedNextUpKeysKey] ?: emptySet())
+        }
+    }
+
+    /** The active profile's part-watched titles removed from Continue Watching; see [ContinueWatchingRemovals]. */
+    val continueWatchingRemovals: Flow<ContinueWatchingRemovals> = profileManager.activeProfileId.flatMapLatest { pid ->
+        factory.get(pid, FEATURE).data.map { prefs ->
+            ContinueWatchingRemovals.fromStored(prefs[removedContinueWatchingKeysKey] ?: emptySet())
         }
     }
 
@@ -193,6 +201,22 @@ class TraktSettingsDataStore @Inject constructor(
             prefs[dismissedNextUpKeysKey] = current
                 .filterNot { NextUpDismissal.contentIdOf(it) == contentId }
                 .toSet() + dismissal.copy(contentId = contentId).encode()
+        }
+    }
+
+    /** Keeps [contentId]'s resume point out of Continue Watching until it is watched again. */
+    suspend fun addContinueWatchingRemoval(
+        contentId: String,
+        removedAtMs: Long,
+        profileId: Int = profileManager.currentProfileId()
+    ) {
+        if (contentId.isBlank()) return
+        store(profileId).edit { prefs ->
+            prefs[removedContinueWatchingKeysKey] = ContinueWatchingRemovals.added(
+                current = prefs[removedContinueWatchingKeysKey] ?: emptySet(),
+                contentId = contentId,
+                removedAtMs = removedAtMs
+            )
         }
     }
 

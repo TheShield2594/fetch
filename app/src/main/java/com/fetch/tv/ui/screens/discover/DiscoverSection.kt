@@ -305,6 +305,7 @@ internal fun DiscoverSection(
     val showHero = heroAllowed && heroTarget != null && (heroItem != null || uiState.loading || uiState.loadingMore)
 
     com.fetch.tv.ui.components.BrowseScaffold(
+        gridState = gridState,
         title = stringResource(R.string.discover_title),
         collapsed = collapsed,
         modifier = modifier,

@@ -406,6 +406,7 @@ fun LibraryScreen(
     val showHero = heroAllowed && heroItem != null && heroTarget != null
 
     com.fetch.tv.ui.components.BrowseScaffold(
+        gridState = gridState,
         title = stringResource(R.string.library_title),
         collapsed = collapsed,
         layoutKey = tab,

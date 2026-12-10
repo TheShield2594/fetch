@@ -35,10 +35,12 @@ class ReadyTonightTest {
     }
 
     @Test
-    fun `ready entries keep the row's order and skip unaired episodes`() {
-        val ready = setOf("movie|a", "series|b:1:2", "series|c:1:2")
-        val entries = listOf(entry("a"), entry("b", "b:1:2", "series"), entry("c", "c:1:2", "series", upNext = true, airDate = "2026-12-01"))
-        assertEquals(listOf("a", "b"), ReadyTonight.readyEntries(entries, ready, today).map { it.contentId })
+    fun `continue watching cards have a ready key unless the episode hasn't aired`() {
+        with(ReadyTonight) {
+            assertEquals("movie|a", entry("a").bestMatchKey(today))
+            assertEquals("series|b:1:2", entry("b", "b:1:2", "series").bestMatchKey(today))
+            assertNull(entry("c", "c:1:2", "series", upNext = true, airDate = "2026-12-01").bestMatchKey(today))
+        }
     }
 
     @Test

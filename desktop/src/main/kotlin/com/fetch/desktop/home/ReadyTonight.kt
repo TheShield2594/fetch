@@ -25,7 +25,8 @@ fun bestMatchFile(dir: File) = JsonFile(File(dir, "best-match.json"), BestMatchF
 /**
  * Ready tonight, as the TV's `home/ReadyTonight.kt`: titles whose Best match is on a debrid
  * service's cache and was confirmed in the last [READY_WINDOW_MS], so Play starts at once.
- * Continue Watching's come first, then watchlist movies, and the row shows with two or more.
+ * The row holds watchlist movies only, from one up; ready Continue Watching titles get the ready
+ * dot in their own row instead of showing twice.
  */
 object ReadyTonight {
     /** How long a cached pick counts as ready; debrid caches can drop files. */
@@ -36,7 +37,7 @@ object ReadyTonight {
     const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
     /** How long Continue Watching stays unchanged before a background check starts. */
     const val CHECK_SETTLE_MS = 5_000L
-    const val MIN_ITEMS = 2
+    const val MIN_ITEMS = 1
     const val WATCHLIST_MAX_MOVIES = 20
     /** The most titles one Home visit checks in the background. */
     const val CHECK_MAX_TITLES = 6
@@ -66,10 +67,6 @@ object ReadyTonight {
     }
 
     fun LibraryEntry.bestMatchKey(): String = contentKey("movie", id)
-
-    /** Continue Watching entries that are ready, in the row's order. */
-    fun readyEntries(entries: List<ProgressEntry>, readyKeys: Set<String>, today: LocalDate = LocalDate.now()): List<ProgressEntry> =
-        entries.filter { e -> e.bestMatchKey(today)?.let { it in readyKeys } == true }
 
     /** Movies from a watchlist, newest first; series wait until they're in Continue Watching. */
     fun watchlistMovies(entries: List<LibraryEntry>, max: Int = WATCHLIST_MAX_MOVIES): List<LibraryEntry> =

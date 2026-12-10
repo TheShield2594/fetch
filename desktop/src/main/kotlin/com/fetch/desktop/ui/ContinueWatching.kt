@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,14 +102,16 @@ fun ProgressEntry.playLabel(): String {
 /**
  * The TV app's Continue Watching row: landscape cards with the time left, a progress bar in the
  * accent and the episode under the title. Clicking resumes; right-click (or the × on hover)
- * offers the TV long-press options.
+ * offers the TV long-press options. A card [isReady] picks gets the ready dot:
+ * it will start at once.
  */
 @Composable
 fun ContinueWatchingRow(
     entries: List<ProgressEntry>,
     actions: ContinueWatchingActions,
     onHover: (ProgressEntry) -> Unit,
-    title: String = tr("Continue Watching")
+    title: String = tr("Continue Watching"),
+    isReady: (ProgressEntry) -> Boolean = { false }
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
@@ -125,7 +128,7 @@ fun ContinueWatchingRow(
                 modifier = Modifier.arrowKeyRow()
             ) {
                 items(entries, key = { it.contentId }) { entry ->
-                    ContinueCard(entry, actions, onHover)
+                    ContinueCard(entry, actions, onHover, ready = isReady(entry))
                 }
             }
         }
@@ -133,7 +136,12 @@ fun ContinueWatchingRow(
 }
 
 @Composable
-internal fun ContinueCard(entry: ProgressEntry, actions: ContinueWatchingActions, onHover: (ProgressEntry) -> Unit) {
+internal fun ContinueCard(
+    entry: ProgressEntry,
+    actions: ContinueWatchingActions,
+    onHover: (ProgressEntry) -> Unit,
+    ready: Boolean = false
+) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     // Keyboard focus lifts the card as the pointer does; the ring shows only from the keyboard.
@@ -207,6 +215,18 @@ internal fun ContinueCard(entry: ProgressEntry, actions: ContinueWatchingActions
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+                // The ready dot, as on TV: a stream is already found, so this starts at once. The
+                // remove button takes its corner on hover.
+                if (ready && !hovered) {
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(10.dp).size(12.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(1.5.dp)
+                            .clip(CircleShape)
+                            .background(ReadyDotColor)
+                    )
+                }
                 if (hovered) {
                     CircleIconButton(
                         FetchIcons.Close,
@@ -262,3 +282,6 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(FetchPalette.Accent))
     }
 }
+
+/** The TV's ready dot colour (`FetchContentColors.readyDot`). */
+private val ReadyDotColor = Color(0xFF34D399)

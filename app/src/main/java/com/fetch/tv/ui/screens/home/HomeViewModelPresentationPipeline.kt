@@ -365,7 +365,6 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     continueWatchingItems = overlay.continueWatchingItems,
                     upcomingItems = overlay.upcomingItems,
                     // Ready tonight is about sources, which a kids or Simple Home leaves out.
-                    readyTonightItems = if (state.plainHome) emptyList() else readyTonightItems(overlay.continueWatchingItems, readyKeys),
                     readyWatchlistMovies = if (state.plainHome) emptyList() else readyWatchlistMovies(
                         movies = watchlist,
                         readyKeys = readyKeys,
@@ -401,7 +400,6 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     && old.becauseYouWatchedRows == new.becauseYouWatchedRows
                     && old.continueWatchingItems == new.continueWatchingItems
                     && old.upcomingItems == new.upcomingItems
-                    && old.readyTonightItems == new.readyTonightItems
                     && old.readyWatchlistMovies == new.readyWatchlistMovies
                     && old.youTubeVideos == new.youTubeVideos
                     && old.watchlistEntries == new.watchlistEntries

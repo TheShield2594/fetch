@@ -6,8 +6,10 @@
          stays hidden, so a release that skips this never repeats the previous one's lines.
          At most three lines, in plain words a household understands: what they can now do or
          what got better, not how. No issue numbers, no feature names from the code. -->
-    <string name="whats_new_version" translatable="false">2.0.0-beta.2</string>
+    <string name="whats_new_version" translatable="false">2.0.0-beta.3</string>
     <string-array name="whats_new_lines">
-        <item>Choosing a title opens it again. In the last test version, it closed Fetch.</item>
+        <item>Something you remove from Continue Watching stays gone until you watch it again.</item>
+        <item>Ready tonight shows movies from your watchlist that start instantly, without repeating Continue Watching.</item>
+        <item>Discover and Library open their header again when you go back to the top.</item>
     </string-array>
 </resources>

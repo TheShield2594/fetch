@@ -2,10 +2,16 @@ import { MAX_TV_SETTINGS_BYTES } from "./profile-document.js";
 import { randomInt } from "node:crypto";
 import { hashSecret } from "./device-token.js";
 import { normalizeManifestUrl } from "./addon-manifest.js";
+import { prepareHomeFoldersForSharing, type HomeFolderRowJson } from "@fetch/shared/home-folders";
+import { validateCollections } from "./collections.js";
 
 /*
- * Share my setup: a profile's addons and TV settings as a link a friend or
- * relative opens on their own Fetch website, which may be another install.
+ * Share my setup: a profile's addons, TV settings and Home folders as a link a
+ * friend or relative opens on their own Fetch website, which may be another
+ * install. A link can hold any of the three; one of Home folders alone is how
+ * the Home folders page shares them, and its rows can also be read as a plain
+ * JSON array (`/shared/setups/:code/home-folders.json`), which is what the TV's
+ * own "Import from URL" takes.
  *
  * The link is the sharer's website's page for it, plus the address of the
  * sharer's API, so the friend's website (its server, not its browser: the
@@ -15,7 +21,10 @@ import { normalizeManifestUrl } from "./addon-manifest.js";
  * What is shared is a snapshot taken when the link was made, of the addons
  * the sharer ticked. Addon addresses often carry the sharer's own debrid or
  * account key; the website leaves those unticked until the sharer chooses
- * them, and never offers the profile's own Fetch addon.
+ * them, and never offers the profile's own Fetch addon. Home folders go out
+ * without the sharer's own lists and, unless the sharer keeps them, without the
+ * addresses of the addons they read from, for the same reason
+ * (`prepareHomeFoldersForSharing`).
  */
 
 /** A week: long enough to send and get round to, short enough to forget safely. */
@@ -54,6 +63,19 @@ export type SetupSnapshot = {
   addons: SharedAddon[];
   /** The profile's TV settings document, or null when they weren't shared. */
   settings: Record<string, unknown> | null;
+  /** Folder rows for the TV's Home, ready for someone else; absent in a share made before they could be. */
+  homeFolders?: HomeFolderRowJson[] | undefined;
+};
+
+/**
+ * Folder rows as a share may carry them: what `prepareHomeFoldersForSharing`
+ * leaves, and only if the API would store it. Null when nothing is left.
+ */
+export const shareableHomeFolders = (raw: unknown, keepAddonUrls: boolean): HomeFolderRowJson[] | null => {
+  if (!Array.isArray(raw)) return null;
+  const { rows } = prepareHomeFoldersForSharing(raw as Record<string, unknown>[], { keepAddonUrls });
+  if (rows.length === 0 || !validateCollections(rows).ok) return null;
+  return rows;
 };
 
 /**
@@ -137,7 +159,10 @@ export const parseRemoteSnapshot = (raw: unknown): (SetupSnapshot & { label: str
     if (Buffer.byteLength(JSON.stringify(body.settings), "utf8") > MAX_SETTINGS_BYTES) return null;
     settings = body.settings as Record<string, unknown>;
   }
+  // Another website already left out what it should; the addresses it kept
+  // are the sharer's choice. Its own lists are dropped again all the same.
+  const homeFolders = shareableHomeFolders(body.homeFolders, true) ?? undefined;
   const label = typeof body.label === "string" ? body.label.slice(0, 60) : "";
   const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : "";
-  return { addons, settings, label, expiresAt };
+  return { addons, settings, homeFolders, label, expiresAt };
 };

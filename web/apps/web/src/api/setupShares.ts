@@ -1,6 +1,7 @@
 /**
- * Share my setup: a profile's addons and TV settings as a link that lasts a
- * week, for a friend or relative who may use another Fetch website.
+ * Share my setup: a profile's addons, TV settings and Home folders as a link
+ * that lasts a week, for a friend or relative who may use another Fetch
+ * website. The Home folders page makes links of Home folders alone.
  *
  * The sharer's calls (what could go in, make a link, the open links, turn one
  * off) and the friend's (open a link typed on their own website, whose server
@@ -10,6 +11,7 @@
  */
 
 import { request } from "./client";
+import type { Collection } from "./types";
 import { runtimeConfig } from "./runtime";
 
 /** An addon the profile's TVs run, as the share page offers it. Never Fetch's own: the server leaves it out. */
@@ -20,6 +22,8 @@ export type SetupShareCandidates = {
   /** The profile uses the main profile's addons, whose PIN this browser hasn't passed. */
   addonsLocked?: boolean | undefined;
   hasSettings: boolean;
+  /** Folder rows that would still hold something without the sharer's own lists. */
+  homeFolders?: { id: string; title: string; folderCount: number }[] | undefined;
 };
 
 /** One of the account's open links. */
@@ -30,6 +34,8 @@ export type SetupShare = {
   label: string;
   addonCount: number;
   hasSettings: boolean;
+  /** Folder rows in it; absent from a server older than Home folders sharing. */
+  homeFolderCount?: number | undefined;
   createdAt: string;
   expiresAt: string;
   /**
@@ -50,6 +56,8 @@ export type SharedSetup = {
   addons: SharedSetupAddon[];
   /** The sharer's TV settings, or null when they weren't shared. */
   settings: Record<string, unknown> | null;
+  /** The sharer's Home folder rows; empty or absent when there were none. */
+  homeFolders?: Collection[] | undefined;
 };
 
 /** A link opened on the friend's website, from there or from another. */
@@ -74,7 +82,18 @@ export const setupSharesApi = {
   getSetupShareCandidates(profileId: string) {
     return request<SetupShareCandidates>(`/profiles/${encodeURIComponent(profileId)}/setup-shares/candidates`);
   },
-  createSetupShare(profileId: string, body: { addonIds: string[]; includeSettings: boolean; label?: string | undefined }) {
+  createSetupShare(
+    profileId: string,
+    body: {
+      addonIds: string[];
+      includeSettings: boolean;
+      label?: string | undefined;
+      /** Folder rows to share, by id. */
+      homeFolderIds?: string[] | undefined;
+      /** Whether their addon addresses go too: they often carry a key. */
+      keepAddonUrls?: boolean | undefined;
+    }
+  ) {
     return request<{ share: SetupShare }>(`/profiles/${encodeURIComponent(profileId)}/setup-shares`, {
       method: "POST",
       body: JSON.stringify(body),
@@ -94,6 +113,27 @@ export const setupSharesApi = {
       body: JSON.stringify({ link }),
     });
   },
+};
+
+/**
+ * Where a TV (or anything that reads the TV's Home folders export) can import
+ * a link's Home folders from: Settings → Customise Home → Edit folders → Import
+ * → URL on the TV.
+ */
+export const homeFoldersJsonUrl = (share: Pick<SetupShare, "code" | "link">): string | null => {
+  if (!share.code) return null;
+  // The API address the server wrote into the link (`?api=`) is the public
+  // one, which a TV on another network can reach; this page's may be relative.
+  let apiBase = absoluteApiBase();
+  if (share.link) {
+    try {
+      const api = new URL(share.link).searchParams.get("api");
+      if (api) apiBase = api.replace(/\/+$/, "");
+    } catch {
+      /* keep this website's */
+    }
+  }
+  return `${apiBase}/shared/setups/${encodeURIComponent(share.code)}/home-folders.json`;
 };
 
 /**

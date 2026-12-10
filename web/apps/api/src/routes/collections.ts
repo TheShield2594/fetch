@@ -17,6 +17,7 @@ import { regionWatchProvidersCache } from "../lib/cache.js";
 import { fetchManifest, manifestUrlForLog, normalizeManifestUrl } from "../lib/addon-manifest.js";
 import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
+import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -268,6 +269,26 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: result.reason, code: "badge_pack_invalid" });
       }
       return { url: packUrl, body: result.body };
+    }
+  );
+
+  // A Home folders file at a web address, for the website's Import
+  // (lib/home-folders-file.ts): the browser can't fetch other sites itself.
+  app.post<{ Body: unknown }>(
+    "/collections/import-url",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const raw = ((request.body ?? {}) as { url?: unknown }).url;
+      const fileUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeHomeFoldersUrl(raw) : null;
+      if (!fileUrl) {
+        return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
+      }
+      const result = await fetchHomeFoldersFile(fileUrl, await outboundScopeForProfile(request.profileId!));
+      if (!result.ok) {
+        if (result.detail) request.log.info({ file: homeFoldersUrlForLog(fileUrl), detail: result.detail }, "Home folders file refused");
+        return reply.code(400).send({ error: result.reason, code: "home_folders_invalid" });
+      }
+      return { url: fileUrl, body: result.body };
     }
   );
 

@@ -85,8 +85,8 @@ export function ShareSetupPage() {
         </Link>
         <PageHeader title="Share my setup" className="" />
         <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={dim}>
-          Make a link that gives a friend or relative your addons and TV settings. They add it on their own Fetch
-          website, even if it isn&apos;t this one. Your watch history and lists aren&apos;t shared. The link works for 7
+          Make a link that gives a friend or relative your addons, Home folders and TV settings. They add it on their
+          own Fetch website, even if it isn&apos;t this one. Your watch history and lists aren&apos;t shared. The link works for 7
           days, and you can turn it off sooner.
         </p>
       </div>
@@ -193,6 +193,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
   const [candidates, setCandidates] = useState<SetupShareCandidates | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [chosenRows, setChosenRows] = useState<Set<string>>(new Set());
   const [includeSettings, setIncludeSettings] = useState(true);
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
@@ -208,6 +209,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
         setCandidates(result);
         // An address that may carry the sharer's own key waits to be chosen.
         setChosen(new Set(result.addons.filter((a) => !looksLikePersonalKey(a.manifestUrl)).map((a) => a.id)));
+        setChosenRows(new Set((result.homeFolders ?? []).map((row) => row.id)));
       },
       (err: unknown) => {
         if (live) setLoadError(userMessage(err, "Couldn't load this profile's addons."));
@@ -234,20 +236,23 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
   }
 
   const settingsChosen = candidates.hasSettings && includeSettings;
-  const nothingChosen = chosen.size === 0 && !settingsChosen;
+  const folderRows = candidates.homeFolders ?? [];
+  const nothingChosen = chosen.size === 0 && chosenRows.size === 0 && !settingsChosen;
 
-  const toggle = (id: string, on: boolean) =>
-    setChosen((current) => {
+  const flip = (set: typeof setChosen) => (id: string, on: boolean) =>
+    set((current) => {
       const next = new Set(current);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  const toggle = flip(setChosen);
+  const toggleRow = flip(setChosenRows);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (nothingChosen) {
-      setError("Pick at least one addon, or share your TV settings.");
+      setError("Pick at least one addon or Home folder row, or share your TV settings.");
       return;
     }
     setBusy(true);
@@ -256,6 +261,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
       const { share } = await setupSharesApi.createSetupShare(profile.id, {
         // In the profile's own order, whatever order they were ticked in.
         addonIds: candidates.addons.filter((a) => chosen.has(a.id)).map((a) => a.id),
+        homeFolderIds: folderRows.filter((row) => chosenRows.has(row.id)).map((row) => row.id),
         includeSettings: settingsChosen,
         ...(label.trim() ? { label: label.trim() } : {}),
       });
@@ -318,6 +324,41 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           </ul>
         )}
       </fieldset>
+
+      {folderRows.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+            Home folders to share
+          </legend>
+          <ul className="space-y-1.5">
+            {folderRows.map((row) => (
+              <li key={row.id}>
+                <label className="flex items-start gap-3 rounded-xl border px-3 py-2" style={{ borderColor: "var(--border)" }}>
+                  <input
+                    type="checkbox"
+                    className="checkbox-control mt-0.5"
+                    aria-label={`${row.title || "Untitled row"}, ${plural(row.folderCount, "folder")}`}
+                    checked={chosenRows.has(row.id)}
+                    onChange={(event) => toggleRow(row.id, event.target.checked)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                      {row.title || "Untitled row"}
+                    </span>
+                    <span className="mt-0.5 block text-xs" style={hint}>
+                      {plural(row.folderCount, "folder")}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs" style={hint}>
+            Folders that fill from your own lists are left out, since only you can see those lists. Addon addresses are
+            left out too, as they can carry your keys.
+          </p>
+        </fieldset>
+      )}
 
       {candidates.hasSettings && (
         <label className="flex items-start gap-3 text-sm" style={{ color: "var(--text)" }}>
@@ -421,7 +462,9 @@ function OpenShareRow({ share, onStopped }: { share: SetupShare; onStopped: () =
             {share.label}
           </p>
           <p className="mt-0.5 text-xs" style={hint}>
-            {plural(share.addonCount, "addon")} · {share.hasSettings ? "TV settings included" : "No TV settings"} ·
+            {plural(share.addonCount, "addon")} ·{" "}
+            {(share.homeFolderCount ?? 0) > 0 && <>{plural(share.homeFolderCount ?? 0, "folder row")} · </>}
+            {share.hasSettings ? "TV settings included" : "No TV settings"} ·
             Until {formatShareExpiry(share.expiresAt)}
           </p>
         </div>

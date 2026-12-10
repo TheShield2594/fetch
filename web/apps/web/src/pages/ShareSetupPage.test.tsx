@@ -98,13 +98,36 @@ describe("ShareSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Make link" }));
 
     await waitFor(() =>
-      expect(createSetupShare).toHaveBeenCalledWith(SAM, { addonIds: ["a1"], includeSettings: false, label: "The Smiths" })
+      expect(createSetupShare).toHaveBeenCalledWith(SAM, { addonIds: ["a1"], homeFolderIds: [], includeSettings: false, label: "The Smiths" })
     );
     expect(await screen.findByRole("textbox", { name: "Link to your setup" })).toHaveValue(share().link);
     expect(screen.getByText("ABCD-EFGH-JKMN")).toBeInTheDocument();
     expect(screen.getByText(/works on any Fetch website for 7 days/)).toBeInTheDocument();
     // The list of open links is read again.
     expect(await screen.findByRole("list", { name: "Open links" })).toHaveTextContent("Sam");
+  });
+
+  it("shares Home folder rows, every one ticked to start", async () => {
+    const user = userEvent.setup();
+    createSetupShare.mockResolvedValue({ share: share() });
+    getSetupShareCandidates.mockResolvedValue({
+      addons: [],
+      hasSettings: false,
+      homeFolders: [
+        { id: "r1", title: "Studios", folderCount: 4 },
+        { id: "r2", title: "Moods", folderCount: 1 },
+      ],
+    });
+    renderPage();
+
+    const studios = await screen.findByRole("checkbox", { name: /Studios/ });
+    expect(studios.closest("label")).toHaveTextContent("4 folders");
+    await user.click(screen.getByRole("checkbox", { name: /Moods/ }));
+    await user.click(screen.getByRole("button", { name: "Make link" }));
+
+    await waitFor(() =>
+      expect(createSetupShare).toHaveBeenCalledWith(SAM, { addonIds: [], homeFolderIds: ["r1"], includeSettings: false })
+    );
   });
 
   it("builds the link here when the server doesn't know its website's address", async () => {

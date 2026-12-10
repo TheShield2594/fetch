@@ -66,6 +66,16 @@ export const collectionsApi = {
       body: JSON.stringify({ url }),
     });
   },
+  /**
+   * A Home folders file at a web address, fetched by the server (the page may
+   * only reach its own API): its text, for `readHomeFoldersText`.
+   */
+  readHomeFoldersUrl(url: string) {
+    return request<{ url: string; body: string }>("/collections/import-url", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+  },
   previewCollectionSource(source: CollectionSource) {
     return request<{ metas: CatalogMeta[] }>("/collections/preview", {
       method: "POST",

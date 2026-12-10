@@ -22,6 +22,7 @@ import {
   parseRemoteSnapshot,
   parseSetupLink,
   SETUP_SHARE_TTL_MS,
+  shareableHomeFolders,
   type SetupSnapshot,
 } from "../lib/setup-share.js";
 
@@ -33,6 +34,7 @@ import {
  * - `GET    /setup-shares`                          the account's open links
  * - `DELETE /setup-shares/:id`                      turn one off
  * - `GET    /shared/setups/:code`                   a link's contents: public, the code is the credential
+ * - `GET    /shared/setups/:code/home-folders.json` its Home folders alone, as the TV's "Import from URL" reads them
  * - `POST   /setup-shares/open`                     a link or code typed on this website, from here or elsewhere
  */
 
@@ -92,6 +94,7 @@ type ShareRow = {
   label: string;
   addonCount: number;
   hasSettings: boolean;
+  homeFolderCount: number;
   createdAt: Date;
   expiresAt: Date;
   profileId: string;
@@ -105,6 +108,7 @@ const toShareView = (row: ShareRow) => {
     label: row.label,
     addonCount: row.addonCount,
     hasSettings: row.hasSettings,
+    homeFolderCount: row.homeFolderCount,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     code: code ? formatSetupCode(code) : null,
@@ -163,11 +167,18 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/setup-shares/candidates",
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
-      const [addons, settings] = await Promise.all([
+      const [addons, settings, collections] = await Promise.all([
         shareableAddons(request, request.profileId!),
         getProfileDocument(request.profileId!, "tv-settings"),
+        prisma.profileCollections.findUnique({ where: { profileId: request.profileId! }, select: { collections: true } }),
       ]);
-      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settings !== null };
+      // The rows that would still hold something once the sharer's own lists are left out.
+      const homeFolders = (shareableHomeFolders(collections?.collections, true) ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        folderCount: row.folders.length,
+      }));
+      return { addons: addons ?? [], addonsLocked: addons === null, hasSettings: settings !== null, homeFolders };
     }
   );
 
@@ -180,11 +191,21 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
       const profileId = request.profileId!;
-      const body = (request.body ?? {}) as { addonIds?: unknown; includeSettings?: unknown; label?: unknown };
+      const body = (request.body ?? {}) as {
+        addonIds?: unknown;
+        includeSettings?: unknown;
+        label?: unknown;
+        homeFolderIds?: unknown;
+        keepAddonUrls?: unknown;
+      };
       const addonIds = Array.isArray(body.addonIds) ? body.addonIds.filter((id) => typeof id === "string") : null;
       if (!addonIds || typeof body.includeSettings !== "boolean") {
         return reply.code(400).send({ error: "addonIds (a list) and includeSettings (true or false) are required" });
       }
+      // Optional: the folder rows to share, by id, and whether their addon addresses go too.
+      const homeFolderIds = Array.isArray(body.homeFolderIds)
+        ? new Set(body.homeFolderIds.filter((id): id is string => typeof id === "string"))
+        : new Set<string>();
       const profile = await prisma.profile.findUnique({
         where: { id: profileId },
         select: { name: true, isKidsProfile: true },
@@ -201,14 +222,24 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
         settingsDoc && settingsDoc.document && typeof settingsDoc.document === "object" && !Array.isArray(settingsDoc.document)
           ? (settingsDoc.document as Record<string, unknown>)
           : null;
-      if (addons.length === 0 && !settings) {
-        return reply.code(400).send({ error: "Pick at least one addon, or share your settings" });
+      let homeFolders: SetupSnapshot["homeFolders"];
+      if (homeFolderIds.size > 0) {
+        const stored = await prisma.profileCollections.findUnique({ where: { profileId }, select: { collections: true } });
+        const chosenRows = Array.isArray(stored?.collections)
+          ? (stored.collections as unknown[]).filter(
+              (row) => !!row && typeof row === "object" && homeFolderIds.has((row as { id?: unknown }).id as string)
+            )
+          : [];
+        homeFolders = shareableHomeFolders(chosenRows, body.keepAddonUrls === true) ?? undefined;
+      }
+      if (addons.length === 0 && !settings && !homeFolders) {
+        return reply.code(400).send({ error: "Pick at least one addon or Home folder row, or share your settings" });
       }
 
       const now = new Date();
       const label =
         typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, MAX_LABEL) : profile.name;
-      const snapshot: SetupSnapshot = { addons, settings };
+      const snapshot: SetupSnapshot = { addons, settings, ...(homeFolders ? { homeFolders } : {}) };
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = generateSetupCode();
         try {
@@ -228,6 +259,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
                 snapshot: encryptSecret(SECRET_CONTEXT.setupShareSnapshot, JSON.stringify(snapshot)),
                 addonCount: addons.length,
                 hasSettings: settings !== null,
+                homeFolderCount: homeFolders?.length ?? 0,
                 expiresAt: new Date(now.getTime() + SETUP_SHARE_TTL_MS),
               },
             });
@@ -292,6 +324,21 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
+  // The same link's Home folders as a bare array, the TV's own export format,
+  // so "Import from URL" on a TV (or Nuvio, or anything else that reads it)
+  // takes the link as it is. A share without Home folders is a 404 here.
+  app.get<{ Params: { code: string } }>(
+    "/shared/setups/:code/home-folders.json",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const code = normalizeSetupCode(request.params.code);
+      const share = isSetupCode(code) ? await findShareByCode(code) : null;
+      reply.header("Cache-Control", "no-store");
+      if (!share?.homeFolders?.length) return reply.code(404).send({ error: NOT_FOUND });
+      return share.homeFolders;
+    }
+  );
+
   app.post<{ Body: unknown }>(
     "/setup-shares/open",
     { preHandler: requireSignedIn, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
@@ -333,6 +380,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
             .map((addon) => ({ name: addon.name, manifestUrl: normalizeManifestUrl(addon.manifestUrl) }))
             .filter((addon): addon is { name: string; manifestUrl: string } => addon.manifestUrl !== null),
           settings: share.settings,
+          homeFolders: share.homeFolders ?? [],
         },
       };
     }

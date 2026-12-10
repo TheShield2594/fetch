@@ -42,7 +42,11 @@ const FROM_TV: Collection = {
   folders: [{ id: "f1", title: "Picks", sources: [], focusGifEnabled: true, tvOnlyField: 3 }],
 };
 
-const renderSection = async () => {
+/**
+ * The section, loaded, with the first row's first folder open in its editor (as
+ * choosing its tile does), unless `openFolder` is false.
+ */
+const renderSection = async ({ openFolder = true }: { openFolder?: boolean } = {}) => {
   render(
     <ProfileProvider>
       <ToastProvider>
@@ -50,8 +54,23 @@ const renderSection = async () => {
       </ToastProvider>
     </ProfileProvider>
   );
-  await screen.findByRole("list", { name: "Folder rows" });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("list", { name: "Folder rows, as they appear on Home" }) ?? screen.queryByText("No folder rows yet")
+    ).toBeInTheDocument()
+  );
+  if (openFolder && screen.queryByRole("list", { name: "Folder rows, as they appear on Home" })) {
+    const firstRow = screen.getAllByRole("list", { name: /^Folders in / })[0]!;
+    const tile = within(firstRow).queryAllByRole("button", { name: /, in / })[0];
+    if (tile) fireEvent.click(tile);
+  }
 };
+
+/** The names of a row's folder tiles, in order. */
+const tileNames = (row: string) =>
+  within(screen.getByRole("list", { name: `Folders in ${row}` }))
+    .getAllByRole("button", { name: /, in / })
+    .map((tile) => tile.getAttribute("aria-label")!.split(",")[0]);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -163,6 +182,7 @@ describe("HomeFoldersSettings", () => {
     await renderSection();
     getCollections.mockResolvedValue({ collections: [FROM_TV, ADDED_ON_TV], updatedAt: "2026-10-26T10:30:00.000Z", version: 4 });
 
+    await user.click(screen.getByRole("button", { name: "Settings for Weekend" }));
     await user.clear(screen.getByLabelText("Folder row title"));
     await user.type(screen.getByLabelText("Folder row title"), "Renamed");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -184,6 +204,7 @@ describe("HomeFoldersSettings", () => {
       version: 4,
     });
 
+    await user.click(screen.getByRole("button", { name: "Settings for Weekend" }));
     await user.clear(screen.getByLabelText("Folder row title"));
     await user.type(screen.getByLabelText("Folder row title"), "Renamed");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -204,10 +225,11 @@ describe("HomeFoldersSettings", () => {
     await renderSection();
 
     expect(screen.getByText("No folder rows yet")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "New folder row" }));
+    await user.click(screen.getAllByRole("button", { name: "New folder row" })[0]!);
 
+    // The new row opens on its settings, with one folder tile ready to fill.
     expect(screen.getByLabelText("Folder row title")).toHaveValue("New folder row");
-    expect(screen.getByLabelText("Folder title")).toHaveValue("New folder");
+    expect(tileNames("New folder row")).toEqual(["New folder"]);
   });
 
   it("goes back to a saved row when Discard drops the unsaved one that was open", async () => {
@@ -218,7 +240,8 @@ describe("HomeFoldersSettings", () => {
     expect(screen.getByLabelText("Folder row title")).toHaveValue("New folder row");
     await user.click(screen.getByRole("button", { name: /discard/i }));
 
-    expect(screen.getByLabelText("Folder row title")).toHaveValue("Weekend");
+    expect(screen.queryByRole("list", { name: "Folders in New folder row" })).not.toBeInTheDocument();
+    expect(tileNames("Weekend")).toEqual(["Picks"]);
     expect(screen.queryByText("No folder rows yet")).not.toBeInTheDocument();
   });
 
@@ -228,13 +251,14 @@ describe("HomeFoldersSettings", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove folder Picks" }));
     expect(screen.queryByLabelText("Folder title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Picks, in Weekend/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Undo" }));
 
-    expect(screen.getByLabelText("Folder title")).toHaveValue("Picks");
+    expect(tileNames("Weekend")).toEqual(["Picks"]);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("reorders folders without a drag, from the keyboard", async () => {
+  it("reorders folders without a drag, from the inspector and the keyboard", async () => {
     const user = userEvent.setup();
     getCollections.mockResolvedValue({
       collections: [{ ...FROM_TV, folders: [...FROM_TV.folders, { id: "f2", title: "Classics", sources: [] }] }],
@@ -243,10 +267,38 @@ describe("HomeFoldersSettings", () => {
     });
     await renderSection();
 
-    await user.click(screen.getByRole("button", { name: "Move Classics up" }));
+    await user.click(screen.getByRole("button", { name: /^Classics, in Weekend/ }));
+    await user.click(screen.getByRole("button", { name: "Move Classics left" }));
+    expect(tileNames("Weekend")).toEqual(["Classics", "Picks"]);
 
-    const titles = screen.getAllByLabelText("Folder title").map((input) => (input as HTMLInputElement).value);
-    expect(titles).toEqual(["Classics", "Picks"]);
+    // Alt and an arrow on a tile moves it too.
+    screen.getByRole("button", { name: /^Classics, in Weekend/ }).focus();
+    await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    expect(tileNames("Weekend")).toEqual(["Picks", "Classics"]);
+  });
+
+  it("moves a folder into another row", async () => {
+    const user = userEvent.setup();
+    getCollections.mockResolvedValue({
+      collections: [FROM_TV, { id: "c2", title: "Studios", folders: [{ id: "s1", title: "Pixar", sources: [] }] }],
+      updatedAt: "2026-10-26T10:00:00.000Z",
+      version: 3,
+    });
+    await renderSection();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "In row" }), "c2");
+    expect(tileNames("Studios")).toEqual(["Pixar", "Picks"]);
+    expect(within(screen.getByRole("list", { name: "Folders in Weekend" })).queryAllByRole("button", { name: /, in / })).toHaveLength(0);
+    // The editor follows the folder to its new row.
+    expect(screen.getByLabelText("Folder title")).toHaveValue("Picks");
+
+    // A tile dragged onto another row's tile lands before it.
+    const pixar = screen.getByRole("button", { name: /^Pixar, in Studios/ });
+    const dataTransfer = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
+    fireEvent.dragStart(screen.getByRole("button", { name: /^Picks, in Studios/ }), { dataTransfer });
+    fireEvent.dragOver(pixar.closest("li")!, { dataTransfer });
+    fireEvent.drop(pixar.closest("li")!, { dataTransfer });
+    expect(tileNames("Studios")).toEqual(["Picks", "Pixar"]);
   });
 
   it("reorders folders by dragging one onto another", async () => {
@@ -256,15 +308,14 @@ describe("HomeFoldersSettings", () => {
       version: 3,
     });
     await renderSection();
-    const rows = within(screen.getByRole("list", { name: "Folders" })).getAllByRole("listitem").filter((li) => li.draggable);
-    const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+    const tiles = within(screen.getByRole("list", { name: "Folders in Weekend" })).getAllByRole("button", { name: /, in / });
+    const dataTransfer = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
 
-    fireEvent.dragStart(rows[1]!, { dataTransfer });
-    fireEvent.dragOver(rows[0]!, { dataTransfer });
-    fireEvent.drop(rows[0]!, { dataTransfer });
+    fireEvent.dragStart(tiles[1]!, { dataTransfer });
+    fireEvent.dragOver(tiles[0]!.closest("li")!, { dataTransfer });
+    fireEvent.drop(tiles[0]!.closest("li")!, { dataTransfer });
 
-    const titles = screen.getAllByLabelText("Folder title").map((input) => (input as HTMLInputElement).value);
-    expect(titles).toEqual(["Classics", "Picks"]);
+    expect(tileNames("Weekend")).toEqual(["Classics", "Picks"]);
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
@@ -620,7 +671,8 @@ describe("HomeFoldersSettings", () => {
       await user.type(screen.getByLabelText("Hero video"), "https://img.example/hero.mp4");
       await user.type(screen.getByLabelText("Title logo"), "https://img.example/logo.png");
       await user.click(screen.getByRole("switch", { name: "Hide title" }));
-      await user.type(screen.getByLabelText("Backdrop image URL"), "https://img.example/row.jpg");
+      await user.click(screen.getByRole("button", { name: "Settings for Weekend" }));
+      await user.type(screen.getByLabelText("Backdrop image"), "https://img.example/row.jpg");
 
       const saved = await saveAndRead(user);
       expect(saved[0]).toEqual(WITH_ART);
@@ -630,13 +682,17 @@ describe("HomeFoldersSettings", () => {
       loadWithArt();
       await renderSection();
 
-      const cover = document.querySelector<HTMLImageElement>('img[src="https://img.example/cover.jpg"]');
+      // The folder's editor: its thumbnails, apart from the tile's own cover.
+      const editor = screen.getByRole("group", { name: /^Editing folder/ });
+      const cover = editor.querySelector<HTMLImageElement>('img[src="https://img.example/cover.jpg"]');
       expect(cover).not.toBeNull();
-      expect(document.querySelector('img[src="https://img.example/row.jpg"]')).not.toBeNull();
       // A video gets no thumbnail.
-      expect(document.querySelector('img[src="https://img.example/hero.mp4"]')).toBeNull();
+      expect(editor.querySelector('img[src="https://img.example/hero.mp4"]')).toBeNull();
       fireEvent.error(cover!);
-      expect(document.querySelector('img[src="https://img.example/cover.jpg"]')).toBeNull();
+      expect(editor.querySelector('img[src="https://img.example/cover.jpg"]')).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Settings for Weekend" }));
+      expect(document.querySelector('img[src="https://img.example/row.jpg"]')).not.toBeNull();
     });
 
     it("clears a value set on the TV by saving null", async () => {
@@ -646,7 +702,8 @@ describe("HomeFoldersSettings", () => {
 
       await user.click(screen.getByText("Artwork"));
       await user.clear(screen.getByLabelText("Cover image"));
-      await user.clear(screen.getByLabelText("Backdrop image URL"));
+      await user.click(screen.getByRole("button", { name: "Settings for Weekend" }));
+      await user.clear(screen.getByLabelText("Backdrop image"));
 
       const saved = await saveAndRead(user);
       expect(saved[0]).toEqual({ ...WITH_ART, backdropImageUrl: null, folders: [{ ...WITH_ART.folders[0], coverImageUrl: null }] });

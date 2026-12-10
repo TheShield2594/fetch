@@ -54,6 +54,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Appearance](./appearance.md): theme saved to the profile and following to a second browser; text size, contrast, motion, week start and language per browser; back to defaults.
 - [Account: password and 2FA](./account-security.md): change password (wrong current refused, other browsers signed out); turn on two-factor with a computed code; sign in with a code and with a recovery code; turn it off.
 - [TV › Home folders](./home-folders.md): build a folder row (settings, two folders, own-list and TMDB network sources), save, move/remove/Undo/Discard; share as a link, delete, import it back; stop the link.
+- [TV › Home rows](./home-rows.md): rename, hide, move, pin and hero-tick catalog rows (from this stack's own Fetch addon, installed on the TV via API), save to the layout and TV settings, reload, Discard, Reset name.
 - [Kids profiles](./kids-profiles.md): kids profile with TV rating limit and kids rules saved, grown-up pages refused with "Ask a grown-up", switch back, delete.
 - [Kids profile no-PIN warning](./kids-no-pin-warning.md): the warning on Settings › Profiles, setting the grown-up's PIN from it, the kid then meeting a PIN prompt; restores the baseline.
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
@@ -65,4 +66,4 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: the TV page's other sections (Home rows, Addons, TV settings), Share my setup / Import setup beyond stopping a link; in Account, change username, sessions, recent activity and delete account.
+- Not yet mapped but reachable offline: the TV page's other sections (Addons, TV settings), Share my setup / Import setup beyond stopping a link; in Account, change username, sessions, recent activity and delete account.

@@ -1,0 +1,52 @@
+# Sync status (job status)
+
+Settings › "This server (admin)" › "Sync status"
+(`/settings?section=job-status`, `components/settings/JobStatusSettings.tsx`,
+`MetadataSyncSettings.tsx`): the server's scheduled jobs. The sidebar badge
+reads "All healthy" or the trouble. Each job shows "<ms> · <when>" and "Run
+<job> now". Failing jobs and jobs that overran are listed first. Under
+"Metadata" is "Refresh stalest metadata". API: `GET /settings/job-status`
+(`{failures, runs: [{job, at, durationMs, runnable}]}`),
+`POST /settings/jobs/:name/run` (409 when it's already running), and
+`POST /metadata/refresh-all`.
+
+## Sub-features
+
+- **Run now:** status "Started. It runs with the others in its group." The page
+  reads the times again about 5 s later (`REFRESH_AFTER_RUN_MS`). A job already
+  running says "Already running."
+- **Refresh stalest metadata:** confirm "Refresh stalest metadata" ("Re-fetch
+  posters and details…") → "Refresh now" → "Refreshed N of the M stalest items
+  (T in library)". Without TMDB the alert reads "Add a TMDB API key in Settings
+  to load movie and show details."
+- On a fresh stack the jobs are `auth-cleanup` ("Sign-in record cleanup") and
+  `ai-recommendations` ("AI recommendations refresh"). Trakt, Simkl, media
+  servers and others appear once they are set up.
+
+## How to get to it (user POV)
+
+Settings → "Sync status" (admins only).
+
+## Driving it with web.cjs
+
+```bash
+node $F/scripts/web.cjs "$RUN" run $F/journeys/sync-status.cjs
+```
+
+The journey:
+- lists the jobs from the API and the page;
+- runs the first job with "Run now". The API's `at` for `auth-cleanup` moves
+  on, and the page then says "just now";
+- runs "Refresh stalest metadata" → "Refresh now" and records the TMDB
+  message.
+
+## Gotchas
+
+- Scope "Refresh now" to the confirm (`alertdialog "Refresh stalest metadata"`):
+  the page holds another button whose name contains "Refresh now".
+- A job appears only after its first run. The scheduler's first ticks come a
+  little after start-up, so on a brand-new stack the list can be empty for a
+  moment (the journey's precondition says so).
+- Not driven: a failing job (red rows and the Settings badge) and a job that
+  overran. Both need a job that fails, which needs an outside service such as
+  Trakt.

@@ -92,6 +92,30 @@ forward 30 s, a folder row "Shows for Locked", and a profile "Locked" with PIN
 Cleanup switches back to Default, stops the link, deletes Locked (`DELETE
 /profiles/<id>` with `{ currentPin }`) and restores Default.
 
+### Into a profile that uses the primary profile's addons
+
+```bash
+node $F/scripts/web.cjs "$RUN" run $F/journeys/import-setup-shared-addons.cjs
+```
+
+`import-setup-shared-addons.cjs` needs Default to be the only profile, with no
+addons. Through the API it creates profiles "Friend" (with its own stand-in
+addon and Skip forward 20 s) and "Guest". Then it:
+- turns Guest's setting on in the UI: Settings › Profiles › "Edit Guest"
+  (dialog) › TV addons › switch "Use the primary profile's addons" → "Save
+  changes". The API shows `usesPrimaryAddons true`. The primary profile is the
+  account's oldest; its own sheet has no switch, only a note;
+- shares Friend's setup ("Share the setup of" = Friend);
+- on Import setup, with "Add to" Guest, gets "These go on Default's addons,
+  which Guest uses.". Add then says "Added 1 addon to Default, which Guest
+  uses, and their settings to Guest.";
+- checks over the API: Default has the addon, Guest's own addon list stays
+  empty, and Guest has the setting.
+
+Cleanup stops the link, deletes both profiles and removes Default's addon.
+Not driven: the primary profile having a PIN ("Guest uses Default's addons,
+which has a PIN. To add these, open …").
+
 ### As a member account
 
 ```bash

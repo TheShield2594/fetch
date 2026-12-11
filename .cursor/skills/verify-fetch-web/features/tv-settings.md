@@ -41,6 +41,37 @@ Steps (`journeys/tv-settings.cjs`):
 - `Reset this page to defaults` → `Reset to defaults` → `Save settings` → the API has `BEST_MATCH`, `8`, `30`, `[]`, an empty pattern.
 - Cleanup: `PUT settings/tv` back to the document it started with (`If-Match`).
 
+The other five pages (`journeys/tv-settings-pages.cjs`, same preconditions):
+
+- **Appearance:** `Theme` → `Custom` shows `Custom colours` (three `type=color`
+  inputs, `Custom colours: colour N`; `fill("#rrggbb")` works); colours 1 and 3
+  set; `App font` → `Inter` (the preview reads `Font: Inter (shown in a similar
+  font).`); `AMOLED mode` on shows `Pure black surfaces` → on; `Settings shown
+  on the TV` → `Advanced`. API: `selected_theme CUSTOM`, `custom_theme_colors
+  "#2255FF,#EC70A9,#22CC88"` (upper-case, comma-joined), `selected_font INTER`,
+  `amoled_mode`/`amoled_surfaces_mode true`, `mode ADVANCED`.
+- **Layout:** opens with `Every setting on this page is showing.`, because the
+  mode is now Advanced. `Show the hero` off hides `Full-screen hero backdrop`;
+  `Card size` → `Compact`; `Custom poster URL pattern` (text, advanced) set.
+  API: `hero_section_enabled false`, `poster_card_width_dp 104` /
+  `poster_card_height_dp 156` (a card size is stored as dimensions),
+  `custom_poster_url_pattern`.
+- **Subtitles:** `Size (%)` → 130; colour textboxes `Text colour`, `Background
+  colour` (untick its `Transparent` first) and, after `A separate style for HDR
+  video` on, `HDR text colour`. Colours are stored as signed 32-bit ARGB ints
+  (`#ffcc00` → `-13312`, i.e. `0xFFFFCC00 | 0`).
+- **Streams:** `Badges` → `Above the release name` (`stream_badge_placement
+  TOP`). In region `Best match ranking`: `Add HEVC to Video codecs, most wanted
+  first`, `Words to prefer` REMUX, `Must have one of these audio languages` ›
+  English. These are stored as one JSON string, `player_settings.stream_ranking_rules`
+  `{"preferredCodecs":["HEVC"],"preferredKeywords":["REMUX"],"requiredLanguages":["ENGLISH"]}`,
+  saved by the same `Save settings`.
+- **Content and metadata:** `Continue Watching goes back` → `1 year` (365);
+  `Use TMDB` on shows `Language` → German (`tmdb_language de`); `Nothing is
+  marked Not interested on the TV.`
+- A reload of Subtitles and Appearance shows the values kept. Cleanup `PUT`s the
+  starting document back.
+
 ## Gotchas
 
 - Fields appear and disappear with others (`visibleWhen`): `Try the next stream when one fails` is gone under `Let me choose`, `Countdown` under next-episode off, the pattern fields unless the mode is the pattern one. Change the condition first, or the locator times out.
@@ -48,4 +79,5 @@ Steps (`journeys/tv-settings.cjs`):
 - "Empty" for the pattern means no letter or digit, so `(` reads as empty, not as a syntax error; use a lookbehind to show the RE2 refusal.
 - Home rows' pins and hero catalogs are in the same document (`layout_settings`); `home-rows.cjs` writes it too. Both journeys restore what they found.
 - `Show advanced settings` follows the TV's Essential/Advanced mode (Appearance page) until you flip it; the flip lasts only while the page is open and isn't saved.
-- Not driven: the other five pages and their previews, colour/palette fields, `Only auto-play from` (needs TV addons, see `tv-addons.md`), Streams' ranking rules and badges, Content's Not interested list, the conflict notice, another profile picked on the TV page.
+- Each colour textbox shares its parent element with its own `Transparent` checkbox: find it from the textbox (`xpath=..`), as every one is named `Transparent`.
+- Not driven: the previews beyond being shown (they are pictures), `Only auto-play from` (needs TV addons, see `tv-addons.md`), the ranking editor's Export / Import / `Copy from another profile`, stream badge packs (imported from an address), Content's Not interested list (only a TV adds to it), the conflict notice, another profile picked on the TV page.

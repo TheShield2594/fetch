@@ -133,7 +133,15 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect, outDir }) =>
 - `api(method, path, body?, token?)` calls the run's API directly with
   `API_TOKEN` (or the token you pass). Use it to **read** side effects and to set
   up preconditions another journey already proves through the UI — never to do
-  the thing being verified.
+  the thing being verified. It returns `{status, body}` and never throws, so a
+  429 or 500 looks like an empty answer.
+- `must(method, path, body?, token?)` is `api()` that throws unless the answer
+  is 2xx. Use it for preconditions, readbacks and cleanup, so a failed call
+  fails the run instead of passing as "nothing there" or "cleaned up".
+- `tidy(label, async () => …)` runs one cleanup operation in a `finally`. A
+  throw inside it is logged as "cleanup FAILED" and the next operation still
+  runs; the run then ends FAIL ("cleanup incomplete") without hiding the
+  journey's own error. Use `must()` inside it.
 - `proof(name, otherPage?)` snapshots any page, e.g. a second signed-out context.
 - `env` holds the `run.env` values (`BASE_URL`, `API_URL`, `ADMIN_USER`, …);
   `outDir` is this invocation's evidence folder, for files a journey keeps
@@ -150,6 +158,13 @@ a `group` like "Sign out?" with a second button of the same name), not in a
 dialog; and after sign-in a "Who's watching?" profile picker appears before the
 Shelf. To discover handles on a page not in the map, run
 `node $F/scripts/web.cjs "$RUN" shot <path> probe` and read the `.aria.txt`.
+
+**Many journeys in a row.** Every journey shares the one signed-in session, and
+the API allows a signed-in browser 600 requests a minute
+(`web/apps/api/src/index.ts`). Twenty journeys back to back can spend
+that, and the next page shows "Slow down — too many requests in a short time"
+and fails. Leave a pause between journeys, or rerun
+a journey that failed that way on its own after a minute.
 
 ## Evidence
 
@@ -182,9 +197,17 @@ Proof standards:
 - Verify side effects a second way: the stored row via the API, a reload, a
   signed-out second browser, the addon service's HTTP answer, a token that stops
   working. Each journey in `journeys/` does at least one.
-- No mocks: every service is the real one; external providers (TMDB, Trakt,
-  Plex…) are simply unconfigured. Features that need them are listed as
-  unverifiable in `features/README.md` — report them as not verified, do not fake them.
+- No mocks inside the app: the API, database and web app are the real ones, and
+  external providers (TMDB, Trakt, Plex…) are simply unconfigured. Features
+  that need them are listed as unverifiable in `features/README.md`: report
+  them as not verified, do not fake them.
+- The one exception is a URL the user types into the app: a webhook or ntfy
+  target, an OpenAI-compatible AI endpoint, an addon. The app calls whatever
+  address it is given, so a local stand-in server at that address exercises
+  the app's real outbound code. The stand-in proves the app's side (the request
+  it sends, how it shows the answer), never the outside service's; say so in
+  the step text and the feature doc. The TV client in `tv-pairing.cjs` is the
+  same: it speaks the HTTP the TV app speaks.
 - Do not record secrets in proof. `access-tokens.cjs` masks the token before its
   screenshot; follow that pattern for anything similar. The `.aria.txt` snapshot
   records textbox values, password fields included, so a proof taken while a

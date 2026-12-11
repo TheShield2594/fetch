@@ -15,6 +15,7 @@ import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
 import com.fetch.tv.data.remote.dto.trakt.TraktPlaybackItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktShowDto
 import com.fetch.tv.domain.repository.MetaRepository
+import java.io.IOException
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -44,6 +45,18 @@ class TraktProgressServiceFailureTest {
     fun offScreen() = AppForeground.set(false)
     private val traktApi = mockk<TraktApi>()
 
+    // Each failure is switched on with a flag rather than by stubbing the mock again: the service's
+    // own refreshes call the mock from other threads, and MockK does not guarantee that a stub
+    // replaced while another thread is calling the mock takes effect.
+    @Volatile
+    private var playbackFails = false
+
+    @Volatile
+    private var hiddenFails = false
+
+    private val playbackFailed = CompletableDeferred<Unit>()
+    private val hiddenFailed = CompletableDeferred<Unit>()
+
     @Test
     fun `failed playback fetch keeps the previous continue watching snapshot`() = runBlocking {
         val service = createService()
@@ -51,13 +64,9 @@ class TraktProgressServiceFailureTest {
             service.observeAllProgress().first { items -> items.any { it.contentId == MOVIE_ID } }
         }
 
-        val failed = CompletableDeferred<Unit>()
-        coEvery { traktApi.getPlayback(any(), "movies", any(), any()) } answers {
-            failed.complete(Unit)
-            Response.error(503, "".toResponseBody())
-        }
-        service.refreshNow()
-        withTimeout(HANG_TIMEOUT_MS) { failed.await() }
+        playbackFails = true
+        forceFailingRefresh(service)
+        withTimeout(HANG_TIMEOUT_MS) { playbackFailed.await() }
         delay(SETTLE_MS)
 
         val current = service.observeAllProgress().first()
@@ -75,16 +84,27 @@ class TraktProgressServiceFailureTest {
             while (!service.isShowHiddenFromProgress(DROPPED_SHOW_ID)) delay(20)
         }
 
-        val failed = CompletableDeferred<Unit>()
-        coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } answers {
-            failed.complete(Unit)
-            Response.error(503, "".toResponseBody())
-        }
-        service.refreshNow()
-        withTimeout(HANG_TIMEOUT_MS) { failed.await() }
+        hiddenFails = true
+        forceFailingRefresh(service)
+        withTimeout(HANG_TIMEOUT_MS) { hiddenFailed.await() }
         delay(SETTLE_MS)
 
         assertTrue(service.isShowHiddenFromProgress(DROPPED_SHOW_ID))
+    }
+
+    /**
+     * Opens the force window with [TraktProgressService.refreshNow], then also runs the refresh
+     * directly. The signal alone is not enough: the refresh loop subscribes to it from a coroutine of
+     * its own, and a signal sent before that subscription exists is dropped. Whichever refresh runs
+     * first is forced, so it makes the failing request; the failure is all the tests wait for.
+     */
+    private suspend fun forceFailingRefresh(service: TraktProgressService) {
+        service.refreshNow()
+        try {
+            service.refreshRemoteSnapshot()
+        } catch (_: IOException) {
+            // The playback failure surfaces here as "Progress snapshot fetch failed".
+        }
     }
 
     private fun createService(onHiddenFetched: () -> Unit = {}): TraktProgressService {
@@ -94,8 +114,12 @@ class TraktProgressServiceFailureTest {
                 episodes = TraktLastActivitiesMediaDto(watchedAt = "2026-01-01T00:00:00.000Z")
             )
         )
-        coEvery { traktApi.getPlayback(any(), "movies", any(), any()) } returns Response.success(
-            listOf(
+        coEvery { traktApi.getPlayback(any(), "movies", any(), any()) } answers {
+            if (playbackFails) {
+                playbackFailed.complete(Unit)
+                return@answers Response.error(503, "".toResponseBody())
+            }
+            Response.success(listOf(
                 TraktPlaybackItemDto(
                     id = 1L,
                     type = "movie",
@@ -103,11 +127,15 @@ class TraktProgressServiceFailureTest {
                     pausedAt = "2026-01-01T00:00:00.000Z",
                     movie = TraktMovieDto(title = "Movie", ids = TraktIdsDto(trakt = 1, imdb = MOVIE_ID))
                 )
-            )
-        )
+            ))
+        }
         coEvery { traktApi.getPlayback(any(), "episodes", any(), any()) } returns Response.success(emptyList())
         coEvery { traktApi.getEpisodeHistory(any(), any(), any(), any(), any()) } returns Response.success(emptyList())
         coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } answers {
+            if (hiddenFails) {
+                hiddenFailed.complete(Unit)
+                return@answers Response.error(503, "".toResponseBody())
+            }
             onHiddenFetched()
             Response.success(
                 listOf(TraktHiddenItemDto(show = TraktShowDto(ids = TraktIdsDto(trakt = 2, imdb = DROPPED_SHOW_ID))))

@@ -89,4 +89,18 @@ class NextEpisodeRulesTest {
         assertTrue(NextEpisodeRules.isAwayFromEnd(100.0, duration, emptyList(), percent))
         assertFalse(NextEpisodeRules.isAwayFromEnd(2_390.0, duration, emptyList(), percent))
     }
+
+    @Test
+    fun `a file shorter than the minutes window arms from its start, not from a late resume`() {
+        val defaults = AutoPlaySettings() // two minutes before the end
+        assertEquals(NextEpisodeThresholdMode.MINUTES_BEFORE_END, defaults.nextEpisodeThresholdMode)
+        val short = 90.0
+        assertTrue(NextEpisodeRules.thresholdReached(0.0, short, emptyList(), defaults))
+        assertTrue(NextEpisodeRules.isAwayFromEnd(0.0, short, emptyList(), defaults))
+        assertTrue(NextEpisodeRules.isAwayFromEnd(5.0, short, emptyList(), defaults))
+        assertFalse("resumed near the end", NextEpisodeRules.isAwayFromEnd(80.0, short, emptyList(), defaults))
+        // A file longer than the window still arms only outside it.
+        assertFalse(NextEpisodeRules.isAwayFromEnd(2_300.0, duration, emptyList(), defaults))
+        assertTrue(NextEpisodeRules.isAwayFromEnd(100.0, duration, emptyList(), defaults))
+    }
 }

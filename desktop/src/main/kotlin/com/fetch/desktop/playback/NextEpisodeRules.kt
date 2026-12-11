@@ -67,9 +67,22 @@ object NextEpisodeRules {
     /** The provider [SkipButtonRules.followingPostCredits] gives a scene it guessed from the gap. */
     private const val HEURISTIC = "heuristic"
 
-    /** A position clearly before the end and outside the card's window (arms end detection, as on TV). */
-    fun isAwayFromEnd(positionSec: Double, durationSec: Double, segments: List<Segment>, settings: AutoPlaySettings): Boolean =
-        durationSec > 0 && positionSec < durationSec - 0.5 && !thresholdReached(positionSec, durationSec, segments, settings)
+    /**
+     * A position clearly before the end and outside the card's window (arms end detection, as on
+     * TV). A file shorter than a minutes-before-end window is inside it from the start, so there
+     * its first [SHORT_FILE_ARM_SEC] seconds count as away from the end; a resume past them does not.
+     */
+    fun isAwayFromEnd(positionSec: Double, durationSec: Double, segments: List<Segment>, settings: AutoPlaySettings): Boolean {
+        if (durationSec <= 0 || positionSec >= durationSec - 0.5) return false
+        if (!thresholdReached(positionSec, durationSec, segments, settings)) return true
+        val windowSec = thresholdSecondsFromEnd(
+            durationSec, settings.nextEpisodeThresholdMode, settings.nextEpisodeThresholdPercent, settings.nextEpisodeThresholdMinutesBeforeEnd
+        )
+        return windowSec >= durationSec && positionSec < minOf(SHORT_FILE_ARM_SEC, durationSec / 2)
+    }
+
+    /** How far into a file shorter than the threshold window a position still arms end detection. */
+    private const val SHORT_FILE_ARM_SEC = 10.0
 
     fun thresholdReached(positionSec: Double, durationSec: Double, segments: List<Segment>, settings: AutoPlaySettings): Boolean =
         thresholdReached(

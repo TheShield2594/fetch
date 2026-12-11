@@ -33,9 +33,10 @@ export function SubtitlePreview({ document }: { document: TvSettingsDocument }) 
   const [showHdr, setShowHdr] = useState(false);
   const setting = (key: string) => readSetting(document, PLAYER_FEATURE, key);
 
-  const system = setting("subtitle_use_system_caption_style") === true;
   const hdrEnabled = setting("subtitle_hdr_style_enabled") === true;
-  const hdr = hdrEnabled && showHdr && !system;
+  const hdr = hdrEnabled && showHdr;
+  // On HDR video the TV's HDR style replaces the system caption style (SubtitleStyleSettings.forVideo).
+  const system = !hdr && setting("subtitle_use_system_caption_style") === true;
   const size = system ? 100 : num(setting("subtitle_size"), 100);
   const offset = num(setting("subtitle_vertical_offset"), 5);
   const bold = !system && setting("subtitle_bold") === true;
@@ -90,7 +91,7 @@ export function SubtitlePreview({ document }: { document: TvSettingsDocument }) 
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs" style={{ color: "var(--text-mute)" }}>
         <span>{system ? "Uses the TV's caption settings." : "Updates as you change the style, before you save."}</span>
-        {hdrEnabled && !system && (
+        {hdrEnabled && (
           <label htmlFor={hdrId} className="flex items-center gap-2" style={{ color: "var(--text-dim)" }}>
             Show HDR
             <input

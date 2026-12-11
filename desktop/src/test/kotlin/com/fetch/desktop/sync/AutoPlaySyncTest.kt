@@ -11,7 +11,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,7 +39,9 @@ class AutoPlaySyncTest {
     @Test
     fun `the TV's auto-play settings and queue apply here, clamped, wrong types ignored`() {
         val shared = SyncSettingsBlob.sharedSettings(tvBlob)
-        val applied = shared.applyTo(DesktopSettings())
+        // parentalGuide set to the opposite of its default, so a wrong-type value resetting it shows.
+        val start = DesktopSettings().let { it.copy(autoPlay = it.autoPlay.copy(parentalGuide = true)) }
+        val applied = shared.applyTo(start)
         assertEquals(AutoPlayMode.FIRST_STREAM, applied.autoPlayMode)
         assertEquals("the TV's old 11 means Unlimited", AutoPlaySettings.TIMEOUT_UNLIMITED, applied.addonTimeoutSeconds)
         assertEquals(NextEpisodeThresholdMode.PERCENTAGE, applied.autoPlay.nextEpisodeThresholdMode)
@@ -49,7 +50,7 @@ class AutoPlaySyncTest {
         assertEquals(6, applied.autoPlay.reuseLastLinkCacheHours)
         assertTrue(applied.autoPlay.reuseBingeGroup)
         assertEquals(80, applied.autoPlay.postPlayMovieThresholdPercent)
-        assertFalse("left as it was", applied.autoPlay.parentalGuide)
+        assertTrue("left as it was", applied.autoPlay.parentalGuide)
         assertEquals(listOf("tt1:1:2"), applied.episodeQueue.map { it.videoId })
     }
 

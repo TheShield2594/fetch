@@ -30,6 +30,22 @@ class MpvWindowUpNextTest {
     )
 
     @Test
+    fun `a 90-second episode still counts down under the default two-minute threshold`() {
+        val u = upNext(settings = AutoPlaySettings())
+        val short = 90.0
+        assertTrue(u.onTimes(1.0, short).isEmpty())
+        assertTrue("the ending still plays", u.onTimes(60.0, short).isEmpty())
+        assertTrue(u.onTimes(85.0, short).single().contains("Starting in 5 s"))
+    }
+
+    @Test
+    fun `a short episode resumed near its end does not count down`() {
+        val u = upNext(settings = AutoPlaySettings())
+        assertTrue(u.onTimes(80.0, 90.0).isEmpty())
+        assertTrue(u.onTimes(85.0, 90.0).isEmpty())
+    }
+
+    @Test
     fun `without credits it counts down on mpv's OSD in the last seconds, then closes the window (#693)`() {
         val u = upNext()
         assertTrue(u.onTimes(100.0, duration).isEmpty())

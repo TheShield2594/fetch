@@ -9,8 +9,8 @@ import org.junit.Test
 class BrowseSharedRulesTest {
 
     @Test
-    fun `series, tv and anime are series in any case, everything else is not`() {
-        listOf("series", "TV", " Anime ").forEach { assertTrue(it, isSeriesContentType(it)) }
+    fun `series, tv, show and anime are series in any case, everything else is not`() {
+        listOf("series", "TV", "show", " Anime ").forEach { assertTrue(it, isSeriesContentType(it)) }
         listOf("movie", "channel", "", null).forEach { assertFalse("$it", isSeriesContentType(it)) }
     }
 

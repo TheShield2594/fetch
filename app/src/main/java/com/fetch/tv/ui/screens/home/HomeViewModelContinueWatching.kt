@@ -23,6 +23,7 @@ import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.normalizeLanguageCode
 import com.fetch.tv.domain.model.countryToLanguageCode
+import com.fetch.tv.ui.util.isSeriesContentType
 import com.fetch.tv.ui.util.parseEpisodeReleaseDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -754,11 +755,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val conclusivelyProcessedOlderContentIds = ConcurrentHashMap.newKeySet<String>()
             val resolvedOlderNextUpContentIds = ConcurrentHashMap.newKeySet<String>()
             val recentSeedContentIds = recentNextUpSeeds
-                .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
+                .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null }
                 .map { it.contentId }
                 .toSet()
             val allSeedContentIds = nextUpSeeds
-                .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
+                .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null }
                 .map { it.contentId }
                 .toSet()
             // Include seeds that were in the recent window but didn't fit
@@ -813,7 +814,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             if (uncachedOlderSeedIds.isNotEmpty()) {
                 val seedsFromNextUp = nextUpSeeds
                     .filter { it.contentId in uncachedOlderSeedIds }
-                    .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null && it.season != 0 }
+                    .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null && it.season != 0 }
                     .filter { shouldUseAsCompletedSeed(it) }
                 // One pass over the watched items, not one per seed (#824).
                 val nextUpSeedContentIds = seedsFromNextUp.mapTo(HashSet()) { it.contentId }
@@ -1317,7 +1318,7 @@ private fun HomeViewModel.scheduleOlderSeedRecheck() {
 private const val CW_OLDER_SEED_RECHECK_SLACK_MS = 1_000L
 
 private fun deduplicateInProgress(items: List<WatchProgress>): List<WatchProgress> {
-    val (series, nonSeries) = items.partition { isSeriesTypeCW(it.contentType) }
+    val (series, nonSeries) = items.partition { isSeriesContentType(it.contentType) }
     val latestPerShow = series
         .sortedByDescending { it.lastWatched }
         .distinctBy { it.contentId }
@@ -1392,7 +1393,7 @@ private fun choosePreferredNextUpSeed(items: List<WatchProgress>, nextUpFromFurt
 }
 
 private fun resolveVideoForProgress(progress: WatchProgress, meta: CwMetaSummary): CwVideoSummary? {
-    if (!isSeriesTypeCW(progress.contentType)) return null
+    if (!isSeriesContentType(progress.contentType)) return null
     val videos = meta.videos.filter { it.season != null && it.episode != null && it.season != 0 }
     if (videos.isEmpty()) return null
 
@@ -1436,7 +1437,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     val (latestCompletedBySeries, inProgressIds) = withContext(Dispatchers.Default) {
         val latestCompletedByContent = allProgress
             .asSequence()
-            .filter { isSeriesTypeCW(it.contentType) }
+            .filter { isSeriesContentType(it.contentType) }
             .filter { it.contentId.isNotBlank() }
             .filter { shouldUseAsCompletedSeed(it) }
             .groupBy { it.contentId }
@@ -1457,7 +1458,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
 
         val seeds = nextUpSeeds
             .filter { progress ->
-                isSeriesTypeCW(progress.contentType) &&
+                isSeriesContentType(progress.contentType) &&
                     progress.season != null &&
                     progress.episode != null &&
                     progress.season != 0 &&
@@ -1784,7 +1785,7 @@ internal fun mergeContinueWatchingItems(
     val allInProgressIds = inProgressItems
         .asSequence()
         .map { it.progress }
-        .filter { isSeriesTypeCW(it.contentType) }
+        .filter { isSeriesContentType(it.contentType) }
         .map { it.contentId }
         .filter { it.isNotBlank() }
         .toSet()
@@ -1973,7 +1974,7 @@ private suspend fun HomeViewModel.enrichInProgressItem(
     val imdbRating = tmdbData?.rating?.toFloat() ?: meta.imdbRating
 
     // Fetch episode rating: external wins over addon (same as detail screen).
-    val episodeRating = if (isSeriesTypeCW(item.progress.contentType) &&
+    val episodeRating = if (isSeriesContentType(item.progress.contentType) &&
         item.progress.season != null && item.progress.episode != null
     ) {
         val addonRating = resolveVideoForProgress(item.progress, meta)?.rating?.toFloat()
@@ -2018,7 +2019,7 @@ private suspend fun HomeViewModel.enrichInProgressItem(
             ?: meta.description?.takeIf { it.isNotBlank() }
             ?: item.episodeDescription,
         episodeThumbnail = if (settings.useEpisodes) tmdbData?.thumbnail ?: video?.thumbnail.normalizeImageUrl() ?: item.episodeThumbnail else video?.thumbnail.normalizeImageUrl() ?: item.episodeThumbnail,
-        episodeImdbRating = if (isSeriesTypeCW(item.progress.contentType)) episodeRating else if (settings.useBasicInfo) imdbRating else meta.imdbRating,
+        episodeImdbRating = if (isSeriesContentType(item.progress.contentType)) episodeRating else if (settings.useBasicInfo) imdbRating else meta.imdbRating,
         genres = genres,
         releaseInfo = releaseInfo,
         contentLanguage = tmdbData?.contentLanguage
@@ -2702,10 +2703,6 @@ private fun NextUpInfo.toProgressSeed(): WatchProgress {
     )
 }
 
-private fun isSeriesTypeCW(type: String?): Boolean {
-    return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
-}
-
 private fun extractImdbIdFromContentId(contentId: String): String? {
     val regex = Regex("tt\\d+")
     return regex.find(contentId)?.value
@@ -2940,7 +2937,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
     val tmdbId = resolveTmdbIdForNextUp(progress, meta) ?: return null
     val language = currentTmdbSettings.language
 
-    if (!isSeriesTypeCW(progress.contentType)) {
+    if (!isSeriesContentType(progress.contentType)) {
         val mdbEnabled = mdbListRepository.isAvailable(currentMdbListSettings)
         val (movieMeta, mdbImdbRating) = coroutineScope {
             val movieDeferred = async {

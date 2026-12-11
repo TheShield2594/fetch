@@ -17,6 +17,7 @@ import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
+import com.fetch.tv.ui.util.isSeriesContentType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
@@ -75,7 +76,7 @@ class BecauseYouWatchedService internal constructor(
 
     suspend fun buildRow(seed: BecauseYouWatchedSeed, language: String): CatalogRow? = withContext(ioDispatcher) {
         if (!isAvailable) return@withContext null
-        val isSeries = isSeriesType(seed.contentType)
+        val isSeries = isSeriesContentType(seed.contentType)
         val tmdbType = if (isSeries) "tv" else "movie"
         val cacheKey = "${seed.contentId.lowercase()}:$tmdbType:$language:${LocaleCache.localeTag}"
         rowCache[cacheKey]?.let { return@withContext it.row }
@@ -259,11 +260,6 @@ class BecauseYouWatchedService internal constructor(
     }
 
     private fun localizedContext(): Context = appContext.withAppLocale()
-}
-
-private fun isSeriesType(type: String): Boolean = when (type.trim().lowercase()) {
-    "series", "tv", "show" -> true
-    else -> false
 }
 
 private fun TmdbRecommendationResult.matchesType(isSeries: Boolean): Boolean {

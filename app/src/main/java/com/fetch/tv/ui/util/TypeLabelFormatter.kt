@@ -29,10 +29,12 @@ fun localizedContentType(contentType: String?): String {
 /**
  * Whether a title of [contentType] is a series: its watched tick, the Watched / Unwatched filter
  * and the bulk actions all read this one check, so a title can't show a tick and still be listed
- * under Unwatched (#849). Anime counts as a series, as the bulk actions always treated it.
+ * under Unwatched (#849). Anime counts as a series, as the bulk actions always treated it, and
+ * so does Trakt's "show". Home, Continue Watching and recommendations use it too, so an anime
+ * catalog's titles get a series' card, next episode and TV metadata there as everywhere else.
  */
 fun isSeriesContentType(contentType: String?): Boolean = when (contentType?.trim()?.lowercase()) {
-    "series", "tv", "anime" -> true
+    "series", "tv", "show", "anime" -> true
     else -> false
 }
 

@@ -2,7 +2,7 @@ import { userMessage } from "../utils/userMessage";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { AlertTriangle, Link2, RefreshCw, Unlink } from "lucide-react";
-import { api, type CatalogList, type ListLinkProvider, type ListLinkSyncResult, type ListLinkTarget } from "../api";
+import { api, type CustomCatalogList, type ListLinkProvider, type ListLinkSyncResult, type ListLinkTarget } from "../api";
 import { SelectField } from "./SelectField";
 import { timeAgo } from "../utils/timeAgo";
 
@@ -34,7 +34,8 @@ export function ListLinkPanel({
   onChanged,
   onMessage,
 }: {
-  list: CatalogList;
+  /** Only a custom list can be linked. */
+  list: CustomCatalogList;
   /** Reload lists and items: a link or a sync can change both. */
   onChanged: () => void;
   onMessage: (message: string, tone: "success" | "error" | "info") => void;

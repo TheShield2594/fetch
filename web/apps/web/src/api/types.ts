@@ -82,10 +82,14 @@ export type ListItemWithMeta = ListItem & {
   metadata: { name: string; poster: string | null; year: number | null; genres: string[]; rating: number | null } | null;
 };
 
-export type CatalogList = {
+/**
+ * What every list has, whatever its kind. `CatalogList` adds what only one
+ * kind has, so code reading a smart list's rules or a custom list's link has
+ * to have checked `kind` first.
+ */
+type CatalogListBase = {
   id: string;
   name: string;
-  kind: "watchlist" | "custom" | "collection" | "smart";
   itemCount: number;
   /**
    * A list another profile in the account shared with this one (#1016): what
@@ -95,16 +99,10 @@ export type CatalogList = {
   role?: ListMemberRole;
   /** Whose a shared list is (#1016). Only alongside `role`. */
   owner?: { profileId: string; name: string };
-  /** A smart list's rules (#1277): it fills itself from TMDB Discover with them. Only on `kind: "smart"`. */
-  rules?: SmartListRules | null;
-  /** When a smart list's titles were last filled from its rules; null until the first time. */
-  rulesResolvedAt?: string | null;
   /** A line or two the user wrote about the list; null or absent when there is none. */
   description?: string | null;
   /** Up to four poster URLs from the top of the list's manual order, for its cover. */
   covers?: string[];
-  /** The Trakt or MDBList list a custom list is kept in step with, if any. */
-  link?: ListLink | null;
   /** The API path of this list's read-only link while it is shared; null or absent otherwise. */
   sharePath?: string | null;
   /** A Home folder on the TV is filled from this list. Only on the lists index's response (with covers). */
@@ -127,13 +125,43 @@ export type CatalogList = {
   coverUrl?: string | null;
   /** The background chosen for the list's header (#1006); null or absent for none. */
   backdropUrl?: string | null;
+};
+
+/** The profile's watchlist: one per profile. */
+export type WatchlistCatalogList = CatalogListBase & {
+  kind: "watchlist";
   /**
-   * The watchlist only: it is kept in step with the profile's Trakt watchlist,
-   * because Trakt is connected (#1280). Absent on other kinds, and from a
-   * server older than that.
+   * Kept in step with the profile's Trakt watchlist, because Trakt is
+   * connected (#1280). Absent from a server older than that.
    */
   traktMirror?: boolean;
 };
+
+/** A list the user made, which may be kept in step with a Trakt, MDBList or TMDB list. */
+export type CustomCatalogList = CatalogListBase & {
+  kind: "custom";
+  /** The Trakt, MDBList or TMDB list this one is kept in step with, if any. */
+  link?: ListLink | null;
+};
+
+/** The profile's collection (what it owns). */
+export type CollectionCatalogList = CatalogListBase & { kind: "collection" };
+
+/** A list that fills itself from TMDB Discover with its rules (#1277). */
+export type SmartCatalogList = CatalogListBase & {
+  kind: "smart";
+  /** Its rules; null for a smart list saved without any. */
+  rules?: SmartListRules | null;
+  /** When its titles were last filled from its rules; null until the first time. */
+  rulesResolvedAt?: string | null;
+};
+
+/**
+ * A list, told apart by `kind` (#1439). The server sends `link: null` on every
+ * kind, but only a custom list can be linked, so only that kind reads it.
+ */
+export type CatalogList = WatchlistCatalogList | CustomCatalogList | CollectionCatalogList | SmartCatalogList;
+export type CatalogListKind = CatalogList["kind"];
 
 /** What a list's cover and backdrop can be (`GET /lists/:id/art`): its titles' art, each with the title's name. */
 export type ListArtChoices = {

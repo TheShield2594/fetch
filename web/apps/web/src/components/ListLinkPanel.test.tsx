@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogList } from "../api";
+import type { CustomCatalogList } from "../api";
 import { describeListLinkSync, ListLinkPanel } from "./ListLinkPanel";
 
 vi.mock("../api", async (importOriginal) => {
@@ -20,11 +20,11 @@ vi.mock("../api", async (importOriginal) => {
 
 const { api } = await import("../api");
 
-const LIST: CatalogList = { id: "l-weekend", name: "Weekend", kind: "custom", itemCount: 2 };
+const LIST: CustomCatalogList = { id: "l-weekend", name: "Weekend", kind: "custom", itemCount: 2 };
 const SYNC = { status: "ok" as const, addedLocally: 2, removedLocally: 0, pushedAdds: 1, pushedRemovals: 0, kept: 0, error: null };
 
 /** The panel links to Settings sections (#1003), so it needs a router around it. */
-const renderPanel = (props: { list: CatalogList; onChanged: () => void; onMessage: (m: string, t: "success" | "error" | "info") => void }) =>
+const renderPanel = (props: { list: CustomCatalogList; onChanged: () => void; onMessage: (m: string, t: "success" | "error" | "info") => void }) =>
   render(
     <MemoryRouter>
       <ListLinkPanel {...props} />
@@ -71,7 +71,7 @@ describe("ListLinkPanel", () => {
 
   it("reloads the list after a sync that recorded an error", async () => {
     vi.mocked(api.syncListLink).mockResolvedValue({ link: null, sync: { ...SYNC, status: "partial", error: "Trakt request failed (503)" } });
-    const linked: CatalogList = {
+    const linked: CustomCatalogList = {
       ...LIST,
       link: { provider: "trakt", remoteId: "1", remoteName: "Weekend", lastSyncedAt: null, lastError: null },
     };
@@ -125,7 +125,7 @@ describe("ListLinkPanel", () => {
 
   it("shows a linked list's state and unlinks it", async () => {
     vi.mocked(api.unlinkList).mockResolvedValue(undefined);
-    const linked: CatalogList = {
+    const linked: CustomCatalogList = {
       ...LIST,
       link: { provider: "trakt", remoteId: "1", remoteName: "Weekend", lastSyncedAt: null, lastError: "The linked Trakt list no longer exists." },
     };
@@ -160,7 +160,7 @@ describe("ListLinkPanel", () => {
   });
 
   it("says a TMDB-linked list is read-only", () => {
-    const linked: CatalogList = {
+    const linked: CustomCatalogList = {
       ...LIST,
       link: { provider: "tmdb", remoteId: "8204859", remoteName: "Best of 2024", lastSyncedAt: null, lastError: null },
     };

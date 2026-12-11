@@ -30,7 +30,7 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
+import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type CustomCatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -673,7 +673,7 @@ function ListBadges({ list }: { list: CatalogList }) {
     // A list shared with this profile (#1016): whose it is and what it may do.
     list.owner ? { key: "owner", icon: Users, label: list.role === "edit" ? `${list.owner.name} · Can edit` : `${list.owner.name} · Can view` } : null,
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
-    list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
+    list.kind === "custom" && list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
     list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
     list.stremioCatalog ? { key: "stremio", icon: Clapperboard, label: "Stremio" } : null,
   ].filter((badge) => badge !== null);
@@ -962,7 +962,7 @@ function ListView({
   // Merge into… (#1265): the picker is open, the linked list waiting on a
   // confirm, and a merge under way.
   const [mergeOpen, setMergeOpen] = useState(false);
-  const [mergeConfirm, setMergeConfirm] = useState<CatalogList | null>(null);
+  const [mergeConfirm, setMergeConfirm] = useState<CustomCatalogList | null>(null);
   const [merging, setMerging] = useState(false);
   const mergePanelRef = useRef<HTMLDivElement>(null);
   // A sort picked in this browser before the list kept its own (see
@@ -1716,7 +1716,7 @@ function ListView({
   // Only a list someone made takes the titles: the watchlist and the
   // collection each mean something of their own. The source can be the
   // watchlist too; the collection is what is owned, not a list to fold away.
-  const mergeTargets = lists.filter((other) => other.kind === "custom" && other.id !== list.id);
+  const mergeTargets = lists.filter((other): other is CustomCatalogList => other.kind === "custom" && other.id !== list.id);
   const canMergeFrom = list.kind === "custom" || list.kind === "watchlist";
   const closeMerge = () => {
     setMergeOpen(false);
@@ -2019,7 +2019,7 @@ function ListView({
           </div>
           <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
             This will remove the list and all its items.
-            {list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
+            {list.kind === "custom" && list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
           </p>
           <DeleteListConsequences uses={uses} sharedNow={Boolean(list.sharePath)} />
           <div className="flex gap-2">

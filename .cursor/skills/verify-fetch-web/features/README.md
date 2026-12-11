@@ -53,6 +53,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Duplicate watches](./duplicate-watches.md): find near-duplicate plays, untick a real rewatch, merge the rest after a review; each title keeps the watch marked "kept".
 - [Appearance](./appearance.md): theme saved to the profile and following to a second browser; text size, contrast, motion, week start and language per browser; back to defaults.
 - [Account: password and 2FA](./account-security.md): change password (wrong current refused, other browsers signed out); turn on two-factor with a computed code; sign in with a code and with a recovery code; turn it off.
+- [Account: username, sessions, activity, delete](./account-manage.md): change username (old name refused), sign one browser out and then everywhere else, Recent activity entries, delete a member's account (wrong password first); the admin's account can't be deleted.
 - [TV › Home folders](./home-folders.md): build a folder row (settings, two folders, own-list and TMDB network sources), save, move/remove/Undo/Discard; share as a link, delete, import it back; stop the link.
 - [TV › Home rows](./home-rows.md): rename, hide, move, pin and hero-tick catalog rows (from this stack's own Fetch addon, installed on the TV via API), save to the layout and TV settings, reload, Discard, Reset name.
 - [TV › Addons](./tv-addons.md): this server's addon and a stand-in third-party addon (served by the journey on loopback); bad addresses and a duplicate refused; reorder, turn off, replace the address, reload the manifest, remove with confirmation.
@@ -69,4 +70,3 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, TV pairing
   (`/pair`, the wizard's TV step — needs a code from a TV), notifications, single sign-on.
-- Not yet mapped but reachable offline: in Account, change username, sessions, recent activity and delete account.

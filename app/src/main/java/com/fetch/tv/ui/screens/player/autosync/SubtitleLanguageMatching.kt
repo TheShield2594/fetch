@@ -1,6 +1,6 @@
 package com.fetch.tv.ui.screens.player.autosync
 
-import com.fetch.tv.ui.util.LANGUAGE_OVERRIDES
+import com.fetch.tv.ui.screens.player.PlayerSubtitleUtils
 
 internal object SubtitleLanguageMatching {
     internal val BRAZILIAN_TAGS = listOf(
@@ -101,62 +101,9 @@ internal object SubtitleLanguageMatching {
         "zu" to "zulu",
     )
 
-    fun normalizeLanguageCode(lang: String): String {
-        val code = lang.trim().lowercase()
-        if (code.isBlank()) return ""
-
-        val normalizedCode = code.replace('_', '-')
-        val tokenized = normalizedCode
-            .replace('-', ' ')
-            .replace('.', ' ')
-            .replace('/', ' ')
-            .replace(Regex("\\s+"), " ")
-            .trim()
-
-        fun containsAny(vararg values: String): Boolean = values.any { value ->
-            tokenized.contains(value)
-        }
-
-        if (containsAny("portuguese", "portugues")) {
-            return when {
-                containsAny("brazil", "brasil", "brazilian", "brasileiro", "pt br", "ptbr", "pob", "(br)") ->
-                    "pt-br"
-                containsAny("portugal", "european", "europeu", "iberian", "pt pt", "ptpt") ->
-                    "pt"
-                else -> "pt"
-            }
-        }
-
-        if (containsAny("spanish", "espanol", "español", "castellano")) {
-            return if (containsAny(
-                    "latin",
-                    "latino",
-                    "latinoamerica",
-                    "latinoamericano",
-                    "lat am",
-                    "latam",
-                    "es 419",
-                    "es419",
-                    "la",
-                    "(419)",
-                )
-            ) {
-                "es-419"
-            } else {
-                "es"
-            }
-        }
-
-        if (containsAny("bahasa indonesia", "indonesian", "indonesia")) {
-            return "id"
-        }
-        if (containsAny("bahasa malaysia", "bahasa melayu", "malaysian")) {
-            return "ms"
-        }
-
-        // The shared table spells pt-BR in mixed case; matching here is lowercase.
-        return LANGUAGE_OVERRIDES[code]?.lowercase() ?: normalizedCode
-    }
+    // One normalizer for the player and auto-sync: a forked copy here missed the
+    // whole-word "la" fix (#721) and read "Castellano" tracks as es-419.
+    fun normalizeLanguageCode(lang: String): String = PlayerSubtitleUtils.normalizeLanguageCode(lang)
 
     fun matchesLanguageCode(language: String?, target: String): Boolean {
         if (language.isNullOrBlank()) return false

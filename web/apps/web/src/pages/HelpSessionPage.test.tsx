@@ -320,6 +320,10 @@ describe("HelpSessionPage", () => {
     renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: "Helping Mum's TV · Mum" })).toBeInTheDocument();
     expect(getHelpSession).toHaveBeenCalledTimes(1);
+    // The poll starts in an effect of the same render that shows the heading; on a slow
+    // runner that effect can still be pending here. Let it run before moving the clock,
+    // or the clock moves before the interval exists.
+    await act(async () => {});
 
     await act(async () => {
       vi.advanceTimersByTime(HELP_POLL_MS);

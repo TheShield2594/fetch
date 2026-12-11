@@ -30,7 +30,7 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
+import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -1669,6 +1669,13 @@ function ListView({
           await api.logWatch({ type: "movie", imdbId: film.imdbId, watchedAt: new Date().toISOString(), dateUnknown: true });
           logged.push(film.imdbId);
         } catch (err) {
+          // Held by the worker until the connection is back: as good as written,
+          // as the Shelf's Mark watched treats it. Counting it as a failure would
+          // have a retry queue the same film a second time.
+          if (err instanceof OfflineWriteQueuedError) {
+            logged.push(film.imdbId);
+            continue;
+          }
           failure = err;
           break;
         }

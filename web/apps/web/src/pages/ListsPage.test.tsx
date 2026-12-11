@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { CatalogList, ListItemWithMeta } from "../api";
-import { ApiError } from "../api/client";
+import { ApiError, OfflineWriteQueuedError } from "../api/client";
 import { ToastProvider } from "../hooks/useToast";
 import { ListsPage } from "./ListsPage";
 import { listMembersApi } from "../api/listMembers";
@@ -1115,6 +1115,22 @@ describe("ListsPage inside a list", () => {
       ).toBeInTheDocument();
       expect(logWatch).toHaveBeenCalledTimes(2);
       expect(screen.getByRole("checkbox", { name: "Select Solaris" })).toBeChecked();
+    });
+
+    it("counts a write queued offline as logged and carries on, so a retry can't log it twice", async () => {
+      logWatch.mockRejectedValueOnce(new OfflineWriteQueuedError());
+      getWatchedTitles.mockResolvedValue({ movies: [], series: [] });
+      const user = userEvent.setup();
+      renderPage(`/lists?list=${SCIFI.id}`);
+      await screen.findByText("Solaris");
+
+      await user.click(screen.getByRole("button", { name: "Select" }));
+      await user.click(screen.getByRole("button", { name: "Select all" }));
+      await user.click(screen.getByRole("button", { name: "Mark watched" }));
+
+      expect(await screen.findByText("Marked 3 films watched · 1 show skipped")).toBeInTheDocument();
+      expect(logWatch).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole("checkbox", { name: "Select Solaris" })).not.toBeInTheDocument();
     });
 
     it("stops logging when the profile changes mid-run, so no film lands on the other profile", async () => {

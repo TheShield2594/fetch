@@ -46,5 +46,3 @@ Cleanup renames it back and removes the seeds.
   the page is named "<initials> <name> Your profile".
 - Remove a list title with `DELETE /lists/:listId/items/:type/:imdbId`. There is
   no item-id route.
-- "Watched" counts go through the stats cache, so they are right on a fresh
-  page load and not instantly after a change made in another tab.

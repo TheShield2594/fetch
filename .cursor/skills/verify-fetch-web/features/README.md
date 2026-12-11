@@ -58,6 +58,8 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Profile page](./profile-page.md): /profile from the profile menu; Watched and Lists counts against seeds, Edit profile rename, Export download checked, Switch profile.
 - [TV setup wizard](./tv-setup.md): /tv/setup's four steps with a stand-in TV and addon: pair and the sync tick, add an addon, a device TMDB key the TV reads back, a theme; Finish.
 - [Sync status](./sync-status.md): the admin's job list, "Run now" moving the job's time in the API, and "Refresh stalest metadata" (the TMDB message offline).
+- [Notifications](./notifications.md): Webhook and ntfy channels to a stand-in server (test arrives, with the token), a failing test, Disable, server alerts, Remove; a member refused a loopback address.
+- [AI recommendations](./ai-recommendations.md): a Custom provider on a stand-in chat-completions server: Test (key and model arrive), Save (key never sent back), test with the saved key, the refresh's request, Remove.
 - [TV pairing](./tv-pairing.md): a stand-in TV (the device API) is signed in on /pair (a short code, an unknown code, the real one typed loosely), polls to approved, shows up in "Your TVs" before and after its sync report; Rename, Revoke, a second TV from the TV page's form, "Sign out all devices"; each token checked at 401; Recent activity.
 - [Ask a helper](./help-session.md): a member helps the admin's TV (a stand-in TV speaking the device API): wrong then right code, the TV's report and its update, turn off a failing addon, save a setting, Copy my setup, Leave, and the TV's Stop; the helper's reach over /api before, during and after.
 - [TV › Home folders](./home-folders.md): build a folder row (settings, two folders, own-list and TMDB network sources), save, move/remove/Undo/Discard; share as a link, delete, import it back; stop the link.
@@ -74,6 +76,6 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 
 - Need a TMDB key (and network to `api.themoviedb.org`): Search, Discover,
   Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
-- Need outside services: Trakt/Simkl/MDBList/media-server sign-in,
-  notifications, single sign-on, and the pairing hub (a code from a TV that
-  paired through it).
+- Need outside services: Trakt/Simkl/MDBList/media-server sign-in, single
+  sign-on, the pairing hub (a code from a TV that paired through it), browser
+  push (needs https), and episode alerts and AI picks as cards (both need TMDB).

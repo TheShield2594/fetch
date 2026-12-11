@@ -128,4 +128,8 @@ async function signin({ page, env, proof, step, expect }) {
     return withPage(args.includes("--fresh"), journey);
   }
   throw new Error(`unknown command ${cmd}`);
-})().catch((e) => { console.error(e); process.exit(1); });
+})()
+  // Exit once the run is over, even if a journey left a stand-in server open
+  // (one that throws before its own cleanup would otherwise hang here).
+  .then(() => process.exit(process.exitCode ?? 0))
+  .catch((e) => { console.error(e); process.exit(1); });

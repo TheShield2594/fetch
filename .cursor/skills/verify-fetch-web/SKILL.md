@@ -151,6 +151,13 @@ dialog; and after sign-in a "Who's watching?" profile picker appears before the
 Shelf. To discover handles on a page not in the map, run
 `node $F/scripts/web.cjs "$RUN" shot <path> probe` and read the `.aria.txt`.
 
+**Many journeys in a row.** Every journey shares the one signed-in session, and
+the API allows a signed-in browser 600 requests a minute
+(`web/apps/api/src/index.ts`). Twenty journeys back to back can spend
+that, and the next page shows "Slow down — too many requests in a short time"
+and fails. Leave a pause between journeys, or rerun
+a journey that failed that way on its own after a minute.
+
 ## Evidence
 
 Proof goes to `<repo>/.verify-evidence/<RUN>/` (gitignored), one directory per

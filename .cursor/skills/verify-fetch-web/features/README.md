@@ -55,9 +55,12 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Account: password and 2FA](./account-security.md): change password (wrong current refused, other browsers signed out); turn on two-factor with a computed code; sign in with a code and with a recovery code; turn it off.
 - [Account: username, sessions, activity, delete](./account-manage.md): change username (old name refused), sign one browser out and then everywhere else, Recent activity entries, delete a member's account (wrong password first); the admin's account can't be deleted.
 - [History](./history.md): five seeded watches; Films/Episodes, the title filter, Jump to a month, a note, a new date, delete with Undo, Select + bulk delete; each checked in /watch/history.
+- [Stats](./stats.md): three seeded watches on three days in a row; the year's review, Most watched, the day chart, All time figures and streaks, a milestone, a month bar into History.
 - [Profile page](./profile-page.md): /profile from the profile menu; Watched and Lists counts against seeds, Edit profile rename, Export download checked, Switch profile.
 - [TV setup wizard](./tv-setup.md): /tv/setup's four steps with a stand-in TV and addon: pair and the sync tick, add an addon, a device TMDB key the TV reads back, a theme; Finish.
 - [Sync status](./sync-status.md): the admin's job list, "Run now" moving the job's time in the API, and "Refresh stalest metadata" (the TMDB message offline).
+- [Calendar feed](./calendar-feed.md): turn on, read the .ics signed out, Replace (old address 404), Turn off (404).
+- [Language & region, About](./language-region.md): language and region through their filters, Discover services, Spoiler Protection (API), "Ask when I watched" (this browser), kept after a reload; About's version against /version.
 - [Notifications](./notifications.md): Webhook and ntfy channels to a stand-in server (test arrives, with the token), a failing test, Disable, server alerts, Remove; a member refused a loopback address.
 - [AI recommendations](./ai-recommendations.md): a Custom provider on a stand-in chat-completions server: Test (key and model arrive), Save (key never sent back), test with the saved key, the refresh's request, Remove.
 - [TV pairing](./tv-pairing.md): a stand-in TV (the device API) is signed in on /pair (a short code, an unknown code, the real one typed loosely), polls to approved, shows up in "Your TVs" before and after its sync report; Rename, Revoke, a second TV from the TV page's form, "Sign out all devices"; each token checked at 401; Recent activity.
@@ -75,7 +78,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 ## Not mapped yet / not verifiable on this stack
 
 - Need a TMDB key (and network to `api.themoviedb.org`): Search, Discover,
-  Calendar, title pages, adding titles to lists, smart lists, posters, Stats with data, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
+  Calendar, title pages, adding titles to lists, smart lists, posters, Stats' hours and genres, calendar-feed events, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
 - Need outside services: Trakt/Simkl/MDBList/media-server sign-in, single
   sign-on, the pairing hub (a code from a TV that paired through it), browser
   push (needs https), and episode alerts and AI picks as cards (both need TMDB).

@@ -282,10 +282,11 @@ android {
 }
 
 // SyncedSettingsSchemaTest compares the synced-settings schema the website reads with the TV's
-// code, and rewrites it with UPDATE_SYNC_SCHEMA=1 (#1049): both are inputs, so neither a hand edit
+// code, and rewrites it with UPDATE_SYNC_SCHEMA=1 (#1049), with the Kotlin defaults generated from it (#1441): all are inputs, so neither a hand edit
 // of the file nor the flag leaves the test skipped as up to date.
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
+    inputs.files(rootProject.file("shared/src/main/kotlin/com/fetch/tv/core/sync/TvSyncDefaults.kt")).withPropertyName("syncDefaults")
     inputs.property("updateSyncSchema", System.getenv("UPDATE_SYNC_SCHEMA") ?: "")
 }
 

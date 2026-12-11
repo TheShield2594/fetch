@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import kotlinx.serialization.Serializable
 
 /** When the next episode's card (and with autoplay, the next episode) starts, as on TV. */
@@ -18,41 +19,41 @@ data class AutoPlaySettings(
     /** `next_episode_threshold_mode`: by playback percent or by minutes before the end. */
     val nextEpisodeThresholdMode: NextEpisodeThresholdMode = NextEpisodeThresholdMode.MINUTES_BEFORE_END,
     /** `next_episode_threshold_percent_v2`: 97 to 100 in half steps, used when no credits time is known. */
-    val nextEpisodeThresholdPercent: Float = 99f,
+    val nextEpisodeThresholdPercent: Float = TvSyncDefaults.PlayerSettings.NEXT_EPISODE_THRESHOLD_PERCENT_V2,
     /** `next_episode_threshold_minutes_before_end_v2`: 0 to 3.5 in half steps. */
-    val nextEpisodeThresholdMinutesBeforeEnd: Float = 2f,
+    val nextEpisodeThresholdMinutesBeforeEnd: Float = TvSyncDefaults.PlayerSettings.NEXT_EPISODE_THRESHOLD_MINUTES_BEFORE_END_V2,
     /** `stream_reuse_last_link_enabled`: play the last link that worked for the same movie or episode. */
-    val reuseLastLink: Boolean = false,
+    val reuseLastLink: Boolean = TvSyncDefaults.PlayerSettings.STREAM_REUSE_LAST_LINK_ENABLED,
     /** `stream_reuse_last_link_cache_hours`: how long that link is trusted. */
-    val reuseLastLinkCacheHours: Int = 24,
+    val reuseLastLinkCacheHours: Int = TvSyncDefaults.PlayerSettings.STREAM_REUSE_LAST_LINK_CACHE_HOURS,
     /** `preload_next_episode_sources`: ask the addons about the next episode before its card shows. */
-    val preloadNextEpisode: Boolean = false,
+    val preloadNextEpisode: Boolean = TvSyncDefaults.PlayerSettings.PRELOAD_NEXT_EPISODE_SOURCES,
     /** `stream_auto_play_next_episode_fallback_enabled`: pick normally when the binge group isn't found. */
-    val nextEpisodeFallback: Boolean = true,
+    val nextEpisodeFallback: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_NEXT_EPISODE_FALLBACK_ENABLED,
     /** `stream_auto_play_prefer_bingegroup_next_episode`: the next episode tries the same source group first. */
-    val preferBingeGroup: Boolean = true,
+    val preferBingeGroup: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_PREFER_BINGEGROUP_NEXT_EPISODE,
     /** `stream_auto_play_reuse_binge_group`: remember a show's binge group for later sessions too. */
-    val reuseBingeGroup: Boolean = false,
+    val reuseBingeGroup: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_REUSE_BINGE_GROUP,
     /**
      * `stream_auto_play_selected_addons`: the addons (by name) auto-play may pick from; empty
      * means every addon. Media servers always count.
      */
-    val allowedAddons: Set<String> = emptySet(),
+    val allowedAddons: Set<String> = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_SELECTED_ADDONS,
     /** `stream_auto_play_start_early`: Best match starts once the best so far is good enough. */
-    val startEarly: Boolean = true,
+    val startEarly: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_START_EARLY,
     /** `best_match_preview_enabled`: ask the addons while a title page is open, so Play names its pick. */
-    val bestMatchPreview: Boolean = true,
+    val bestMatchPreview: Boolean = TvSyncDefaults.PlayerSettings.BEST_MATCH_PREVIEW_ENABLED,
     /** `post_play_recommendations_enabled`: a recommendation near the end of a movie. */
-    val postPlayRecommendations: Boolean = true,
+    val postPlayRecommendations: Boolean = TvSyncDefaults.PlayerSettings.POST_PLAY_RECOMMENDATIONS_ENABLED,
     /** `post_play_movie_threshold_percent`: 80 to 100. */
-    val postPlayMovieThresholdPercent: Int = DEFAULT_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
+    val postPlayMovieThresholdPercent: Int = TvSyncDefaults.PlayerSettings.POST_PLAY_MOVIE_THRESHOLD_PERCENT,
     /** `parental_guide_enabled`: the content warnings overlay when playback starts. */
-    val parentalGuide: Boolean = false,
+    val parentalGuide: Boolean = TvSyncDefaults.PlayerSettings.PARENTAL_GUIDE_ENABLED,
     /**
      * `stream_auto_play_next_source_on_failure`: when the built-in player can't open a source,
      * try the next one in the ranking instead of stopping.
      */
-    val nextSourceOnFailure: Boolean = true
+    val nextSourceOnFailure: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_NEXT_SOURCE_ON_FAILURE
 ) {
     companion object {
         const val DEFAULT_POST_PLAY_MOVIE_THRESHOLD_PERCENT = 96

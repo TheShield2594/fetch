@@ -1,5 +1,6 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.desktop.data.ProgressEntry
 import com.fetch.desktop.data.ProgressFile
 import kotlinx.serialization.Serializable
@@ -40,9 +41,9 @@ data class TrackingOptions(
     val librarySource: String = "TRAKT",
     val watchProgressSource: String = "TRAKT",
     /** Days of Continue Watching to show; 0 shows everything (TV default 60). */
-    val continueWatchingDays: Int = DEFAULT_CW_DAYS,
+    val continueWatchingDays: Int = TvSyncDefaults.TraktSettings.CONTINUE_WATCHING_DAYS_CAP,
     val moreLikeThisSource: String = "TRAKT",
-    val showComments: Boolean = true,
+    val showComments: Boolean = TvSyncDefaults.TraktSettings.SHOW_META_COMMENTS,
     val simklAnimeId: String = "IMDB"
 ) {
     val library: LibrarySourceOption get() = LibrarySourceOption.entries.firstOrNull { it.name == librarySource } ?: LibrarySourceOption.TRAKT

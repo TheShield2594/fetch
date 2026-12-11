@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle
 import com.fetch.tv.domain.model.DetailImdbRatingsVisibility
 import com.fetch.tv.domain.model.EpisodeOptionsOverlayStyle
@@ -31,20 +32,20 @@ import kotlinx.serialization.json.put
 @Serializable
 data class LayoutPrefs(
     // --- Continue Watching ---
-    val continueWatchingCardStyle: ContinueWatchingCardStyle = ContinueWatchingCardStyle.CARD,
+    val continueWatchingCardStyle: ContinueWatchingCardStyle = ContinueWatchingCardStyle.valueOf(TvSyncDefaults.LayoutSettings.CONTINUE_WATCHING_CARD_STYLE),
     /** The episode's still instead of the show's backdrop on a card. */
-    val episodeThumbnailsInContinueWatching: Boolean = true,
+    val episodeThumbnailsInContinueWatching: Boolean = TvSyncDefaults.LayoutSettings.USE_EPISODE_THUMBNAILS_IN_CW,
     /** Blur the still of a Next Up episode you haven't seen. */
-    val blurContinueWatchingNextUp: Boolean = false,
+    val blurContinueWatchingNextUp: Boolean = TvSyncDefaults.LayoutSettings.BLUR_CONTINUE_WATCHING_NEXT_UP,
 
     // --- Home ---
-    val heroEnabled: Boolean = true,
+    val heroEnabled: Boolean = TvSyncDefaults.LayoutSettings.HERO_SECTION_ENABLED,
     /** Rows whose titles the hero cycles through; empty follows the pointer as before. */
     val heroCatalogKeys: List<String> = emptyList(),
     /** The hero's backdrop fills the whole window instead of its top half. */
-    val fullScreenHeroBackdrop: Boolean = true,
+    val fullScreenHeroBackdrop: Boolean = TvSyncDefaults.LayoutSettings.MODERN_HERO_FULL_SCREEN_BACKDROP,
     /** Home catalogs keep the addons' order; collections still go where you put them. */
-    val followAddonsOrder: Boolean = false,
+    val followAddonsOrder: Boolean = TvSyncDefaults.LayoutSettings.FOLLOW_ADDONS_ORDER,
     /**
      * Home catalogs order set here: desktop row keys and `collection_<id>`s (see
      * [com.fetch.desktop.home.HomeLayout.middle]); empty keeps addon order, collections after.
@@ -55,11 +56,11 @@ data class LayoutPrefs(
     /** Renamed rows, by TV row key. */
     val customCatalogTitles: Map<String, String> = emptyMap(),
     /** IMDb and TMDB ratings on Home (hero and cards). */
-    val homeRatings: HomeImdbRatingsVisibility = HomeImdbRatingsVisibility.SHOW_ALL,
+    val homeRatings: HomeImdbRatingsVisibility = HomeImdbRatingsVisibility.valueOf(TvSyncDefaults.LayoutSettings.HOME_IMDB_RATINGS_VISIBILITY),
     /** "Landscape Poster Mode": landscape cards everywhere (the TV's default is on; the desktop keeps posters). */
     val landscapePosters: Boolean = false,
     /** Landscape cards use the backdrop with the title logo over it, not the addon's landscape art. */
-    val alwaysShowLandscapeLogo: Boolean = false,
+    val alwaysShowLandscapeLogo: Boolean = TvSyncDefaults.LayoutSettings.ALWAYS_SHOW_LANDSCAPE_CLEARLOGO,
 
     // --- Poster card (TV dp; the desktop scales them, see [cardScale]) ---
     val posterCardWidthDp: Int = TV_POSTER_WIDTH_DP,
@@ -68,33 +69,33 @@ data class LayoutPrefs(
     val posterCardCornerRadiusDp: Int = THEME_CARD_CORNER_RADIUS,
 
     // --- Focused (hovered) poster ---
-    val expandFocusedPoster: Boolean = true,
-    val expandFocusedPosterDelaySeconds: Int = 3,
-    val focusedPosterTrailer: Boolean = false,
-    val focusedPosterTrailerMuted: Boolean = true,
-    val focusedPosterTrailerTarget: FocusedPosterTrailerPlaybackTarget = FocusedPosterTrailerPlaybackTarget.HERO_MEDIA,
-    val trailerCropToFill: Boolean = true,
+    val expandFocusedPoster: Boolean = TvSyncDefaults.LayoutSettings.FOCUSED_POSTER_BACKDROP_EXPAND_ENABLED,
+    val expandFocusedPosterDelaySeconds: Int = TvSyncDefaults.LayoutSettings.FOCUSED_POSTER_BACKDROP_EXPAND_DELAY_SECONDS,
+    val focusedPosterTrailer: Boolean = TvSyncDefaults.LayoutSettings.FOCUSED_POSTER_BACKDROP_TRAILER_ENABLED,
+    val focusedPosterTrailerMuted: Boolean = TvSyncDefaults.LayoutSettings.FOCUSED_POSTER_BACKDROP_TRAILER_MUTED,
+    val focusedPosterTrailerTarget: FocusedPosterTrailerPlaybackTarget = FocusedPosterTrailerPlaybackTarget.valueOf(TvSyncDefaults.LayoutSettings.FOCUSED_POSTER_BACKDROP_TRAILER_PLAYBACK_TARGET),
+    val trailerCropToFill: Boolean = TvSyncDefaults.LayoutSettings.TRAILER_CROP_TO_FILL,
     /** `trailer_settings`: trailers on, and how long to wait before one starts. */
-    val trailersEnabled: Boolean = true,
-    val trailerDelaySeconds: Int = 7,
+    val trailersEnabled: Boolean = TvSyncDefaults.TrailerSettings.TRAILER_ENABLED,
+    val trailerDelaySeconds: Int = TvSyncDefaults.TrailerSettings.TRAILER_DELAY_SECONDS,
 
     // --- Title page ---
-    val episodeOptionsOverlay: EpisodeOptionsOverlayStyle = EpisodeOptionsOverlayStyle.BLUR,
+    val episodeOptionsOverlay: EpisodeOptionsOverlayStyle = EpisodeOptionsOverlayStyle.valueOf(TvSyncDefaults.LayoutSettings.EPISODE_OPTIONS_OVERLAY_STYLE),
     /** "Shuffle": the random-episode button on series. */
-    val randomEpisodeEnabled: Boolean = false,
-    val blurUnwatchedEpisodes: Boolean = false,
-    val detailRatings: DetailImdbRatingsVisibility = DetailImdbRatingsVisibility.SHOW_ALL,
-    val detailTrailerButton: Boolean = true,
+    val randomEpisodeEnabled: Boolean = TvSyncDefaults.LayoutSettings.RANDOM_EPISODE_ENABLED,
+    val blurUnwatchedEpisodes: Boolean = TvSyncDefaults.LayoutSettings.BLUR_UNWATCHED_EPISODES,
+    val detailRatings: DetailImdbRatingsVisibility = DetailImdbRatingsVisibility.valueOf(TvSyncDefaults.LayoutSettings.DETAIL_IMDB_RATINGS_VISIBILITY),
+    val detailTrailerButton: Boolean = TvSyncDefaults.LayoutSettings.DETAIL_PAGE_TRAILER_BUTTON_ENABLED,
     /** Read details from the meta addons first, the catalog's addon only if they fail. */
-    val preferExternalMeta: Boolean = true,
+    val preferExternalMeta: Boolean = TvSyncDefaults.LayoutSettings.PREFER_EXTERNAL_META_ADDON_DETAIL,
     /** Movies show their full release date, not just the year. */
-    val showFullReleaseDate: Boolean = true,
+    val showFullReleaseDate: Boolean = TvSyncDefaults.LayoutSettings.SHOW_FULL_RELEASE_DATE,
 
     /** `player_settings.ready_check_enabled`: ask addons in the background what's ready (Ready tonight). */
-    val readyCheckEnabled: Boolean = true,
+    val readyCheckEnabled: Boolean = TvSyncDefaults.PlayerSettings.READY_CHECK_ENABLED,
 
     // --- Custom posters ---
-    val customPosterUrlPattern: String = "",
+    val customPosterUrlPattern: String = TvSyncDefaults.LayoutSettings.CUSTOM_POSTER_URL_PATTERN,
     /** [com.fetch.desktop.poster.CustomPosterScreen] keys; null means every screen. */
     val customPosterScreens: Set<String>? = null,
 ) {

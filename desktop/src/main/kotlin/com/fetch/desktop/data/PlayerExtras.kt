@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,21 +13,21 @@ import kotlinx.serialization.Serializable
 data class PlayerExtras(
     // --- Skip Segments ---
     /** `animeskip_settings.animeskip_enabled` (synced): ask Anime-Skip too. */
-    val animeSkipEnabled: Boolean = false,
+    val animeSkipEnabled: Boolean = TvSyncDefaults.AnimeskipSettings.ANIMESKIP_ENABLED,
     /** `animeskip_client_id`: your own Anime-Skip client id. Not in the settings blob (a credential); synced as a key ([com.fetch.desktop.sync.ProviderKeySync]). */
     val animeSkipClientId: String = "",
 
     // --- Subtitles ---
     /** `subtitle_show_only_preferred_languages` (synced): hide other languages in the player's list. */
-    val subtitleOnlyPreferredLanguages: Boolean = false,
+    val subtitleOnlyPreferredLanguages: Boolean = TvSyncDefaults.PlayerSettings.SUBTITLE_SHOW_ONLY_PREFERRED_LANGUAGES,
     /** `subtitle_organization_mode` (synced): how the player's subtitle list is grouped. */
     val subtitleOrganization: SubtitleOrganization = SubtitleOrganization.BY_LANGUAGE,
     /** `subtitle_hdr_style_enabled` (synced): another text color and dimmer subtitles on HDR video. */
-    val subtitleHdrStyle: Boolean = false,
+    val subtitleHdrStyle: Boolean = TvSyncDefaults.PlayerSettings.SUBTITLE_HDR_STYLE_ENABLED,
     /** `subtitle_hdr_text_color` (synced, as ARGB there): "#RRGGBB" or "#AARRGGBB". */
     val subtitleHdrColor: String = "#FFFFFF",
     /** `subtitle_hdr_brightness` (synced): 0–100, mapped to 30–100 % brightness. */
-    val subtitleHdrBrightness: Int = HDR_BRIGHTNESS_DEFAULT,
+    val subtitleHdrBrightness: Int = TvSyncDefaults.PlayerSettings.SUBTITLE_HDR_BRIGHTNESS,
     /** Automatic subtitle sync (the TV keeps these on the device): match addon subtitles to the video's own. */
     val autoSync: Boolean = false,
     /** Keep the original timing when the correction is this small or smaller (ms, 0 = off). */
@@ -38,7 +39,7 @@ data class PlayerExtras(
     /** `center_mix_level_db` (on the device, as on TV): dialogue (centre channel) level in a downmix, −10 to +30 dB. */
     val centerMixLevelDb: Int = 0,
     /** `skip_silence` (synced): hurry through silent stretches. */
-    val skipSilence: Boolean = false,
+    val skipSilence: Boolean = TvSyncDefaults.PlayerSettings.SKIP_SILENCE,
     /** `night_mode_enabled` (synced on the TV, on the device here): Night mode (#633), a compressor ahead of the boost's limiter (#967). */
     val nightMode: Boolean = false,
     /** `remember_audio_delay_per_device` (on the device): the audio delay is kept for each output. */

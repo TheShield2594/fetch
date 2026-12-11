@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.tv.domain.model.AppFont
 import com.fetch.tv.domain.model.CustomThemeColors
 import kotlinx.serialization.Serializable
@@ -12,15 +13,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppearanceSettings(
     /** `high_contrast`: brighter secondary text and borders. */
-    val highContrast: Boolean = false,
+    val highContrast: Boolean = TvSyncDefaults.ThemeSettings.HIGH_CONTRAST,
     /** `amoled_mode`: pure black backgrounds. */
-    val amoledMode: Boolean = false,
+    val amoledMode: Boolean = TvSyncDefaults.ThemeSettings.AMOLED_MODE,
     /** `amoled_surfaces_mode`: cards and panels pure black too; only with [amoledMode]. */
-    val amoledSurfaces: Boolean = false,
+    val amoledSurfaces: Boolean = TvSyncDefaults.ThemeSettings.AMOLED_SURFACES_MODE,
     /** `custom_theme_colors`: three `#RRGGBB` colours, comma-separated, as the TV stores them; the TV's gradient until changed. */
     val customThemeColors: String = CustomThemeColors.Default.encode(),
     /** `selected_font`: an [AppFont] name. */
-    val font: String = AppFont.SCHIBSTED_GROTESK.name
+    val font: String = TvSyncDefaults.ThemeSettings.SELECTED_FONT
 ) {
     val customColors: CustomThemeColors get() = CustomThemeColors.decode(customThemeColors)
 

@@ -151,6 +151,8 @@ class TraktProgressServiceFailureTest {
         }
 
         val metaRepository = mockk<MetaRepository>()
+        every { metaRepository.getMetaFromPrimaryAddon(any(), any()) } returns emptyFlow()
+        val tmdbService = mockk<TmdbService>(relaxed = true)
         every { metaRepository.getMetaFromAllAddons(any(), any(), any()) } returns emptyFlow()
         val settings = mockk<TraktSettingsDataStore>()
         every { settings.continueWatchingDaysCap } returns
@@ -166,8 +168,8 @@ class TraktProgressServiceFailureTest {
             appContext = mockk<Context>(relaxed = true),
             traktApi = traktApi,
             traktAuthService = authService,
-            metaRepository = metaRepository,
-            tmdbService = mockk<TmdbService>(relaxed = true),
+            tmdbService = tmdbService,
+            metadataHydrator = ProgressMetadataHydrator(metaRepository, tmdbService),
             traktSettingsDataStore = settings,
             layoutPreferenceDataStore = layout,
             traktEpisodeMappingService = mockk(relaxed = true),

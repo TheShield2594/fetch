@@ -169,8 +169,10 @@ class WatchProgressRepositoryConfirmedWritesTest {
             traktSettingsDataStore = traktSettings,
             layoutPreferenceDataStore = mockk<LayoutPreferenceDataStore>(relaxed = true),
             watchedItemsPreferences = watchedPreferences,
-            metaRepository = mockk<MetaRepository>(relaxed = true),
-            tmdbService = mockk<TmdbService>(relaxed = true),
+            metadataHydrator = ProgressMetadataHydrator(
+                mockk<MetaRepository>(relaxed = true),
+                mockk<TmdbService>(relaxed = true)
+            ),
             profileManager = profileManager,
             trackingProgressProviders = TrackingProgressProviderRegistry(setOf(provider)),
             trackingHistoryWriters = TrackingHistoryWriterRegistry(setOf(writer)),

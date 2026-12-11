@@ -1,6 +1,5 @@
 package com.fetch.tv.data.repository
 
-import com.fetch.tv.core.network.NetworkResult
 import android.util.Log
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.local.WatchProgressSource
@@ -11,7 +10,6 @@ import com.fetch.tv.data.mediaserver.ServerWatchMark
 import com.fetch.tv.data.mediaserver.ServerWatched
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.WatchedItem
-import com.fetch.tv.core.tmdb.TmdbService
 import com.fetch.tv.core.tracking.TrackingHistoryItem
 import com.fetch.tv.core.tracking.TrackingHistoryWriterRegistry
 import com.fetch.tv.core.tracking.TrackingMediaReference
@@ -24,7 +22,6 @@ import com.fetch.tv.core.tracking.TrackingRefreshIntent
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.core.tracking.effectiveWatchProgressSource
 import com.fetch.tv.core.tracking.providerId
-import com.fetch.tv.domain.repository.MetaRepository
 import com.fetch.tv.domain.repository.WatchProgressRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +41,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
@@ -55,7 +51,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.async
 import javax.inject.Inject
@@ -88,8 +83,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val layoutPreferenceDataStore: com.fetch.tv.data.local.LayoutPreferenceDataStore,
     private val watchedItemsPreferences: WatchedItemsPreferences,
-    private val metaRepository: MetaRepository,
-    private val tmdbService: TmdbService,
+    private val metadataHydrator: ProgressMetadataHydrator,
     private val profileManager: com.fetch.tv.core.profile.ProfileManager,
     private val trackingProgressProviders: TrackingProgressProviderRegistry,
     private val trackingHistoryWriters: TrackingHistoryWriterRegistry,
@@ -99,21 +93,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
         private const val TAG = "WatchProgressRepo"
     }
 
-    private data class EpisodeMetadata(
-        val title: String?,
-        val thumbnail: String?,
-        val runtimeMs: Long = 0L
-    )
-
-    private data class ContentMetadata(
-        val name: String?,
-        val poster: String?,
-        val backdrop: String?,
-        val logo: String?,
-        val episodes: Map<Pair<Int, Int>, EpisodeMetadata>,
-        val runtimeMs: Long = 0L
-    )
-
     private data class ProfileContentKey(
         val profileId: Int,
         val contentId: String
@@ -122,7 +101,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val hydratedProgressKeys = mutableSetOf<ProfileContentKey>()
 
-    private val metadataState = MutableStateFlow<Map<String, ContentMetadata>>(emptyMap())
+    private val metadataState = MutableStateFlow<Map<String, ProgressContentMetadata>>(emptyMap())
     private val optimisticContinueWatchingUpdates = MutableSharedFlow<WatchProgress>(
         replay = 1,
         extraBufferCapacity = 16
@@ -159,9 +138,10 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 if (!shouldFetch) return@launch
 
                 try {
-                    val metadata = fetchContentMetadata(
+                    val metadata = metadataHydrator.metadataFor(
                         contentId = contentId,
-                        contentType = progress.contentType
+                        contentType = progress.contentType,
+                        profileId = profileId
                     ) ?: return@launch
                     if (profileManager.activeProfileId.value != profileId) return@launch
                     metadataState.update { current ->
@@ -176,63 +156,9 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun fetchContentMetadata(
-        contentId: String,
-        contentType: String
-    ): ContentMetadata? {
-        val typeCandidates = buildList {
-            val normalized = contentType.lowercase()
-            if (normalized.isNotBlank()) add(normalized)
-            if (normalized in listOf("series", "tv")) {
-                add("series")
-                add("tv")
-            } else {
-                add("movie")
-            }
-        }.distinct()
-
-        val idCandidates = buildList {
-            add(contentId)
-            if (contentId.startsWith("tmdb:")) add(contentId.substringAfter(':'))
-            if (contentId.startsWith("trakt:")) add(contentId.substringAfter(':'))
-        }.distinct()
-
-        for (type in typeCandidates) {
-            for (candidateId in idCandidates) {
-                val result = withTimeoutOrNull(3500) {
-                    metaRepository.getMetaFromPrimaryAddon(type = type, id = candidateId)
-                        .first { it !is NetworkResult.Loading }
-                } ?: continue
-
-                val meta = (result as? NetworkResult.Success)?.data ?: continue
-                val episodes = meta.videos
-                    .mapNotNull { video ->
-                        val season = video.season ?: return@mapNotNull null
-                        val episode = video.episode ?: return@mapNotNull null
-                        (season to episode) to EpisodeMetadata(
-                            title = video.title,
-                            thumbnail = video.thumbnail,
-                            runtimeMs = (video.runtime ?: 0).toLong() * 60_000L
-                        )
-                    }
-                    .toMap()
-
-                return ContentMetadata(
-                    name = meta.name,
-                    poster = meta.poster,
-                    backdrop = meta.backdropUrl,
-                    logo = meta.logo,
-                    episodes = episodes,
-                    runtimeMs = parseRuntimeToMs(meta.runtime)
-                )
-            }
-        }
-        return null
-    }
-
     private fun enrichWithMetadata(
         progress: WatchProgress,
-        metadataMap: Map<String, ContentMetadata>
+        metadataMap: Map<String, ProgressContentMetadata>
     ): WatchProgress {
         val metadata = metadataMap[progress.contentId] ?: return progress
         val episodeMeta = if (progress.season != null && progress.episode != null) {
@@ -1143,9 +1069,10 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 hydratedProgressKeys.add(key)
             }
             runSuspendCatching {
-                val metadata = fetchContentMetadata(
+                val metadata = metadataHydrator.metadataFor(
                     contentId = progress.contentId,
-                    contentType = progress.contentType
+                    contentType = progress.contentType,
+                    profileId = profileId
                 ) ?: return@runSuspendCatching
                 if (profileManager.activeProfileId.value != profileId) return@runSuspendCatching
                 val episodeRuntimeMs = if (progress.season != null && progress.episode != null)
@@ -1155,15 +1082,9 @@ class WatchProgressRepositoryImpl @Inject constructor(
                     ?: episodeRuntimeMs.takeIf { it > 0 }
                     ?: metadata.runtimeMs
 
-                // If addon returned no backdrop or poster, fall back to TMDB
-                var backdropToSave = progress.backdrop ?: metadata.backdrop
-                var posterToSave = progress.poster ?: metadata.poster
-                if (backdropToSave == null && posterToSave == null) {
-                    val tmdbImages = tmdbService.fetchImdbImages(progress.contentId, progress.contentType)
-                    if (profileManager.activeProfileId.value != profileId) return@runSuspendCatching
-                    backdropToSave = tmdbImages?.backdropUrl
-                    posterToSave = tmdbImages?.posterUrl
-                }
+                // The hydrator already fell back to TMDB for artwork the addons lack.
+                val backdropToSave = progress.backdrop ?: metadata.backdrop
+                val posterToSave = progress.poster ?: metadata.poster
 
                 val hasNewData = posterToSave != null || backdropToSave != null
                     || metadata.logo != null || durationMs > 0
@@ -1182,11 +1103,6 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 }
             }.onFailure { Log.w(TAG, "Progress artwork hydration failed for ${progress.contentId}", it) }
         }
-    }
-
-    private fun parseRuntimeToMs(raw: String?): Long {
-        val minutes = raw?.trim()?.toLongOrNull() ?: return 0L
-        return minutes * 60_000L
     }
 
     private fun progressKey(progress: WatchProgress): String {

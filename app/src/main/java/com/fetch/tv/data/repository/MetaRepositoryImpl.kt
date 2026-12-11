@@ -10,6 +10,7 @@ import com.fetch.tv.core.streams.AddonCallResult
 import com.fetch.tv.core.streams.AddonRequestGuard
 import com.fetch.tv.core.streams.AddonRequestKind
 import com.fetch.tv.core.streams.AddonRequestOutcome
+import com.fetch.tv.core.util.lruCacheMap
 import com.fetch.tv.data.remote.dto.MetaResponseDto
 import com.fetch.tv.data.mapper.toDomain
 import com.fetch.tv.data.mediaserver.ServerCatalog
@@ -108,17 +109,6 @@ class MetaRepositoryImpl @Inject constructor(
         }
     }
 
-    /**
-     * Creates a thread-safe LRU map that evicts oldest entries when [maxSize] is exceeded.
-     */
-    private fun <K, V> createLruCacheMap(maxSize: Int): MutableMap<K, V> {
-        val lru = object : LinkedHashMap<K, V>(maxSize, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean =
-                size > maxSize
-        }
-        return java.util.Collections.synchronizedMap(lru)
-    }
-
     /** Internal result type for the deferred meta lookup to distinguish
      *  "fetched meta", "nothing found", and "source addon already provides this data". */
     private sealed class MetaLookupResult {
@@ -164,11 +154,11 @@ class MetaRepositoryImpl @Inject constructor(
 
     // In-memory cache: "addonBaseUrl|type:id" -> CachedMeta with TTL.
     // Respects Cache-Control max-age from addon responses.
-    private val metaCache = createLruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
+    private val metaCache = lruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
     // Separate cache for full meta fetched from addons (bypasses catalog-level cache)
-    private val addonMetaCache = createLruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
-    private val primaryAddonMetaCache = createLruCacheMap<String, CachedMeta>(MAX_PRIMARY_META_CACHE_ENTRIES)
-    private val serverMetaCache = createLruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
+    private val addonMetaCache = lruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
+    private val primaryAddonMetaCache = lruCacheMap<String, CachedMeta>(MAX_PRIMARY_META_CACHE_ENTRIES)
+    private val serverMetaCache = lruCacheMap<String, CachedMeta>(MAX_META_CACHE_ENTRIES)
 
     init {
         // In the background the meta caches are only a speed-up for the next visit; give them

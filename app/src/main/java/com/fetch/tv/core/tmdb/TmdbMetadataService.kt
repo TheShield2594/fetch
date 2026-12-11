@@ -2,6 +2,7 @@ package com.fetch.tv.core.tmdb
 
 import android.util.Log
 import com.fetch.tv.BuildConfig
+import com.fetch.tv.core.util.lruCacheMap
 import com.fetch.tv.data.remote.api.TmdbAggregateCreditsResponse
 import com.fetch.tv.data.remote.api.TmdbApi
 import com.fetch.tv.data.remote.api.TmdbDetailsResponse
@@ -54,21 +55,24 @@ class TmdbMetadataService(
     @Inject
     constructor(tmdbApi: TmdbApi) : this(tmdbApi, Dispatchers.IO)
 
-    // In-memory caches
-    private val enrichmentCache = ConcurrentHashMap<String, TmdbEnrichment>()
-    private val episodeCache = ConcurrentHashMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>()
+    // In-memory caches, bounded: on a low-memory TV, maps that only grow hold every title
+    // browsed since launch. The sizes cover a session's browsing; a miss refetches.
+    private val enrichmentCache = lruCacheMap<String, TmdbEnrichment>(200)
+    private val episodeCache = lruCacheMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(50)
     private val enrichmentInFlight = ConcurrentHashMap<String, CompletableDeferred<TmdbEnrichment?>>()
     private val episodeInFlight = ConcurrentHashMap<String, CompletableDeferred<Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>>()
-    private val personCache = ConcurrentHashMap<String, PersonDetail>()
-    private val moreLikeThisCache = ConcurrentHashMap<String, List<MetaPreview>>()
-    private val entityHeaderCache = ConcurrentHashMap<String, TmdbEntityHeader>()
-    private val entityRailCache = ConcurrentHashMap<String, List<MetaPreview>>()
-    private val entityBrowseCache = ConcurrentHashMap<String, TmdbEntityBrowseData>()
+    private val personCache = lruCacheMap<String, PersonDetail>(50)
+    private val moreLikeThisCache = lruCacheMap<String, List<MetaPreview>>(100)
+    private val entityHeaderCache = lruCacheMap<String, TmdbEntityHeader>(50)
+    private val entityRailCache = lruCacheMap<String, List<MetaPreview>>(50)
+    private val entityBrowseCache = lruCacheMap<String, TmdbEntityBrowseData>(50)
 
     /** The original title from an enrichment that is already in memory; TMDB is not asked. */
     fun cachedOriginalTitle(tmdbId: String, contentType: ContentType): String? {
         val prefix = "$tmdbId:${contentType.name}:"
-        return enrichmentCache.entries.firstOrNull { it.key.startsWith(prefix) }?.value?.originalTitle
+        return synchronized(enrichmentCache) {
+            enrichmentCache.entries.firstOrNull { it.key.startsWith(prefix) }?.value?.originalTitle
+        }
     }
 
     suspend fun fetchEnrichment(
@@ -806,7 +810,7 @@ class TmdbMetadataService(
         }
     }
 
-    private val collectionCache = ConcurrentHashMap<String, TmdbMovieCollection>()
+    private val collectionCache = lruCacheMap<String, TmdbMovieCollection>(50)
 
     suspend fun fetchMovieCollection(
         collectionId: Int,

@@ -44,6 +44,10 @@ The journey:
 
 - Scope "Refresh now" to the confirm (`alertdialog "Refresh stalest metadata"`):
   the page holds another button whose name contains "Refresh now".
+- With an empty library (a fresh stack) the refresh works without TMDB and
+  reads "Refreshed 0 of the 0 stalest items (0 in library)"; with titles and no
+  TMDB key it shows the alert. The text sits after an icon, so match it with
+  `/Refreshed \d+ of/`, not an anchored `^Refreshed`.
 - A job appears only after its first run, and the scheduler defers the first
   run 2 minutes after start-up (`DEFERRED_FIRST_RUN_MS`). On a younger stack the
   list is empty, so the journey starts `auth-cleanup` itself

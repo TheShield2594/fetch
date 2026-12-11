@@ -53,7 +53,7 @@ module.exports = async ({ page, api, proof, step, expect }) => {
   const go = confirm.getByRole("button", { name: "Refresh now", exact: true });
   await expect(go).toBeVisible();
   await go.click();
-  const said = region.getByRole("alert").or(region.getByText(/^Refreshed \d+/));
+  const said = region.getByRole("alert").or(region.getByText(/Refreshed \d+ of/));
   await expect(said.first()).toBeVisible({ timeout: 30000 });
   step(`"Refresh stalest metadata" → confirm "Refresh now" → "${(await said.first().innerText()).trim()}"`);
   await proof("metadata-refresh");

@@ -10,6 +10,7 @@ import { PAGE_TITLE } from "../components/typography";
 import { apiUrl } from "../utils/shareLinks";
 import { copySharedHref, rememberSharedCopy } from "../utils/sharedCopy";
 import { formatRating, ratingLabel } from "../utils/rating";
+import { plural } from "../utils/plural";
 
 type SharedItem = {
   type: "movie" | "series";
@@ -42,8 +43,6 @@ type SharedList = {
 };
 
 type State = { status: "loading" } | { status: "ready"; data: SharedList } | { status: "missing" } | { status: "failed" };
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** More titles than this and the page offers a search and a sort (#1262). */
 const SEARCH_FROM = 8;

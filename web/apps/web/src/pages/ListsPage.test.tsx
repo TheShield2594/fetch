@@ -972,7 +972,7 @@ describe("ListsPage inside a list", () => {
 
     await waitFor(() => expect(removeFromListBulk).toHaveBeenCalledTimes(3));
     expect(removeFromListBulk.mock.calls.map(([, items]) => items.length)).toEqual([500, 500, 201]);
-    expect(await screen.findByText("Removed 1201 titles")).toBeInTheDocument();
+    expect(await screen.findByText("Removed 1,201 titles")).toBeInTheDocument();
   });
 
   it("puts back the titles whose chunk failed, and offers Undo for the rest", async () => {

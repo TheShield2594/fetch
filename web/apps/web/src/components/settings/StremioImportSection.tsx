@@ -3,10 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, ExternalLink } from "lucide-react";
 import { api, type StremioImportState } from "../../api";
+import { plural } from "../../utils/plural";
 
 const POLL_MS = 3000;
-
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 /** What a finished import brought in, in one sentence. */
 export function stremioSummaryText(summary: Extract<StremioImportState, { state: "done" }>["summary"]): string {

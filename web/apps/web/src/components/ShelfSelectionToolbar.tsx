@@ -8,8 +8,7 @@ import type { ShelfEntry } from "../pages/shelf";
 import { ACTION_MENU_ITEM, ActionMenu } from "./ActionMenu";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { listDisplayName, takesTitles } from "./sidebar-data";
-
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+import { plural } from "../utils/plural";
 
 /**
  * The Shelf Library's select mode bar (#1090): the shared `SelectionToolbar`

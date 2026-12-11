@@ -11,6 +11,7 @@ import { downloadProfileExport } from "../../utils/exportDownload";
 import { StremioImportSection } from "./StremioImportSection";
 import { DuplicateWatchesSection } from "./DuplicateWatchesSection";
 import { AccountImportReview } from "./AccountImportReview";
+import { plural } from "../../utils/plural";
 
 /**
  * The versions of the Fetch export the server reads back. Version 2 added list
@@ -32,8 +33,6 @@ const EXTERNAL_LABELS: Record<ExternalFormat, string> = {
   "imdb-list": "IMDb list export, into a list",
   simkl: "Simkl export",
 };
-
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 export { slugify } from "../../utils/exportDownload";
 

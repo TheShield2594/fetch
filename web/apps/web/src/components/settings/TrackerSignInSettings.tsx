@@ -6,8 +6,7 @@ import { api, type TrackerSyncSummary } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 import { SyncFailure } from "./SyncFailure";
 import { ConfirmReview } from "../ConfirmReview";
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+import { plural } from "../../utils/plural";
 
 export const trackerSummaryText = (name: string, summary: TrackerSyncSummary): string => {
   const parts = [

@@ -80,6 +80,7 @@ import { listOrderFingerprint } from "@fetch/shared/list-order";
 import { request } from "../api/client";
 import { listMembersApi } from "../api/listMembers";
 import { currentIdentity } from "../api/runtime";
+import { plural } from "../utils/plural";
 
 /*
  * Lists.
@@ -215,8 +216,6 @@ function rebaseDraft(
   );
   return [...kept, ...joined];
 }
-
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 const reasonOf = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;

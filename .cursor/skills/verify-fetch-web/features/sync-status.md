@@ -44,9 +44,10 @@ The journey:
 
 - Scope "Refresh now" to the confirm (`alertdialog "Refresh stalest metadata"`):
   the page holds another button whose name contains "Refresh now".
-- A job appears only after its first run. The scheduler's first ticks come a
-  little after start-up, so on a brand-new stack the list can be empty for a
-  moment (the journey's precondition says so).
+- A job appears only after its first run, and the scheduler defers the first
+  run 2 minutes after start-up (`DEFERRED_FIRST_RUN_MS`). On a younger stack the
+  list is empty, so the journey starts `auth-cleanup` itself
+  (`POST /settings/jobs/auth-cleanup/run`) before driving the page.
 - Not driven: a failing job (red rows and the Settings badge) and a job that
   overran. Both need a job that fails, which needs an outside service such as
   Trakt.

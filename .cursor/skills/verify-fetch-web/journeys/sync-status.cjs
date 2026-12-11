@@ -7,10 +7,17 @@
 // Needs a seeded run and `web.cjs RUN_ID signin` (the admin).
 module.exports = async ({ page, api, proof, step, expect }) => {
   const runs = async () => (await api("GET", "/settings/job-status")).body;
+  // A job is listed only after its first run, which the scheduler defers 2 min
+  // after start-up (DEFERRED_FIRST_RUN_MS). On a younger stack, start one.
+  if (!((await runs()).runs ?? []).length) {
+    const kick = await api("POST", "/settings/jobs/auth-cleanup/run");
+    for (let i = 0; i < 20 && !((await runs()).runs ?? []).length; i++) await new Promise((ok) => setTimeout(ok, 1000));
+    step(`precondition (API): no job had run yet (stack under 2 min old); POST /settings/jobs/auth-cleanup/run → HTTP ${kick.status}`);
+  }
   const before = await runs();
   const job = (b, name) => (b.runs ?? []).find((r) => r.job === name);
   step(`API /settings/job-status: failures ${before.failures?.length ?? 0}; runs ${JSON.stringify((before.runs ?? []).map((r) => ({ job: r.job, at: r.at, runnable: r.runnable })))}`);
-  if (!(before.runs ?? []).some((r) => r.runnable)) throw new Error("precondition: no runnable job has run yet (the scheduler's first ticks come a little after start-up)");
+  if (!(before.runs ?? []).some((r) => r.runnable)) throw new Error("precondition: no runnable job has run yet (even after starting auth-cleanup)");
 
   await page.goto("/settings");
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: /^Sync status/ }).click();

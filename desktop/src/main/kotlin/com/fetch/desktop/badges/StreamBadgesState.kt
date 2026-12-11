@@ -1,5 +1,6 @@
 package com.fetch.desktop.badges
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,8 +39,8 @@ data class StreamBadgeSourceInfo(
 data class StreamBadgesFile(
     val rules: StreamBadgeRules = StreamBadgeRules(),
     val sources: List<StreamBadgeSourceInfo> = emptyList(),
-    val showFileSizeBadges: Boolean = true,
-    val showAddonLogo: Boolean = true,
+    val showFileSizeBadges: Boolean = TvSyncDefaults.StreamBadgeSettings.SHOW_FILE_SIZE_BADGES,
+    val showAddonLogo: Boolean = TvSyncDefaults.StreamBadgeSettings.SHOW_ADDON_LOGO,
     val badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM
 )
 

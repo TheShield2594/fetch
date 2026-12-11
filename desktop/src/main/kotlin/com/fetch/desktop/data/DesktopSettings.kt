@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.domain.model.AppTheme
 import com.fetch.desktop.skip.SegmentType
@@ -16,19 +17,19 @@ data class DesktopSettings(
     val rankingRules: StreamRankingRules = DesktopDefaults.rankingRules,
     /** Accent theme, by [AppTheme] name. */
     val theme: String = AppTheme.FETCH.name,
-    val showContinueWatching: Boolean = true,
+    val showContinueWatching: Boolean = TvSyncDefaults.LayoutSettings.CONTINUE_WATCHING_ENABLED,
     /** Layout › Continue Watching: Next Up for episodes that haven't aired yet (TV default on). */
-    val showUnairedNextUp: Boolean = true,
+    val showUnairedNextUp: Boolean = TvSyncDefaults.LayoutSettings.SHOW_UNAIRED_NEXT_UP,
     /** Next Up follows the furthest episode watched, not the latest (off for rewatches). */
-    val nextUpFromFurthest: Boolean = true,
+    val nextUpFromFurthest: Boolean = TvSyncDefaults.LayoutSettings.NEXT_UP_FROM_FURTHEST_EPISODE,
     /** Default (by recency), streaming style (upcoming last) or a separate Upcoming row. */
-    val continueWatchingSort: com.fetch.tv.domain.model.ContinueWatchingSortMode = com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT,
+    val continueWatchingSort: com.fetch.tv.domain.model.ContinueWatchingSortMode = com.fetch.tv.domain.model.ContinueWatchingSortMode.valueOf(TvSyncDefaults.LayoutSettings.CONTINUE_WATCHING_SORT_MODE),
     /** "Show Catalog Type": the " - Movies" suffix on row titles. */
-    val showCatalogType: Boolean = true,
+    val showCatalogType: Boolean = TvSyncDefaults.LayoutSettings.CATALOG_TYPE_SUFFIX_ENABLED,
     /** "Show Addon Name" beside each row title. */
-    val showAddonName: Boolean = true,
+    val showAddonName: Boolean = TvSyncDefaults.LayoutSettings.CATALOG_ADDON_NAME_ENABLED,
     /** "Show Poster Labels": the title and year under posters. */
-    val showPosterLabels: Boolean = true,
+    val showPosterLabels: Boolean = TvSyncDefaults.LayoutSettings.POSTER_LABELS_ENABLED,
     /** "Discover Location": inside Search (the TV default) or its own sidebar entry. */
     val discoverInSidebar: Boolean = false,
     /** Home catalogs by row key: pinned ones lead in pin order, disabled ones are hidden. */
@@ -55,7 +56,7 @@ data class DesktopSettings(
     /** "Stream selection": what Play does once the sources are in, as on TV. */
     val autoPlayMode: AutoPlayMode = AutoPlayMode.BEST_MATCH,
     /** For [AutoPlayMode.REGEX_MATCH]: the first source whose text matches this plays. */
-    val autoPlayRegex: String = "",
+    val autoPlayRegex: String = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_REGEX,
     /**
      * How long auto-play waits for the addons' sources, in seconds (TV: Stream Selection Timeout,
      * 3 s there too). Each addon's request still gets at least 20 s ([AutoPlaySettings.requestTimeoutMs]).
@@ -112,22 +113,22 @@ fun settingsFile(dir: File = AppDirs.config) =
  */
 @Serializable
 data class TmdbSettings(
-    val enabled: Boolean = false,
+    val enabled: Boolean = TvSyncDefaults.TmdbSettings.TMDB_ENABLED,
     /** Also enrich Home's hero and cards (the TV's modern Home). */
-    val modernHomeEnabled: Boolean = false,
+    val modernHomeEnabled: Boolean = TvSyncDefaults.TmdbSettings.TMDB_MODERN_HOME_ENABLED,
     /** Enrich Continue Watching cards: artwork, logo and title from TMDB. */
-    val enrichContinueWatching: Boolean = true,
-    val language: String = "en",
-    val useArtwork: Boolean = true,
-    val useBasicInfo: Boolean = true,
-    val useDetails: Boolean = true,
-    val useCredits: Boolean = true,
-    val useProductions: Boolean = true,
-    val useNetworks: Boolean = true,
-    val useEpisodes: Boolean = true,
-    val useTrailers: Boolean = true,
-    val useMoreLikeThis: Boolean = true,
-    val useCollections: Boolean = true
+    val enrichContinueWatching: Boolean = TvSyncDefaults.TmdbSettings.TMDB_ENRICH_CONTINUE_WATCHING,
+    val language: String = TvSyncDefaults.TmdbSettings.TMDB_LANGUAGE,
+    val useArtwork: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_ARTWORK,
+    val useBasicInfo: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_BASIC_INFO,
+    val useDetails: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_DETAILS,
+    val useCredits: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_CREDITS,
+    val useProductions: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_PRODUCTIONS,
+    val useNetworks: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_NETWORKS,
+    val useEpisodes: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_EPISODES,
+    val useTrailers: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_TRAILERS,
+    val useMoreLikeThis: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_MORE_LIKE_THIS,
+    val useCollections: Boolean = TvSyncDefaults.TmdbSettings.TMDB_USE_COLLECTIONS
 )
 
 /** The TV's Ambient Mode settings (on by default, five minutes, artwork, the hero's catalogs). */
@@ -210,7 +211,7 @@ data class PlayerSettings(
     /** The built-in player draws with the graphics card (OpenGL); off, it draws in software. */
     val builtInGpu: Boolean = true,
     /** Up Next: when an episode plays to its end, start the next one's best match. */
-    val autoplayNextEpisode: Boolean = true,
+    val autoplayNextEpisode: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_NEXT_EPISODE_ENABLED,
     /** Extra mpv options, space-separated, for anything not covered here. */
     val extraMpvArgs: String = "",
     /** Media server quality: null plays the file as it is; a cap transcodes on the server. */
@@ -259,7 +260,7 @@ data class PlayerSettings(
     val volume: Double = 100.0,
     val muted: Boolean = false,
     /** "Are you still watching?" after this many episodes in a row ([stillWatchingEpisodes]). */
-    val stillWatching: Boolean = true,
+    val stillWatching: Boolean = TvSyncDefaults.PlayerSettings.STILL_WATCHING_ENABLED,
     val stillWatchingEpisodes: Int = 3,
     /** The title, episode and synopsis while paused, as on TV. */
     val pauseOverlay: Boolean = true,

@@ -1,5 +1,6 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.MDBListSettings
 import kotlinx.serialization.Serializable
@@ -11,18 +12,18 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class MdbListSettings(
-    val enabled: Boolean = false,
+    val enabled: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_ENABLED,
     val apiKey: String = "",
-    val showTrakt: Boolean = true,
-    val showImdb: Boolean = true,
-    val showTmdb: Boolean = true,
-    val showLetterboxd: Boolean = true,
-    val showTomatoes: Boolean = true,
-    val showAudience: Boolean = true,
-    val showMetacritic: Boolean = true,
-    val showMal: Boolean = true,
+    val showTrakt: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_TRAKT,
+    val showImdb: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_IMDB,
+    val showTmdb: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_TMDB,
+    val showLetterboxd: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_LETTERBOXD,
+    val showTomatoes: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_TOMATOES,
+    val showAudience: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_AUDIENCE,
+    val showMetacritic: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_METACRITIC,
+    val showMal: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_MAL,
     /** "Use Ratings on Hero": the badges on Home's hero too, not only on title pages. */
-    val showOnHero: Boolean = false,
+    val showOnHero: Boolean = TvSyncDefaults.MdblistSettings.MDBLIST_SHOW_ON_HERO,
     val ratingOrder: List<String> = MDBListSettings.DEFAULT_RATING_ORDER
 ) {
     fun toShared() = MDBListSettings(

@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.desktop.SettingsPage
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.ExperienceMode
@@ -19,7 +20,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ExperienceSettings(
     val mode: ExperienceMode? = null,
-    val addonSetupSkipped: Boolean = false
+    val addonSetupSkipped: Boolean = TvSyncDefaults.ExperienceSettings.ADDON_SETUP_SKIPPED
 ) {
     val isEssential: Boolean get() = mode == ExperienceMode.ESSENTIAL
 

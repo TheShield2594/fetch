@@ -178,6 +178,26 @@ describe("scrobble routes", () => {
     });
   });
 
+  describe("pause and stop use the same id rules as start", () => {
+    it.each(["/scrobble/pause", "/scrobble/stop"])("%s rejects an id start would refuse", async (url) => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url, payload: { imdbId: "not-an-id" } });
+      expect(response.statusCode).toBe(400);
+      expect(prismaMock.scrobbleSession.findFirst).not.toHaveBeenCalled();
+    });
+
+    it.each(["/scrobble/pause", "/scrobble/stop"])("%s looks the session up by its canonical id", async (url) => {
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+      await app.inject({ method: "POST", url, payload: { imdbId: " TMDB:0603 ", season: 1.5, episode: 2 } });
+      expect(prismaMock.scrobbleSession.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ imdbId: "tmdb:603", season: null, episode: 2 }),
+        })
+      );
+    });
+  });
+
   describe("resume points", () => {
     const movieSession = {
       id: "s1",
@@ -240,8 +260,8 @@ describe("scrobble routes", () => {
       prismaMock.scrobbleSession.findFirst.mockResolvedValue({
         ...movieSession,
         type: "episode",
-        imdbId: "tt-ep",
-        seriesImdbId: "tt-show",
+        imdbId: "tt200",
+        seriesImdbId: "tt300",
         season: 2,
         episode: 7,
       });
@@ -251,11 +271,11 @@ describe("scrobble routes", () => {
       await app.inject({
         method: "POST",
         url: "/scrobble/pause",
-        payload: { imdbId: "tt-ep", season: 2, episode: 7, progress: 40 },
+        payload: { imdbId: "tt200", season: 2, episode: 7, progress: 40 },
       });
 
       expect(prismaMock.playbackProgress.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { profileId_key: { profileId: PROFILE_ID, key: "episode:tt-show:2:7" } } })
+        expect.objectContaining({ where: { profileId_key: { profileId: PROFILE_ID, key: "episode:tt300:2:7" } } })
       );
     });
 

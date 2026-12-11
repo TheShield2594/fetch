@@ -158,6 +158,10 @@ const checkInBodySchema = {
   },
 } as const;
 
+function integerOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) ? value : null;
+}
+
 const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -294,8 +298,8 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         poster: typeof body.poster === "string" ? body.poster : null,
       }
     );
-    const season = typeof body.season === "number" && Number.isInteger(body.season) ? body.season : null;
-    const episode = typeof body.episode === "number" && Number.isInteger(body.episode) ? body.episode : null;
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const progress = readPosition(body).progress ?? 0;
     const profileId = request.profileId!;
 
@@ -357,9 +361,11 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const imdbId = normalizeContentId(body.imdbId) ?? (body.imdbId as string).trim();
-    const season = typeof body.season === "number" ? body.season : null;
-    const episode = typeof body.episode === "number" ? body.episode : null;
+    // The same id and episode rules as /scrobble/start, which created the session.
+    const imdbId = normalizeContentId(body.imdbId);
+    if (!imdbId) return reply.code(400).send({ error: CONTENT_ID_ERROR });
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 
@@ -423,9 +429,11 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const imdbId = normalizeContentId(body.imdbId) ?? (body.imdbId as string).trim();
-    const season = typeof body.season === "number" ? body.season : null;
-    const episode = typeof body.episode === "number" ? body.episode : null;
+    // The same id and episode rules as /scrobble/start, which created the session.
+    const imdbId = normalizeContentId(body.imdbId);
+    if (!imdbId) return reply.code(400).send({ error: CONTENT_ID_ERROR });
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 

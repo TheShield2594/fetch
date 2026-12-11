@@ -2,6 +2,7 @@ package com.fetch.desktop.servers
 
 import com.fetch.desktop.AppInfo
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.isAtLeastVersion
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember

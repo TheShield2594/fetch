@@ -1,11 +1,11 @@
-package com.fetch.desktop.poster
+package com.fetch.tv.core.poster
 
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The TV app's resolver (`core/poster/CustomPosterUrlResolver.kt`), copied as it is.
- *
  * Resolves custom poster URL patterns by replacing placeholders with actual content IDs.
+ *
+ * Shared by the TV and desktop apps, so a pattern resolves the same on both.
  *
  * Supported placeholders:
  *

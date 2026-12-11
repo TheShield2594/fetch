@@ -1,6 +1,7 @@
 package com.fetch.tv.data.mediaserver.mediabrowser
 
 import com.fetch.tv.core.player.Chapter
+import com.fetch.tv.data.mediaserver.normalizeServerAddress
 import com.fetch.tv.domain.model.FilterRowFilters
 import com.fetch.tv.domain.model.FilterRowSort
 import com.fetch.tv.domain.model.WatchedFilter

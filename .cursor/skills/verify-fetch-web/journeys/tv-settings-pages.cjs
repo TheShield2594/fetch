@@ -11,10 +11,10 @@
 // "#RRGGBB" → the ARGB integer the TV stores, as a signed 32-bit int.
 const argb = (hex) => (0xff000000 | parseInt(hex.slice(1), 16)) | 0;
 
-module.exports = async ({ page, proof, api, step, expect, env }) => {
+module.exports = async ({ page, proof, api, step, expect, env, tidy, must }) => {
   const pid = (await api("GET", "/profiles")).body.profiles.find((p) => p.name === "Default")?.id;
   const tvPath = `/profiles/${pid}/settings/tv`;
-  const tv0 = (await api("GET", tvPath)).body;
+  const tv0 = (await must("GET", tvPath)).body;
   // A key's value in whichever feature holds it.
   const val = (doc, key) => {
     for (const f of Object.values(doc.settings?.features ?? {})) if (f && typeof f === "object" && key in f) return f[key]?.value;
@@ -27,6 +27,7 @@ module.exports = async ({ page, proof, api, step, expect, env }) => {
     const region = page.getByRole("region", { name: title, exact: true });
     await expect(region.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 15000 });
     await expect(region.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    await proof(`${section}-before`, page);
     return region;
   };
   const field = (region, role, label) => region.getByRole(role, { name: new RegExp(`^${label.replace(/[()?"+.]/g, "\\$&")}`) });
@@ -137,8 +138,12 @@ module.exports = async ({ page, proof, api, step, expect, env }) => {
     await expect(r.getByLabel("Custom colours: colour 1")).toHaveValue("#2255ff");
     await proof("reloaded", page);
   } finally {
-    const cur = (await api("GET", tvPath)).body;
-    const res = await fetch(env.API_URL + tvPath, { method: "PUT", headers: { authorization: `Bearer ${env.API_TOKEN}`, "content-type": "application/json", "if-match": `"${cur.version}"` }, body: JSON.stringify({ settings: tv0.settings }) });
-    step(`cleanup: PUT settings/tv back to how it was: HTTP ${res.status}`);
+    await tidy("PUT settings/tv back to how it was", async () => {
+      const cur = await api("GET", tvPath);
+      if (cur.status !== 200) throw new Error(`GET settings/tv → HTTP ${cur.status}`);
+      const res = await fetch(env.API_URL + tvPath, { method: "PUT", headers: { authorization: `Bearer ${env.API_TOKEN}`, "content-type": "application/json", "if-match": `"${cur.body.version}"` }, body: JSON.stringify({ settings: tv0.settings }) });
+      if (!res.ok) throw new Error(`PUT → HTTP ${res.status}`);
+      return `HTTP ${res.status}`;
+    });
   }
 };

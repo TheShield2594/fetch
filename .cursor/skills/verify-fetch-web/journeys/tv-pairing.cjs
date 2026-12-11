@@ -35,6 +35,17 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     return s.body;
   };
   const tvPoll = async (secret) => j("GET", "/devices/pair/poll", null, { "x-pairing-secret": secret });
+  // After a browser confirm (an async request the click doesn't wait for):
+  // poll until approved, accepting "pending" for a while.
+  const tvPollApproved = async (secret) => {
+    let pv;
+    for (let i = 0; i < 20; i++) {
+      pv = await tvPoll(secret);
+      if (pv.body?.status !== "pending") break;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    return pv;
+  };
   const tvMe = async (token) => (await j("GET", "/devices/me", null, { authorization: `Bearer ${token}` })).status;
   // A pairing code shows only on the TV: blank it in a textbox before a proof.
   const mask = () => page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Z0-9]{4}-?[A-Z0-9]{0,4}$/i.test(el.value.trim()) && el.value.trim().length >= 4) el.value = "[masked]"; }));
@@ -54,8 +65,10 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     await expect(page.getByRole("heading", { name: "Sign in a TV" })).toBeVisible();
     const codeBox = page.getByRole("textbox", { name: "Code on the device" });
     await codeBox.fill("ZZZZ");
+    await proof("pair-short-code");
     await page.getByRole("button", { name: "Sign in device" }).click();
     await expect(page.getByRole("alert")).toHaveText(/The code has 8 characters; this has 4\./);
+    await proof("pair-short-code-refused");
     step(`/pair: a 4-character code → "The code has 8 characters; this has 4."`);
     await codeBox.fill("ZZZZZZZZ");
     await expect(codeBox).toHaveValue("ZZZZ-ZZZZ");
@@ -135,7 +148,7 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     await yours.getByRole("textbox", { name: "Code on the device" }).fill(t2.code);
     await yours.getByRole("textbox", { name: "Name (optional)" }).fill(TV2);
     await yours.getByRole("button", { name: "Sign in device" }).click();
-    const ok2 = await tvPoll(t2.pollSecret);
+    const ok2 = await tvPollApproved(t2.pollSecret);
     if (ok2.body.status !== "approved") throw new Error(`second TV poll: ${ok2.body.status}`);
     tokens.push(ok2.body.token);
     await expect(row(TV2)).toBeVisible({ timeout: 20000 });
@@ -170,6 +183,10 @@ module.exports = async ({ page, env, tidy, proof, step, expect }) => {
     step(`Settings › Account › "Recent activity": ${JSON.stringify(paired.slice(0, 3))}`);
     for (const n of [TV1, TV2, TV3]) if (!paired.some((l) => l.includes(n))) throw new Error(`no "TV signed in · ${n}" in Recent activity`);
     await proof("recent-activity");
+  } catch (e) {
+    // The run's own failure proof is of this page: blank any code first.
+    await mask().catch(() => {});
+    throw e;
   } finally {
     // Only this run's TVs (the precondition saw none before).
     await tidy("sign out this run's TVs", async () => {

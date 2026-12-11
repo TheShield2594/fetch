@@ -12,7 +12,7 @@ const http = require("http");
 const LABEL = "Verify from Friend";
 const ADDON = "Verify Addon";
 
-module.exports = async ({ page, env, proof, api, step, expect }) => {
+module.exports = async ({ page, env, proof, api, must, tidy, step, expect }) => {
   const server = http.createServer((req, res) => {
     const ok = req.url === "/manifest.json";
     res.writeHead(ok ? 200 : 404, { "content-type": "application/json", "access-control-allow-origin": "*" });
@@ -22,24 +22,29 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
   const addonUrl = `http://127.0.0.1:${server.address().port}/manifest.json`;
   const putV = (p, body, version) => fetch(env.API_URL + p, { method: "PUT", headers: { authorization: `Bearer ${env.API_TOKEN}`, "content-type": "application/json", "if-match": `"${version}"` }, body: JSON.stringify(body) }).then((r) => r.status);
 
-  const profiles = (await api("GET", "/profiles")).body.profiles;
+  const profiles = (await must("GET", "/profiles")).body.profiles;
   if (profiles.length !== 1) throw new Error(`precondition: expected only Default, found ${profiles.map((p) => p.name).join(", ")}`);
   const pid = profiles[0].id;
-  if ((await api("GET", `/profiles/${pid}/addons`)).body.addons.length) throw new Error("precondition: Default's TV already has addons");
+  if ((await must("GET", `/profiles/${pid}/addons`)).body.addons.length) throw new Error("precondition: Default's TV already has addons");
   const made = [];
   let shared = false;
 
-  const friend = (await api("POST", "/profiles", { name: "Friend" })).body.profile;
-  const guest = (await api("POST", "/profiles", { name: "Guest" })).body.profile;
-  if (friend?.id) made.push(friend.id);
-  if (guest?.id) made.push(guest.id);
-  const fa = await api("POST", `/profiles/${friend?.id}/addons`, { manifestUrl: addonUrl });
-  const ftv = (await api("GET", `/profiles/${friend?.id}/settings/tv`)).body;
-  const fs = await putV(`/profiles/${friend?.id}/settings/tv`, { settings: { version: 1, features: { player_settings: { seek_forward_seconds: { type: "int", value: 20 } } } } }, ftv.version);
-  if (!friend?.id || !guest?.id || fa.status >= 300 || fs !== 200) throw new Error(`precondition: friend ${!!friend}, guest ${!!guest}, addon ${fa.status}, settings ${fs}`);
-  step(`precondition (API): profiles "Friend" (its own "${ADDON}", stand-in on 127.0.0.1; Skip forward 20 s) and "Guest"; Default has no addons`);
+  let friend = null;
+  let guest = null;
 
+  // Setup is inside try: each profile is recorded as soon as it exists.
   try {
+    friend = (await must("POST", "/profiles", { name: "Friend" })).body.profile;
+    if (friend?.id) made.push(friend.id);
+    guest = (await must("POST", "/profiles", { name: "Guest" })).body.profile;
+    if (guest?.id) made.push(guest.id);
+    if (!friend?.id || !guest?.id) throw new Error("precondition: a profile came back without an id");
+    await must("POST", `/profiles/${friend.id}/addons`, { manifestUrl: addonUrl });
+    const ftv = (await must("GET", `/profiles/${friend.id}/settings/tv`)).body;
+    const fs = await putV(`/profiles/${friend.id}/settings/tv`, { settings: { version: 1, features: { player_settings: { seek_forward_seconds: { type: "int", value: 20 } } } } }, ftv.version);
+    if (fs !== 200) throw new Error(`precondition: Friend's settings PUT HTTP ${fs}`);
+    step(`precondition (API): profiles "Friend" (its own "${ADDON}", stand-in on 127.0.0.1; Skip forward 20 s) and "Guest"; Default has no addons`);
+
     // 1. Guest uses the primary profile's addons, set in its profile sheet.
     step('Settings › Profiles › "Edit Guest" › TV addons: "Use the primary profile\'s addons" on → "Save changes"');
     await page.goto("/settings?section=profile");
@@ -92,7 +97,7 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
     if (dAddons.join() !== ADDON || gSeek !== 20 || gOwn.body.addons?.length !== 0) throw new Error("the addon should be on Default (not Guest's own list) and the settings on Guest");
     await proof("shared-addons-imported", page);
   } finally {
-    if (shared) {
+    if (shared) await tidy("stop the open link on /share-setup", async () => {
       await page.goto("/share-setup");
       const stops = page.getByRole("list", { name: "Open links" }).getByRole("button", { name: "Stop sharing" });
       await stops.first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -101,11 +106,14 @@ module.exports = async ({ page, env, proof, api, step, expect }) => {
         await page.getByRole("alertdialog").getByRole("button", { name: "Stop sharing" }).click();
         await expect(stops).toHaveCount(n - 1, { timeout: 10000 });
       }
-      step("cleanup: stopped the open link on /share-setup");
-    }
-    for (const id of made) step(`cleanup: DELETE profile ${id === friend?.id ? "Friend" : "Guest"}: HTTP ${(await api("DELETE", `/profiles/${id}`)).status}`);
-    for (const a of (await api("GET", `/profiles/${pid}/addons`)).body.addons ?? []) await api("DELETE", `/profiles/${pid}/addons/${a.id}`);
-    step("cleanup: Default's addons removed");
+    });
+    for (const id of made) await tidy(`DELETE profile ${id === friend?.id ? "Friend" : "Guest"}`, async () => { await must("DELETE", `/profiles/${id}`); });
+    await tidy("Default's addons removed", async () => {
+      const list = (await must("GET", `/profiles/${pid}/addons`)).body?.addons;
+      if (!Array.isArray(list)) throw new Error("no addons list");
+      for (const a of list) await must("DELETE", `/profiles/${pid}/addons/${a.id}`);
+      return `${list.length} removed`;
+    });
     await new Promise((ok) => server.close(ok));
   }
 };

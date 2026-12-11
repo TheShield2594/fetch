@@ -16,7 +16,7 @@ const PASS = "helper-pass-123";
 const TV = "Living room TV";
 const ADDON = "Verify Addon";
 
-module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
+module.exports = async ({ page, ctx, env, proof, api, must, tidy, step, expect }) => {
   const server = http.createServer((req, res) => {
     const ok = req.url === "/manifest.json";
     res.writeHead(ok ? 200 : 404, { "content-type": "application/json", "access-control-allow-origin": "*" });
@@ -32,27 +32,15 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   };
   const ADMIN = { authorization: `Bearer ${env.API_TOKEN}` };
 
-  const profiles = (await api("GET", "/profiles")).body.profiles;
+  const profiles = (await must("GET", "/profiles")).body.profiles;
   if (profiles.length !== 1) throw new Error(`precondition: expected only Default, found ${profiles.map((p) => p.name).join(", ")}`);
   const pid = profiles[0].id;
-  if ((await api("GET", `/profiles/${pid}/addons`)).body.addons.length) throw new Error("precondition: Default's TV already has addons");
-  const tv0 = (await api("GET", `/profiles/${pid}/settings/tv`)).body;
+  if ((await must("GET", `/profiles/${pid}/addons`)).body.addons.length) throw new Error("precondition: Default's TV already has addons");
+  const tv0 = (await must("GET", `/profiles/${pid}/settings/tv`)).body;
   let deviceId = null;
   let memberMade = false;
 
-  // Preconditions: the admin's addon, the paired stand-in TV, the member.
-  const ad = await api("POST", `/profiles/${pid}/addons`, { manifestUrl: `http://127.0.0.1:${server.address().port}/manifest.json` });
-  const st = await j("POST", "/devices/pair/start", { name: TV });
-  const cf = await j("POST", "/devices/pair/confirm", { code: st.body.code }, ADMIN);
-  const pv = await j("GET", "/devices/pair/poll", null, { "x-pairing-secret": st.body.pollSecret });
-  deviceId = pv.body.device?.id ?? null;
-  const D = { authorization: `Bearer ${pv.body.token}` };
-  const slots = await j("GET", "/devices/me/profiles", null, D);
-  const inv = await api("POST", "/auth/invites", { expiresInDays: 1 });
-  const reg = await fetch(`${env.API_URL}/auth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ inviteCode: inv.body.invite?.code, username: MEMBER, password: PASS }) });
-  memberMade = reg.status < 300;
-  if (ad.status >= 300 || cf.status !== 200 || pv.body.status !== "approved" || slots.body.profiles?.[0]?.id !== pid || !memberMade) throw new Error(`precondition: addon ${ad.status}, confirm ${cf.status}, poll ${pv.body.status}, slot 1 ${slots.body.profiles?.[0]?.name}, member ${reg.status}`);
-  step(`precondition (API): Default has "${ADDON}" (stand-in); a stand-in TV "${TV}" paired to the admin (slot 1 = Default); member "${MEMBER}"`);
+  let D = null;
 
   const report = (rows) => ({ rows, addons: [{ name: ADDON, enabled: true, status: "failing" }], appVersion: "9.9.9" });
   const rows1 = [{ key: "network", tone: "good", title: "Network", detail: "Connected" }, { key: "addons", tone: "attention", title: "Addons", detail: `${ADDON} isn't answering` }];
@@ -63,6 +51,20 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   const maskCode = () => m.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/^[A-Za-z0-9]{3}[-\s]?[A-Za-z0-9]{3}$/.test(el.value.trim())) el.value = "[masked]"; }));
 
   try {
+    // Preconditions (inside try, so a half-made setup is cleaned up): the admin's addon, the paired stand-in TV, the member.
+    const ad = await api("POST", `/profiles/${pid}/addons`, { manifestUrl: `http://127.0.0.1:${server.address().port}/manifest.json` });
+    const st = await j("POST", "/devices/pair/start", { name: TV });
+    const cf = await j("POST", "/devices/pair/confirm", { code: st.body.code }, ADMIN);
+    const pv = await j("GET", "/devices/pair/poll", null, { "x-pairing-secret": st.body.pollSecret });
+    deviceId = pv.body.device?.id ?? null;
+    D = { authorization: `Bearer ${pv.body.token}` };
+    const slots = await j("GET", "/devices/me/profiles", null, D);
+    const inv = await api("POST", "/auth/invites", { expiresInDays: 1 });
+    const reg = await fetch(`${env.API_URL}/auth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ inviteCode: inv.body.invite?.code, username: MEMBER, password: PASS }) });
+    memberMade = reg.status < 300;
+    if (ad.status >= 300 || cf.status !== 200 || pv.body.status !== "approved" || slots.body.profiles?.[0]?.id !== pid || !memberMade) throw new Error(`precondition: addon ${ad.status}, confirm ${cf.status}, poll ${pv.body.status}, slot 1 ${slots.body.profiles?.[0]?.name}, member ${reg.status}`);
+    step(`precondition (API): Default has "${ADDON}" (stand-in); a stand-in TV "${TV}" paired to the admin (slot 1 = Default); member "${MEMBER}"`);
+
     step(`member signs in in a fresh browser`);
     await m.goto("/signin");
     await m.getByRole("textbox", { name: "Username" }).fill(MEMBER);
@@ -90,6 +92,7 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await m.getByRole("region", { name: "Help someone else's TV" }).getByRole("link", { name: "Type a code" }).click();
     await expect(m.getByRole("heading", { level: 1, name: "Help someone's TV" })).toBeVisible();
     const codeBox = m.getByRole("textbox", { name: "Code on the TV" });
+    await proof("join-form", m);
     const wrong = h1.body.code.replace(/-/g, "") === "ZZZ999" ? "ZZZ998" : "ZZZ999";
     await codeBox.fill(wrong);
     await m.getByRole("button", { name: "Start helping" }).click();
@@ -165,8 +168,12 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     step(`"Leave" → "Stop helping?" → "Stop helping" → "You stopped helping ${TV}."; the TV sees no helper`);
     await m.getByRole("button", { name: "Leave" }).click();
     const stop = m.getByRole("alertdialog", { name: "Stop helping?" }).or(m.getByRole("group", { name: "Stop helping?" }));
+    await expect(stop).toBeVisible();
+    await maskCode();
+    await proof("leave-confirm", m);
     await stop.getByRole("button", { name: "Stop helping" }).click();
     await expect(m.getByText(`You stopped helping ${TV}.`)).toBeVisible({ timeout: 10000 });
+    await proof("left", m);
     const afterLeave = await j("GET", "/devices/me/help", null, D);
     step(`TV: GET /devices/me/help → ${JSON.stringify(afterLeave.body)}; member's /api reach: HTTP ${await reach()}`);
     if (afterLeave.body.session) throw new Error("the session is still open on the TV's side");
@@ -193,14 +200,26 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     throw e;
   } finally {
     await mctx.close().catch(() => {});
-    if (deviceId) step(`cleanup: DELETE /devices/<${TV}>: HTTP ${(await api("DELETE", `/devices/${deviceId}`)).status}`);
-    if (memberMade) {
-      const id = (await api("GET", "/auth/accounts")).body.accounts?.find((x) => x.username === MEMBER)?.id;
-      step(`cleanup: DELETE /auth/accounts/<${MEMBER}>: HTTP ${id ? (await api("DELETE", `/auth/accounts/${id}`)).status : "none"}`);
-    }
-    for (const a of (await api("GET", `/profiles/${pid}/addons`)).body.addons ?? []) await api("DELETE", `/profiles/${pid}/addons/${a.id}`);
-    const cur = (await api("GET", `/profiles/${pid}/settings/tv`)).body;
-    step(`cleanup: Default's addons removed; settings/tv restored: HTTP ${(await j("PUT", `/profiles/${pid}/settings/tv`, { settings: tv0.settings }, { ...ADMIN, "if-match": `"${cur.version}"` })).status}`);
+    if (deviceId) await tidy(`sign out ${TV}`, async () => { await must("DELETE", `/devices/${deviceId}`); });
+    if (memberMade) await tidy(`delete member ${MEMBER}`, async () => {
+      const accs = (await must("GET", "/auth/accounts")).body?.accounts;
+      if (!Array.isArray(accs)) throw new Error("GET /auth/accounts has no accounts list");
+      const id = accs.find((x) => x.username === MEMBER)?.id;
+      if (id) await must("DELETE", `/auth/accounts/${id}`);
+      return id ? "deleted" : "already gone";
+    });
+    await tidy("Default's addons removed", async () => {
+      const list = (await must("GET", `/profiles/${pid}/addons`)).body?.addons;
+      if (!Array.isArray(list)) throw new Error("no addons list");
+      for (const a of list) await must("DELETE", `/profiles/${pid}/addons/${a.id}`);
+      return `${list.length} removed`;
+    });
+    await tidy("Default's settings/tv restored", async () => {
+      const cur = (await must("GET", `/profiles/${pid}/settings/tv`)).body;
+      const r = await j("PUT", `/profiles/${pid}/settings/tv`, { settings: tv0.settings }, { ...ADMIN, "if-match": `"${cur.version}"` });
+      if (r.status >= 300) throw new Error(`PUT settings/tv → HTTP ${r.status}`);
+      return `HTTP ${r.status}`;
+    });
     await new Promise((ok) => server.close(ok));
   }
 };

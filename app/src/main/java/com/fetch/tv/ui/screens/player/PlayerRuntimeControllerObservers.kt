@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.forcedOnlyForMatchingAudio
 import android.util.Log
 import com.fetch.tv.core.player.OpenSubtitlesHasher
@@ -965,7 +966,7 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     // next one started (#777).
     itemScope.launch {
         yield()
-        runCatching {
+        runSuspendCatching {
             releasePlayer(flushPlaybackState = true)
             initializePlayer(currentStreamUrl, currentHeaders, startPaused = paused)
         }.onFailure { e ->

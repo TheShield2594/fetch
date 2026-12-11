@@ -4,6 +4,7 @@ import android.content.Context
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.R
 import com.fetch.tv.core.network.NetworkResult
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.TmdbSettingsDataStore
 import com.fetch.tv.data.remote.api.TmdbApi
 import com.fetch.tv.data.remote.api.TmdbCollectionSearchResult
@@ -46,7 +47,7 @@ class TmdbCollectionSourceResolver @Inject constructor(
 
     fun resolve(source: TmdbCollectionSource, page: Int = 1): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
-        val result = runCatching {
+        val result = runSuspendCatching {
             withContext(Dispatchers.IO) {
                 val language = tmdbSettingsDataStore.settings.first().language
                 when (source.sourceType) {

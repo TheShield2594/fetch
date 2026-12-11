@@ -4,6 +4,7 @@ import com.fetch.tv.core.tracking.TrackingListManager
 import com.fetch.tv.core.tracking.TrackingLibrarySorter
 import com.fetch.tv.core.tracking.TrackingRefreshGate
 import com.fetch.tv.core.tracking.TrackingRefreshIntent
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.LibraryEntryInput
 import com.fetch.tv.domain.model.ListMembershipChanges
 import com.fetch.tv.domain.model.ListMembershipSnapshot
@@ -69,7 +70,7 @@ class MdbListLibraryService(
         refresh(TrackingRefreshIntent.AUTOMATIC)
         if (sync.currentScope() != scope) throw CancellationException("MDBList account changed")
         val library = sync.currentSnapshot()?.library ?: throw loadState.value.error ?: MdbListDecodingException()
-        val target = runCatching { input.mdbListLibraryItem() }.getOrNull()
+        val target = runSuspendCatching { input.mdbListLibraryItem() }.getOrNull()
         return ListMembershipSnapshot(library.visibleTabs().associate { tab ->
             tab.key to library.itemsByList[tab.key].orEmpty().any { item ->
                 target?.matches(item) == true || item.type == mdbListLibraryType(input.itemType) && input.itemId in item.media.ids.aliases()

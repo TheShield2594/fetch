@@ -2,6 +2,7 @@ package com.fetch.tv.data.mdblist
 
 import com.fetch.tv.core.tracking.TrackingRefreshGate
 import com.fetch.tv.core.tracking.TrackingRefreshIntent
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -132,10 +133,10 @@ class MdbListSyncRepository(
         val current = mutableState.value
         if (current.scope == scope && current.snapshot?.accountId == accountId) return current.snapshot
         val payload = storage.load(scope.profileId)
-        val snapshot = payload?.let { runCatching { json.decodeFromString<MdbListSyncSnapshot>(it) }.getOrNull() }
+        val snapshot = payload?.let { runSuspendCatching { json.decodeFromString<MdbListSyncSnapshot>(it) }.getOrNull() }
             ?.takeIf { it.accountId == accountId } ?: MdbListSyncSnapshot(accountId)
         checkScope(scope)
-        val projection = runCatching { MdbListProgressProjection(snapshot) }.getOrNull()
+        val projection = runSuspendCatching { MdbListProgressProjection(snapshot) }.getOrNull()
         val usable = if (projection != null) snapshot else MdbListSyncSnapshot(accountId)
         mutableProjection.value = MdbListProgressState(scope, projection ?: MdbListProgressProjection.Empty)
         mutableState.value = MdbListSyncState(scope, usable)

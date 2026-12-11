@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.detail
 import com.fetch.tv.core.util.WatchedWhen
 import com.fetch.tv.core.util.releaseWatchedAt
 import androidx.core.graphics.createBitmap
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.components.focusRequesterFor
 import com.fetch.tv.ui.theme.cardCornerRadius
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
@@ -2393,7 +2394,7 @@ private fun MetaDetailsContent(
                                 val candidates = listOfNotNull(primary, fallback)
                                 repeat(6) {
                                     for (requester in candidates) {
-                                        val focused = runCatching {
+                                        val focused = runSuspendCatching {
                                             requester.requestFocus(FocusDirection.Enter)
                                         }.getOrDefault(false)
                                         if (focused) return@launch

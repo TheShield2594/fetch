@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import com.fetch.tv.R
 import com.fetch.tv.core.network.NetworkResult
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.AutoSkipSegmentType
 import com.fetch.tv.data.repository.SkipInterval
 import com.fetch.tv.domain.model.ContentType
@@ -93,7 +94,7 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
     val settings = tmdbSettingsDataStore.settings.first()
     if (!settings.enabled || !settings.useBasicInfo) return
 
-    val tmdbId = runCatching { tmdbService.ensureTmdbId(id, type) }.getOrNull() ?: return
+    val tmdbId = runSuspendCatching { tmdbService.ensureTmdbId(id, type) }.getOrNull() ?: return
     val contentType = when (type.lowercase()) {
         "series", "tv" -> ContentType.SERIES
         else -> ContentType.MOVIE
@@ -104,7 +105,7 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
 
     // For series, try to get episode-level overview and title from TMDB.
     val episodeEnrichment = if (isSeries && season != null && episode != null) {
-        runCatching {
+        runSuspendCatching {
             tmdbMetadataService.fetchEpisodeEnrichment(
                 tmdbId = tmdbId,
                 seasonNumbers = listOf(season),
@@ -122,7 +123,7 @@ private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String
         _uiState.update { it.copy(episodeGuestStars = guestStars) }
     }
 
-    val enrichment = runCatching {
+    val enrichment = runSuspendCatching {
         tmdbMetadataService.fetchEnrichment(
             tmdbId = tmdbId,
             contentType = contentType,

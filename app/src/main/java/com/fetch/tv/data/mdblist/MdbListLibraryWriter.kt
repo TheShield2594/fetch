@@ -3,6 +3,7 @@ package com.fetch.tv.data.mdblist
 import com.fetch.tv.core.tracking.TrackingListManagementCapabilities
 import com.fetch.tv.core.tracking.TrackingListManager
 import com.fetch.tv.core.tracking.supportsMembershipFor
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.LibraryEntryInput
 import com.fetch.tv.domain.model.LibraryListPrivacy
 import com.fetch.tv.domain.model.ListMembershipChanges
@@ -63,7 +64,7 @@ internal class MdbListLibraryWriter(
     }
 
     suspend fun applyMembershipChanges(scope: MdbListAuthScope, input: LibraryEntryInput, changes: ListMembershipChanges) {
-        val suppliedTarget = runCatching { input.mdbListLibraryItem() }.getOrNull()
+        val suppliedTarget = runSuspendCatching { input.mdbListLibraryItem() }.getOrNull()
         for ((key, desired) in changes.desiredMembership) {
             if (isMdbListReadOnlyListKey(key)) continue
             mdbListLibraryItemsPath(key)

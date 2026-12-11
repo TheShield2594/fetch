@@ -18,6 +18,7 @@ import com.fetch.tv.core.remote.RemoteCommand
 import com.fetch.tv.core.remote.RemoteCommandBus
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.util.readWordmarkPngBytes
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.core.util.withAppLocale
 import com.fetch.tv.data.anilist.AniListApi
 import com.fetch.tv.data.anilist.AniListApiException
@@ -508,7 +509,7 @@ class PhoneHubController @Inject constructor(
                     pollTrakt(response.interval)
                 }
             }
-            "simkl" -> runCatching {
+            "simkl" -> runSuspendCatching {
                 val session = simklAuthRepository.startPinAuth()
                 PhoneHubDeviceCode(session.userCode, session.verificationUri).also {
                     simklCode = it

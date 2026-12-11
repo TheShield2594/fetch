@@ -9,6 +9,7 @@ import com.fetch.tv.core.sync.CollectionSyncService
 import com.fetch.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.fetch.tv.core.trakt.TraktPublicListSearchResult
 import com.fetch.tv.core.trakt.TraktPublicListSourceResolver
+import com.fetch.tv.core.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.fetch.tv.data.remote.api.TmdbCollectionSearchResult
 import com.fetch.tv.data.remote.api.TmdbCompanySearchResult
@@ -596,7 +597,7 @@ class CollectionEditorViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(traktSearchError = null) }
             val results = if (query.isTraktListIdentifierInput()) {
-                runCatching {
+                runSuspendCatching {
                     val metadata = traktPublicListSourceResolver.listImportMetadata(query)
                     val id = metadata.traktListId ?: error(string(R.string.collections_editor_error_load_trakt_list))
                     listOf(
@@ -609,7 +610,7 @@ class CollectionEditorViewModel @Inject constructor(
                     )
                 }
             } else {
-                runCatching { traktPublicListSourceResolver.searchPublicLists(query) }
+                runSuspendCatching { traktPublicListSourceResolver.searchPublicLists(query) }
             }
             _uiState.update {
                 val mapped = results.getOrDefault(emptyList())
@@ -624,8 +625,8 @@ class CollectionEditorViewModel @Inject constructor(
 
     private fun loadTraktFeaturedLists() {
         viewModelScope.launch {
-            val trending = runCatching { traktPublicListSourceResolver.trendingPublicLists() }
-            val popular = runCatching { traktPublicListSourceResolver.popularPublicLists() }
+            val trending = runSuspendCatching { traktPublicListSourceResolver.trendingPublicLists() }
+            val popular = runSuspendCatching { traktPublicListSourceResolver.popularPublicLists() }
             _uiState.update {
                 it.copy(
                     traktTrendingResults = trending.getOrDefault(it.traktTrendingResults),
@@ -711,7 +712,7 @@ class CollectionEditorViewModel @Inject constructor(
         val query = _uiState.value.tmdbInput.trim()
         if (query.isBlank()) return
         viewModelScope.launch {
-            val results = runCatching { tmdbCollectionSourceResolver.searchCompanies(query) }
+            val results = runSuspendCatching { tmdbCollectionSourceResolver.searchCompanies(query) }
             _uiState.update {
                 it.copy(
                     tmdbCompanyResults = results.getOrDefault(emptyList()),
@@ -725,7 +726,7 @@ class CollectionEditorViewModel @Inject constructor(
         val query = _uiState.value.tmdbInput.trim()
         if (query.isBlank()) return
         viewModelScope.launch {
-            val results = runCatching { tmdbCollectionSourceResolver.searchCollections(query) }
+            val results = runSuspendCatching { tmdbCollectionSourceResolver.searchCollections(query) }
             _uiState.update {
                 it.copy(
                     tmdbCollectionResults = results.getOrDefault(emptyList()),
@@ -739,7 +740,7 @@ class CollectionEditorViewModel @Inject constructor(
         val tmdbId = source.tmdbId
         if (tmdbId != null && source.sourceType in coverMetadataSourceTypes) {
             viewModelScope.launch {
-                val metadata = runCatching { importMetadataFor(source.sourceType, tmdbId) }
+                val metadata = runSuspendCatching { importMetadataFor(source.sourceType, tmdbId) }
                 val resolved = metadata.getOrNull()
                 addTmdbSourceToFolder(
                     source = if (source.title.isBlank()) source.copy(title = resolved?.title.orEmpty()) else source,
@@ -755,7 +756,7 @@ class CollectionEditorViewModel @Inject constructor(
         val metadataSource = sources.firstOrNull { it.tmdbId != null && it.sourceType in coverMetadataSourceTypes }
         if (metadataSource != null) {
             viewModelScope.launch {
-                val metadata = runCatching { importMetadataFor(metadataSource.sourceType, metadataSource.tmdbId!!) }
+                val metadata = runSuspendCatching { importMetadataFor(metadataSource.sourceType, metadataSource.tmdbId!!) }
                 val resolved = metadata.getOrNull()
                 addTmdbSourcesToFolder(sources, resolved?.coverImageUrl)
             }
@@ -853,7 +854,7 @@ class CollectionEditorViewModel @Inject constructor(
         val mediaTypes = selectedMediaTypes(state, sourceType)
         if (sourceType == TmdbCollectionSourceType.LIST || sourceType == TmdbCollectionSourceType.COLLECTION) {
             viewModelScope.launch {
-                val metadata = runCatching {
+                val metadata = runSuspendCatching {
                     if (sourceType == TmdbCollectionSourceType.LIST) {
                         tmdbCollectionSourceResolver.listImportMetadata(id!!)
                     } else {
@@ -922,7 +923,7 @@ class CollectionEditorViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val metadata = runCatching { traktPublicListSourceResolver.listImportMetadata(state.traktInput) }
+            val metadata = runSuspendCatching { traktPublicListSourceResolver.listImportMetadata(state.traktInput) }
             val resolved = metadata.getOrNull()
             if (metadata.isFailure || resolved?.traktListId == null) {
                 _uiState.update {

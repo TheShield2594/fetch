@@ -30,7 +30,7 @@ class UpdateRepository @Inject constructor(
     }
 
     suspend fun getLatestUpdate(channel: UpdateChannel): Result<AppUpdate> {
-        return runCatching {
+        return runSuspendCatching {
             val owner = BuildConfig.GITHUB_OWNER
             val repo = BuildConfig.GITHUB_REPO
 

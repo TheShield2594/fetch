@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.YouTubeAuthDataStore
 import com.fetch.tv.data.local.PlayerSettingsDataStore
 import com.fetch.tv.data.local.SubtitleStyleSettings
@@ -961,7 +962,7 @@ class YouTubeViewModel @Inject constructor(
         val languages = listOfNotNull(savedLanguage, style.preferredLanguage, style.secondaryPreferredLanguage)
         captionLanguages = languages
         val blocks = listOf(
-            extractorCaptions?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() },
+            extractorCaptions?.let { runSuspendCatching { Json.parseToJsonElement(it) }.getOrNull() },
             signedInCaptions
         )
         val tracks = captionService.tracks(blocks, translateInto = languages)

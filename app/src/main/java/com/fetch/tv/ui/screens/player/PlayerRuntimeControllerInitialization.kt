@@ -2,6 +2,7 @@
 
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.suppressPlayerTextAutoSelect
 import com.fetch.tv.data.local.forcedOnlyForMatchingAudio
 import android.content.Context
@@ -1672,7 +1673,7 @@ private fun PlayerRuntimeController.exoPlayerListener(
                         val endDiagnostics = diagnostics.value
                         lastPlaybackDiagnosticsForReport = endDiagnostics
                         scope.launch {
-                            runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
+                            runSuspendCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
                         }
                     }
                     // Marks watched + auto-play next only for real episode finishes;
@@ -2009,7 +2010,7 @@ private fun PlayerRuntimeController.exoPlayerListener(
                 )
                 lastPlaybackDiagnosticsForReport = errorDiagnostics
                 scope.launch {
-                    runCatching {
+                    runSuspendCatching {
                         playerSettingsDataStore.setLastPlaybackDiagnostics(errorDiagnostics)
                     }
                 }
@@ -2077,7 +2078,7 @@ private fun PlayerRuntimeController.handleInitializePlayerFailure(
     )
     lastPlaybackDiagnosticsForReport = diagnostics
     scope.launch {
-        runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(diagnostics) }
+        runSuspendCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(diagnostics) }
     }
     _uiState.update {
         it.copy(
@@ -2860,7 +2861,7 @@ private fun PlayerRuntimeController.recordFirstFrameDiagnostics(
     )
     lastPlaybackDiagnosticsForReport = finalDiagnostics
     scope.launch {
-        runCatching {
+        runSuspendCatching {
             playerSettingsDataStore.setLastPlaybackDiagnostics(finalDiagnostics)
         }
     }

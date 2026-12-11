@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.detail
 import android.util.Log
 import com.fetch.tv.core.streams.BestMatchPreview
 import com.fetch.tv.core.streams.BestMatchPreviewer
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -53,7 +54,7 @@ internal class BestMatchPreviewLookup(
         cancelAll()
         if (_preview.value?.videoId != videoId) _preview.value = null
         val cached = scope.async {
-            runCatching { previewer.cached(type, videoId, contentId) }
+            runSuspendCatching { previewer.cached(type, videoId, contentId) }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
                 ?.also { _preview.value = it }

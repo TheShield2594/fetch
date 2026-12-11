@@ -15,6 +15,7 @@ import com.fetch.tv.core.player.BitrateAwareLoadControl
 import com.fetch.tv.core.player.LastPlaybackDiagnostics
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.core.tracking.TrackingScrobbleCoordinator
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.AutoSkipSegmentType
 import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.MpvHardwareDecodeMode
@@ -253,7 +254,7 @@ class PlayerRuntimeController(
             )
             lastPlaybackDiagnosticsForReport = updated
             scope.launch {
-                runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(updated) }
+                runSuspendCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(updated) }
             }
         }
         mediaSourceFactory.logVodCacheStats()

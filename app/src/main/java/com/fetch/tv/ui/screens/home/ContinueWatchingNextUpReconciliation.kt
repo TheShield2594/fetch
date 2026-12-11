@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.CachedNextUpItem
 import com.fetch.tv.data.local.NextUpDismissals
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
@@ -81,7 +82,7 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
         cwOlderSeedPublishGate.persistIfCurrent(olderSeedGeneration) {
             val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
                 .toCachedNextUpSnapshot(com.fetch.tv.ui.components.brokenImageUrls)
-            runCatching {
+            runSuspendCatching {
                 cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, origin = snapshotOrigin)
             }
         }

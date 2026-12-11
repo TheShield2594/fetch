@@ -1,6 +1,7 @@
 package com.fetch.tv.core.streams
 
 import androidx.compose.runtime.Immutable
+import com.fetch.tv.core.util.runSuspendCatching
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -141,7 +142,7 @@ class AddonHealthTracker(
 
     init {
         scope.launch {
-            val stored = runCatching { store.load() }.getOrDefault(emptyMap())
+            val stored = runSuspendCatching { store.load() }.getOrDefault(emptyMap())
             // Requests recorded before the load finished are newer than anything stored.
             _health.update { recorded ->
                 (stored.keys + recorded.keys).associateWith { name ->
@@ -160,7 +161,7 @@ class AddonHealthTracker(
         scope.launch {
             @OptIn(FlowPreview::class)
             saveRequests.debounce(saveDebounceMs).collect {
-                runCatching { store.save(_health.value) }
+                runSuspendCatching { store.save(_health.value) }
             }
         }
     }

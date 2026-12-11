@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.R
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.YouTubeAuthDataStore
 import com.fetch.tv.data.local.YouTubeAuthState
 import com.fetch.tv.data.local.YouTubeSettingsDataStore
@@ -168,7 +169,7 @@ class YouTubeSettingsViewModel @Inject constructor(
         if (_uiState.value.isLoadingAccounts) return
         _uiState.update { it.copy(isLoadingAccounts = true) }
         viewModelScope.launch {
-            val accounts = runCatching { youTubeService.listAccounts() }.getOrDefault(emptyList())
+            val accounts = runSuspendCatching { youTubeService.listAccounts() }.getOrDefault(emptyList())
             _uiState.update { it.copy(accounts = accounts, isLoadingAccounts = false) }
         }
     }

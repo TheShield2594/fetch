@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.collection
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.components.focusRequesterFor
 import com.fetch.tv.ui.theme.cardCornerRadius
 import com.fetch.tv.ui.components.PosterGridSkeleton
@@ -672,7 +673,7 @@ private fun RowsContent(
         focusedItemByRow[rowKey] = 0
         folderScope.launch {
             listState?.scrollToItem(0, 0)
-            rowFocusRequesters[rowKey]?.let { runCatching { it.requestFocus() } }
+            rowFocusRequesters[rowKey]?.let { runSuspendCatching { it.requestFocus() } }
         }
     }
 
@@ -788,7 +789,7 @@ private fun RowsContent(
                     requester?.let { req ->
                         folderScope.launch {
                             repeat(6) {
-                                val ok = runCatching { req.requestFocus(); true }
+                                val ok = runSuspendCatching { req.requestFocus(); true }
                                     .getOrDefault(false)
                                 if (ok) return@launch
                                 withFrameNanos { }

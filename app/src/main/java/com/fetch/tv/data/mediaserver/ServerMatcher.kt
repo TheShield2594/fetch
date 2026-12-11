@@ -5,6 +5,7 @@ import com.fetch.tv.core.tmdb.TmdbMetadataService
 import com.fetch.tv.core.tmdb.TmdbService
 import com.fetch.tv.core.tracking.TrackingExternalIds
 import com.fetch.tv.core.tracking.parseTrackingExternalIds
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.repository.MetaRepository
@@ -246,7 +247,7 @@ class ServerMatcher internal constructor(
         if (ids.tmdb != null) return ids
         val imdb = ids.imdb ?: return ids
         val tmdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
-            runCatching { tmdbService.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
+            runSuspendCatching { tmdbService.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
         }?.toLongOrNull() ?: return ids
         return ids.copy(tmdb = tmdb)
     }
@@ -257,7 +258,7 @@ class ServerMatcher internal constructor(
         if (ids.imdb != null || tmdb == null) return ids
         synchronized(lock) { convertedImdb[tmdb] }?.let { return ids.copy(imdb = it) }
         val imdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
-            runCatching { tmdbService.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
+            runSuspendCatching { tmdbService.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
         }?.takeIf { it.startsWith("tt") } ?: return ids
         synchronized(lock) { convertedImdb[tmdb] = imdb }
         return ids.copy(imdb = imdb)

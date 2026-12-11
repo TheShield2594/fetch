@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.addon
 import com.fetch.tv.core.streams.AddonHealth
 import com.fetch.tv.core.streams.AddonHealthStatus
 import com.fetch.tv.core.streams.AddonRequestOutcome
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.theme.FetchStatusTones
 import com.fetch.tv.ui.theme.FetchMotion
 import com.fetch.tv.ui.theme.FetchTheme
@@ -222,7 +223,7 @@ fun AddonManagerScreen(
     val requestInputBarFocus = {
         coroutineScope.launch {
             repeat(2) { withFrameNanos { } }
-            runCatching { surfaceFocusRequester.requestFocus() }
+            runSuspendCatching { surfaceFocusRequester.requestFocus() }
         }
     }
 

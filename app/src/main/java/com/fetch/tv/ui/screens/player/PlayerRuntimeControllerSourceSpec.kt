@@ -2,6 +2,7 @@ package com.fetch.tv.ui.screens.player
 
 import com.fetch.tv.core.streams.specLineLabels
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,6 @@ internal fun PlayerRuntimeController.onCurrentStreamFirstFrame() {
     val type = contentType ?: return
     val videoId = currentVideoId ?: return
     scope.launch {
-        runCatching { bestMatchCacheDataStore.save(type, videoId, labels, isCached) }
+        runSuspendCatching { bestMatchCacheDataStore.save(type, videoId, labels, isCached) }
     }
 }

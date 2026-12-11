@@ -44,6 +44,7 @@ import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.fetch.tv.core.trakt.TraktPublicListSourceResolver
 import com.fetch.tv.core.util.readWordmarkPngBytes
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.CollectionsDataStore
 import com.fetch.tv.data.local.ExperienceModeDataStore
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
@@ -278,8 +279,8 @@ class AddonManagerViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val (configureQr, sendQr) = withContext(Dispatchers.Default) {
-                runCatching { QrCodeGenerator.generate(configureUrl, 420, margin = 1) }.getOrNull() to
-                    sendToTvUrl?.let { url -> runCatching { QrCodeGenerator.generate(url, 420, margin = 1) }.getOrNull() }
+                runSuspendCatching { QrCodeGenerator.generate(configureUrl, 420, margin = 1) }.getOrNull() to
+                    sendToTvUrl?.let { url -> runSuspendCatching { QrCodeGenerator.generate(url, 420, margin = 1) }.getOrNull() }
             }
             _uiState.update { state ->
                 val target = state.configureTarget ?: return@update state

@@ -2,6 +2,7 @@ package com.fetch.tv.core.tmdb
 
 import android.util.Log
 import com.fetch.tv.BuildConfig
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.remote.api.TmdbApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -284,13 +285,13 @@ class TmdbService @Inject constructor(
         withContext(Dispatchers.IO) {
             if (!imdbId.startsWith("tt")) return@withContext null
             val tmdbId = imdbToTmdb(imdbId, mediaType) ?: return@withContext null
-            runCatching {
+            runSuspendCatching {
                 val isMovie = normalizeMediaType(mediaType) == "movie"
                 val response = if (isMovie)
                     tmdbApi.getMovieDetails(tmdbId, TMDB_API_KEY)
                 else
                     tmdbApi.getTvDetails(tmdbId, TMDB_API_KEY)
-                val body = response.body() ?: return@runCatching null
+                val body = response.body() ?: return@runSuspendCatching null
                 TmdbImages(
                     backdropUrl = body.backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" },
                     posterUrl = body.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },

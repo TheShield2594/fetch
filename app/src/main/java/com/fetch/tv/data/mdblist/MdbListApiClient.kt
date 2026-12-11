@@ -1,5 +1,6 @@
 package com.fetch.tv.data.mdblist
 
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.serialization.json.Json
 
 class MdbListApiClient(
@@ -37,7 +38,7 @@ class MdbListApiClient(
     suspend fun refreshUser(scope: MdbListAuthScope = store.scope()): MdbListUser {
         val previousLimitKey = limitKey(scope)
         val response = get("/user", scope = scope)
-        val user = runCatching {
+        val user = runSuspendCatching {
             json.decodeFromString<MdbListUser>(response.body)
         }.getOrElse { throw MdbListAuthException(MdbListAuthError.INVALID_RESPONSE) }
         if (user.id == null || user.id <= 0L) throw MdbListAuthException(MdbListAuthError.INVALID_RESPONSE)

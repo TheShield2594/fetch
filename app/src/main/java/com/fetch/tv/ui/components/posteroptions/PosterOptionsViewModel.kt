@@ -2,6 +2,7 @@ package com.fetch.tv.ui.components.posteroptions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -38,11 +39,11 @@ class PosterOptionsViewModel @Inject constructor(
         if (holdHintChecked) return
         holdHintChecked = true
         viewModelScope.launch {
-            if (runCatching { layoutPreferenceDataStore.posterOptionsHintSeen.first() }.getOrDefault(true)) {
+            if (runSuspendCatching { layoutPreferenceDataStore.posterOptionsHintSeen.first() }.getOrDefault(true)) {
                 return@launch
             }
             // A failed write must not crash Home; the hint stays due for the next card focus.
-            if (runCatching { layoutPreferenceDataStore.setPosterOptionsHintSeen() }.isFailure) {
+            if (runSuspendCatching { layoutPreferenceDataStore.setPosterOptionsHintSeen() }.isFailure) {
                 holdHintChecked = false
                 return@launch
             }

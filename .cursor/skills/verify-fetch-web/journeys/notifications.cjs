@@ -16,7 +16,7 @@ const PASS = "notify-pass-123";
 // A made-up token for the stand-in to check; never printed.
 const TOKEN = `tok-${SUFFIX}-verify`;
 
-module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
+module.exports = async ({ page, ctx, env, api, must, tidy, proof, step, expect }) => {
   const got = [];
   const server = http.createServer((req, res) => {
     let body = "";
@@ -30,7 +30,11 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  const channels = async () => (await api("GET", "/notifications/channels")).body.channels ?? [];
+  const channels = async () => {
+    const c = (await must("GET", "/notifications/channels")).body?.channels;
+    if (!Array.isArray(c)) throw new Error("GET /notifications/channels has no channels list");
+    return c;
+  };
   if ((await channels()).length) throw new Error("precondition: Default already has notification channels");
   const brief = (g) => ({ method: g.method, path: g.path, auth: g.auth === `Bearer ${TOKEN}` ? "Bearer <the token>" : g.auth, type: g.type, title: g.title, body: g.body.slice(0, 160) });
   // The token box is a secret: blank it before a proof.
@@ -70,6 +74,7 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
     // 1. The admin: a webhook with a token.
     const r = await open(page);
     await expect(r.getByText("No channels yet.")).toBeVisible();
+    await proof("no-channels");
     await add(r, "Webhook", `${BASE}/hook`, TOKEN, "Home hook");
     const hook = (await channels()).find((c) => c.name === "Home hook");
     step(`Settings › Notifications: Channel "Webhook", URL ${BASE}/hook (the stand-in), "Bearer token (optional)" (made up, masked), Name "Home hook" → "Add channel": listed; API ${JSON.stringify({ kind: hook?.kind ?? hook?.type, enabled: hook?.enabled, url: hook?.url })}`);
@@ -88,7 +93,7 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
     await add(r, "Webhook", `${BASE}/fail`, null, "Broken hook");
     const t3 = await test(r, "Broken hook");
     step(`a Webhook at ${BASE}/fail (the stand-in answers 500), Name "Broken hook" → test → "${t3.said}" (it arrived: ${t3.arrived.length})`);
-    if (t3.said.startsWith("Sent")) throw new Error("a 500 was reported as sent");
+    if (!t3.said.startsWith("Reached it, but it did not accept the request") || t3.arrived.length !== 1 || t3.arrived[0].path !== "/fail") throw new Error("the failing test didn't reach /fail once, or wasn't reported as refused");
     await shot(page, "failed-test");
 
     // 4. Disable, server alerts, Remove.
@@ -135,6 +140,7 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
     await mr.getByRole("combobox", { name: "Channel" }).selectOption({ label: "Webhook" });
     await mr.getByRole("textbox", { name: "URL", exact: true }).fill(`${BASE}/member`);
     await mr.getByRole("textbox", { name: "Name (optional)" }).fill("Member hook");
+    await proof("member-form", m);
     await mr.getByRole("button", { name: "Add channel" }).click();
     const testBtn = mr.getByRole("button", { name: "Send a test notification to Member hook" });
     const addErr = mr.getByRole("alert");
@@ -146,7 +152,9 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
     } else said = (await addErr.innerText()).trim();
     await m.waitForTimeout(1000);
     step(`member "${MEMBER}" (fresh browser): Webhook ${BASE}/member → refused at ${refusedAt}: "${said}"; requests that reached the stand-in: ${got.length - before}`);
-    if (said.startsWith("Sent") || got.length !== before) throw new Error("a member's channel reached a loopback address");
+    if (got.length !== before) throw new Error("a member's channel reached a loopback address");
+    // Refused for the right reason, not some other error.
+    if (!/public address/i.test(said)) throw new Error(`the member was refused, but not for the address: "${said}"`);
     await proof("member-refused", m);
   } catch (e) {
     // The run's own failure proof is of this page: blank the secret first.
@@ -155,13 +163,23 @@ module.exports = async ({ page, ctx, env, api, proof, step, expect }) => {
   } finally {
     server.close();
     if (mctx) await mctx.close();
-    if (memberMade) {
-      const acc = ((await api("GET", "/auth/accounts")).body.accounts ?? []).find((a) => a.username === MEMBER);
-      if (acc) step(`cleanup: DELETE /auth/accounts/<${MEMBER}>: HTTP ${(await api("DELETE", `/auth/accounts/${acc.id}`)).status}`);
-    }
-    // After the member's account is gone: while a second account's profile
+    let memberGone = !memberMade;
+    if (memberMade) await tidy(`delete member ${MEMBER}`, async () => {
+      const accs = (await must("GET", "/auth/accounts")).body?.accounts;
+      if (!Array.isArray(accs)) throw new Error("GET /auth/accounts has no accounts list");
+      const acc = accs.find((a) => a.username === MEMBER);
+      if (acc) await must("DELETE", `/auth/accounts/${acc.id}`);
+      memberGone = true;
+      return acc ? "deleted" : "already gone";
+    });
+    // Only after the member's account is gone: while a second account's profile
     // exists, the API token's profile routes answer 400 "x-profile-id header is required".
-    const left = await channels();
-    for (const c of left) step(`cleanup: DELETE channel "${c.name}": HTTP ${(await api("DELETE", `/notifications/channels/${c.id}`)).status}`);
+    if (memberGone) await tidy("delete Default's channels", async () => {
+      const left = await channels();
+      for (const c of left) await must("DELETE", `/notifications/channels/${c.id}`);
+      if ((await channels()).length) throw new Error("channels still listed");
+      return `${left.length} deleted`;
+    });
+    else await tidy("delete Default's channels", async () => { throw new Error("skipped: the member account is still there"); });
   }
 };

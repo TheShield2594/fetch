@@ -44,8 +44,8 @@ The journey:
 - "heat" in the filter leaves Heat only;
 - "October (1)" starts at October;
 - adds a note to Heat (in the API);
-- moves Heat to 2026-09-15 21:30 (the API has `2026-09-15T21:30:00.000Z`, the
-  browser being UTC);
+- moves Heat to 2026-09-15 21:30 local time (the API has the browser's reading
+  of it, `2026-09-15T21:30:00.000Z` in a UTC browser);
 - deletes Amélie (gone from the API), then Undo (back with its date);
 - in Select, opens the run, ticks S1E1 and S1E2 → "2 selected" → Delete. The API
   keeps S1E3 only.
@@ -60,7 +60,8 @@ Cleanup deletes every watch.
   `kitsu:` ids. The metadata row that holds the name stays after cleanup. That
   is harmless.
 - The date field is `datetime-local` in the browser's zone (UTC in this
-  container); the API stores UTC.
+  container); the API stores UTC. The journey works out the expected instant in
+  the browser, so it holds in any zone.
 - The day headings ("Monday, October 5") use the browser's locale and zone.
 - The journey needs Default's history empty, as the import journeys leave it.
 - Not driven: "Open details" (a title page, needs TMDB), "Date unknown",

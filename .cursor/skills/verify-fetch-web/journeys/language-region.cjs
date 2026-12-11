@@ -5,8 +5,8 @@
 // browser's storage, and after a reload; then About's version against /version.
 // Everything is put back at the end.
 // Needs a seeded run and `web.cjs RUN_ID signin` (the admin).
-module.exports = async ({ page, api, proof, step, expect }) => {
-  const prefs = async () => (await api("GET", "/settings/preferences")).body;
+module.exports = async ({ page, api, must, tidy, proof, step, expect }) => {
+  const prefs = async () => (await must("GET", "/settings/preferences")).body;
   const p0 = await prefs();
   step(`API /settings/preferences: ${JSON.stringify({ language: p0.language, region: p0.region, spoilerProtection: p0.spoilerProtection, streamingProviders: p0.streamingProviders, availableProviders: p0.availableProviders?.length })}`);
   const r = page.getByRole("region", { name: "Language & region" });
@@ -16,6 +16,7 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     await page.goto("/settings?section=preferences");
     const lang = r.getByRole("combobox", { name: "Metadata language" });
     await expect(lang).toHaveValue(p0.language);
+    await proof("before");
 
     // Language: the filter narrows the list, then pick German (Germany).
     await r.getByRole("searchbox", { name: "Filter languages" }).fill("german");
@@ -54,6 +55,7 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     await expect(r.getByRole("switch", { name: /Spoiler Protection/ })).toBeChecked();
     await expect(r.getByRole("switch", { name: /Ask when I watched/ })).toBeChecked({ checked: !askBefore });
     step(`after a reload: de-DE, DE, Spoiler Protection on, "Ask when I watched" as set`);
+    await proof("after-reload");
     await r.getByRole("switch", { name: /Ask when I watched/ }).click();
 
     // About.
@@ -61,12 +63,26 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     const about = page.getByRole("region", { name: "About" });
     await expect(about.getByText(/^Fetch v/)).toBeVisible();
     const shown = (await about.getByText(/^Fetch v/).innerText()).trim();
-    const ver = (await api("GET", "/version")).body;
+    const ver = (await must("GET", "/version")).body;
     step(`Settings › About: "${shown}"; API /version ${JSON.stringify(ver)}`);
     if (!ver.server || shown !== `Fetch v${ver.server}`) throw new Error("About's version isn't the server's");
     await proof("about");
   } finally {
-    const back = await api("POST", "/settings/preferences", { language: p0.language, region: p0.region, spoilerProtection: p0.spoilerProtection, streamingProviders: p0.streamingProviders });
-    step(`cleanup: preferences put back → HTTP ${back.status}`);
+    // The language is server-wide: retry a 429, then read the values back.
+    const want = { language: p0.language, region: p0.region, spoilerProtection: p0.spoilerProtection, streamingProviders: p0.streamingProviders };
+    await tidy("preferences put back", async () => {
+      let back;
+      for (let i = 0; i < 3; i++) {
+        back = await api("POST", "/settings/preferences", want);
+        if (back.status !== 429) break;
+        await new Promise((ok) => setTimeout(ok, 15000));
+      }
+      if (back.status >= 300) throw new Error(`POST /settings/preferences → HTTP ${back.status}`);
+      const now = await prefs();
+      const same = now.language === want.language && now.region === want.region && now.spoilerProtection === want.spoilerProtection
+        && JSON.stringify([...(now.streamingProviders ?? [])].sort()) === JSON.stringify([...(want.streamingProviders ?? [])].sort());
+      if (!same) throw new Error(`read back ${JSON.stringify({ language: now.language, region: now.region, spoilerProtection: now.spoilerProtection, streamingProviders: now.streamingProviders })}`);
+      return `HTTP ${back.status}, read back as before`;
+    });
   }
 };

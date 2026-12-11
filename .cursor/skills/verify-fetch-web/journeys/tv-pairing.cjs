@@ -13,7 +13,7 @@ const TV1B = `Den ${SUFFIX}`;
 const TV2 = `Kitchen ${SUFFIX}`;
 const TV3 = `Attic ${SUFFIX}`;
 
-module.exports = async ({ page, env, proof, step, expect }) => {
+module.exports = async ({ page, env, tidy, proof, step, expect }) => {
   const j = async (m, p, b, h = {}) => {
     // No content-type without a body: Fastify answers 400 to an empty JSON body.
     const r = await fetch(env.API_URL + p, { method: m, headers: { ...(b ? { "content-type": "application/json" } : {}), ...h }, body: b ? JSON.stringify(b) : undefined });
@@ -22,7 +22,12 @@ module.exports = async ({ page, env, proof, step, expect }) => {
     return { status: r.status, body: v };
   };
   const ADMIN = { authorization: `Bearer ${env.API_TOKEN}` };
-  const devices = async () => (await j("GET", "/devices", null, ADMIN)).body.devices ?? [];
+  // A failed read must not look like "no devices" (and let cleanup delete others').
+  const devices = async () => {
+    const r = await j("GET", "/devices", null, ADMIN);
+    if (r.status !== 200 || !Array.isArray(r.body?.devices)) throw new Error(`GET /devices → HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
+    return r.body.devices;
+  };
   // The TV: a code on screen, then poll with its secret until approved.
   const tvStart = async (name) => {
     const s = await j("POST", "/devices/pair/start", { name });
@@ -166,6 +171,14 @@ module.exports = async ({ page, env, proof, step, expect }) => {
     for (const n of [TV1, TV2, TV3]) if (!paired.some((l) => l.includes(n))) throw new Error(`no "TV signed in · ${n}" in Recent activity`);
     await proof("recent-activity");
   } finally {
-    for (const d of await devices()) await j("DELETE", `/devices/${d.id}`, null, ADMIN);
+    // Only this run's TVs (the precondition saw none before).
+    await tidy("sign out this run's TVs", async () => {
+      const mine = (await devices()).filter((d) => d.name.endsWith(` ${SUFFIX}`));
+      for (const d of mine) {
+        const r = await j("DELETE", `/devices/${d.id}`, null, ADMIN);
+        if (r.status >= 300 && r.status !== 404) throw new Error(`DELETE /devices/<id> → HTTP ${r.status}`);
+      }
+      return `${mine.length} removed`;
+    });
   }
 };

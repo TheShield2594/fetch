@@ -5,8 +5,12 @@
 // that a month bar opens History at that month. Hours watched stay 0: runtimes
 // come from TMDB.
 // Needs a seeded run and `web.cjs RUN_ID signin` (the admin; Default's history empty).
-module.exports = async ({ page, api, proof, step, expect }) => {
-  const history = async () => (await api("GET", "/watch/history?limit=200")).body.history ?? [];
+module.exports = async ({ page, must, tidy, proof, step, expect }) => {
+  const history = async () => {
+    const h = (await must("GET", "/watch/history?limit=200")).body?.history;
+    if (!Array.isArray(h)) throw new Error("GET /watch/history has no history list");
+    return h;
+  };
   if ((await history()).length) throw new Error("precondition: Default's watch history isn't empty");
   // Three UTC days in a row, the last a minute ago.
   const t0 = new Date(Date.now() - 60_000);
@@ -16,12 +20,15 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     { type: "movie", imdbId: "kitsu:990022", name: "Tokyo Godfathers", watchedAt: day(1) },
     { type: "episode", imdbId: "kitsu:990023", name: "Night Shift", season: 1, episode: 1, watchedAt: day(0) },
   ];
-  for (const s of seeds) await api("POST", "/watch", s);
-  step(`precondition (API): Paprika ${day(2)}, Tokyo Godfathers ${day(1)}, Night Shift S1E1 ${day(0)}`);
+  // The year and month checks need all three in one year and month.
+  if (day(2).slice(0, 7) !== day(0).slice(0, 7)) throw new Error(`precondition: the three seed days (${day(2).slice(0, 10)} to ${day(0).slice(0, 10)}) cross a month or year; run on the 3rd of a month or later (UTC)`);
   const main = page.getByRole("main");
   const dd = (region, term) => region.locator(`dt:text-is("${term}") + dd`);
 
+  // Seeding is inside try: a half-done seed is cleaned up too.
   try {
+    for (const s of seeds) await must("POST", "/watch", s);
+    step(`precondition (API): Paprika ${day(2)}, Tokyo Godfathers ${day(1)}, Night Shift S1E1 ${day(0)}`);
     await page.goto("/stats");
     const year = String(t0.getUTCFullYear());
     const review = main.getByRole("region", { name: `${year} in review` });
@@ -44,8 +51,9 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     const want = { Films: "2", Episodes: "1", Plays: "3", "Last 7 days": "3 plays", "Current streak": "3 days", "Longest streak": "3 days" };
     for (const [k, v] of Object.entries(want)) if (fig[k] !== v) throw new Error(`"${k}" is ${fig[k]}, expected ${v}`);
     if (!/3-day streak/.test(milestones ?? "")) throw new Error("no 3-day streak milestone");
-    const api1 = (await api("GET", "/watch/stats")).body;
+    const api1 = (await must("GET", "/watch/stats")).body;
     step(`API /watch/stats: ${JSON.stringify(api1)}`);
+    for (const [k, v] of Object.entries({ totalMovies: 2, totalEpisodes: 1, totalPlays: 3, playsThisWeek: 3 })) if (api1?.[k] !== v) throw new Error(`API /watch/stats ${k} is ${api1?.[k]}, expected ${v}`);
     await proof("stats");
 
     // A month bar opens History at that month.
@@ -59,6 +67,11 @@ module.exports = async ({ page, api, proof, step, expect }) => {
     step(`"Last 12 months" › "${barName.trim()}" → ${new URL(page.url()).pathname}${new URL(page.url()).search}`);
     await proof("history-month");
   } finally {
-    for (const e of await history()) await api("DELETE", `/watch/${e.id}`);
+    await tidy("delete the seeded watches", async () => {
+      const left = await history();
+      for (const e of left) await must("DELETE", `/watch/${e.id}`);
+      if ((await history()).length) throw new Error("history still not empty");
+      return `${left.length} deleted`;
+    });
   }
 };

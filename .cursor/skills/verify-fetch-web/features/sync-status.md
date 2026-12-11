@@ -34,11 +34,15 @@ node $F/scripts/web.cjs "$RUN" run $F/journeys/sync-status.cjs
 ```
 
 The journey:
+- on a stack under 2 minutes old, starts `auth-cleanup` through the API so it
+  is listed;
 - lists the jobs from the API and the page;
-- runs the first job with "Run now". The API's `at` for `auth-cleanup` moves
-  on, and the page then says "just now";
-- runs "Refresh stalest metadata" → "Refresh now" and records the TMDB
-  message.
+- "Run Sign-in record cleanup now" (by name: the list is ordered by last run).
+  The API's `at` for `auth-cleanup` moves on; the page's own reread 5 s later
+  carries the new run, and the row shows its "<n> ms · just now";
+- runs "Refresh stalest metadata" → "Refresh now". It passes on "Refreshed N of
+  the M stalest items (T in library)" or on the missing-TMDB alert, and fails
+  on any other alert.
 
 ## Gotchas
 

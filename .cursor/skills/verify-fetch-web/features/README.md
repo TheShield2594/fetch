@@ -58,7 +58,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Stats](./stats.md): three seeded watches on three days in a row; the year's review, Most watched, the day chart, All time figures and streaks, a milestone, a month bar into History.
 - [Profile page](./profile-page.md): /profile from the profile menu; Watched and Lists counts against seeds, Edit profile rename, Export download checked, Switch profile.
 - [TV setup wizard](./tv-setup.md): /tv/setup's four steps with a stand-in TV and addon: pair and the sync tick, add an addon, a device TMDB key the TV reads back, a theme; Finish.
-- [Sync status](./sync-status.md): the admin's job list, "Run now" moving the job's time in the API, and "Refresh stalest metadata" (the TMDB message offline).
+- [Sync status](./sync-status.md): the admin's job list, "Run now" on "Sign-in record cleanup" moving its time in the API and on the page, and "Refresh stalest metadata" (on an empty library "Refreshed 0 of the 0…"; with titles and no TMDB key, the TMDB message).
 - [Calendar feed](./calendar-feed.md): turn on, read the .ics signed out, Replace (old address 404), Turn off (404).
 - [Language & region, About](./language-region.md): language and region through their filters, Discover services, Spoiler Protection (API), "Ask when I watched" (this browser), kept after a reload; About's version against /version.
 - [Notifications](./notifications.md): Webhook and ntfy channels to a stand-in server (test arrives, with the token), a failing test, Disable, server alerts, Remove; a member refused a loopback address.

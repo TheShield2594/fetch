@@ -43,7 +43,9 @@ journey:
   Test: one request arrives, with the key and the model;
 - Save → "Configured"; `/ai/config` doesn't hold the key;
 - reload: the box is empty, and a second test still sends the real key;
-- `POST /recommendations/ai/refresh` → `{refreshed: true}`. The stand-in gets the
+- through the API, because the website has no button for it (Discover's AI row
+  asks for picks and needs TMDB): `POST /recommendations/ai/refresh` →
+  `{refreshed: true}`. The stand-in gets the
   "You are a movie recommendation engine…" prompt with the taste profile;
   `GET /recommendations/ai?type=movie` → `{metas: []}`;
 - Remove → "Not configured", and `/ai/config` is `null`.
@@ -52,7 +54,8 @@ journey:
 
 - The picks come back empty offline: the routes need TMDB (`getTmdb`) to turn
   the model's titles into cards, so Discover's AI row can't be checked without a
-  key. The journey proves the request side only.
+  key. The journey proves the request side only, and only against the stand-in:
+  a real provider's answers stay unverified.
 - The made-up key is blanked before every proof, and in a catch before the run's
   own failure proof. A first draft without that catch left the key in a failure
   snapshot (deleted).

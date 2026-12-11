@@ -10,7 +10,7 @@ const MEMBER = `member_${SUFFIX}`;
 const RENAMED = `renamed_${SUFFIX}`;
 const PASS = "member-pass-123";
 
-module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
+module.exports = async ({ page, ctx, env, proof, api, must, tidy, step, expect }) => {
   const browser = ctx.browser();
   const shell = (p) => p.getByRole("navigation", { name: "Primary" });
   const mask = (p) => p.evaluate(() => document.querySelectorAll('input[type="password"]').forEach((el) => { el.value = el.value ? "[masked]" : ""; }));
@@ -38,7 +38,12 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await expect(shell(p)).toHaveCount(0);
   };
   const opened = [];
-  const accountId = async (name) => (await api("GET", "/auth/accounts")).body.accounts?.find((x) => x.username === name)?.id;
+  // must(): a 429 or 500 must not read as "no such account".
+  const accountId = async (name) => {
+    const r = await must("GET", "/auth/accounts");
+    if (!Array.isArray(r.body?.accounts)) throw new Error("GET /auth/accounts has no accounts list");
+    return r.body.accounts.find((x) => x.username === name)?.id;
+  };
 
   // The admin's own Delete account section.
   step("admin /settings?section=account: \"Delete account\" says the admin's account can't be deleted");
@@ -48,6 +53,8 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   const inv = await api("POST", "/auth/invites", { expiresInDays: 1 });
   const reg = await fetch(`${env.API_URL}/auth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ inviteCode: inv.body.invite?.code, username: MEMBER, password: PASS }) });
   if (inv.status !== 201 || reg.status >= 300) throw new Error(`precondition member: invite ${inv.status}, register ${reg.status}`);
+  const memberId = await accountId(MEMBER);
+  if (!memberId) throw new Error("precondition member: registered but not listed");
   step(`precondition: member "${MEMBER}" via API (invite + register)`);
   let deleted = false;
 
@@ -59,6 +66,7 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await a.goto("/settings?section=account");
     const acct = a.getByRole("region", { name: "Account" });
     await expect(acct.getByText(MEMBER, { exact: true })).toBeVisible({ timeout: 15000 });
+    await proof("account-before", a);
 
     // 1. Change username.
     step(`A: "Change username" → "New username" ${RENAMED}, wrong "Current password" → "That password is incorrect."; right one → "Save username"`);
@@ -90,6 +98,7 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     const bRow = items.filter({ hasText: /^Chrome on Linux/ }).filter({ hasNotText: "This browser" });
     await expect(bRow).toHaveCount(1);
     const n0 = await items.count();
+    await proof("signed-in-places-before", a);
     step(`A: "Where you're signed in" lists ${n0}: ${JSON.stringify((await items.allInnerTexts()).map((t) => t.split("\n")[0]))}; "Sign out" on B's row (the other "Chrome on Linux") → B is signed out`);
     await bRow.getByRole("button", { name: /^Sign out / }).click();
     const confirmOne = a.getByRole("alertdialog", { name: "Sign out Chrome on Linux?" }).or(a.getByRole("group", { name: "Sign out Chrome on Linux?" }));
@@ -97,6 +106,8 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await confirmOne.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(items).toHaveCount(n0 - 1, { timeout: 10000 });
     await signedOut(b);
+    await proof("one-signed-out", a);
+    await proof("b-signed-out", b);
 
     step(`B signs in again as ${RENAMED}; A: "Sign out everywhere else" → B signed out again, A still in`);
     await signIn(b, RENAMED);
@@ -106,6 +117,7 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await where.getByRole("button", { name: "Sign out everywhere else" }).click();
     const confirmAll = a.getByRole("alertdialog", { name: "Sign out everywhere else?" }).or(a.getByRole("group", { name: "Sign out everywhere else?" }));
     await expect(confirmAll).toContainText("This browser stays signed in.");
+    await proof("sign-out-everywhere-confirm", a);
     step(`  confirm: "${(await confirmAll.innerText()).split("\n").find((l) => l.startsWith("Sign out every other")) ?? ""}"`);
     await confirmAll.getByRole("button", { name: "Sign out everywhere else" }).click();
     await expect(items).toHaveCount(1, { timeout: 10000 });
@@ -137,6 +149,7 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
     await pw.fill(PASS);
     await del.getByRole("button", { name: "Delete my account" }).last().click();
     await expect(a.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 15000 });
+    await proof("deleted-signed-out", a);
     deleted = true;
     const gone = await accountId(RENAMED);
     const relog = await fetch(`${env.API_URL}/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: RENAMED, password: PASS }) });
@@ -145,8 +158,12 @@ module.exports = async ({ page, ctx, env, proof, api, step, expect }) => {
   } finally {
     for (const c of opened) await c.close().catch(() => {});
     if (!deleted) {
-      const id = (await accountId(RENAMED)) ?? (await accountId(MEMBER));
-      step(`cleanup: DELETE /auth/accounts/<member>: HTTP ${id ? (await api("DELETE", `/auth/accounts/${id}`)).status : "no account"}`);
+      // The id from registration, so a failed lookup can't skip the delete.
+      await tidy("DELETE /auth/accounts/<member>", async () => {
+        const r = await api("DELETE", `/auth/accounts/${memberId}`);
+        if (r.status >= 300 && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+        return `HTTP ${r.status}`;
+      });
     }
   }
 };

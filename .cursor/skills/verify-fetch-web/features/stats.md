@@ -33,7 +33,8 @@ The journey:
 - checks the review line, Most watched, and the day chart adding up to 3;
 - checks All time: 2, 1, 3, "3 plays", "3 days", "3 days", and the "3-day streak"
   milestone;
-- checks the API (`playsThisWeek 3`);
+- checks the API (`totalMovies 2`, `totalEpisodes 1`, `totalPlays 3`,
+  `playsThisWeek 3`);
 - follows this month's bar to History.
 
 Cleanup deletes the watches.
@@ -42,9 +43,9 @@ Cleanup deletes the watches.
 
 - Without TMDB, "Hours watched" stays 0 (runtimes come from TMDB). Genres,
   networks and posters don't show either.
-- The figures are date-relative, so the seeds are too. On 1 or 2 January the
-  first seeds fall in last year, and "<year> in review" won't say "2 films and 1
-  episode."; run it on another day, or read the previous year from the
-  combobox.
+- The figures are date-relative, so the seeds are too. On the 1st or 2nd of a
+  month (UTC) the seeds cross into the month before (on 1–2 January, the year
+  before), and neither year's review nor one month bar holds all three. The
+  journey stops with a precondition failure then: run it on another day.
 - `innerText` of a figure has a newline between number and unit ("3\nplays").
   Normalise whitespace.

@@ -57,6 +57,13 @@ async function api(method, p, body, token = env.API_TOKEN) {
   let json; try { json = JSON.parse(text); } catch { json = text; }
   return { status: res.status, body: json };
 }
+// api() that throws unless the answer is 2xx: for preconditions, readbacks and
+// cleanup, where a 429 or 500 must not pass as "nothing there" or "done".
+async function must(method, p, body, token) {
+  const r = await api(method, p, body, token);
+  if (r.status < 200 || r.status >= 300) throw new Error(`${method} ${p.replace(/\/[0-9a-f-]{20,}/gi, "/<id>")} → HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+  return r;
+}
 
 async function withPage(fresh, fn) {
   const browser = await chromium.launch();
@@ -80,15 +87,24 @@ async function withPage(fresh, fn) {
     log(`- proof \`${path.basename(base)}\` at ${target.url()}`);
   };
   const step = (text) => log(`- ${text}`);
+  // Cleanup: tidy(label, fn) runs one cleanup operation and records a failure
+  // instead of throwing, so the other operations still run and the journey's
+  // own error (if any) is the one reported. Any failure fails the run.
+  const leftovers = [];
+  const tidy = async (label, fn) => {
+    try { const said = await fn(); step(`cleanup: ${label}${said ? ` — ${said}` : ""}`); }
+    catch (e) { leftovers.push(label); step(`cleanup FAILED: ${label} — ${String(e.message || e).split("\n")[0]}`); }
+  };
   log(`\n## ${journeyName} — run ${env.RUN_ID}, checkout ${env.GIT_SHA}, ${new Date().toISOString()}`);
   try {
-    await fn({ page, ctx, env, proof, api, step, expect, outDir });
+    await fn({ page, ctx, env, proof, api, must, tidy, step, expect, outDir });
+    if (leftovers.length) throw new Error(`cleanup incomplete: ${leftovers.join("; ")}`);
     // Only `signin` writes the saved session; journeys never replace it.
     if (cmd === "signin") await ctx.storageState({ path: statePath });
     log(`- RESULT: PASS`);
   } catch (e) {
     try { await proof("failure"); } catch {}
-    log(`- RESULT: FAIL — ${String(e.message || e).split("\n")[0]}`);
+    log(`- RESULT: FAIL — ${String(e.message || e).split("\n")[0]}${leftovers.length && !/^cleanup incomplete/.test(e.message) ? ` (and cleanup incomplete: ${leftovers.join("; ")})` : ""}`);
     process.exitCode = 1;
   } finally {
     await browser.close();
@@ -131,5 +147,6 @@ async function signin({ page, env, proof, step, expect }) {
 })()
   // Exit once the run is over, even if a journey left a stand-in server open
   // (one that throws before its own cleanup would otherwise hang here).
-  .then(() => process.exit(process.exitCode ?? 0))
-  .catch((e) => { console.error(e); process.exit(1); });
+  // Exit after stdout drains, so a piped reader still gets the RESULT line.
+  .then(() => process.stdout.write("", () => process.exit(process.exitCode ?? 0)))
+  .catch((e) => { console.error(e); process.stdout.write("", () => process.exit(1)); });

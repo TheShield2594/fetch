@@ -5,8 +5,8 @@
 // every proof. The feed's events come from TMDB air dates, so offline it is an
 // empty calendar.
 // Needs a seeded run and `web.cjs RUN_ID signin` (the admin).
-module.exports = async ({ page, api, proof, step, expect }) => {
-  const state = async () => (await api("GET", "/calendar/feed")).body;
+module.exports = async ({ page, must, tidy, proof, step, expect }) => {
+  const state = async () => (await must("GET", "/calendar/feed")).body;
   if ((await state())?.path) throw new Error("precondition: the calendar feed is already on");
   const shot = async (name) => {
     await page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/calendar\.ics/.test(el.value)) el.value = "[masked]/calendar.ics"; }));
@@ -22,6 +22,8 @@ module.exports = async ({ page, api, proof, step, expect }) => {
   try {
     await page.goto("/settings?section=calendar-feed");
     const r = page.getByRole("region", { name: "Calendar feed" });
+    await expect(r.getByRole("button", { name: "Turn on the calendar feed" })).toBeVisible();
+    await proof("before");
     await r.getByRole("button", { name: "Turn on the calendar feed" }).click();
     const box = r.getByRole("textbox", { name: "Calendar feed address" });
     await expect(box).toHaveValue(/\/calendar\/feed\/.+\/calendar\.ics$/);
@@ -34,27 +36,35 @@ module.exports = async ({ page, api, proof, step, expect }) => {
 
     await r.getByRole("button", { name: "Replace address" }).click();
     const c1 = r.getByRole("group", { name: "Replace the calendar feed address?" }).or(r.getByRole("alertdialog", { name: "Replace the calendar feed address?" }));
+    await expect(c1).toBeVisible();
+    await shot("replace-confirm");
     await c1.getByRole("button", { name: "Replace address" }).click();
+    // A real address again (the masked value doesn't match), and not the old one.
+    await expect(box).toHaveValue(/\/calendar\/feed\/.+\/calendar\.ics$/);
     await expect(box).not.toHaveValue(url1);
     const url2 = await box.inputValue();
     const old = await read(url1);
     const f2 = await read(url2);
     step(`"Replace address" → confirm "Replace the calendar feed address?" → "Replace address": a new address (differs: ${url1 !== url2}); the old one → HTTP ${old.status}, the new one → HTTP ${f2.status}`);
-    if (old.status === 200 || f2.status !== 200) throw new Error("Replace didn't retire the old address");
+    if (old.status !== 404 || f2.status !== 200) throw new Error("Replace didn't retire the old address");
     await shot("replaced");
 
     await r.getByRole("button", { name: "Turn off" }).click();
     const c2 = r.getByRole("group", { name: "Turn off the calendar feed?" }).or(r.getByRole("alertdialog", { name: "Turn off the calendar feed?" }));
+    await expect(c2).toBeVisible();
+    await shot("turn-off-confirm");
     await c2.getByRole("button", { name: "Turn off" }).click();
     await expect(r.getByRole("button", { name: "Turn on the calendar feed" })).toBeVisible();
     const off = await read(url2);
     step(`"Turn off" → confirm "Turn off the calendar feed?" → "Turn off": the button "Turn on the calendar feed" is back; the last address → HTTP ${off.status}; API ${JSON.stringify(await state()).replace(/"path":"[^"]+"/, '"path":"<masked>"')}`);
-    if (off.status === 200) throw new Error("the feed still answers after Turn off");
+    if (off.status !== 404) throw new Error("the feed still answers after Turn off");
     await shot("off");
   } catch (e) {
     await page.evaluate(() => document.querySelectorAll("input").forEach((el) => { if (/calendar\.ics/.test(el.value)) el.value = "[masked]"; })).catch(() => {});
     throw e;
   } finally {
-    if ((await state())?.path) await api("DELETE", "/calendar/feed");
+    await tidy("calendar feed", async () => {
+      if ((await state())?.path) { await must("DELETE", "/calendar/feed"); return "DELETE /calendar/feed"; }
+    });
   }
 };

@@ -11,25 +11,35 @@ const path = require("path");
 const FILM = { imdbId: "kitsu:990011", name: "Paprika" };
 const SHOW = { imdbId: "kitsu:990012", name: "Night Shift" };
 
-module.exports = async ({ page, api, proof, step, expect, outDir }) => {
-  const history = async () => (await api("GET", "/watch/history?limit=200")).body.history ?? [];
+module.exports = async ({ page, must, tidy, proof, step, expect, outDir }) => {
+  const history = async () => {
+    const h = (await must("GET", "/watch/history?limit=200")).body?.history;
+    if (!Array.isArray(h)) throw new Error("GET /watch/history has no history list");
+    return h;
+  };
   if ((await history()).length) throw new Error("precondition: Default's watch history isn't empty");
-  const profiles = (await api("GET", "/profiles")).body.profiles;
-  const me = profiles[0];
-  const lists = (await api("GET", "/lists")).body.lists ?? [];
-  const watchlist = lists.find((l) => l.name === "Watchlist");
-  await api("POST", "/watch", { type: "movie", ...FILM, watchedAt: "2026-11-20T20:00:00.000Z" });
-  await api("POST", "/watch", { type: "episode", ...SHOW, season: 1, episode: 1, watchedAt: "2026-11-21T20:00:00.000Z" });
-  const add = watchlist ? await api("POST", `/lists/${watchlist.id}/items`, { imdbId: "kitsu:990013", type: "movie", name: "Perfect Blue" }) : { status: 0 };
-  step(`precondition (API): ${me.name} watched "${FILM.name}" (film) and "${SHOW.name}" S1E1; Watchlist + "Perfect Blue" → HTTP ${add.status}`);
+  const me = (await must("GET", "/profiles")).body?.profiles?.[0];
+  if (!me) throw new Error("precondition: GET /profiles lists no profile");
+  const watchlist = ((await must("GET", "/lists")).body?.lists ?? []).find((l) => l.name === "Watchlist");
+  if (!watchlist) throw new Error("precondition: Default has no Watchlist");
   const NEW = `${me.name} Renamed`;
   const main = page.getByRole("main");
+  let listed = false;
 
+  // Seeding is inside try: a half-done seed is cleaned up too.
   try {
+    await must("POST", "/watch", { type: "movie", ...FILM, watchedAt: "2026-11-20T20:00:00.000Z" });
+    await must("POST", "/watch", { type: "episode", ...SHOW, season: 1, episode: 1, watchedAt: "2026-11-21T20:00:00.000Z" });
+    await must("POST", `/lists/${watchlist.id}/items`, { imdbId: "kitsu:990013", type: "movie", name: "Perfect Blue" });
+    listed = true;
+    step(`precondition (API): ${me.name} watched "${FILM.name}" (film) and "${SHOW.name}" S1E1; Watchlist + "Perfect Blue"`);
+
     await page.goto("/");
     await page.getByRole("button", { name: `Profile menu, ${me.name}` }).click();
     const panel = page.getByRole("dialog");
     const toProfile = panel.getByRole("link", { name: /Your profile/ });
+    await expect(toProfile).toBeVisible();
+    await proof("profile-menu");
     step(`"Profile menu, ${me.name}" → the panel's first link: "${(await toProfile.innerText()).replace(/\s+/g, " ").trim()}"`);
     await toProfile.click();
     await expect(page).toHaveURL(/\/profile$/);
@@ -43,7 +53,7 @@ module.exports = async ({ page, api, proof, step, expect, outDir }) => {
     if (counts.Films !== "1" || counts.Episodes !== "1") throw new Error("Watched counts don't match the two seeded watches");
     const listItems = (await main.getByRole("region", { name: "Lists" }).getByRole("listitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     step(`/profile › "Lists": ${JSON.stringify(listItems)}`);
-    if (watchlist && add.status < 300 && !listItems.some((t) => /^Watchlist 1 title/.test(t))) throw new Error("Lists doesn't count the Watchlist title");
+    if (!listItems.some((t) => /^Watchlist 1 title/.test(t))) throw new Error("Lists doesn't count the Watchlist title");
     const svc = (await main.getByRole("region", { name: "Connected services" }).getByRole("listitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     step(`/profile › "Connected services": ${JSON.stringify(svc)}`);
     await proof("profile");
@@ -58,19 +68,24 @@ module.exports = async ({ page, api, proof, step, expect, outDir }) => {
     await dlg.getByRole("button", { name: "Save changes" }).click();
     await expect(dlg).toBeHidden();
     await expect(main.getByRole("heading", { name: NEW, level: 1 })).toBeVisible();
-    const apiName = (await api("GET", "/profiles")).body.profiles.find((p) => p.id === me.id)?.name;
+    const apiName = (await must("GET", "/profiles")).body.profiles.find((p) => p.id === me.id)?.name;
     step(`"Edit profile" (dialog "${dlgName}") → name "${NEW}" → "Save changes": the heading and the API say "${apiName}"`);
     if (apiName !== NEW) throw new Error("the rename didn't reach the API");
+    await proof("renamed");
 
     // Export.
     const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: `Export ${NEW}'s data` }).click()]);
     const file = path.join(outDir, "profile-export.json");
     await download.saveAs(file);
     const data = JSON.parse(fs.readFileSync(file, "utf8"));
-    const text = JSON.stringify(data);
-    const has = [FILM.imdbId, SHOW.imdbId].map((id) => text.includes(id));
-    step(`"Export ${NEW}'s data" → downloads "${download.suggestedFilename()}" (${fs.statSync(file).size} bytes; top-level keys ${JSON.stringify(Object.keys(data).slice(0, 10))}); holds ${FILM.name} ${has[0]}, ${SHOW.name} ${has[1]}`);
-    if (!has.every(Boolean)) throw new Error("the export is missing a watch");
+    // The watches themselves: seriesProgress also names the show, so read watchEvents.
+    const ev = Array.isArray(data.watchEvents) ? data.watchEvents : [];
+    const has = [
+      ev.some((e) => e.imdbId === FILM.imdbId && e.type === "movie"),
+      ev.some((e) => e.imdbId === SHOW.imdbId && e.type === "episode" && e.season === 1 && e.episode === 1),
+    ];
+    step(`"Export ${NEW}'s data" → downloads "${download.suggestedFilename()}" (${fs.statSync(file).size} bytes; top-level keys ${JSON.stringify(Object.keys(data).slice(0, 10))}); watchEvents ${ev.length}: ${FILM.name} (movie) ${has[0]}, ${SHOW.name} S1E1 (episode) ${has[1]}`);
+    if (ev.length !== 2 || !has.every(Boolean)) throw new Error("the export's watchEvents don't hold the two watches");
 
     // Switch profile.
     await main.getByRole("button", { name: "Switch profile" }).click();
@@ -80,10 +95,13 @@ module.exports = async ({ page, api, proof, step, expect, outDir }) => {
     await proof("switch-profile");
     await page.keyboard.press("Escape");
   } finally {
-    await api("PATCH", `/profiles/${me.id}`, { name: me.name });
-    for (const e of await history()) await api("DELETE", `/watch/${e.id}`);
-    if (watchlist) {
-      await api("DELETE", `/lists/${watchlist.id}/items/movie/kitsu:990013`);
-    }
+    await tidy(`profile name back to "${me.name}"`, async () => { await must("PATCH", `/profiles/${me.id}`, { name: me.name }); });
+    await tidy("delete the seeded watches", async () => {
+      const left = await history();
+      for (const e of left) await must("DELETE", `/watch/${e.id}`);
+      if ((await history()).length) throw new Error("history still not empty");
+      return `${left.length} deleted`;
+    });
+    if (listed) await tidy("Perfect Blue off the Watchlist", async () => { await must("DELETE", `/lists/${watchlist.id}/items/movie/kitsu:990013`); });
   }
 };

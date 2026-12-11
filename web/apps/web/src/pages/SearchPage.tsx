@@ -40,6 +40,7 @@ import { SegmentedControl, type SegmentedOption } from "../components/SegmentedC
 import { SelectField } from "../components/SelectField";
 import { PosterGrid } from "../components/PosterGrid";
 import { kindWord, metaRun, PosterCard, PosterCardSkeleton } from "../components/PosterCard";
+import { cacheKeys } from "../utils/cacheKeys";
 
 /*
  * Search.
@@ -257,7 +258,7 @@ export function SearchPage() {
   // What has been watched, for the cards' ticks (#1089) — the answer Discover
   // keeps for its own `seen`, under its key, so either page reuses the
   // other's. Best-effort: without it the cards simply carry no tick.
-  const [watchedTitles, setWatchedTitles, watchedMeta] = useCachedState<string[]>("dash:watched-titles", []);
+  const [watchedTitles, setWatchedTitles, watchedMeta] = useCachedState<string[]>(cacheKeys.watchedTitles, []);
   const watchedFresh = watchedMeta.isFresh;
   useEffect(() => {
     if (watchedFresh()) return;

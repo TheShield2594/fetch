@@ -1,5 +1,6 @@
 import { getCacheScope, isFresh, writeCacheForScope } from "./dataCache";
 import { PAGE_SIZE as HISTORY_PAGE_SIZE } from "../pages/history-paging";
+import { cacheKeys, type AnyCacheKey } from "./cacheKeys";
 
 // Every route but Discover is code-split, so the first visit to one spends
 // a network round trip fetching its chunk *before* the page mounts and can even
@@ -46,26 +47,6 @@ export const loadLandingPage = () => import("../pages/LandingPage");
 export const loadDetailPanel = () => import("../components/media-detail/DetailPanel");
 export const loadCommandPalette = () => import("../components/CommandPalette");
 
-/**
- * The agenda's cache key: its range *and* the day it starts on.
- *
- * The agenda is "the next N days from today", so the same range asked on
- * another day is another question. Keyed on the range alone, a fresh entry
- * from just before midnight answered for the day after, and the newly
- * in-range last day was never asked for. Local day, as the page counts days.
- */
-export function calendarAgendaCacheKey(days: number, today: Date = new Date()): string {
-  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  return `calendar:entries:${day}:${days}`;
-}
-
-/**
- * Whether the server had more history past the cached first page under
- * `history:events:<filter>` — kept beside the rows because the rows on screen
- * can be edited locally (a delete) and stop saying so.
- */
-export const historyHasMoreCacheKey = (filter: string): string => `history:more:${filter}`;
-
 // Warming the chunk only removes half the wait: the page still mounts with an
 // empty cache and starts its requests from zero. These fill the data cache under
 // the same keys the pages read, so arriving finds both the code and the answer
@@ -88,20 +69,20 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
       api.getSeriesProgress(),
       api.getWatchHistory(20),
     ]);
-    writeCacheForScope(scope, "dash:progress", progress);
-    writeCacheForScope(scope, "dash:history", history);
+    writeCacheForScope(scope, cacheKeys.progress, progress);
+    writeCacheForScope(scope, cacheKeys.history, history);
   },
   "/lists": async (scope) => {
     const { api } = await import("../api");
     const { lists } = await api.getLists(undefined, { covers: true });
-    writeCacheForScope(scope, "lists:all", lists);
+    writeCacheForScope(scope, cacheKeys.listsAll, lists);
   },
   // 30 days is the calendar's default agenda range, so this is the answer the
   // page opens with. Pick another range and it fetches that one itself.
   "/calendar": async (scope) => {
     const { api } = await import("../api");
     // The key is taken before the request, for the day the request is asked on.
-    const key = calendarAgendaCacheKey(30);
+    const key = cacheKeys.calendarAgenda(30);
     const { agendaWindow } = await import("./calendarDate");
     const range = agendaWindow(30);
     const { calendar } = await api.getCalendar(range.days, range.start);
@@ -122,15 +103,15 @@ const ROUTE_DATA_WARMERS: Record<string, (scope: string) => Promise<void>> = {
   "/history": async (scope) => {
     const { api } = await import("../api");
     const page = await api.getWatchHistory(HISTORY_PAGE_SIZE);
-    writeCacheForScope(scope, "history:events:all", page);
+    writeCacheForScope(scope, cacheKeys.historyEvents("all"), page);
     // A raw server page, so its length still says whether more exist.
-    writeCacheForScope(scope, historyHasMoreCacheKey("all"), page.length >= HISTORY_PAGE_SIZE);
+    writeCacheForScope(scope, cacheKeys.historyHasMore("all"), page.length >= HISTORY_PAGE_SIZE);
   },
   "/stats": async (scope) => {
     const { api } = await import("../api");
     const [summary, detailed] = await Promise.all([api.getWatchStats(), api.getDetailedStats()]);
-    writeCacheForScope(scope, "stats:summary", summary);
-    writeCacheForScope(scope, "stats:detailed", detailed);
+    writeCacheForScope(scope, cacheKeys.statsSummary, summary);
+    writeCacheForScope(scope, cacheKeys.statsDetailed, detailed);
   },
 };
 
@@ -179,12 +160,12 @@ export function prefetchRoute(path: string): void {
 // The key whose freshness stands in for "this page already has what it opens
 // with". Hovering a page visited a moment ago should cost no request at all.
 // A function where the key depends on the day it is asked.
-const PRIMARY_DATA_KEY: Record<string, string | (() => string)> = {
-  "/discover": "dash:progress",
-  "/lists": "lists:all",
-  "/calendar": () => calendarAgendaCacheKey(30),
-  "/history": "history:events:all",
-  "/stats": "stats:summary",
+const PRIMARY_DATA_KEY: Record<string, AnyCacheKey | (() => AnyCacheKey)> = {
+  "/discover": cacheKeys.progress,
+  "/lists": cacheKeys.listsAll,
+  "/calendar": () => cacheKeys.calendarAgenda(30),
+  "/history": cacheKeys.historyEvents("all"),
+  "/stats": cacheKeys.statsSummary,
 };
 
 const warmersInFlight = new Set<string>();

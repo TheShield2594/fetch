@@ -6,6 +6,7 @@ import { TitlePanelProvider } from "../components/media-detail/titlePanel";
 import { ApiError, type CatalogList, type ListItemWithMeta, OfflineWriteQueuedError, type PlaybackProgress, type SeriesProgress } from "../api";
 import { ToastProvider } from "../hooks/useToast";
 import { ShelfPage } from "./ShelfPage";
+import { cachePrefixes } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -190,7 +191,7 @@ describe("ShelfPage", () => {
     const progressCalls = getSeriesProgress.mock.calls.length;
 
     // What logging a watch does (`invalidatedCachePrefixes`).
-    invalidate("dash:");
+    invalidate(cachePrefixes.dash);
     renderShelf();
     await waitFor(() => expect(getSeriesProgress).toHaveBeenCalledTimes(progressCalls + 1));
   });

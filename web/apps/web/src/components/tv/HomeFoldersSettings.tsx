@@ -56,6 +56,7 @@ import { PreviewAsProfile, SourcePreview } from "./SourcePreview";
 import { homeFoldersApi } from "../../api/homeFolders";
 import { ImportPanel, SharePanel } from "./HomeFoldersTransfer";
 import { type BoardSpot, moveFolder, TILE_ASPECT } from "../../utils/homeFolderBoard";
+import { storageKeys } from "../../utils/cacheKeys";
 
 const isDiscover = (source: CollectionSource) => source.provider === "tmdb" && (source.tmdbSourceType ?? "DISCOVER") === "DISCOVER";
 
@@ -496,7 +497,7 @@ function SourceBuilder({
 
 // ─── What Home folders are ───
 
-const INTRO_KEY = "fetch:home-folders-intro-hidden";
+const INTRO_KEY = storageKeys.homeFoldersIntroHidden;
 
 /**
  * A picture of the TV's Home with a folder row on it, and the three sentences

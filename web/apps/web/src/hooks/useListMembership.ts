@@ -3,6 +3,8 @@ import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType 
 import { getCacheScope, readCache, writeCacheForScope } from "../utils/dataCache";
 import type { ShowToast } from "./useToast";
 import { userMessage } from "../utils/userMessage";
+import { cacheKeys } from "../utils/cacheKeys";
+import type { CacheKey } from "../utils/cacheKeys";
 
 /**
  * "Put this title in that list" and "take it out again" — the one
@@ -75,8 +77,8 @@ const alreadyThere = (error: unknown, member: boolean) =>
  * there, and a patch from a copy taken before the request could only put an
  * older one back over it.
  */
-const RAIL_KEYS = ["lists:all"];
-type RailBases = [key: string, before: CatalogList[] | undefined][];
+const RAIL_KEYS = [cacheKeys.listsAll];
+type RailBases = [key: CacheKey<CatalogList[]>, before: CatalogList[] | undefined][];
 const readRailBases = (): RailBases => RAIL_KEYS.map((key) => [key, readCache<CatalogList[]>(key)]);
 const adjustCachedListCount = (bases: RailBases, scope: string, listId: string, delta: number) => {
   for (const [key, before] of bases) {
@@ -96,7 +98,7 @@ const adjustCachedListCount = (bases: RailBases, scope: string, listId: string, 
 // filed isn't duplicated or overwritten by this one.
 const appendCachedList = (before: CatalogList[] | undefined, scope: string, list: CatalogList) => {
   if (!before || before.some((existing) => existing.id === list.id)) return;
-  writeCacheForScope(scope, "lists:all", [...before, list]);
+  writeCacheForScope(scope, cacheKeys.listsAll, [...before, list]);
 };
 
 export function useListMembership(notify: ShowToast) {
@@ -203,7 +205,7 @@ export function useListMembership(notify: ShowToast) {
       if (!name) return null;
       // #1063: same capture as `setMembership` — both of this flow's writes
       // drop "lists:all" as they land.
-      const railLists = readCache<CatalogList[]>("lists:all");
+      const railLists = readCache<CatalogList[]>(cacheKeys.listsAll);
       const scope = getCacheScope();
       let list: CatalogList;
       try {

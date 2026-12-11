@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import type { CatalogList } from "../api";
 import { invalidate } from "../utils/dataCache";
 import { PIN_KEY, SIDEBAR_MANAGE_ITEMS, SIDEBAR_NAV_ITEMS, Sidebar, initialPinned } from "./Sidebar";
+import { cachePrefixes } from "../utils/cacheKeys";
 
 // The rail reads two things besides its routes: the profile's lists, which it
 // fetches itself (they are on screen long before anyone visits /lists), and the
@@ -147,7 +148,7 @@ describe("Sidebar", () => {
     expect(await within(nav).findByRole("link", { name: /Sam's picks/ })).toHaveTextContent("4");
 
     lists.shared = [shared(5)];
-    act(() => invalidate("lists:"));
+    act(() => invalidate(cachePrefixes.lists));
 
     await waitFor(() => expect(within(nav).getByRole("link", { name: /Sam's picks/ })).toHaveTextContent("5"));
   });
@@ -162,10 +163,10 @@ describe("Sidebar", () => {
 
     const answers: Array<(value: { lists: CatalogList[] }) => void> = [];
     lists.respondShared = () => new Promise((resolve) => answers.push(resolve));
-    act(() => invalidate("lists:"));
+    act(() => invalidate(cachePrefixes.lists));
     await waitFor(() => expect(answers).toHaveLength(1));
     // The cache entry is gone while that request runs; this one must still be heard.
-    act(() => invalidate("lists:"));
+    act(() => invalidate(cachePrefixes.lists));
     await waitFor(() => expect(answers).toHaveLength(2));
 
     await act(async () => answers[1]!({ lists: [shared(6)] }));
@@ -183,11 +184,11 @@ describe("Sidebar", () => {
 
     const answers: Array<(value: { lists: CatalogList[] }) => void> = [];
     lists.respondShared = () => new Promise((resolve) => answers.push(resolve));
-    act(() => invalidate("lists:"));
+    act(() => invalidate(cachePrefixes.lists));
     await waitFor(() => expect(answers).toHaveLength(1));
     // Outside act, so React has not rendered or run cleanups when the old
     // answer lands right after the second invalidation.
-    invalidate("lists:");
+    invalidate(cachePrefixes.lists);
     answers[0]!({ lists: [shared(5)] });
     await act(async () => {});
     await waitFor(() => expect(answers).toHaveLength(2));

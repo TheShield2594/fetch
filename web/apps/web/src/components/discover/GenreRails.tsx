@@ -6,6 +6,7 @@ import { browseGenre } from "../../utils/genres";
 import { DiscoverRail } from "./DiscoverRail";
 import { interleave } from "./interleave";
 import { type RailContext, useLoadIfStale } from "./railSection";
+import { cacheKeys, type GenrePick } from "../../utils/cacheKeys";
 
 /*
  * Genre rails (#1297): the profile's two most-watched genres, each one rail
@@ -22,8 +23,6 @@ import { type RailContext, useLoadIfStale } from "./railSection";
 export const MIN_WATCHES_FOR_GENRES = 10;
 const GENRE_RAILS = 2;
 
-/** A genre as Stats names it, and the name Search's browse takes for it. */
-type GenrePick = { genre: string; browse: string };
 
 /**
  * The first `count` genres, most watched first, that Search can browse:
@@ -56,7 +55,7 @@ const fromSearchResult = (r: SearchResult): TrendingMeta => ({
 function useGenreSection(pick: GenrePick | undefined) {
   const browse = pick?.browse;
   const section = useDiscoverSection<TrendingMeta[]>(
-    `dash:genre:${browse ?? ""}`,
+    cacheKeys.genre(browse ?? ""),
     [],
     useCallback(async () => {
       if (!browse) return [];
@@ -79,7 +78,7 @@ export function GenreRails({ exclude, unseen, onSelect, cardState }: RailContext
   // Which genres, from the profile's history. The counts are only asked for
   // once the history is long enough to have any.
   const picks = useDiscoverSection<GenrePick[]>(
-    "dash:genre-picks",
+    cacheKeys.genrePicks,
     [],
     useCallback(async () => {
       const stats = await api.getWatchStats();

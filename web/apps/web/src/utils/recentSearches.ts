@@ -1,4 +1,5 @@
 import { getCacheScope } from "./dataCache";
+import { storageKeys } from "./cacheKeys";
 
 /**
  * The last few things searched for, so the Search page has something to offer
@@ -10,7 +11,7 @@ import { getCacheScope } from "./dataCache";
  */
 
 const LIMIT = 8;
-const key = () => `fetch:recent-searches:${getCacheScope()}`;
+const key = () => storageKeys.recentSearches(getCacheScope());
 
 export function loadRecentSearches(): string[] {
   try {

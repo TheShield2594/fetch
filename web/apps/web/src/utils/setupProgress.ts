@@ -1,4 +1,5 @@
 import { runtimeConfig } from "../api";
+import { storageKeys } from "./cacheKeys";
 
 /**
  * How far the admin's first run got, so a reload, a crash or a closed tab
@@ -13,7 +14,7 @@ export type SetupProgressStep = "profile" | "tmdb" | "history" | "tv" | "done";
 
 export type SetupProgress = { step: SetupProgressStep; dismissed: boolean };
 
-const KEY = "fetch_setup_progress";
+const KEY = storageKeys.setupProgress;
 const STEPS: readonly SetupProgressStep[] = ["profile", "tmdb", "history", "tv", "done"];
 
 /** Raised on `window` when the Shelf's card asks for the wizard back. */

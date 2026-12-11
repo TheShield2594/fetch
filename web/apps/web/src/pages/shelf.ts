@@ -1,4 +1,5 @@
 import type { CheckIn, ListItemWithMeta, PlaybackProgress, SearchResult, SeriesProgress } from "../api";
+import { cacheKeys } from "../utils/cacheKeys";
 
 /*
  * The Shelf's data model: one row shape for everything the app tracks.
@@ -22,7 +23,7 @@ import type { CheckIn, ListItemWithMeta, PlaybackProgress, SearchResult, SeriesP
  * The Shelf's library — every title in every list — as it caches it
  * (ShelfPage). The ⌘K palette reads it too (#1208, utils/libraryMatches).
  */
-export const SHELF_ITEMS_CACHE_KEY = "shelf:items";
+export const SHELF_ITEMS_CACHE_KEY = cacheKeys.shelfItems;
 
 /** Books are in the redesign but not in the schema, so there are two. */
 export type ShelfKind = "show" | "film";

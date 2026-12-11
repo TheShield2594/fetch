@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { first } from "./test/present";
+import { cacheKeys } from "./utils/cacheKeys";
+import { looseCacheKey } from "./test/cacheKeys";
 
 /*
  * Waiting on the service worker's cache invalidation.
@@ -208,12 +210,12 @@ describe("onQueuedWritesReplayed", () => {
     const { onQueuedWritesReplayed } = await loadApi();
     const { readCache, resetDataCacheForTests, writeCache } = await import("./utils/dataCache");
     resetDataCacheForTests();
-    writeCache("dash:progress", [{ imdbId: "tt1" }]);
+    writeCache(looseCacheKey(cacheKeys.progress), [{ imdbId: "tt1" }]);
 
     onQueuedWritesReplayed(vi.fn());
     worker.send({ type: "QUEUED_WRITES_REPLAYED", replayed: 1, rejected: 0 });
 
-    expect(readCache("dash:progress")).toBeUndefined();
+    expect(readCache(cacheKeys.progress)).toBeUndefined();
   });
 
   it("raises the stale-watch-state event when a queued write was refused", async () => {

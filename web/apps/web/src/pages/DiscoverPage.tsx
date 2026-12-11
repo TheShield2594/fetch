@@ -4,10 +4,8 @@ import {
   api,
   ApiError,
   type CalendarEntry,
-  type CatalogList,
   type CheckIn,
   type ListItemWithMeta,
-  type MediaType,
   runtimeConfig,
   type ScrobbleSession,
   type SearchResult,
@@ -51,6 +49,7 @@ import { NowPlayingList } from "../components/discover/NowPlayingList";
 import { NowWatchingHero } from "../components/discover/NowWatchingHero";
 import { UpcomingTimeline } from "../components/discover/UpcomingTimeline";
 import { agendaWindow } from "../utils/calendarDate";
+import { cacheKeys, storageKeys, type BecauseYouWatched, type DiscoverWatchlist, type ListMembershipState, type TrendingWindow } from "../utils/cacheKeys";
 
 /*
  * Discover: things the viewer has not seen.
@@ -70,13 +69,7 @@ import { agendaWindow } from "../utils/calendarDate";
 type AiRecommendationsResponse = { metas: TrendingMeta[]; reasons?: Record<string, string> | undefined };
 
 /** The watchlist, if the profile has one, and what is on it. */
-type Watchlist = { list: Pick<CatalogList, "id" | "name"> | null; items: TrendingMeta[] };
-
-/** Every list, and which of them each title (`type:imdbId`) is in, for the cards' add-to-list panel. */
-type ListMembershipState = { lists: CatalogList[]; members: Record<string, string[]> };
-
-/** "Because you watched X": the title the rail is seeded from, and its neighbours. */
-type BecauseYouWatched = { seed: { imdbId: string; type: MediaType; name: string } | null; metas: TrendingMeta[] };
+type Watchlist = DiscoverWatchlist;
 
 
 const fromListItem = (item: ListItemWithMeta): TrendingMeta => ({
@@ -106,8 +99,6 @@ function seedFrom(history: WatchEvent[]): BecauseYouWatched["seed"] {
  * so a switch is a different question with its own cache entry rather than an
  * overwrite of the one answer kept so far.
  */
-type TrendingWindow = "day" | "week";
-
 const TRENDING_WINDOW_OPTIONS: readonly SegmentedOption<TrendingWindow>[] = [
   { value: "day", label: "Today" },
   { value: "week", label: "This week" },
@@ -123,7 +114,7 @@ const windowWords = (window: TrendingWindow) => (window === "day" ? "today" : "t
  * that refuses (private mode, a full quota) costs the memory of the choice,
  * never the page.
  */
-const trendingWindowKey = () => `fetch:discover-trending-window:${getCacheScope()}`;
+const trendingWindowKey = () => storageKeys.discoverTrendingWindow(getCacheScope());
 
 function loadTrendingWindow(): TrendingWindow {
   try {
@@ -145,26 +136,26 @@ function saveTrendingWindow(next: TrendingWindow): void {
  * What the page opens with, cached under these keys. All of them fresh and the
  * mount asks for none of them again (#976); see `allFresh`.
  */
-const AI_CONFIG_CACHE_KEY = "dash:ai-config";
+const AI_CONFIG_CACHE_KEY = cacheKeys.aiConfig;
 /** Shared with the Shelf, which asks the same question. */
-const CHECKIN_CACHE_KEY = "dash:checkin";
-const NOW_PLAYING_CACHE_KEY = "dash:now-playing";
+const CHECKIN_CACHE_KEY = cacheKeys.checkin;
+const NOW_PLAYING_CACHE_KEY = cacheKeys.nowPlaying;
 // The watched titles are one of `load`'s answers too: with them missing (an
 // earlier request for them failed), the page loads again rather than letting
 // the lead settle without them (#1083).
-const MAIN_LOAD_KEYS = ["dash:progress", "dash:history", "dash:watched-titles", CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
+const MAIN_LOAD_KEYS = [cacheKeys.progress, cacheKeys.history, cacheKeys.watchedTitles, CHECKIN_CACHE_KEY, NOW_PLAYING_CACHE_KEY] as const;
 
 export function DiscoverPage() {
   const { isAdmin } = useAccount();
   // Each section keeps its data in the shared cache, so leaving Discover and
   // coming back paints the same content in the first frame rather than
   // spinning while the requests it already made are made again.
-  const [progress, setProgress, progressMeta] = useCachedState<SeriesProgress[]>("dash:progress", []);
-  const [history, setHistory, historyMeta] = useCachedState<WatchEvent[]>("dash:history", []);
+  const [progress, setProgress, progressMeta] = useCachedState<SeriesProgress[]>(cacheKeys.progress, []);
+  const [history, setHistory, historyMeta] = useCachedState<WatchEvent[]>(cacheKeys.history, []);
   // Every title ever watched, for `seen`. `history` is only the newest page, the
   // seed for "Because you watched": a film watched before it would otherwise
   // come back as the lead or in a trending rail.
-  const [watchedTitles, setWatchedTitles, watchedTitlesMeta] = useCachedState<string[]>("dash:watched-titles", []);
+  const [watchedTitles, setWatchedTitles, watchedTitlesMeta] = useCachedState<string[]>(cacheKeys.watchedTitles, []);
   // Whether `seen` stands on an answer — cached or from this mount's load,
   // successful or not — so the lead can choose its titles (#1083). The cached
   // fast path needs every list `seen` is built from: progress and history
@@ -195,8 +186,8 @@ export function DiscoverPage() {
   );
   const aiActive = aiConfig.configured;
   const aiLastGeneratedAt = aiConfig.lastGeneratedAt;
-  const [movieReasons, setMovieReasons] = useCachedState<Record<string, string>>("dash:recs:movie:reasons", {});
-  const [seriesReasons, setSeriesReasons] = useCachedState<Record<string, string>>("dash:recs:series:reasons", {});
+  const [movieReasons, setMovieReasons] = useCachedState<Record<string, string>>(cacheKeys.movieRecReasons, {});
+  const [seriesReasons, setSeriesReasons] = useCachedState<Record<string, string>>(cacheKeys.seriesRecReasons, {});
 
   const [activeCheckin, setActiveCheckin] = useCachedState<CheckIn | null>(CHECKIN_CACHE_KEY, null);
   const [nowPlaying, setNowPlaying] = useCachedState<ScrobbleSession[]>(NOW_PLAYING_CACHE_KEY, []);
@@ -217,7 +208,7 @@ export function DiscoverPage() {
     // The window names the question (#1299), so each one keeps its own answer:
     // a cached day never stands in for a cached week, and a switch back to a
     // window visited moments ago paints what it had without asking again.
-    `dash:trending:${trendingWindow}`,
+    cacheKeys.trendingMovies(trendingWindow),
     [],
     useCallback(() => api.getTrending("movie", trendingWindow), [trendingWindow]),
     {
@@ -234,7 +225,7 @@ export function DiscoverPage() {
   );
 
   const trendingSeries = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    `dash:trending:series:${trendingWindow}`,
+    cacheKeys.trendingSeries(trendingWindow),
     [],
     useCallback(() => api.getTrending("series", trendingWindow), [trendingWindow]),
     { apply: (res, set) => set(res.metas ?? []) },
@@ -243,14 +234,14 @@ export function DiscoverPage() {
   // The anime rail asks with the trending pair: the same TMDB feed, and the
   // same questions about it — whether it answered, and what has been seen.
   const anime = useDiscoverSection<TrendingMeta[], { metas: TrendingMeta[] }>(
-    "dash:anime",
+    cacheKeys.anime,
     [],
     useCallback(() => api.getAnime(), []),
     { apply: (res, set) => set(res.metas ?? []) },
   );
 
   const watchlistSection = useDiscoverSection<Watchlist>(
-    "dash:watchlist",
+    cacheKeys.watchlist,
     { list: null, items: [] },
     useCallback(async () => {
       const { lists } = await api.getLists();
@@ -269,7 +260,7 @@ export function DiscoverPage() {
   const becauseAskedFor = useRef<string | null>(null);
   const [becauseFailedFor, setBecauseFailedFor] = useState<string | null>(null);
   const because = useDiscoverSection<BecauseYouWatched>(
-    "dash:because",
+    cacheKeys.because,
     { seed: null, metas: [] },
     useCallback(async () => {
       becauseAskedFor.current = seed?.imdbId ?? null;
@@ -283,7 +274,7 @@ export function DiscoverPage() {
   );
 
   const movieRecs = useDiscoverSection<TrendingMeta[], AiRecommendationsResponse>(
-    "dash:recs:movie",
+    cacheKeys.movieRecs,
     [],
     useCallback(() => api.getAiRecommendations("movie", 20), []),
     {
@@ -295,7 +286,7 @@ export function DiscoverPage() {
   );
 
   const seriesRecsSection = useDiscoverSection<TrendingMeta[], AiRecommendationsResponse>(
-    "dash:recs:series",
+    cacheKeys.seriesRecs,
     [],
     useCallback(() => api.getAiRecommendations("series", 20), []),
     {
@@ -307,7 +298,7 @@ export function DiscoverPage() {
   );
 
   const calendar = useDiscoverSection<CalendarEntry[], { calendar: CalendarEntry[] }>(
-    "dash:calendar",
+    cacheKeys.calendar,
     [],
     useCallback(() => {
       // From the reader's own date, not the server's UTC midnight (#985).
@@ -431,7 +422,7 @@ export function DiscoverPage() {
   // Cached like every other section (#976), under a "lists:" key so that any
   // list write drops it.
   const [listState, setListState, listStateMeta] = useCachedState<ListMembershipState | null>(
-    "lists:discover-membership",
+    cacheKeys.listsDiscoverMembership,
     null
   );
   const allLists = listState?.lists ?? null;
@@ -544,12 +535,12 @@ export function DiscoverPage() {
   // both rails and their reasons — were read moments ago.
   const loadAiSectionIfStale = useCallback(async () => {
     const railsFresh = allFresh([
-      "dash:recs:movie",
-      "dash:recs:series",
-      "dash:recs:movie:reasons",
-      "dash:recs:series:reasons",
+      cacheKeys.movieRecs,
+      cacheKeys.seriesRecs,
+      cacheKeys.movieRecReasons,
+      cacheKeys.seriesRecReasons,
     ]);
-    const config = readCache<{ configured: boolean }>(AI_CONFIG_CACHE_KEY);
+    const config = readCache(AI_CONFIG_CACHE_KEY);
     if (isFresh(AI_CONFIG_CACHE_KEY) && config && (!config.configured || railsFresh)) {
       setMovieRecsLoading(false);
       setSeriesRecsLoading(false);

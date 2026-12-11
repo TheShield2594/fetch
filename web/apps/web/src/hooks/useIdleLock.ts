@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { storageKeys } from "../utils/cacheKeys";
 
 /**
  * Locking a PIN profile after a spell of inactivity, on this browser.
@@ -10,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
  * lock someone's own laptop because they chose it on the family one.
  */
 
-export const IDLE_LOCK_KEY = "fetch_idle_lock_minutes";
+export const IDLE_LOCK_KEY = storageKeys.idleLockMinutes;
 export const IDLE_LOCK_CHOICES = [0, 5, 15, 30, 60] as const;
 /** Same-tab signal that the choice changed; `storage` covers other tabs. */
 const CHANGED_EVENT = "fetch:idle-lock-changed";
@@ -21,7 +22,7 @@ const CHECK_INTERVAL_MS = 15_000;
  * (whose credentials every tab shares) while someone is using it in another.
  * Written at most this often, not on every pointer move.
  */
-export const IDLE_ACTIVITY_KEY = "fetch_idle_last_activity";
+export const IDLE_ACTIVITY_KEY = storageKeys.idleLastActivity;
 const SHARE_INTERVAL_MS = 5_000;
 
 const readSharedActivity = (): number => {

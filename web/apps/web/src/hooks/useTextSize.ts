@@ -1,4 +1,5 @@
 import { applyBrowserSetting, type BrowserSetting, useBrowserSetting } from "./useBrowserSetting";
+import { storageKeys } from "../utils/cacheKeys";
 
 /**
  * Text size (#1328): Default, Large or Larger, per browser — like reduce
@@ -18,7 +19,7 @@ export const TEXT_SIZE_OPTIONS: { value: TextSize; label: string }[] = [
 ];
 
 const TEXT_SIZE: BrowserSetting<TextSize> = {
-  storageKey: "fetch:text-size",
+  storageKey: storageKeys.textSize,
   attribute: "data-text-size",
   values: ["default", "large", "larger"],
 };

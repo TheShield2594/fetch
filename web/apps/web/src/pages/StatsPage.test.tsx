@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import type { DetailedWatchStats, WatchPattern, WatchStats, YearInReviewStats } from "../api";
 import { StatsPage } from "./StatsPage";
+import { cacheKeys } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -170,8 +171,8 @@ describe("StatsPage — a profile with no history", () => {
     // Rendered after the page, so its render runs after the page's and before
     // either's effects — the window the warm-up lands in.
     function WarmUpLands() {
-      writeCache("stats:summary", noHistory);
-      writeCache("stats:detailed", detailed);
+      writeCache(cacheKeys.statsSummary, noHistory);
+      writeCache(cacheKeys.statsDetailed, detailed);
       return null;
     }
     render(

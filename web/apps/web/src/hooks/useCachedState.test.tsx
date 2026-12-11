@@ -10,11 +10,12 @@ import {
   setCacheScope,
   writeCache,
 } from "../utils/dataCache";
+import { testCacheKey } from "../test/cacheKeys";
 
 afterEach(() => resetDataCacheForTests());
 
 function Counter({ cacheKey = "k" }: { cacheKey?: string }) {
-  const [items, setItems, meta] = useCachedState<string[]>(cacheKey, []);
+  const [items, setItems, meta] = useCachedState(testCacheKey<string[]>(cacheKey), []);
   return (
     <div>
       <span data-testid="items">{items.join(",") || "empty"}</span>
@@ -33,7 +34,7 @@ describe("useCachedState", () => {
   });
 
   it("paints a cached value in the very first render", () => {
-    writeCache("k", ["from-cache"]);
+    writeCache(testCacheKey("k"), ["from-cache"]);
     render(<Counter />);
     // Not after an effect, not a tick later — in the first commit. That frame is
     // the spinner this hook exists to remove.
@@ -45,7 +46,7 @@ describe("useCachedState", () => {
     const user = userEvent.setup();
     const first = render(<Counter />);
     await user.click(screen.getByRole("button", { name: "direct" }));
-    expect(readCache<string[]>("k")).toEqual(["direct"]);
+    expect(readCache(testCacheKey<string[]>("k"))).toEqual(["direct"]);
 
     first.unmount();
     render(<Counter />);
@@ -58,7 +59,7 @@ describe("useCachedState", () => {
     await user.click(screen.getByRole("button", { name: "updater" }));
     await user.click(screen.getByRole("button", { name: "updater" }));
     expect(screen.getByTestId("items")).toHaveTextContent("updater,updater");
-    expect(readCache<string[]>("k")).toEqual(["updater", "updater"]);
+    expect(readCache(testCacheKey<string[]>("k"))).toEqual(["updater", "updater"]);
   });
 
   it("rehydrates when the key changes without a remount", async () => {
@@ -66,12 +67,12 @@ describe("useCachedState", () => {
     // so the key moves while the component stays mounted. `useState`'s
     // initialiser only runs once, so without an explicit re-read the hook would
     // keep serving the previous key's value under the new key's name.
-    writeCache("history:events:all", ["every event"]);
-    writeCache("history:events:movie", ["film events"]);
+    writeCache(testCacheKey<string[]>("history:events:all"), ["every event"]);
+    writeCache(testCacheKey("history:events:movie"), ["film events"]);
 
     function Switcher() {
       const [filter, setFilter] = useState("all");
-      const [items] = useCachedState<string[]>(`history:events:${filter}`, []);
+      const [items] = useCachedState(testCacheKey<string[]>(`history:events:${filter}`), []);
       return (
         <div>
           <span data-testid="items">{items.join(",") || "empty"}</span>
@@ -96,11 +97,11 @@ describe("useCachedState", () => {
     // A nav link's warm-up finishing in that gap notifies no one; a page that
     // then finds the key fresh skips its own load and would stay empty.
     function Late() {
-      const [items] = useCachedState<string[]>("calendar:entries:late", []);
+      const [items] = useCachedState(testCacheKey<string[]>("calendar:entries:late"), []);
       return <span data-testid="items">{items.join(",") || "empty"}</span>;
     }
     function WritesDuringRender() {
-      writeCache("calendar:entries:late", ["warmed"]);
+      writeCache(testCacheKey("calendar:entries:late"), ["warmed"]);
       return null;
     }
 
@@ -115,11 +116,11 @@ describe("useCachedState", () => {
   });
 
   it("falls back rather than carrying the old key's value into an uncached one", async () => {
-    writeCache("history:events:all", ["every event"]);
+    writeCache(testCacheKey<string[]>("history:events:all"), ["every event"]);
 
     function Switcher() {
       const [filter, setFilter] = useState("all");
-      const [items] = useCachedState<string[]>(`history:events:${filter}`, []);
+      const [items] = useCachedState(testCacheKey<string[]>(`history:events:${filter}`), []);
       return (
         <div>
           <span data-testid="items">{items.join(",") || "empty"}</span>
@@ -140,7 +141,7 @@ describe("useCachedState", () => {
   it("writes each key separately when a switching component saves", async () => {
     function Switcher() {
       const [filter, setFilter] = useState("all");
-      const [items, setItems] = useCachedState<string[]>(`history:events:${filter}`, []);
+      const [items, setItems] = useCachedState(testCacheKey<string[]>(`history:events:${filter}`), []);
       return (
         <div>
           <span data-testid="items">{items.join(",") || "empty"}</span>
@@ -157,13 +158,13 @@ describe("useCachedState", () => {
     await user.click(screen.getByRole("button", { name: "save" }));
 
     // A setter bound to the first key would have filed both under `history:events:all`.
-    expect(readCache<string[]>("history:events:all")).toEqual(["all result"]);
-    expect(readCache<string[]>("history:events:movie")).toEqual(["movie result"]);
+    expect(readCache(testCacheKey<string[]>("history:events:all"))).toEqual(["all result"]);
+    expect(readCache(testCacheKey<string[]>("history:events:movie"))).toEqual(["movie result"]);
   });
 
   it("does not resurrect another profile's value after a scope change", () => {
     setCacheScope("profile-a");
-    writeCache("k", ["a's list"]);
+    writeCache(testCacheKey("k"), ["a's list"]);
     setCacheScope("profile-b");
 
     render(<Counter />);
@@ -178,7 +179,7 @@ describe("useCachedState", () => {
     // freshly mounted Discover page is already subscribed and paints it.
     let save: ((next: string[]) => void) | undefined;
     function DiscoverStub() {
-      const [progress, setProgress] = useCachedState<string[]>("dash:progress", []);
+      const [progress, setProgress] = useCachedState<string[]>(testCacheKey<string[]>("dash:progress"), []);
       save = setProgress;
       return <span data-testid="items">{progress.join(",") || "empty"}</span>;
     }
@@ -193,12 +194,12 @@ describe("useCachedState", () => {
     adult.unmount();
     act(() => lateResponse(["The Sopranos"]));
 
-    expect(readCache("dash:progress")).toBeUndefined();
+    expect(readCache(testCacheKey<string[]>("dash:progress"))).toBeUndefined();
   });
 
   it("blanks instead of painting on with the previous profile's data", () => {
     setCacheScope("adult#0");
-    writeCache("k", ["The Sopranos"]);
+    writeCache(testCacheKey("k"), ["The Sopranos"]);
     render(<Counter />);
     expect(screen.getByTestId("items")).toHaveTextContent("The Sopranos");
 
@@ -218,7 +219,7 @@ describe("useCachedState", () => {
     render(<Counter />);
 
     act(() => setCacheScope("kid#0"));
-    act(() => writeCache("k", ["kid's list"]));
+    act(() => writeCache(testCacheKey("k"), ["kid's list"]));
 
     expect(screen.getByTestId("items")).toHaveTextContent("kid's list");
   });
@@ -231,8 +232,8 @@ describe("useCachedState", () => {
     // Invalidation clears the cache so the next read refetches; what is already
     // on screen stays, because blanking a page mid-mutation is worse than
     // showing data that is about to be replaced.
-    invalidate("k");
-    expect(readCache("k")).toBeUndefined();
+    invalidate(testCacheKey("k"));
+    expect(readCache(testCacheKey("k"))).toBeUndefined();
     expect(screen.getByTestId("items")).toHaveTextContent("direct");
   });
 });

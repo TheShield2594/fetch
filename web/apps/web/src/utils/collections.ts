@@ -5,6 +5,7 @@
  */
 
 import type { Collection, CollectionFolder, CollectionSource, TmdbSourceType } from "../api";
+import { storageKeys } from "./cacheKeys";
 
 const newId = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -140,7 +141,7 @@ export function addonBaseUrl(raw: string): string {
 // The website only learns an addon's address when someone types it into the
 // builder; a source keeps just the addon's id, as on the TV. Remembering the
 // address per id lets the preview work for that addon's sources afterwards.
-const ADDON_URLS_KEY = "fetch:collection-addon-urls";
+const ADDON_URLS_KEY = storageKeys.collectionAddonUrls;
 
 export function rememberAddonUrl(addonId: string, base: string): void {
   try {

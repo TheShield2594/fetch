@@ -17,6 +17,7 @@ import { prefetchRoute } from "../utils/routePrefetch";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
 import { useTranslation } from "react-i18next";
+import { cacheKeys, storageKeys } from "../utils/cacheKeys";
 
 /*
  * The destinations: six places to look at what you watch.
@@ -116,8 +117,8 @@ function RailSectionLabel({ children, expanded }: { children: string; expanded: 
   );
 }
 
-export const PIN_KEY = "fetch:sidebar-pinned";
-const HINT_KEY = "fetch:sidebar-hint-seen";
+export const PIN_KEY = storageKeys.sidebarPinned;
+const HINT_KEY = storageKeys.sidebarHintSeen;
 const HINT_AUTO_DISMISS_MS = 15000;
 
 /**
@@ -184,7 +185,7 @@ export function Sidebar({
    * component is `display: none` and the tab bar navigates instead, so a phone
    * pays for neither.
    */
-  const [lists, setLists] = useCachedState<CatalogList[]>("lists:all", []);
+  const [lists, setLists] = useCachedState<CatalogList[]>(cacheKeys.listsAll, []);
   const { sections: health } = useSettingsHealth();
   // The same rule the Lists index uses (#991): a row per list, but not the
   // empty collection, which nobody made and nothing can be done with yet.
@@ -197,13 +198,13 @@ export function Sidebar({
   const worst = worstHealthTone(health);
   // #1016: lists shared with this profile. Their rows ask for them once the
   // rail opens (see SidebarSharedLists); this reads what they wrote.
-  const [sharedRailLists] = useCachedState<CatalogList[]>("lists:shared", []);
+  const [sharedRailLists] = useCachedState<CatalogList[]>(cacheKeys.listsShared, []);
 
 
   useEffect(() => {
     if (!railVisible) return;
     // The Lists page or a nav-link warm-up answered this moments ago (#976).
-    if (isFresh("lists:all")) return;
+    if (isFresh(cacheKeys.listsAll)) return;
     const controller = new AbortController();
     // Silent on failure: the rail is chrome, and a column of lists that failed
     // to load should be an absent section, not an error message parked beside

@@ -5,6 +5,7 @@ import { regionLabel } from "../../utils/locales";
 import { DiscoverRail } from "./DiscoverRail";
 import { interleave } from "./interleave";
 import { type RailContext, useLoadIfStale } from "./railSection";
+import { cacheKeys, type StreamingChoice } from "../../utils/cacheKeys";
 
 /*
  * "On <service>" rails (#1298): one for each streaming service the account
@@ -17,8 +18,6 @@ import { type RailContext, useLoadIfStale } from "./railSection";
  * nothing unseen in it — a service with no titles in the region, or every
  * title watched — draws nothing.
  */
-
-type StreamingChoice = { region: string; providers: { key: string; name: string }[] };
 
 const NONE_CHOSEN: StreamingChoice = { region: "", providers: [] };
 
@@ -40,7 +39,7 @@ function ProviderRail({ provider, region, unseen, onSelect, cardState }: RailCon
 }) {
   const key = provider.key;
   const section = useDiscoverSection<TrendingMeta[]>(
-    `dash:provider:${key}`,
+    cacheKeys.provider(key),
     [],
     useCallback(async () => {
       const [films, shows] = await Promise.all([api.getStreaming(key, "movie"), api.getStreaming(key, "series")]);
@@ -68,7 +67,7 @@ export function ProviderRails(context: RailContext) {
   // The account's choice, read with the rest of its preferences. A failed
   // read draws no rails, as no choice would: there is nothing to retry for.
   const choice = useDiscoverSection<StreamingChoice, UserPreferences>(
-    "dash:streaming-choice",
+    cacheKeys.streamingChoice,
     NONE_CHOSEN,
     useCallback(() => api.getPreferences(), []),
     { apply: (prefs, set) => set(choiceFrom(prefs)) },

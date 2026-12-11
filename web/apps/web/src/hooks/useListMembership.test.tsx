@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type CatalogList } from "../api";
 import { invalidate, readCache, resetDataCacheForTests, writeCache } from "../utils/dataCache";
 import { type ListTitle, useListMembership } from "./useListMembership";
+import { cacheKeys, cachePrefixes } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -30,7 +31,7 @@ const apply = vi.fn();
 // only works without this only works in a test.
 const asTheApiLayerWould = (mock: ReturnType<typeof vi.fn>) =>
   mock.mockImplementation(async () => {
-    invalidate("lists:");
+    invalidate(cachePrefixes.lists);
     return undefined as never;
   });
 
@@ -53,13 +54,13 @@ function Harness({ list = WATCH }: { list?: CatalogList }) {
   );
 }
 
-const cachedLists = () => readCache<CatalogList[]>("lists:all");
+const cachedLists = () => readCache<CatalogList[]>(cacheKeys.listsAll);
 const countOf = (listId: string) => cachedLists()?.find((list) => list.id === listId)?.itemCount;
 
 beforeEach(() => {
   vi.clearAllMocks();
   resetDataCacheForTests();
-  writeCache("lists:all", [WATCH, SCIFI]);
+  writeCache(cacheKeys.listsAll, [WATCH, SCIFI]);
 });
 
 describe("useListMembership", () => {
@@ -105,18 +106,18 @@ describe("useListMembership", () => {
       role: "edit",
       owner: { profileId: "p-sam", name: "Sam" },
     };
-    writeCache("lists:shared", [SHARED]);
+    writeCache(cacheKeys.listsShared, [SHARED]);
     // The rail's refetch answers, with another add counted, before this one confirms.
     addToList.mockImplementation(async () => {
-      invalidate("lists:");
-      writeCache("lists:shared", [{ ...SHARED, itemCount: 9 }]);
+      invalidate(cachePrefixes.lists);
+      writeCache(cacheKeys.listsShared, [{ ...SHARED, itemCount: 9 }]);
       return undefined as never;
     });
     render(<Harness list={SHARED} />);
 
     await user.click(screen.getByRole("button", { name: "add" }));
     await waitFor(() => expect(notify).toHaveBeenCalled());
-    expect(readCache<CatalogList[]>("lists:shared")?.[0]?.itemCount).toBe(9);
+    expect(readCache<CatalogList[]>(cacheKeys.listsShared)?.[0]?.itemCount).toBe(9);
     // Not one of the profile's own lists, so no row of it is filed under those.
     expect(cachedLists()?.some((list) => list.id === SHARED.id) ?? false).toBe(false);
   });
@@ -145,7 +146,7 @@ describe("useListMembership", () => {
 
   it("never drops a count below zero", async () => {
     const user = userEvent.setup();
-    writeCache("lists:all", [{ ...SCIFI, itemCount: 0 }]);
+    writeCache(cacheKeys.listsAll, [{ ...SCIFI, itemCount: 0 }]);
     asTheApiLayerWould(removeFromList);
     render(<Harness list={SCIFI} />);
 
@@ -158,7 +159,7 @@ describe("useListMembership", () => {
   it("files a list made with its title, counted at one", async () => {
     const user = userEvent.setup();
     createList.mockImplementation(async () => {
-      invalidate("lists:"); // both of the flow's writes drop the key
+      invalidate(cachePrefixes.lists); // both of the flow's writes drop the key
       return { list: { id: "l-new", name: "Tarkovsky", kind: "custom", itemCount: 0 } };
     });
     asTheApiLayerWould(addToList);
@@ -175,7 +176,7 @@ describe("useListMembership", () => {
   it("files a made list at zero when the add into it failed", async () => {
     const user = userEvent.setup();
     createList.mockImplementation(async () => {
-      invalidate("lists:");
+      invalidate(cachePrefixes.lists);
       return { list: { id: "l-new", name: "Tarkovsky", kind: "custom", itemCount: 0 } };
     });
     addToList.mockRejectedValue(new Error("list is full"));

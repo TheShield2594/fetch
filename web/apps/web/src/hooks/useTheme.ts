@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { storageKeys } from "../utils/cacheKeys";
 
 export type Theme = "fetch" | "light" | "glass" | "midnight" | "matinee";
 
@@ -64,7 +65,7 @@ export const THEMES: ThemeOption[] = [
   },
 ];
 
-const STORAGE_KEY = "fetch:theme";
+const STORAGE_KEY = storageKeys.theme;
 
 // The colour the browser paints its own chrome with — the address bar on
 // Android, the status bar in an installed app. It has to be each theme's
@@ -99,7 +100,7 @@ export const DEFAULT_THEME: Theme = "fetch";
 // light/dark without this mark was never chosen by anyone: those visitors move
 // to Fetch once, and a later pick of light sets the mark and sticks. "system"
 // is only ever saved by a pick, so it is never taken for one of these.
-const PICKED_KEY = "fetch:theme-picked";
+const PICKED_KEY = storageKeys.themePicked;
 const AUTO_SAVED: readonly string[] = ["light", "dark"];
 
 function readStorage(key: string): string | null {

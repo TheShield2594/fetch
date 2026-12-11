@@ -70,6 +70,7 @@ import {
 import { PosterGrid } from "../components/PosterGrid";
 import { useWindowedGrid } from "../hooks/useWindowedGrid";
 import { PosterCard, PosterCardSkeleton } from "../components/PosterCard";
+import { cacheKeys, type AnyCacheKey } from "../utils/cacheKeys";
 
 // Only an empty shelf draws it, so it stays off the cold start.
 const ShelfStarter = lazy(() => import("../components/ShelfStarter").then((m) => ({ default: m.ShelfStarter })));
@@ -103,22 +104,22 @@ const ShelfTagChip = lazy(() => import("../components/ShelfTagChip").then((m) =>
  * Shared with Discover's `dash:progress`. Two surfaces asking the same question should not each pay
  * for it, and arriving on either from the other then paints in the first frame.
  */
-const PROGRESS_CACHE_KEY = "dash:progress";
-const PLAYBACK_CACHE_KEY = "shelf:playback";
-const LISTS_CACHE_KEY = "shelf:lists";
+const PROGRESS_CACHE_KEY = cacheKeys.progress;
+const PLAYBACK_CACHE_KEY = cacheKeys.shelfPlayback;
+const LISTS_CACHE_KEY = cacheKeys.shelfLists;
 /** Shared with Discover, which asks the same question. */
-const CHECKIN_CACHE_KEY = "dash:checkin";
+const CHECKIN_CACHE_KEY = cacheKeys.checkin;
 /** Under `dash:` so a watch logged anywhere drops it (`invalidatedCachePrefixes`). */
-const LAST_EVENT_CACHE_KEY = "dash:last-event";
+const LAST_EVENT_CACHE_KEY = cacheKeys.lastEvent;
 /**
  * Every title ever watched, for the library's watched marks — Discover's
  * answer to the same question, under its key. Best-effort and not one of the
  * opening keys: an API from before `/watch/titles` would otherwise make every
  * visit reload the whole page to ask it again.
  */
-const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
+const WATCHED_TITLES_CACHE_KEY = cacheKeys.watchedTitles;
 /** Discover's "Coming up", read for the hero's last fallback: the next thing airing. */
-const CALENDAR_CACHE_KEY = "dash:calendar";
+const CALENDAR_CACHE_KEY = cacheKeys.calendar;
 /**
  * Everything the opening load answers. All fresh and the mount asks for none
  * of it again (#976) — coming back to the Shelf from another page a few seconds
@@ -410,8 +411,8 @@ export function ShelfPage() {
       // answer: written through, it would make the key fresh, and the next
       // mount within the window would skip the load (`OPENING_LOAD_KEYS`) and
       // never ask the failed question again.
-      const failed: string[] = [];
-      const optional = <T,>(key: string, request: Promise<T>, fallback: T): Promise<T> =>
+      const failed: AnyCacheKey[] = [];
+      const optional = <T,>(key: AnyCacheKey, request: Promise<T>, fallback: T): Promise<T> =>
         request.catch(() => {
           failed.push(key);
           return fallback;

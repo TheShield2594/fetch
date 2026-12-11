@@ -1,5 +1,6 @@
 import type { SearchResult } from "../api";
 import { getCacheScope } from "./dataCache";
+import { storageKeys } from "./cacheKeys";
 
 /**
  * The last few titles whose panel was opened, so the command palette has
@@ -15,7 +16,7 @@ import { getCacheScope } from "./dataCache";
 export type RecentTitle = Pick<SearchResult, "imdbId" | "type" | "name" | "year" | "poster">;
 
 const LIMIT = 5;
-const key = () => `fetch:recent-titles:${getCacheScope()}`;
+const key = () => storageKeys.recentTitles(getCacheScope());
 const id = (t: Pick<RecentTitle, "type" | "imdbId">) => `${t.type}:${t.imdbId}`;
 
 const isRecentTitle = (t: unknown): t is RecentTitle => {

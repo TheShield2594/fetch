@@ -11,6 +11,8 @@ import { writeCache } from "../utils/dataCache";
 import { sortItems } from "../utils/listArrangement";
 import { listOrderFingerprint } from "@fetch/shared/list-order";
 import { ProfileProvider } from "../hooks/useProfile";
+import { cacheKeys } from "../utils/cacheKeys";
+import { looseCacheKey } from "../test/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -1423,7 +1425,7 @@ describe("ListsPage inside a list", () => {
     first.unmount();
 
     getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "name" }] });
-    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
     renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
     expect(screen.getByLabelText("Sort by")).toHaveValue("name");
@@ -1446,7 +1448,7 @@ describe("ListsPage inside a list", () => {
     vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "year" } });
     window.localStorage.setItem(`fetch:list-sort:${SCIFI.id}`, "year");
     getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "manual" }] });
-    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "manual" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, { ...SCIFI, sortMode: "manual" }]);
     renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
 
@@ -1469,7 +1471,7 @@ describe("ListsPage inside a list", () => {
       };
     });
     getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "name" }] });
-    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, { ...SCIFI, sortMode: "name" }]);
     vi.mocked(api.updateList).mockResolvedValue({ list: { ...SCIFI, sortMode: "year" } });
     const first = renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
@@ -1489,7 +1491,7 @@ describe("ListsPage inside a list", () => {
     first.unmount();
 
     getLists.mockResolvedValue({ lists: [WATCHLIST, { ...SCIFI, sortMode: "year" }] });
-    writeCache("lists:all", [WATCHLIST, { ...SCIFI, sortMode: "year" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, { ...SCIFI, sortMode: "year" }]);
     renderPage(`/lists?list=${SCIFI.id}`);
     await screen.findByText("Solaris");
     expect(screen.getByRole("button", { name: "Reverse order" })).toHaveAttribute("aria-pressed", "true");
@@ -1526,7 +1528,7 @@ describe("ListsPage inside a list", () => {
     const rankedList = (over: Partial<CatalogList> = {}) => {
       const ranked = { ...SCIFI, sortMode: "manual" as const, ranked: true, ...over };
       getLists.mockResolvedValue({ lists: [WATCHLIST, ranked] });
-      writeCache("lists:all", [WATCHLIST, ranked]);
+      writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, ranked]);
     };
 
     it("turns ranking on from the edit dialog", async () => {
@@ -1685,7 +1687,7 @@ describe("ListsPage on the TV", () => {
   });
 
   it("asks again when the sidebar's summary, which has no badges, filled the cache", async () => {
-    writeCache("lists:all", [WATCHLIST, SCIFI]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [WATCHLIST, SCIFI]);
     getLists.mockResolvedValue({ lists: [{ ...WATCHLIST, onTvHome: false }, { ...SCIFI, onTvHome: true }] });
     renderPage();
 
@@ -2412,7 +2414,7 @@ describe("ListsPage filters inside a list (#1267)", () => {
     });
 
     it("uses a recent answer at once, without asking again", async () => {
-      writeCache("dash:watched-titles", ["tt-solaris"]);
+      writeCache(looseCacheKey(cacheKeys.watchedTitles), ["tt-solaris"]);
       const user = userEvent.setup();
       await openFilters(user);
 
@@ -2802,7 +2804,7 @@ describe("ListsPage with shared lists", () => {
 
   it("doesn't call a shared link missing while its retry is still out, after an empty cached answer", async () => {
     const user = userEvent.setup();
-    writeCache("lists:shared", []);
+    writeCache(looseCacheKey(cacheKeys.listsShared), []);
     let answer: (value: { lists: CatalogList[] }) => void = () => {};
     vi.mocked(listMembersApi.getSharedLists)
       .mockRejectedValueOnce(new Error("Network down"))

@@ -11,6 +11,7 @@
 
 import { defaultBasesForLocation } from "@fetch/shared/public-url";
 import { invalidateAll as invalidateMemoryCache, setCacheScope } from "../utils/dataCache";
+import { cacheKeys, storageKeys, cachePrefixes, type AnyCacheKey, type CachePrefix } from "../utils/cacheKeys";
 
 declare global {
   interface Window {
@@ -39,7 +40,7 @@ const API_BASE_DEFAULT = stripTrailingSlash(
 const ADDON_BASE_DEFAULT = stripTrailingSlash(
   window.__FETCH_ADDON_BASE__ || import.meta.env.VITE_ADDON_BASE || LOCATION_BASES.addon
 );
-const PROFILE_ID_KEY = "fetch_profile_id";
+const PROFILE_ID_KEY = storageKeys.profileId;
 /**
  * The signed-in session's id: the API's row id for it, which is *not* a
  * credential. The credential itself is an HttpOnly cookie this code cannot
@@ -47,14 +48,14 @@ const PROFILE_ID_KEY = "fetch_profile_id";
  * first request answers, and what the service worker partitions its offline
  * cache by (sent as `X-Fetch-Session`).
  */
-const SESSION_ID_KEY = "fetch_session_id";
+const SESSION_ID_KEY = storageKeys.sessionId;
 /**
  * Where the session token and a PIN profile's access token used to live,
  * readable by any script on the page. Only read now to move an existing
  * sign-in into the cookie (`migrateLegacySession` in api/auth.ts), then deleted.
  */
-export const LEGACY_TOKEN_KEY = "fetch_token";
-export const LEGACY_PROFILE_TOKEN_KEY = "fetch_profile_token";
+export const LEGACY_TOKEN_KEY = storageKeys.legacyToken;
+export const LEGACY_PROFILE_TOKEN_KEY = storageKeys.legacyProfileToken;
 /** The API's SESSION_TOKEN_PREFIX. */
 export const SESSION_TOKEN_PREFIX = "fs1_";
 
@@ -64,9 +65,9 @@ export const SESSION_TOKEN_PREFIX = "fs1_";
  * account half is written whenever the tab learns it (`api/auth.ts`); both
  * halves are written by the 401 itself, and taken once by the next sign-in.
  */
-const SESSION_ACCOUNT_KEY = "fetch_session_account";
-const ENDED_ACCOUNT_KEY = "fetch_ended_account";
-const ENDED_PROFILE_KEY = "fetch_ended_profile";
+const SESSION_ACCOUNT_KEY = storageKeys.sessionAccount;
+const ENDED_ACCOUNT_KEY = storageKeys.endedAccount;
+const ENDED_PROFILE_KEY = storageKeys.endedProfile;
 
 // Identity of whoever the in-memory cache's entries belong to. Bumped rather
 // than derived from the session: the counter is enough to make every old key
@@ -533,7 +534,7 @@ export function notifyServiceWorkerToInvalidateApiCache(): Promise<void> {
  * unrecognised still falls through to a full drop, so a new endpoint is
  * over-invalidated rather than silently served stale.
  */
-export function invalidatedCachePrefixes(path: string): string[] | null {
+export function invalidatedCachePrefixes(path: string): Array<CachePrefix | AnyCacheKey> | null {
   // The route, without the query string a few of these carry (`/checkin?log=1`).
   const queryAt = path.search(/[?#]/);
   const route = queryAt === -1 ? path : path.slice(0, queryAt);
@@ -549,12 +550,12 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
   // and now that a fresh cache skips the mount's refetch (#976) it has to be
   // dropped with them — or a title added here would be missing from the rail
   // on a return visit within the freshness window.
-  if (under("/lists")) return ["lists:", "shelf:", "dash:watchlist"];
+  if (under("/lists")) return [cachePrefixes.lists, cachePrefixes.shelf, cacheKeys.watchlist];
 
   // A rating shows up in the "top rated" section of the detailed stats, which
   // the stats page and Discover each cache under their own key. It is not
   // part of a watch event, a list or the calendar.
-  if (under("/ratings")) return ["stats:", "dash:"];
+  if (under("/ratings")) return [cachePrefixes.stats, cachePrefixes.dash];
 
   // The watch domain, and the widest of the three: a watch writes a history
   // row, moves the totals, updates series progress — and the calendar is built
@@ -566,7 +567,7 @@ export function invalidatedCachePrefixes(path: string): string[] | null {
     /^\/series\/[^/]+\/(watch-next|season\/)/.test(route) ||
     /^\/show\/[^/]+\/drop$/.test(route)
   ) {
-    return ["dash:", "history:", "stats:", "calendar:"];
+    return [cachePrefixes.dash, cachePrefixes.history, cachePrefixes.stats, cachePrefixes.calendar];
   }
 
   // Paired devices and collections are read by nothing the client caches:

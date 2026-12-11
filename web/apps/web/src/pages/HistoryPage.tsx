@@ -11,7 +11,6 @@ import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { getCacheScope, isFresh, readCache, writeCacheForScope } from "../utils/dataCache";
-import { historyHasMoreCacheKey } from "../utils/routePrefetch";
 import { relogWatchEvent, watchEventLabel, watchEventTitle } from "../utils/watchEvents";
 import { KICKER } from "../components/typography";
 import { EmptyState, EMPTY_STATE_ACTION } from "../components/EmptyState";
@@ -32,6 +31,7 @@ import {
   monthLabel,
   type EpisodeRun,
 } from "./history-groups";
+import { cacheKeys } from "../utils/cacheKeys";
 
 type TypeFilter = "all" | "movie" | "episode";
 
@@ -146,7 +146,7 @@ export function HistoryPage() {
   // the page mounted — a tab left open overnight headed yesterday's watches
   // "Today" until it was reloaded.
   const now = useClockBoundary();
-  const firstPageKey = `history:events:${typeFilter}`;
+  const firstPageKey = cacheKeys.historyEvents(typeFilter);
   const [cachedFirstPage, setCachedFirstPage, firstPageMeta] = useCachedState<WatchEvent[]>(firstPageKey, []);
   // A searched or jumped-to list is not "the history", and is not cached as it:
   // every distinct query would be an entry of its own, kept for the session,
@@ -337,7 +337,7 @@ export function HistoryPage() {
    * unreachable. Only a page that came from the server writes this, so a key
    * dropped by a write (`history:`) stays missing and the next mount asks.
    */
-  const hasMoreKey = historyHasMoreCacheKey(typeFilter);
+  const hasMoreKey = cacheKeys.historyHasMore(typeFilter);
   // Pinned like useCachedState's own scope: a page that lands after a profile
   // switch must not be filed under the new one.
   const cacheScopeRef = useRef(getCacheScope());

@@ -259,6 +259,16 @@ describe("TvSettingsForm", () => {
     expect(screen.getByRole("switch", { name: /Strip SDH/ })).toBeInTheDocument();
   });
 
+  it("shows advanced settings for a TV with no mode stored that has set up Home, which reads as Advanced", async () => {
+    getTvSettings.mockResolvedValue({
+      settings: { version: 1, features: { layout_settings: { has_chosen_layout: { type: "boolean", value: true } } } },
+      version: 2,
+      updatedAt: null,
+    });
+    await renderForm("subtitles");
+    expect(screen.getByRole("switch", { name: /Strip SDH/ })).toBeInTheDocument();
+  });
+
   it("saves the seek steps as ints and the auto-skip segments as a set", async () => {
     await renderForm();
     await userEvent.selectOptions(screen.getByLabelText(/^Skip forward/), "60");

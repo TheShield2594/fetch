@@ -138,8 +138,10 @@ class WatchProgressRepositoryProfileIsolationTest {
             traktSettingsDataStore = traktSettings,
             layoutPreferenceDataStore = mockk<LayoutPreferenceDataStore>(relaxed = true),
             watchedItemsPreferences = watchedPreferences,
-            metaRepository = mockk<MetaRepository>(relaxed = true),
-            tmdbService = mockk<TmdbService>(relaxed = true),
+            metadataHydrator = ProgressMetadataHydrator(
+                mockk<MetaRepository>(relaxed = true),
+                mockk<TmdbService>(relaxed = true)
+            ),
             profileManager = profileManager,
             trackingProgressProviders = TrackingProgressProviderRegistry(providers),
             trackingHistoryWriters = TrackingHistoryWriterRegistry(emptySet()),

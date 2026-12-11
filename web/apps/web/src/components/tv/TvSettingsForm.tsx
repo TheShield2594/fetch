@@ -17,6 +17,7 @@ import {
   readField,
   readPalette,
   readRankingRules,
+  readSetting,
   readTvValue,
   withField,
   withFieldDefault,
@@ -488,7 +489,8 @@ function TvSettingsFormFor({
   const advancedId = useId();
   const [confirmingReset, setConfirmingReset] = useState(false);
 
-  const tvMode = readTvValue(document, EXPERIENCE_FEATURE, "mode");
+  // The mode as the TV reads it: an unset mode on a profile that set up Home reads as Advanced.
+  const tvMode = readSetting(document, EXPERIENCE_FEATURE, "mode");
   const showAdvanced = showAdvancedChoice ?? tvMode === "ADVANCED";
   const sectionGroups = TV_SETTING_GROUPS.filter((group) => group.section === section);
   const hasAdvanced = sectionGroups.some((group) => group.fields.some((field) => field.advanced));

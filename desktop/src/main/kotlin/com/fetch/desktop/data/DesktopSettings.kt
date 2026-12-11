@@ -56,8 +56,11 @@ data class DesktopSettings(
     val autoPlayMode: AutoPlayMode = AutoPlayMode.BEST_MATCH,
     /** For [AutoPlayMode.REGEX_MATCH]: the first source whose text matches this plays. */
     val autoPlayRegex: String = "",
-    /** How long to wait for each addon's sources, in seconds (TV: autoplay timeout). */
-    val addonTimeoutSeconds: Int = 10,
+    /**
+     * How long auto-play waits for the addons' sources, in seconds (TV: Stream Selection Timeout,
+     * 3 s there too). Each addon's request still gets at least 20 s ([AutoPlaySettings.requestTimeoutMs]).
+     */
+    val addonTimeoutSeconds: Int = 3,
     /** Search terms, newest first, as on the TV's Search page. */
     val recentSearches: List<String> = emptyList(),
     /** Hide catalog titles that haven't come out yet (Layout › Home). */
@@ -212,8 +215,8 @@ data class PlayerSettings(
     val extraMpvArgs: String = "",
     /** Media server quality: null plays the file as it is; a cap transcodes on the server. */
     val serverMaxBitrateKbps: Int? = null,
-    /** Skip Segments: what mpv jumps over automatically, from introdb.app's times. */
-    val autoSkip: Set<SegmentType> = setOf(SegmentType.INTRO, SegmentType.RECAP),
+    /** Skip Segments: what mpv jumps over automatically, from introdb.app's times (none until chosen, as on TV). */
+    val autoSkip: Set<SegmentType> = emptySet(),
     /** Anime skip sources, subtitle extras, audio extras, stats overlay and trailers (data/PlayerExtras.kt). */
     val extras: PlayerExtras = PlayerExtras(),
 
@@ -256,7 +259,7 @@ data class PlayerSettings(
     val volume: Double = 100.0,
     val muted: Boolean = false,
     /** "Are you still watching?" after this many episodes in a row ([stillWatchingEpisodes]). */
-    val stillWatching: Boolean = false,
+    val stillWatching: Boolean = true,
     val stillWatchingEpisodes: Int = 3,
     /** The title, episode and synopsis while paused, as on TV. */
     val pauseOverlay: Boolean = true,

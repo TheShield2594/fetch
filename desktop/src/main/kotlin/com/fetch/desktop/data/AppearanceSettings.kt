@@ -17,8 +17,8 @@ data class AppearanceSettings(
     val amoledMode: Boolean = false,
     /** `amoled_surfaces_mode`: cards and panels pure black too; only with [amoledMode]. */
     val amoledSurfaces: Boolean = false,
-    /** `custom_theme_colors`: three `#RRGGBB` colours, comma-separated, as the TV stores them. */
-    val customThemeColors: String = CustomThemeColors.solid(CustomThemeColors.Default.second).encode(),
+    /** `custom_theme_colors`: three `#RRGGBB` colours, comma-separated, as the TV stores them; the TV's gradient until changed. */
+    val customThemeColors: String = CustomThemeColors.Default.encode(),
     /** `selected_font`: an [AppFont] name. */
     val font: String = AppFont.SCHIBSTED_GROTESK.name
 ) {

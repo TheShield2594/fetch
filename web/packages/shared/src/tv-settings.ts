@@ -92,6 +92,12 @@ type FieldBase = {
    * sync (`desktop/…/sync/`) never reads, desktop-only ones the TV ignores.
    */
   platforms?: readonly TvSettingPlatform[];
+  /**
+   * How the TV reads the key while no value is stored, when that depends on
+   * other keys rather than being `defaultValue` (#1441). `defaultValue` stays
+   * what a new profile gets and what "Reset to default" writes.
+   */
+  readsAbsentAs?: (document: TvSettingsDocument) => string | boolean | number;
 };
 
 /** An app that applies synced TV settings: the TV app, or the Fetch desktop app. */
@@ -289,6 +295,16 @@ const THEME_CORNER_RADIUS = -1;
 
 const ARGB_BLACK = -16777216;
 
+/** The TV's own subtitle style keys: any of them stored turns off "Use the TV's caption style" while it is unset. */
+const SUBTITLE_APP_STYLE_KEYS = [
+  "subtitle_size",
+  "subtitle_bold",
+  "subtitle_text_color",
+  "subtitle_background_color",
+  "subtitle_outline_enabled",
+  "subtitle_outline_color",
+] as const;
+
 export const TV_SETTING_GROUPS: TvSettingGroup[] = [
   // ─── Appearance ───
   {
@@ -307,6 +323,10 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
           { value: "ADVANCED", label: "Advanced" },
         ],
         defaultValue: "ESSENTIAL",
+        // No mode stored: the TV shows Advanced once Home was set up (a profile from before
+        // the mode existed), and its first-run setup otherwise, whose skip picks Essential.
+        readsAbsentAs: (document) =>
+          readTvValue(document, LAYOUT_FEATURE, "has_chosen_layout") === true ? "ADVANCED" : "ESSENTIAL",
       },
     ],
   },
@@ -973,7 +993,10 @@ export const TV_SETTING_GROUPS: TvSettingGroup[] = [
         platforms: TV_ONLY,
         label: "Use the TV's caption style",
         help: "Size, colours and font from the TV's caption settings when captions are on there. Position still follows the setting below.",
-        defaultValue: false,
+        defaultValue: true,
+        // Unset follows the system until any of the app's own style was set (#936).
+        readsAbsentAs: (document) =>
+          SUBTITLE_APP_STYLE_KEYS.every((key) => readTvValue(document, PLAYER_FEATURE, key) === undefined),
         advanced: true,
       },
       { kind: "number", feature: PLAYER_FEATURE, key: "subtitle_size", label: "Size", min: 50, max: 200, step: 5, unit: "%", defaultValue: 100 },
@@ -1195,6 +1218,7 @@ export const readTvValue = (document: TvSettingsDocument, feature: string, key: 
 /** A field's value as its form shows it: the stored one when it has the right type, else the default. */
 export const readField = <F extends TvSettingField>(document: TvSettingsDocument, field: F): F["defaultValue"] => {
   const value = readTvValue(document, field.feature, field.key);
+  if (value === undefined && field.readsAbsentAs) return field.readsAbsentAs(document) as F["defaultValue"];
   if (field.kind === "multi") {
     return (Array.isArray(value) && value.every((entry) => typeof entry === "string") ? value : field.defaultValue) as F["defaultValue"];
   }

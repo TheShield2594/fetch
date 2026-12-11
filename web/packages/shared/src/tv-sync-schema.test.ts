@@ -112,6 +112,30 @@ describe("tv-settings.ts against the TV's schema", () => {
  * The schema has each key's type but not the values an enum-backed string may
  * hold, so these are copied from the TV's enums; keep them in step.
  */
+/**
+ * Fields whose website default differs from the TV's on purpose, and why. The
+ * website shows what the TV does, so this should stay empty.
+ */
+const WEBSITE_DEFAULT_OVERRIDES: Record<string, string> = {};
+
+describe("field defaults against the TV's (#1441)", () => {
+  const sameDefault = (field: TvSettingField, tvDefault: unknown): boolean =>
+    Array.isArray(tvDefault) && Array.isArray(field.defaultValue)
+      ? [...new Set(field.defaultValue)].sort().join("\n") === [...new Set(tvDefault as string[])].sort().join("\n")
+      : field.defaultValue === tvDefault;
+
+  it("starts every field with a fixed TV default from it", () => {
+    const tvDefaults = (field: TvSettingField): Record<string, unknown> => TV_SYNC_SCHEMA.features[field.feature]?.defaults ?? {};
+    const compared = TV_SETTING_FIELDS.filter((field) => field.key in tvDefaults(field));
+    expect(compared.length).toBeGreaterThan(40);
+    const differences = compared
+      .filter((field) => !(`${field.feature}.${field.key}` in WEBSITE_DEFAULT_OVERRIDES))
+      .filter((field) => !sameDefault(field, tvDefaults(field)[field.key]))
+      .map((field) => `${field.feature}.${field.key}: website ${JSON.stringify(field.defaultValue)}, TV ${JSON.stringify(tvDefaults(field)[field.key])}`);
+    expect(differences).toEqual([]);
+  });
+});
+
 describe("selects against the TV's enums", () => {
   const options = (feature: string, key: string) => {
     const field = TV_SETTING_FIELDS.find((f) => f.feature === feature && f.key === key);

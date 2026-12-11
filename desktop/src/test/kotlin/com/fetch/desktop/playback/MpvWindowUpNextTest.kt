@@ -1,6 +1,7 @@
 package com.fetch.desktop.playback
 
 import com.fetch.desktop.data.AutoPlaySettings
+import com.fetch.desktop.data.NextEpisodeThresholdMode
 import com.fetch.desktop.player.MpvProgress
 import com.fetch.desktop.skip.Segment
 import com.fetch.desktop.skip.SegmentType
@@ -18,7 +19,7 @@ class MpvWindowUpNextTest {
     }
 
     private fun upNext(
-        settings: AutoPlaySettings = AutoPlaySettings(),
+        settings: AutoPlaySettings = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE),
         next: String? = "S1 E4 · The Next One",
         queue: List<String> = emptyList(),
         calls: Calls = Calls(),
@@ -27,6 +28,22 @@ class MpvWindowUpNextTest {
         settings = { settings }, segments = segments, nextLabel = next, timeoutSeconds = { 5 },
         upcoming = { queue }, onPreload = { calls.preloads++ }, onCancelled = { calls.cancels++ }
     )
+
+    @Test
+    fun `a 90-second episode still counts down under the default two-minute threshold`() {
+        val u = upNext(settings = AutoPlaySettings())
+        val short = 90.0
+        assertTrue(u.onTimes(1.0, short).isEmpty())
+        assertTrue("the ending still plays", u.onTimes(60.0, short).isEmpty())
+        assertTrue(u.onTimes(85.0, short).single().contains("Starting in 5 s"))
+    }
+
+    @Test
+    fun `a short episode resumed near its end does not count down`() {
+        val u = upNext(settings = AutoPlaySettings())
+        assertTrue(u.onTimes(80.0, 90.0).isEmpty())
+        assertTrue(u.onTimes(85.0, 90.0).isEmpty())
+    }
 
     @Test
     fun `without credits it counts down on mpv's OSD in the last seconds, then closes the window (#693)`() {
@@ -92,7 +109,7 @@ class MpvWindowUpNextTest {
     @Test
     fun `preloading starts ahead of the threshold when it's on`() {
         val calls = Calls()
-        val u = upNext(AutoPlaySettings(preloadNextEpisode = true), calls = calls)
+        val u = upNext(AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE, preloadNextEpisode = true), calls = calls)
         u.onTimes(100.0, duration)
         u.onTimes(2_340.0, duration)
         assertEquals(0, calls.preloads)
@@ -104,7 +121,7 @@ class MpvWindowUpNextTest {
         u.onTimes(2_368.0, duration)
         assertEquals("once", 1, calls.preloads)
         val off = Calls()
-        val quiet = upNext(AutoPlaySettings(preloadNextEpisode = false), calls = off)
+        val quiet = upNext(AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE, preloadNextEpisode = false), calls = off)
         quiet.onTimes(100.0, duration)
         quiet.onTimes(2_370.0, duration)
         assertEquals(0, off.preloads)

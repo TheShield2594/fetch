@@ -7,7 +7,6 @@ import com.fetch.tv.core.lifecycle.AppForeground
 import com.fetch.tv.BuildConfig
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.tracking.selectNewestHistoryRowPerShow
-import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.TraktSettingsDataStore
 import com.fetch.tv.data.remote.api.TraktApi
 import com.fetch.tv.data.remote.dto.trakt.TraktEpisodeDto
@@ -29,7 +28,6 @@ import com.fetch.tv.data.remote.dto.trakt.TraktUserEpisodeHistoryItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedMovieItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
 import com.fetch.tv.domain.model.WatchProgress
-import com.fetch.tv.domain.repository.MetaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +37,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -46,11 +45,9 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -58,13 +55,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.Response
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -83,8 +80,8 @@ class TraktProgressService @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val traktApi: TraktApi,
     private val traktAuthService: TraktAuthService,
-    private val metaRepository: MetaRepository,
     private val tmdbService: com.fetch.tv.core.tmdb.TmdbService,
+    private val metadataHydrator: ProgressMetadataHydrator,
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val layoutPreferenceDataStore: com.fetch.tv.data.local.LayoutPreferenceDataStore,
     private val traktEpisodeMappingService: TraktEpisodeMappingService,
@@ -155,29 +152,17 @@ class TraktProgressService @Inject constructor(
         val profileId: Int
     )
 
-    private data class EpisodeMetadata(
-        val title: String?,
-        val thumbnail: String?,
-        val runtimeMs: Long = 0L
-    )
-
-    private data class ContentMetadata(
-        val name: String?,
-        val poster: String?,
-        val backdrop: String?,
-        val logo: String?,
-        val episodes: Map<Pair<Int, Int>, EpisodeMetadata>,
-        val runtimeMs: Long = 0L
-    )
-
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Uncaught exception in TraktProgressService scope", throwable)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
-    private val refreshSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // Conflated channel, not a shared flow: a shared flow drops what is sent before the refresh
+    // loop subscribes to it, which happens a moment after the service is created. The channel
+    // keeps the latest signal until the loop takes it, and still folds a burst into one refresh.
+    private val refreshSignals = Channel<Unit>(Channel.CONFLATED)
     private val remoteProgress = MutableStateFlow<List<WatchProgress>>(emptyList())
     private val optimisticProgress = MutableStateFlow<Map<String, OptimisticProgressEntry>>(emptyMap())
-    private val metadataState = MutableStateFlow<Map<String, ContentMetadata>>(emptyMap())
+    private val metadataState = MutableStateFlow<Map<String, ProgressContentMetadata>>(emptyMap())
     private val watchedMoviesState = MutableStateFlow<Set<String>>(emptySet())
     private val watchedShowSeedsState = MutableStateFlow<List<WatchProgress>>(emptyList())
     /** Content IDs of shows dropped on Trakt (from users/hidden/progress_watched). */
@@ -308,7 +293,7 @@ class TraktProgressService @Inject constructor(
                     }
                     resetProfileScopedState()
                     stateProfileId.value = it
-                    refreshSignals.tryEmit(Unit)
+                    refreshSignals.trySend(Unit)
                 }
         }
         scope.launch {
@@ -351,7 +336,7 @@ class TraktProgressService @Inject constructor(
                 }
                 if (success == null) {
                     // Not a failure, so no backoff: the next event waits for the foreground.
-                    refreshSignals.tryEmit(Unit)
+                    refreshSignals.trySend(Unit)
                     return@collectLatest
                 }
                 updateRefreshBackoff(success)
@@ -367,6 +352,7 @@ class TraktProgressService @Inject constructor(
         remoteProgress.value = emptyList()
         optimisticProgress.value = emptyMap()
         metadataState.value = emptyMap()
+        metadataHydrator.clear()
         // Cleared now so the UI drops the previous profile at once, and again under each
         // cache's lock below: a fetch already running under that lock would otherwise write
         // the previous profile's results back, marked fresh, after this reset.
@@ -420,7 +406,7 @@ class TraktProgressService @Inject constructor(
         }
         lastManualRefreshSignalMs = now
         trace("refreshNow: emitting signal, force window active for 30s")
-        refreshSignals.emit(Unit)
+        refreshSignals.send(Unit)
     }
 
     /** Full cache invalidation + refresh. Called on Activity cold-start (warm process). */
@@ -436,7 +422,7 @@ class TraktProgressService @Inject constructor(
         forceRefreshUntilMs = System.currentTimeMillis() + forceRefreshWindowMs
         lastManualRefreshSignalMs = 0L
         if (SystemClock.elapsedRealtime() - serviceStartedAtMs > 5_000L) {
-            refreshSignals.emit(Unit)
+            refreshSignals.send(Unit)
         }
     }
 
@@ -1093,7 +1079,7 @@ class TraktProgressService @Inject constructor(
     }
 
     private fun refreshEvents(): Flow<Unit> {
-        return merge(refreshTicker(), refreshSignals).onStart { emit(Unit) }
+        return merge(refreshTicker(), refreshSignals.receiveAsFlow()).onStart { emit(Unit) }
     }
 
     private fun updateRefreshBackoff(success: Boolean) {
@@ -2863,7 +2849,7 @@ class TraktProgressService @Inject constructor(
 
     private fun enrichWithMetadata(
         progress: WatchProgress,
-        metadataMap: Map<String, ContentMetadata>
+        metadataMap: Map<String, ProgressContentMetadata>
     ): WatchProgress {
         val metadata = metadataMap[progress.contentId] ?: return progress
         val episodeMeta = if (progress.season != null && progress.episode != null) {
@@ -2919,7 +2905,7 @@ class TraktProgressService @Inject constructor(
         if (now - lastFastSyncRequestMs < fastSyncThrottleMs) return
         lastFastSyncRequestMs = now
         forceRefreshUntilMs = now + forceRefreshWindowMs
-        refreshSignals.tryEmit(Unit)
+        refreshSignals.trySend(Unit)
     }
 
     private fun remainingMetadataWarmupDelayMs(): Long {
@@ -2974,9 +2960,10 @@ class TraktProgressService @Inject constructor(
                     // foreground, and one cut off by the app leaving the screen runs again on return.
                     val metadata = runOnScreen {
                         metadataFetchSemaphore.withPermit {
-                            fetchContentMetadata(
+                            metadataHydrator.metadataFor(
                                 contentId = contentId,
-                                contentType = progress.contentType
+                                contentType = progress.contentType,
+                                profileId = profileManager.activeProfileId.value
                             )
                         }
                     } ?: return@launch
@@ -3020,83 +3007,5 @@ class TraktProgressService @Inject constructor(
                 if (!leftScreen) throw e
             }
         }
-    }
-
-    private suspend fun fetchContentMetadata(
-        contentId: String,
-        contentType: String
-    ): ContentMetadata? {
-        val typeCandidates = buildList {
-            val normalized = contentType.lowercase()
-            if (normalized.isNotBlank()) add(normalized)
-            if (normalized in listOf("series", "tv")) {
-                add("series")
-                add("tv")
-            } else {
-                add("movie")
-            }
-        }.distinct()
-
-        val idCandidates = buildList {
-            add(contentId)
-            if (contentId.startsWith("tmdb:")) add(contentId.substringAfter(':'))
-            if (contentId.startsWith("trakt:")) add(contentId.substringAfter(':'))
-        }.distinct()
-
-        for (type in typeCandidates) {
-            for (candidateId in idCandidates) {
-                val result = withTimeoutOrNull(3500) {
-                    metaRepository.getMetaFromAllAddons(type = type, id = candidateId)
-                        .dropWhile { it is NetworkResult.Loading }
-                        .firstOrNull()
-                } ?: continue
-
-                val meta = (result as? NetworkResult.Success)?.data ?: continue
-                val episodes = meta.videos
-                    .mapNotNull { video ->
-                        val season = video.season ?: return@mapNotNull null
-                        val episode = video.episode ?: return@mapNotNull null
-                        (season to episode) to EpisodeMetadata(
-                            title = video.title,
-                            thumbnail = video.thumbnail,
-                            runtimeMs = (video.runtime ?: 0).toLong() * 60_000L
-                        )
-                    }
-                    .toMap()
-
-                val addonBackdrop = meta.backdropUrl
-                val addonPoster = meta.poster
-                val addonRuntimeMs = parseRuntimeToMs(meta.runtime)
-
-                // Fall back to TMDB when addon returns no backdrop/poster, or no runtime for a
-                // movie (Trakt API never stores playback duration, so runtime is the only way to
-                // show a progress bar for Trakt-sourced movies).
-                val needsTmdb = contentId.startsWith("tt") &&
-                    ((addonBackdrop == null && addonPoster == null) ||
-                     (addonRuntimeMs == 0L && type == "movie"))
-                val tmdbImages = if (needsTmdb) {
-                    tmdbService.fetchImdbImages(contentId, contentType)
-                } else null
-
-                val runtimeMs = addonRuntimeMs.takeIf { it > 0 }
-                    ?: tmdbImages?.runtimeMinutes?.let { it.toLong() * 60_000L }
-                    ?: 0L
-
-                return ContentMetadata(
-                    name = meta.name,
-                    poster = addonPoster ?: tmdbImages?.posterUrl,
-                    backdrop = addonBackdrop ?: tmdbImages?.backdropUrl,
-                    logo = meta.logo,
-                    episodes = episodes,
-                    runtimeMs = runtimeMs
-                )
-            }
-        }
-        return null
-    }
-
-    private fun parseRuntimeToMs(raw: String?): Long {
-        val minutes = raw?.trim()?.toLongOrNull() ?: return 0L
-        return minutes * 60_000L
     }
 }

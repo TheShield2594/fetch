@@ -3,6 +3,7 @@ package com.fetch.tv.ui.screens.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.core.server.PhoneHubController
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.website.DiscoveredFetchServer
 import com.fetch.tv.data.website.FetchServerDiscovery
 import com.fetch.tv.data.website.FetchWebsiteClient
@@ -68,7 +69,7 @@ class FetchWebsiteViewModel @Inject constructor(
     init {
         // Opening the screen is when someone is looking, so it is when finding out the
         // website revoked this TV matters most.
-        if (store.isPaired) viewModelScope.launch { runCatching { client.checkSession() } }
+        if (store.isPaired) viewModelScope.launch { runSuspendCatching { client.checkSession() } }
     }
 
     fun startPairing(address: String) = pairingFlow.start(address)

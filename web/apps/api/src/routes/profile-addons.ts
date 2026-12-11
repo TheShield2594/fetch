@@ -20,6 +20,7 @@ import { SECRET_CONTEXT, decryptSecret, encryptSecret, secretLookupKey } from ".
 import { pruneHomeLayoutForAddons } from "../lib/home-layout.js";
 import { getProfileDocument, touchAddonList } from "../lib/profile-document.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /**
  * Each profile's installed Stremio addons, in the order the TV lists them.
@@ -211,8 +212,8 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { id: string } }>("/profiles/:id/addons", async (request) => {
     const [rows, marker] = await Promise.all([
-      listAddons(request.profileId!),
-      getProfileDocument(request.profileId!, "addon-list"),
+      listAddons(requireProfileId(request)),
+      getProfileDocument(requireProfileId(request), "addon-list"),
     ]);
     // Null until the list is first changed from anywhere, which is how a TV
     // pairing for the first time knows to hand the website its own addons.
@@ -224,7 +225,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/addons",
     { schema: { body: addAddonBodySchema }, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const manifestUrl = normalizeManifestUrl(request.body.manifestUrl);
       if (!manifestUrl) {
         return reply.code(400).send({
@@ -240,7 +241,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: `A profile can have at most ${MAX_ADDONS_PER_PROFILE} addons.` });
       }
 
-      const scope = await outboundScopeForProfile(request.profileId!);
+      const scope = await outboundScopeForProfile(requireProfileId(request));
       const result = await resolveManifest(manifestUrl, request.body.manifest, scope, request.log);
       if (!result.ok) return reply.code(400).send({ error: result.reason, code: "manifest_invalid" });
 
@@ -271,7 +272,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { addonId } = request.params;
       if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
-      const addon = await findAddon(addonId, request.profileId!);
+      const addon = await findAddon(addonId, requireProfileId(request));
       if (!addon) return reply.code(404).send({ error: "Addon not found" });
       const { row } = addon;
       let nextUrl = addon.manifestUrl;
@@ -285,7 +286,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
           return reply.code(400).send({ error: "That isn't an addon manifest address. It should end in /manifest.json." });
         }
         if (manifestUrl !== addon.manifestUrl) {
-          const scope = await outboundScopeForProfile(request.profileId!);
+          const scope = await outboundScopeForProfile(requireProfileId(request));
           const result = await resolveManifest(manifestUrl, request.body.manifest, scope, request.log);
           if (!result.ok) return reply.code(400).send({ error: result.reason, code: "manifest_invalid" });
           Object.assign(data, { ...storedUrl(manifestUrl), ...manifestColumns(result.manifest, new Date()) });
@@ -317,7 +318,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { addonId } = request.params;
       if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
-      const addon = await findAddon(addonId, request.profileId!);
+      const addon = await findAddon(addonId, requireProfileId(request));
       if (!addon) return reply.code(404).send({ error: "Addon not found" });
       const { row, manifestUrl } = addon;
 
@@ -340,7 +341,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: AddonParams }>("/profiles/:id/addons/:addonId", async (request, reply) => {
     const { addonId } = request.params;
     if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const { count } = await prisma.profileAddon.deleteMany({ where: { id: addonId, profileId } });
     if (count === 0) return reply.code(404).send({ error: "Addon not found" });
     await touchAddonList(profileId);
@@ -355,7 +356,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/addons/order",
     { schema: { body: orderBodySchema } },
     async (request, reply) => {
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const { ids } = request.body;
       const rows = await prisma.profileAddon.findMany({ where: { profileId } });
       // Every addon the caller can see; an unreadable one goes after them.
@@ -383,7 +384,7 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/addons",
     { schema: { body: replaceBodySchema }, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       const entries: (ReplaceEntry & { manifestUrl: string })[] = [];
       const seen = new Set<string>();

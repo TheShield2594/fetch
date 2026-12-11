@@ -1,6 +1,7 @@
 package com.fetch.tv.core.tmdb
 
 import android.util.Log
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.repository.MDBListRepository
 import com.fetch.tv.domain.model.MDBListSettings
 import com.fetch.tv.domain.model.Meta
@@ -62,7 +63,7 @@ class MetaPreviewEnricher @Inject constructor(
         val tmdbDeferred = async {
             val tmdbId = tmdbService.ensureTmdbId(item.id, item.apiType) ?: return@async null
             tmdbId.toIntOrNull()?.let { numericId ->
-                runCatching { tmdbService.tmdbToImdb(numericId, item.apiType) }
+                runSuspendCatching { tmdbService.tmdbToImdb(numericId, item.apiType) }
             }
             tmdbMetadataService.fetchEnrichment(
                 tmdbId = tmdbId,
@@ -72,7 +73,7 @@ class MetaPreviewEnricher @Inject constructor(
         }
         val mdbDeferred = mdbSettings?.let {
             async {
-                runCatching {
+                runSuspendCatching {
                     mdbListRepository.getRatingsForMeta(
                         meta = item.toRatingsMeta(),
                         fallbackItemId = item.id,

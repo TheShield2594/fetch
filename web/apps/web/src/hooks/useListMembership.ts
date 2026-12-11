@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { api, ApiError, type CatalogList, type ListItemWithMeta, type MediaType } from "../api";
 import { getCacheScope, readCache, writeCacheForScope } from "../utils/dataCache";
 import type { ShowToast } from "./useToast";
+import { userMessage } from "../utils/userMessage";
 
 /**
  * "Put this title in that list" and "take it out again" — the one
@@ -46,9 +47,6 @@ type Apply = (member: boolean) => void;
 
 const pendingKey = (listId: string, title: Pick<ListTitle, "type" | "imdbId">) =>
   `${listId}:${title.type}:${title.imdbId}`;
-
-const reasonOf = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
 
 // A 409 on an add means the title is already there and a 404 on a removal
 // means it is already gone: either way the list ended up where the user asked
@@ -172,7 +170,7 @@ export function useListMembership(notify: ShowToast) {
           return true;
         } catch (error) {
           apply(!want);
-          const reason = reasonOf(error, "unknown error");
+          const reason = userMessage(error, "unknown error");
           notify(want ? `Couldn't add "${title.name}" (${reason})` : `Couldn't remove "${title.name}" (${reason})`, "error");
           return false;
         } finally {
@@ -211,14 +209,14 @@ export function useListMembership(notify: ShowToast) {
       try {
         ({ list } = await api.createList(name));
       } catch (error) {
-        notify(reasonOf(error, "Unable to create list"), "error");
+        notify(userMessage(error, "Unable to create list"), "error");
         return null;
       }
       onCreated(list);
       try {
         await api.addToList(list.id, { type: title.type, imdbId: title.imdbId, title: title.name });
       } catch (error) {
-        notify(`Created "${list.name}", but couldn't add "${title.name}" (${reasonOf(error, "unknown error")})`, "error");
+        notify(`Created "${list.name}", but couldn't add "${title.name}" (${userMessage(error, "unknown error")})`, "error");
         // #1063: the list exists even though the add failed — the rail gets
         // it, counted at zero.
         appendCachedList(railLists, scope, { ...list, itemCount: 0 });

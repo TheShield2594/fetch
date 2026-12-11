@@ -19,6 +19,7 @@ import { addonBase, fetchAddonCatalog } from "../lib/addon-catalog.js";
 import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../lib/badge-pack.js";
 import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -98,11 +99,11 @@ const writeCollectionsAtStamp = async (
 // was when added (#997): the TV titles the row with it. The version stays
 // the stored one; a rename doesn't need a save to reach the TV.
 const readCollections = async (request: FastifyRequest, reply: FastifyReply) => {
-  const row = await prisma.profileCollections.findUnique({ where: { profileId: request.profileId! } });
+  const row = await prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) } });
   const version = row?.version ?? 0;
   reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
   return {
-    collections: await fillListNames(request.profileId!, (row?.collections as unknown[] | undefined) ?? []),
+    collections: await fillListNames(requireProfileId(request), (row?.collections as unknown[] | undefined) ?? []),
     updatedAt: row?.updatedAt.toISOString() ?? null,
     version,
   };
@@ -127,7 +128,7 @@ const writeCollections = async (request: FastifyRequest, reply: FastifyReply) =>
   const result = validateCollections(body.collections);
   if (!result.ok) return reply.code(400).send({ error: result.error });
 
-  const profileId = request.profileId!;
+  const profileId = requireProfileId(request);
   const updatedAt = new Date();
   const collections = result.value as unknown as Prisma.InputJsonValue;
   const saved = (version: number) => {
@@ -252,7 +253,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (!base || !manifestUrl) {
         return reply.code(400).send({ error: "That isn't an addon address. It should start with https:// (or stremio://)." });
       }
-      const result = await fetchManifest(manifestUrl, await outboundScopeForProfile(request.profileId!));
+      const result = await fetchManifest(manifestUrl, await outboundScopeForProfile(requireProfileId(request)));
       if (!result.ok) {
         if (result.detail) request.log.info({ addon: manifestUrlForLog(manifestUrl), detail: result.detail }, "Addon manifest refused");
         return reply.code(400).send({ error: result.reason, code: "manifest_invalid" });
@@ -273,7 +274,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (!packUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
       }
-      const result = await fetchBadgePack(packUrl, await outboundScopeForProfile(request.profileId!));
+      const result = await fetchBadgePack(packUrl, await outboundScopeForProfile(requireProfileId(request)));
       if (!result.ok) {
         if (result.detail) request.log.info({ pack: badgePackUrlForLog(packUrl), detail: result.detail }, "Badge pack refused");
         return reply.code(400).send({ error: result.reason, code: "badge_pack_invalid" });
@@ -293,7 +294,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (!fileUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
       }
-      const result = await fetchHomeFoldersFile(fileUrl, await outboundScopeForProfile(request.profileId!));
+      const result = await fetchHomeFoldersFile(fileUrl, await outboundScopeForProfile(requireProfileId(request)));
       if (!result.ok) {
         if (result.detail) request.log.info({ file: homeFoldersUrlForLog(fileUrl), detail: result.detail }, "Home folders file refused");
         return reply.code(400).send({ error: result.reason, code: "home_folders_invalid" });
@@ -314,7 +315,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
       if (invalid || !source) return reply.code(400).send({ error: invalid ?? "source is required" });
 
       const provider = (source.provider ?? "addon").toLowerCase();
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       if (provider === "fetch") {
         const list = await prisma.list.findFirst({
@@ -356,7 +357,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
       if (provider === "trakt") {
         // The profile's own Trakt: a list preview reads from it.
-        const traktOwner = request.profileId!;
+        const traktOwner = requireProfileId(request);
         if (!(await isTraktConnected(traktOwner))) {
           return reply.code(409).send({ error: "Connect Trakt in Settings to preview Trakt lists.", code: "trakt_not_connected" });
         }
@@ -418,7 +419,7 @@ export const profileCollectionsRoutes: FastifyPluginAsync = async (app) => {
   app.get("/profiles/:id/collections", { preHandler: resolveProfileParam }, async (request, reply) => {
     const doc = await readCollections(request, reply);
     const lists = await prisma.list.findMany({
-      where: { profileId: request.profileId!, kind: { in: ["watchlist", "custom"] } },
+      where: { profileId: requireProfileId(request), kind: { in: ["watchlist", "custom"] } },
       orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
       select: { id: true, name: true, kind: true, _count: { select: { items: true } } },
     });

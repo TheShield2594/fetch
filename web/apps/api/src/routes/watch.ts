@@ -18,6 +18,7 @@ import {
   recomputeSeriesProgress,
 } from "../lib/watch-duplicates.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /**
  * A note is a sentence or two about a watch, and `note` is a `text` column, so
@@ -305,7 +306,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       note,
       plays,
       source: "manual",
-      profileId: request.profileId!,
+      profileId: requireProfileId(request),
       log: request.log,
     });
 
@@ -317,7 +318,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // where the caller sent a bad request.
   app.patch<{ Params: { eventId: string }; Body: unknown }>("/watch/:eventId", async (request, reply) => {
     const { eventId } = request.params;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     if (!UUID_V4_PATTERN.test(eventId)) {
       return reply.code(400).send({ error: "eventId must be a valid UUID" });
     }
@@ -394,7 +395,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { eventId: string } }>("/watch/:eventId", async (request, reply) => {
     const { eventId } = request.params;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     if (!UUID_V4_PATTERN.test(eventId)) {
       return reply.code(400).send({ error: "eventId must be a valid UUID" });
     }
@@ -429,7 +430,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // this profile actually lost, which can be fewer than `ids.length` when
   // the list moved between picking and pressing.
   app.post<{ Body: unknown }>("/watch/delete", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { ids?: unknown } | null;
     const ids = body?.ids;
     if (
@@ -474,7 +475,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // evening on two UTC days, an undated mark next to the dated play, a Trakt
   // row next to a webhook's. Same-day copies can't exist (the dedup index), so
   // these are only ever suggestions for the person to confirm.
-  app.get("/watch/duplicates", async (request) => listDuplicateGroups(request.profileId!));
+  app.get("/watch/duplicates", async (request) => listDuplicateGroups(requireProfileId(request)));
 
   // Merges the groups the person confirmed: `{ groups: [[id, id, …], …] }`.
   app.post<{ Body: unknown }>("/watch/duplicates/merge", async (request, reply) => {
@@ -497,7 +498,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       });
     }
     try {
-      return await mergeDuplicateGroups(request.profileId!, groups as string[][]);
+      return await mergeDuplicateGroups(requireProfileId(request), groups as string[][]);
     } catch (error) {
       if (error instanceof DuplicateMergeError) return reply.code(409).send({ error: error.message });
       throw error;
@@ -511,7 +512,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.get("/watch/state", async (request) => {
     const rows = await prisma.watchEvent.groupBy({
       by: ["type", "imdbId", "seriesImdbId", "season", "episode"],
-      where: { profileId: request.profileId! },
+      where: { profileId: requireProfileId(request) },
       _max: { watchedAt: true },
     });
 
@@ -547,7 +548,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             select: { imdbId: true, type: true, name: true, poster: true },
           })
         : [],
-      getDroppedSeriesIds(request.profileId!, seriesIds),
+      getDroppedSeriesIds(requireProfileId(request), seriesIds),
     ]);
     const metaByKey = new Map(metadata.map((row) => [`${row.type}:${row.imdbId}`, row]));
     const titled = (type: "movie" | "series", imdbId: string) => {
@@ -577,7 +578,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // answer by paging through the whole of it. One row per title, so it stays
   // small however long the history is.
   app.get("/watch/titles", async (request) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const [rows, progress] = await Promise.all([
       prisma.watchEvent.groupBy({
         by: ["type", "imdbId", "seriesImdbId"],
@@ -602,7 +603,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{ Params: { imdbId: string } }>("/watch/movie/:imdbId", async (request, reply) => {
     const imdbId = request.params.imdbId.trim();
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     // One statement that hands back what it removed, so the Trakt plays
     // removed are exactly the rows deleted here, even if a poll links or adds
     // a play while this runs.
@@ -683,7 +684,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             AND m.type IN ('movie', 'series')
             AND EXISTS (
               SELECT 1 FROM "WatchEvent" w
-              WHERE w."profileId" = ${request.profileId!}::uuid
+              WHERE w."profileId" = ${requireProfileId(request)}::uuid
                 AND (w."imdbId" = m."imdbId" OR w."seriesImdbId" = m."imdbId")
             )
           LIMIT ${MAX_HISTORY_QUERY_TITLES}
@@ -711,7 +712,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
             AND EXISTS (SELECT 1 FROM unnest(m.genres) AS g WHERE lower(g) = ANY(${spellings}::text[]))
             AND EXISTS (
               SELECT 1 FROM "WatchEvent" w
-              WHERE w."profileId" = ${request.profileId!}::uuid
+              WHERE w."profileId" = ${requireProfileId(request)}::uuid
                 AND (w."imdbId" = m."imdbId" OR w."seriesImdbId" = m."imdbId")
             )
           LIMIT ${MAX_HISTORY_GENRE_TITLES}
@@ -727,7 +728,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
 
       const events = await prisma.watchEvent.findMany({
         where: {
-          profileId: request.profileId!,
+          profileId: requireProfileId(request),
           ...(type ? { type } : {}),
           ...(before ? { watchedAt: { lt: before } } : {}),
           ...(filters.length > 0 ? { AND: filters } : {}),
@@ -759,7 +760,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
               }),
               prisma.rating.findMany({
                 where: {
-                  profileId: request.profileId!,
+                  profileId: requireProfileId(request),
                   imdbId: { in: allMetadataIds },
                   type: { in: ["movie", "series", "episode"] },
                 },
@@ -767,7 +768,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
               }),
             ])
           : Promise.resolve([[], []] as const),
-        firstPlayIds(request.profileId!, events),
+        firstPlayIds(requireProfileId(request), events),
       ]);
 
       const metadataByImdbId = new Map(metadata.map((m) => [m.imdbId, m]));
@@ -836,7 +837,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           to_char(date_trunc('month', "watchedAt" AT TIME ZONE ${tz}), 'YYYY-MM') AS month,
           COUNT(*)::int AS events
         FROM "WatchEvent"
-        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown" ${typeFilter}
+        WHERE "profileId" = ${requireProfileId(request)}::uuid AND NOT "dateUnknown" ${typeFilter}
         GROUP BY 1
         ORDER BY 1 DESC
       `);
@@ -846,7 +847,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   );
 
   app.get("/watch/stats", async (request) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const [movieAgg, episodeAgg, playsThisWeek, runtimeStats] = await Promise.all([
       prisma.watchEvent.aggregate({
@@ -903,7 +904,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       WITH local_watches AS (
         SELECT "watchedAt" AT TIME ZONE ${timeZone} AS local_at, plays
         FROM "WatchEvent"
-        WHERE "profileId" = ${request.profileId!}::uuid AND NOT "dateUnknown" AND ${NOT_SPECIAL_SQL}
+        WHERE "profileId" = ${requireProfileId(request)}::uuid AND NOT "dateUnknown" AND ${NOT_SPECIAL_SQL}
       )
       SELECT
         EXTRACT(ISODOW FROM local_at)::int AS weekday,
@@ -927,7 +928,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/watch/stats/detailed", async (request) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const twelveMonthsAgo = new Date();
     twelveMonthsAgo.setUTCMonth(twelveMonthsAgo.getUTCMonth() - 12);
     twelveMonthsAgo.setUTCDate(1);
@@ -1087,7 +1088,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get<{ Params: { year: string } }>("/watch/stats/year/:year", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     if (!/^\d{4}$/.test(request.params.year)) {
       return reply.code(400).send({ error: "year must be a valid 4-digit year" });
     }

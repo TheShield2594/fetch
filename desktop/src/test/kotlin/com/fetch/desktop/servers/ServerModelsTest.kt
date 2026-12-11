@@ -5,6 +5,8 @@ import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.VideoCodec
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
+import com.fetch.tv.data.mediaserver.isAtLeastVersion
+import com.fetch.tv.data.mediaserver.normalizeServerAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -2,6 +2,7 @@ package com.fetch.tv.data.mediaserver.mediabrowser
 
 import com.fetch.tv.data.mediaserver.emby.EmbyProvider
 import com.fetch.tv.data.mediaserver.jellyfin.JellyfinProvider
+import com.fetch.tv.data.mediaserver.normalizeServerAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

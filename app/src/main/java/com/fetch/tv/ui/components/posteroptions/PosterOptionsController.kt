@@ -147,13 +147,13 @@ class PosterOptionsController @Inject constructor(
             val isSeries = canonical.apiType.equals("series", ignoreCase = true) ||
                 canonical.apiType.equals("tv", ignoreCase = true) ||
                 canonical.apiType.equals("anime", ignoreCase = true)
-            val initialIsInLibrary = runCatching {
+            val initialIsInLibrary = runSuspendCatching {
                 libraryRepository.isInLibrary(canonical.id, canonical.apiType).first()
             }.getOrDefault(false)
             val initialIsWatched = if (isSeries) {
                 canonical.id in watchedSeriesStateHolder.fullyWatchedSeriesIds.value
             } else {
-                runCatching {
+                runSuspendCatching {
                     watchProgressRepository.isWatched(canonical.id, videoId = canonical.imdbId).first()
                 }.getOrDefault(false)
             }
@@ -237,7 +237,7 @@ class PosterOptionsController @Inject constructor(
             item.apiType.equals("tv", ignoreCase = true) ||
             item.apiType.equals("anime", ignoreCase = true)
         ) "tv" else "movie"
-        val imdb = runCatching { tmdbService.tmdbToImdb(tmdbNumber, mediaType) }.getOrNull()
+        val imdb = runSuspendCatching { tmdbService.tmdbToImdb(tmdbNumber, mediaType) }.getOrNull()
         return if (!imdb.isNullOrBlank()) item.copy(id = imdb) else item
     }
 
@@ -267,7 +267,7 @@ class PosterOptionsController @Inject constructor(
         _state.update { it.copy(isLibraryPending = true) }
         scope.launch {
             val canonical = ensureCanonical() ?: return@launch
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.toggleDefault(
                     canonical.toLibraryEntryInput(state.addonBaseUrl.takeIf { it.isNotBlank() })
                 )
@@ -318,7 +318,7 @@ class PosterOptionsController @Inject constructor(
             val canonical = canonicalize(item)
             val input = canonical.toLibraryEntryInput(state.addonBaseUrl.takeIf { it.isNotBlank() })
             activeListPickerInput = input
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.getMembershipSnapshot(input)
             }.onSuccess { snapshot ->
                 _state.update { current ->
@@ -367,7 +367,7 @@ class PosterOptionsController @Inject constructor(
 
         _state.update { it.copy(listPickerPending = true, listPickerError = null) }
         scope.launch {
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.applyMembershipChanges(
                     item = input,
                     changes = ListMembershipChanges(
@@ -422,7 +422,7 @@ class PosterOptionsController @Inject constructor(
         val scope = this.scope ?: return
         _state.update { it.copy(listPickerPending = true) }
         scope.launch {
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.applyMembershipChanges(
                     item = input,
                     changes = changes,
@@ -495,7 +495,7 @@ class PosterOptionsController @Inject constructor(
         _state.update { it.copy(isWatchedPending = true) }
         scope.launch {
             val canonical = ensureCanonical() ?: return@launch
-            runCatching {
+            runSuspendCatching {
                 if (currentlyWatched) {
                     watchProgressRepository.removeFromHistory(canonical.id, videoId = canonical.imdbId)
                 } else {
@@ -535,7 +535,7 @@ class PosterOptionsController @Inject constructor(
         _state.update { it.copy(isWatchedPending = true) }
         scope.launch {
             val canonical = ensureCanonical() ?: return@launch
-            runCatching {
+            runSuspendCatching {
                 if (currentlyWatched) {
                     unmarkSeriesWatched(canonical)
                 } else {

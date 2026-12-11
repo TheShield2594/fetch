@@ -1,6 +1,7 @@
 package com.fetch.desktop.poster
 
 import com.fetch.desktop.data.LayoutPrefs
+import com.fetch.tv.core.poster.CustomPosterUrlResolver
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 

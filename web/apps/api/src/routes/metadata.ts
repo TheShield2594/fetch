@@ -25,6 +25,7 @@ import { loadRecommendations } from "../lib/recommendations.js";
 import { droppedSeriesKey } from "../lib/dropped-shows.js";
 import { resolveProfile } from "../lib/profile.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /** Resolves to `fallback` instead of rejecting, for the bundle's optional sections. */
 const settled = <T,>(work: Promise<T>, fallback: T): Promise<T> => work.catch(() => fallback);
@@ -164,7 +165,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
 
       const isSeries = type === "series";
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       // `meta` is the panel — without it there is nothing to render, so its
       // rejection is allowed to surface as a 500. The other five are sections

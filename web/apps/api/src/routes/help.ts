@@ -20,6 +20,7 @@ import {
   withAddonIds,
 } from "../lib/help-session.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireDevice } from "../lib/device-gate.js";
 
 /**
  * Ask a helper (see lib/help-session.ts).
@@ -48,15 +49,6 @@ const HELP_WEB_PUBLIC = (process.env.FETCH_WEB_PUBLIC ?? process.env.WEB_PUBLIC_
 export const helpPageUrl = (): string | null => (HELP_WEB_PUBLIC ? `${HELP_WEB_PUBLIC}/help` : null);
 
 const NOT_FOUND_MESSAGE = "That code is wrong or has expired. Ask for the code on the TV again.";
-
-const requireDevice = async (request: FastifyRequest, reply: FastifyReply) => {
-  if (!request.deviceId) {
-    return reply.code(403).send({
-      error: "Only a paired device can use this route",
-      code: "device_token_required",
-    });
-  }
-};
 
 /** A helper is someone signed in to the website, never a TV or a script's token. */
 const requireSignedIn = async (request: FastifyRequest, reply: FastifyReply) => {

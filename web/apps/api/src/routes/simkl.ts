@@ -9,6 +9,7 @@ import {
   startSimklPin,
   syncSimkl,
 } from "../lib/simkl.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // Each profile connects its own Simkl account, as in the TV app: every route
 // acts on the requesting profile's. Signing in is Simkl's PIN flow, the one the
@@ -22,14 +23,14 @@ const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minu
 const simklRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get("/simkl/status", async (request) => getSimklStatus(request.profileId!));
+  app.get("/simkl/status", async (request) => getSimklStatus(requireProfileId(request)));
 
   app.post("/simkl/pin", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     if (!isSimklConfigured()) {
       return reply.code(409).send({ error: "Simkl is not set up on this server (SIMKL_CLIENT_ID)", code: "simkl_not_configured" });
     }
     try {
-      return await startSimklPin(request.profileId!);
+      return await startSimklPin(requireProfileId(request));
     } catch (error) {
       request.log.warn({ err: error }, "Simkl sign-in could not start");
       return reply.code(502).send({ error: "Could not reach Simkl. Try again in a moment." });
@@ -38,8 +39,8 @@ const simklRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/simkl/pin/poll", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     try {
-      const result = await pollSimklPin(request.profileId!);
-      return { result, status: await getSimklStatus(request.profileId!) };
+      const result = await pollSimklPin(requireProfileId(request));
+      return { result, status: await getSimklStatus(requireProfileId(request)) };
     } catch (error) {
       request.log.warn({ err: error }, "Simkl sign-in check failed");
       return reply.code(502).send({ error: "Could not reach Simkl. Try again in a moment." });
@@ -50,7 +51,7 @@ const simklRoutes: FastifyPluginAsync = async (app) => {
   app.post("/simkl/sync", async (request, reply) => {
     const { full } = (request.body ?? {}) as { full?: unknown };
     try {
-      return await syncSimkl(request.profileId!, request.log, { full: full === true });
+      return await syncSimkl(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {
       request.log.error({ err: error }, "Simkl sync failed");
       const status = error instanceof SimklError && error.status === 401 ? 401 : 502;
@@ -61,7 +62,7 @@ const simklRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post("/simkl/disconnect", async (request) => {
-    await disconnectSimkl(request.profileId!);
+    await disconnectSimkl(requireProfileId(request));
     return { connected: false };
   });
 };

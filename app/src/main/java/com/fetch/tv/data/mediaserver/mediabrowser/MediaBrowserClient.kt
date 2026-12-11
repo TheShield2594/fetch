@@ -167,26 +167,6 @@ internal fun buildUrl(baseUrl: String, path: String, query: Map<String, String?>
 internal fun pathSegment(value: String): String =
     HttpUrl.Builder().scheme("http").host("h").addPathSegment(value).build().encodedPath.removePrefix("/")
 
-internal fun normalizeServerAddress(input: String, apiPath: String = ""): String? {
-    var value = input.trim().trimEnd('/')
-    if (value.isEmpty()) return null
-    if (!value.contains("://")) value = "http://$value"
-    val url = value.toHttpUrlOrNull() ?: return null
-    if (url.host.isBlank() || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
-    val path = url.encodedPath.trimEnd('/')
-        .removeSuffix("/web/index.html")
-        .removeSuffix("/web")
-        .trimEnd('/')
-        .let { if (apiPath.isNotEmpty() && it.endsWith(apiPath, ignoreCase = true)) it.dropLast(apiPath.length) else it }
-    return url.newBuilder()
-        .encodedPath(path.ifEmpty { "/" })
-        .query(null)
-        .fragment(null)
-        .build()
-        .toString()
-        .trimEnd('/')
-}
-
 private fun readBoundedBody(source: BufferedSource, contentLength: Long, maxBytes: Long = 16L * 1024L * 1024L): String {
     if (contentLength > maxBytes) throw IOException("Response exceeds size limit")
     val buffer = Buffer()

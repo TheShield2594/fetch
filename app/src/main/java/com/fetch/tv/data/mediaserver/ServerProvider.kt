@@ -210,15 +210,4 @@ data class ServerEpisode(
 
 fun ServerProvider.supports(capability: ServerCapability): Boolean = capability in capabilities
 
-/** True when a dotted [version] ("10.9.11", "1.40.2.8395-c67dce28e") is at least [minimum]. */
-internal fun isAtLeastVersion(version: String?, minimum: String): Boolean {
-    val actual = version?.split('.')?.map { it.takeWhile(Char::isDigit).toIntOrNull() } ?: return false
-    if (actual.firstOrNull() == null) return false
-    for ((index, required) in minimum.split('.').map(String::toInt).withIndex()) {
-        val part = actual.getOrNull(index) ?: 0
-        if (part != required) return part > required
-    }
-    return true
-}
-
 private fun unsupported(): Nothing = throw ServerException(ServerFailure.UNSUPPORTED)

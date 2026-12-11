@@ -18,6 +18,7 @@ import com.fetch.tv.domain.model.CollectionFolder
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.stableKey
+import com.fetch.tv.ui.util.isSeriesContentType
 import com.fetch.tv.ui.util.localizeEpisodeTitle
 import com.fetch.tv.ui.util.isPlaceholderEpisodeTitle
 import com.fetch.tv.ui.util.localizedContentType
@@ -362,7 +363,7 @@ internal fun buildContinueWatchingItem(
 
     val heroPreview = when (item) {
         is ContinueWatchingItem.InProgress -> {
-            val isSeries = isSeriesType(item.progress.contentType)
+            val isSeries = isSeriesContentType(item.progress.contentType)
             val s = item.progress.season
             val e = item.progress.episode
             val episodeCode = if (s != null && e != null) {
@@ -482,13 +483,13 @@ internal fun buildContinueWatchingItem(
 
     val imageUrl = when (item) {
         is ContinueWatchingItem.InProgress -> if (useLandscapePosters) {
-            item.customLandscapePoster ?: if (isSeriesType(item.progress.contentType)) {
+            item.customLandscapePoster ?: if (isSeriesContentType(item.progress.contentType)) {
                 firstNonBlank(item.episodeThumbnail, item.progress.poster, item.progress.backdrop)
             } else {
                 firstNonBlank(item.progress.backdrop, item.progress.poster)
             }
         } else {
-            if (isSeriesType(item.progress.contentType)) {
+            if (isSeriesContentType(item.progress.contentType)) {
                 firstNonBlank(heroPreview.poster, item.progress.poster, item.progress.backdrop)
             } else {
                 firstNonBlank(item.progress.poster, item.progress.backdrop)
@@ -574,7 +575,7 @@ internal fun buildCatalogItem(
             "series" -> strTypeSeries.ifBlank { item.apiType.replaceFirstChar { ch -> ch.uppercase() } }
             else -> item.apiType.replaceFirstChar { ch -> ch.uppercase() }
         },
-        isSeries = isSeriesType(item.apiType),
+        isSeries = isSeriesContentType(item.apiType),
         yearText = extractYearText(item.type, item.releaseInfo, item.released, showFullReleaseDate),
         runtimeText = formatHeroRuntime(item.runtime),
         imdbText = item.imdbRating
@@ -738,10 +739,6 @@ internal fun catalogRowTitle(
 
 internal fun CatalogRow.key(): String {
     return stableKey()
-}
-
-internal fun isSeriesType(type: String?): Boolean {
-    return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
 }
 
 /**

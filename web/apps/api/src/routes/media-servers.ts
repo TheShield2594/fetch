@@ -17,6 +17,7 @@ import {
   syncMediaServer,
 } from "../lib/media-servers.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // A profile's Plex, Jellyfin and Emby sign-ins, as the TV app keeps them. Every
 // route acts on the requesting profile's. Plex signs in with a link code
@@ -54,15 +55,15 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/media-servers", async (request) => {
     const [servers, plexLink] = await Promise.all([
-      listProfileMediaServers(request.profileId!),
-      getPlexLinkPending(request.profileId!),
+      listProfileMediaServers(requireProfileId(request)),
+      getPlexLinkPending(requireProfileId(request)),
     ]);
     return { providers: MEDIA_SERVER_PROVIDERS, servers: servers.map(publicServer), plexLink };
   });
 
   app.post("/media-servers/plex/link", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     try {
-      return await startPlexLink(request.profileId!);
+      return await startPlexLink(requireProfileId(request));
     } catch (error) {
       request.log.warn({ err: error }, "Plex sign-in could not start");
       return sendFailure(reply, error, "Could not reach plex.tv. Try again in a moment.");
@@ -71,8 +72,8 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/media-servers/plex/link/poll", POLL_RATE_LIMIT, async (request, reply) => {
     try {
-      const result = await pollPlexLink(request.profileId!);
-      const servers = await listProfileMediaServers(request.profileId!);
+      const result = await pollPlexLink(requireProfileId(request));
+      const servers = await listProfileMediaServers(requireProfileId(request));
       return { ...result, servers: servers.map(publicServer) };
     } catch (error) {
       request.log.warn({ err: error }, "Plex sign-in check failed");
@@ -94,7 +95,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
       const password = typeof body.password === "string" ? body.password : "";
       if (!address || !username) return reply.code(400).send({ error: "address and username are required" });
       try {
-        const details = await signInMediaBrowser(request.profileId!, provider, { address, username, password });
+        const details = await signInMediaBrowser(requireProfileId(request), provider, { address, username, password });
         return reply.code(201).send({ serverName: details.serverName, userName: details.userName });
       } catch (error) {
         request.log.warn({ err: error, provider }, "Media server sign-in failed");
@@ -105,7 +106,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
 
   app.patch<{ Params: { id: string }; Body: unknown }>("/media-servers/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const connection = await getProfileMediaServer(request.profileId!, request.params.id);
+    const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     const { importWatchState, selectedLibraries } = (request.body ?? {}) as {
       importWatchState?: unknown;
@@ -148,7 +149,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
   // Asks the server for its libraries again (one added since sign-in), keeping what was chosen.
   app.post<{ Params: { id: string } }>("/media-servers/:id/libraries/refresh", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const connection = await getProfileMediaServer(request.profileId!, request.params.id);
+    const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     try {
       const details = await refreshMediaServerLibraries(connection);
@@ -161,7 +162,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{ Params: { id: string } }>("/media-servers/:id/sync", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const connection = await getProfileMediaServer(request.profileId!, request.params.id);
+    const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     try {
       return await syncMediaServer(connection, request.log);
@@ -173,7 +174,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { id: string } }>("/media-servers/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-    const connection = await getProfileMediaServer(request.profileId!, request.params.id);
+    const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     await removeMediaServer(connection);
     return reply.code(204).send();

@@ -1,4 +1,5 @@
 import type { WatchEvent } from "../api";
+import { plural } from "../utils/plural";
 
 /*
  * How a flat list of watch events becomes the History page.
@@ -176,8 +177,6 @@ export function dayLabel(date: Date | null, now: Date): string {
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   });
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** `3h 40m`, `45m`, `2h`. */
 export function formatMinutes(minutes: number): string {

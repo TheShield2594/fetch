@@ -3,6 +3,7 @@ package com.fetch.tv.data.trailer
 import android.util.Log
 import com.fetch.tv.core.player.TrailerVideoPolicy
 import com.fetch.tv.core.tmdb.TmdbService
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.TmdbSettingsDataStore
 import com.fetch.tv.data.local.TrailerSettingsDataStore
 import com.fetch.tv.data.remote.api.TmdbApi
@@ -99,7 +100,7 @@ class TrailerService(
         // silently falling through to TMDB's /videos endpoint. See #1647.
         // Post-play recommendations bypass this gate because they have no
         // meta-addon trailer to fall back on.
-        val tmdbSettings = runCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()
+        val tmdbSettings = runSuspendCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()
         if (!ignoreUseTrailersGate && tmdbSettings?.useTrailers != true) {
             Log.d(TAG, "Trailers disabled in TMDB enrichment settings; skipping lookup")
             return@withContext null
@@ -160,7 +161,7 @@ class TrailerService(
         val numericTmdbId = tmdbId?.toIntOrNull() ?: return@withContext null
         // Read settings once and use for both the "Disable Trailers" gate and
         // the trailer language. See #1647 for the gate rationale.
-        val tmdbSettings = runCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()
+        val tmdbSettings = runSuspendCatching { tmdbSettingsDataStore.settings.first() }.getOrNull()
         if (tmdbSettings?.useTrailers != true) {
             return@withContext null
         }
@@ -414,7 +415,7 @@ class TrailerService(
     }
 
     private suspend fun getPreferredTmdbTrailerLanguage(): String {
-        val rawLanguage = runCatching { tmdbSettingsDataStore.settings.first().language }.getOrNull()
+        val rawLanguage = runSuspendCatching { tmdbSettingsDataStore.settings.first().language }.getOrNull()
         return normalizeTmdbTrailerLanguage(rawLanguage)
     }
 

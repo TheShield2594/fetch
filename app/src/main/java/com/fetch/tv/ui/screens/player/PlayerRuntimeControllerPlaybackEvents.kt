@@ -13,6 +13,7 @@ import com.fetch.tv.core.tracking.TrackingScrobbleAction
 import com.fetch.tv.core.tracking.TrackingScrobbleEvent
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.core.tracking.scrobbleDiagnosticIdentity
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.InternalPlayerEngine
 import com.fetch.tv.data.local.SubtitleStyleSettings
 import com.fetch.tv.data.mediaserver.ServerItemRef
@@ -698,7 +699,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
                 } else if (ownsFlags && reason == WatchProgressSaveReason.NATURAL_END) {
                     currentEpisodeCompletionIsFinal = true
                 }
-                runCatching { tvRecommendationManager.onProgressRemoved(normalizedProgress.contentId) }
+                runSuspendCatching { tvRecommendationManager.onProgressRemoved(normalizedProgress.contentId) }
             }
             WatchProgressSaveAction.SAVE_IN_PROGRESS -> {
                 // A completion marked when the app went to the background is withdrawn once
@@ -712,7 +713,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
                     profileId = profileId,
                     syncRemote = syncRemote
                 )
-                runCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }
+                runSuspendCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }
             }
             WatchProgressSaveAction.SKIP -> Unit
         }

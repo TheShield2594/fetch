@@ -2,6 +2,8 @@ package com.fetch.tv.core.tmdb
 
 import android.util.Log
 import com.fetch.tv.BuildConfig
+import com.fetch.tv.core.util.lruCacheMap
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.remote.api.TmdbAggregateCreditsResponse
 import com.fetch.tv.data.remote.api.TmdbApi
 import com.fetch.tv.data.remote.api.TmdbDetailsResponse
@@ -54,21 +56,24 @@ class TmdbMetadataService(
     @Inject
     constructor(tmdbApi: TmdbApi) : this(tmdbApi, Dispatchers.IO)
 
-    // In-memory caches
-    private val enrichmentCache = ConcurrentHashMap<String, TmdbEnrichment>()
-    private val episodeCache = ConcurrentHashMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>()
+    // In-memory caches, bounded: on a low-memory TV, maps that only grow hold every title
+    // browsed since launch. The sizes cover a session's browsing; a miss refetches.
+    private val enrichmentCache = lruCacheMap<String, TmdbEnrichment>(200)
+    private val episodeCache = lruCacheMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(50)
     private val enrichmentInFlight = ConcurrentHashMap<String, CompletableDeferred<TmdbEnrichment?>>()
     private val episodeInFlight = ConcurrentHashMap<String, CompletableDeferred<Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>>()
-    private val personCache = ConcurrentHashMap<String, PersonDetail>()
-    private val moreLikeThisCache = ConcurrentHashMap<String, List<MetaPreview>>()
-    private val entityHeaderCache = ConcurrentHashMap<String, TmdbEntityHeader>()
-    private val entityRailCache = ConcurrentHashMap<String, List<MetaPreview>>()
-    private val entityBrowseCache = ConcurrentHashMap<String, TmdbEntityBrowseData>()
+    private val personCache = lruCacheMap<String, PersonDetail>(50)
+    private val moreLikeThisCache = lruCacheMap<String, List<MetaPreview>>(100)
+    private val entityHeaderCache = lruCacheMap<String, TmdbEntityHeader>(50)
+    private val entityRailCache = lruCacheMap<String, List<MetaPreview>>(50)
+    private val entityBrowseCache = lruCacheMap<String, TmdbEntityBrowseData>(50)
 
     /** The original title from an enrichment that is already in memory; TMDB is not asked. */
     fun cachedOriginalTitle(tmdbId: String, contentType: ContentType): String? {
         val prefix = "$tmdbId:${contentType.name}:"
-        return enrichmentCache.entries.firstOrNull { it.key.startsWith(prefix) }?.value?.originalTitle
+        return synchronized(enrichmentCache) {
+            enrichmentCache.entries.firstOrNull { it.key.startsWith(prefix) }?.value?.originalTitle
+        }
     }
 
     suspend fun fetchEnrichment(
@@ -136,7 +141,7 @@ class TmdbMetadataService(
                         }
                     }
                     val altTitlesDeferred = async {
-                        runCatching {
+                        runSuspendCatching {
                             val resp = when (tmdbType) {
                                 "tv" -> tmdbApi.getTvAlternativeTitles(numericId, TMDB_API_KEY).body()
                                 else -> tmdbApi.getMovieAlternativeTitles(numericId, TMDB_API_KEY).body()
@@ -185,7 +190,7 @@ class TmdbMetadataService(
                     )
 
                 val englishFallbackNames = if (needsCastEnglishFallback) {
-                    runCatching {
+                    runSuspendCatching {
                         val englishCredits = when (tmdbType) {
                             "tv" -> tmdbApi.getTvAggregateCredits(numericId, TMDB_API_KEY, "en-US").body()?.let { mapAggregateCreditsToStandard(it) }
                             else -> tmdbApi.getMovieCredits(numericId, TMDB_API_KEY, "en-US").body()
@@ -228,7 +233,7 @@ class TmdbMetadataService(
                 suspend fun englishDetails(): TmdbDetailsResponse? {
                     if (!englishDetailsFetched) {
                         englishDetailsFetched = true
-                        englishDetailsCache = runCatching {
+                        englishDetailsCache = runSuspendCatching {
                             when (tmdbType) {
                                 "tv" -> tmdbApi.getTvDetails(numericId, TMDB_API_KEY, "en").body()
                                 else -> tmdbApi.getMovieDetails(numericId, TMDB_API_KEY, "en").body()
@@ -750,7 +755,7 @@ class TmdbMetadataService(
                             ?: rec.originalName?.takeIf { it.isNotBlank() }
                             ?: return@async null
 
-                        val localizedBackdropPath = runCatching {
+                        val localizedBackdropPath = runSuspendCatching {
                             when (recTmdbType) {
                                 "tv" -> tmdbApi.getTvImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
                                 else -> tmdbApi.getMovieImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
@@ -768,7 +773,7 @@ class TmdbMetadataService(
                         val releaseInfo = if (recTmdbType == "tv") {
                             val startYear = rec.firstAirDate.yearPart()
                             if (startYear != null) {
-                                val tvDetails = runCatching {
+                                val tvDetails = runSuspendCatching {
                                     tmdbApi.getTvDetails(rec.id, TMDB_API_KEY, normalizedLanguage).body()
                                 }.getOrNull()
                                 val status = tvDetails?.status
@@ -806,7 +811,7 @@ class TmdbMetadataService(
         }
     }
 
-    private val collectionCache = ConcurrentHashMap<String, TmdbMovieCollection>()
+    private val collectionCache = lruCacheMap<String, TmdbMovieCollection>(50)
 
     suspend fun fetchMovieCollection(
         collectionId: Int,
@@ -830,7 +835,7 @@ class TmdbMetadataService(
                     collectionPartsContainCjkTitles(rawParts)
                 )
             ) {
-                runCatching {
+                runSuspendCatching {
                     tmdbApi.getCollectionDetails(collectionId, TMDB_API_KEY, "en").body()
                 }.getOrNull()
             } else {
@@ -864,7 +869,7 @@ class TmdbMetadataService(
                             preferredLanguage = normalizedLanguage
                         ) ?: return@async null
 
-                        val localizedBackdropPath = runCatching {
+                        val localizedBackdropPath = runSuspendCatching {
                             tmdbApi.getMovieImages(part.id, TMDB_API_KEY, includeImageLanguage).body()
                         }.getOrNull()?.let { images ->
                             selectBestLocalizedImagePath(
@@ -1345,7 +1350,7 @@ class TmdbMetadataService(
                     coroutineScope {
                         val englishPersonDeferred = async {
                             if (shouldFetchEnglishPerson) {
-                                runCatching {
+                                runSuspendCatching {
                                     tmdbApi.getPersonDetails(personId, TMDB_API_KEY, "en").body()
                                 }.getOrNull()
                             } else {
@@ -1354,7 +1359,7 @@ class TmdbMetadataService(
                         }
                         val englishCreditsDeferred = async {
                             if (shouldFetchEnglishCredits) {
-                                runCatching {
+                                runSuspendCatching {
                                     tmdbApi.getPersonCombinedCredits(personId, TMDB_API_KEY, "en").body()
                                 }.getOrNull()
                             } else {

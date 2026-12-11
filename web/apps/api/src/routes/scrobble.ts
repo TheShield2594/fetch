@@ -18,6 +18,7 @@ import {
   nullable,
 } from "../lib/request-schema.js";
 import type { CheckInData } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 export const SCROBBLE_COMPLETE_THRESHOLD = 80;
 export const SCROBBLE_STALE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -158,13 +159,17 @@ const checkInBodySchema = {
   },
 } as const;
 
+function integerOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) ? value : null;
+}
+
 const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   // ─── Check-in ───
 
   app.get("/checkin", async (request) => {
-    const row = await prisma.checkIn.findUnique({ where: { profileId: request.profileId! } });
+    const row = await prisma.checkIn.findUnique({ where: { profileId: requireProfileId(request) } });
     if (!row) return { checkin: null };
     const background = await getCheckInBackground(row).catch(() => null);
     return { checkin: toCheckInData(row, background) };
@@ -185,7 +190,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     const { type, imdbId, seriesImdbId, name, poster, season, episode, runtime } = request.body;
     const startedAt = new Date();
     const expiresAt = runtime ? new Date(Date.now() + runtime * 60 * 1000) : null;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const data = {
       type: type as WatchEventType,
       imdbId,
@@ -212,7 +217,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   // carries the same filter, so a replacement that lands between the read and
   // the delete is refused too. Without it, whatever is open is ended.
   app.delete<{ Querystring: { log?: string; startedAt?: string } }>("/checkin", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     let expected: Date | null = null;
     if (request.query.startedAt !== undefined) {
       expected = new Date(request.query.startedAt);
@@ -294,10 +299,10 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         poster: typeof body.poster === "string" ? body.poster : null,
       }
     );
-    const season = typeof body.season === "number" && Number.isInteger(body.season) ? body.season : null;
-    const episode = typeof body.episode === "number" && Number.isInteger(body.episode) ? body.episode : null;
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const progress = readPosition(body).progress ?? 0;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
 
     const { session, created, wasPlaying } = await prisma.$transaction(async (tx) => {
       const existing = await tx.scrobbleSession.findFirst({
@@ -327,12 +332,12 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     if (!wasPlaying) {
       void pushTraktScrobble(
         "start",
-        { type, imdbId, seriesImdbId, season, episode, progress, profileId: request.profileId! },
+        { type, imdbId, seriesImdbId, season, episode, progress, profileId: requireProfileId(request) },
         request.log
       );
       void pushScrobbleToTrackers(
         "start",
-        { type, imdbId, seriesImdbId, season, episode, progress, profileId: request.profileId! },
+        { type, imdbId, seriesImdbId, season, episode, progress, profileId: requireProfileId(request) },
         request.log
       );
     }
@@ -357,14 +362,16 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const imdbId = normalizeContentId(body.imdbId) ?? (body.imdbId as string).trim();
-    const season = typeof body.season === "number" ? body.season : null;
-    const episode = typeof body.episode === "number" ? body.episode : null;
+    // The same id and episode rules as /scrobble/start, which created the session.
+    const imdbId = normalizeContentId(body.imdbId);
+    if (!imdbId) return reply.code(400).send({ error: CONTENT_ID_ERROR });
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 
     const session = await prisma.scrobbleSession.findFirst({
-      where: { profileId: request.profileId!, imdbId, season, episode, status: ScrobbleStatus.playing },
+      where: { profileId: requireProfileId(request), imdbId, season, episode, status: ScrobbleStatus.playing },
     });
 
     if (!session) return reply.code(404).send({ error: "No active scrobble session found" });
@@ -374,7 +381,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       data: { status: ScrobbleStatus.paused, ...(progress !== undefined ? { progress } : {}) },
     });
 
-    await saveResumePoint(request.profileId!, session, reported.position, updated.progress, request.log);
+    await saveResumePoint(requireProfileId(request), session, reported.position, updated.progress, request.log);
 
     void pushTraktScrobble(
       "pause",
@@ -385,7 +392,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         season,
         episode,
         progress: updated.progress,
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
       },
       request.log
     );
@@ -398,7 +405,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         season,
         episode,
         progress: updated.progress,
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
       },
       request.log
     );
@@ -423,15 +430,17 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const imdbId = normalizeContentId(body.imdbId) ?? (body.imdbId as string).trim();
-    const season = typeof body.season === "number" ? body.season : null;
-    const episode = typeof body.episode === "number" ? body.episode : null;
+    // The same id and episode rules as /scrobble/start, which created the session.
+    const imdbId = normalizeContentId(body.imdbId);
+    if (!imdbId) return reply.code(400).send({ error: CONTENT_ID_ERROR });
+    const season = integerOrNull(body.season);
+    const episode = integerOrNull(body.episode);
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 
     const session = await prisma.scrobbleSession.findFirst({
       where: {
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
         imdbId,
         season,
         episode,
@@ -460,12 +469,12 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
         episode: session.episode,
         watchedAt,
         source: "Scrobble",
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
         log: request.log,
       });
       watchEvent = result.watchEvent;
     } else {
-      await saveResumePoint(request.profileId!, session, reported.position, finalProgress, request.log);
+      await saveResumePoint(requireProfileId(request), session, reported.position, finalProgress, request.log);
       void pushTraktScrobble(
         "stop",
         {
@@ -475,7 +484,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
           season: session.season,
           episode: session.episode,
           progress: finalProgress,
-          profileId: request.profileId!,
+          profileId: requireProfileId(request),
         },
         request.log
       );
@@ -488,7 +497,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
           season: session.season,
           episode: session.episode,
           progress: finalProgress,
-          profileId: request.profileId!,
+          profileId: requireProfileId(request),
         },
         request.log
       );
@@ -504,7 +513,7 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   app.get("/scrobble/now-playing", async (request) => {
     const sessions = await prisma.scrobbleSession.findMany({
       where: {
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
         status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] },
       },
       orderBy: { updatedAt: "desc" },

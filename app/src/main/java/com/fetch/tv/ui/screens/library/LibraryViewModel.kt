@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.library
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -767,7 +768,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             setTransientMessage(context.getString(R.string.library_syncing_library))
             _uiState.update { it.copy(refreshFailed = false) }
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.refreshNow()
                 setTransientMessage(context.getString(R.string.library_synced))
             }.onFailure {

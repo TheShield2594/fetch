@@ -14,8 +14,7 @@ import { looksLikePersonalKey } from "../utils/addonKey";
 import { copyText } from "../utils/copyText";
 import { formatShareExpiry, isKidsProfile, readableHere } from "../utils/setupShare";
 import { userMessage } from "../utils/userMessage";
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+import { plural } from "../utils/plural";
 
 const hint = { color: "var(--text-mute)" } as const;
 const dim = { color: "var(--text-dim)" } as const;

@@ -42,6 +42,7 @@ import {
   parsePublicAddress,
 } from "../lib/pairing-hub.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireDevice } from "../lib/device-gate.js";
 
 /** How long a code shown on the TV can be confirmed for. */
 export const PAIRING_TTL_MS = 5 * 60 * 1000;
@@ -115,13 +116,6 @@ const toSlottedView = ({ slot, profile }: SlottedProfile) => ({
   isPrimary: slot === PRIMARY_SLOT,
   ...toProfileView(profile),
 });
-
-/** The routes under `/devices/me` are the device's own; the website has no slot numbering. */
-const requireDevice = async (request: FastifyRequest, reply: FastifyReply) => {
-  if (!request.deviceId) {
-    return reply.code(403).send({ error: "Only a paired device can use this route", code: "device_token_required" });
-  }
-};
 
 const parseSlot = (raw: string): number | null => {
   const slot = Number(raw);

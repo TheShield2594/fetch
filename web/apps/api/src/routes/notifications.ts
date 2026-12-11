@@ -15,6 +15,7 @@ import {
   sendToChannel,
 } from "../lib/notification-channels.js";
 import { outboundFailure } from "../lib/outbound-test.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // A ceiling rather than a considered limit: nobody needs ten notification
 // targets per profile, and without one a loop bug in a client could fill the
@@ -143,7 +144,7 @@ const adminAlertsProblem = (request: FastifyRequest, value: unknown) => {
 const notificationRoutes: FastifyPluginAsync = async (app) => {
   app.get("/notifications/channels", { preHandler: resolveProfile }, async (request) => {
     const channels = await prisma.notificationChannel.findMany({
-      where: { profileId: request.profileId! },
+      where: { profileId: requireProfileId(request) },
       orderBy: { createdAt: "asc" },
     });
     return { channels: channels.map(publicChannel) };
@@ -159,7 +160,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
     const url = typeof body.url === "string" ? body.url.trim() : "";
     const token = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
 
-    const problem = validateForKind(kind, url, !!token, await outboundScopeForProfile(request.profileId!));
+    const problem = validateForKind(kind, url, !!token, await outboundScopeForProfile(requireProfileId(request)));
     if (problem) return reply.code(400).send({ error: problem });
     const alertsProblem = adminAlertsProblem(request, body.adminAlerts);
     if (alertsProblem) return reply.code(alertsProblem.status).send(alertsProblem.body);
@@ -172,7 +173,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       MAX_NAME_LENGTH
     );
 
-    const existing = await prisma.notificationChannel.count({ where: { profileId: request.profileId! } });
+    const existing = await prisma.notificationChannel.count({ where: { profileId: requireProfileId(request) } });
     if (existing >= MAX_CHANNELS_PER_PROFILE) {
       return reply
         .code(400)
@@ -187,7 +188,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         token: token && encryptSecret(SECRET_CONTEXT.notificationChannelToken, token),
         enabled: body.enabled === undefined ? true : body.enabled !== false,
         adminAlerts: body.adminAlerts === true,
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
       },
     });
 
@@ -203,7 +204,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       }
       const body = request.body as ChannelBody | null;
       const existing = await prisma.notificationChannel.findFirst({
-        where: { id: request.params.id, profileId: request.profileId! },
+        where: { id: request.params.id, profileId: requireProfileId(request) },
       });
       if (!existing) return reply.code(404).send({ error: "Channel not found" });
 
@@ -236,7 +237,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
           });
         }
       } else {
-        const problem = validateForKind(existing.kind, url, !!token, await outboundScopeForProfile(request.profileId!));
+        const problem = validateForKind(existing.kind, url, !!token, await outboundScopeForProfile(requireProfileId(request)));
         if (problem) return reply.code(400).send({ error: problem });
       }
       if (newToken && newToken.length > MAX_TOKEN_LENGTH) {
@@ -270,7 +271,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: CHANNEL_ID_ERROR });
       }
       const { count } = await prisma.notificationChannel.deleteMany({
-        where: { id: request.params.id, profileId: request.profileId! },
+        where: { id: request.params.id, profileId: requireProfileId(request) },
       });
       if (count === 0) return reply.code(404).send({ error: "Channel not found" });
       return { deleted: true };
@@ -288,7 +289,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: CHANNEL_ID_ERROR });
       }
       const channel = await prisma.notificationChannel.findFirst({
-        where: { id: request.params.id, profileId: request.profileId! },
+        where: { id: request.params.id, profileId: requireProfileId(request) },
       });
       if (!channel) return reply.code(404).send({ error: "Channel not found" });
 
@@ -301,7 +302,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
             body: "If you can read this, Fetch can reach this channel.",
             path: "/settings",
           },
-          await outboundScopeForProfile(request.profileId!)
+          await outboundScopeForProfile(requireProfileId(request))
         );
         return { success: true };
       } catch (error) {

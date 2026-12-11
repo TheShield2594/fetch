@@ -86,9 +86,12 @@ class TrackingSourceController @Inject constructor(
         val previouslyEffective = effectiveTrackingSourceSelection(stored, connectedProviderIds)
         if (profileManager.activeProfileId.value != profileId) return@withLock effective
 
+        // The source first, then the remembered one: interrupted in between, a stale remembered
+        // source is harmless (it is only read while the source is Fetch sync), but a cleared one
+        // with the source not yet restored would lose the choice for good.
         if (requested.watchProgressSource != stored.watchProgressSource) {
-            settingsDataStore.setRememberedWatchProgressSource(null, profileId)
             settingsDataStore.setWatchProgressSource(requested.watchProgressSource, profileId)
+            settingsDataStore.setRememberedWatchProgressSource(null, profileId)
         }
         val appliedProgress = settingsDataStore.getAppliedWatchProgressSource(profileId)
         // First run with this build: the source in use before this reconcile is the baseline, so
@@ -103,8 +106,8 @@ class TrackingSourceController @Inject constructor(
         }
 
         if (requested.librarySourceMode != stored.librarySourceMode) {
-            settingsDataStore.setRememberedLibrarySourceMode(null, profileId)
             settingsDataStore.setLibrarySourceMode(requested.librarySourceMode, profileId)
+            settingsDataStore.setRememberedLibrarySourceMode(null, profileId)
         }
         val appliedLibrary = settingsDataStore.getAppliedLibrarySourceMode(profileId)
         val baselineLibrary = appliedLibrary ?: previouslyEffective.librarySourceMode

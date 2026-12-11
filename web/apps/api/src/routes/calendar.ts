@@ -3,6 +3,7 @@ import { getCalendar } from "../lib/calendar.js";
 import { resolveProfile } from "../lib/profile.js";
 import { getSpoilerProtection } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /*
  * A year and a month: the month grid pages twelve months either way and asks
@@ -46,7 +47,7 @@ const calendarRoutes: FastifyPluginAsync = async (app) => {
       start = parsed;
     }
     const spoilerProtection = await getSpoilerProtection(await ownerForRequest(request));
-    const calendar = await getCalendar(request.profileId!, { start, days }, spoilerProtection, request.log);
+    const calendar = await getCalendar(requireProfileId(request), { start, days }, spoilerProtection, request.log);
     return { calendar };
   });
 };

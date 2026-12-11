@@ -26,6 +26,7 @@ import { kindWord, metaRun, PosterCard } from "../components/PosterCard";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { formatMinutes } from "./history-groups";
 import { mergeGenreCounts } from "../utils/genres";
+import { plural } from "../utils/plural";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -62,8 +63,6 @@ function nextMilestone(milestones: Milestone[], value: number) {
 
 const PANEL = "glass-panel rounded-2xl p-5";
 const PANEL_STYLE = { border: "1px solid var(--border)", background: "var(--bg-1)" } as const;
-
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /**
  * The rule between figures in the all-time grid: on every cell but the first

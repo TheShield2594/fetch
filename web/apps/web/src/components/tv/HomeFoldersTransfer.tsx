@@ -20,6 +20,7 @@ import { CopyLinkField } from "../CopyLinkField";
 import { DotSpinner } from "../DotSpinner";
 import { SegmentedControl } from "../SegmentedControl";
 import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { plural } from "../../utils/plural";
 
 /*
  * Moving Home folders in and out of the website: the Import and Share panels
@@ -34,8 +35,6 @@ import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
 
 const panelClass = "space-y-4 rounded-xl border p-4";
 const panelStyle = { borderColor: "var(--border-strong)", background: "var(--bg-1)" };
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function PanelHeader({ title, onClose, children }: { title: string; onClose: () => void; children?: React.ReactNode }) {
   return (

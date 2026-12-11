@@ -2,6 +2,7 @@
 
 package com.fetch.tv.ui.screens.settings
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.theme.FetchTheme
 
 import androidx.activity.compose.BackHandler
@@ -395,6 +396,9 @@ internal fun SettingsScreen(
                     // Visibility is not the same as having an attached requester, which is what
                     // the retry below is for.
                     if (index >= 0 && !railListState.isItemVisible(index)) {
+                        // Bare runCatching on purpose: a newer scroll interrupts this one with a
+                        // CancellationException while this job carries on, and the focus retry below
+                        // must still run. runSuspendCatching would end the attempt there.
                         runCatching { railListState.scrollToItem(index) }
                     }
                     val deadline =
@@ -402,14 +406,14 @@ internal fun SettingsScreen(
                     var focused = false
                     while (!focused && attempt == railFocusAttempt && System.nanoTime() < deadline) {
                         focused = railFocusRequesters[category]
-                            ?.let { runCatching { it.requestFocus() }.getOrDefault(false) } ?: false
+                            ?.let { runSuspendCatching { it.requestFocus() }.getOrDefault(false) } ?: false
                         if (!focused) withFrameNanos { }
                     }
                     // Only when the rail does not already hold focus. If it does, focus is
                     // somewhere sensible in it already, and asking the container again would
                     // neither move anything nor produce the transition that clears the mark.
                     if (!focused && !railHadFocus && attempt == railFocusAttempt) {
-                        val handedOver = runCatching {
+                        val handedOver = runSuspendCatching {
                             railContainerFocusRequester.requestFocus()
                         }.getOrDefault(false)
                         if (handedOver) railFallbackAttempt = attempt
@@ -504,7 +508,7 @@ internal fun SettingsScreen(
             val deadline = System.nanoTime() + windowMs * 1_000_000L
             while (System.nanoTime() < deadline) {
                 val requested = requester()
-                    ?.let { runCatching { it.requestFocus() }.getOrDefault(false) } ?: false
+                    ?.let { runSuspendCatching { it.requestFocus() }.getOrDefault(false) } ?: false
                 if (requested) return true
                 withFrameNanos { }
             }

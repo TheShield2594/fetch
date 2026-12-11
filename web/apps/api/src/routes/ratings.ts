@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { isRecordNotFoundError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const isValidType = (v: unknown): v is MetadataType =>
   v === "movie" || v === "series" || v === "season" || v === "episode";
@@ -86,7 +87,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
     const note = typeof body.note === "string" ? body.note.trim() || null : undefined;
 
     const roundedRating = Math.round(rating * 10) / 10;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const ratedAt = new Date();
     const row = await prisma.rating.upsert({
       where: { profileId_type_imdbId_season_episode: { profileId, type, imdbId, season, episode } },
@@ -112,7 +113,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
 
       const row = await prisma.rating.findUnique({
         where: {
-          profileId_type_imdbId_season_episode: { profileId: request.profileId!, type, imdbId, season, episode },
+          profileId_type_imdbId_season_episode: { profileId: requireProfileId(request), type, imdbId, season, episode },
         },
       });
       if (!row) return reply.code(404).send({ error: "No rating found" });
@@ -137,7 +138,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
       try {
         await prisma.rating.delete({
           where: {
-            profileId_type_imdbId_season_episode: { profileId: request.profileId!, type, imdbId, season, episode },
+            profileId_type_imdbId_season_episode: { profileId: requireProfileId(request), type, imdbId, season, episode },
           },
         });
       } catch (error) {
@@ -164,7 +165,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
 
       const rows = await prisma.rating.findMany({
         where: {
-          profileId: request.profileId!,
+          profileId: requireProfileId(request),
           ...(typeFilter ? { type: typeFilter as MetadataType } : {}),
           ...(imdbId ? { imdbId } : {}),
         },

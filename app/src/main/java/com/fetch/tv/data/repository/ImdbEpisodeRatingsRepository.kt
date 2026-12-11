@@ -2,6 +2,7 @@ package com.fetch.tv.data.repository
 
 import android.util.Log
 import com.fetch.tv.BuildConfig
+import com.fetch.tv.core.util.lruCacheMap
 import com.fetch.tv.data.remote.api.ImdbTapframeApi
 import com.fetch.tv.data.remote.api.SeriesGraphApi
 import kotlinx.coroutines.CoroutineScope
@@ -10,7 +11,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,7 +26,9 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
 
     private val tag = "ImdbEpisodeRatingsRepo"
     private val cacheTtlMs = 30L * 60L * 1000L
-    private val cache = ConcurrentHashMap<String, CacheEntry>()
+    private val maxCachedShows = 50
+    // Bounded: one entry per show opened, each a map of every episode's rating.
+    private val cache = lruCacheMap<String, CacheEntry>(maxCachedShows)
     private val inFlight = mutableMapOf<String, kotlinx.coroutines.Deferred<Map<Pair<Int, Int>, Double>>>()
     private val inFlightMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

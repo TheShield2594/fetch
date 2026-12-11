@@ -1590,12 +1590,13 @@ class AppState(
     // --- Links (fetch://, stremio://) ---
 
     /**
-     * Opens a link as the TV's MainActivity does: a title's page, or an addon to install (not on
-     * a restricted profile).
+     * Opens a link as the TV's MainActivity does: a title's page, a search, or an addon to
+     * install (not on a restricted profile). Parsed by the TV's own parser, so a link opens the
+     * same on both.
      */
     fun openDeepLink(url: String) {
-        when (val link = com.fetch.desktop.deeplink.DeepLinkParser.parse(url)) {
-            is com.fetch.desktop.deeplink.AppDeepLink.Meta -> navigate(
+        when (val link = com.fetch.tv.core.deeplink.DeepLinkParser.parse(url)) {
+            is com.fetch.tv.domain.deeplink.AppDeepLink.Meta -> navigate(
                 Screen.Detail(
                     MetaPreview(
                         id = link.id, type = ContentType.fromString(link.type), name = "", poster = null,
@@ -1605,7 +1606,11 @@ class AppState(
                     )
                 )
             )
-            is com.fetch.desktop.deeplink.AppDeepLink.AddonInstall -> if (limits.isRestricted) {
+            is com.fetch.tv.domain.deeplink.AppDeepLink.Search -> {
+                openSection(Screen.Search)
+                search(link.query)
+            }
+            is com.fetch.tv.domain.deeplink.AppDeepLink.AddonInstall -> if (limits.isRestricted) {
                 message = "Addons can't be installed on ${profile.name}"
             } else {
                 openSection(Screen.Settings(SettingsPage.ADDONS))

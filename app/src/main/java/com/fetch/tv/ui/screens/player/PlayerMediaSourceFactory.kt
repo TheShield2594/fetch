@@ -31,6 +31,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.text.SubtitleParser
 import com.fetch.tv.R
 import com.fetch.tv.core.util.findCause
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -929,7 +930,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val sanitizedHeaders = sanitizeHeaders(headers)
             val methods = listOf("HEAD", "GET")
             for (method in methods) {
-                runCatching {
+                runSuspendCatching {
                     val requestBuilder = Request.Builder().url(url)
                     if (method == "GET") {
                         requestBuilder.header("Range", "bytes=0-2048")

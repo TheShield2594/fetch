@@ -5,6 +5,7 @@ import com.fetch.tv.core.player.TrailerPlayerPool
 import com.fetch.tv.core.tmdb.TmdbMetadataService
 import com.fetch.tv.core.tmdb.TmdbService
 import com.fetch.tv.core.util.isUnreleased
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.data.local.MDBListSettingsDataStore
 import com.fetch.tv.data.local.MoreLikeThisSourcePreference
@@ -377,7 +378,7 @@ internal class PostPlayRecommendationController(
             // Propagate rating order to UI state.
             val mdbSettings = mdbListSettingsDataStore.settings.first()
             _uiState.update { it.copy(mdbListRatingOrder = mdbSettings.enabledRatingOrder()) }
-            autoPlayTrailerEnabled = runCatching {
+            autoPlayTrailerEnabled = runSuspendCatching {
                 trailerSettingsDataStore.settings.first().enabled
             }.getOrDefault(true)
             candidates.indices.forEach(::startCandidateResolution)
@@ -626,7 +627,7 @@ internal class PostPlayRecommendationController(
             val sourcePreference = traktSettingsDataStore.moreLikeThisSource.first()
             val traktAuthenticated = traktAuthDataStore.isAuthenticated.first()
             if (sourcePreference == MoreLikeThisSourcePreference.SIMKL && simklAuthRepository.state.value.isAuthenticated) {
-                runCatching {
+                runSuspendCatching {
                     simklRelatedService.getRelated(
                         meta = meta,
                         fallbackItemId = playbackController.contentId,
@@ -634,7 +635,7 @@ internal class PostPlayRecommendationController(
                     )
                 }.getOrDefault(emptyList())
             } else if (sourcePreference == MoreLikeThisSourcePreference.TRAKT && traktAuthenticated) {
-                runCatching {
+                runSuspendCatching {
                     traktRelatedService.getRelated(
                         meta = meta,
                         fallbackItemId = playbackController.contentId,
@@ -648,7 +649,7 @@ internal class PostPlayRecommendationController(
                 val tmdbId = tmdbService.ensureTmdbId(meta.id, lookupType, fallbackImdbId = meta.imdbId)
                     ?: playbackController.contentId?.let { tmdbService.ensureTmdbId(it, lookupType, fallbackImdbId = meta.imdbId) }
                     ?: return@withTimeoutOrNull emptyList()
-                runCatching {
+                runSuspendCatching {
                     tmdbMetadataService.fetchMoreLikeThis(
                         tmdbId = tmdbId,
                         contentType = tmdbContentType,

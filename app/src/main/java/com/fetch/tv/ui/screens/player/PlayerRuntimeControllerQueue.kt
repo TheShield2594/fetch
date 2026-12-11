@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.QueueItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -36,14 +37,14 @@ internal fun PlayerRuntimeController.seedQueueWithNextEpisode(next: NextEpisodeI
         backdrop = backdrop,
         logo = logo
     )
-    scope.launch { runCatching { episodeQueueStore.seedFromAutoplay(item) } }
+    scope.launch { runSuspendCatching { episodeQueueStore.seedFromAutoplay(item) } }
 }
 
 /** The video that just started is no longer waiting in the queue. */
 internal fun PlayerRuntimeController.markCurrentVideoStartedInQueue() {
     val videoId = currentVideoId ?: return
     if (_uiState.value.queueItems.none { it.videoId == videoId }) return
-    scope.launch { runCatching { episodeQueueStore.markStarted(videoId) } }
+    scope.launch { runSuspendCatching { episodeQueueStore.markStarted(videoId) } }
 }
 
 internal fun PlayerRuntimeController.showQueuePanel() {
@@ -78,7 +79,7 @@ internal fun PlayerRuntimeController.playQueueItem(item: QueueItem) {
 }
 
 internal fun PlayerRuntimeController.removeQueueItem(videoId: String) {
-    scope.launch { runCatching { episodeQueueStore.remove(videoId) } }
+    scope.launch { runSuspendCatching { episodeQueueStore.remove(videoId) } }
 }
 
 /**
@@ -91,11 +92,11 @@ internal fun PlayerRuntimeController.removeQueueItem(videoId: String) {
  */
 internal fun PlayerRuntimeController.restoreQueueItem(item: QueueItem, index: Int) {
     scope.launch {
-        queueRestoreMutex.withLock { runCatching {
+        queueRestoreMutex.withLock { runSuspendCatching {
             episodeQueueStore.add(item)
             val restored = episodeQueueStore.items.first()
             val current = restored.indexOfFirst { it.videoId == item.videoId }
-            if (current < 0) return@runCatching
+            if (current < 0) return@runSuspendCatching
             repeat((current - index.coerceAtLeast(0)).coerceAtLeast(0)) {
                 episodeQueueStore.move(item.videoId, up = true)
             }
@@ -104,5 +105,5 @@ internal fun PlayerRuntimeController.restoreQueueItem(item: QueueItem, index: In
 }
 
 internal fun PlayerRuntimeController.moveQueueItem(videoId: String, up: Boolean) {
-    scope.launch { runCatching { episodeQueueStore.move(videoId, up) } }
+    scope.launch { runSuspendCatching { episodeQueueStore.move(videoId, up) } }
 }

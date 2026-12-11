@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.ContinueWatchingRemovals
 import com.fetch.tv.data.local.NextUpDismissal
 import com.fetch.tv.data.local.hides
@@ -22,6 +23,7 @@ import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.normalizeLanguageCode
 import com.fetch.tv.domain.model.countryToLanguageCode
+import com.fetch.tv.ui.util.isSeriesContentType
 import com.fetch.tv.ui.util.parseEpisodeReleaseDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -356,10 +358,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             // Load cached CW snapshots for instant render before Trakt responds
             val (cachedNextUp, cachedInProgress) = coroutineScope {
                 val nextUpDeferred = async(Dispatchers.IO) {
-                    runCatching { cwEnrichmentCache.getNextUpSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
+                    runSuspendCatching { cwEnrichmentCache.getNextUpSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
                 }
                 val inProgressDeferred = async(Dispatchers.IO) {
-                    runCatching { cwEnrichmentCache.getInProgressSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
+                    runSuspendCatching { cwEnrichmentCache.getInProgressSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
                 }
                 nextUpDeferred.await() to inProgressDeferred.await()
             }
@@ -586,7 +588,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                 contentLanguage = item.contentLanguage
                             )
                         }
-                        runCatching {
+                        runSuspendCatching {
                             if (profileManager.activeProfileId.value == pipelineProfileId) {
                                 cwEnrichmentCache.saveInProgressSnapshot(ipSnap, origin = pipelineSnapshotOrigin)
                             }
@@ -753,11 +755,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             val conclusivelyProcessedOlderContentIds = ConcurrentHashMap.newKeySet<String>()
             val resolvedOlderNextUpContentIds = ConcurrentHashMap.newKeySet<String>()
             val recentSeedContentIds = recentNextUpSeeds
-                .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
+                .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null }
                 .map { it.contentId }
                 .toSet()
             val allSeedContentIds = nextUpSeeds
-                .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
+                .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null }
                 .map { it.contentId }
                 .toSet()
             // Include seeds that were in the recent window but didn't fit
@@ -812,7 +814,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
             if (uncachedOlderSeedIds.isNotEmpty()) {
                 val seedsFromNextUp = nextUpSeeds
                     .filter { it.contentId in uncachedOlderSeedIds }
-                    .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null && it.season != 0 }
+                    .filter { isSeriesContentType(it.contentType) && it.season != null && it.episode != null && it.season != 0 }
                     .filter { shouldUseAsCompletedSeed(it) }
                 // One pass over the watched items, not one per seed (#824).
                 val nextUpSeedContentIds = seedsFromNextUp.mapTo(HashSet()) { it.contentId }
@@ -1203,9 +1205,9 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 }
                 if (profileManager.activeProfileId.value == pipelineProfileId) {
                     cwOlderSeedPublishGate.persistIfCurrent(expected = null) {
-                        runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, origin = pipelineSnapshotOrigin) }
+                        runSuspendCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, origin = pipelineSnapshotOrigin) }
                     }
-                    runCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true, origin = pipelineSnapshotOrigin) }
+                    runSuspendCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true, origin = pipelineSnapshotOrigin) }
                 }
             }
 
@@ -1316,7 +1318,7 @@ private fun HomeViewModel.scheduleOlderSeedRecheck() {
 private const val CW_OLDER_SEED_RECHECK_SLACK_MS = 1_000L
 
 private fun deduplicateInProgress(items: List<WatchProgress>): List<WatchProgress> {
-    val (series, nonSeries) = items.partition { isSeriesTypeCW(it.contentType) }
+    val (series, nonSeries) = items.partition { isSeriesContentType(it.contentType) }
     val latestPerShow = series
         .sortedByDescending { it.lastWatched }
         .distinctBy { it.contentId }
@@ -1391,7 +1393,7 @@ private fun choosePreferredNextUpSeed(items: List<WatchProgress>, nextUpFromFurt
 }
 
 private fun resolveVideoForProgress(progress: WatchProgress, meta: CwMetaSummary): CwVideoSummary? {
-    if (!isSeriesTypeCW(progress.contentType)) return null
+    if (!isSeriesContentType(progress.contentType)) return null
     val videos = meta.videos.filter { it.season != null && it.episode != null && it.season != 0 }
     if (videos.isEmpty()) return null
 
@@ -1435,7 +1437,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     val (latestCompletedBySeries, inProgressIds) = withContext(Dispatchers.Default) {
         val latestCompletedByContent = allProgress
             .asSequence()
-            .filter { isSeriesTypeCW(it.contentType) }
+            .filter { isSeriesContentType(it.contentType) }
             .filter { it.contentId.isNotBlank() }
             .filter { shouldUseAsCompletedSeed(it) }
             .groupBy { it.contentId }
@@ -1456,7 +1458,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
 
         val seeds = nextUpSeeds
             .filter { progress ->
-                isSeriesTypeCW(progress.contentType) &&
+                isSeriesContentType(progress.contentType) &&
                     progress.season != null &&
                     progress.episode != null &&
                     progress.season != 0 &&
@@ -1783,7 +1785,7 @@ internal fun mergeContinueWatchingItems(
     val allInProgressIds = inProgressItems
         .asSequence()
         .map { it.progress }
-        .filter { isSeriesTypeCW(it.contentType) }
+        .filter { isSeriesContentType(it.contentType) }
         .map { it.contentId }
         .filter { it.isNotBlank() }
         .toSet()
@@ -1944,7 +1946,7 @@ private suspend fun HomeViewModel.enrichInProgressItem(
         async(Dispatchers.IO) {
             val cacheKey = "${item.progress.contentType}:${item.progress.contentId}"
             synchronized(cwTmdbIdCache) { cwTmdbIdCache[cacheKey] }
-                ?: runCatching { tmdbService.ensureTmdbId(item.progress.contentId, item.progress.contentType) }.getOrNull()
+                ?: runSuspendCatching { tmdbService.ensureTmdbId(item.progress.contentId, item.progress.contentType) }.getOrNull()
         }
     } else null
 
@@ -1972,16 +1974,16 @@ private suspend fun HomeViewModel.enrichInProgressItem(
     val imdbRating = tmdbData?.rating?.toFloat() ?: meta.imdbRating
 
     // Fetch episode rating: external wins over addon (same as detail screen).
-    val episodeRating = if (isSeriesTypeCW(item.progress.contentType) &&
+    val episodeRating = if (isSeriesContentType(item.progress.contentType) &&
         item.progress.season != null && item.progress.episode != null
     ) {
         val addonRating = resolveVideoForProgress(item.progress, meta)?.rating?.toFloat()
         val externalRating = run {
             val imdbId = extractImdbIdFromContentId(item.progress.contentId)
-            val tmdbIdStr = runCatching { tmdbService.ensureTmdbId(item.progress.contentId, item.progress.contentType) }.getOrNull()
+            val tmdbIdStr = runSuspendCatching { tmdbService.ensureTmdbId(item.progress.contentId, item.progress.contentType) }.getOrNull()
             val tmdbIdInt = tmdbIdStr?.toIntOrNull()
             if (imdbId != null || tmdbIdInt != null) {
-                runCatching {
+                runSuspendCatching {
                     imdbEpisodeRatingsRepository.getEpisodeRatings(imdbId, tmdbIdInt)
                 }.getOrNull()?.get(item.progress.season!! to item.progress.episode!!)?.toFloat()
             } else null
@@ -2017,7 +2019,7 @@ private suspend fun HomeViewModel.enrichInProgressItem(
             ?: meta.description?.takeIf { it.isNotBlank() }
             ?: item.episodeDescription,
         episodeThumbnail = if (settings.useEpisodes) tmdbData?.thumbnail ?: video?.thumbnail.normalizeImageUrl() ?: item.episodeThumbnail else video?.thumbnail.normalizeImageUrl() ?: item.episodeThumbnail,
-        episodeImdbRating = if (isSeriesTypeCW(item.progress.contentType)) episodeRating else if (settings.useBasicInfo) imdbRating else meta.imdbRating,
+        episodeImdbRating = if (isSeriesContentType(item.progress.contentType)) episodeRating else if (settings.useBasicInfo) imdbRating else meta.imdbRating,
         genres = genres,
         releaseInfo = releaseInfo,
         contentLanguage = tmdbData?.contentLanguage
@@ -2039,7 +2041,7 @@ private suspend fun HomeViewModel.enrichNextUpItem(
         async(Dispatchers.IO) {
             val cacheKey = "${progressSeed.contentType}:${progressSeed.contentId}"
             synchronized(cwTmdbIdCache) { cwTmdbIdCache[cacheKey] }
-                ?: runCatching { tmdbService.ensureTmdbId(progressSeed.contentId, progressSeed.contentType) }.getOrNull()
+                ?: runSuspendCatching { tmdbService.ensureTmdbId(progressSeed.contentId, progressSeed.contentType) }.getOrNull()
         }
     } else null
 
@@ -2087,10 +2089,10 @@ private suspend fun HomeViewModel.enrichNextUpItem(
         val addonRating = video?.rating?.toFloat()
         val externalRating = run {
             val imdbId = extractImdbIdFromContentId(item.info.contentId)
-            val tmdbIdStr = runCatching { tmdbService.ensureTmdbId(item.info.contentId, item.info.contentType) }.getOrNull()
+            val tmdbIdStr = runSuspendCatching { tmdbService.ensureTmdbId(item.info.contentId, item.info.contentType) }.getOrNull()
             val tmdbIdInt = tmdbIdStr?.toIntOrNull()
             if (imdbId != null || tmdbIdInt != null) {
-                runCatching {
+                runSuspendCatching {
                     imdbEpisodeRatingsRepository.getEpisodeRatings(imdbId, tmdbIdInt)
                 }.getOrNull()?.get(s to e)?.toFloat()
             } else null
@@ -2261,7 +2263,7 @@ internal fun episodesWatchedSinceSeed(
 
 private suspend fun HomeViewModel.localEpisodesWatchedSinceSeed(progress: WatchProgress): Set<Pair<Int, Int>> =
     episodesWatchedSinceSeed(
-        localWatched = runCatching { watchProgressRepository.getLocalWatchedEpisodeTimes(progress.contentId) }
+        localWatched = runSuspendCatching { watchProgressRepository.getLocalWatchedEpisodeTimes(progress.contentId) }
             .getOrDefault(emptyMap()),
         seedLastWatched = progress.lastWatched
     )
@@ -2654,11 +2656,11 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         // The pipeline's origin, captured with its profile id before any of this data was built.
         if (nextUpSnapshot.isNotEmpty()) {
             cwOlderSeedPublishGate.persistIfCurrent(expected = null) {
-                runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, origin = snapshotOrigin) }
+                runSuspendCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, origin = snapshotOrigin) }
             }
         }
         if (inProgressSnapshot.isNotEmpty()) {
-            runCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true, origin = snapshotOrigin) }
+            runSuspendCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true, origin = snapshotOrigin) }
         }
         val persistable = localItems.filter { it.hasRenderableMetadata() }
         if (persistable.isEmpty()) return@launch
@@ -2673,7 +2675,7 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         }
         val stillVisible = persistable.filter { it.contentId in visibleContentIds }
         if (stillVisible.isEmpty()) return@launch
-        runCatching {
+        runSuspendCatching {
             watchProgressRepository.saveProgressBatch(stillVisible, syncRemote = false)
         }
     }
@@ -2699,10 +2701,6 @@ private fun NextUpInfo.toProgressSeed(): WatchProgress {
         duration = 1L,
         lastWatched = lastWatched
     )
-}
-
-private fun isSeriesTypeCW(type: String?): Boolean {
-    return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
 }
 
 private fun extractImdbIdFromContentId(contentId: String): String? {
@@ -2939,11 +2937,11 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
     val tmdbId = resolveTmdbIdForNextUp(progress, meta) ?: return null
     val language = currentTmdbSettings.language
 
-    if (!isSeriesTypeCW(progress.contentType)) {
+    if (!isSeriesContentType(progress.contentType)) {
         val mdbEnabled = mdbListRepository.isAvailable(currentMdbListSettings)
         val (movieMeta, mdbImdbRating) = coroutineScope {
             val movieDeferred = async {
-                runCatching {
+                runSuspendCatching {
                     tmdbMetadataService.fetchEnrichment(
                         tmdbId = tmdbId,
                         contentType = ContentType.MOVIE,
@@ -2952,7 +2950,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
                 }.getOrNull()
             }
             val mdbDeferred = if (mdbEnabled) async {
-                runCatching { mdbListRepository.getImdbRatingForItem(progress.contentId, progress.contentType) }.getOrNull()
+                runSuspendCatching { mdbListRepository.getImdbRatingForItem(progress.contentId, progress.contentType) }.getOrNull()
             } else null
             movieDeferred.await() to mdbDeferred?.await()
         }
@@ -2974,7 +2972,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
 
     val (episodeMeta, showMeta) = coroutineScope {
         val episodeDeferred = async {
-            runCatching {
+            runSuspendCatching {
                 tmdbMetadataService.fetchEpisodeEnrichment(
                     tmdbId = tmdbId,
                     seasonNumbers = listOf(season),
@@ -2983,7 +2981,7 @@ private suspend fun HomeViewModel.resolveContinueWatchingTmdbData(
             }.getOrNull()
         }
         val showDeferred = async {
-            runCatching {
+            runSuspendCatching {
                 tmdbMetadataService.fetchEnrichment(
                     tmdbId = tmdbId,
                     contentType = ContentType.SERIES,

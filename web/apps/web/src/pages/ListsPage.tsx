@@ -30,7 +30,7 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { api, ApiError, markWatchStateStale, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
+import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -80,6 +80,8 @@ import { listOrderFingerprint } from "@fetch/shared/list-order";
 import { request } from "../api/client";
 import { listMembersApi } from "../api/listMembers";
 import { currentIdentity } from "../api/runtime";
+import { plural } from "../utils/plural";
+import { userMessage } from "../utils/userMessage";
 
 /*
  * Lists.
@@ -215,11 +217,6 @@ function rebaseDraft(
   );
   return [...kept, ...joined];
 }
-
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
-const reasonOf = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
 
 function toSearchResult(item: ListItemWithMeta, list?: CatalogList): SearchResult {
   return {
@@ -416,7 +413,7 @@ function AddItemModal({
         return next;
       });
     } catch (err) {
-      setPasteError(`Couldn't look those up (${reasonOf(err, "unknown error")})`);
+      setPasteError(`Couldn't look those up (${userMessage(err, "unknown error")})`);
     } finally {
       setResolving(false);
     }
@@ -444,7 +441,7 @@ function AddItemModal({
         });
         onAdded(done);
       }
-      const reason = reasonOf(error, "unknown error");
+      const reason = userMessage(error, "unknown error");
       if (failed.length === 0) {
         showToast(`Added ${plural(done.length, "title")} to ${listName}`, "success");
       } else if (done.length > 0) {
@@ -785,7 +782,7 @@ function ListsIndex({
       setDraft(null);
       showToast("Order saved", "success");
     } catch (err) {
-      showToast(`Couldn't save the order (${reasonOf(err, "unknown error")})`, "error");
+      showToast(`Couldn't save the order (${userMessage(err, "unknown error")})`, "error");
     } finally {
       setSaving(false);
     }
@@ -1012,7 +1009,7 @@ function ListView({
       } catch (err) {
         if (quiet) return;
         setSortOverride(previous);
-        showToast(`Couldn't save the sort (${reasonOf(err, "unknown error")})`, "error");
+        showToast(`Couldn't save the sort (${userMessage(err, "unknown error")})`, "error");
       }
     },
     [list.id, onListsChanged, showToast]
@@ -1068,7 +1065,7 @@ function ListView({
       setDraft((current) => (current ? rebaseDraft(current, loaded) : current));
     } catch (err) {
       if (signal.aborted) return;
-      setError(reasonOf(err, "Failed to load items"));
+      setError(userMessage(err, "Failed to load items"));
     } finally {
       if (!signal.aborted) setLoadingItems(false);
     }
@@ -1150,7 +1147,7 @@ function ListView({
         // A cached answer is still shown; with none, the filter can't be applied.
         if (hadAnswer) return;
         setFilters((current) => ({ ...current, watched: "all" }));
-        showToast(`Couldn't load what you've watched (${reasonOf(err, "unknown error")})`, "error");
+        showToast(`Couldn't load what you've watched (${userMessage(err, "unknown error")})`, "error");
       }
     );
   };
@@ -1205,7 +1202,7 @@ function ListView({
       await api.deleteList(list.id);
       onDeleted();
     } catch (err) {
-      setError(reasonOf(err, "Failed to delete list"));
+      setError(userMessage(err, "Failed to delete list"));
       setDeleting(false);
     }
   };
@@ -1218,7 +1215,7 @@ function ListView({
       showToast(`Left “${list.name}”`, "success");
       onLeft();
     } catch (err) {
-      showToast(`Couldn't leave the list (${reasonOf(err, "unknown error")})`, "error");
+      showToast(`Couldn't leave the list (${userMessage(err, "unknown error")})`, "error");
       setLeaving(false);
     }
   };
@@ -1231,7 +1228,7 @@ function ListView({
       showToast(`Duplicated as “${copy.name}”`, "success");
       onDuplicated(copy);
     } catch (err) {
-      showToast(`Couldn't duplicate the list (${reasonOf(err, "unknown error")})`, "error");
+      showToast(`Couldn't duplicate the list (${userMessage(err, "unknown error")})`, "error");
       setDuplicating(false);
     }
   };
@@ -1274,7 +1271,7 @@ function ListView({
       if (mounted.current) onDuplicated({ ...made, itemCount: ordered.length });
       else void onListsChanged();
     } catch (err) {
-      const reason = reasonOf(err, "unknown error");
+      const reason = userMessage(err, "unknown error");
       // A copy made but not filled (or not put in order) isn't the frozen list
       // asked for: it goes, so trying again doesn't leave a second one behind.
       let kept: string | null = null;
@@ -1452,7 +1449,7 @@ function ListView({
         }
         return;
       }
-      showToast(`Couldn't save the order (${reasonOf(err, "unknown error")})`, "error");
+      showToast(`Couldn't save the order (${userMessage(err, "unknown error")})`, "error");
     } finally {
       setSavingOrder(false);
     }
@@ -1541,14 +1538,14 @@ function ListView({
         setItems((prev) => [...prev, ...failed.filter((item) => !prev.some((p) => itemKey(p) === itemKey(item)))]);
       }
       if (done.length === 0) {
-        showToast(`Couldn't remove ${plural(chosen.length, "title")} (${reasonOf(error, "unknown error")})`, "error");
+        showToast(`Couldn't remove ${plural(chosen.length, "title")} (${userMessage(error, "unknown error")})`, "error");
         return;
       }
       endSelecting();
       const undo = { action: { label: "Undo", onAction: () => void undoRemove(done, arrangement) } };
       if (failed.length > 0) {
         showToast(
-          `Removed ${plural(done.length, "title")}; couldn't remove ${failed.length} (${reasonOf(error, "unknown error")})`,
+          `Removed ${plural(done.length, "title")}; couldn't remove ${failed.length} (${userMessage(error, "unknown error")})`,
           "error",
           undo
         );
@@ -1590,7 +1587,7 @@ function ListView({
       if (moved.length < landed.length) {
         const notAdded = failed.length > 0 ? `; ${failed.length} couldn't be added to ${target.name}` : "";
         showToast(
-          `Added to ${target.name}, but couldn't take ${plural(landed.length - moved.length, "title")} out of ${list.name} (${reasonOf(error, "unknown error")})${notAdded}`,
+          `Added to ${target.name}, but couldn't take ${plural(landed.length - moved.length, "title")} out of ${list.name} (${userMessage(error, "unknown error")})${notAdded}`,
           "error"
         );
         void onListsChanged();
@@ -1617,7 +1614,7 @@ function ListView({
     try {
       const { done, failed, error } = await addToTarget(target, chosen);
       if (done.length === 0) {
-        showToast(`Couldn't copy to ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        showToast(`Couldn't copy to ${target.name} (${userMessage(error, "unknown error")})`, "error");
         return;
       }
       endSelecting();
@@ -1654,7 +1651,7 @@ function ListView({
       try {
         watched = await api.getWatchedTitles();
       } catch (err) {
-        showToast(`Couldn't mark them watched (${reasonOf(err, "unknown error")})`, "error");
+        showToast(`Couldn't mark them watched (${userMessage(err, "unknown error")})`, "error");
         return;
       }
       if (currentIdentity() !== identity) return;
@@ -1669,6 +1666,13 @@ function ListView({
           await api.logWatch({ type: "movie", imdbId: film.imdbId, watchedAt: new Date().toISOString(), dateUnknown: true });
           logged.push(film.imdbId);
         } catch (err) {
+          // Held by the worker until the connection is back: as good as written,
+          // as the Shelf's Mark watched treats it. Counting it as a failure would
+          // have a retry queue the same film a second time.
+          if (err instanceof OfflineWriteQueuedError) {
+            logged.push(film.imdbId);
+            continue;
+          }
           failure = err;
           break;
         }
@@ -1694,7 +1698,7 @@ function ListView({
       if (failure !== null) {
         // The selection stays, to try again: what was logged is skipped as watched then.
         showToast(
-          `Marked ${logged.length} of ${plural(toLog.length, "film")} watched; couldn't mark the rest (${reasonOf(failure, "unknown error")})${notes}`,
+          `Marked ${logged.length} of ${plural(toLog.length, "film")} watched; couldn't mark the rest (${userMessage(failure, "unknown error")})${notes}`,
           "error"
         );
         return;
@@ -1740,7 +1744,7 @@ function ListView({
       try {
         ({ items: theirs } = await api.getListItems(target.id));
       } catch (err) {
-        showToast(`Couldn't merge into ${target.name} (${reasonOf(err, "unknown error")})`, "error");
+        showToast(`Couldn't merge into ${target.name} (${userMessage(err, "unknown error")})`, "error");
         return;
       }
       const theirKeys = new Set(theirs.map(itemKey));
@@ -1755,7 +1759,7 @@ function ListView({
       }
       const { done, failed, error } = await addToTarget(target, fresh);
       if (done.length === 0) {
-        showToast(`Couldn't merge into ${target.name} (${reasonOf(error, "unknown error")})`, "error");
+        showToast(`Couldn't merge into ${target.name} (${userMessage(error, "unknown error")})`, "error");
         return;
       }
       // An arranged target's new titles have no place in it yet (the server
@@ -1777,7 +1781,7 @@ function ListView({
       void onListsChanged();
       if (failed.length > 0) {
         showToast(
-          `Added ${plural(done.length, "title")} to ${target.name}; couldn't add ${failed.length} (${reasonOf(error, "unknown error")})${alreadyNote}${orderNote}`,
+          `Added ${plural(done.length, "title")} to ${target.name}; couldn't add ${failed.length} (${userMessage(error, "unknown error")})${alreadyNote}${orderNote}`,
           "error"
         );
       } else {
@@ -2588,7 +2592,7 @@ export function ListsPage() {
       setFullLoads((n) => n + 1);
     } catch (err) {
       if (signal?.aborted || request !== listsRequestRef.current) return;
-      setError(reasonOf(err, "Failed to load lists"));
+      setError(userMessage(err, "Failed to load lists"));
     }
   }, [setLists, loadShared]);
 
@@ -2671,7 +2675,7 @@ export function ListsPage() {
         showToast(
           err instanceof ApiError && err.status === 404
             ? "This list isn't shared any more"
-            : `Couldn't copy the list (${reasonOf(err, "unknown error")})`,
+            : `Couldn't copy the list (${userMessage(err, "unknown error")})`,
           "error"
         );
       }

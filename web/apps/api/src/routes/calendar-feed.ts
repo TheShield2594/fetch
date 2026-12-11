@@ -7,6 +7,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { getSpoilerProtection } from "../lib/settings.js";
 import { deriveShareKey, isLiveGeneration, nextGeneration, retiredGeneration, shareKeyMatches } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /*
  * A profile's calendar as an iCal feed, for a phone or desktop calendar to
@@ -38,12 +39,12 @@ const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
     return { enabled: path !== null, path };
   };
 
-  app.get("/calendar/feed", { preHandler: resolveProfile }, async (request) => feedState(request.profileId!));
+  app.get("/calendar/feed", { preHandler: resolveProfile }, async (request) => feedState(requireProfileId(request)));
 
   // Turns the feed on, or replaces its address when it is already on: the old
   // address stops working, which is how a link that got out is taken back.
   app.post("/calendar/feed", { preHandler: resolveProfile }, async (request) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const profile = await prisma.profile.findUnique({
       where: { id: profileId },
       select: { calendarFeedGeneration: true },
@@ -58,7 +59,7 @@ const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
   // Off. The number is kept (see `retiredGeneration`), so turning it back on
   // can never bring an old address back to life.
   app.delete("/calendar/feed", { preHandler: resolveProfile }, async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const profile = await prisma.profile.findUnique({
       where: { id: profileId },
       select: { calendarFeedGeneration: true },

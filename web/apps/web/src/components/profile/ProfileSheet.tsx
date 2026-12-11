@@ -28,6 +28,7 @@ import { PinField } from "./PinField";
 import { ProfileBadges } from "./ProfileBadges";
 import { DiscardChangesDialog } from "../UnsavedChangesGuard";
 import { ClearPinReview } from "./ClearPinReview";
+import { plural } from "../../utils/plural";
 
 const RATING_LABELS: Record<RatingLevel, string> = {
   ALL_AGES: "All ages (G, TV-Y, TV-G)",
@@ -98,8 +99,6 @@ const withCurrent = (choices: number[], current: number | null) =>
 const FIELD_CLASS = "w-full rounded-xl border px-3.5 py-2.5 text-sm field-control";
 const FIELD_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 const LABEL = "block text-xs font-semibold";
-
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 /**
  * "Its 312 watched entries, 4 lists (58 titles) and 6 resume points", or null

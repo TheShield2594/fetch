@@ -367,24 +367,16 @@ class TraktProgressService @Inject constructor(
         remoteProgress.value = emptyList()
         optimisticProgress.value = emptyMap()
         metadataState.value = emptyMap()
-        watchedMoviesState.value = emptySet()
-        watchedShowSeedsState.value = emptyList()
+        // Cleared now so the UI drops the previous profile at once, and again under each
+        // cache's lock below: a fetch already running under that lock would otherwise write
+        // the previous profile's results back, marked fresh, after this reset.
+        clearWatchedMoviesCache()
+        clearWatchedShowSeedsCache()
         hiddenProgressShowIds.value = emptySet()
         episodeProgressState.value = emptyMap()
         hasLoadedRemoteProgress.value = false
-        watchedShowEpisodesMap = emptyMap()
-        showIdToTraktPathId = emptyMap()
-        showIdSiblingsMap = emptyMap()
         hiddenProgressShowsLoadedAtMs = 0L
         forceRefreshUntilMs = 0L
-        watchedMoviesUpdatedAtMs = 0L
-        watchedMoviesLastAttemptAtMs = 0L
-        hasLoadedWatchedMovies = false
-        watchedMoviesStale = true
-        watchedShowSeedsUpdatedAtMs = 0L
-        watchedShowSeedsLastAttemptAtMs = 0L
-        hasLoadedWatchedShowSeeds = false
-        watchedShowSeedsStale = true
         lastFastSyncRequestMs = 0L
         lastKnownActivityFingerprint = null
         lastKnownMoviesWatchedAt = null
@@ -406,12 +398,8 @@ class TraktProgressService @Inject constructor(
         metadataMutex.withLock {
             inFlightMetadataKeys.clear()
         }
-        watchedMoviesMutex.withLock {
-            // No-op lock boundary for watched-movie fetch state reset above.
-        }
-        watchedShowSeedsMutex.withLock {
-            // No-op lock boundary for watched-show fetch state reset above.
-        }
+        watchedMoviesMutex.withLock { clearWatchedMoviesCache() }
+        watchedShowSeedsMutex.withLock { clearWatchedShowSeedsCache() }
         episodeProgressMutex.withLock {
             inFlightEpisodeProgressKeys.clear()
             episodeProgressLastAttemptAtMs.clear()
@@ -1427,6 +1415,25 @@ class TraktProgressService @Inject constructor(
             page++
         }
         return allIds
+    }
+
+    private fun clearWatchedMoviesCache() {
+        watchedMoviesState.value = emptySet()
+        watchedMoviesUpdatedAtMs = 0L
+        watchedMoviesLastAttemptAtMs = 0L
+        hasLoadedWatchedMovies = false
+        watchedMoviesStale = true
+    }
+
+    private fun clearWatchedShowSeedsCache() {
+        watchedShowSeedsState.value = emptyList()
+        watchedShowEpisodesMap = emptyMap()
+        showIdToTraktPathId = emptyMap()
+        showIdSiblingsMap = emptyMap()
+        watchedShowSeedsUpdatedAtMs = 0L
+        watchedShowSeedsLastAttemptAtMs = 0L
+        hasLoadedWatchedShowSeeds = false
+        watchedShowSeedsStale = true
     }
 
     private suspend fun getWatchedMoviesSnapshot(forceRefresh: Boolean): Set<String> {

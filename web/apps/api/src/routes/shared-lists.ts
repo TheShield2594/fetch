@@ -13,6 +13,7 @@ import {
 } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { refuseCollaborator } from "../lib/list-access.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /*
  * A list as a read-only page for someone with no account here: a friend sent a
@@ -65,10 +66,10 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   // link stops working, which is how one that went further than intended is
   // taken back without unsharing.
   app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
-    const list = await ownList(request.profileId!, request.params.id);
+    const list = await ownList(requireProfileId(request), request.params.id);
     if (!list) {
       // A public link is the owner's to make or take back (#1016).
-      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, request.profileId!))) {
+      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, requireProfileId(request)))) {
         return reply;
       }
       return reply.code(404).send({ error: "List not found" });
@@ -82,10 +83,10 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.delete<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
-    const list = await ownList(request.profileId!, request.params.id);
+    const list = await ownList(requireProfileId(request), request.params.id);
     if (!list) {
       // A public link is the owner's to make or take back (#1016).
-      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, request.profileId!))) {
+      if (UUID_V4_PATTERN.test(request.params.id) && (await refuseCollaborator(reply, request.params.id, requireProfileId(request)))) {
         return reply;
       }
       return reply.code(404).send({ error: "List not found" });
@@ -272,7 +273,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
         : await orderedListItemKeys(listId, source.sortMode, { limit: MAX_COPIED_ITEMS + 1 });
       if (items.length > MAX_COPIED_ITEMS) return tooLong();
 
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const list = await prisma.$transaction(async (tx) => {
         const taken = await tx.list.findMany({ where: { profileId }, select: { name: true } });
         const created = await tx.list.create({

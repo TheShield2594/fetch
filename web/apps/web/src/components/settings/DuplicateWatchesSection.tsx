@@ -4,8 +4,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Merge } from "lucide-react";
 import { api, type DuplicateWatchGroup } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
-
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+import { plural } from "../../utils/plural";
 
 const groupKey = (group: DuplicateWatchGroup) => group.keepId;
 

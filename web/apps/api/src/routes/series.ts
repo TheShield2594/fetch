@@ -15,6 +15,7 @@ import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-clien
 import { getProfileDocument } from "../lib/profile-document.js";
 import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -157,12 +158,12 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   app.get<{ Params: { imdbId: string } }>("/show/:imdbId/dropped", async (request) => {
-    const row = await prisma.kV.findUnique({ where: { key: DROPPED_KEY(request.profileId!, request.params.imdbId) } });
+    const row = await prisma.kV.findUnique({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
     return { dropped: !!row };
   });
 
   app.post<{ Params: { imdbId: string } }>("/show/:imdbId/drop", async (request) => {
-    const key = DROPPED_KEY(request.profileId!, request.params.imdbId);
+    const key = DROPPED_KEY(requireProfileId(request), request.params.imdbId);
     await prisma.kV.upsert({
       where: { key },
       create: { key, value: "true", updatedAt: new Date() },
@@ -172,12 +173,12 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.delete<{ Params: { imdbId: string } }>("/show/:imdbId/drop", async (request) => {
-    await prisma.kV.deleteMany({ where: { key: DROPPED_KEY(request.profileId!, request.params.imdbId) } });
+    await prisma.kV.deleteMany({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
     return { dropped: false };
   });
 
   app.get("/series/progress", async (request) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const allProgressRows = await prisma.seriesProgress.findMany({
       where: { profileId },
       orderBy: { lastWatchedAt: "desc" },
@@ -359,7 +360,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { imdbId: string } }>("/series/progress/:imdbId", async (request, reply) => {
     const { imdbId } = request.params;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
 
     const row = await prisma.seriesProgress.findUnique({
       where: { profileId_seriesImdbId: { profileId, seriesImdbId: imdbId } },
@@ -398,7 +399,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     "/series/:imdbId/watch-next",
     async (request, reply) => {
       const { imdbId } = request.params;
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const time = readWatchTime(request.body);
       if ("error" in time) return reply.code(400).send({ error: time.error });
 
@@ -490,7 +491,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { imdbId: string } }>("/series/:imdbId/watched-episodes", async (request) => {
     const { imdbId } = request.params;
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
 
     // Grouped rather than `distinct`, so each episode carries how many times it
     // has been played: unticking one deletes every play, and the client asks
@@ -528,7 +529,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         watchedAt: time.watchedAt,
         dateUnknown: time.dateUnknown,
         source: "manual",
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
         log: request.log,
       });
 
@@ -547,7 +548,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "season must be 0 or more and episode a positive integer" });
       }
 
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       // Every play of the episode goes, so the answer says what went: the
       // client offers Undo, and re-creating the plays needs each one's date,
@@ -578,7 +579,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "seasonNumber must be a positive integer" });
       }
 
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const { removed, traktQueued } = await prisma.$transaction(async (tx) => {
         const removed = await removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: { not: null } });
         return { removed, traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed) };
@@ -632,7 +633,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         }
       }
 
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const episodeNumbers = [...new Set(body.episodeNumbers as number[])];
 
       const existing = await prisma.watchEvent.findMany({

@@ -1,6 +1,7 @@
 package com.fetch.tv.ui.screens.search
 
 import androidx.compose.runtime.mutableFloatStateOf
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.components.FetchButton
 import com.fetch.tv.ui.components.FetchButtonStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -538,7 +539,7 @@ fun SearchScreen(
                     // Keep resume and entry consistent; ON_RESUME also fires on entry.
                     coroutineScope.launch {
                         repeat(2) { withFrameNanos { } }
-                        runCatching { latestInitialFocusRequester.requestFocus() }
+                        runSuspendCatching { latestInitialFocusRequester.requestFocus() }
                     }
                 }
             } else if (event == Lifecycle.Event.ON_PAUSE) {
@@ -586,7 +587,7 @@ fun SearchScreen(
                     repeat(2) { withFrameNanos { } }
                     searchRowStates[focusedRowKey]?.scrollToItem(0)
                     searchRowEntryFocusRequesters[focusedRowKey]
-                        ?.let { runCatching { it.requestFocus() } }
+                        ?.let { runSuspendCatching { it.requestFocus() } }
                 }
             } else {
                 backToFieldLatched = true
@@ -594,7 +595,7 @@ fun SearchScreen(
                     listState.scrollToItem(0)
                     // Back from the results returns to whatever is typed with: the grid
                     // keyboard's last key, or the field.
-                    runCatching {
+                    runSuspendCatching {
                         (if (useGridKeyboard) gridKeyboardFocusRequester else searchFocusRequester).requestFocus()
                     }
                     // The focus request can start an input session and show the keyboard.
@@ -1063,7 +1064,7 @@ fun SearchScreen(
                 // The Clear history button leaves with the list, so hand focus to the field.
                 coroutineScope.launch {
                     repeat(2) { withFrameNanos { } }
-                    runCatching { searchFocusRequester.requestFocus() }
+                    runSuspendCatching { searchFocusRequester.requestFocus() }
                     keyboardController?.hide()
                 }
             },

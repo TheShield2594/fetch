@@ -10,6 +10,7 @@ import { membershipCounts, requireListAccess } from "../lib/list-access.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /*
  * Collaborative lists (#1016): a custom list shared with other profiles in the
@@ -38,7 +39,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
     if (fields !== undefined && fields !== "summary") {
       return reply.code(400).send({ error: "fields must be: summary" });
     }
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const me = await prisma.profile.findUnique({
       where: { id: profileId },
       select: { accountId: true, isKidsProfile: true },
@@ -114,7 +115,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const { count } = await prisma.listMember.deleteMany({
-      where: { listId: request.params.id, profileId: request.profileId! },
+      where: { listId: request.params.id, profileId: requireProfileId(request) },
     });
     if (count === 0) return reply.code(404).send({ error: "This list isn't shared with you" });
     return reply.code(204).send();
@@ -128,7 +129,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { list } = found;
 
@@ -182,7 +183,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "role must be one of: view, edit" });
       }
 
-      const found = await requireListAccess(reply, id, request.profileId!, "owner");
+      const found = await requireListAccess(reply, id, requireProfileId(request), "owner");
       if (!found) return reply;
       const { list } = found;
       // The watchlist and the collection are the profile's own, and a smart
@@ -239,7 +240,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(id) || !UUID_V4_PATTERN.test(memberId)) {
       return reply.code(400).send({ error: "id and profileId must be valid UUIDs" });
     }
-    const found = await requireListAccess(reply, id, request.profileId!, "owner");
+    const found = await requireListAccess(reply, id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { count } = await prisma.listMember.deleteMany({ where: { listId: found.list.id, profileId: memberId } });
     if (count === 0) return reply.code(404).send({ error: "This list isn't shared with that profile" });

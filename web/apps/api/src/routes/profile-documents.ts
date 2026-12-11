@@ -24,6 +24,7 @@ import {
   readStoredRows,
   type StoredRow,
 } from "../lib/home-layout.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /**
  * The per-profile documents a TV or computer syncs as a whole: its settings,
@@ -124,12 +125,12 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
     // holds; an unchanged document is a 304 read from the version alone (#1027).
     const ifNoneMatch = request.headers["if-none-match"];
     if (ifNoneMatch !== undefined) {
-      const version = await getProfileDocumentVersion(request.profileId!, "tv-settings");
+      const version = await getProfileDocumentVersion(requireProfileId(request), "tv-settings");
       if (ifNoneMatchHits(ifNoneMatch, version)) {
         return reply.code(304).header("ETag", etagFor(version)).header("Cache-Control", "no-store").send();
       }
     }
-    const stored = await getProfileDocument(request.profileId!, "tv-settings");
+    const stored = await getProfileDocument(requireProfileId(request), "tv-settings");
     const version = stored?.version ?? 0;
     reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
     return { settings: stored?.document ?? {}, version, updatedAt: stored?.updatedAt.toISOString() ?? null };
@@ -146,7 +147,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
       if (problem) return reply.code(400).send({ error: `settings ${problem}` });
 
       const result = await writeProfileDocument(
-        request.profileId!,
+        requireProfileId(request),
         "tv-settings",
         request.body.settings as Prisma.InputJsonValue,
         expected
@@ -165,7 +166,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
   // ─── Home layout ───
 
   app.get<{ Params: { id: string } }>("/profiles/:id/home-layout", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const [stored, context] = await Promise.all([
       getProfileDocument(profileId, "home-layout"),
       loadHomeRowContext(profileId),
@@ -196,7 +197,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: `rows.${invalid}.key isn't a row key, like "addon:<id>:<type>:<catalog>" or "list:<id>"` });
       }
 
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const context = await loadHomeRowContext(profileId);
       const rows = keepRenamedTitles(pruneRows(readStoredRows({ rows: request.body.rows }), context), context);
 
@@ -227,7 +228,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/provider-keys",
     { preHandler: requireDevice },
     async (request, reply) => {
-      const stored = await getProfileDocument(request.profileId!, "provider-keys");
+      const stored = await getProfileDocument(requireProfileId(request), "provider-keys");
       const version = stored?.version ?? 0;
       reply.header("ETag", etagFor(version)).header("Cache-Control", "no-store");
       const keys = stored ? openProviderKeys(stored.document) : {};
@@ -253,7 +254,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
       if (problem) return reply.code(400).send({ error: `keys ${problem}` });
 
       const result = await writeProfileDocument(
-        request.profileId!,
+        requireProfileId(request),
         "provider-keys",
         sealProviderKeys(request.body.keys),
         expected
@@ -275,7 +276,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
     "/profiles/:id/provider-keys/names",
     { preHandler: requireSessionOrDevice },
     async (request, reply) => {
-      const stored = await getProfileDocument(request.profileId!, "provider-keys");
+      const stored = await getProfileDocument(requireProfileId(request), "provider-keys");
       reply.header("Cache-Control", "no-store");
       return providerKeyNamesView(stored ? openProviderKeys(stored.document) : {}, stored);
     }
@@ -304,7 +305,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
       reply.header("Cache-Control", "no-store");
 
       for (let attempt = 0; attempt < PATCH_ATTEMPTS; attempt++) {
-        const stored = await getProfileDocument(request.profileId!, "provider-keys");
+        const stored = await getProfileDocument(requireProfileId(request), "provider-keys");
         const current = stored ? openProviderKeys(stored.document) : {};
         // Written over, keys the server can no longer read would be lost for
         // good, and the devices would take that as every key removed. A device
@@ -322,7 +323,7 @@ const profileDocumentsRoutes: FastifyPluginAsync = async (app) => {
         const problem = providerKeysProblem(next);
         if (problem) return reply.code(400).send({ error: `keys ${problem}` });
 
-        const result = await writeProfileDocument(request.profileId!, "provider-keys", sealProviderKeys(next), stored?.version ?? 0);
+        const result = await writeProfileDocument(requireProfileId(request), "provider-keys", sealProviderKeys(next), stored?.version ?? 0);
         if (result.ok) return providerKeyNamesView(next, result.stored);
       }
       return reply.code(409).send({ error: "These keys kept changing while saving. Try again.", code: "version_conflict" });

@@ -2,6 +2,7 @@ package com.fetch.tv.data.mediaserver
 
 import android.util.Log
 import com.fetch.tv.core.profile.ProfileScopedCredentialStore
+import com.fetch.tv.core.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -209,7 +210,7 @@ class ServerRepository(
             scope.launch {
                 withContext(NonCancellable) {
                     withTimeoutOrNull(5_000L) {
-                        runCatching { provider(connection)?.signOut(session) }
+                        runSuspendCatching { provider(connection)?.signOut(session) }
                     }
                 }
             }

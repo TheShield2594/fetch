@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.PlayerSettings
 import com.fetch.tv.data.local.PlayerSettingsDataStore
 import com.fetch.tv.data.local.TrailerSettingsDataStore
@@ -104,12 +105,12 @@ class TrailerPlayerPool @Inject constructor(
             yield()
         }
         settingsScope.launch {
-            runCatching {
+            runSuspendCatching {
                 trailerSettingsDataStore.settings.collect { cachedAllow4k = it.allow4k }
             }
         }
         settingsScope.launch {
-            runCatching {
+            runSuspendCatching {
                 playerSettingsDataStore.playerSettings.collect { cachedPlayerSettings = it }
             }
         }

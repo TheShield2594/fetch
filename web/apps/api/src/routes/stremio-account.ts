@@ -13,6 +13,7 @@ import {
   startStremioLink,
   type StremioImportDeps,
 } from "../lib/stremio-account.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // Importing a Stremio account's history into the requesting profile, as the TV
 // does: the page shows Stremio's link code, the person approves it on
@@ -43,7 +44,7 @@ const stremioAccountRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/import/stremio/link", LINK_RATE_LIMIT, async (request, reply) => {
     try {
-      return await startStremioLink(request.profileId!, stremioImportDeps);
+      return await startStremioLink(requireProfileId(request), stremioImportDeps);
     } catch (error) {
       request.log.warn({ err: error }, "Stremio link code could not be created");
       return reply.code(502).send({ error: "Could not reach Stremio. Try again in a moment." });
@@ -52,7 +53,7 @@ const stremioAccountRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/import/stremio/link/poll", LINK_RATE_LIMIT, async (request, reply) => {
     try {
-      return await pollStremioLink(request.profileId!, stremioImportDeps, request.log);
+      return await pollStremioLink(requireProfileId(request), stremioImportDeps, request.log);
     } catch (error) {
       request.log.warn({ err: error }, "Stremio link check failed");
       return reply.code(502).send({ error: "Could not reach Stremio. Try again in a moment." });
@@ -60,7 +61,7 @@ const stremioAccountRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post("/import/stremio/link/cancel", async (request) => {
-    cancelStremioLink(request.profileId!);
+    cancelStremioLink(requireProfileId(request));
     return { state: "idle" };
   });
 };

@@ -9,6 +9,7 @@ package com.fetch.tv.ui.screens.player
 
 import androidx.compose.runtime.mutableLongStateOf
 import com.fetch.tv.core.streams.SpecLine
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.ui.components.SpecStrip
 import com.fetch.tv.ui.theme.FetchMotion
 
@@ -2418,7 +2419,7 @@ private const val CONTROLS_FOCUS_MAX_FRAMES = 4
 private suspend fun requestFocusWithinFrames(request: () -> Boolean): Boolean {
     repeat(CONTROLS_FOCUS_MAX_FRAMES) {
         withFrameNanos { }
-        if (runCatching(request).getOrDefault(false)) return true
+        if (runSuspendCatching(request).getOrDefault(false)) return true
     }
     return false
 }

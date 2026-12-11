@@ -11,11 +11,10 @@ import { SelectField } from "../components/SelectField";
 import { SECTION_TITLE } from "../components/typography";
 import { formatShareExpiry, isKidsProfile, readableHere } from "../utils/setupShare";
 import { userMessage } from "../utils/userMessage";
+import { plural } from "../utils/plural";
 
 const dim = { color: "var(--text-dim)" } as const;
 const hint = { color: "var(--text-mute)" } as const;
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** How long a lockout lasts, rounded up so the wait it names is never too short. */
 const waitFor = (seconds: number | undefined) => {

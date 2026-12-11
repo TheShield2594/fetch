@@ -45,6 +45,7 @@ import {
   readStoredRows,
   type StoredRow,
 } from "../lib/home-layout.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // A backup restores every title it holds, including those known by a prefixed
 // id rather than an IMDb one (lib/content-id.ts), so the ids it accepts are the
@@ -1207,13 +1208,13 @@ const kidsRulesBody = (write: KidsRulesWrite) => ({
 const exportRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get("/export", async (request) => buildProfileExport(request.profileId!));
+  app.get("/export", async (request) => buildProfileExport(requireProfileId(request)));
 
   // Clears the active profile's watch history (with the progress worked out
   // from it and its resume points) or its ratings, short of deleting the
   // profile. Lists and settings are left alone.
   app.post<{ Body: unknown }>("/data/clear", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = (request.body ?? {}) as { history?: unknown; ratings?: unknown };
     const history = body.history === true;
     const ratings = body.ratings === true;
@@ -1234,7 +1235,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post<{ Body: unknown }>("/import", async (request, reply) => {
-    const result = await importIntoProfile(request, request.profileId!, request.body);
+    const result = await importIntoProfile(request, requireProfileId(request), request.body);
     if (!result.ok) return reply.code(result.status).send(result.body);
     return reply.code(200).send({ status: "imported", summary: result.summary });
   });
@@ -1505,7 +1506,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post<{ Body: unknown }>("/import/csv", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { csv?: unknown } | null;
     if (!body || typeof body.csv !== "string" || !body.csv.trim()) {
       return reply.code(400).send({ error: "csv is required" });

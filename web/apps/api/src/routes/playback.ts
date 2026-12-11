@@ -13,6 +13,7 @@ import { MAX_IMDB_ID_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH, NON_BLANK, nullab
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /**
  * Resume points for players — the "continue from 42:10" half of watch tracking,
@@ -101,7 +102,7 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
     // Truncated because Prisma rejects a fractional `take`, which made `?limit=1.5` a 500.
     const limit = Math.min(Math.max(Math.trunc(Number(request.query.limit)) || 50, 1), 200);
 
-    const where = { profileId: request.profileId!, ...(type ? { type } : {}) };
+    const where = { profileId: requireProfileId(request), ...(type ? { type } : {}) };
     // Resume points for something watched since (e.g. finished on Trakt) are
     // dropped and cleared; further reads refill the page they left. Paging is
     // by a (pausedAt, id) cursor, so it moves on whether or not a clear landed.
@@ -119,7 +120,7 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
         orderBy: [{ pausedAt: "desc" as const }, { id: "desc" as const }],
         take: limit,
       });
-      const kept = await withoutOvertakenPlayback(request.profileId!, fetched, request.log);
+      const kept = await withoutOvertakenPlayback(requireProfileId(request), fetched, request.log);
       rows.push(...kept.slice(0, limit - rows.length));
       const last: Row | undefined = fetched[fetched.length - 1];
       if (fetched.length < limit || !last) break;
@@ -174,10 +175,10 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
           : { type: WatchEventType.episode, imdbId, season, episode }
       )!;
       const row = await prisma.playbackProgress.findUnique({
-        where: { profileId_key: { profileId: request.profileId!, key: target.key } },
+        where: { profileId_key: { profileId: requireProfileId(request), key: target.key } },
       });
       if (!row) return { playback: null };
-      const [kept] = await withoutOvertakenPlayback(request.profileId!, [row], request.log);
+      const [kept] = await withoutOvertakenPlayback(requireProfileId(request), [row], request.log);
       return { playback: kept ? toPlaybackData(kept) : null };
     }
   );
@@ -211,7 +212,7 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
       );
 
       const row = await savePlaybackProgress(
-        request.profileId!,
+        requireProfileId(request),
         { type, imdbId, seriesImdbId, season, episode },
         // A percentage on its own makes any stored position stale, so it is
         // cleared; an unreported duration is kept, since the runtime has not changed.
@@ -228,7 +229,7 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const { count } = await prisma.playbackProgress.deleteMany({ where: { id, profileId: request.profileId! } });
+    const { count } = await prisma.playbackProgress.deleteMany({ where: { id, profileId: requireProfileId(request) } });
     if (count === 0) return reply.code(404).send({ error: "Playback progress not found" });
     return reply.code(204).send();
   });

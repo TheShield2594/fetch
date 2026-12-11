@@ -28,6 +28,7 @@ import { OAUTH_STATE_TTL_MS, consumeOAuthState, createOAuthState } from "../lib/
 import { traktRedirectUri } from "../lib/trakt-redirect-uri.js";
 import { resolveProfile } from "../lib/profile.js";
 import type { SeriesProgressCandidate } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // Tighter than the global 200/min bucket, on the two routes that touch the
 // OAuth state table: the callback is unauthenticated by construction (trakt.tv
@@ -78,7 +79,7 @@ const importsInProgress = new Set<string>();
 const withImportLock =
   (handler: RouteHandlerMethod): RouteHandlerMethod =>
   async function (request, reply) {
-    const owner = request.profileId!;
+    const owner = requireProfileId(request);
     if (importsInProgress.has(owner)) {
       return reply.code(409).send({ error: "A Trakt import is already running. Wait for it to finish." });
     }
@@ -100,7 +101,7 @@ const withImportLock =
 
 const traktRoutes: FastifyPluginAsync = async (app) => {
   app.get("/trakt/status", { preHandler: resolveProfile }, async (request, reply) => {
-    const token = await prisma.traktToken.findUnique({ where: { id: request.profileId! } });
+    const token = await prisma.traktToken.findUnique({ where: { id: requireProfileId(request) } });
     const configured = isTraktConfigured();
     const redirectUri = traktRedirectUri();
     return reply.send({
@@ -109,7 +110,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
       expiresAt: token?.expiresAt ?? null,
       // Whether Trakt refused the last token refresh. An `expiresAt` in the
       // past alone is not this: the next request renews the token.
-      needsReconnect: !!token && traktNeedsReconnect(request.profileId!),
+      needsReconnect: !!token && traktNeedsReconnect(requireProfileId(request)),
       redirectUri,
     });
   });
@@ -123,7 +124,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
     // This route is behind the API token gate, so a `state` minted here proves
     // the flow was started from Fetch itself — the callback below refuses
     // anything else.
-    const { state, codeChallenge, browserNonce } = await createOAuthState(request.profileId!);
+    const { state, codeChallenge, browserNonce } = await createOAuthState(requireProfileId(request));
     reply.header("Set-Cookie", oauthBrowserCookie(browserNonce, Math.floor(OAUTH_STATE_TTL_MS / 1000)));
     const url = new URL("/oauth/authorize", TRAKT_AUTH_BASE);
     url.search = new URLSearchParams({
@@ -261,7 +262,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post("/trakt/disconnect", { preHandler: resolveProfile }, async (request, reply) => {
-    const owner = request.profileId!;
+    const owner = requireProfileId(request);
     await prisma.$transaction([
       prisma.traktToken.deleteMany({ where: { id: owner } }),
       prisma.traktHistoryOutbox.deleteMany({ where: { profileId: owner } }),
@@ -277,7 +278,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
     withImportLock(async (request, reply) => {
     let client: Awaited<ReturnType<typeof getTraktClient>>;
     try {
-      client = await getTraktClient(request.profileId!);
+      client = await getTraktClient(requireProfileId(request));
     } catch (error) {
       request.log.error(error, "Trakt client initialization failed");
       return reply.code(500).send({ error: "Trakt integration is not configured" });
@@ -304,7 +305,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
       listItems: 0,
       skipped: 0,
     };
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const watchlist = await getDefaultWatchlist(profileId);
 
     // The complete play history, every play with its own date — not just the
@@ -538,7 +539,7 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   app.post("/trakt/poll", { preHandler: resolveProfile }, async (request, reply) => {
     try {
       const { full } = (request.body ?? {}) as { full?: boolean };
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const history = await pollTraktHistory(request.log, profileId, { full: full === true });
       const watchlist = await syncTraktWatchlist(request.log, profileId);
       // History and watchlist are committed by now; resume points failing to come in is

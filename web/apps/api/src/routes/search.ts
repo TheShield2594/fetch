@@ -11,6 +11,7 @@ import { certificationsCache } from "../lib/cache.js";
 import { getRegionSetting } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { resolveProfile } from "../lib/profile.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 type Decoratable = Awaited<ReturnType<Awaited<ReturnType<typeof getTmdb>>["search"]>>[number];
 
@@ -142,7 +143,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const results = allResults.slice(0, 20);
-      return decorate(results, request.profileId!);
+      return decorate(results, requireProfileId(request));
     }
   );
   /**
@@ -268,7 +269,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
     }
 
     return {
-      results: await decorate(found.results, request.profileId!),
+      results: await decorate(found.results, requireProfileId(request)),
       page: found.page,
       nextPage: found.nextPage,
       matchedPeople: found.matchedPeople,

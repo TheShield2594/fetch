@@ -26,6 +26,7 @@ import { guardedFetch, resolveAiProviderUrl, validateAiProviderUrl } from "../li
 import { outboundFailure } from "../lib/outbound-test.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const aiRoutes: FastifyPluginAsync = async (app) => {
   // Recommendations are for a profile; the provider config (/ai/config,
@@ -55,7 +56,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       const type = getMetadataType(rawType);
       if (!type) return { metas: [] };
       const limit = Math.min(Math.max(Number(request.query.limit) || 20, 1), 40);
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       if (await isAiConfiguredForProfile(profileId)) {
         const aiResult = await getAiRecommendations(rawType as "movie" | "series", limit, profileId, request.log);
@@ -179,7 +180,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       if (rawType !== "movie" && rawType !== "series") return { metas: [], reasons: {} };
       const type = rawType as "movie" | "series";
       const limit = Math.min(Math.max(Number(request.query.limit) || 10, 1), 20);
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
 
       if (!(await isAiConfiguredForProfile(profileId))) {
         const seedIds =
@@ -250,7 +251,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
   // The requesting profile's own, not every account's.
   app.post("/recommendations/ai/refresh", async (request) => {
-    aiRecsCacheDeleteForProfiles([request.profileId!]);
+    aiRecsCacheDeleteForProfiles([requireProfileId(request)]);
     return { refreshed: true };
   });
 

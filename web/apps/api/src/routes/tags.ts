@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const isValidItemType = (v: unknown): v is ItemType => v === "movie" || v === "series" || v === "episode";
 
@@ -12,7 +13,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
 
   // List all tags for the profile, optionally scoped to a specific item.
   app.get<{ Querystring: { type?: string; imdbId?: string } }>("/tags", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const { type, imdbId } = request.query;
 
     if (type !== undefined || imdbId !== undefined) {
@@ -36,7 +37,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
 
   // Create a tag (or return the existing one with that name).
   app.post<{ Body: unknown }>("/tags", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { name?: unknown } | null;
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     if (!name) return reply.code(400).send({ error: "name is required" });
@@ -55,7 +56,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   // caller sent a bad request. Guarded here as the sibling routes in lists.ts
   // already do.
   app.delete<{ Params: { tagId: string } }>("/tags/:tagId", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const { tagId } = request.params;
     if (!UUID_V4_PATTERN.test(tagId)) {
       return reply.code(400).send({ error: "tagId must be a valid UUID" });
@@ -67,7 +68,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   // Rename a tag (#1117). Rename only: a name another of the profile's tags
   // already has is a 409 rather than a merge, so the manager can say so.
   app.patch<{ Params: { tagId: string }; Body: unknown }>("/tags/:tagId", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const { tagId } = request.params;
     if (!UUID_V4_PATTERN.test(tagId)) {
       return reply.code(400).send({ error: "tagId must be a valid UUID" });
@@ -99,7 +100,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   // The titles carrying one of the profile's tags (#1117), for the Shelf's
   // `?tag=` filter. Episodes are included; the caller decides what to show.
   app.get<{ Params: { tagId: string } }>("/tags/:tagId/items", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const { tagId } = request.params;
     if (!UUID_V4_PATTERN.test(tagId)) {
       return reply.code(400).send({ error: "tagId must be a valid UUID" });
@@ -117,7 +118,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
 
   // Assign a tag to an item, creating the tag by name if needed.
   app.post<{ Body: unknown }>("/tags/assign", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { tagName?: unknown; type?: unknown; imdbId?: unknown } | null;
     const tagName = typeof body?.tagName === "string" ? body.tagName.trim() : "";
     const type = body?.type;
@@ -143,7 +144,7 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.delete<{ Body: unknown }>("/tags/assign", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { tagId?: unknown; type?: unknown; imdbId?: unknown } | null;
     const tagId = typeof body?.tagId === "string" ? body.tagId.trim() : "";
     const type = body?.type;

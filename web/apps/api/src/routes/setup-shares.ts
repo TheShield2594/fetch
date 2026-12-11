@@ -25,6 +25,7 @@ import {
   type SetupSnapshot,
 } from "../lib/setup-share.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -168,9 +169,9 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile] },
     async (request) => {
       const [addons, settings, collections] = await Promise.all([
-        shareableAddons(request, request.profileId!),
-        getProfileDocument(request.profileId!, "tv-settings"),
-        prisma.profileCollections.findUnique({ where: { profileId: request.profileId! }, select: { collections: true } }),
+        shareableAddons(request, requireProfileId(request)),
+        getProfileDocument(requireProfileId(request), "tv-settings"),
+        prisma.profileCollections.findUnique({ where: { profileId: requireProfileId(request) }, select: { collections: true } }),
       ]);
       // The rows that would still hold something once the sharer's own lists are left out.
       const homeFolders = (shareableHomeFolders(collections?.collections, true) ?? []).map((row) => ({
@@ -190,7 +191,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const body = (request.body ?? {}) as {
         addonIds?: unknown;
         includeSettings?: unknown;

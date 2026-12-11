@@ -16,6 +16,7 @@ import {
   removeMdbListKey,
   saveMdbListKey,
 } from "../lib/mdblist-ratings.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // Each profile connects its own MDBList account, as in the TV app: every route
 // acts on the requesting profile's. Signing in is MDBList's OAuth device flow,
@@ -26,7 +27,7 @@ const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minu
 const mdbListRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get("/mdblist/status", async (request) => getMdbListStatus(request.profileId!));
+  app.get("/mdblist/status", async (request) => getMdbListStatus(requireProfileId(request)));
 
   app.post("/mdblist/device", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     if (!isMdbListConfigured()) {
@@ -35,7 +36,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
         .send({ error: "MDBList is not set up on this server (MDBLIST_CLIENT_ID)", code: "mdblist_not_configured" });
     }
     try {
-      return await startMdbListDevice(request.profileId!);
+      return await startMdbListDevice(requireProfileId(request));
     } catch (error) {
       request.log.warn({ err: error }, "MDBList sign-in could not start");
       return reply.code(502).send({ error: "Could not reach MDBList. Try again in a moment." });
@@ -44,8 +45,8 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/mdblist/device/poll", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     try {
-      const result = await pollMdbListDevice(request.profileId!);
-      return { result, status: await getMdbListStatus(request.profileId!) };
+      const result = await pollMdbListDevice(requireProfileId(request));
+      return { result, status: await getMdbListStatus(requireProfileId(request)) };
     } catch (error) {
       request.log.warn({ err: error }, "MDBList sign-in check failed");
       return reply.code(502).send({ error: "Could not reach MDBList. Try again in a moment." });
@@ -56,7 +57,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   app.post("/mdblist/sync", async (request, reply) => {
     const { full } = (request.body ?? {}) as { full?: unknown };
     try {
-      return await syncMdbList(request.profileId!, request.log, { full: full === true });
+      return await syncMdbList(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {
       request.log.error({ err: error }, "MDBList sync failed");
       const revoked = error instanceof MdbListError && (error.status === 401 || error.code === "invalid_grant");
@@ -67,7 +68,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post("/mdblist/disconnect", async (request) => {
-    await disconnectMdbList(request.profileId!);
+    await disconnectMdbList(requireProfileId(request));
     return { connected: false };
   });
 
@@ -76,7 +77,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   // A pasted API key, as the TV takes one, for the ratings on detail pages.
   // Without one the profile's MDBList sign-in above is used instead.
 
-  app.get("/mdblist/key", async (request) => getMdbListKeyStatus(request.profileId!));
+  app.get("/mdblist/key", async (request) => getMdbListKeyStatus(requireProfileId(request)));
 
   app.put("/mdblist/key", SIGN_IN_RATE_LIMIT, async (request, reply) => {
     const { apiKey } = (request.body ?? {}) as { apiKey?: unknown };
@@ -84,18 +85,18 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "apiKey is required" });
     }
     try {
-      await saveMdbListKey(request.profileId!, apiKey);
+      await saveMdbListKey(requireProfileId(request), apiKey);
     } catch (error) {
       if (error instanceof MdbListKeyRejected) return reply.code(400).send({ error: error.message, code: "mdblist_key_rejected" });
       request.log.warn({ err: error }, "MDBList API key could not be checked");
       return reply.code(502).send({ error: "Could not reach MDBList to check the key. Try again in a moment." });
     }
-    return getMdbListKeyStatus(request.profileId!);
+    return getMdbListKeyStatus(requireProfileId(request));
   });
 
   app.delete("/mdblist/key", async (request) => {
-    await removeMdbListKey(request.profileId!);
-    return getMdbListKeyStatus(request.profileId!);
+    await removeMdbListKey(requireProfileId(request));
+    return getMdbListKeyStatus(requireProfileId(request));
   });
 
   app.get<{ Params: { type: string; imdbId: string } }>("/mdblist/ratings/:type/:imdbId", async (request, reply) => {
@@ -104,7 +105,7 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "Expected /mdblist/ratings/movie|series/tt…" });
     }
     try {
-      return { ratings: await getMdbListRatings(request.profileId!, type, imdbId, request.log) };
+      return { ratings: await getMdbListRatings(requireProfileId(request), type, imdbId, request.log) };
     } catch (error) {
       // The page falls back to its own scores, so an outage costs nothing but these.
       request.log.warn({ err: error }, "MDBList ratings unavailable");

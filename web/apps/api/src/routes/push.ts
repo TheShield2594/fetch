@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { getPushPublicKey, sendPushToSubscription } from "../lib/push.js";
 import { ownsProfile, resolveProfile } from "../lib/profile.js";
 import { resolvePushEndpoint } from "../lib/ssrf.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 type SubscribeBody = {
   endpoint?: unknown;
@@ -35,8 +36,8 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
 
     await prisma.pushSubscription.upsert({
       where: { endpoint },
-      create: { endpoint, p256dh, auth, profileId: request.profileId! },
-      update: { p256dh, auth, profileId: request.profileId! },
+      create: { endpoint, p256dh, auth, profileId: requireProfileId(request) },
+      update: { p256dh, auth, profileId: requireProfileId(request) },
     });
 
     return reply.code(201).send({ subscribed: true });
@@ -114,7 +115,7 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "endpoint is required" });
     }
 
-    await prisma.pushSubscription.deleteMany({ where: { endpoint, profileId: request.profileId! } });
+    await prisma.pushSubscription.deleteMany({ where: { endpoint, profileId: requireProfileId(request) } });
     return { subscribed: false };
   });
 };

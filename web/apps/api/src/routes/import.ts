@@ -25,6 +25,7 @@ import {
   parseLetterboxdTitles,
   type ListEntry,
 } from "../lib/external-import.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 const TMDB_LOOKUP_CONCURRENCY = 5;
 
@@ -72,7 +73,7 @@ const importRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   app.post<{ Body: unknown }>("/import/external", async (request, reply) => {
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const body = request.body as { format?: unknown; csv?: unknown; listName?: unknown } | null;
     const format = body?.format;
     const csv = typeof body?.csv === "string" ? body.csv : "";

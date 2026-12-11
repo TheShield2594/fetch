@@ -34,6 +34,7 @@ import { getProfileDocument } from "../lib/profile-document.js";
 import { copyName, listSharePath } from "./shared-lists.js";
 import { ensureFresh, parseSmartRules, readSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
+import { requireProfileId } from "../lib/request-profile.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
@@ -288,7 +289,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       data: {
         name: body.name.trim(),
         kind: body.kind as ListKind,
-        profileId: request.profileId!,
+        profileId: requireProfileId(request),
         ...(description !== undefined ? { description } : {}),
         ...(rules !== undefined ? { rules: rules as Prisma.InputJsonObject } : {}),
       },
@@ -323,10 +324,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "fields must be: summary" });
     }
     const withCovers = fields !== "summary";
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const [lists, coverRows, collectionsRow, addonConfig, traktConnected] = await Promise.all([
       prisma.list.findMany({
-        where: { profileId: request.profileId! },
+        where: { profileId: requireProfileId(request) },
         // The profile's own order (#1005): arranged lists first, then the
         // rest (the watchlist, the collection and anything never arranged)
         // in creation order, as every list was served before. The id breaks a
@@ -353,7 +354,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
           FROM "ListItem" li
           JOIN "List" l ON l.id = li."listId"
           JOIN "Metadata" m ON m."imdbId" = li."imdbId" AND m.type::text = li.type::text
-          WHERE l."profileId" = ${request.profileId!}::uuid
+          WHERE l."profileId" = ${requireProfileId(request)}::uuid
             AND m.poster IS NOT NULL
         ) ranked
         WHERE ranked.rn <= ${LIST_COVER_POSTERS}
@@ -427,7 +428,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (new Set(ids).size !== ids.length) {
       return reply.code(400).send({ error: "ids names a list more than once" });
     }
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
 
     const owned = await prisma.list.findMany({
       where: { profileId, kind: { in: OWN_LIST_KINDS } },
@@ -468,7 +469,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
     }
     try {
-      return { lists: await listLinkTargets(request.profileId!, request.params.provider, request.log) };
+      return { lists: await listLinkTargets(requireProfileId(request), request.params.provider, request.log) };
     } catch (error) {
       return sendLinkError(reply, error);
     }
@@ -488,10 +489,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       });
     }
     // Linking is the owner's alone (#1016).
-    if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
+    if (await refuseCollaborator(reply, request.params.id, requireProfileId(request))) return reply;
     try {
       const { link, sync } = await linkList(
-        request.profileId!,
+        requireProfileId(request),
         request.params.id,
         body.provider,
         body.remoteId.trim(),
@@ -508,8 +509,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
-    const removed = await unlinkList(request.profileId!, request.params.id);
+    if (await refuseCollaborator(reply, request.params.id, requireProfileId(request))) return reply;
+    const removed = await unlinkList(requireProfileId(request), request.params.id);
     if (!removed) return reply.code(404).send({ error: "This list isn't linked" });
     return reply.code(204).send();
   });
@@ -518,9 +519,9 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const link = await prisma.listLink.findFirst({ where: { listId: request.params.id, profileId: request.profileId! } });
+    const link = await prisma.listLink.findFirst({ where: { listId: request.params.id, profileId: requireProfileId(request) } });
     if (!link) {
-      if (await refuseCollaborator(reply, request.params.id, request.profileId!)) return reply;
+      if (await refuseCollaborator(reply, request.params.id, requireProfileId(request))) return reply;
       return reply.code(404).send({ error: "This list isn't linked" });
     }
     try {
@@ -537,7 +538,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // The owner's alone (#1016): a collaborator can leave the list, not delete it.
-    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { list } = found;
 
@@ -556,7 +557,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // find none and a delete has no business doing that.
     if (list.kind === ListKind.watchlist || list.kind === ListKind.collection) {
       const defaultForKind = await prisma.list.findFirst({
-        where: { kind: list.kind, profileId: request.profileId! },
+        where: { kind: list.kind, profileId: requireProfileId(request) },
         orderBy: { createdAt: "asc" },
       });
 
@@ -579,7 +580,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     // Home row (`list:<id>`) and its Stremio catalog need nothing here: both
     // are dropped on read once the list is gone.
     await prisma.$transaction(async (tx) => {
-      await removeListSources(tx, request.profileId!, list.id);
+      await removeListSources(tx, requireProfileId(request), list.id);
       await tx.list.delete({ where: { id: list.id } });
     });
 
@@ -594,7 +595,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     // About the owner's TV and Stremio, so the owner's alone (#1016).
     const found = await requireListAccess(reply, request.params.id, profileId, "owner");
     if (!found) return reply;
@@ -628,7 +629,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const profileId = request.profileId!;
+    const profileId = requireProfileId(request);
     const sourceSelect = {
       name: true,
       description: true,
@@ -706,7 +707,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     // For the cover and backdrop pickers, which only the owner has (#1016).
-    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { list } = found;
 
@@ -796,7 +797,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Its name, description, sort and art are the owner's alone (#1016).
-    const found = await requireListAccess(reply, request.params.id, request.profileId!, "owner");
+    const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { list } = found;
 
@@ -921,7 +922,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Arranging is an edit: the owner, or a profile it is shared with to edit (#1016).
-    const found = await requireListAccess(reply, request.params.id, request.profileId!, "edit");
+    const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "edit");
     if (!found) return reply;
     const { list } = found;
     if (refuseSmart(reply, list)) return reply;
@@ -1057,7 +1058,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
       // The owner, or a profile it is shared with to edit (#1016).
-      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "edit");
       if (!found) return reply;
       const { list } = found;
       if (refuseSmart(reply, list)) return reply;
@@ -1193,7 +1194,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
       // The owner, or a profile it is shared with to edit (#1016).
-      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "edit");
       if (!found) return reply;
       const { list } = found;
       if (refuseSmart(reply, list)) return reply;
@@ -1315,7 +1316,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // The owner, or a profile it is shared with to edit (#1016).
-      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "edit");
       if (!found) return reply;
       const { list } = found;
       if (refuseSmart(reply, list)) return reply;
@@ -1380,7 +1381,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // The owner, or a profile it is shared with to edit (#1016).
-      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "edit");
       if (!found) return reply;
       const { list } = found;
       if (refuseSmart(reply, list)) return reply;
@@ -1419,7 +1420,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // The owner, or a profile it is shared with to edit (#1016).
-      const found = await requireListAccess(reply, request.params.listId, request.profileId!, "edit");
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "edit");
       if (!found) return reply;
       const { list } = found;
       if (refuseSmart(reply, list)) return reply;
@@ -1570,7 +1571,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // would mark a hundred strangers as "in a list" on the Shelf and Discover.
   app.get("/lists/items", async (request) => {
     const listItems = await prisma.listItem.findMany({
-      where: { list: { profileId: request.profileId!, kind: { not: ListKind.smart } } },
+      where: { list: { profileId: requireProfileId(request), kind: { not: ListKind.smart } } },
       orderBy: LIST_ITEMS_ORDER_BY,
     });
     return { items: await withMetadata(listItems) };
@@ -1609,7 +1610,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // The owner, or any profile it is shared with (#1016).
-    const found = await requireListAccess(reply, request.params.listId, request.profileId!, "view");
+    const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "view");
     if (!found) return reply;
     const { list } = found;
     // A smart list's results a day old are resolved again first (#1274).
@@ -1657,7 +1658,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     async (request) => {
       const { imdbId } = request.params;
       const typeFilter = request.query.type;
-      const profileId = request.profileId!;
+      const profileId = requireProfileId(request);
       const type =
         typeFilter && Object.values(ListItemType).includes(typeFilter as ListItemType)
           ? (typeFilter as ListItemType)

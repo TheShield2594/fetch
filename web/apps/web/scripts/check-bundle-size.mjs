@@ -56,7 +56,12 @@ const BUDGET_KB = {
   // the lean setup — the catalogue imported statically, initReactI18next and
   // useTranslation only, no detector or backend plugin. Raised with room for
   // one more shell-sized change.
-  initial: 171,
+  // 172: main had spent that room, measuring 170.99 kB (175,096 B), 8 bytes under.
+  // The shared `plural` helper (one copy instead of thirteen) moved into the
+  // entry because the profile sheet is eager, adding 30 bytes (175,126 B,
+  // 171.02 kB) for its default plural form and the module boundary. Raised
+  // with room for one more shell-sized change.
+  initial: 172,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

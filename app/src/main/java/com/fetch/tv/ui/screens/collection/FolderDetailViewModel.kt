@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.collection
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
 import android.content.Context
 import android.util.Log
@@ -1343,9 +1344,9 @@ class FolderDetailViewModel @Inject constructor(
 
             var enrichment: com.fetch.tv.core.tmdb.TmdbEnrichment? = null
             if (tmdbEnabled) {
-                val tmdbId = runCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
+                val tmdbId = runSuspendCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
                 if (tmdbId != null) {
-                    enrichment = runCatching {
+                    enrichment = runSuspendCatching {
                         tmdbMetadataService.fetchEnrichment(
                             tmdbId = tmdbId,
                             contentType = item.type,
@@ -1515,7 +1516,7 @@ class FolderDetailViewModel @Inject constructor(
             delay(TRAILER_PREVIEW_DEBOUNCE_MS)
             if (activeTrailerPreviewItemId != itemId) return@launch
 
-            val tmdbId = runCatching { tmdbService.ensureTmdbId(itemId, apiType) }.getOrNull()
+            val tmdbId = runSuspendCatching { tmdbService.ensureTmdbId(itemId, apiType) }.getOrNull()
             val trailerSource = trailerService.getTrailerPlaybackSource(
                 title = title,
                 year = extractYear(releaseInfo),
@@ -1634,9 +1635,9 @@ class FolderDetailViewModel @Inject constructor(
             try {
                 var tmdbEnriched = false
                 if (tmdbEnabled) {
-                    val tmdbId = runCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
+                    val tmdbId = runSuspendCatching { tmdbService.ensureTmdbId(item.id, item.apiType) }.getOrNull()
                     if (tmdbId != null) {
-                        val enrichment = runCatching {
+                        val enrichment = runSuspendCatching {
                             tmdbMetadataService.fetchEnrichment(
                                 tmdbId = tmdbId,
                                 contentType = item.type,

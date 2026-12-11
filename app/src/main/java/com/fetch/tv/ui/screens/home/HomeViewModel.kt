@@ -944,8 +944,8 @@ class HomeViewModel @Inject constructor(
                         cwPipelineJob = null
                         // Clear the disk cache before the reload reads it back.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { cwEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true) }
-                            runCatching { cwEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true) }
+                            runSuspendCatching { cwEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true) }
+                            runSuspendCatching { cwEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true) }
                         }
                         // Every in-memory CW cache (processed older seeds, next-up resolutions,
                         // badge episodes, watched-series validation, ...) and the visible rows.
@@ -1010,8 +1010,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             // Both snapshots from the same profile, even if it changes between the two reads.
             val profileId = profileManager.currentProfileId()
-            val cachedInProgress = runCatching { cwEnrichmentCache.getInProgressSnapshot(profileId) }.getOrDefault(emptyList())
-            val cachedNextUp = runCatching { cwEnrichmentCache.getNextUpSnapshot(profileId) }.getOrDefault(emptyList())
+            val cachedInProgress = runSuspendCatching { cwEnrichmentCache.getInProgressSnapshot(profileId) }.getOrDefault(emptyList())
+            val cachedNextUp = runSuspendCatching { cwEnrichmentCache.getNextUpSnapshot(profileId) }.getOrDefault(emptyList())
             if (cachedInProgress.isEmpty() && cachedNextUp.isEmpty()) return@launch
             val dismissedNextUp = traktSettingsDataStore.nextUpDismissals.first()
             val removedFromContinueWatching = traktSettingsDataStore.continueWatchingRemovals.first()

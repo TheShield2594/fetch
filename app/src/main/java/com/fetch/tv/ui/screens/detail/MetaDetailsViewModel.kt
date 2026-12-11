@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.detail
 
+import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.core.util.WatchedWhen
 import com.fetch.tv.core.util.watchedAtFor
 import com.fetch.tv.domain.model.THEME_CARD_CORNER_RADIUS
@@ -1370,7 +1371,7 @@ class MetaDetailsViewModel @Inject constructor(
 
         val rawRecommendations = when (source) {
             MoreLikeThisSource.TRAKT -> {
-                runCatching {
+                runSuspendCatching {
                     traktRelatedService.getRelated(
                         meta = meta,
                         fallbackItemId = fallbackItemId,
@@ -1383,7 +1384,7 @@ class MetaDetailsViewModel @Inject constructor(
             }
 
             MoreLikeThisSource.SIMKL -> {
-                runCatching {
+                runSuspendCatching {
                     simklRelatedService.getRelated(
                         meta = meta,
                         fallbackItemId = fallbackItemId,
@@ -1403,7 +1404,7 @@ class MetaDetailsViewModel @Inject constructor(
                     ?: tmdbService.ensureTmdbId(fallbackItemId, fallbackItemType, fallbackImdbId = meta.imdbId)
                 if (tmdbId.isNullOrBlank()) return source to emptyList()
 
-                runCatching {
+                runSuspendCatching {
                     tmdbMetadataService.fetchMoreLikeThis(
                         tmdbId = tmdbId,
                         contentType = tmdbContentType,
@@ -1476,7 +1477,7 @@ class MetaDetailsViewModel @Inject constructor(
                 return@launch
             }
 
-            val collection = runCatching {
+            val collection = runSuspendCatching {
                 tmdbMetadataService.fetchMovieCollection(
                     collectionId = collectionId,
                     language = settings.language
@@ -1509,7 +1510,7 @@ class MetaDetailsViewModel @Inject constructor(
     private suspend fun loadMDBListRatings(meta: Meta) {
         val settings = mdbListSettingsDataStore.settings.first()
         val isMdbListActive = mdbListRepository.isAvailable(settings)
-        val ratingsResult = runCatching {
+        val ratingsResult = runSuspendCatching {
             mdbListRepository.getRatingsForMeta(
                 meta = meta,
                 fallbackItemId = itemId,
@@ -2293,7 +2294,7 @@ class MetaDetailsViewModel @Inject constructor(
             val wasInWatchlist = _uiState.value.isInWatchlist
             val wasInLibrary = _uiState.value.isInLibrary
             _uiState.update { it.copy(defaultLibraryTogglePending = true) }
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.toggleDefault(input)
             }.onSuccess { result ->
                 if (result.requiresRemovalConfirmation) {
@@ -2329,7 +2330,7 @@ class MetaDetailsViewModel @Inject constructor(
         val meta = _uiState.value.meta ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(pickerPending = true, pickerError = null) }
-            runCatching {
+            runSuspendCatching {
                 val snapshot = libraryRepository.getMembershipSnapshot(meta.toLibraryEntryInput())
                 _uiState.update {
                     it.copy(
@@ -2373,7 +2374,7 @@ class MetaDetailsViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(pickerPending = true, pickerError = null) }
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.applyMembershipChanges(
                     item = meta.toLibraryEntryInput(),
                     changes = ListMembershipChanges(
@@ -2429,7 +2430,7 @@ class MetaDetailsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(pickerPending = true) }
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.applyMembershipChanges(
                     item = meta.toLibraryEntryInput(),
                     changes = ListMembershipChanges(_uiState.value.pickerMembership),
@@ -2464,7 +2465,7 @@ class MetaDetailsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(defaultLibraryTogglePending = true) }
-            runCatching {
+            runSuspendCatching {
                 libraryRepository.toggleDefault(
                     item = input,
                     confirmedRemovalProviders = confirmations.mapTo(
@@ -2561,7 +2562,7 @@ class MetaDetailsViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isMovieWatchedPending = true) }
-            runCatching {
+            runSuspendCatching {
                 if (_uiState.value.isMovieWatched) {
                     watchProgressRepository.removeFromHistory(_effectiveContentId.value, videoId = resolveFallbackVideoId())
                     showMessage(localizedContext.getString(R.string.detail_movie_marked_unwatched))
@@ -2598,7 +2599,7 @@ class MetaDetailsViewModel @Inject constructor(
                 _uiState.update { it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - pendingKey) }
                 return@launch
             }
-            runCatching {
+            runSuspendCatching {
                 if (isWatched) {
                     _optimisticMarks -= season to episode
                     _optimisticUnmarks += season to episode
@@ -2672,7 +2673,7 @@ class MetaDetailsViewModel @Inject constructor(
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
             }
 
-            val result = runCatching {
+            val result = runSuspendCatching {
                 markCompleted(unwatched.map { buildCompletedEpisodeProgress(meta, it) to it.released }, whenWatched)
             }
 
@@ -2715,7 +2716,7 @@ class MetaDetailsViewModel @Inject constructor(
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
             }
 
-            val result = runCatching {
+            val result = runSuspendCatching {
                 val episodeTriples = watched.map { Triple(it.season!!, it.episode!!, it.id) }
                 watchProgressRepository.removeFromHistoryBatch(
                     contentId = _effectiveContentId.value,
@@ -2770,7 +2771,7 @@ class MetaDetailsViewModel @Inject constructor(
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
             }
 
-            val result = runCatching {
+            val result = runSuspendCatching {
                 val progressList = unwatched.map { buildCompletedEpisodeProgress(meta, it) }
                 watchProgressRepository.markAsCompletedBatch(progressList)
             }
@@ -2815,7 +2816,7 @@ class MetaDetailsViewModel @Inject constructor(
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys)
             }
 
-            val result = runCatching {
+            val result = runSuspendCatching {
                 val progressList = unwatched.map { buildCompletedEpisodeProgress(meta, it) }
                 watchProgressRepository.markAsCompletedBatch(progressList)
             }

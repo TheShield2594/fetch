@@ -87,10 +87,15 @@ class SyncedSettingsSchemaTest {
                 // Keys the TV knows but keeps on the device: other clients may carry them in the
                 // blob (the desktop shares some with the website), and the TV leaves them alone.
                 put("keptOnDevice", JsonArray(profileSettingsKeysKeptOnDevice[feature].orEmpty().sorted().map(::JsonPrimitive)))
-                put("keys", JsonObject(scan.keys
+                val keys = scan.keys
                     .filterKeys { !shouldExcludePreferenceFromProfileSettingsSync(feature, it) }
                     .toSortedMap()
-                    .mapValues { JsonPrimitive(it.value) }))
+                put("keys", JsonObject(keys.mapValues { JsonPrimitive(it.value) }))
+                // What the TV reads a key as while it holds no value, where that is one fixed value
+                // (#1441). A key missing here has none: its default is worked out at run time
+                // (device locale, other keys) or is "no value".
+                val defaults = sources[feature]?.let { scanDefaults(it, keys) }.orEmpty()
+                put("defaults", JsonObject(defaults.toSortedMap()))
             }
         }))
         put("rankingRules", buildJsonObject {
@@ -163,6 +168,80 @@ class SyncedSettingsSchemaTest {
         return ScannedKeys(keys, dynamic)
     }
 
+    /**
+     * The fixed default of each key [file] reads as `prefs[key] ?: <value>` or
+     * `prefs.readOrNull(key) ?: <value>`, where the value is a literal, an empty set, a constant
+     * (`DEFAULT_X`, `PlayerSettings.DEFAULT_X`) or an enum entry's `.name`. A key read with two
+     * different fallbacks, or with one this can't resolve, gets none: better no default than a
+     * wrong one. [SyncedSettingsDefaultsTest] checks the player's against the store itself.
+     */
+    private fun scanDefaults(file: File, keys: Map<String, String>): Map<String, JsonElement> {
+        val text = file.readText()
+        val constants = Regex("""const val ([A-Z][A-Z0-9_]*) = "([^"$]*)"""").findAll(text)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        val variables = Regex("""val (\w+)\s*=\s*\w+PreferencesKey\(\s*([^)]*)\)""").findAll(text)
+            .mapNotNull { match ->
+                val argument = match.groupValues[2].trim()
+                val name = when {
+                    Regex("^\"[^\"$]*\"$").matches(argument) -> argument.trim('"')
+                    argument in constants -> constants.getValue(argument)
+                    else -> null
+                }
+                name?.let { match.groupValues[1] to it }
+            }
+            .toMap()
+        val found = mutableMapOf<String, MutableSet<JsonElement?>>()
+        variables.forEach { (variable, key) ->
+            val type = keys[key] ?: return@forEach
+            val reads = Regex("""(?:\[\s*$variable\s*]|\.readOrNull\(\s*$variable\s*\))\s*\?:\s*([A-Za-z0-9_."\-]+(?:\(\))?)""")
+            reads.findAll(text).forEach { read ->
+                found.getOrPut(key) { mutableSetOf() } += resolveDefault(read.groupValues[1], type, text)
+            }
+        }
+        return found.mapNotNull { (key, values) ->
+            values.singleOrNull()?.let { key to it }
+        }.toMap()
+    }
+
+    /** A fallback expression as the JSON value the blob would hold, or null when it isn't a fixed one. */
+    private fun resolveDefault(expression: String, type: String, text: String): JsonElement? {
+        val literal = when {
+            expression == "emptySet()" -> return if (type == "string_set") JsonArray(emptyList()) else null
+            Regex("^\"[^\"$]*\"$").matches(expression) -> expression
+            expression == "true" || expression == "false" -> expression
+            Regex("^-?[0-9][0-9_]*(\\.[0-9]+)?[LfF]?$").matches(expression) -> expression
+            expression.endsWith(".name") -> return expression.removeSuffix(".name").substringAfterLast('.')
+                .takeIf { type == "string" && Regex("^[A-Z][A-Z0-9_]*$").matches(it) }
+                ?.let(::JsonPrimitive)
+            Regex("^([A-Z][A-Za-z0-9]*\\.)?[A-Z][A-Z0-9_]*$").matches(expression) ->
+                constantValue(expression.substringAfterLast('.'), text) ?: return null
+            else -> return null
+        }
+        val plain = literal.replace("_", "").removeSuffix("L").removeSuffix("f").removeSuffix("F")
+        return when (type) {
+            "boolean" -> plain.toBooleanStrictOrNull()?.let(::JsonPrimitive)
+            "int", "long" -> plain.toLongOrNull()?.let(::JsonPrimitive)
+            "float", "double" -> plain.toDoubleOrNull()?.let(::JsonPrimitive)
+            "string" -> literal.takeIf { it.startsWith('"') }?.trim('"')?.let(::JsonPrimitive)
+            else -> null
+        }
+    }
+
+    /** A `const val` (or plain `val`) literal, from [text] first, else from the TV's and shared code. */
+    private fun constantValue(name: String, text: String): String? {
+        val declaration = Regex("""(?:const )?val $name(?:: \w+)? = ("[^"$]*"|true|false|-?[0-9][0-9_]*(?:\.[0-9]+)?[LfF]?)\s*$""", RegexOption.MULTILINE)
+        declaration.find(text)?.let { return it.groupValues[1] }
+        // Elsewhere only when every declaration of that name agrees, so a namesake can't stand in.
+        return codeFiles().flatMap { file -> declaration.findAll(file.readText()).map { it.groupValues[1] }.toList() }
+            .distinct().singleOrNull()
+    }
+
+    private fun codeFiles(): List<File> = cachedCodeFiles ?: listOf("app/src/main/java", "shared/src/main/kotlin")
+        .flatMap { File(repoRoot(), it).walkTopDown().filter { f -> f.isFile && f.extension == "kt" }.toList() }
+        .also { cachedCodeFiles = it }
+
+    private var cachedCodeFiles: List<File>? = null
+
     private companion object {
         const val SCHEMA_PATH = "web/packages/shared/src/tv-sync-schema.ts"
 
@@ -188,7 +267,20 @@ export type TvSyncSchema = {
    * `keptOnDevice`: keys the TV keeps out of the blob and ignores in one (hardware, credentials,
    * retired keys); another client may still carry them, for its own use.
    */
-  features: Record<string, { dynamicKeys: boolean; keptOnDevice: string[]; keys: Record<string, TvSyncKeyType> }>;
+  features: Record<
+    string,
+    {
+      dynamicKeys: boolean;
+      keptOnDevice: string[];
+      keys: Record<string, TvSyncKeyType>;
+      /**
+       * What the TV reads a key as while no value is stored, for keys with one fixed default.
+       * A key missing here has none: it is worked out at run time (device locale, other keys)
+       * or is "no value". Every client starts from these (#1441).
+       */
+      defaults: Record<string, unknown>;
+    }
+  >;
   rankingRules: { fields: Record<string, TvSyncRankingField>; defaults: Record<string, unknown> };
 };
 

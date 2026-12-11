@@ -42,6 +42,8 @@ describe("SubtitlePreview", () => {
     render(
       <SubtitlePreview
         document={player({
+          // Unset, it follows the TV's caption style, which has no HDR style.
+          subtitle_use_system_caption_style: { type: "boolean", value: false },
           subtitle_hdr_style_enabled: { type: "boolean", value: true },
           subtitle_hdr_text_color: { type: "int", value: -8355712 }, // #808080
           subtitle_hdr_brightness: { type: "int", value: 60 },

@@ -1,6 +1,7 @@
 package com.fetch.desktop.sync
 
 import com.fetch.desktop.data.DesktopSettings
+import com.fetch.desktop.data.ExperienceSettings
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -93,6 +95,38 @@ class SyncSchemaDriftTest {
     fun `everything the desktop pushes from its own settings is a key the TV has, in the TV's type`() =
         assertMatchesTv(SyncSettingsBlob.withSharedSettings(null, DesktopSettings().toRemoteSharedSettings()))
 
+    // A fresh install's first push can land on the TV and the website as if chosen (#1441), so the
+    // desktop starts from the TV's defaults, apart from the few it overrides on purpose.
+    @Test
+    fun `a fresh desktop pushes the TV's default for every key with one`() {
+        val defaults = schema["features"]!!.jsonObject.mapValues { (_, feature) -> feature.jsonObject["defaults"]!!.jsonObject }
+        val written = SyncSettingsBlob.withSharedSettings(
+            null,
+            DesktopSettings(experience = ExperienceSettings.Fresh).toRemoteSharedSettings()
+        )[SyncSettingsBlob.FEATURES]!!.jsonObject
+        val compared = mutableSetOf<String>()
+        val differences = written.flatMap { (feature, entries) ->
+            entries.jsonObject.mapNotNull { (key, entry) ->
+                val tvDefault = defaults[feature]?.get(key) ?: return@mapNotNull null
+                val value = entry.jsonObject["value"] ?: return@mapNotNull null
+                compared += "$feature.$key"
+                if (sameValue(value, tvDefault) || "$feature.$key" in DESKTOP_OVERRIDES) null
+                else "$feature.$key: desktop $value, TV $tvDefault"
+            }
+        }
+        assertEquals(emptyList<String>(), differences)
+        assertTrue("Compared too few keys (${compared.size}): is the schema missing its defaults?", compared.size >= 40)
+        val stale = DESKTOP_OVERRIDES.keys - compared
+        assertEquals("Overrides for keys that no longer differ or aren't pushed", emptySet<String>(), stale)
+    }
+
+    private fun sameValue(a: JsonElement, b: JsonElement): Boolean = when {
+        a is JsonArray && b is JsonArray -> a.map { it.jsonPrimitive.content }.toSet() == b.map { it.jsonPrimitive.content }.toSet()
+        a is JsonPrimitive && b is JsonPrimitive && !a.isString && !b.isString && a.doubleOrNull != null ->
+            a.doubleOrNull == b.doubleOrNull
+        else -> a == b
+    }
+
     private fun assertMatchesTv(written: JsonObject) {
         val writtenFeatures = written[SyncSettingsBlob.FEATURES]!!.jsonObject
         assertTrue("The desktop wrote nothing", writtenFeatures.isNotEmpty())
@@ -110,5 +144,12 @@ class SyncSchemaDriftTest {
             }
         }
         assertEquals(emptyList<String>(), problems)
+    }
+
+    private companion object {
+        /** Keys whose desktop default differs from the TV's on purpose, and why. */
+        val DESKTOP_OVERRIDES = mapOf(
+            "layout_settings.modern_landscape_posters_enabled" to "the desktop keeps portrait posters",
+        )
     }
 }

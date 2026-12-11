@@ -1,6 +1,7 @@
 package com.fetch.desktop.playback
 
 import com.fetch.desktop.data.AutoPlaySettings
+import com.fetch.desktop.data.NextEpisodeThresholdMode
 import com.fetch.desktop.skip.Segment
 import com.fetch.desktop.skip.SegmentType
 import com.fetch.tv.domain.model.ContentType
@@ -14,7 +15,7 @@ import org.junit.Test
 
 class PostPlayTimingTest {
     private val movie = 6_000.0 // 100 minutes
-    private val settings = AutoPlaySettings()
+    private val settings = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE)
 
     @Test
     fun `the card shows at the movie threshold without credits`() {

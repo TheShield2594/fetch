@@ -10,12 +10,13 @@ enum class NextEpisodeThresholdMode(val label: String) {
 
 /**
  * The TV app's Playback › Auto-play settings the desktop didn't have (`player_settings` there),
- * with its defaults. Synced with the TV under the same keys; see `sync/AutoPlaySync.kt`.
+ * with its defaults, which are the TV's (the schema's `defaults`, checked by SyncSchemaDriftTest).
+ * Synced with the TV under the same keys; see `sync/AutoPlaySync.kt`.
  */
 @Serializable
 data class AutoPlaySettings(
     /** `next_episode_threshold_mode`: by playback percent or by minutes before the end. */
-    val nextEpisodeThresholdMode: NextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE,
+    val nextEpisodeThresholdMode: NextEpisodeThresholdMode = NextEpisodeThresholdMode.MINUTES_BEFORE_END,
     /** `next_episode_threshold_percent_v2`: 97 to 100 in half steps, used when no credits time is known. */
     val nextEpisodeThresholdPercent: Float = 99f,
     /** `next_episode_threshold_minutes_before_end_v2`: 0 to 3.5 in half steps. */
@@ -23,7 +24,7 @@ data class AutoPlaySettings(
     /** `stream_reuse_last_link_enabled`: play the last link that worked for the same movie or episode. */
     val reuseLastLink: Boolean = false,
     /** `stream_reuse_last_link_cache_hours`: how long that link is trusted. */
-    val reuseLastLinkCacheHours: Int = 1,
+    val reuseLastLinkCacheHours: Int = 24,
     /** `preload_next_episode_sources`: ask the addons about the next episode before its card shows. */
     val preloadNextEpisode: Boolean = false,
     /** `stream_auto_play_next_episode_fallback_enabled`: pick normally when the binge group isn't found. */
@@ -38,7 +39,7 @@ data class AutoPlaySettings(
      */
     val allowedAddons: Set<String> = emptySet(),
     /** `stream_auto_play_start_early`: Best match starts once the best so far is good enough. */
-    val startEarly: Boolean = false,
+    val startEarly: Boolean = true,
     /** `best_match_preview_enabled`: ask the addons while a title page is open, so Play names its pick. */
     val bestMatchPreview: Boolean = true,
     /** `post_play_recommendations_enabled`: a recommendation near the end of a movie. */
@@ -46,7 +47,7 @@ data class AutoPlaySettings(
     /** `post_play_movie_threshold_percent`: 80 to 100. */
     val postPlayMovieThresholdPercent: Int = DEFAULT_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
     /** `parental_guide_enabled`: the content warnings overlay when playback starts. */
-    val parentalGuide: Boolean = true,
+    val parentalGuide: Boolean = false,
     /**
      * `stream_auto_play_next_source_on_failure`: when the built-in player can't open a source,
      * try the next one in the ranking instead of stopping.

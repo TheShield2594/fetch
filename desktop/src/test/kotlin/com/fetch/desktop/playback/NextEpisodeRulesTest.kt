@@ -11,7 +11,7 @@ import org.junit.Test
 
 class NextEpisodeRulesTest {
     private val duration = 2_400.0 // 40 minutes
-    private val percent = AutoPlaySettings()
+    private val percent = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE)
     private val minutes = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.MINUTES_BEFORE_END, nextEpisodeThresholdMinutesBeforeEnd = 2f)
 
     @Test
@@ -41,7 +41,7 @@ class NextEpisodeRulesTest {
         // 45 minutes, credits end 60 s before the end; 97 % is 81 s from the end.
         val long = 2_700.0
         val credits = listOf(Segment(SegmentType.OUTRO, 2_550.0, 2_640.0))
-        val at97 = AutoPlaySettings(nextEpisodeThresholdPercent = 97f)
+        val at97 = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE, nextEpisodeThresholdPercent = 97f)
         assertFalse(NextEpisodeRules.thresholdReached(2_550.0, long, credits, at97))
         assertFalse(NextEpisodeRules.thresholdReached(2_690.0, long, credits, at97))
     }
@@ -50,7 +50,7 @@ class NextEpisodeRulesTest {
     fun `a long guessed scene after the credits waits for the threshold`() {
         val long = 2_700.0
         val credits = listOf(Segment(SegmentType.OUTRO, 2_400.0, 2_580.0)) // 2-minute scene after
-        val at97 = AutoPlaySettings(nextEpisodeThresholdPercent = 97f)
+        val at97 = AutoPlaySettings(nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE, nextEpisodeThresholdPercent = 97f)
         assertFalse(NextEpisodeRules.thresholdReached(2_400.0, long, credits, at97))
         assertFalse(NextEpisodeRules.thresholdReached(2_618.0, long, credits, at97))
         assertTrue(NextEpisodeRules.thresholdReached(2_619.0, long, credits, at97))

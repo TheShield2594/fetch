@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +23,7 @@ class AutoPlaySyncTest {
           "player_settings":{
             "stream_auto_play_mode":{"type":"string","value":"FIRST_STREAM"},
             "stream_auto_play_timeout_seconds":{"type":"int","value":11},
-            "next_episode_threshold_mode":{"type":"string","value":"MINUTES_BEFORE_END"},
+            "next_episode_threshold_mode":{"type":"string","value":"PERCENTAGE"},
             "next_episode_threshold_minutes_before_end_v2":{"type":"float","value":3.0},
             "stream_reuse_last_link_enabled":{"type":"boolean","value":true},
             "stream_reuse_last_link_cache_hours":{"type":"int","value":6},
@@ -42,13 +43,13 @@ class AutoPlaySyncTest {
         val applied = shared.applyTo(DesktopSettings())
         assertEquals(AutoPlayMode.FIRST_STREAM, applied.autoPlayMode)
         assertEquals("the TV's old 11 means Unlimited", AutoPlaySettings.TIMEOUT_UNLIMITED, applied.addonTimeoutSeconds)
-        assertEquals(NextEpisodeThresholdMode.MINUTES_BEFORE_END, applied.autoPlay.nextEpisodeThresholdMode)
+        assertEquals(NextEpisodeThresholdMode.PERCENTAGE, applied.autoPlay.nextEpisodeThresholdMode)
         assertEquals(3f, applied.autoPlay.nextEpisodeThresholdMinutesBeforeEnd)
         assertTrue(applied.autoPlay.reuseLastLink)
         assertEquals(6, applied.autoPlay.reuseLastLinkCacheHours)
         assertTrue(applied.autoPlay.reuseBingeGroup)
         assertEquals(80, applied.autoPlay.postPlayMovieThresholdPercent)
-        assertTrue("left as it was", applied.autoPlay.parentalGuide)
+        assertFalse("left as it was", applied.autoPlay.parentalGuide)
         assertEquals(listOf("tt1:1:2"), applied.episodeQueue.map { it.videoId })
     }
 
@@ -56,7 +57,7 @@ class AutoPlaySyncTest {
     fun `a push writes only what changed, with the TV's types, keeping the TV's other keys`() {
         val before = DesktopSettings()
         val after = before.copy(
-            autoPlay = before.autoPlay.copy(startEarly = true, nextEpisodeThresholdPercent = 98.5f),
+            autoPlay = before.autoPlay.copy(startEarly = false, nextEpisodeThresholdPercent = 98.5f),
             episodeQueue = listOf(QueueItem("tt2", "movie", "tt2", "Film"))
         )
         val diff = after.toRemoteSharedSettings().changedFrom(before.toRemoteSharedSettings())!!
@@ -72,7 +73,7 @@ class AutoPlaySyncTest {
         // And back.
         assertEquals(after.autoPlay, SyncSettingsBlob.sharedSettings(blob).applyTo(before).autoPlay.copy(
             nextEpisodeThresholdMode = after.autoPlay.nextEpisodeThresholdMode
-        ).let { it.copy(reuseLastLink = false, reuseLastLinkCacheHours = 1, reuseBingeGroup = false, postPlayMovieThresholdPercent = 96, nextEpisodeThresholdMinutesBeforeEnd = 2f) })
+        ).let { it.copy(reuseLastLink = false, reuseLastLinkCacheHours = 24, reuseBingeGroup = false, postPlayMovieThresholdPercent = 96, nextEpisodeThresholdMinutesBeforeEnd = 2f) })
     }
 
     @Test

@@ -19,7 +19,20 @@ export type TvSyncSchema = {
    * `keptOnDevice`: keys the TV keeps out of the blob and ignores in one (hardware, credentials,
    * retired keys); another client may still carry them, for its own use.
    */
-  features: Record<string, { dynamicKeys: boolean; keptOnDevice: string[]; keys: Record<string, TvSyncKeyType> }>;
+  features: Record<
+    string,
+    {
+      dynamicKeys: boolean;
+      keptOnDevice: string[];
+      keys: Record<string, TvSyncKeyType>;
+      /**
+       * What the TV reads a key as while no value is stored, for keys with one fixed default.
+       * A key missing here has none: it is worked out at run time (device locale, other keys)
+       * or is "no value". Every client starts from these (#1441).
+       */
+      defaults: Record<string, unknown>;
+    }
+  >;
   rankingRules: { fields: Record<string, TvSyncRankingField>; defaults: Record<string, unknown> };
 };
 
@@ -32,6 +45,9 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
       ],
       "keys": {
         "animeskip_enabled": "boolean"
+      },
+      "defaults": {
+        "animeskip_enabled": false
       }
     },
     "episode_queue": {
@@ -39,7 +55,8 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
       "keptOnDevice": [],
       "keys": {
         "items": "string"
-      }
+      },
+      "defaults": {}
     },
     "experience_settings": {
       "dynamicKeys": false,
@@ -47,6 +64,9 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
       "keys": {
         "addon_setup_skipped": "boolean",
         "mode": "string"
+      },
+      "defaults": {
+        "addon_setup_skipped": false
       }
     },
     "hidden_titles": {
@@ -54,7 +74,8 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
       "keptOnDevice": [],
       "keys": {
         "hide_watched": "boolean"
-      }
+      },
+      "defaults": {}
     },
     "layout_settings": {
       "dynamicKeys": true,
@@ -118,6 +139,49 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "startup_splash_enabled": "boolean",
         "trailer_crop_to_fill": "boolean",
         "use_episode_thumbnails_in_cw": "boolean"
+      },
+      "defaults": {
+        "always_show_landscape_clearlogo": false,
+        "blur_continue_watching_next_up": false,
+        "blur_unwatched_episodes": false,
+        "browse_hero_enabled": true,
+        "catalog_addon_name_enabled": true,
+        "catalog_type_suffix_enabled": true,
+        "compose_highlighter_enabled": false,
+        "continue_watching_card_style": "CARD",
+        "continue_watching_enabled": true,
+        "continue_watching_sort_mode": "DEFAULT",
+        "custom_poster_url_pattern": "",
+        "detail_imdb_ratings_visibility": "SHOW_ALL",
+        "detail_page_trailer_button_enabled": true,
+        "episode_options_overlay_style": "BLUR",
+        "fast_horizontal_navigation_enabled": false,
+        "focused_poster_backdrop_expand_delay_seconds": 3,
+        "focused_poster_backdrop_expand_enabled": true,
+        "focused_poster_backdrop_trailer_enabled": false,
+        "focused_poster_backdrop_trailer_muted": true,
+        "focused_poster_backdrop_trailer_playback_target": "HERO_MEDIA",
+        "follow_addons_order": false,
+        "has_chosen_layout": false,
+        "hero_section_enabled": true,
+        "hide_unreleased_content": false,
+        "home_hold_hint_sessions": 0,
+        "home_imdb_ratings_visibility": "SHOW_ALL",
+        "modern_hero_full_screen_backdrop": true,
+        "modern_landscape_posters_enabled": true,
+        "next_up_from_furthest_episode": true,
+        "poster_labels_enabled": true,
+        "poster_options_hint_seen": false,
+        "prefer_external_meta_addon_detail": true,
+        "random_episode_enabled": false,
+        "search_system_keyboard": false,
+        "show_full_release_date": true,
+        "show_unaired_next_up": true,
+        "sidebar_collapsed_by_default": false,
+        "smooth_bring_into_view_enabled": true,
+        "startup_splash_enabled": true,
+        "trailer_crop_to_fill": true,
+        "use_episode_thumbnails_in_cw": true
       }
     },
     "mdblist_settings": {
@@ -137,6 +201,18 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "mdblist_show_tmdb": "boolean",
         "mdblist_show_tomatoes": "boolean",
         "mdblist_show_trakt": "boolean"
+      },
+      "defaults": {
+        "mdblist_enabled": false,
+        "mdblist_show_audience": true,
+        "mdblist_show_imdb": true,
+        "mdblist_show_letterboxd": true,
+        "mdblist_show_mal": true,
+        "mdblist_show_metacritic": true,
+        "mdblist_show_on_hero": false,
+        "mdblist_show_tmdb": true,
+        "mdblist_show_tomatoes": true,
+        "mdblist_show_trakt": true
       }
     },
     "player_settings": {
@@ -275,6 +351,48 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "subtitle_use_forced_subtitles": "boolean",
         "subtitle_use_system_caption_style": "boolean",
         "subtitle_vertical_offset": "int"
+      },
+      "defaults": {
+        "adaptive_video_max_height": 0,
+        "auto_play_countdown_seconds": 8,
+        "best_match_preview_enabled": true,
+        "loading_overlay_enabled": true,
+        "mpv_hi10p_gnext_software_fallback_enabled": false,
+        "next_episode_threshold_minutes_before_end_v2": 2.0,
+        "next_episode_threshold_percent_v2": 99.0,
+        "osd_clock_enabled": true,
+        "parental_guide_enabled": false,
+        "pause_overlay_enabled": true,
+        "post_play_movie_threshold_percent": 96,
+        "post_play_recommendations_enabled": true,
+        "preferred_audio_language": "device",
+        "preload_next_episode_sources": false,
+        "ready_check_enabled": true,
+        "seek_thumbnails_enabled": true,
+        "show_player_loading_status": true,
+        "show_time_remaining": false,
+        "skip_intro_enabled": true,
+        "skip_silence": false,
+        "still_watching_enabled": true,
+        "stream_auto_play_next_episode_enabled": true,
+        "stream_auto_play_next_episode_fallback_enabled": true,
+        "stream_auto_play_next_source_on_failure": true,
+        "stream_auto_play_prefer_bingegroup_next_episode": true,
+        "stream_auto_play_regex": "",
+        "stream_auto_play_reuse_binge_group": false,
+        "stream_auto_play_selected_addons": [],
+        "stream_auto_play_start_early": true,
+        "stream_reuse_last_link_cache_hours": 24,
+        "stream_reuse_last_link_enabled": false,
+        "subtitle_bold": false,
+        "subtitle_hdr_brightness": 40,
+        "subtitle_hdr_style_enabled": false,
+        "subtitle_outline_enabled": true,
+        "subtitle_show_only_preferred_languages": false,
+        "subtitle_size": 100,
+        "subtitle_strip_sdh": false,
+        "subtitle_use_forced_subtitles": true,
+        "subtitle_vertical_offset": 5
       }
     },
     "stream_badge_settings": {
@@ -286,6 +404,10 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "show_file_size_badges": "boolean",
         "stream_badge_placement": "string",
         "stream_badge_rules": "string"
+      },
+      "defaults": {
+        "show_addon_logo": true,
+        "show_file_size_badges": true
       }
     },
     "theme_settings": {
@@ -299,6 +421,13 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "reduce_motion": "boolean",
         "selected_font": "string",
         "selected_theme": "string"
+      },
+      "defaults": {
+        "amoled_mode": false,
+        "amoled_surfaces_mode": false,
+        "high_contrast": false,
+        "reduce_motion": false,
+        "selected_font": "SCHIBSTED_GROTESK"
       }
     },
     "tmdb_settings": {
@@ -319,12 +448,29 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "tmdb_use_networks": "boolean",
         "tmdb_use_productions": "boolean",
         "tmdb_use_trailers": "boolean"
+      },
+      "defaults": {
+        "tmdb_enabled": false,
+        "tmdb_enrich_continue_watching": true,
+        "tmdb_language": "en",
+        "tmdb_modern_home_enabled": false,
+        "tmdb_use_artwork": true,
+        "tmdb_use_basic_info": true,
+        "tmdb_use_collections": true,
+        "tmdb_use_credits": true,
+        "tmdb_use_details": true,
+        "tmdb_use_episodes": true,
+        "tmdb_use_more_like_this": true,
+        "tmdb_use_networks": true,
+        "tmdb_use_productions": true,
+        "tmdb_use_trailers": true
       }
     },
     "track_preference": {
       "dynamicKeys": true,
       "keptOnDevice": [],
-      "keys": {}
+      "keys": {},
+      "defaults": {}
     },
     "trailer_settings": {
       "dynamicKeys": false,
@@ -336,6 +482,12 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "trailer_enabled": "boolean",
         "trailer_pause_on_scroll": "boolean",
         "trailer_play_in_background": "boolean"
+      },
+      "defaults": {
+        "trailer_delay_seconds": 7,
+        "trailer_enabled": true,
+        "trailer_pause_on_scroll": true,
+        "trailer_play_in_background": false
       }
     },
     "trakt_settings": {
@@ -357,6 +509,14 @@ export const TV_SYNC_SCHEMA: TvSyncSchema = {
         "show_unaired_next_up": "boolean",
         "simkl_anime_id_preference": "string",
         "watch_progress_source": "string"
+      },
+      "defaults": {
+        "continue_watching_days_cap": 60,
+        "dismissed_next_up_keys": [],
+        "next_up_from_furthest_episode": true,
+        "removed_continue_watching_keys": [],
+        "show_meta_comments": true,
+        "show_unaired_next_up": true
       }
     }
   },

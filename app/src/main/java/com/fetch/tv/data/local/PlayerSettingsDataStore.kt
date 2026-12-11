@@ -1164,250 +1164,257 @@ class PlayerSettingsDataStore @Inject constructor(
     /** What a profile gets before it changes anything: the mapping below read from empty preferences. */
     val defaultPlayerSettings: PlayerSettings by lazy { readPlayerSettings(emptyPreferences()) }
 
+    /**
+     * [key]'s value, or null when it is missing or holds another type: a synced setting
+     * written as another type by another device or app version falls back to its own
+     * default, rather than throwing and taking every other player setting with it.
+     */
+    private inline fun <reified T : Any> Preferences.readOrNull(key: Preferences.Key<T>): T? = this[key] as? T
+
     private fun readPlayerSettings(prefs: Preferences): PlayerSettings =
         try {
             PlayerSettings(
-                playerPreference = prefs[playerPreferenceKey]?.let {
+                playerPreference = prefs.readOrNull(playerPreferenceKey)?.let {
                     runCatching { PlayerPreference.valueOf(it) }.getOrDefault(PlayerPreference.INTERNAL)
                 } ?: PlayerPreference.INTERNAL,
-                internalPlayerEngine = prefs[internalPlayerEngineKey]
+                internalPlayerEngine = prefs.readOrNull(internalPlayerEngineKey)
                     ?.let(InternalPlayerEngine::fromStoredName)
                     ?: InternalPlayerEngine.EXOPLAYER,
-                autoSwitchInternalPlayerOnError = prefs[autoSwitchInternalPlayerOnErrorKey] ?: false,
-                useLibass = prefs[useLibassKey] ?: true,
-                libassRenderType = prefs[libassRenderTypeKey]?.let {
+                autoSwitchInternalPlayerOnError = prefs.readOrNull(autoSwitchInternalPlayerOnErrorKey) ?: false,
+                useLibass = prefs.readOrNull(useLibassKey) ?: true,
+                libassRenderType = prefs.readOrNull(libassRenderTypeKey)?.let {
                     try { LibassRenderType.valueOf(it) } catch (e: Exception) { LibassRenderType.OVERLAY_OPEN_GL }
                 } ?: LibassRenderType.OVERLAY_OPEN_GL,
-                decoderPriority = prefs[decoderPriorityKey] ?: 1,
+                decoderPriority = prefs.readOrNull(decoderPriorityKey) ?: 1,
                 downmixEnabled =
-                    prefs[downmixEnabledKey]
-                        ?: (prefs[audioOutputChannelsKey] != null || prefs[maintainOriginalAudioOnDownmixKey] != null),
+                    prefs.readOrNull(downmixEnabledKey)
+                        ?: (prefs.readOrNull(audioOutputChannelsKey) != null || prefs.readOrNull(maintainOriginalAudioOnDownmixKey) != null),
                 audioOutputChannels = AudioOutputChannels.fromSettingValue(
-                    prefs[audioOutputChannelsKey]
+                    prefs.readOrNull(audioOutputChannelsKey)
                 ),
                 maintainOriginalAudioOnDownmix =
-                    prefs[maintainOriginalAudioOnDownmixKey] ?: true,
-                tunnelingEnabled = prefs[tunnelingEnabledKey] ?: false,
-                forceOpticalPassthrough = prefs[forceOpticalPassthroughKey] ?: false,
-                skipSilence = prefs[skipSilenceKey] ?: false,
-                audioAmplificationDb = (prefs[audioAmplificationDbKey] ?: 0).coerceIn(
+                    prefs.readOrNull(maintainOriginalAudioOnDownmixKey) ?: true,
+                tunnelingEnabled = prefs.readOrNull(tunnelingEnabledKey) ?: false,
+                forceOpticalPassthrough = prefs.readOrNull(forceOpticalPassthroughKey) ?: false,
+                skipSilence = prefs.readOrNull(skipSilenceKey) ?: false,
+                audioAmplificationDb = (prefs.readOrNull(audioAmplificationDbKey) ?: 0).coerceIn(
                     AUDIO_AMPLIFICATION_DB_MIN,
                     AUDIO_AMPLIFICATION_DB_MAX
                 ),
-                centerMixLevelDb = (prefs[centerMixLevelDbKey] ?: 0).coerceIn(
+                centerMixLevelDb = (prefs.readOrNull(centerMixLevelDbKey) ?: 0).coerceIn(
                     CENTER_MIX_LEVEL_DB_MIN,
                     CENTER_MIX_LEVEL_DB_MAX
                 ),
-                persistAudioAmplification = prefs[persistAudioAmplificationKey] ?: false,
-                rememberAudioDelayPerDevice = prefs[rememberAudioDelayPerDeviceKey] ?: true,
-                nightModeEnabled = prefs[nightModeEnabledKey] ?: false,
+                persistAudioAmplification = prefs.readOrNull(persistAudioAmplificationKey) ?: false,
+                rememberAudioDelayPerDevice = prefs.readOrNull(rememberAudioDelayPerDeviceKey) ?: true,
+                nightModeEnabled = prefs.readOrNull(nightModeEnabledKey) ?: false,
                 preferredAudioLanguage = normalizeSelectableLanguageCode(
-                    prefs[preferredAudioLanguageKey] ?: AudioLanguageOption.DEVICE
+                    prefs.readOrNull(preferredAudioLanguageKey) ?: AudioLanguageOption.DEVICE
                 ),
-                secondaryPreferredAudioLanguage = prefs[secondaryPreferredAudioLanguageKey]
+                secondaryPreferredAudioLanguage = prefs.readOrNull(secondaryPreferredAudioLanguageKey)
                     ?.let(::normalizeSecondaryAudioLanguageCode),
-                loadingOverlayEnabled = prefs[loadingOverlayEnabledKey] ?: true,
-                showPlayerLoadingStatus = prefs[showPlayerLoadingStatusKey] ?: true,
-                pauseOverlayEnabled = prefs[pauseOverlayEnabledKey] ?: true,
-                osdClockEnabled = prefs[osdClockEnabledKey] ?: true,
-                seekThumbnailsEnabled = prefs[seekThumbnailsEnabledKey] ?: true,
+                loadingOverlayEnabled = prefs.readOrNull(loadingOverlayEnabledKey) ?: true,
+                showPlayerLoadingStatus = prefs.readOrNull(showPlayerLoadingStatusKey) ?: true,
+                pauseOverlayEnabled = prefs.readOrNull(pauseOverlayEnabledKey) ?: true,
+                osdClockEnabled = prefs.readOrNull(osdClockEnabledKey) ?: true,
+                seekThumbnailsEnabled = prefs.readOrNull(seekThumbnailsEnabledKey) ?: true,
                 seekBackSeconds = PlayerSettings.normalizeSeekSeconds(
-                    prefs[seekBackSecondsKey],
+                    prefs.readOrNull(seekBackSecondsKey),
                     PlayerSettings.SEEK_BACK_SECONDS_VALUES,
                     PlayerSettings.DEFAULT_SEEK_BACK_SECONDS
                 ),
                 seekForwardSeconds = PlayerSettings.normalizeSeekSeconds(
-                    prefs[seekForwardSecondsKey],
+                    prefs.readOrNull(seekForwardSecondsKey),
                     PlayerSettings.SEEK_FORWARD_SECONDS_VALUES,
                     PlayerSettings.DEFAULT_SEEK_FORWARD_SECONDS
                 ),
                 controlsAutoHideSeconds = PlayerSettings.normalizeSeekSeconds(
-                    prefs[controlsAutoHideSecondsKey],
+                    prefs.readOrNull(controlsAutoHideSecondsKey),
                     PlayerSettings.CONTROLS_AUTO_HIDE_SECONDS_VALUES,
                     PlayerSettings.DEFAULT_CONTROLS_AUTO_HIDE_SECONDS
                 ),
                 seekFeedbackLingerMs = PlayerSettings.normalizeSeekSeconds(
-                    prefs[seekFeedbackLingerMsKey],
+                    prefs.readOrNull(seekFeedbackLingerMsKey),
                     PlayerSettings.SEEK_FEEDBACK_LINGER_MS_VALUES,
                     PlayerSettings.DEFAULT_SEEK_FEEDBACK_LINGER_MS
                 ),
                 pauseOverlayDelaySeconds = PlayerSettings.normalizeSeekSeconds(
-                    prefs[pauseOverlayDelaySecondsKey],
+                    prefs.readOrNull(pauseOverlayDelaySecondsKey),
                     PlayerSettings.PAUSE_OVERLAY_DELAY_SECONDS_VALUES,
                     PlayerSettings.DEFAULT_PAUSE_OVERLAY_DELAY_SECONDS
                 ),
-                showTimeRemaining = prefs[showTimeRemainingKey] ?: false,
-                skipIntroEnabled = prefs[skipIntroEnabledKey] ?: true,
-                parentalGuideEnabled = prefs[parentalGuideEnabledKey] ?: false,
-                autoSkipSegmentTypes = prefs[autoSkipSegmentTypesKey]
+                showTimeRemaining = prefs.readOrNull(showTimeRemainingKey) ?: false,
+                skipIntroEnabled = prefs.readOrNull(skipIntroEnabledKey) ?: true,
+                parentalGuideEnabled = prefs.readOrNull(parentalGuideEnabledKey) ?: false,
+                autoSkipSegmentTypes = prefs.readOrNull(autoSkipSegmentTypesKey)
                     ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)
                     ?.toSet()
                     ?: emptySet(),
-                dv5ToDv81Enabled = prefs[dv5ToDv81EnabledKey] ?: false,
-                dv7ToDv81PreserveMappingEnabled = prefs[dv7ToDv81PreserveMappingEnabledKey] ?: false,
+                dv5ToDv81Enabled = prefs.readOrNull(dv5ToDv81EnabledKey) ?: false,
+                dv7ToDv81PreserveMappingEnabled = prefs.readOrNull(dv7ToDv81PreserveMappingEnabledKey) ?: false,
                 dv7HandlingMode = when {
-                    prefs[dv7HandlingModeKey] != null ->
-                        Dv7HandlingMode.fromStoredString(prefs[dv7HandlingModeKey])
+                    prefs.readOrNull(dv7HandlingModeKey) != null ->
+                        Dv7HandlingMode.fromStoredString(prefs.readOrNull(dv7HandlingModeKey))
                     else -> Dv7HandlingMode.AUTO
                 },
-                dv7LibdoviModeOverride = (prefs[dv7LibdoviModeOverrideKey] ?: -1).coerceIn(-1, 4),
-                stripHdr10PlusSei = prefs[stripHdr10PlusSeiKey] ?: false,
+                dv7LibdoviModeOverride = (prefs.readOrNull(dv7LibdoviModeOverrideKey) ?: -1).coerceIn(-1, 4),
+                stripHdr10PlusSei = prefs.readOrNull(stripHdr10PlusSeiKey) ?: false,
                 mpvHi10pGnextSoftwareFallbackEnabled =
-                    prefs[mpvHi10pGnextSoftwareFallbackEnabledKey] ?: false,
-                mpvHardwareDecodeMode = parseMpvHardwareDecodeMode(prefs[mpvHardwareDecodeModeKey]),
+                    prefs.readOrNull(mpvHi10pGnextSoftwareFallbackEnabledKey) ?: false,
+                mpvHardwareDecodeMode = parseMpvHardwareDecodeMode(prefs.readOrNull(mpvHardwareDecodeModeKey)),
                 frameRateMatchingMode = resolveFrameRateMatchingMode(
-                    storedMode = prefs[frameRateMatchingModeKey],
-                    legacyEnabled = prefs[frameRateMatchingKey],
+                    storedMode = prefs.readOrNull(frameRateMatchingModeKey),
+                    legacyEnabled = prefs.readOrNull(frameRateMatchingKey),
                     deviceDefault = { deviceFrameRateMatchingDefault },
                 ),
-                resolutionMatchingEnabled = prefs[resolutionMatchingEnabledKey] ?: false,
-                adaptiveVideoMaxHeight = (prefs[adaptiveVideoMaxHeightKey] ?: 0).coerceAtLeast(0),
-                streamAutoPlayMode = prefs[streamAutoPlayModeKey]?.let {
+                resolutionMatchingEnabled = prefs.readOrNull(resolutionMatchingEnabledKey) ?: false,
+                adaptiveVideoMaxHeight = (prefs.readOrNull(adaptiveVideoMaxHeightKey) ?: 0).coerceAtLeast(0),
+                streamAutoPlayMode = prefs.readOrNull(streamAutoPlayModeKey)?.let {
                     runCatching { StreamAutoPlayMode.valueOf(it) }.getOrDefault(StreamAutoPlayMode.BEST_MATCH)
                 } ?: StreamAutoPlayMode.BEST_MATCH,
-                streamRankingRules = prefs[streamRankingRulesKey]?.let { raw ->
+                streamRankingRules = prefs.readOrNull(streamRankingRulesKey)?.let { raw ->
                     runCatching { rankingRulesJson.decodeFromString<StreamRankingRules>(raw) }.getOrNull()
                 } ?: StreamRankingRules(),
-                streamAutoPlaySelectedAddons = prefs[streamAutoPlaySelectedAddonsKey] ?: emptySet(),
-                streamAutoPlayRegex = prefs[streamAutoPlayRegexKey] ?: "",
-                postPlayRecommendationsEnabled = prefs[postPlayRecommendationsEnabledKey] ?: true,
-                postPlayMovieThresholdPercent = (prefs[postPlayMovieThresholdPercentKey]
+                streamAutoPlaySelectedAddons = prefs.readOrNull(streamAutoPlaySelectedAddonsKey) ?: emptySet(),
+                streamAutoPlayRegex = prefs.readOrNull(streamAutoPlayRegexKey) ?: "",
+                postPlayRecommendationsEnabled = prefs.readOrNull(postPlayRecommendationsEnabledKey) ?: true,
+                postPlayMovieThresholdPercent = (prefs.readOrNull(postPlayMovieThresholdPercentKey)
                     ?: PlayerSettings.DEFAULT_POST_PLAY_MOVIE_THRESHOLD_PERCENT).coerceIn(
                     PlayerSettings.MIN_POST_PLAY_MOVIE_THRESHOLD_PERCENT,
                     PlayerSettings.MAX_POST_PLAY_MOVIE_THRESHOLD_PERCENT
                 ),
-                streamAutoPlayNextEpisodeEnabled = prefs[streamAutoPlayNextEpisodeEnabledKey]
+                streamAutoPlayNextEpisodeEnabled = prefs.readOrNull(streamAutoPlayNextEpisodeEnabledKey)
                     ?: PlayerSettings.DEFAULT_AUTO_PLAY_NEXT_EPISODE_ENABLED,
-                streamAutoPlayNextEpisodeFallbackEnabled = prefs[streamAutoPlayNextEpisodeFallbackEnabledKey] ?: true,
+                streamAutoPlayNextEpisodeFallbackEnabled = prefs.readOrNull(streamAutoPlayNextEpisodeFallbackEnabledKey) ?: true,
                 streamAutoPlayPreferBingeGroupForNextEpisode =
-                    prefs[streamAutoPlayPreferBingeGroupForNextEpisodeKey] ?: true,
+                    prefs.readOrNull(streamAutoPlayPreferBingeGroupForNextEpisodeKey) ?: true,
                 streamAutoPlayReuseBingeGroup =
-                    prefs[streamAutoPlayReuseBingeGroupKey] ?: false,
+                    prefs.readOrNull(streamAutoPlayReuseBingeGroupKey) ?: false,
                 streamAutoPlayTimeoutSeconds = PlayerSettings.applyLegacyTimeoutSentinelMigration(
-                    prefs[streamAutoPlayTimeoutSecondsKey]
+                    prefs.readOrNull(streamAutoPlayTimeoutSecondsKey)
                 ),
-                preloadNextEpisodeSources = prefs[preloadNextEpisodeSourcesKey] ?: false,
-                stillWatchingEnabled = prefs[stillWatchingEnabledKey]
+                preloadNextEpisodeSources = prefs.readOrNull(preloadNextEpisodeSourcesKey) ?: false,
+                stillWatchingEnabled = prefs.readOrNull(stillWatchingEnabledKey)
                     ?: PlayerSettings.DEFAULT_STILL_WATCHING_ENABLED,
-                stillWatchingEpisodeThreshold = prefs[stillWatchingEpisodeThresholdKey]
+                stillWatchingEpisodeThreshold = prefs.readOrNull(stillWatchingEpisodeThresholdKey)
                     ?.coerceIn(
                         PlayerSettings.MIN_STILL_WATCHING_EPISODE_THRESHOLD,
                         PlayerSettings.MAX_STILL_WATCHING_EPISODE_THRESHOLD
                     )
                     ?: PlayerSettings.DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD,
-                autoPlayCountdownSeconds = (prefs[autoPlayCountdownSecondsKey]
+                autoPlayCountdownSeconds = (prefs.readOrNull(autoPlayCountdownSecondsKey)
                     ?: PlayerSettings.DEFAULT_AUTO_PLAY_COUNTDOWN_SECONDS).coerceIn(
                     PlayerSettings.MIN_AUTO_PLAY_COUNTDOWN_SECONDS,
                     PlayerSettings.MAX_AUTO_PLAY_COUNTDOWN_SECONDS
                 ),
-                nextEpisodeThresholdMode = prefs[nextEpisodeThresholdModeKey]?.let {
+                nextEpisodeThresholdMode = prefs.readOrNull(nextEpisodeThresholdModeKey)?.let {
                     runCatching { NextEpisodeThresholdMode.valueOf(it) }
                         .getOrDefault(PlayerSettings.DEFAULT_NEXT_EPISODE_THRESHOLD_MODE)
                 } ?: PlayerSettings.DEFAULT_NEXT_EPISODE_THRESHOLD_MODE,
                 nextEpisodeThresholdPercent = normalizeHalfStep(
-                    value = prefs[nextEpisodeThresholdPercentKey] ?: 99f,
+                    value = prefs.readOrNull(nextEpisodeThresholdPercentKey) ?: 99f,
                     min = 97f,
                     max = 100f
                 ),
                 nextEpisodeThresholdMinutesBeforeEnd = normalizeHalfStep(
-                    value = prefs[nextEpisodeThresholdMinutesBeforeEndKey] ?: 2f,
+                    value = prefs.readOrNull(nextEpisodeThresholdMinutesBeforeEndKey) ?: 2f,
                     min = 0f,
                     max = 3.5f
                 ),
-                streamReuseLastLinkEnabled = prefs[streamReuseLastLinkEnabledKey] ?: false,
-                bestMatchPreviewEnabled = prefs[bestMatchPreviewEnabledKey] ?: true,
-                readyCheckEnabled = prefs[readyCheckEnabledKey] ?: true,
-                streamAutoPlayStartEarly = prefs[streamAutoPlayStartEarlyKey] ?: true,
-                streamAutoPlayNextSourceOnFailure = prefs[streamAutoPlayNextSourceOnFailureKey] ?: true,
-                streamReuseLastLinkCacheHours = (prefs[streamReuseLastLinkCacheHoursKey] ?: 24).coerceIn(1, 168),
-                externalPlayerForwardSubtitles = prefs[externalPlayerForwardSubtitlesKey] ?: false,
-                externalPlayerSendSkipSegments = prefs[externalPlayerSendSkipSegmentsKey] ?: false,
-                vodCacheEnabled = prefs[vodCacheEnabledKey] ?: PlayerSettings.DEFAULT_VOD_CACHE_ENABLED,
-                vodCacheSizeMode = prefs[vodCacheSizeModeKey]?.let {
+                streamReuseLastLinkEnabled = prefs.readOrNull(streamReuseLastLinkEnabledKey) ?: false,
+                bestMatchPreviewEnabled = prefs.readOrNull(bestMatchPreviewEnabledKey) ?: true,
+                readyCheckEnabled = prefs.readOrNull(readyCheckEnabledKey) ?: true,
+                streamAutoPlayStartEarly = prefs.readOrNull(streamAutoPlayStartEarlyKey) ?: true,
+                streamAutoPlayNextSourceOnFailure = prefs.readOrNull(streamAutoPlayNextSourceOnFailureKey) ?: true,
+                streamReuseLastLinkCacheHours = (prefs.readOrNull(streamReuseLastLinkCacheHoursKey) ?: 24).coerceIn(1, 168),
+                externalPlayerForwardSubtitles = prefs.readOrNull(externalPlayerForwardSubtitlesKey) ?: false,
+                externalPlayerSendSkipSegments = prefs.readOrNull(externalPlayerSendSkipSegmentsKey) ?: false,
+                vodCacheEnabled = prefs.readOrNull(vodCacheEnabledKey) ?: PlayerSettings.DEFAULT_VOD_CACHE_ENABLED,
+                vodCacheSizeMode = prefs.readOrNull(vodCacheSizeModeKey)?.let {
                     runCatching { VodCacheSizeMode.valueOf(it) }.getOrDefault(PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE)
                 } ?: PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MODE,
-                vodCacheSizeMb = (prefs[vodCacheSizeMbKey] ?: PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MB).coerceIn(PlayerSettings.MIN_VOD_CACHE_SIZE_MB, PlayerSettings.MAX_VOD_CACHE_SIZE_MB),
-                useParallelConnections = prefs[useParallelConnectionsKey] ?: PlayerSettings.DEFAULT_USE_PARALLEL_CONNECTIONS,
-                bufferEngineEnabled = prefs[bufferEngineEnabledKey] ?: false,
-                parallelNetworkEnabled = prefs[parallelNetworkEnabledKey] ?: false,
-                allowLargeTargetBuffer = prefs[allowLargeTargetBufferKey] ?: PlayerSettings.DEFAULT_ALLOW_LARGE_TARGET_BUFFER,
-                bufferBudgetManaged = prefs[bufferBudgetManagedKey] ?: PlayerSettings.DEFAULT_BUFFER_BUDGET_MANAGED,
+                vodCacheSizeMb = (prefs.readOrNull(vodCacheSizeMbKey) ?: PlayerSettings.DEFAULT_VOD_CACHE_SIZE_MB).coerceIn(PlayerSettings.MIN_VOD_CACHE_SIZE_MB, PlayerSettings.MAX_VOD_CACHE_SIZE_MB),
+                useParallelConnections = prefs.readOrNull(useParallelConnectionsKey) ?: PlayerSettings.DEFAULT_USE_PARALLEL_CONNECTIONS,
+                bufferEngineEnabled = prefs.readOrNull(bufferEngineEnabledKey) ?: false,
+                parallelNetworkEnabled = prefs.readOrNull(parallelNetworkEnabledKey) ?: false,
+                allowLargeTargetBuffer = prefs.readOrNull(allowLargeTargetBufferKey) ?: PlayerSettings.DEFAULT_ALLOW_LARGE_TARGET_BUFFER,
+                bufferBudgetManaged = prefs.readOrNull(bufferBudgetManagedKey) ?: PlayerSettings.DEFAULT_BUFFER_BUDGET_MANAGED,
                 parallelConnectionCount = run {
                     val isNativeMemory = isNativeMemoryActive(prefs)
                     val defaultConnectionCount = PlayerSettings.DEFAULT_PARALLEL_CONNECTION_COUNT
                     val maxConnectionCount = if (isNativeMemory) 16 else PlayerSettings.MAX_PARALLEL_CONNECTION_COUNT
-                    (prefs[parallelConnectionCountKey] ?: defaultConnectionCount).coerceIn(PlayerSettings.MIN_PARALLEL_CONNECTION_COUNT, maxConnectionCount)
+                    (prefs.readOrNull(parallelConnectionCountKey) ?: defaultConnectionCount).coerceIn(PlayerSettings.MIN_PARALLEL_CONNECTION_COUNT, maxConnectionCount)
                 },
                 parallelChunkSizeKb = run {
-                    val savedKb = prefs[parallelChunkSizeKbKey]
+                    val savedKb = prefs.readOrNull(parallelChunkSizeKbKey)
                     if (savedKb != null) {
                         savedKb.coerceIn(PlayerSettings.MIN_PARALLEL_CHUNK_SIZE_KB, PlayerSettings.MAX_PARALLEL_CHUNK_SIZE_KB)
                     } else {
-                        val savedMb = (prefs[parallelChunkSizeMbKey] ?: 16).coerceIn(8, 128)
+                        val savedMb = (prefs.readOrNull(parallelChunkSizeMbKey) ?: 16).coerceIn(8, 128)
                         savedMb * 1024
                     }
                 },
-                fetchPerformanceModeEnabled = (prefs[fetchPerformanceModeEnabledKey] ?: PlayerSettings.DEFAULT_FETCH_PERFORMANCE_MODE_ENABLED) &&
+                fetchPerformanceModeEnabled = (prefs.readOrNull(fetchPerformanceModeEnabledKey) ?: PlayerSettings.DEFAULT_FETCH_PERFORMANCE_MODE_ENABLED) &&
                         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O,
                 subtitleStyle = run {
                     val resolvedPreferredLanguage = resolveSubtitlePreferredLanguage(
-                        prefs[subtitlePreferredLanguageKey],
-                        prefs[subtitleSecondaryLanguageKey]
+                        prefs.readOrNull(subtitlePreferredLanguageKey),
+                        prefs.readOrNull(subtitleSecondaryLanguageKey)
                     )
                     SubtitleStyleSettings(
                         preferredLanguage = resolvedPreferredLanguage.languageCode,
                         isPreferredLanguageSystemDefault = resolvedPreferredLanguage.isSystemDefault,
-                        secondaryPreferredLanguage = prefs[subtitleSecondaryLanguageKey]
+                        secondaryPreferredLanguage = prefs.readOrNull(subtitleSecondaryLanguageKey)
                             ?.let(::normalizeSelectableLanguageCode)
                             ?.takeUnless { it == SUBTITLE_LANGUAGE_FORCED },
                         // On by default, as the settings class, desktop and the Auto mode assume (#771).
-                        useForcedSubtitles = (prefs[subtitleUseForcedSubtitlesKey] ?: true) ||
-                            prefs[subtitlePreferredLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED ||
-                            prefs[subtitleSecondaryLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
-                        mode = prefs[subtitleModeKey]
+                        useForcedSubtitles = (prefs.readOrNull(subtitleUseForcedSubtitlesKey) ?: true) ||
+                            prefs.readOrNull(subtitlePreferredLanguageKey)?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED ||
+                            prefs.readOrNull(subtitleSecondaryLanguageKey)?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
+                        mode = prefs.readOrNull(subtitleModeKey)
                             ?.let { runCatching { SubtitleMode.valueOf(it) }.getOrNull() }
                             ?: SubtitleMode.AUTO,
-                        showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: false,
-                        stripSdh = prefs[subtitleStripSdhKey] ?: false,
-                        size = prefs[subtitleSizeKey] ?: 100,
-                        verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
-                        bold = prefs[subtitleBoldKey] ?: false,
+                        showOnlyPreferredLanguages = prefs.readOrNull(subtitleShowOnlyPreferredLanguagesKey) ?: false,
+                        stripSdh = prefs.readOrNull(subtitleStripSdhKey) ?: false,
+                        size = prefs.readOrNull(subtitleSizeKey) ?: 100,
+                        verticalOffset = prefs.readOrNull(subtitleVerticalOffsetKey) ?: 5,
+                        bold = prefs.readOrNull(subtitleBoldKey) ?: false,
                         // Unset follows the system until the app's own style was changed (#936).
-                        useSystemCaptionStyle = prefs[subtitleUseSystemCaptionStyleKey]
+                        useSystemCaptionStyle = prefs.readOrNull(subtitleUseSystemCaptionStyleKey)
                             ?: subtitleAppStyleKeys.none { it in prefs },
-                        textColor = prefs[subtitleTextColorKey] ?: Color.White.toArgb(),
-                        backgroundColor = prefs[subtitleBackgroundColorKey] ?: Color.Transparent.toArgb(),
-                        outlineEnabled = prefs[subtitleOutlineEnabledKey] ?: true,
-                        outlineColor = prefs[subtitleOutlineColorKey] ?: Color.Black.toArgb(),
-                        hdrStyleEnabled = prefs[subtitleHdrStyleEnabledKey] ?: false,
-                        hdrTextColor = prefs[subtitleHdrTextColorKey] ?: Color.White.toArgb(),
-                        hdrBrightness = prefs[subtitleHdrBrightnessKey] ?: SubtitleStyleSettings.HDR_BRIGHTNESS_DEFAULT
+                        textColor = prefs.readOrNull(subtitleTextColorKey) ?: Color.White.toArgb(),
+                        backgroundColor = prefs.readOrNull(subtitleBackgroundColorKey) ?: Color.Transparent.toArgb(),
+                        outlineEnabled = prefs.readOrNull(subtitleOutlineEnabledKey) ?: true,
+                        outlineColor = prefs.readOrNull(subtitleOutlineColorKey) ?: Color.Black.toArgb(),
+                        hdrStyleEnabled = prefs.readOrNull(subtitleHdrStyleEnabledKey) ?: false,
+                        hdrTextColor = prefs.readOrNull(subtitleHdrTextColorKey) ?: Color.White.toArgb(),
+                        hdrBrightness = prefs.readOrNull(subtitleHdrBrightnessKey) ?: SubtitleStyleSettings.HDR_BRIGHTNESS_DEFAULT
                     )
                 },
                 bufferSettings = BufferSettings(
-                    minBufferMs = prefs[minBufferMsKey] ?: BufferSettings.DEFAULT_MIN_BUFFER_MS,
-                    maxBufferMs = prefs[maxBufferMsKey] ?: BufferSettings.DEFAULT_MAX_BUFFER_MS,
-                    bufferForPlaybackMs = prefs[bufferForPlaybackMsKey] ?: BufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                    bufferForPlaybackAfterRebufferMs = prefs[bufferForPlaybackAfterRebufferMsKey] ?: BufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-                    targetBufferSizeMb = prefs[targetBufferSizeMbKey]?.coerceAtLeast(0) ?: BufferSettings.DEFAULT_TARGET_BUFFER_SIZE_MB,
-                    backBufferDurationMs = prefs[backBufferDurationMsKey] ?: BufferSettings.DEFAULT_BACK_BUFFER_DURATION_MS
+                    minBufferMs = prefs.readOrNull(minBufferMsKey) ?: BufferSettings.DEFAULT_MIN_BUFFER_MS,
+                    maxBufferMs = prefs.readOrNull(maxBufferMsKey) ?: BufferSettings.DEFAULT_MAX_BUFFER_MS,
+                    bufferForPlaybackMs = prefs.readOrNull(bufferForPlaybackMsKey) ?: BufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                    bufferForPlaybackAfterRebufferMs = prefs.readOrNull(bufferForPlaybackAfterRebufferMsKey) ?: BufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    targetBufferSizeMb = prefs.readOrNull(targetBufferSizeMbKey)?.coerceAtLeast(0) ?: BufferSettings.DEFAULT_TARGET_BUFFER_SIZE_MB,
+                    backBufferDurationMs = prefs.readOrNull(backBufferDurationMsKey) ?: BufferSettings.DEFAULT_BACK_BUFFER_DURATION_MS
                 )
             )
         } catch (e: ClassCastException) {
             Log.w("PlayerSettingsDataStore", "Corrupt preference value, using defaults", e)
-            PlayerSettings()
+            defaultPlayerSettings
         }
 
     val useLibass: Flow<Boolean> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.onStart { migrateProfile(pid) }
     }.map { prefs ->
-        prefs[useLibassKey] ?: true
+        prefs.readOrNull(useLibassKey) ?: true
     }
 
     val libassRenderType: Flow<LibassRenderType> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.onStart { migrateProfile(pid) }
     }.map { prefs ->
-        prefs[libassRenderTypeKey]?.let {
+        prefs.readOrNull(libassRenderTypeKey)?.let {
             try { LibassRenderType.valueOf(it) } catch (e: Exception) { LibassRenderType.OVERLAY_OPEN_GL }
         } ?: LibassRenderType.OVERLAY_OPEN_GL
     }

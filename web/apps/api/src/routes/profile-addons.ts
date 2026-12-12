@@ -14,8 +14,7 @@ import {
   parseManifest,
   readCachedManifest,
 } from "../lib/addon-manifest.js";
-import { MAX_URL_LENGTH, NON_BLANK } from "../lib/request-schema.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
+import { MAX_URL_LENGTH, NON_BLANK, uuidSchema } from "../lib/request-schema.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret, secretLookupKey } from "../lib/secret-box.js";
 import { pruneHomeLayoutForAddons } from "../lib/home-layout.js";
 import { getProfileDocument, touchAddonList } from "../lib/profile-document.js";
@@ -45,6 +44,13 @@ const MAX_ADDONS_PER_PROFILE = 100;
 const MANIFEST_FETCH_CONCURRENCY = 4;
 
 type AddonParams = { id: string; addonId: string };
+// `id` is the profile, which `resolveProfile` checks; the addon id is the
+// row's own and refused here when it can't be one.
+const addonParamsSchema = {
+  type: "object",
+  required: ["id", "addonId"],
+  properties: { id: { type: "string" }, addonId: uuidSchema },
+} as const;
 
 /** The columns that hold `manifestUrl`: its ciphertext and its lookup key. */
 const storedUrl = (manifestUrl: string) => ({
@@ -268,10 +274,9 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
    */
   app.patch<{ Params: AddonParams; Body: { enabled?: boolean; manifestUrl?: string; manifest?: unknown } }>(
     "/profiles/:id/addons/:addonId",
-    { schema: { body: patchAddonBodySchema } },
+    { schema: { params: addonParamsSchema, body: patchAddonBodySchema } },
     async (request, reply) => {
       const { addonId } = request.params;
-      if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
       const addon = await findAddon(addonId, requireProfileId(request));
       if (!addon) return reply.code(404).send({ error: "Addon not found" });
       const { row } = addon;
@@ -314,10 +319,9 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
   /** Fetch the manifest again, for a new version or catalogs the addon added. */
   app.post<{ Params: AddonParams }>(
     "/profiles/:id/addons/:addonId/refresh",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    { schema: { params: addonParamsSchema }, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const { addonId } = request.params;
-      if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
       const addon = await findAddon(addonId, requireProfileId(request));
       if (!addon) return reply.code(404).send({ error: "Addon not found" });
       const { row, manifestUrl } = addon;
@@ -338,18 +342,21 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.delete<{ Params: AddonParams }>("/profiles/:id/addons/:addonId", async (request, reply) => {
-    const { addonId } = request.params;
-    if (!UUID_V4_PATTERN.test(addonId)) return reply.code(400).send({ error: "addonId must be a valid UUID" });
-    const profileId = requireProfileId(request);
-    const { count } = await prisma.profileAddon.deleteMany({ where: { id: addonId, profileId } });
-    if (count === 0) return reply.code(404).send({ error: "Addon not found" });
-    await touchAddonList(profileId);
-    // The removed addon's rows leave the Home layout with it, so the TV doesn't
-    // keep a gap where they were.
-    await pruneHomeLayoutForAddons(profileId);
-    return reply.code(204).send();
-  });
+  app.delete<{ Params: AddonParams }>(
+    "/profiles/:id/addons/:addonId",
+    { schema: { params: addonParamsSchema } },
+    async (request, reply) => {
+      const { addonId } = request.params;
+      const profileId = requireProfileId(request);
+      const { count } = await prisma.profileAddon.deleteMany({ where: { id: addonId, profileId } });
+      if (count === 0) return reply.code(404).send({ error: "Addon not found" });
+      await touchAddonList(profileId);
+      // The removed addon's rows leave the Home layout with it, so the TV doesn't
+      // keep a gap where they were.
+      await pruneHomeLayoutForAddons(profileId);
+      return reply.code(204).send();
+    }
+  );
 
   /** A new order for the installed addons: every id, once each. */
   app.put<{ Params: { id: string }; Body: { ids: string[] } }>(

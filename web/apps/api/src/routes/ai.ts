@@ -27,6 +27,20 @@ import { outboundFailure } from "../lib/outbound-test.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody, stringQuery } from "../lib/request-schema.js";
+
+// `type` defaults to movie; a wrong one is refused with the sentence the
+// handlers used to send ("type must be one of: movie, series").
+const typeQuery = (...others: string[]) => ({
+  type: "object",
+  properties: {
+    type: { type: "string", enum: ["movie", "series"] },
+    ...Object.fromEntries(others.map((name) => [name, { type: "string" }])),
+  },
+});
+
+// The fields of `config` keep their own checks, each naming what it needs.
+const configBodySchema = { type: "object", properties: { config: { type: "object" } } } as const;
 
 const aiRoutes: FastifyPluginAsync = async (app) => {
   // Recommendations are for a profile; the provider config (/ai/config,
@@ -36,13 +50,13 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     return resolveProfile(request, reply);
   });
 
-  app.get<{ Querystring: { imdbId?: string; type?: string } }>(
+  app.get<{ Querystring: { imdbId?: string; type?: "movie" | "series" } }>(
     "/recommendations",
+    { schema: { querystring: typeQuery("imdbId") } },
     async (request, reply) => {
       const imdbId = request.query.imdbId?.trim();
       const rawType = request.query.type ?? "movie";
-      const type = getMetadataType(rawType);
-      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const type = getMetadataType(rawType)!;
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
 
       return loadRecommendations(rawType, type, imdbId, request.log);
@@ -51,6 +65,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Querystring: { type?: string; limit?: string } }>(
     "/recommendations/personal",
+    // An unknown type answers an empty list rather than a 400.
+    { schema: { querystring: stringQuery("type", "limit") } },
     async (request) => {
       const rawType = request.query.type ?? "movie";
       const type = getMetadataType(rawType);
@@ -175,6 +191,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Querystring: { type?: string; limit?: string } }>(
     "/recommendations/ai",
+    // An unknown type answers an empty list rather than a 400.
+    { schema: { querystring: stringQuery("type", "limit") } },
     async (request) => {
       const rawType = request.query.type ?? "movie";
       if (rawType !== "movie" && rawType !== "series") return { metas: [], reasons: {} };
@@ -257,12 +275,12 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
 
   // ─── Trending / Popular ───
 
-  app.get<{ Querystring: { type?: string; window?: string } }>(
+  app.get<{ Querystring: { type?: "movie" | "series"; window?: string } }>(
     "/trending",
+    { schema: { querystring: typeQuery("window") } },
     async (request, reply) => {
       const rawType = request.query.type ?? "movie";
-      const type = getMetadataType(rawType);
-      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const type = getMetadataType(rawType)!;
 
       const timeWindow = request.query.window === "day" ? ("day" as const) : ("week" as const);
       const cacheKey = `trending:${rawType}:${timeWindow}`;
@@ -287,7 +305,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
         await Promise.all(results.map((r) => upsertMetadata(r)));
         const metas: StremioMetaPreview[] = results.map((r) => ({
           id: r.imdbId,
-          type: rawType as StremioMetaType,
+          type: rawType,
           name: r.name,
           poster: r.poster ?? undefined,
           year: r.year ?? undefined,
@@ -308,10 +326,9 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.get<{ Querystring: { type?: string } }>("/popular", async (request, reply) => {
+  app.get<{ Querystring: { type?: "movie" | "series" } }>("/popular", { schema: { querystring: typeQuery() } }, async (request, reply) => {
     const rawType = request.query.type ?? "movie";
-    const type = getMetadataType(rawType);
-    if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+    const type = getMetadataType(rawType)!;
 
     const cacheKey = `popular:${rawType}`;
     const [cached, rpdbKey] = await Promise.all([
@@ -334,7 +351,7 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
       await Promise.all(results.map((r) => upsertMetadata(r)));
       const metas: StremioMetaPreview[] = results.map((r) => ({
         id: r.imdbId,
-        type: rawType as StremioMetaType,
+        type: rawType,
         name: r.name,
         poster: r.poster ?? undefined,
         year: r.year ?? undefined,
@@ -377,9 +394,9 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post<{ Body: { config?: unknown } | null }>("/ai/config", async (request, reply) => {
-    const body = request.body;
-    const cfg = body?.config as Record<string, unknown> | undefined;
+  const configOptions = optionalBody(configBodySchema);
+  app.post<{ Body: { config?: Record<string, unknown> } }>("/ai/config", configOptions, async (request, reply) => {
+    const cfg = request.body.config;
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);
 

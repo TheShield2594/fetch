@@ -24,7 +24,7 @@ import {
 } from "../lib/profile.js";
 import { hashPin, isValidPinFormat, needsRehash, PIN_FORMAT_ERROR, pinMatches } from "../lib/pin-hash.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { stringParams, uuidSchema } from "../lib/request-schema.js";
+import { stringParams, uuidSchema, optionalBody, parsedFields } from "../lib/request-schema.js";
 import { parseProfileAttributes, PROFILE_VIEW_SELECT, toProfileView } from "../lib/profile-view.js";
 import { deleteProfileConnectionState } from "../lib/profile-connections.js";
 import { resetTraktClient } from "../lib/trakt-client.js";
@@ -139,6 +139,18 @@ const idParamsSchema = {
   properties: { id: uuidSchema },
 } as const;
 const BY_ID = { schema: { params: idParamsSchema } };
+
+// The bodies are declared without rules. Their fields are checked by the
+// handlers and lib/profile-view.ts, whose sentences say what each needs, and
+// a PIN or password that doesn't parse still counts as a wrong attempt. A
+// missing body reads as an empty one, as it always has. (`parental` may also
+// arrive flat, as its own fields: see parseProfileAttributes.)
+const PROFILE_FIELDS = ["name", "pin", "avatarColorHex", "avatarId", "profileBackgroundId", "parental"];
+const withBody = (fields: string[], params?: Record<string, unknown>) =>
+  optionalBody(parsedFields(...fields), params ? { params } : {});
+const CREATE_OPTIONS = withBody(PROFILE_FIELDS);
+const UPDATE_OPTIONS = withBody([...PROFILE_FIELDS, "currentPin"], idParamsSchema);
+const DELETE_OPTIONS = withBody(["currentPin"], idParamsSchema);
 // The add-on service's routes answer any wrong id with 404, as if they weren't there.
 const SERVICE_BY_ID = { schema: { params: stringParams("id") } };
 
@@ -154,7 +166,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     return { profiles: profiles.map(toProfileView) };
   });
 
-  app.post<{ Body: unknown }>("/profiles", async (request, reply) => {
+  app.post<{ Body: unknown }>("/profiles", CREATE_OPTIONS, async (request, reply) => {
     // The rules live in lib/profile-create.ts, shared with the account import.
     const created = await createProfileForRequest(request, request.body);
     if (!created.ok) return reply.code(created.status).send(created.body);
@@ -173,9 +185,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{ Params: { id: string }; Body: { pin?: unknown } | undefined }>(
     "/profiles/:id/verify",
-    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...withBody(["pin"], idParamsSchema), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-
       const profile = await findOwnedProfileRow(request, request.params.id);
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
@@ -202,8 +213,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   );
 
   type PatchBody = { name?: unknown; pin?: unknown; currentPin?: unknown } | undefined;
-  app.patch<{ Params: { id: string }; Body: PatchBody }>("/profiles/:id", BY_ID, async (request, reply) => {
-
+  app.patch<{ Params: { id: string }; Body: PatchBody }>("/profiles/:id", UPDATE_OPTIONS, async (request, reply) => {
     const profile = await findOwnedProfileRow(request, request.params.id);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
@@ -350,7 +360,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // `fetch clear-pin` on the server (src/cli.ts).
   app.post<{ Params: { id: string }; Body: { password?: unknown } | undefined }>(
     "/profiles/:id/clear-pin",
-    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...withBody(["password"], idParamsSchema), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const auth = request.auth;
       if (auth?.kind !== "session" || !auth.isAdmin) {
@@ -396,7 +406,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // change to it.
   app.post<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>(
     "/profiles/:id/addon-url/rotate",
-    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...withBody(["currentPin"], idParamsSchema), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const profile = await findOwnedProfileRow(request, request.params.id);
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
@@ -492,8 +502,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>("/profiles/:id", BY_ID, async (request, reply) => {
-
+  app.delete<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>("/profiles/:id", DELETE_OPTIONS, async (request, reply) => {
     const profile = await findOwnedProfileRow(request, request.params.id);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });
 

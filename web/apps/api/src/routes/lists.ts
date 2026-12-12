@@ -25,7 +25,7 @@ import {
   unlinkList,
 } from "../lib/list-links.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { stringParams, stringQuery, uuidSchema } from "../lib/request-schema.js";
+import { stringParams, stringQuery, uuidSchema, optionalBody, parsedFields } from "../lib/request-schema.js";
 import { refuseCollaborator, requireListAccess, sharedListFor } from "../lib/list-access.js";
 import { listCatalogId, listOrderFingerprint } from "@fetch/shared";
 import { getAddonConfig } from "../lib/addon.js";
@@ -237,9 +237,8 @@ const refuseSmart = (reply: FastifyReply, list: { kind: ListKind }) =>
 // index (PUT /lists/order) and deletable like any of its own.
 const OWN_LIST_KINDS = [ListKind.custom, ListKind.smart];
 
-const BY_ID = {
-  schema: { params: { type: "object", required: ["id"], properties: { id: uuidSchema } } },
-} as const;
+const ID_PARAMS = { type: "object", required: ["id"], properties: { id: uuidSchema } } as const;
+const BY_ID = { schema: { params: ID_PARAMS } };
 
 /** `:listId` as a UUID, beside the route's other params as strings. */
 const listParams = (...others: string[]) => ({
@@ -250,7 +249,11 @@ const listParams = (...others: string[]) => ({
     ...Object.fromEntries(others.map((name) => [name, { type: "string" }])),
   },
 });
-const BY_LIST_ID = { schema: { params: listParams() } };
+
+// The bodies' fields are parsed by the handlers, whose sentences name what each
+// one needs; a missing body reads as an empty one, as it always has.
+const bodyOf = (fields: string[], params?: Record<string, unknown>) =>
+  optionalBody(parsedFields(...fields), params ? { params } : {});
 
 // The same "provider must be one of: …" the handler used to send.
 const providerParamsSchema = {
@@ -262,7 +265,7 @@ const providerParamsSchema = {
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: { name?: unknown; kind?: unknown; rules?: unknown; description?: unknown } | null }>("/lists", async (request, reply) => {
+  app.post<{ Body: { name?: unknown; kind?: unknown; rules?: unknown; description?: unknown } | null }>("/lists", bodyOf(["name", "kind", "rules", "description"]), async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "name and kind are required" });
     }
@@ -443,7 +446,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // watchlist and the collection are not ordered here: every client puts them
   // first. An id that isn't one of this profile's custom lists refuses the
   // whole order rather than applying part of it.
-  app.put<{ Body: { ids?: unknown } | null }>("/lists/order", async (request, reply) => {
+  app.put<{ Body: { ids?: unknown } | null }>("/lists/order", bodyOf(["ids"]), async (request, reply) => {
     const raw = request.body && typeof request.body === "object" ? request.body.ids : undefined;
     if (!Array.isArray(raw) || raw.some((id) => typeof id !== "string" || !UUID_V4_PATTERN.test(id))) {
       return reply.code(400).send({ error: "ids must be an array of list ids" });
@@ -497,7 +500,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.put<{ Params: { id: string }; Body: { provider?: unknown; remoteId?: unknown } | undefined }>("/lists/:id/link", BY_ID, async (request, reply) => {
+  app.put<{ Params: { id: string }; Body: { provider?: unknown; remoteId?: unknown } | undefined }>("/lists/:id/link", bodyOf(["provider", "remoteId"], ID_PARAMS), async (request, reply) => {
     const body = request.body ?? {};
     if (!isListLinkProvider(body.provider)) {
       return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
@@ -546,7 +549,6 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.delete<{ Params: { id: string } }>("/lists/:id", BY_ID, async (request, reply) => {
-
     // The owner's alone (#1016): a collaborator can leave the list, not delete it.
     const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
@@ -736,6 +738,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return { posters: pick("poster"), backdrops: pick("background") };
   });
 
+  const EDIT_OPTIONS = bodyOf(
+    ["name", "description", "sortMode", "ranked", "coverUrl", "backdropUrl", "rules"],
+    ID_PARAMS
+  );
   type EditListBody = {
     name?: unknown;
     description?: unknown;
@@ -745,8 +751,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     backdropUrl?: unknown;
     rules?: unknown;
   } | null;
-  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", BY_ID, async (request, reply) => {
-
+  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", EDIT_OPTIONS, async (request, reply) => {
     const required = "name, description, sortMode, ranked, coverUrl, backdropUrl or rules is required";
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: required });
@@ -900,7 +905,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         AND li."imdbId" = v."imdbId"
     `);
 
-  app.put<{ Params: { id: string }; Body: { from?: unknown; expected?: unknown; append?: unknown } | null }>("/lists/:id/order", BY_ID, async (request, reply) => {
+  const REORDER_OPTIONS = bodyOf(["items", "from", "expected", "append"], ID_PARAMS);
+  app.put<{ Params: { id: string }; Body: { from?: unknown; expected?: unknown; append?: unknown } | null }>("/lists/:id/order", REORDER_OPTIONS, async (request, reply) => {
     const refs = parseItemRefs(request.body, MAX_REORDER_ITEMS);
     if (typeof refs === "string") return reply.code(400).send({ error: refs });
     const { from, expected, append } = request.body ?? {};
@@ -1046,7 +1052,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // delete would send it.
   app.post<{ Params: { listId: string }; Body: unknown }>(
     "/lists/:listId/items/remove",
-    BY_LIST_ID,
+    bodyOf(["items"], listParams()),
     async (request, reply) => {
       const refs = parseItemRefs(request.body, MAX_BULK_ITEMS);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
@@ -1091,7 +1097,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // results are, so a title added from here has its name and poster.
   app.post<{ Body: { lines?: unknown } | null }>(
     "/lists/resolve",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...bodyOf(["lines"]), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const raw = request.body?.lines;
       if (!Array.isArray(raw) || raw.some((line) => typeof line !== "string")) {
@@ -1180,7 +1186,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // single add would send it, in the background.
   app.post<{ Params: { listId: string }; Body: unknown }>(
     "/lists/:listId/items/add",
-    BY_LIST_ID,
+    bodyOf(["items"], listParams()),
     async (request, reply) => {
       const refs = parseBulkAdd(request.body);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
@@ -1273,6 +1279,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     Body: { type?: unknown; imdbId?: unknown; title?: unknown; poster?: unknown; addedAt?: unknown } | null;
   }>(
     "/lists/:listId/items",
+    // No body schema: a missing body answers "type and imdbId are required",
+    // and the body is checked before the list id, as it always was.
     { schema: { params: stringParams("listId") } },
     async (request, reply) => {
       if (!request.body || typeof request.body !== "object") {
@@ -1362,7 +1370,6 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     "/lists/:listId/items/:type/:imdbId",
     { schema: { params: listParams("type", "imdbId") } },
     async (request, reply) => {
-
       const type = request.params.type;
       if (!Object.values(ListItemType).includes(type as ListItemType)) {
         return reply.code(400).send({ error: "type must be one of: movie, series" });
@@ -1573,7 +1580,6 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     "/lists/:listId/items",
     { schema: { params: listParams(), querystring: stringQuery("type", "limit", "cursor") } },
     async (request, reply) => {
-
       const typeFilter = request.query.type;
       if (typeFilter !== undefined && !Object.values(ListItemType).includes(typeFilter as ListItemType)) {
         return reply.code(400).send({ error: "type must be one of: movie, series" });

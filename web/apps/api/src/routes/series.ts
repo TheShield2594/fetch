@@ -16,7 +16,7 @@ import { getProfileDocument } from "../lib/profile-document.js";
 import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { stringParams } from "../lib/request-schema.js";
+import { stringParams, optionalBody, parsedFields } from "../lib/request-schema.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -25,6 +25,9 @@ const DROPPED_KEY = droppedSeriesKey;
  * `dateUnknown`, both optional, the same pair `POST /watch` takes. Without
  * them the watch is now, which is all these routes used to be able to say.
  */
+// Declared without rules: readWatchTime's sentences say what each one needs.
+const WATCH_TIME_FIELDS = parsedFields("watchedAt", "dateUnknown");
+
 function readWatchTime(body: unknown): { watchedAt: Date; dateUnknown: boolean } | { error: string } {
   const b = (body && typeof body === "object" ? body : {}) as { watchedAt?: unknown; dateUnknown?: unknown };
   if (b.dateUnknown !== undefined && typeof b.dateUnknown !== "boolean") {
@@ -414,7 +417,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{ Params: { imdbId: string }; Body: unknown }>(
     "/series/:imdbId/watch-next",
-    { schema: { params: stringParams("imdbId") } },
+    optionalBody(WATCH_TIME_FIELDS, { params: stringParams("imdbId") }),
     async (request, reply) => {
       const { imdbId } = request.params;
       const profileId = requireProfileId(request);
@@ -531,7 +534,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{ Params: { imdbId: string; seasonNumber: string; episodeNumber: string }; Body: unknown }>(
     "/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch",
-    { schema: { params: stringParams("imdbId", "seasonNumber", "episodeNumber") } },
+    optionalBody(WATCH_TIME_FIELDS, { params: stringParams("imdbId", "seasonNumber", "episodeNumber") }),
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
@@ -625,7 +628,9 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     Body: { episodeNumbers?: unknown; watchedAtByEpisode?: unknown } | null;
   }>(
     "/series/:imdbId/season/:seasonNumber/watch-all",
-    { schema: { params: stringParams("imdbId", "seasonNumber") } },
+    optionalBody(parsedFields("episodeNumbers", "watchedAtByEpisode", "watchedAt", "dateUnknown"), {
+      params: stringParams("imdbId", "seasonNumber"),
+    }),
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);

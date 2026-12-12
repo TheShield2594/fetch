@@ -149,6 +149,23 @@ describe("lists routes", () => {
   });
 
   describe("request checks", () => {
+    it.each([
+      ["POST", "/lists", "name and kind are required"],
+      ["PUT", "/lists/order", "ids must be an array of list ids"],
+    ] as const)("keeps its sentence for a bodyless %s %s", async (method, url, error) => {
+      const app = await buildApp();
+      const res = await app.inject({ method, url });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+    });
+
+    it("refuses a body that isn't an object", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "POST", url: "/lists", payload: ["x"] });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "body must be an object" });
+    });
+
     const LIST_ID = "33333333-3333-4333-8333-333333333333";
 
     it.each([

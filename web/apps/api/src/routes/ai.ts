@@ -472,7 +472,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // What comes back is a verdict, not a transcript: the status code and the
   // socket error are as much of an internal port scan as the response body
   // would be, since the endpoint is allowed to point at the LAN. See
-  // lib/outbound-test.ts.
+  // lib/outbound-test.ts. No body schema for the same reason: a config that
+  // can't be tested is a `misconfigured` verdict for the page to show, not a 400.
   app.post<{ Body: { config?: unknown } | null }>("/ai/test", async (request) => {
     const body = request.body;
     const cfg = body?.config as Record<string, unknown> | undefined;

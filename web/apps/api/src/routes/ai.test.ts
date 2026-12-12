@@ -144,6 +144,7 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "GET", url: "/recommendations" });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "imdbId is required" });
     });
 
     it("rejects an unsupported type", async () => {
@@ -152,6 +153,7 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "GET", url: "/recommendations?imdbId=tt1&type=episode" });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
       expect(loadRecommendations).not.toHaveBeenCalled();
     });
   });
@@ -333,6 +335,25 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "GET", url: "/trending?type=episode" });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
+    });
+
+    it("rejects an unsupported popular type with the same sentence", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/popular?type=episode" });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
+    });
+
+    it("refuses a repeated window", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: "/trending?window=day&window=week" });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "window must be a string" });
     });
 
     it("returns 500 when TMDB is unconfigured", async () => {
@@ -487,6 +508,18 @@ describe("ai routes", () => {
 
       expect(res.statusCode).toBe(400);
       expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses a config that isn't an object, and keeps the url sentence for a missing one", async () => {
+      const app = await buildApp();
+
+      const notObject = await app.inject({ method: "POST", url: "/ai/config", payload: { config: "x" } });
+      const missing = await app.inject({ method: "POST", url: "/ai/config" });
+
+      expect(notObject.statusCode).toBe(400);
+      expect(notObject.json()).toEqual({ error: "config must be an object" });
+      expect(missing.statusCode).toBe(400);
+      expect(missing.json().error).toMatch(/^config\.url must be an http\(s\) URL/);
     });
 
     it("rejects a config with no model", async () => {

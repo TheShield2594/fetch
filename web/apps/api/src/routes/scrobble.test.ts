@@ -588,6 +588,14 @@ describe("scrobble routes", () => {
       expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
     });
 
+    it("rejects a repeated startedAt", async () => {
+      const response = await (await buildApp()).inject({ method: "DELETE", url: "/checkin?startedAt=a&startedAt=b" });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "startedAt must be given at most once" });
+      expect(prismaMock.checkIn.deleteMany).not.toHaveBeenCalled();
+    });
+
     it("rejects a startedAt that isn't a date", async () => {
       const response = await (await buildApp()).inject({ method: "DELETE", url: "/checkin?startedAt=soon" });
 

@@ -29,7 +29,7 @@ import { traktRedirectUri } from "../lib/trakt-redirect-uri.js";
 import { resolveProfile } from "../lib/profile.js";
 import type { SeriesProgressCandidate } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { optionalBody } from "../lib/request-schema.js";
+import { optionalBody, parsedFields } from "../lib/request-schema.js";
 
 // Tighter than the global 200/min bucket, on the two routes that touch the
 // OAuth state table: the callback is unauthenticated by construction (trakt.tv
@@ -146,7 +146,12 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   });
 
   type CallbackQuery = { code?: string; state?: string; error?: string; error_description?: string };
-  app.get<{ Querystring: CallbackQuery }>("/trakt/oauth/callback", OAUTH_RATE_LIMIT, async (request, reply) => {
+  // Declared without rules: every answer here is a page for the browser, never a JSON 400.
+  const callbackOptions = {
+    ...OAUTH_RATE_LIMIT,
+    schema: { querystring: parsedFields("code", "state", "error", "error_description") },
+  };
+  app.get<{ Querystring: CallbackQuery }>("/trakt/oauth/callback", callbackOptions, async (request, reply) => {
     const { code, state, error: oauthError, error_description: oauthErrorDescription } = request.query;
 
     if (oauthError) {

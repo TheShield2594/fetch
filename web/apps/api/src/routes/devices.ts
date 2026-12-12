@@ -202,6 +202,11 @@ const confirmThroughHub = async (
 
 const devicesRoutes: FastifyPluginAsync = async (app) => {
   // ─── Pairing ───
+  //
+  // No body schemas on the pairing routes or the TV's profile push: a TV and a
+  // pairing page are the callers, a missing or odd name falls back to a
+  // default rather than being refused, and the code's one sentence covers
+  // every way of mistyping it.
 
   app.post<{ Body: { name?: unknown } | undefined }>(
     "/devices/pair/start",

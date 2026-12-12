@@ -16,6 +16,7 @@ import {
   MAX_URL_LENGTH,
   NON_BLANK,
   nullable,
+  stringQuery,
 } from "../lib/request-schema.js";
 import type { CheckInData } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
@@ -216,7 +217,8 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   // than ended — and logged — in the shown one's place (#1107). The delete
   // carries the same filter, so a replacement that lands between the read and
   // the delete is refused too. Without it, whatever is open is ended.
-  app.delete<{ Querystring: { log?: string; startedAt?: string } }>("/checkin", async (request, reply) => {
+  const checkinEndOptions = { schema: { querystring: stringQuery("log", "startedAt") } };
+  app.delete<{ Querystring: { log?: string; startedAt?: string } }>("/checkin", checkinEndOptions, async (request, reply) => {
     const profileId = requireProfileId(request);
     let expected: Date | null = null;
     if (request.query.startedAt !== undefined) {
@@ -256,6 +258,11 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ─── Scrobble ───
+  //
+  // No body schemas on these three: the TV is the caller and shows `error`, and
+  // a missing body answers "type and imdbId are required" (or "imdbId is
+  // required") where a schema would say "body must be an object". The field
+  // checks normalise as well as validate (content ids, integers or null).
 
   type ScrobbleStartBody = {
     type?: unknown;

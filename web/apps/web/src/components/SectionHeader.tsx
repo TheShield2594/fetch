@@ -26,8 +26,7 @@ export function SectionHeader({
         </h2>
         {count !== undefined && count > 0 && (
           <span
-            className="meta rounded-full px-2.5 py-1"
-            style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}
+            className="meta rounded-full px-2.5 py-1 bg-surface-strong text-ink-dim"
           >
             {count}
           </span>

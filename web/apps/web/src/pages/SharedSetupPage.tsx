@@ -187,8 +187,7 @@ export function SharedSetupPage() {
                   placeholder="fetch.example.com"
                   aria-invalid={addressError ? true : undefined}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="field-control min-w-0 flex-1 basis-56 rounded-xl border px-4 py-2.5 text-sm"
-                  style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+                  className="field-control min-w-0 flex-1 basis-56 rounded-xl border px-4 py-2.5 text-sm border-line-field text-ink bg-page-1"
                 />
                 <button type="submit" className="btn-secondary">
                   Go there <ArrowRight size={16} aria-hidden="true" />

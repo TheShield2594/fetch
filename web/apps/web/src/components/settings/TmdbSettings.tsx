@@ -111,8 +111,7 @@ export function TmdbSettings({
             spellCheck={false}
             placeholder={status.configured ? "Paste a new TMDB API key" : "Paste your TMDB API key"}
             aria-label="TMDB API key"
-            className="w-full rounded-xl border px-4 py-3 pr-20 text-sm field-control"
-            style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+            className="w-full rounded-xl border px-4 py-3 pr-20 text-sm field-control border-line-field text-ink bg-page-1"
           />
           <button
             type="button"

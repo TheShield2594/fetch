@@ -84,8 +84,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               maxLength={8}
-              className="mt-1.5 block w-32 rounded-lg border px-2.5 py-1.5 text-sm field-control"
-              style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+              className="mt-1.5 block w-32 rounded-lg border px-2.5 py-1.5 text-sm field-control border-line-field text-ink bg-page-1"
             />
           </label>
         )}

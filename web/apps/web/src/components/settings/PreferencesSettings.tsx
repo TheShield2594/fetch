@@ -27,8 +27,7 @@ function LocaleFilter({ id, label, value, onChange }: { id: string; label: strin
       placeholder="Filter"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="mb-2 w-full rounded-xl border px-4 py-2 text-sm field-control"
-      style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+      className="mb-2 w-full rounded-xl border px-4 py-2 text-sm field-control border-line-field text-ink bg-page-0"
       autoComplete="off"
       spellCheck={false}
     />

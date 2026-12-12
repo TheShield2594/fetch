@@ -76,8 +76,7 @@ export function ChipInput({
         {label}
       </label>
       <div
-        className="flex flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1.5 field-control"
-        style={{ borderColor: "var(--border-field)", background: "var(--bg-1)" }}
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1.5 field-control border-line-field bg-page-1"
       >
         {values.map((value) => (
           <span key={value} className={chipClass} style={chipStyle}>

@@ -134,8 +134,7 @@ export function TagsSettings() {
                   maxLength={50}
                   autoComplete="off"
                   aria-label={`New name for ${tag.name}`}
-                  className="min-w-[10rem] flex-1 rounded-lg border px-2.5 py-1.5 field-control"
-                  style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+                  className="min-w-[10rem] flex-1 rounded-lg border px-2.5 py-1.5 field-control border-line-field text-ink bg-page-0"
                 />
                 <button type="submit" disabled={busy || !draft.trim()} className="btn-secondary flex-none">
                   {busy ? <DotSpinner size={16} /> : null} Save

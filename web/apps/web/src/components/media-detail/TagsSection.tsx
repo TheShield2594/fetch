@@ -119,8 +119,7 @@ export function TagsSection({
           autoComplete="off"
           placeholder="Add tag…"
           aria-label="Add tag"
-          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control [@media(pointer:coarse)]:min-h-11"
-          style={{ border: "1px solid var(--border-field)", color: "var(--text)" }}
+          className="w-28 rounded-full bg-transparent px-3 py-1.5 text-xs field-control [@media(pointer:coarse)]:min-h-11 border border-line-field text-ink"
         />
         <datalist id={listId}>
           {suggestions.map((name) => (

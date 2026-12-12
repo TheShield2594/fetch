@@ -249,8 +249,7 @@ export function WatchDateModal({
               value={customDate}
               max={maxCustom}
               onChange={(e) => setCustomDate(e.target.value)}
-              className="w-full rounded-xl border px-4 py-3 text-sm field-control"
-              style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+              className="w-full rounded-xl border px-4 py-3 text-sm field-control border-line-field bg-surface text-ink"
             />
             {customInFuture && (
               <p className="text-xs text-danger">That time hasn't happened yet.</p>

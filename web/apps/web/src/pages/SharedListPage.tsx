@@ -261,8 +261,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search this list…"
                   aria-label="Search within list"
-                  className="w-full rounded-full border py-2 pl-9 pr-3 text-sm field-control"
-                  style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+                  className="w-full rounded-full border py-2 pl-9 pr-3 text-sm field-control border-line-field text-ink bg-page-1"
                 />
               </div>
               <SegmentedControl label="Sort by" options={SORT_OPTIONS} value={sort} onChange={setSort} className="w-full sm:w-96" />

@@ -1,14 +1,20 @@
 import { userMessage } from "../../utils/userMessage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Globe, LogOut, Tv } from "lucide-react";
 import { api, type SignIn } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { useToast } from "../../hooks/useToast";
 import { timeAgo } from "../../utils/timeAgo";
 import { describeUserAgent } from "../../utils/userAgent";
 import { ConfirmReview } from "../ConfirmReview";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+
+// The newest read wins: useResource drops an older answer that comes back
+// late, so a signed-out row can't reappear.
+const fetchSignIns = async () => (await api.getSignIns()).sessions;
+const SIGN_INS_LOAD_MESSAGE = "Could not load where you're signed in.";
 
 const nameOf = (signIn: SignIn) => (signIn.kind === "tv" ? signIn.name : describeUserAgent(signIn.userAgent));
 
@@ -99,33 +105,17 @@ function SignInRow({ signIn, onEnded }: { signIn: SignIn; onEnded: () => void })
  * everywhere but here.
  */
 export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onChanged?: () => void }) {
-  const [signIns, setSignIns] = useState<SignIn[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A new `epoch` (something else on the page changed the account) asks again.
+  const loadSignIns = useCallback(() => fetchSignIns(), [epoch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loaded = useResource(loadSignIns, SIGN_INS_LOAD_MESSAGE);
+  const signIns = loaded.data;
+  const error = loaded.error;
+  const load = loaded.reload;
   const [confirmingAll, setConfirmingAll] = useState(false);
   const [includeTvs, setIncludeTvs] = useState(false);
   const [endingAll, setEndingAll] = useState(false);
   const [allError, setAllError] = useState<string | null>(null);
   const { showToast } = useToast();
-
-  // Only the newest read is applied: a slower, older one coming back after a
-  // later sign-out would otherwise put the signed-out row back on the list.
-  const latestLoad = useRef(0);
-  const load = useCallback(async () => {
-    const attempt = ++latestLoad.current;
-    try {
-      const { sessions } = await api.getSignIns();
-      if (attempt !== latestLoad.current) return;
-      setSignIns(sessions);
-      setError(null);
-    } catch (err) {
-      if (attempt !== latestLoad.current) return;
-      setError(userMessage(err, "Could not load where you're signed in."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load, epoch]);
 
   const others = signIns?.filter((s) => !s.current) ?? [];
   const otherBrowsers = others.filter((s) => s.kind === "browser").length;
@@ -147,7 +137,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
       showToast(parts.length ? `Signed out ${parts.join(" and ")}` : "Nothing else was signed in");
       setConfirmingAll(false);
       setIncludeTvs(false);
-      await load();
+      load();
       onChanged?.();
     } catch (err) {
       setAllError(userMessage(err, "Could not sign out everywhere."));
@@ -160,7 +150,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
     return (
       <div className="space-y-2">
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
-        <button type="button" onClick={() => void load()} className="btn-secondary btn-sm">Try again</button>
+        <button type="button" onClick={load} className="btn-secondary btn-sm">Try again</button>
       </div>
     );
   }
@@ -185,7 +175,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
             signIn={signIn}
             onEnded={() => {
               showToast(`Signed out ${nameOf(signIn)}`);
-              void load();
+              load();
               onChanged?.();
             }}
           />

@@ -736,8 +736,7 @@ export function HistoryPage() {
   // still be recognised; this is the first size at which it reads as artwork.
   const rowPoster = (event: WatchEvent) => (
     <div
-      className="pointer-events-none flex aspect-poster w-12 flex-none items-center justify-center overflow-hidden rounded-lg sm:w-14"
-      style={{ background: "var(--surface-strong)" }}
+      className="pointer-events-none flex aspect-poster w-12 flex-none items-center justify-center overflow-hidden rounded-lg sm:w-14 bg-surface-strong"
     >
       {event.poster ? (
         // `Poster`, not a bare `<img>`: it brings the srcset, the placeholder

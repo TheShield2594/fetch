@@ -911,7 +911,7 @@ function TmdbStep({
       <TmdbSettings onStatus={onStatus} embedded />
 
       {confirmingSkip && !configured && (
-        <div role="alert" className="space-y-2 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--surface)" }}>
+        <div role="alert" className="space-y-2 rounded-xl border p-4 border-line-strong bg-surface">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
             <AlertTriangle size={16} className="text-warning" /> Without a key:
           </p>
@@ -1056,7 +1056,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
             const expanded = open === source.id;
             const panelId = `history-source-${source.id}`;
             return (
-              <li key={source.id} className="rounded-xl border" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+              <li key={source.id} className="rounded-xl border border-line bg-surface">
                 <button
                   type="button"
                   onClick={() => setOpen(expanded ? null : source.id)}
@@ -1064,7 +1064,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
                   aria-controls={panelId}
                   className="flex w-full items-center gap-3 rounded-xl p-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
                     {source.icon}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -1074,7 +1074,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
                   <ChevronDown size={16} className={`flex-none transition-transform ${expanded ? "rotate-180" : ""}`} style={{ color: "var(--text-mute)" }} />
                 </button>
                 {expanded && (
-                  <div id={panelId} className="border-t p-4" style={{ borderColor: "var(--border)" }}>
+                  <div id={panelId} className="border-t p-4 border-line">
                     {source.content}
                   </div>
                 )}
@@ -1094,7 +1094,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
       {/* #1139: file and Stremio imports live under Settings → Data, and the
           addon under Settings → Addon; none of them was offered here. They open
           in a new tab so the wizard keeps its place. */}
-      <div className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+      <div className="rounded-xl border p-4 border-line bg-surface">
         <p className="text-sm font-semibold text-ink">Or import</p>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-mute">
           <a href="/settings?section=data" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">

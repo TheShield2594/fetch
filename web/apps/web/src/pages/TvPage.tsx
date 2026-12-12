@@ -227,7 +227,7 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
         className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
-        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
         </span>
         <span className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ function ProfileWait({ failed, onRetry }: { failed: boolean; onRetry: () => void
 function SetupNote({ profile }: { profile: Profile }) {
   const name = profile.name;
   return (
-    <p className="mb-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
+    <p className="mb-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm border-line text-ink-dim">
       <Monitor size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span>
         You&apos;re setting up {name}&apos;s TV. Changes save to {name}&apos;s profile and reach their TVs on the next
@@ -393,7 +393,7 @@ export function TvPage() {
           style={{ borderColor: "var(--border)", background: "var(--surface)" }}
         >
           <header className="mb-5 flex flex-wrap items-center gap-3">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
               {current.icon}
             </span>
             <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
@@ -449,8 +449,7 @@ export function TvPage() {
       {unknown && dismissedFor !== sectionId && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm"
-          style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}
+          className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm border-line bg-surface text-ink"
         >
           <p className="min-w-0">That section doesn't exist.</p>
           <button
@@ -468,8 +467,7 @@ export function TvPage() {
           below are each one part of it, for changing later. */}
       <section
         aria-labelledby="tv-setup"
-        className="flex flex-wrap items-center gap-4 rounded-2xl border p-4 sm:p-5"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="flex flex-wrap items-center gap-4 rounded-2xl border p-4 sm:p-5 border-line bg-surface"
       >
         <span
           aria-hidden="true"
@@ -494,8 +492,7 @@ export function TvPage() {
       {/* Ask a helper: someone else's TV, by the code it shows under Get help. */}
       <section
         aria-labelledby="tv-help"
-        className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 border-line bg-surface"
       >
         <LifeBuoy size={20} aria-hidden="true" className="flex-none text-ink-mute" />
         <div className="min-w-0 flex-1 basis-56">
@@ -515,8 +512,7 @@ export function TvPage() {
           friend's own Fetch website, and the other end of one. */}
       <section
         aria-labelledby="tv-share-setup"
-        className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 border-line bg-surface"
       >
         <Share2 size={20} aria-hidden="true" className="flex-none text-ink-mute" />
         <div className="min-w-0 flex-1 basis-56">

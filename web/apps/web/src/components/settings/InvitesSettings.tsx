@@ -140,8 +140,7 @@ function TemporaryPasswordForm({
       onSubmit={submit}
       noValidate
       aria-label={`Temporary password for ${account.username}`}
-      className="mt-3 space-y-3 border-t pt-3"
-      style={{ borderColor: "var(--border)" }}
+      className="mt-3 space-y-3 border-t pt-3 border-line"
     >
       <p className="text-sm text-ink">
         Give <strong>{account.username}</strong> a temporary password. They&apos;re signed out of every browser and asked
@@ -253,7 +252,7 @@ function AccountRow({
   const profiles = `${account.profileCount} ${account.profileCount === 1 ? "profile" : "profiles"}`;
 
   return (
-    <li className="rounded-xl border px-3 py-2.5 text-sm" style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}>
+    <li className="rounded-xl border px-3 py-2.5 text-sm border-line bg-page-1 text-ink-dim">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className="text-ink">{account.username}</strong>

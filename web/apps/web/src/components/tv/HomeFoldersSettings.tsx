@@ -192,8 +192,7 @@ function ArtworkUrlField({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setFailed(saved)}
-              className="h-9 w-14 flex-none rounded-md object-cover"
-              style={{ background: "var(--surface-strong)" }}
+              className="h-9 w-14 flex-none rounded-md object-cover bg-surface-strong"
             />
           )}
         </span>
@@ -341,7 +340,7 @@ function SourceBuilder({
   );
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border p-3" style={{ borderColor: "var(--border-strong)" }}>
+    <div className="mt-3 space-y-3 rounded-xl border p-3 border-line-strong">
       {/* An edited source stays a Discover source; a different kind is a new source. */}
       {!editing && (
         <SegmentedControl label="Source" options={PROVIDERS} value={provider} onChange={(next) => { setProvider(next); setPreviewing(false); }} />
@@ -477,7 +476,7 @@ function SourceBuilder({
       )}
 
       {previewing && source && (
-        <div className="rounded-lg p-2" style={{ background: "var(--surface)" }}>
+        <div className="rounded-lg p-2 bg-surface">
           <SourcePreview source={source} />
         </div>
       )}
@@ -516,10 +515,10 @@ function HomeFoldersIntro({ hidable, onHide }: { hidable: boolean; onHide: () =>
       {label}
     </span>
   );
-  const poster = (key: number) => <span key={key} className="h-9 w-6 flex-none rounded-[3px]" style={{ background: "var(--surface-strong)" }} />;
+  const poster = (key: number) => <span key={key} className="h-9 w-6 flex-none rounded-[3px] bg-surface-strong" />;
 
   return (
-    <div className="grid gap-5 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+    <div className="grid gap-5 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center border-line bg-page-1">
       <div className="min-w-0 space-y-2">
         <h2 className="text-base font-semibold text-ink">Rows of tiles on your TV&apos;s Home</h2>
         <p className="max-w-[62ch] text-sm leading-relaxed text-ink-dim">
@@ -687,7 +686,7 @@ function FolderEditor({
   const count = row?.folders.length ?? 0;
 
   return (
-    <div className="space-y-4 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--bg-0)" }} aria-label={`Editing folder ${label}`} role="group">
+    <div className="space-y-4 rounded-xl border p-4 border-line-strong bg-page-0" aria-label={`Editing folder ${label}`} role="group">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Icon" className="w-14">
           <input
@@ -750,7 +749,7 @@ function FolderEditor({
             <li className="text-xs text-ink-mute">No sources yet. The folder is empty on the TV until it has one.</li>
           )}
           {sources.map((source, sourceIndex) => (
-            <li key={sourceIndex} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: "var(--surface)" }}>
+            <li key={sourceIndex} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 bg-surface">
               <span className="min-w-0 flex-1 truncate text-sm text-ink">{describeSource(source)}</span>
               {isDiscover(source) && (
                 <button
@@ -864,7 +863,7 @@ function RowSettings({
   onClose: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--bg-0)" }} role="group" aria-label={`Settings for ${collection.title || "folder row"}`}>
+    <div className="space-y-4 rounded-xl border p-4 border-line-strong bg-page-0" role="group" aria-label={`Settings for ${collection.title || "folder row"}`}>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Row name, as the TV shows it" className="min-w-[12rem] flex-1">
           <input value={collection.title} onChange={(e) => onChange({ ...collection, title: e.target.value })} aria-label="Folder row title" className={inputClass} style={inputStyle} />
@@ -1135,7 +1134,7 @@ export function HomeFoldersSettings() {
     <PreviewAsProfile.Provider value={forOther?.id ?? null}>
       <div className="space-y-4">
         {forOther && (
-          <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>
+          <p className="flex items-start gap-2 rounded-xl border px-3 py-2 text-sm border-line text-ink-dim">
             <Baby size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
               Folders here can use {forOther.name}&apos;s own lists, not yours.
@@ -1207,7 +1206,7 @@ export function HomeFoldersSettings() {
         {saveError && <p role="alert" className="flex items-center gap-1.5 text-sm text-danger"><AlertCircle size={14} /> {saveError}</p>}
 
         {draft.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-center" style={{ borderColor: "var(--border-strong)" }}>
+          <div className="rounded-xl border border-dashed p-6 text-center border-line-strong">
             <p className="text-sm font-semibold text-ink">No folder rows yet</p>
             <p className="mx-auto mt-1 max-w-[52ch] text-sm text-ink-dim">
               Start a row and add folders to it, or import a row someone shared: a file from a TV or Nuvio, or a Fetch link.

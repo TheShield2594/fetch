@@ -615,7 +615,7 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
   if (coverUrl) {
     return (
       // Decorative, as the 2×2 is: the card's name and count are what it is called.
-      <div aria-hidden="true" data-testid="list-cover-chosen" className="aspect-poster overflow-hidden rounded-2xl" style={{ background: "var(--surface)" }}>
+      <div aria-hidden="true" data-testid="list-cover-chosen" className="aspect-poster overflow-hidden rounded-2xl bg-surface">
         <Poster src={coverUrl} alt="" className="h-full w-full" sizes="(min-width: 640px) 220px, 45vw" />
       </div>
     );
@@ -634,15 +634,14 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
     // Decorative: the card's name and count are what it is called.
     <div
       aria-hidden="true"
-      className="grid aspect-poster grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-2xl"
-      style={{ background: "var(--surface)" }}
+      className="grid aspect-poster grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-2xl bg-surface"
     >
       {[0, 1, 2, 3].map((index) => {
         const src = covers[index];
         return src ? (
           <Poster key={index} src={src} alt="" className="h-full w-full" sizes="(min-width: 640px) 110px, 25vw" />
         ) : (
-          <div key={index} style={{ background: "var(--bg-1)" }} />
+          <div key={index} className="bg-page-1" />
         );
       })}
     </div>
@@ -684,8 +683,7 @@ function ListBadges({ list }: { list: CatalogList }) {
       {badges.map(({ key, icon: Icon, label }) => (
         <span
           key={key}
-          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium"
-          style={{ background: "var(--surface)", color: "var(--text-dim)" }}
+          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium bg-surface text-ink-dim"
         >
           <Icon className="h-3 w-3" aria-hidden="true" />
           {label}
@@ -818,8 +816,7 @@ function ListsIndex({
       />
       {draft && (
         <div
-          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 border-line bg-page-1"
         >
           <p className="min-w-0 flex-1 text-sm text-ink-dim">
             Drag your lists, or use the arrows, to arrange them. The watchlist and the collection stay first.
@@ -2038,8 +2035,7 @@ function ListView({
           ref={mergePanelRef}
           role="group"
           aria-label="Merge into another list"
-          className="mb-4 rounded-xl border px-4 py-3"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="mb-4 rounded-xl border px-4 py-3 border-line bg-page-1"
         >
           {mergeConfirm ? (
             // A linked list passes what it gains on to Trakt or MDBList, so
@@ -2179,8 +2175,7 @@ function ListView({
 
       {draft && (
         <div
-          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 border-line bg-page-1"
         >
           <p className="min-w-0 flex-1 text-sm text-ink-dim">
             Drag the posters, or use the arrows, to arrange this list.

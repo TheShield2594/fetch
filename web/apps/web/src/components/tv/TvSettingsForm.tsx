@@ -216,8 +216,7 @@ function FieldControl({
               aria-label={field.label}
               value={argbToHex(argb)}
               onChange={(e) => onChange(hexToArgb(e.target.value, transparent ? 0xff : argbAlpha(argb)))}
-              className="h-9 w-14 cursor-pointer rounded-lg border"
-              style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+              className="h-9 w-14 cursor-pointer rounded-lg border border-line-strong bg-page-1"
             />
             <label className="flex items-center gap-2 text-xs text-ink-dim">
               <input
@@ -313,8 +312,7 @@ function FieldControl({
                 aria-label={`${field.label}: colour ${index + 1}`}
                 value={color}
                 onChange={(e) => onChange(encodePalette(colors.map((c, i) => (i === index ? e.target.value : c))))}
-                className="h-9 w-14 cursor-pointer rounded-lg border"
-                style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+                className="h-9 w-14 cursor-pointer rounded-lg border border-line-strong bg-page-1"
               />
             ))}
             <span

@@ -102,8 +102,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
                 <li
                   key={provider.id}
                   title={withAds ? `${provider.name} (with ads)` : provider.name}
-                  className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
-                  style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}
+                  className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs bg-surface-strong text-ink-dim"
                 >
                   {provider.logo ? (
                     <img src={provider.logo} alt="" className="h-4 w-4 rounded" />

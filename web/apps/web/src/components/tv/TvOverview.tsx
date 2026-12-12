@@ -122,7 +122,7 @@ export function TvOverview() {
           </thead>
           <tbody>
             {overview.profiles.map((profile) => (
-              <tr key={profile.id} className="border-t" style={{ borderColor: "var(--border)" }}>
+              <tr key={profile.id} className="border-t border-line">
                 <th scope="row" className="py-2 pr-4 font-medium text-ink">
                   {profile.name}
                 </th>

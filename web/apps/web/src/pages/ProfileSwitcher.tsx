@@ -561,7 +561,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
         />
       )}
       {mode === "create" && (
-        <div className="rounded-3xl border p-6 shadow-e1 sm:p-8" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+        <div className="rounded-3xl border p-6 shadow-e1 sm:p-8 border-line bg-page-1">
           <CreateProfileFlow
             title={profiles.length === 0 ? "Create your first profile" : "Add a profile"}
             subtitle="Each profile gets its own watch history, lists, and stats."

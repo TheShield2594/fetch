@@ -43,8 +43,7 @@ export function NowPlayingList({
             style={{ border: "1px solid var(--border)" }}
           >
             <span
-              className="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-lg"
-              style={{ background: "var(--surface-strong)" }}
+              className="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-lg bg-surface-strong"
             >
               {session.poster ? (
                 <img src={session.poster} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -63,7 +62,7 @@ export function NowPlayingList({
                   </span>
                 )}
               </span>
-              <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+              <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface-strong">
                 <span
                   className={`block h-full rounded-full ${session.status === "paused" ? "bg-warning" : "bg-success"}`}
                   style={{ width: `${Math.round(session.progress)}%` }}

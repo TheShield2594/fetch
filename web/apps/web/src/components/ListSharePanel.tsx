@@ -46,8 +46,7 @@ export function ListSharePanel({
 
   return (
     <section
-      className="space-y-3 rounded-xl border p-4 text-sm"
-      style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}
+      className="space-y-3 rounded-xl border p-4 text-sm border-line bg-page-1 text-ink-dim"
       aria-label="Share this list"
     >
       <h3 className="flex items-center gap-2 font-medium text-ink">

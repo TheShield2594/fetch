@@ -76,14 +76,14 @@ export function SearchAddDialog({
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
-        <div className="flex flex-none items-center justify-between border-b px-5 py-4" style={{ borderColor: "var(--border)" }}>
+        <div className="flex flex-none items-center justify-between border-b px-5 py-4 border-line">
           <h3 id={titleId} className={`${SECTION_TITLE} text-ink`}>{title}</h3>
           <button onClick={requestClose} aria-label="Close dialog" className="rounded-lg p-1.5 hover:bg-[var(--surface)] hover:text-[var(--text)]" style={{ color: "var(--text-mute)" }}>
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-none border-b px-5 py-3" style={{ borderColor: "var(--border)" }}>
+        <div className="flex-none border-b px-5 py-3 border-line">
           {field ?? (
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
@@ -106,7 +106,7 @@ export function SearchAddDialog({
             where the keyboard starts instead of scrolling on behind it. */}
         <div className="min-h-0 flex-auto overflow-y-auto px-5 py-3 sm:max-h-[50vh]">{children}</div>
         {footer && (
-          <div className="flex flex-none items-center gap-2 border-t px-5 py-3" style={{ borderColor: "var(--border)" }}>
+          <div className="flex flex-none items-center gap-2 border-t px-5 py-3 border-line">
             {footer}
           </div>
         )}

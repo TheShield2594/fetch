@@ -74,7 +74,7 @@ function SmartRulesEditor({ initial, onChange }: { initial?: SmartListRules | un
       <DiscoverFilterEditor mediaType={mediaType} initial={initial} onChange={setDiscover} />
       <div>
         <p className="mb-1.5 text-xs font-medium text-ink-dim">Preview</p>
-        <div className="rounded-lg p-2" style={{ background: "var(--surface)" }}>
+        <div className="rounded-lg p-2 bg-surface">
           <SourcePreview key={JSON.stringify(source)} source={source} />
         </div>
         <p className="meta mt-1 text-ink-mute">

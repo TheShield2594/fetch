@@ -52,7 +52,7 @@ function SignInRow({ signIn, onEnded }: { signIn: SignIn; onEnded: () => void })
   };
 
   return (
-    <li className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+    <li className="rounded-xl border px-3 py-2.5 border-line bg-page-1">
       <div className="flex items-center gap-3">
         {signIn.kind === "tv" ? (
           <Tv size={18} className="flex-none text-ink-mute" />

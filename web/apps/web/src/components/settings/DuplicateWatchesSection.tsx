@@ -131,7 +131,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
               const key = groupKey(group);
               const title = duplicateGroupTitle(group);
               return (
-                <li key={key} className="rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+                <li key={key} className="rounded-xl border p-3 border-line">
                   <label className="flex items-start gap-3">
                     <input
                       type="checkbox"

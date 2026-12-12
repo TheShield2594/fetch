@@ -440,7 +440,7 @@ function DayEntriesModal({
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
-        <div className="flex flex-none items-center justify-between border-b px-5 py-4" style={{ borderColor: "var(--border)" }}>
+        <div className="flex flex-none items-center justify-between border-b px-5 py-4 border-line">
           <div className="min-w-0">
             <h2 id="calendar-day-modal-title" className={`truncate ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>{longDate(date)}</h2>
             <p className="meta-row text-ink-mute">{countLabel(entries)}</p>

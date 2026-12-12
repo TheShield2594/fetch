@@ -313,7 +313,7 @@ export function ImportPanel({
       )}
 
       {read && (
-        <div className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+        <div className="space-y-3 border-t pt-4 border-line">
           <p className="text-sm text-ink-dim">
             {plural(read.rows.length, "folder row", "folder rows")} in {origin}. Untick any you don&apos;t want.
           </p>

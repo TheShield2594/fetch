@@ -118,7 +118,7 @@ export function EntityPicker({
                 onClick={() => onPick({ id: entity.id, name: entity.name })}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-fast hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <span className="h-8 w-8 flex-none overflow-hidden rounded-md" style={{ background: "var(--surface-strong)" }}>
+                <span className="h-8 w-8 flex-none overflow-hidden rounded-md bg-surface-strong">
                   {entity.image && <img src={entity.image} alt="" loading="lazy" className="h-full w-full object-cover" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -180,7 +180,7 @@ function PickedChips({ label, value, onChange }: { label: string; value: Picked[
   return (
     <ul aria-label={label} className="mb-1.5 flex flex-wrap gap-1.5">
       {value.map((item) => (
-        <li key={item.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs" style={{ borderColor: "var(--border)", color: "var(--text)" }}>
+        <li key={item.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs border-line text-ink">
           {item.logo && <img src={item.logo} alt="" loading="lazy" className="-ml-1.5 h-4 w-4 rounded-full object-cover" />}
           {item.name}
           <button

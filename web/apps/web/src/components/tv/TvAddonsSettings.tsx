@@ -445,8 +445,7 @@ export function TvAddonsSettings() {
                     event.preventDefault();
                     void reconfigure(addon);
                   }}
-                  className="mt-3 space-y-2 border-t pt-3"
-                  style={{ borderColor: "var(--border)" }}
+                  className="mt-3 space-y-2 border-t pt-3 border-line"
                 >
                   <label htmlFor={`tv-addon-replace-${addon.id}`} className={labelClass} style={labelStyle}>
                     Paste the new install link
@@ -496,7 +495,7 @@ export function TvAddonsSettings() {
         </p>
       )}
 
-      <form onSubmit={add} className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+      <form onSubmit={add} className="space-y-3 border-t pt-4 border-line">
         <div>
           <label htmlFor="tv-addon-url" className={labelClass} style={labelStyle}>
             Manifest address

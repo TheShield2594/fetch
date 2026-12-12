@@ -62,8 +62,7 @@ export function WatchHistorySection({
         <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="skeleton h-14 rounded-lg" />)}</div>
       ) : history.length === 0 ? (
         <p
-          className="rounded-xl border py-5 text-center text-sm"
-          style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text-mute)" }}
+          className="rounded-xl border py-5 text-center text-sm bg-surface border-line text-ink-mute"
         >
           No watch history yet
         </p>
@@ -76,7 +75,7 @@ export function WatchHistorySection({
               style={{ background: "var(--surface)", borderColor: "var(--border)" }}
             >
               <div className="group flex items-center gap-3 px-3 py-2">
-                <div className="h-10 w-7 shrink-0 overflow-hidden rounded-md" style={{ background: "var(--surface-strong)" }}>
+                <div className="h-10 w-7 shrink-0 overflow-hidden rounded-md bg-surface-strong">
                   {event.poster ? (
                     <Poster src={event.poster} alt={watchEventTitle(event)} className="h-full w-full" sizes="28px" />
                   ) : (

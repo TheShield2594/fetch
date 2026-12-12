@@ -57,8 +57,7 @@ function EpisodeStill({ src, dimmed }: { src: string | null | undefined; dimmed:
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className="aspect-video w-24 flex-none overflow-hidden rounded-md sm:w-28"
-      style={{ background: "var(--surface-strong)" }}
+      className="aspect-video w-24 flex-none overflow-hidden rounded-md sm:w-28 bg-surface-strong"
     >
       {src && !failed && (
         <img

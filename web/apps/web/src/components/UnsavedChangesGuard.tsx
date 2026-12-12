@@ -110,8 +110,7 @@ export function DiscardChangesDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={messageId}
-        className="overlay-dialog relative w-full max-w-sm space-y-4 rounded-3xl border p-5 shadow-e3"
-        style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        className="overlay-dialog relative w-full max-w-sm space-y-4 rounded-3xl border p-5 shadow-e3 border-line bg-page-1"
       >
         <h2 id={titleId} className="text-base font-semibold text-ink">
           {copy.title}

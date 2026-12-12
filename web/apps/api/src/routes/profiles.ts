@@ -24,6 +24,7 @@ import {
 } from "../lib/profile.js";
 import { hashPin, isValidPinFormat, needsRehash, PIN_FORMAT_ERROR, pinMatches } from "../lib/pin-hash.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { stringParams, uuidSchema } from "../lib/request-schema.js";
 import { parseProfileAttributes, PROFILE_VIEW_SELECT, toProfileView } from "../lib/profile-view.js";
 import { deleteProfileConnectionState } from "../lib/profile-connections.js";
 import { resetTraktClient } from "../lib/trakt-client.js";
@@ -132,6 +133,15 @@ const findOwnedProfileRow = async (request: FastifyRequest, id: string) => {
   return profile && ownsProfile(request, profile) ? profile : null;
 };
 
+const idParamsSchema = {
+  type: "object",
+  required: ["id"],
+  properties: { id: uuidSchema },
+} as const;
+const BY_ID = { schema: { params: idParamsSchema } };
+// The add-on service's routes answer any wrong id with 404, as if they weren't there.
+const SERVICE_BY_ID = { schema: { params: stringParams("id") } };
+
 const profilesRoutes: FastifyPluginAsync = async (app) => {
   app.get("/profiles", async (request) => {
     const scope = accountScope(request);
@@ -163,11 +173,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
   app.post<{ Params: { id: string }; Body: { pin?: unknown } | undefined }>(
     "/profiles/:id/verify",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: "id must be a valid UUID" });
-      }
 
       const profile = await findOwnedProfileRow(request, request.params.id);
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
@@ -194,10 +201,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: { name?: unknown; pin?: unknown; currentPin?: unknown } | undefined }>("/profiles/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  type PatchBody = { name?: unknown; pin?: unknown; currentPin?: unknown } | undefined;
+  app.patch<{ Params: { id: string }; Body: PatchBody }>("/profiles/:id", BY_ID, async (request, reply) => {
 
     const profile = await findOwnedProfileRow(request, request.params.id);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });
@@ -345,11 +350,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // `fetch clear-pin` on the server (src/cli.ts).
   app.post<{ Params: { id: string }; Body: { password?: unknown } | undefined }>(
     "/profiles/:id/clear-pin",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: "id must be a valid UUID" });
-      }
       const auth = request.auth;
       if (auth?.kind !== "session" || !auth.isAdmin) {
         return reply.code(403).send({ error: "Only the admin can clear a forgotten PIN", code: "admin_required" });
@@ -394,11 +396,8 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // change to it.
   app.post<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>(
     "/profiles/:id/addon-url/rotate",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { schema: { params: idParamsSchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: "id must be a valid UUID" });
-      }
       const profile = await findOwnedProfileRow(request, request.params.id);
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
@@ -431,7 +430,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // this API still works; the current one asks `…/verify` below instead. To
   // anything else this route does not exist — the generation is half of what
   // derives the key.
-  app.get<{ Params: { id: string } }>("/profiles/:id/addon-url/generation", async (request, reply) => {
+  app.get<{ Params: { id: string } }>("/profiles/:id/addon-url/generation", SERVICE_BY_ID, async (request, reply) => {
     if (!isServiceRequest(request) || !UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(404).send({ error: "Not found" });
     }
@@ -450,7 +449,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // never the path, so it stays out of access logs. A wrong key, a replaced
   // one and an unknown profile all answer the same `404`; to anything but the
   // add-on, the route does not exist.
-  app.get<{ Params: { id: string } }>("/profiles/:id/addon-url/verify", async (request, reply) => {
+  app.get<{ Params: { id: string } }>("/profiles/:id/addon-url/verify", SERVICE_BY_ID, async (request, reply) => {
     if (!isServiceRequest(request) || !UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(404).send({ error: "Not found" });
     }
@@ -465,10 +464,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
 
   // What deleting a profile takes with it, so the confirmation can say so in
   // numbers rather than "all of its data".
-  app.get<{ Params: { id: string } }>("/profiles/:id/summary", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.get<{ Params: { id: string } }>("/profiles/:id/summary", BY_ID, async (request, reply) => {
     const profileId = request.params.id;
     const profile = await findOwnedProfileRow(request, profileId);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });
@@ -496,10 +492,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>("/profiles/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.delete<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>("/profiles/:id", BY_ID, async (request, reply) => {
 
     const profile = await findOwnedProfileRow(request, request.params.id);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });

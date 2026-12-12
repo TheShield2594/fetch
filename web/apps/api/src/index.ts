@@ -39,6 +39,7 @@ import { sweepExpiredSessions } from "./lib/sessions.js";
 import { sweepExpiredAccessTokens } from "./lib/access-tokens.js";
 import { sweepOldAccountEvents } from "./lib/account-events.js";
 import { everyInterval, parseIntervalSec } from "./lib/scheduler.js";
+import { trackerJobNames, trackerTick, type TrackerSchedule } from "./lib/tracker-schedule.js";
 import { registerSchedule } from "./lib/job-registry.js";
 import { bodyTooLargeMessage, isBodyTooLargeError, mbToBytes, parseMaxBodySizeMb } from "./lib/body-limit.js";
 import { isTmdbNotConfiguredError } from "./lib/tmdb-errors.js";
@@ -453,67 +454,49 @@ const start = async () => {
 
   // Each schedule is registered with the jobs its tick runs, so Settings → Sync
   // status can start one now (lib/job-registry.ts).
-  if (TRAKT_POLL_INTERVAL_SEC > 0) {
-    registerSchedule(["trakt-history-poll", "trakt-watchlist-sync", "trakt-playback-sync", "trakt-list-sync"], everyInterval({
-      ...scheduler,
+  // The trackers' syncs: one loop for all three (lib/tracker-schedule.ts, #1437).
+  const trackers: TrackerSchedule[] = [
+    {
       label: "Trakt poll",
-      intervalMs: TRAKT_POLL_INTERVAL_SEC * 1000,
-      // Every profile that connected Trakt, into that profile. runJob contains
-      // each failure, so one profile's expired token doesn't stop the others
-      // syncing.
-      tick: async ({ runJob }) => {
-        const traktProfiles = await listTraktProfiles();
-        for (const profileId of traktProfiles) {
-          await runJob("trakt-history-poll", () => pollTraktHistory(app.log, profileId));
-          await runJob("trakt-watchlist-sync", () => syncTraktWatchlist(app.log, profileId));
-          // After the history poll, so a title finished elsewhere is already
-          // recorded and its stale pause is skipped rather than resurrected.
-          await runJob("trakt-playback-sync", () => syncTraktPlayback(app.log, profileId));
-          await runJob("trakt-list-sync", () => syncProfileListLinks(profileId, "trakt", app.log));
-        }
-        for (const profileId of await listOtherLinkedProfiles("trakt", traktProfiles)) {
-          await runJob("trakt-list-sync", () => syncProfileListLinks(profileId, "trakt", app.log));
-        }
-      },
-    }));
-  } else {
-    app.log.info("Scheduled Trakt poll disabled because TRAKT_POLL_INTERVAL_SEC is set to 0");
-  }
-
-  if (SIMKL_POLL_INTERVAL_SEC > 0) {
-    registerSchedule(["simkl-sync"], everyInterval({
-      ...scheduler,
+      intervalSetting: "TRAKT_POLL_INTERVAL_SEC",
+      intervalSec: TRAKT_POLL_INTERVAL_SEC,
+      listProfiles: listTraktProfiles,
+      jobs: [
+        { job: "trakt-history-poll", run: (profileId) => pollTraktHistory(app.log, profileId) },
+        { job: "trakt-watchlist-sync", run: (profileId) => syncTraktWatchlist(app.log, profileId) },
+        // After the history poll, so a title finished elsewhere is already
+        // recorded and its stale pause is skipped rather than resurrected.
+        { job: "trakt-playback-sync", run: (profileId) => syncTraktPlayback(app.log, profileId) },
+      ],
+      listLinks: { job: "trakt-list-sync", provider: "trakt" },
+    },
+    {
       label: "Simkl sync",
-      intervalMs: SIMKL_POLL_INTERVAL_SEC * 1000,
-      // Every profile that connected Simkl, into that profile.
-      tick: async ({ runJob }) => {
-        for (const profileId of await listSimklProfiles()) {
-          await runJob("simkl-sync", () => syncSimkl(profileId, app.log));
-        }
-      },
-    }));
-  } else {
-    app.log.info("Scheduled Simkl sync disabled because SIMKL_POLL_INTERVAL_SEC is set to 0");
-  }
-
-  if (MDBLIST_POLL_INTERVAL_SEC > 0) {
-    registerSchedule(["mdblist-sync", "mdblist-list-sync"], everyInterval({
-      ...scheduler,
+      intervalSetting: "SIMKL_POLL_INTERVAL_SEC",
+      intervalSec: SIMKL_POLL_INTERVAL_SEC,
+      listProfiles: listSimklProfiles,
+      jobs: [{ job: "simkl-sync", run: (profileId) => syncSimkl(profileId, app.log) }],
+    },
+    {
       label: "MDBList sync",
-      intervalMs: MDBLIST_POLL_INTERVAL_SEC * 1000,
-      tick: async ({ runJob }) => {
-        const mdbListProfiles = await listMdbListProfiles();
-        for (const profileId of mdbListProfiles) {
-          await runJob("mdblist-sync", () => syncMdbList(profileId, app.log));
-          await runJob("mdblist-list-sync", () => syncProfileListLinks(profileId, "mdblist", app.log));
-        }
-        for (const profileId of await listOtherLinkedProfiles("mdblist", mdbListProfiles)) {
-          await runJob("mdblist-list-sync", () => syncProfileListLinks(profileId, "mdblist", app.log));
-        }
-      },
-    }));
-  } else {
-    app.log.info("Scheduled MDBList sync disabled because MDBLIST_POLL_INTERVAL_SEC is set to 0");
+      intervalSetting: "MDBLIST_POLL_INTERVAL_SEC",
+      intervalSec: MDBLIST_POLL_INTERVAL_SEC,
+      listProfiles: listMdbListProfiles,
+      jobs: [{ job: "mdblist-sync", run: (profileId) => syncMdbList(profileId, app.log) }],
+      listLinks: { job: "mdblist-list-sync", provider: "mdblist" },
+    },
+  ];
+  for (const tracker of trackers) {
+    if (tracker.intervalSec > 0) {
+      registerSchedule(trackerJobNames(tracker), everyInterval({
+        ...scheduler,
+        label: tracker.label,
+        intervalMs: tracker.intervalSec * 1000,
+        tick: trackerTick(tracker, app.log),
+      }));
+    } else {
+      app.log.info(`Scheduled ${tracker.label} disabled because ${tracker.intervalSetting} is set to 0`);
+    }
   }
 
   // Lists linked to a public TMDB list (#1279), pulled on the MDBList interval:

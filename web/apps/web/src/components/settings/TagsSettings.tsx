@@ -6,10 +6,17 @@ import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { ConfirmReview } from "../ConfirmReview";
 import { api, ApiError } from "../../api";
+import { useResource } from "../../hooks/useResource";
 
 type TagRow = { id: string; name: string; itemCount: number };
 
 const titles = (n: number) => `${n} ${n === 1 ? "title" : "titles"}`;
+
+const loadTags = async (): Promise<TagRow[]> => {
+  const res = await api.getTags();
+  if (!Array.isArray(res?.tags)) throw new TypeError("Unexpected answer");
+  return res.tags.map(({ id, name, itemCount }) => ({ id, name, itemCount }));
+};
 
 /**
  * Settings → Tags (#1117): every tag on the profile with how many titles carry
@@ -17,9 +24,9 @@ const titles = (n: number) => `${n} ${n === 1 ? "title" : "titles"}`;
  * where they are tidied, and each one opens the Shelf narrowed to it.
  */
 export function TagsSettings() {
-  const [tags, setTags] = useState<TagRow[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const tagList = useResource(loadTags, "Couldn't load your tags.");
+  const tags = tagList.data ?? null;
+  const { error: loadError, reload, setData: setTags } = tagList;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -31,17 +38,6 @@ export function TagsSettings() {
   useEffect(() => {
     if (editingId) fieldRef.current?.focus();
   }, [editingId]);
-
-  useEffect(() => {
-    api
-      .getTags()
-      .then((res) => {
-        if (!Array.isArray(res?.tags)) throw new TypeError("Unexpected answer");
-        setTags(res.tags.map(({ id, name, itemCount }) => ({ id, name, itemCount })));
-        setLoadError(null);
-      })
-      .catch((err: unknown) => setLoadError(userMessage(err, "Couldn't load your tags.")));
-  }, [attempt]);
 
   const startRename = (tag: TagRow) => {
     setConfirmingId(null);
@@ -98,10 +94,7 @@ export function TagsSettings() {
       return (
         <SectionError
           message={loadError}
-          onRetry={() => {
-            setLoadError(null);
-            setAttempt((n) => n + 1);
-          }}
+          onRetry={reload}
         />
       );
     }

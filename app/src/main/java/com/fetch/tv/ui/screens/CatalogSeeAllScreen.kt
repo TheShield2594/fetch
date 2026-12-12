@@ -54,7 +54,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.fetch.tv.R
-import com.fetch.tv.data.mediaserver.messageRes
 import com.fetch.tv.ui.components.EmptyScreenState
 import com.fetch.tv.ui.components.ErrorState
 import com.fetch.tv.ui.components.GridContentCard
@@ -112,10 +111,9 @@ fun CatalogSeeAllScreen(
     val homeCatalogRow = fullCatalogRows.find {
         it.legacyKey() == catalogKey
     }
-    val serverRow = serverCatalog?.row?.collectAsStateWithLifecycle()
-    val serverFailure = serverCatalog?.failure?.collectAsStateWithLifecycle()
+    val serverState = serverCatalog?.state?.collectAsStateWithLifecycle()?.value
     val sourceRow = when {
-        serverCatalog != null -> serverRow?.value
+        serverCatalog != null -> serverState?.contentOrNull
         isSearchMode -> searchCatalogRow
         else -> homeCatalogRow
     }
@@ -340,12 +338,12 @@ fun CatalogSeeAllScreen(
         val emptyHeight = com.fetch.tv.ui.components.BrowseDefaults.EmptyStateHeight
 
         val hasItems = catalogRow?.items?.isNotEmpty() == true
-        val failure = serverFailure?.value
+        val serverError = serverState as? ScreenState.Error
         val isCatalogLoading = when {
             genreActive && filterState.genreFailed -> false
             genreActive -> catalogRow?.isLoading ?: true
             catalogRow != null -> catalogRow.isLoading
-            serverCatalog != null -> failure == null
+            serverCatalog != null -> serverState is ScreenState.Loading
             else -> !missingCatalogWaitExpired
         }
 
@@ -463,11 +461,11 @@ fun CatalogSeeAllScreen(
                 requestInitialFocus = false,
                 modifier = stateModifier.height(emptyHeight)
             )
-        } else if (catalogRow == null && failure != null && serverCatalog != null) {
+        } else if (catalogRow == null && serverError != null && serverCatalog != null) {
             // A media server that failed to load isn't an empty catalog: say why and offer Retry.
             // Nothing else on the screen can take focus, so Retry does.
             ErrorState(
-                message = stringResource(failure.messageRes()),
+                message = serverError.message,
                 onRetry = serverCatalog::reload,
                 requestInitialFocus = true,
                 modifier = stateModifier.height(emptyHeight)

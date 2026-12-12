@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Eye, EyeOff, RefreshCw, RotateCcw } from "lucide-react";
 import {
@@ -26,36 +26,30 @@ import {
   useDragReorder,
 } from "../tv/reorder";
 import { StatusBadge } from "./StatusBadge";
+import { useResource } from "../../hooks/useResource";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 
+const mdbListKeyLoadMessage = (err: unknown) => errorMessage(err, "Couldn't load the MDBList key");
+
 /** The profile's MDBList API key, checked with MDBList before it is kept. */
 function ApiKeyForm() {
-  const [status, setStatus] = useState<MdbListKeyStatus | null>(null);
+  const loaded = useResource(api.getMdbListKeyStatus, mdbListKeyLoadMessage);
+  // What saving or removing the key returned, over what the load said.
+  const [changed, setChanged] = useState<MdbListKeyStatus | null>(null);
+  const status = changed ?? loaded.data ?? null;
+  const setStatus = setChanged;
   // The status board and sidebar dot read the shared report; tell it.
   const { refresh: refreshHealth } = useSettingsHealth();
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useTransientFlag();
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    void (async () => {
-      try {
-        const next = await api.getMdbListKeyStatus();
-        if (current) setStatus(next);
-      } catch (err) {
-        if (current) setError(errorMessage(err, "Couldn't load the MDBList key"));
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, []);
+  // A save's or removal's own failure; until one is tried (undefined), the load's.
+  const [saveError, setError] = useState<string | null | undefined>(undefined);
+  const error = saveError === undefined ? loaded.error : saveError;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();

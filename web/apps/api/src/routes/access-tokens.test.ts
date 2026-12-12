@@ -59,6 +59,44 @@ describe("access token routes", () => {
     expect(tokens.createAccessToken).not.toHaveBeenCalled();
   });
 
+  // #1434: the exact sentence for each refusal. The name and expiry ones are
+  // the hand-written sentences the token form shows; the type checks are the
+  // schema's.
+  it.each([
+    [{}, "name is required (at most 60 characters)"],
+    [{ name: "   " }, "name is required (at most 60 characters)"],
+    [{ name: 5 }, "name must be a string"],
+    [{ name: "ok", readOnly: "yes" }, "readOnly must be a boolean"],
+    [{ name: "ok", expiresInDays: 0 }, "expiresInDays must be a whole number from 1 to 3650"],
+    [{ name: "ok", expiresInDays: 1.5 }, "expiresInDays must be an integer"],
+  ])("refuses %j with its sentence", async (payload, error) => {
+    const response = await (await buildApp()).inject({ method: "POST", url: "/auth/tokens", payload });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error });
+  });
+
+  it("takes a null expiry as never", async () => {
+    tokens.createAccessToken.mockResolvedValue({ ok: true, token: "fpat_x", accessToken: { id: TOKEN_ID, name: "ok" } });
+
+    const response = await (await buildApp()).inject({
+      method: "POST",
+      url: "/auth/tokens",
+      payload: { name: "ok", expiresInDays: null },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(tokens.createAccessToken).toHaveBeenCalledWith("a1", { name: "ok", readOnly: false, expiresInDays: null });
+  });
+
+  it("refuses a malformed token id", async () => {
+    const response = await (await buildApp()).inject({ method: "DELETE", url: "/auth/tokens/nope" });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "id must be a valid UUID" });
+    expect(tokens.revokeAccessToken).not.toHaveBeenCalled();
+  });
+
   it("says so when the account is at its limit", async () => {
     tokens.createAccessToken.mockResolvedValue({ ok: false, reason: "limit" });
 

@@ -8,7 +8,7 @@ import {
   revokeAccessToken,
 } from "../lib/access-tokens.js";
 import { recordAccountEvent } from "../lib/account-events.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
+import { nullable, uuidSchema } from "../lib/request-schema.js";
 
 // An account's personal access tokens (lib/access-tokens.ts). Managed from a
 // signed-in browser only: a token that could mint tokens could outlive its own
@@ -20,6 +20,21 @@ const signedInAccount = (request: FastifyRequest, reply: FastifyReply): string |
   return null;
 };
 
+// What each request carries (#1434). Only the types are declared: a blank or
+// too-long name and an out-of-range expiry keep their own sentences below,
+// which the token form shows.
+type CreateTokenBody = { name?: string; readOnly?: boolean; expiresInDays?: number | null };
+const createTokenBodySchema = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    readOnly: { type: "boolean" },
+    expiresInDays: nullable({}, "integer"),
+  },
+} as const;
+
+const tokenIdParamsSchema = { type: "object", required: ["id"], properties: { id: uuidSchema } } as const;
+
 const accessTokenRoutes: FastifyPluginAsync = async (app) => {
   app.get("/auth/tokens", async (request, reply) => {
     const accountId = signedInAccount(request, reply);
@@ -28,20 +43,17 @@ const accessTokenRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // The token is in this response and nowhere else afterwards.
-  app.post<{ Body: { name?: unknown; readOnly?: unknown; expiresInDays?: unknown } | undefined }>("/auth/tokens", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+  app.post<{ Body: CreateTokenBody }>("/auth/tokens", { schema: { body: createTokenBodySchema }, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const accountId = signedInAccount(request, reply);
     if (!accountId) return reply;
 
-    const body = request.body ?? {};
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const body = request.body;
+    const name = body.name?.trim() ?? "";
     if (!name || name.length > MAX_ACCESS_TOKEN_NAME_LENGTH) {
       return reply.code(400).send({ error: `name is required (at most ${MAX_ACCESS_TOKEN_NAME_LENGTH} characters)` });
     }
-    if (body.readOnly !== undefined && typeof body.readOnly !== "boolean") {
-      return reply.code(400).send({ error: "readOnly must be true or false" });
-    }
     const days = body.expiresInDays ?? null;
-    if (days !== null && (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_ACCESS_TOKEN_DAYS)) {
+    if (days !== null && (days < 1 || days > MAX_ACCESS_TOKEN_DAYS)) {
       return reply.code(400).send({ error: `expiresInDays must be a whole number from 1 to ${MAX_ACCESS_TOKEN_DAYS}` });
     }
 
@@ -57,10 +69,9 @@ const accessTokenRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ token: result.token, accessToken: result.accessToken });
   });
 
-  app.delete<{ Params: { id: string } }>("/auth/tokens/:id", async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/auth/tokens/:id", { schema: { params: tokenIdParamsSchema } }, async (request, reply) => {
     const accountId = signedInAccount(request, reply);
     if (!accountId) return reply;
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
 
     const revoked = await revokeAccessToken(accountId, request.params.id);
     if (!revoked) return reply.code(404).send({ error: "Access token not found" });

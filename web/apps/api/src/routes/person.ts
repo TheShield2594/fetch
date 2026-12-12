@@ -3,6 +3,7 @@ import { getTmdb } from "../lib/tmdb-client.js";
 import { getLanguageSetting } from "../lib/settings.js";
 import { personCache } from "../lib/cache.js";
 import { coalesce } from "../lib/coalesce.js";
+import { stringParams } from "../lib/request-schema.js";
 
 // A person and their filmography (#1300), for the person view a cast member
 // opens. Profile-agnostic, like the rest of the TMDB metadata routes.
@@ -11,7 +12,7 @@ const personRoutes: FastifyPluginAsync = async (app) => {
     "/person/:tmdbId",
     // A cold person is a fan-out of IMDb-id lookups, so it is held to the same
     // rate as the builder's TMDB search.
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    { schema: { params: stringParams("tmdbId") }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const raw = request.params.tmdbId.trim();
       const tmdbId = /^\d{1,10}$/.test(raw) ? Number(raw) : NaN;

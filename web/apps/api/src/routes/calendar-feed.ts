@@ -8,6 +8,7 @@ import { getSpoilerProtection } from "../lib/settings.js";
 import { deriveShareKey, isLiveGeneration, nextGeneration, retiredGeneration, shareKeyMatches } from "../lib/share-keys.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringParams } from "../lib/request-schema.js";
 
 /*
  * A profile's calendar as an iCal feed, for a phone or desktop calendar to
@@ -77,7 +78,7 @@ const calendarFeedRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { profileId: string; key: string } }>(
     "/calendar/feed/:profileId/:key/calendar.ics",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    { schema: { params: stringParams("profileId", "key") }, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const { profileId, key } = request.params;
       // One answer for every way of being wrong, so the route says nothing

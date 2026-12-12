@@ -191,10 +191,11 @@ const emptyBodyAsObject = async (request: FastifyRequest): Promise<void> => {
 
 /**
  * Route options for a body that may be left out, as the web app does for a
- * POST with nothing to say (`{ method: "POST" }`). Spread into the route's
- * options: `{ ...optionalBody(schema), config: … }`.
+ * POST with nothing to say (`{ method: "POST" }`). The route's other schemas
+ * go in `schema`; spread the result into its options:
+ * `{ ...optionalBody(body, { params }), config: … }`.
  */
-export const optionalBody = (body: Record<string, unknown>) => ({
+export const optionalBody = (body: Record<string, unknown>, schema: Record<string, unknown> = {}) => ({
   preValidation: emptyBodyAsObject,
-  schema: { body },
+  schema: { ...schema, body },
 });

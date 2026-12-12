@@ -5,11 +5,57 @@ import { isRecordNotFoundError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { nullable } from "../lib/request-schema.js";
 
-const isValidType = (v: unknown): v is MetadataType =>
-  v === "movie" || v === "series" || v === "season" || v === "episode";
+// The schemas below say what each request carries (#1434). The enum's failure
+// reads "type must be one of: movie, series, season, episode", as before. The
+// rules that depend on another field (a season or episode only where the type
+// uses one) and the rating's range stay in the handlers, with their own
+// sentences.
+const RATING_TYPES = ["movie", "series", "season", "episode"] as const;
 
-const TYPE_ERROR = "type must be one of: movie, series, season, episode";
+type RatingBody = {
+  imdbId: string;
+  type: MetadataType;
+  rating: number;
+  season?: unknown;
+  episode?: unknown;
+  note?: string | null;
+};
+const ratingBodySchema = {
+  type: "object",
+  required: ["imdbId", "type", "rating"],
+  properties: {
+    imdbId: { type: "string" },
+    type: { type: "string", enum: RATING_TYPES },
+    rating: { type: "number" },
+    note: nullable({}, "string"),
+  },
+} as const;
+
+type RatingParams = { type: MetadataType; imdbId: string };
+const ratingParamsSchema = {
+  type: "object",
+  required: ["type", "imdbId"],
+  properties: { type: { type: "string", enum: RATING_TYPES }, imdbId: { type: "string" } },
+} as const;
+
+type LocationQuery = { season?: string; episode?: string };
+const locationQuerySchema = {
+  type: "object",
+  properties: { season: { type: "string" }, episode: { type: "string" } },
+} as const;
+
+type RatingsListQuery = { type?: MetadataType; limit?: string; offset?: string; imdbId?: string };
+const ratingsListQuerySchema = {
+  type: "object",
+  properties: {
+    type: { type: "string", enum: RATING_TYPES },
+    limit: { type: "string" },
+    offset: { type: "string" },
+    imdbId: { type: "string" },
+  },
+} as const;
 
 /**
  * Which of the season/episode columns a rating type actually uses. A season
@@ -57,33 +103,21 @@ const numericQuery = (raw: string | undefined): number | null => {
 const ratingsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: unknown }>("/ratings", async (request, reply) => {
-    const body = request.body as
-      | { imdbId?: unknown; type?: unknown; rating?: unknown; season?: unknown; episode?: unknown; note?: unknown }
-      | null;
-    if (!body) return reply.code(400).send({ error: "Body is required" });
-
-    const imdbId = typeof body.imdbId === "string" ? body.imdbId.trim() : "";
+  app.post<{ Body: RatingBody }>("/ratings", { schema: { body: ratingBodySchema } }, async (request, reply) => {
+    const body = request.body;
+    const imdbId = body.imdbId.trim();
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
-
-    if (!isValidType(body.type)) {
-      return reply.code(400).send({ error: TYPE_ERROR });
-    }
     const type = body.type;
 
     const locationError = invalidLocation(type, body.season, body.episode);
     if (locationError) return reply.code(400).send({ error: locationError });
     const { season, episode } = locateRating(type, body.season as number, body.episode as number);
 
-    const rating =
-      typeof body.rating === "number" && Number.isFinite(body.rating) ? body.rating : null;
-    if (rating === null || rating < 1 || rating > 10) {
+    const rating = body.rating;
+    if (rating < 1 || rating > 10) {
       return reply.code(400).send({ error: "rating must be a number between 1 and 10" });
     }
 
-    if (body.note !== undefined && body.note !== null && typeof body.note !== "string") {
-      return reply.code(400).send({ error: "note must be a string when provided" });
-    }
     const note = typeof body.note === "string" ? body.note.trim() || null : undefined;
 
     const roundedRating = Math.round(rating * 10) / 10;
@@ -98,13 +132,11 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(200).send({ rating: toRatingPayload(row) });
   });
 
-  app.get<{ Params: { type: string; imdbId: string }; Querystring: { season?: string; episode?: string } }>(
+  app.get<{ Params: RatingParams; Querystring: LocationQuery }>(
     "/ratings/:type/:imdbId",
+    { schema: { params: ratingParamsSchema, querystring: locationQuerySchema } },
     async (request, reply) => {
       const { type, imdbId } = request.params;
-      if (!isValidType(type)) {
-        return reply.code(400).send({ error: TYPE_ERROR });
-      }
       const queriedSeason = numericQuery(request.query.season);
       const queriedEpisode = numericQuery(request.query.episode);
       const locationError = invalidLocation(type, queriedSeason, queriedEpisode);
@@ -122,13 +154,11 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.delete<{ Params: { type: string; imdbId: string }; Querystring: { season?: string; episode?: string } }>(
+  app.delete<{ Params: RatingParams; Querystring: LocationQuery }>(
     "/ratings/:type/:imdbId",
+    { schema: { params: ratingParamsSchema, querystring: locationQuerySchema } },
     async (request, reply) => {
       const { type, imdbId } = request.params;
-      if (!isValidType(type)) {
-        return reply.code(400).send({ error: TYPE_ERROR });
-      }
       const queriedSeason = numericQuery(request.query.season);
       const queriedEpisode = numericQuery(request.query.episode);
       const locationError = invalidLocation(type, queriedSeason, queriedEpisode);
@@ -150,13 +180,11 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.get<{ Querystring: { type?: string; limit?: string; offset?: string; imdbId?: string } }>(
+  app.get<{ Querystring: RatingsListQuery }>(
     "/ratings",
-    async (request, reply) => {
+    { schema: { querystring: ratingsListQuerySchema } },
+    async (request) => {
       const typeFilter = request.query.type;
-      if (typeFilter && !isValidType(typeFilter)) {
-        return reply.code(400).send({ error: TYPE_ERROR });
-      }
       const imdbId = request.query.imdbId?.trim();
       // A page past the first, for a caller that wants every rating of a kind
       // (the Shelf's "My rating" sort). Like `limit`, a value that isn't a
@@ -166,7 +194,7 @@ const ratingsRoutes: FastifyPluginAsync = async (app) => {
       const rows = await prisma.rating.findMany({
         where: {
           profileId: requireProfileId(request),
-          ...(typeFilter ? { type: typeFilter as MetadataType } : {}),
+          ...(typeFilter ? { type: typeFilter } : {}),
           ...(imdbId ? { imdbId } : {}),
         },
         // The rest of the primary key breaks ties, so two pages never share

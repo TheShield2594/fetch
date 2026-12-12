@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { api, runtimeConfig } from "../../api";
@@ -9,6 +9,11 @@ import { copyText } from "../../utils/copyText";
 import { loadErrorMessage } from "../../utils/loadError";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { ConfirmReview } from "../ConfirmReview";
+import { useResource } from "../../hooks/useResource";
+
+type WebhookStatus = { configured: boolean; createdAt: string | null; lastUsedAt?: string | null };
+
+const webhookLoadMessage = (err: unknown) => loadErrorMessage(err, "your webhook link");
 
 const SERVERS = [
   { id: "plex", label: "Plex" },
@@ -64,25 +69,18 @@ function WebhookUrl({ label, url }: { label: string; url: string }) {
  * is made: making another replaces it.
  */
 export function WebhookSettings() {
-  const [status, setStatus] = useState<{ configured: boolean; createdAt: string | null; lastUsedAt?: string | null } | null>(null);
+  const loaded = useResource(api.getWebhookKey, webhookLoadMessage);
+  // What a check, a new link or a removal left, over what the load said.
+  const [changed, setChanged] = useState<WebhookStatus | null>(null);
+  const status = changed ?? loaded.data;
+  const setStatus = setChanged;
   const [newKey, setNewKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Kept apart from `error`: until the load succeeds we don't know whether a
   // link exists, and "Make a webhook link" would silently replace a live one,
   // so Plex/Jellyfin/Emby would stop reporting plays.
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getWebhookKey().then((loaded) => {
-      if (!cancelled) setStatus(loaded);
-    }).catch((err: unknown) => {
-      if (!cancelled) setLoadError(loadErrorMessage(err, "your webhook link"));
-    });
-    return () => { cancelled = true; };
-  }, [attempt]);
+  const loadError = loaded.error;
 
   // Replacing or removing a link that exists is confirmed first (#1168): the
   // old link stops working at once, and the media server pointed at it with it.
@@ -150,7 +148,7 @@ export function WebhookSettings() {
   };
 
   if (!status && loadError) {
-    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} className="" />;
+    return <LoadErrorBanner message={loadError} onRetry={loaded.reload} className="" />;
   }
 
   if (!status) {

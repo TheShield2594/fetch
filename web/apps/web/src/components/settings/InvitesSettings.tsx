@@ -1,5 +1,6 @@
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
+import { useResource } from "../../hooks/useResource";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Dices, KeyRound, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import { type AccountSummary, api, ApiError, type Invite } from "../../api";
@@ -373,7 +374,7 @@ function AccountRow({
   );
 }
 
-function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () => Promise<void> }) {
+function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -392,7 +393,7 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
     // list then reloads (the reload reports its own failure).
     setBusy(false);
     setConfirming(false);
-    await onRevoked();
+    onRevoked();
   };
 
   return (
@@ -433,7 +434,7 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
  * deletes them all; open invites are left alone. The server's revoke takes
  * any invite, used or not.
  */
-function ClearUsedInvites({ invites, onCleared }: { invites: ListedInvite[]; onCleared: () => Promise<void> }) {
+function ClearUsedInvites({ invites, onCleared }: { invites: ListedInvite[]; onCleared: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -457,7 +458,7 @@ function ClearUsedInvites({ invites, onCleared }: { invites: ListedInvite[]; onC
     } else {
       setConfirming(false);
     }
-    await onCleared();
+    onCleared();
   };
 
   if (!confirming) {
@@ -483,30 +484,25 @@ function ClearUsedInvites({ invites, onCleared }: { invites: ListedInvite[]; onC
 
 export function InvitesSettings() {
   const { account: me, refresh: refreshAccount } = useAccount();
-  const [invites, setInvites] = useState<ListedInvite[] | null>(null);
-  const [accounts, setAccounts] = useState<AccountSummary[] | null>(null);
   const [newUrl, setNewUrl] = useState<string | null>(null);
   const [expiryDays, setExpiryDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Kept apart from an action's error, so it can carry its own Retry.
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoadError(null);
-    try {
+  // Its error is kept apart from an action's, so it can carry its own Retry.
+  const listed = useResource(
+    useCallback(async () => {
       const [inviteList, accountList] = await Promise.all([api.getInvites(), api.getAccounts()]);
       const now = Date.now();
-      setInvites(inviteList.invites.map((invite) => describeInvite(invite, now)));
-      setAccounts(accountList.accounts);
-    } catch (err) {
-      setLoadError(userMessage(err, "Couldn't load invites and accounts."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      return {
+        invites: inviteList.invites.map((invite) => describeInvite(invite, now)),
+        accounts: accountList.accounts,
+      };
+    }, []),
+    "Couldn't load invites and accounts."
+  );
+  const invites = listed.data?.invites ?? null;
+  const accounts = listed.data?.accounts ?? null;
+  const load = listed.reload;
 
   const createInvite = async () => {
     setCreating(true);
@@ -516,7 +512,7 @@ export function InvitesSettings() {
       // The server builds the link from FETCH_WEB_PUBLIC. Without it, this
       // page's own address is the next best guess.
       setNewUrl(url ?? `${window.location.origin}/invite/${invite.code}`);
-      await load();
+      load();
     } catch (err) {
       setError(userMessage(err, "Could not create an invite."));
     } finally {
@@ -558,7 +554,7 @@ export function InvitesSettings() {
         </button>
       </div>
       {newUrl && <NewInvite url={newUrl} />}
-      {loadError && <SectionError message={loadError} onRetry={() => void load()} />}
+      {listed.error && <SectionError message={listed.error} onRetry={load} />}
       {error && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}
@@ -572,7 +568,7 @@ export function InvitesSettings() {
                 key={account.id}
                 account={account}
                 isMe={account.id === me?.id}
-                onChanged={() => void load()}
+                onChanged={load}
                 // Handing admin on takes this section away from the caller;
                 // asking who they are again is what hides it.
                 onMadeAdmin={refreshAccount}

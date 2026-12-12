@@ -362,3 +362,17 @@ describe("AiSettings raw JSON escape hatch", () => {
     expect(saveAiConfig).not.toHaveBeenCalled();
   });
 });
+
+describe("AiSettings when the config can't be read", () => {
+  it("offers a retry instead of an empty form whose Save would wipe the stored config", async () => {
+    getAiConfig.mockRejectedValueOnce(new Error("offline"));
+    render(<AiSettings />);
+
+    const retry = await screen.findByRole("button", { name: /retry/i });
+    expect(screen.queryByRole("button", { name: /save config/i })).not.toBeInTheDocument();
+
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: /save config/i })).toBeInTheDocument();
+    expect(getAiConfig).toHaveBeenCalledTimes(2);
+  });
+});

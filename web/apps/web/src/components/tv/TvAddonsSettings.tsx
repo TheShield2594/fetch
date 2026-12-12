@@ -1,10 +1,11 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, Plus, Puzzle, RefreshCw, Settings2, Trash2, Wrench } from "lucide-react";
 import { api, type TvAddon } from "../../api";
 import { isOwnAddonManifestUrl, ownAddonManifestUrl } from "../../utils/ownAddon";
 import { useTvProfile } from "./TvProfileContext";
 import { request as apiRequest } from "../../api/client";
+import { useResource } from "../../hooks/useResource";
 import { useOptionalToast } from "../../hooks/useToast";
 import { ConfirmReview } from "../ConfirmReview";
 import { StatusBadge } from "../settings/StatusBadge";
@@ -77,6 +78,9 @@ function AddonLogo({ src }: { src: string | null }) {
  * The addons a profile's TV runs, in the order it lists them. Each change is
  * saved as it is made; the TV picks the list up on its next sync.
  */
+const NO_ADDONS: TvAddon[] = [];
+const loadFailure = (err: unknown) => errorMessage(err, "Couldn't load this profile's addons.");
+
 export function TvAddonsSettings() {
   const { profile, isActive } = useTvProfile();
   const profileId = profile?.id ?? null;
@@ -84,9 +88,6 @@ export function TvAddonsSettings() {
   // toast just names what happened. Never the address — it can hold secrets.
   const toast = useOptionalToast();
 
-  const [addons, setAddons] = useState<TvAddon[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   // A set, not one id: toggling B while A is still saving used to hand A's
   // controls back early, and A finishing then cleared B's busy state.
@@ -99,43 +100,38 @@ export function TvAddonsSettings() {
   const [manifestUrl, setManifestUrl] = useState("");
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  // This profile's key for the signed install URL of this server's own addon.
-  const [profileKey, setProfileKey] = useState<string | null>(null);
 
-  // Inline rather than a shared `load()`, and setting state only once the
-  // request settles, so mounting starts the request without an extra render;
-  // `loading` starts true for the same reason.
-  useEffect(() => {
-    if (!profileId) return;
-    // A newer load (another profile, or a reload) supersedes this one.
-    let cancelled = false;
-    void (async () => {
-      try {
-        // The key comes from the addon config, asked as the profile being set
-        // up (`x-profile-id`, which a profile with no PIN lets any signed-in
-        // member use): another one's TV needs its own signed install URL.
-        const [{ addons: loaded }, addonConfig] = await Promise.all([
-          api.getTvAddons(profileId),
-          (isActive
-            ? api.getAddonConfig()
-            : apiRequest<{ stremioProfileKey?: string | null }>("/addon/config", { headers: { "x-profile-id": profileId } })
-          ).catch(() => null),
-        ]);
-        if (cancelled) return;
-        setAddons(loaded);
-        setProfileKey(addonConfig?.stremioProfileKey ?? null);
-        setLoadError(null);
-      } catch (err) {
-        if (cancelled) return;
-        setLoadError(errorMessage(err, "Couldn't load this profile's addons."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId, isActive]);
+  const listed = useResource(
+    useCallback(async () => {
+      // No profile yet: stay on the spinner until there is one.
+      if (!profileId) return new Promise<never>(() => {});
+      // The key comes from the addon config, asked as the profile being set
+      // up (`x-profile-id`, which a profile with no PIN lets any signed-in
+      // member use): another one's TV needs its own signed install URL.
+      const [{ addons: loaded }, addonConfig] = await Promise.all([
+        api.getTvAddons(profileId),
+        (isActive
+          ? api.getAddonConfig()
+          : apiRequest<{ stremioProfileKey?: string | null }>("/addon/config", { headers: { "x-profile-id": profileId } })
+        ).catch(() => null),
+      ]);
+      return { addons: loaded, profileKey: addonConfig?.stremioProfileKey ?? null };
+    }, [profileId, isActive]),
+    loadFailure
+  );
+  // Another profile's list replaces this one's when it arrives; until then the
+  // last one stays, as it did before.
+  const addons = listed.data?.addons ?? NO_ADDONS;
+  /** This profile's key for the signed install URL of this server's own addon. */
+  const profileKey = listed.data?.profileKey ?? null;
+  const loading = !listed.data && !listed.error;
+  const loadError = listed.error;
+  const { setData } = listed;
+  const setAddons = useCallback(
+    (next: TvAddon[] | ((current: TvAddon[]) => TvAddon[])) =>
+      setData((prev) => prev && { ...prev, addons: typeof next === "function" ? next(prev.addons) : next }),
+    [setData]
+  );
 
   const install = async (url: string, withBrowserFallback: boolean) => {
     if (!profileId) return;

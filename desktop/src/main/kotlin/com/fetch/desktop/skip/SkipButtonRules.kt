@@ -1,39 +1,54 @@
 package com.fetch.desktop.skip
 
+import com.fetch.tv.core.player.PostCreditsTarget
+import com.fetch.tv.core.player.SkipSegmentKind
+import com.fetch.tv.core.player.SkipSegmentRules
+import com.fetch.tv.core.player.SkipSpan
+
 /**
  * The TV's Skip button rules (SkipIntroButton, SkipIntroVisibilityRules): which segment it's
  * for, what it says, where it goes and how long it stays up.
  */
 object SkipButtonRules {
+    // The rules themselves are shared with the TV (`:shared`'s SkipSegmentRules, #1446); these
+    // read a Segment into the shared kinds and keep the desktop's wording.
+
     /** The button's shortest time on screen when left alone, in ms. */
-    const val AUTO_HIDE_MS = 10_000
+    const val AUTO_HIDE_MS = SkipSegmentRules.AUTO_HIDE_MS
 
     /** Its longest: long credits must not keep it up for minutes. */
-    const val MAX_AUTO_HIDE_MS = 120_000
+    const val MAX_AUTO_HIDE_MS = SkipSegmentRules.MAX_AUTO_HIDE_MS
 
-    /** More than this after an episode's credits counts as a scene after them (the TV's 5 s). */
-    const val POST_OUTRO_GAP_SEC = 5.0
+    /** More than this after an episode's credits counts as a scene after them. */
+    const val POST_OUTRO_GAP_SEC = SkipSegmentRules.POST_CREDITS_GAP_SEC
+
+    private fun Segment.span(): SkipSpan = SkipSpan(
+        kind = when (type) {
+            SegmentType.INTRO -> SkipSegmentKind.INTRO
+            SegmentType.RECAP -> SkipSegmentKind.RECAP
+            SegmentType.OUTRO -> SkipSegmentKind.OUTRO
+            SegmentType.MOVIE_CREDITS -> SkipSegmentKind.MOVIE_CREDITS
+            SegmentType.POST_CREDITS -> SkipSegmentKind.POST_CREDITS
+        },
+        startSec = startSec,
+        endSec = endSec,
+    )
 
     /** The segment playing at [position] that the button is for: never a post-credits scene. */
     fun active(segments: List<Segment>, position: Double): Segment? =
-        segments.firstOrNull { it.type != SegmentType.POST_CREDITS && position >= it.startSec && position < it.endSec }
+        SkipSegmentRules.active(segments, position) { it.span() }
 
     /**
      * The post-credits scene skipping [segment] (credits) lands on: IntroDB's own after it, or,
      * when the file goes on more than five seconds after the credits, what's left. Null otherwise.
      */
-    fun followingPostCredits(segment: Segment, segments: List<Segment>, duration: Double): Segment? {
-        if (segment.type != SegmentType.MOVIE_CREDITS && segment.type != SegmentType.OUTRO) return null
-        val explicit = segments.filter {
-            it.type == SegmentType.POST_CREDITS && it.startSec >= segment.endSec && it.endSec > it.startSec &&
-                (duration <= 0 || it.startSec < duration)
-        }.minByOrNull { it.startSec }
-        if (explicit != null) return explicit
-        if (duration > 0 && segment.endSec != Segment.OPEN_END && duration - segment.endSec > POST_OUTRO_GAP_SEC) {
-            return Segment(SegmentType.POST_CREDITS, segment.endSec, duration, provider = "heuristic")
+    fun followingPostCredits(segment: Segment, segments: List<Segment>, duration: Double): Segment? =
+        when (val scene = SkipSegmentRules.followingPostCredits(segment, segments, duration) { it.span() }) {
+            is PostCreditsTarget.Reported -> scene.segment
+            is PostCreditsTarget.Guessed ->
+                Segment(SegmentType.POST_CREDITS, scene.startSec, scene.endSec, provider = "heuristic")
+            null -> null
         }
-        return null
-    }
 
     /** Where Skip goes: the post-credits scene's start when there is one, else the segment's end. */
     fun target(segment: Segment, segments: List<Segment>, duration: Double): Double {
@@ -59,13 +74,8 @@ object SkipButtonRules {
      * countdown ran out only while the controls are up.
      */
     fun visible(hasActive: Boolean, dismissed: Boolean, controlsVisible: Boolean, autoHidden: Boolean): Boolean =
-        hasActive && (!dismissed || controlsVisible) && (!autoHidden || controlsVisible)
+        SkipSegmentRules.visible(hasActive, dismissed, controlsVisible, autoHidden)
 
     /** How long the button stays up when left alone: the segment's length, between 10 s and 2 minutes. */
-    fun autoHideMs(segment: Segment?): Int {
-        if (segment == null) return AUTO_HIDE_MS
-        val length = segment.endSec - segment.startSec
-        if (!length.isFinite() || length <= 0 || segment.endSec == Segment.OPEN_END) return AUTO_HIDE_MS
-        return (length * 1000).coerceAtMost(MAX_AUTO_HIDE_MS.toDouble()).toInt().coerceAtLeast(AUTO_HIDE_MS)
-    }
+    fun autoHideMs(segment: Segment?): Int = SkipSegmentRules.autoHideMs(segment?.span())
 }

@@ -1,6 +1,5 @@
 package com.fetch.tv.ui.screens
 
-import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import com.fetch.tv.R
@@ -39,10 +38,6 @@ class ServerCatalogViewModelTest {
     private val secondPage = row(nextSkip = 100)
 
     private val serverCatalog = mockk<ServerCatalog>()
-    private val context = mockk<Context> {
-        every { getString(R.string.servers_failure_unreachable) } returns "Server unreachable"
-        every { getString(R.string.servers_error_failed) } returns "Couldn't load"
-    }
     private var nowMs = 10_000L
 
     @Before
@@ -60,7 +55,7 @@ class ServerCatalogViewModelTest {
     private fun TestScope.viewModel(): ServerCatalogViewModel {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val handle = SavedStateHandle(mapOf("addonId" to "server.conn1", "catalogId" to "movies"))
-        return ServerCatalogViewModel(handle, serverCatalog, context)
+        return ServerCatalogViewModel(handle, serverCatalog)
     }
 
     @Test
@@ -79,7 +74,7 @@ class ServerCatalogViewModelTest {
         coEvery { serverCatalog.row("conn1", "movies") } throws ServerException(ServerFailure.UNREACHABLE)
         val model = viewModel()
         runCurrent()
-        assertEquals(ScreenState.Error("Server unreachable"), model.state.value)
+        assertEquals(ScreenState.Error(ScreenMessage.Resource(R.string.servers_failure_unreachable)), model.state.value)
 
         coEvery { serverCatalog.row("conn1", "movies") } returns firstPage
         model.reload()
@@ -95,7 +90,7 @@ class ServerCatalogViewModelTest {
         val model = viewModel()
         runCurrent()
 
-        assertEquals(ScreenState.Error("Couldn't load"), model.state.value)
+        assertEquals(ScreenState.Error(ScreenMessage.Resource(R.string.servers_error_failed)), model.state.value)
     }
 
     @Test

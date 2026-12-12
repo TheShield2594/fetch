@@ -465,7 +465,7 @@ fun CatalogSeeAllScreen(
             // A media server that failed to load isn't an empty catalog: say why and offer Retry.
             // Nothing else on the screen can take focus, so Retry does.
             ErrorState(
-                message = serverError.message,
+                message = serverError.message.text(),
                 onRetry = serverCatalog::reload,
                 requestInitialFocus = true,
                 modifier = stateModifier.height(emptyHeight)

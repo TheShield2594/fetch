@@ -74,6 +74,7 @@ import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.ui.components.LoadingIndicator
 import com.fetch.tv.ui.components.ErrorState
 import com.fetch.tv.ui.screens.ScreenState
+import com.fetch.tv.ui.screens.text
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.util.contentTextDirection
 import com.fetch.tv.R
@@ -138,7 +139,7 @@ fun CollectionManagementScreen(
         }
         is ScreenState.Error -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                ErrorState(message = state.message, onRetry = viewModel::retry, requestInitialFocus = true)
+                ErrorState(message = state.message.text(), onRetry = viewModel::retry, requestInitialFocus = true)
             }
             return
         }

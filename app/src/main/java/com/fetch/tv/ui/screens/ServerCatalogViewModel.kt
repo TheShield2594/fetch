@@ -1,6 +1,5 @@
 package com.fetch.tv.ui.screens
 
-import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,7 +13,6 @@ import com.fetch.tv.domain.model.mergeCatalogPage
 import com.fetch.tv.domain.model.nextCatalogSkip
 import com.fetch.tv.data.mediaserver.messageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,8 +25,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class ServerCatalogViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val serverCatalog: ServerCatalog,
-    @ApplicationContext private val context: Context
+    private val serverCatalog: ServerCatalog
 ) : ViewModel() {
     private val collection = ServerItemRef.parse(savedStateHandle.get<String>("itemId"))
     private val connectionId = savedStateHandle.get<String>("addonId")?.let(ServerCatalog::connectionIdFromAddonId)
@@ -69,7 +66,7 @@ class ServerCatalogViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                ScreenState.Error(context.getString(error.serverFailure().messageRes()))
+                ScreenState.Error(ScreenMessage.Resource(error.serverFailure().messageRes()))
             }
         }
     }

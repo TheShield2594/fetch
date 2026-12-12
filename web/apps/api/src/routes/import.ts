@@ -26,6 +26,7 @@ import {
   type ListEntry,
 } from "../lib/external-import.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { NON_BLANK, nullable } from "../lib/request-schema.js";
 
 const TMDB_LOOKUP_CONCURRENCY = 5;
 
@@ -72,17 +73,10 @@ const resolveImdbIdByTitle = async (
 const importRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: unknown }>("/import/external", async (request, reply) => {
+  app.post<{ Body: ExternalImportBody }>("/import/external", { schema: { body: externalImportBodySchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { format?: unknown; csv?: unknown; listName?: unknown } | null;
-    const format = body?.format;
-    const csv = typeof body?.csv === "string" ? body.csv : "";
-
-    if (!isExternalFormat(format)) {
-      return reply.code(400).send({ error: `format must be one of: ${EXTERNAL_FORMATS.join(", ")}` });
-    }
-    if (!csv.trim()) return reply.code(400).send({ error: "csv is required" });
-    const listName = importListName(body?.listName);
+    const { format, csv } = request.body;
+    const listName = importListName(request.body.listName);
     if (format === "imdb-list" && !listName) {
       return reply.code(400).send({ error: "listName is required for an IMDb list" });
     }
@@ -142,8 +136,20 @@ const EXTERNAL_FORMATS = [
   "simkl",
 ] as const;
 type ExternalFormat = (typeof EXTERNAL_FORMATS)[number];
-const isExternalFormat = (value: unknown): value is ExternalFormat =>
-  typeof value === "string" && (EXTERNAL_FORMATS as readonly string[]).includes(value);
+
+// listName is trimmed and bounded by importListName; only the IMDb list
+// format needs one, which the handler checks.
+const externalImportBodySchema = {
+  type: "object",
+  required: ["format", "csv"],
+  properties: {
+    format: { type: "string", enum: EXTERNAL_FORMATS },
+    csv: { type: "string", pattern: NON_BLANK },
+    listName: nullable({}, "string"),
+  },
+} as const;
+
+type ExternalImportBody = { format: ExternalFormat; csv: string; listName?: string | null };
 
 /** `listed`: titles added to the watchlist or a list. */
 type ExternalImportSummary = { imported: number; ratingsImported: number; listed: number; skipped: number };

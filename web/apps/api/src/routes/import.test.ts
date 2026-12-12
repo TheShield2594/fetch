@@ -125,6 +125,18 @@ describe("POST /import/external — lists and bad files", () => {
     expect(response.json().code).toBe("bad_format");
   });
 
+  it("refuses an unknown format or a blank file before reading it (#1434)", async () => {
+    const app = await buildApp();
+
+    const unknown = await app.inject({ method: "POST", url: "/import/external", payload: { format: "netflix", csv: "a,b\n1,2" } });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json().error).toMatch(/^format must be one of: letterboxd-diary, /);
+
+    const blank = await app.inject({ method: "POST", url: "/import/external", payload: { format: "simkl", csv: " \n " } });
+    expect(blank.statusCode).toBe(400);
+    expect(blank.json()).toEqual({ error: "csv must not be empty" });
+  });
+
   it("needs a list name for an IMDb list, and fills that list", async () => {
     const app = await buildApp();
     const csv = "Position,Const,Title,Title Type\n1,tt0111161,A Film,Movie\n2,tt0903747,A Show,TV Series";

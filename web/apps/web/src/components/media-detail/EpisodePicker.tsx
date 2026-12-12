@@ -72,7 +72,7 @@ export function EpisodePicker({
   return (
     <div className="flex gap-3">
       <div className="min-w-0 flex-1">
-        <label htmlFor={seasonId} className={LABEL_CLASS} style={{ color: "var(--text-mute)" }}>Season</label>
+        <label htmlFor={seasonId} className={`${LABEL_CLASS} text-ink-mute`}>Season</label>
         {current ? (
           <select
             id={seasonId}
@@ -100,7 +100,7 @@ export function EpisodePicker({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <label htmlFor={episodeId} className={LABEL_CLASS} style={{ color: "var(--text-mute)" }}>Episode</label>
+        <label htmlFor={episodeId} className={`${LABEL_CLASS} text-ink-mute`}>Episode</label>
         {current ? (
           <select
             id={episodeId}

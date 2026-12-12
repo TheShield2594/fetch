@@ -205,8 +205,7 @@ export function ShelfSelectionToolbar({
                   close();
                   void addTo(list);
                 }}
-                className={ACTION_MENU_ITEM}
-                style={{ color: "var(--text-dim)" }}
+                className={`${ACTION_MENU_ITEM} text-ink-dim`}
               >
                 <span className="truncate">{listDisplayName(list)}</span>
               </button>

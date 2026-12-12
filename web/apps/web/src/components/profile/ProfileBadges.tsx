@@ -27,11 +27,11 @@ export function ProfileBadges({
     <span className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {isActive && <span className={`${CHIP} bg-accent-500/10 text-accent-text`}>In use</span>}
       {isPrimary && (
-        <span className={CHIP} style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>Primary</span>
+        <span className={`${CHIP} bg-surface-strong text-ink-dim`}>Primary</span>
       )}
       {isKids && <KidsChip />}
       {showPin && profile.hasPin && (
-        <span className={CHIP} style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>
+        <span className={`${CHIP} bg-surface-strong text-ink-dim`}>
           <Lock size={11} aria-hidden="true" /> PIN
         </span>
       )}

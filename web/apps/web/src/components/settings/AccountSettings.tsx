@@ -341,7 +341,7 @@ export function AccountSettings() {
 
       {account && (
         <>
-          <section aria-labelledby="account-password" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
+          <section aria-labelledby="account-password" className={`${DIVIDED} border-line`}>
             <h3 id="account-password" className={`${SUBHEADING} text-ink`}>Change password</h3>
             <ChangePasswordForm
               onChanged={() => {
@@ -351,7 +351,7 @@ export function AccountSettings() {
             />
           </section>
 
-          <section aria-labelledby="account-2fa" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
+          <section aria-labelledby="account-2fa" className={`${DIVIDED} border-line`}>
             <h3 id="account-2fa" className={`${SUBHEADING} text-ink`}>Two-factor sign-in</h3>
             <TwoFactorSettings
               username={account.username}
@@ -362,17 +362,17 @@ export function AccountSettings() {
             />
           </section>
 
-          <section aria-labelledby="account-signins" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
+          <section aria-labelledby="account-signins" className={`${DIVIDED} border-line`}>
             <h3 id="account-signins" className={`${SUBHEADING} text-ink`}>Where you&apos;re signed in</h3>
             <SignInsSettings epoch={epoch} onChanged={changed} />
           </section>
 
-          <section aria-labelledby="account-activity" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
+          <section aria-labelledby="account-activity" className={`${DIVIDED} border-line`}>
             <h3 id="account-activity" className={`${SUBHEADING} text-ink`}>Recent activity</h3>
             <ActivitySettings epoch={epoch} />
           </section>
 
-          <section aria-labelledby="account-delete" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
+          <section aria-labelledby="account-delete" className={`${DIVIDED} border-line`}>
             <h3 id="account-delete" className={`${SUBHEADING} text-ink`}>Delete account</h3>
             <DeleteAccount isAdmin={account.isAdmin} totpEnabled={account.totpEnabled === true} />
           </section>

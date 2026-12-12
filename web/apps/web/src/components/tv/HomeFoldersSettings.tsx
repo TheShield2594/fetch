@@ -707,7 +707,7 @@ function FolderEditor({
           onChange={(tileShape) => onChange({ ...folder, tileShape })}
           className="max-w-[15rem]"
         />
-        <button type="button" onClick={onClose} aria-label="Close folder" className={iconButton} style={{ color: "var(--text-mute)" }}>
+        <button type="button" onClick={onClose} aria-label="Close folder" className={`${iconButton} text-ink-mute`}>
           <X size={16} />
         </button>
       </div>
@@ -868,7 +868,7 @@ function RowSettings({
         <Field label="Row name, as the TV shows it" className="min-w-[12rem] flex-1">
           <input value={collection.title} onChange={(e) => onChange({ ...collection, title: e.target.value })} aria-label="Folder row title" className={inputClass} style={inputStyle} />
         </Field>
-        <button type="button" onClick={onClose} aria-label="Close row settings" className={iconButton} style={{ color: "var(--text-mute)" }}>
+        <button type="button" onClick={onClose} aria-label="Close row settings" className={`${iconButton} text-ink-mute`}>
           <X size={16} />
         </button>
       </div>

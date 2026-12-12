@@ -22,6 +22,42 @@ import { deleteSecretKv, writeSecretKv } from "../lib/secret-store.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { failuresFrom, getJobRuns } from "../lib/job-status.js";
 import { isJobRunnable, runJobNow } from "../lib/job-registry.js";
+import { nullable } from "../lib/request-schema.js";
+
+// Every field is optional, as the form may post any of them; a blank or null
+// one is left as it is. Whether a code is a real language or region, and
+// whether a streaming service is one Discover knows, is checked by hand below,
+// after normalising, with messages that name the expected format.
+const preferencesBodySchema = {
+  type: "object",
+  properties: {
+    language: nullable({}, "string"),
+    region: nullable({}, "string"),
+    spoilerProtection: nullable({}, "boolean"),
+    streamingProviders: { type: "array", items: { type: "string" } },
+  },
+} as const;
+
+type PreferencesBody = {
+  language?: string | null;
+  region?: string | null;
+  spoilerProtection?: boolean | null;
+  streamingProviders?: string[];
+};
+
+// An API key. TMDB's must not be blank, which is checked after trimming;
+// for OMDB and RPDB a blank key clears the saved one.
+const apiKeyBodySchema = {
+  type: "object",
+  required: ["apiKey"],
+  properties: { apiKey: { type: "string" } },
+} as const;
+
+// OMDB's form clears the key by sending nothing at all.
+const optionalApiKeyBodySchema = {
+  type: "object",
+  properties: { apiKey: nullable({}, "string") },
+} as const;
 /**
  * The account's preferences as both routes answer with them. Discover's
  * streaming services are read back through the catalog, so a key dropped from
@@ -51,27 +87,22 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
     availableProviders: Object.entries(STREAMING_PROVIDERS).map(([key, val]) => ({ key, ...val })),
   }));
 
-  app.post<{ Body: unknown }>("/settings/preferences", async (request, reply) => {
+  const preferencesOptions = { schema: { body: preferencesBodySchema } };
+  app.post<{ Body: PreferencesBody }>("/settings/preferences", preferencesOptions, async (request, reply) => {
     const owner = await ownerForRequest(request);
-    const body = request.body as {
-      language?: unknown;
-      region?: unknown;
-      spoilerProtection?: unknown;
-      streamingProviders?: unknown;
-    } | null;
-    if (!body) return reply.code(400).send({ error: "Body is required" });
+    const body = request.body;
 
     // Checked before anything is written, so a bad list fails the whole post
     // rather than landing after the fields beside it were saved.
     let streamingProviders: string[] | undefined;
     if (body.streamingProviders !== undefined) {
-      const raw: unknown = body.streamingProviders;
-      if (!Array.isArray(raw) || !raw.every((key) => typeof key === "string" && Object.hasOwn(STREAMING_PROVIDERS, key))) {
+      const raw = body.streamingProviders;
+      if (!raw.every((key) => Object.hasOwn(STREAMING_PROVIDERS, key))) {
         return reply.code(400).send({
           error: `streamingProviders must be a list of: ${Object.keys(STREAMING_PROVIDERS).join(", ")}`,
         });
       }
-      streamingProviders = [...new Set(raw as string[])];
+      streamingProviders = [...new Set(raw)];
       if (streamingProviders.length > MAX_DISCOVER_PROVIDERS) {
         return reply.code(400).send({ error: `Choose at most ${MAX_DISCOVER_PROVIDERS} streaming services` });
       }
@@ -135,13 +166,9 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
     return { configured: !!apiKey, source };
   });
 
-  app.post<{ Body: unknown }>("/tmdb/key", { preHandler: requireAdmin }, async (request, reply) => {
-    const body = request.body as { apiKey?: unknown } | null;
-    if (!body || typeof body.apiKey !== "string") {
-      return reply.code(400).send({ error: "apiKey must be a string" });
-    }
-
-    const apiKey = body.apiKey.trim();
+  const keyOptions = { preHandler: requireAdmin, schema: { body: apiKeyBodySchema } };
+  app.post<{ Body: { apiKey: string } }>("/tmdb/key", keyOptions, async (request, reply) => {
+    const apiKey = request.body.apiKey.trim();
     if (!apiKey) {
       return reply.code(400).send({ error: "apiKey is required" });
     }
@@ -182,9 +209,9 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
     return { configured: !!apiKey };
   });
 
-  app.post<{ Body: unknown }>("/omdb/key", { preHandler: requireAdmin }, async (request, reply) => {
-    const body = request.body as { apiKey?: unknown } | null;
-    const apiKey = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
+  const omdbKeyOptions = { preHandler: requireAdmin, schema: { body: optionalApiKeyBodySchema } };
+  app.post<{ Body: { apiKey?: string | null } }>("/omdb/key", omdbKeyOptions, async (request, reply) => {
+    const apiKey = request.body.apiKey?.trim() ?? "";
     if (!apiKey) {
       await deleteSecretKv(OMDB_API_KEY_KV);
       return { configured: false };
@@ -217,13 +244,8 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
     return { configured: !!apiKey, hasKey: !!apiKey };
   });
 
-  app.post<{ Body: unknown }>("/rpdb/key", { preHandler: requireAdmin }, async (request, reply) => {
-    const body = request.body as { apiKey?: unknown } | null;
-    if (!body || typeof body.apiKey !== "string") {
-      return reply.code(400).send({ error: "apiKey must be a string" });
-    }
-
-    const apiKey = body.apiKey.trim();
+  app.post<{ Body: { apiKey: string } }>("/rpdb/key", keyOptions, async (request) => {
+    const apiKey = request.body.apiKey.trim();
     if (!apiKey) {
       await deleteSecretKv(RPDB_API_KEY_KV);
       return { configured: false };

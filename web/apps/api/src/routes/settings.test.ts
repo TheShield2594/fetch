@@ -634,4 +634,37 @@ describe("settings routes", () => {
       ]);
     });
   });
+
+  // What a malformed request is told, now that the schemas answer it (#1434).
+  describe("request checks", () => {
+    it.each([
+      ["/settings/preferences", { language: 42 }, "language must be a string"],
+      ["/settings/preferences", { spoilerProtection: "yes" }, "spoilerProtection must be a boolean"],
+      ["/settings/preferences", { streamingProviders: "netflix" }, "streamingProviders must be an array"],
+      ["/tmdb/key", {}, "apiKey is required"],
+      ["/tmdb/key", { apiKey: 42 }, "apiKey must be a string"],
+      ["/rpdb/key", {}, "apiKey is required"],
+      ["/omdb/key", { apiKey: 42 }, "apiKey must be a string"],
+    ])("POST %s with %j: %s", async (url, payload, error) => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url, payload });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+      expect(setLanguageSetting).not.toHaveBeenCalled();
+      expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.kV.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("leaves a null field as it is", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/settings/preferences", payload: { language: null, region: null } });
+
+      expect(res.statusCode).toBe(200);
+      expect(setLanguageSetting).not.toHaveBeenCalled();
+      expect(setRegionSetting).not.toHaveBeenCalled();
+    });
+  });
 });

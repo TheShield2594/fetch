@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ExternalLink, Star } from "lucide-react";
 import { api, ApiError, type MediaType, type RatingType } from "../../api";
 import { ImdbLogo, RtLogo, McIcon, TmdbLogo } from "./RatingLogos";
@@ -8,6 +8,7 @@ import { STARS_MAX, formatStars } from "../../utils/rating";
 import type { ShowToast } from "../../hooks/useToast";
 import { KICKER } from "../typography";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useResource } from "../../hooks/useResource";
 
 /**
  * The TMDB link, as the last entry of the ratings row.
@@ -130,10 +131,7 @@ export function StarRating({
   /** The title, for that message. */
   subject?: string | undefined;
 }) {
-  const [userRating, setUserRating] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   // What this control is currently about. A cancelled flag can't carry a
   // request across a change of subject: the next effect resets it before the
@@ -145,27 +143,25 @@ export function StarRating({
   identityRef.current = identity;
   const isCurrent = (requested: string) => identityRef.current === requested;
 
-  const load = useCallback(async () => {
-    const requested = `${type}:${imdbId}`;
+  const loadRating = useCallback(async (): Promise<number | null> => {
     try {
       const res = await api.getRating(type, imdbId);
       // `{ rating: null }` is "not rated yet", as a 404 is.
-      if (isCurrent(requested)) setUserRating(res.rating?.rating ?? null);
+      return res.rating?.rating ?? null;
     } catch (err) {
-      if (isCurrent(requested)) {
-        // A title you haven't rated is the common case, not a failure.
-        if (err instanceof ApiError && err.status === 404) setUserRating(null);
-        else setLoadError(userMessage(err, "Couldn't load your rating."));
-      }
-    } finally {
-      if (isCurrent(requested)) setLoaded(true);
+      // A title you haven't rated is the common case, not a failure.
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
     }
   }, [type, imdbId]);
-
-  useEffect(() => {
-    setUserRating(null); setLoaded(false); setLoadError(null);
-    void load();
-  }, [load]);
+  // A newer title's request drops the older one's answer, so a reply is only
+  // ever drawn for the title it was asked about.
+  const rating = useResource(loadRating, "Couldn't load your rating.");
+  const loaded = !rating.loading;
+  const loadError = rating.error;
+  // Nothing from the previous title while this one's rating is on its way.
+  const userRating = rating.loading ? null : (rating.data ?? null);
+  const setUserRating = rating.setData;
 
   const handleRate = async (rating: number) => {
     if (saving) return;
@@ -200,10 +196,7 @@ export function StarRating({
     }
   };
 
-  const retryLoadRating = useCallback(() => {
-    setLoadError(null); setLoaded(false);
-    void load();
-  }, [load]);
+  const retryLoadRating = rating.reload;
 
   // The hint names the gesture the reader has: a phone taps.
   const coarse = useMediaQuery("(pointer: coarse)");

@@ -143,12 +143,12 @@ function BadgePreview({
         style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
       >
         {showAddon && (
-          <p className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+          <p className="text-xs font-semibold text-ink-dim">
             Your addon
           </p>
         )}
         {placement === "TOP" && badgeRow}
-        <p className="break-all font-mono text-xs" style={{ color: "var(--text)" }}>
+        <p className="break-all font-mono text-xs text-ink">
           {release || "—"}
         </p>
         {placement !== "TOP" && badgeRow}
@@ -156,7 +156,7 @@ function BadgePreview({
           {badges.length > 0 ? `Badges: ${badges.map((badge) => badge.name).join(", ")}` : "No badges match."}
         </figcaption>
       </figure>
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         {badges.length === 0 ? "No badge of the pack in use matches that name. " : ""}
         Badge pictures from other sites may show as names here; the TV shows the pictures.
       </p>
@@ -225,10 +225,10 @@ function PackBadges({
                 <span className="flex min-w-0 items-center gap-2">
                   <BadgeChip badge={filter} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm" style={{ color: "var(--text)" }}>
+                    <span className="block truncate text-sm text-ink">
                       {filter.name}
                     </span>
-                    <span className="block truncate text-2xs" style={{ color: "var(--text-mute)" }}>
+                    <span className="block truncate text-2xs text-ink-mute">
                       {issue === "tv-skips" ? (
                         <span className="inline-flex items-center gap-1 text-warning">
                           <AlertTriangle size={11} aria-hidden="true" /> The TV skips this one: its pattern needs syntax RE2 lacks (lookaround, backreferences) or is too long.
@@ -258,7 +258,7 @@ function PackBadges({
         </button>
       )}
       {matches.length === 0 && (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           No badge in this pack is called that.
         </p>
       )}
@@ -435,7 +435,7 @@ function BadgeForm({
             style={inputStyle}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: "var(--text-dim)" }}>
+        <div className="flex flex-wrap items-center gap-4 text-xs text-ink-dim">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={draft.tagColor !== ""} onChange={(e) => set({ tagColor: e.target.checked ? DEFAULT_TAG_COLOR : "" })} />
             Colour tag
@@ -511,7 +511,7 @@ function BadgeForm({
           {others.map((badge) => (
             <BadgeChip key={badge.imageURL.trim() || badge.name} badge={badge} />
           ))}
-          <span className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <span className="text-xs text-ink-mute">
             {draft.pattern.trim() === "" || patternError
               ? ""
               : draftMatches
@@ -577,10 +577,10 @@ function CustomPackBadges({
             >
               <BadgeChip badge={filter} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm" style={{ color: "var(--text)" }}>
+                <span className="block truncate text-sm text-ink">
                   {filter.name}
                 </span>
-                <span className="block truncate font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
+                <span className="block truncate font-mono text-2xs text-ink-mute">
                   {filter.pattern}
                   {groupName.get(filter.groupId) ? ` · ${groupName.get(filter.groupId)}` : ""}
                 </span>
@@ -742,14 +742,14 @@ export function StreamBadgesEditor({
           <h5 className={subHeading} style={{ color: "var(--text)" }}>
             Packs ({rules.imports.length} of {STREAM_BADGE_IMPORT_LIMIT})
           </h5>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-0.5 text-xs text-ink-mute">
             A pack is a list of badges, each shown on streams whose name matches its pattern. The TV uses one pack at a time,
             so badges you make here show only while Custom badges is the pack in use.
           </p>
         </div>
 
         {rules.imports.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             No badge packs yet. Add one below.
           </p>
         ) : (
@@ -774,10 +774,10 @@ export function StreamBadgesEditor({
                     >
                       {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }} title={pack.sourceUrl}>
+                        <span className="block truncate text-sm font-medium text-ink" title={pack.sourceUrl}>
                           {label}
                         </span>
-                        <span className="block text-xs" style={{ color: "var(--text-mute)" }}>
+                        <span className="block text-xs text-ink-mute">
                           {isActive ? "In use · " : ""}
                           {enabled} of {pack.filters.length} badges on
                         </span>
@@ -845,7 +845,7 @@ export function StreamBadgesEditor({
         {!custom &&
           (making ? (
             <div className="space-y-2">
-              <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="text-xs text-ink-mute">
                 Your first badge makes a pack called Custom badges. It counts towards the {STREAM_BADGE_IMPORT_LIMIT} packs.
               </p>
               <BadgeForm pack={null} onSubmit={startCustom} onCancel={() => setMaking(false)} />
@@ -857,7 +857,7 @@ export function StreamBadgesEditor({
           ))}
 
         <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
-          <div role="radiogroup" aria-label="Add a pack from" className="flex flex-wrap gap-4 text-sm" style={{ color: "var(--text)" }}>
+          <div role="radiogroup" aria-label="Add a pack from" className="flex flex-wrap gap-4 text-sm text-ink">
             <label className="flex items-center gap-2">
               <input type="radio" name={`${urlId}-mode`} checked={mode === "url"} onChange={() => setMode("url")} /> An address
             </label>

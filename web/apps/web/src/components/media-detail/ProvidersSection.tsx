@@ -95,7 +95,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
       <div className="space-y-2.5">
         {groups.map((group) => (
           <div key={group.label} className="flex flex-wrap items-center gap-2">
-            <span className="w-12 flex-none text-xs font-semibold" style={{ color: "var(--text-mute)" }}>
+            <span className="w-12 flex-none text-xs font-semibold text-ink-mute">
               {group.label}
             </span>
             <ul className="flex min-w-0 flex-1 flex-wrap gap-2" aria-label={group.label}>
@@ -109,7 +109,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
                   {provider.logo ? (
                     <img src={provider.logo} alt="" className="h-4 w-4 rounded" />
                   ) : (
-                    <MonitorPlay className="h-3.5 w-3.5" style={{ color: "var(--text-mute)" }} />
+                    <MonitorPlay className="h-3.5 w-3.5 text-ink-mute" />
                   )}
                   {provider.name}
                   {withAds && <span style={{ color: "var(--text-mute)" }}>· with ads</span>}

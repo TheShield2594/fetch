@@ -57,7 +57,7 @@ async function fetchManifestInBrowser(manifestUrl: string): Promise<unknown> {
 function AddonLogo({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
-    return <Puzzle size={20} className="flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />;
+    return <Puzzle size={20} className="flex-none text-ink-mute" aria-hidden="true" />;
   }
   return (
     // onError is a load event, not a user interaction.
@@ -292,7 +292,7 @@ export function TvAddonsSettings() {
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to manage its addons.
       </p>
     );
@@ -303,13 +303,13 @@ export function TvAddonsSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         The Stremio addons {profile?.name ? `${profile.name}'s` : "this profile's"} TV uses, top to bottom in the
         order the TV lists them. Changes reach the TV the next time it syncs.
       </p>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading addons…
         </div>
       ) : loadError ? (
@@ -317,7 +317,7 @@ export function TvAddonsSettings() {
           <AlertCircle size={16} /> {loadError}
         </p>
       ) : addons.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           No addons yet. Add one by its manifest address below.
         </p>
       ) : (
@@ -343,15 +343,15 @@ export function TvAddonsSettings() {
                 />
                 <AddonLogo key={addon.logo ?? ""} src={addon.logo} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+                  <span className="block truncate text-sm font-medium text-ink">
                     {addon.name}
                     {addon.version && (
-                      <span className="ml-2 font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
+                      <span className="ml-2 font-mono text-2xs text-ink-mute">
                         v{addon.version}
                       </span>
                     )}
                   </span>
-                  <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                  <span className="block truncate text-xs text-ink-mute">
                     {hostOf(addon.manifestUrl)}
                     {addon.resources.length > 0 && ` · ${addon.resources.join(", ")}`}
                     {addon.catalogs.length > 0 &&
@@ -360,7 +360,7 @@ export function TvAddonsSettings() {
                 </span>
                 {!addon.reachable && <StatusBadge ok={false} label="Couldn't read manifest" />}
                 <span className="ml-auto flex items-center gap-1">
-                  <label className="flex items-center gap-2 px-1 text-xs" style={{ color: "var(--text-dim)" }}>
+                  <label className="flex items-center gap-2 px-1 text-xs text-ink-dim">
                     <input
                       type="checkbox"
                       role="switch"
@@ -519,7 +519,7 @@ export function TvAddonsSettings() {
             className={inputClass}
             style={inputStyle}
           />
-          <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-xs text-ink-mute">
             The address an addon's Install button gives you, ending in /manifest.json. stremio:// links work too.
           </p>
         </div>

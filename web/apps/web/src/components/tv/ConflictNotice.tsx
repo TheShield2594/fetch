@@ -31,12 +31,12 @@ export function ConflictNotice({
           is saved yet, and your edits are still here. Pick which to keep for:
         </span>
       </p>
-      <ul className="list-disc space-y-0.5 pl-9 text-xs" style={{ color: "var(--text-dim)" }}>
+      <ul className="list-disc space-y-0.5 pl-9 text-xs text-ink-dim">
         {labels.map((label) => (
           <li key={label}>{label}</li>
         ))}
       </ul>
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         Your other changes are saved either way.
       </p>
       <div className="flex flex-wrap gap-2">

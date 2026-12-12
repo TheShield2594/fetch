@@ -57,7 +57,7 @@ export function NowWatchingHero({
     <h2 className={`mt-1 truncate ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>{checkin.name}</h2>
   );
   const episode = checkin.season != null && checkin.episode != null && (
-    <p className="mt-1 text-sm" style={{ color: "var(--text-dim)" }}>
+    <p className="mt-1 text-sm text-ink-dim">
       S{String(checkin.season).padStart(2, "0")}:E{String(checkin.episode).padStart(2, "0")}
     </p>
   );
@@ -72,7 +72,7 @@ export function NowWatchingHero({
         className="min-w-0 flex-1"
       />
       {minutesLeft !== null && (
-        <span className="meta-row flex-none" style={{ color: "var(--text-dim)" }}>
+        <span className="meta-row flex-none text-ink-dim">
           {minutesLeft} min left
         </span>
       )}

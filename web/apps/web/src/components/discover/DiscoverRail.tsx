@@ -71,7 +71,7 @@ export function DiscoverRail({
           <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
             {title}
           </h2>
-          <p className="mt-0.5 truncate text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="mt-0.5 truncate text-sm text-ink-dim">
             {reason}
           </p>
         </div>

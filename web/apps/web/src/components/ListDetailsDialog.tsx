@@ -73,11 +73,11 @@ function SmartRulesEditor({ initial, onChange }: { initial?: SmartListRules | un
       <SegmentedControl label="Type" options={MEDIA} value={mediaType} onChange={setMediaType} className="max-w-[12rem]" />
       <DiscoverFilterEditor mediaType={mediaType} initial={initial} onChange={setDiscover} />
       <div>
-        <p className="mb-1.5 text-xs font-medium" style={{ color: "var(--text-dim)" }}>Preview</p>
+        <p className="mb-1.5 text-xs font-medium text-ink-dim">Preview</p>
         <div className="rounded-lg p-2" style={{ background: "var(--surface)" }}>
           <SourcePreview key={JSON.stringify(source)} source={source} />
         </div>
-        <p className="meta mt-1" style={{ color: "var(--text-mute)" }}>
+        <p className="meta mt-1 text-ink-mute">
           The first 100 titles TMDB gives for these filters, refreshed daily.
         </p>
       </div>
@@ -237,7 +237,7 @@ export function ListDetailsDialog({
             <SegmentedControl label="Kind of list" options={KINDS} value={kind} onChange={setKind} className="max-w-[16rem]" />
           )}
           <div>
-            <label htmlFor={nameId} className="mb-1 block text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+            <label htmlFor={nameId} className="mb-1 block text-xs font-medium text-ink-dim">
               Name
             </label>
             <input
@@ -250,13 +250,13 @@ export function ListDetailsDialog({
               style={fieldStyle}
             />
             {duplicateOf !== null && (
-              <p className="meta mt-1" style={{ color: "var(--text-mute)" }}>
+              <p className="meta mt-1 text-ink-mute">
                 You already have a list called "{duplicateOf}".
               </p>
             )}
           </div>
           <div>
-            <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+            <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium text-ink-dim">
               Description <span style={{ color: "var(--text-mute)" }}>(optional)</span>
             </label>
             <textarea
@@ -268,12 +268,12 @@ export function ListDetailsDialog({
               className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm field-control"
               style={fieldStyle}
             />
-            <p className="meta mt-1 text-right" style={{ color: "var(--text-mute)" }} aria-live="polite">
+            <p className="meta mt-1 text-right text-ink-mute" aria-live="polite">
               {description.length > LIST_DESCRIPTION_MAX - 40 ? `${LIST_DESCRIPTION_MAX - description.length} left` : ""}
             </p>
           </div>
           {initialRanked !== undefined && (
-            <label className="flex items-start gap-2.5 text-sm" style={{ color: "var(--text-dim)" }}>
+            <label className="flex items-start gap-2.5 text-sm text-ink-dim">
               <input
                 type="checkbox"
                 checked={ranked}

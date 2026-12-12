@@ -20,13 +20,13 @@ function MenuItem({
       onClick={onSelect}
       className="flex w-full items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface)]"
     >
-      <Icon className="mt-0.5 h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} aria-hidden="true" />
+      <Icon className="mt-0.5 h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
       <span className="min-w-0">
-        <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+        <span className="block text-sm font-medium text-ink">
           {label}
         </span>
         {hint && (
-          <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+          <span className="mt-0.5 block text-xs text-ink-mute">
             {hint}
           </span>
         )}

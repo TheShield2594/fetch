@@ -79,7 +79,7 @@ export function EntityPicker({
   if (value) {
     return (
       <div className="flex items-center gap-2 rounded-xl border px-3 py-2" style={rowStyle}>
-        <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{value.name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-ink">{value.name}</span>
         <button type="button" onClick={() => onPick(null)} className="btn-secondary btn-sm">Change</button>
       </div>
     );
@@ -88,7 +88,7 @@ export function EntityPicker({
   return (
     <div>
       <div className="relative">
-        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-mute" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -105,9 +105,9 @@ export function EntityPicker({
         />
       </div>
       {error && <p role="alert" className="mt-1.5 text-xs text-danger">{error}</p>}
-      {searching && results.length === 0 && <p className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>Searching…</p>}
+      {searching && results.length === 0 && <p className="mt-1.5 text-xs text-ink-mute">Searching…</p>}
       {!searching && query.trim().length >= 2 && results.length === 0 && !error && (
-        <p className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>No {noun} by that name.</p>
+        <p className="mt-1.5 text-xs text-ink-mute">No {noun} by that name.</p>
       )}
       {results.length > 0 && (
         <ul id={listId} aria-label={`${noun} results`} className="mt-1.5 max-h-56 space-y-0.5 overflow-y-auto">
@@ -122,8 +122,8 @@ export function EntityPicker({
                   {entity.image && <img src={entity.image} alt="" loading="lazy" className="h-full w-full object-cover" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm" style={{ color: "var(--text)" }}>{entity.name}</span>
-                  {entity.detail && <span className="block truncate text-2xs" style={{ color: "var(--text-mute)" }}>{entity.detail}</span>}
+                  <span className="block truncate text-sm text-ink">{entity.name}</span>
+                  {entity.detail && <span className="block truncate text-2xs text-ink-mute">{entity.detail}</span>}
                 </span>
               </button>
             </li>
@@ -281,7 +281,7 @@ function RegionNote({ region, accountRegion }: { region: string | null | undefin
     ? <Link to="/settings?section=preferences" className="underline underline-offset-2">change in Settings</Link>
     : "change in Settings";
   return (
-    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+    <p className="text-xs text-ink-mute">
       {accountRegion && accountRegion !== region
         ? <>Region: {region}, as saved. Changing a service here uses yours, {accountRegion} ({settings}).</>
         : <>Region: {region} ({settings})</>}
@@ -449,7 +449,7 @@ export function DiscoverFilterEditor({
     <>
       <fieldset>
         <legend className={labelClass} style={labelStyle}>Genres</legend>
-        <p className="mb-1.5 text-xs" style={{ color: "var(--text-mute)" }}>Select a genre once to include it, again to leave it out.</p>
+        <p className="mb-1.5 text-xs text-ink-mute">Select a genre once to include it, again to leave it out.</p>
         <div className="flex flex-wrap gap-1.5">
           {TMDB_GENRES[mediaType].map((genre) => {
             const included = genres.includes(genre.id);

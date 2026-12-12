@@ -29,7 +29,7 @@ const chipStyle = { borderColor: "var(--border-strong)", background: "var(--surf
 
 function Help({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+    <p className="mt-1 text-xs text-ink-mute">
       {children}
     </p>
   );
@@ -179,7 +179,7 @@ export function OrderedPicker({
               }}
             >
               <ReorderControls index={index} count={values.length} label={labelOf(value)} onMove={move} />
-              <span className="font-mono text-2xs" style={{ color: "var(--text-mute)" }}>
+              <span className="font-mono text-2xs text-ink-mute">
                 {index + 1}
               </span>
               <span className="flex-1">{labelOf(value)}</span>
@@ -195,7 +195,7 @@ export function OrderedPicker({
           ))}
         </ol>
       ) : (
-        <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mb-2 text-xs text-ink-mute">
           No preference.
         </p>
       )}
@@ -241,7 +241,7 @@ function CheckGroup<T extends string | number>({
       </legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {options.map((option) => (
-          <label key={String(option.value)} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+          <label key={String(option.value)} className="flex items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={values.includes(option.value)}
@@ -350,7 +350,7 @@ function Section({ title, intro, children }: { title: string; intro: string; chi
         <h5 id={id} className={subHeading} style={{ color: "var(--text)" }}>
           {title}
         </h5>
-        <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-0.5 text-xs text-ink-mute">
           {intro}
         </p>
       </div>
@@ -385,11 +385,11 @@ export function RankingRulesEditor({
   const toggle = (key: BooleanKey, label: string, help?: string) => (
     <label key={key} className={switchRow}>
       <span className="min-w-0">
-        <span className="block text-sm" style={{ color: "var(--text)" }}>
+        <span className="block text-sm text-ink">
           {label}
         </span>
         {help && (
-          <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+          <span className="mt-0.5 block text-xs text-ink-mute">
             {help}
           </span>
         )}
@@ -729,11 +729,11 @@ function RankingRulesTransfer({
       {panel === "copy" && (
         <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
           {profiles === null ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="text-sm text-ink-dim">
               Loading profiles…
             </p>
           ) : profiles.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="text-sm text-ink-dim">
               There's no other profile to copy from.
             </p>
           ) : (

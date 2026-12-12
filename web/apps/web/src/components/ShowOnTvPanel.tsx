@@ -113,7 +113,7 @@ export function ShowOnTvPanel({
     <div className="space-y-1 p-1">
       <label className="flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--surface)]">
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>Home row</span>
+          <span className="block text-sm font-medium text-ink">Home row</span>
           <span className="block text-xs" style={hintStyle}>
             {home.loadError ? "Couldn't check the TV's Home." : onHome ? "On TV Home, as a folder row." : "A folder row on the TV's Home."}
           </span>
@@ -162,7 +162,7 @@ export function ShowOnTvPanel({
 
       <label className="flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--surface)]">
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>Stremio catalog</span>
+          <span className="block text-sm font-medium text-ink">Stremio catalog</span>
           <span className="block text-xs" style={hintStyle}>
             {inStremio ? "In Stremio, as Movies and Series catalogs." : "Movies and Series catalogs in the Stremio addon."}
           </span>

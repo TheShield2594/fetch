@@ -66,7 +66,7 @@ export function SourcePreview({ source, compact = false }: { source: CollectionS
   }, [sourceKey, needsAddonUrl, knownAddonUrl, attempt, asProfileId]);
 
   if (source.provider === "local") {
-    return <p className="text-xs" style={{ color: "var(--text-mute)" }}>Kept on the TV — it can only be previewed there.</p>;
+    return <p className="text-xs text-ink-mute">Kept on the TV — it can only be previewed there.</p>;
   }
   if (needsAddonUrl) {
     return (
@@ -98,7 +98,7 @@ export function SourcePreview({ source, compact = false }: { source: CollectionS
   }
   if (!metas) return <PreviewSkeleton count={compact ? 6 : 8} />;
   if (metas.length === 0) {
-    return <p className="text-xs" style={{ color: "var(--text-mute)" }}>Nothing yet — this would be an empty row.</p>;
+    return <p className="text-xs text-ink-mute">Nothing yet — this would be an empty row.</p>;
   }
   return (
     <ul aria-label={`Preview of ${describeSource(source)}`} className="scrollbar-hide content-in flex gap-2 overflow-x-auto pb-1">
@@ -109,7 +109,7 @@ export function SourcePreview({ source, compact = false }: { source: CollectionS
           className={`flex-none ${compact ? "w-[4.5rem]" : "w-[5.5rem]"}`}
         >
           <Poster src={meta.poster} alt={meta.name} sizes="96px" className="aspect-[2/3] w-full rounded-lg" />
-          {!compact && <p className="mt-1 truncate text-2xs" style={{ color: "var(--text-dim)" }}>{meta.name}</p>}
+          {!compact && <p className="mt-1 truncate text-2xs text-ink-dim">{meta.name}</p>}
         </li>
       ))}
     </ul>

@@ -101,7 +101,7 @@ export function ListMembersPanel({ list, onMessage }: { list: CatalogList; onMes
       style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}
       aria-labelledby={headingId}
     >
-      <h3 id={headingId} className="flex items-center gap-2 font-medium" style={{ color: "var(--text)" }}>
+      <h3 id={headingId} className="flex items-center gap-2 font-medium text-ink">
         <Users className="h-4 w-4" /> Share with profiles
       </h3>
       <p>
@@ -111,7 +111,7 @@ export function ListMembersPanel({ list, onMessage }: { list: CatalogList; onMes
       <ul className="space-y-2">
         {rows.map((row) => (
           <li key={row.profileId} className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text)" }}>{row.name}</span>
+            <span className="min-w-0 flex-1 truncate text-ink">{row.name}</span>
             <SelectField
               aria-label={`Sharing with ${row.name}`}
               value={row.choice}

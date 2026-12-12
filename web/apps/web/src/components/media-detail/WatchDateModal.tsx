@@ -159,7 +159,7 @@ export function WatchDateModal({
       >
         <div className="mb-5 flex items-center justify-between gap-3">
           <h3 id="watch-date-modal-title" className={SECTION_TITLE} style={{ color: "var(--text)" }}>{heading}</h3>
-          <button type="button" onClick={requestClose} aria-label="Close" className="flex-none rounded-lg p-1 hover:opacity-80" style={{ color: "var(--text-mute)" }}>
+          <button type="button" onClick={requestClose} aria-label="Close" className="flex-none rounded-lg p-1 hover:opacity-80 text-ink-mute">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -177,7 +177,7 @@ export function WatchDateModal({
           </div>
         )}
         {target.kind === "episode" && target.fixed && target.name && (
-          <p className="-mt-3 mb-4 truncate text-sm" style={{ color: "var(--text-mute)" }}>{target.name}</p>
+          <p className="-mt-3 mb-4 truncate text-sm text-ink-mute">{target.name}</p>
         )}
 
         {mode === "quick" ? (
@@ -202,7 +202,7 @@ export function WatchDateModal({
                 className="btn-secondary flex-col items-start justify-center gap-0.5 py-3 text-left"
               >
                 <span className="text-sm font-semibold">Release dates</span>
-                <span className="text-2xs" style={{ color: "var(--text-mute)" }}>Each episode as it aired</span>
+                <span className="text-2xs text-ink-mute">Each episode as it aired</span>
               </button>
             ) : (
               <button
@@ -238,7 +238,7 @@ export function WatchDateModal({
               className="btn-secondary flex-col items-start justify-center gap-0.5 py-3 text-left"
             >
               <span className="text-sm font-semibold">Unknown date</span>
-              <span className="text-2xs" style={{ color: "var(--text-mute)" }}>No specific date</span>
+              <span className="text-2xs text-ink-mute">No specific date</span>
             </button>
           </div>
         ) : (

@@ -103,7 +103,7 @@ function FieldLabel({ field, suffix = "" }: { field: TvSettingField; suffix?: st
 function FieldHelp({ text }: { text?: string | undefined }) {
   if (!text) return null;
   return (
-    <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+    <p className="mt-1 text-xs text-ink-mute">
       {text}
     </p>
   );
@@ -159,11 +159,11 @@ function FieldControl({
         <div>
           <label htmlFor={id} className={`${switchRow} h-full`}>
             <span className="min-w-0">
-              <span className="block text-sm" style={{ color: "var(--text)" }}>
+              <span className="block text-sm text-ink">
                 <FieldLabel field={field} />
               </span>
               {field.help && (
-                <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+                <span className="mt-0.5 block text-xs text-ink-mute">
                   {field.help}
                 </span>
               )}
@@ -219,7 +219,7 @@ function FieldControl({
               className="h-9 w-14 cursor-pointer rounded-lg border"
               style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
             />
-            <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+            <label className="flex items-center gap-2 text-xs text-ink-dim">
               <input
                 type="checkbox"
                 checked={transparent}
@@ -252,7 +252,7 @@ function FieldControl({
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {field.options.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+              <label key={option.value} className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={selected.includes(option.value)}
@@ -353,7 +353,7 @@ function FieldWithReset({
     <div className={`grid grid-rows-[1fr_auto] ${wide ? "sm:col-span-2" : ""}`}>
       {children}
       {changed && (
-        <div className="mt-1 flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+        <div className="mt-1 flex items-center gap-2 text-xs text-ink-mute">
           <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />
           <span>Changed from the TV&apos;s default</span>
           <button
@@ -509,7 +509,7 @@ function TvSettingsFormFor({
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to edit its TV settings.
       </p>
     );
@@ -517,7 +517,7 @@ function TvSettingsFormFor({
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading TV settings…
       </div>
     );
@@ -534,7 +534,7 @@ function TvSettingsFormFor({
   return (
     <PendingDraftsContext.Provider value={reportDraft}>
     <div className="space-y-6">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         {SECTION_INTRO[section]} These follow {profile?.name ? `${profile.name}` : "this profile"} to every TV. Ones
         that depend on the TV itself, like refresh-rate matching and audio passthrough, stay on each TV.
         {version === 0 && " Nothing has been synced from a TV yet, so these show the TV's defaults."}
@@ -543,10 +543,10 @@ function TvSettingsFormFor({
       {hasAdvanced && (
         <label htmlFor={advancedId} className={switchRow}>
           <span className="min-w-0">
-            <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+            <span className="block text-sm font-medium text-ink">
               Show advanced settings
             </span>
-            <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+            <span className="mt-0.5 block text-xs text-ink-mute">
               {hiddenCount > 0
                 ? `${hiddenCount} more ${hiddenCount === 1 ? "setting" : "settings"} the TV shows in Advanced mode.`
                 : "Every setting on this page is showing."}
@@ -581,7 +581,7 @@ function TvSettingsFormFor({
                 {group.title}
               </h4>
               {group.help && (
-                <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+                <p className="mt-1 text-xs text-ink-mute">
                   {group.help}
                 </p>
               )}
@@ -666,7 +666,7 @@ function TvSettingsFormFor({
             <h4 id="tv-settings-hidden-titles" className={groupHeading} style={{ color: "var(--text-mute)" }}>
               Not interested
             </h4>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="mt-1 text-xs text-ink-mute">
               Titles this profile hid with "Not interested" on the TV. Restoring one lets the TV suggest it again.
             </p>
           </div>
@@ -683,7 +683,7 @@ function TvSettingsFormFor({
             <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
               Best match ranking
             </h4>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="mt-1 text-xs text-ink-mute">
               How the TV orders streams, and which it picks when auto-play is set to the best match.
             </p>
           </div>
@@ -703,7 +703,7 @@ function TvSettingsFormFor({
             <h4 id="tv-settings-badges" className={groupHeading} style={{ color: "var(--text-mute)" }}>
               Stream badges
             </h4>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="mt-1 text-xs text-ink-mute">
               Pictures on each stream for what its name says: 4K, HDR, Atmos and the like.
             </p>
           </div>

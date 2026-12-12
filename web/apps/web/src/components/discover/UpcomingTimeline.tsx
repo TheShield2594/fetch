@@ -47,7 +47,7 @@ function UpcomingCard({ entry, onOpen }: { entry: CalendarEntry; onOpen: () => v
       </div>
       {/* The badge sits by the title, not on the still, which stays clean. */}
       <p className="mt-2 flex min-w-0 items-center gap-2">
-        <span className="truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>
+        <span className="truncate text-footnote font-semibold text-ink">
           {entry.seriesName}
         </span>
         {badge && (
@@ -59,7 +59,7 @@ function UpcomingCard({ entry, onOpen }: { entry: CalendarEntry; onOpen: () => v
           </span>
         )}
       </p>
-      <p className="meta-row mt-0.5 truncate" style={{ color: "var(--text-dim)" }}>
+      <p className="meta-row mt-0.5 truncate text-ink-dim">
         {label}
         {time ? ` · ${time}` : ""}
       </p>

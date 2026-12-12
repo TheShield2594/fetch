@@ -56,7 +56,7 @@ export function AutoPlayAddonsPicker({
         {label}
       </legend>
       {names === null && (
-        <p className="mb-2 flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+        <p className="mb-2 flex items-center gap-2 text-xs text-ink-dim">
           <DotSpinner size={12} /> Loading addons…
         </p>
       )}
@@ -66,13 +66,13 @@ export function AutoPlayAddonsPicker({
         </p>
       )}
       {names !== null && options.length === 0 && !loadError && (
-        <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mb-2 text-xs text-ink-mute">
           This profile has no addons on the TV yet.
         </p>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {options.map((option) => (
-          <label key={option.name} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+          <label key={option.name} className="flex items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={selected.includes(option.name)}
@@ -85,7 +85,7 @@ export function AutoPlayAddonsPicker({
         ))}
       </div>
       {help && (
-        <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-xs text-ink-mute">
           {help}
         </p>
       )}

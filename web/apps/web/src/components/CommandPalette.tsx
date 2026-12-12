@@ -467,7 +467,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         onAnimationEnd={onExitAnimationEnd}
       >
         <div className="flex flex-none items-center gap-3 px-4 py-3.5" style={{ borderBottom: "1px solid var(--border)" }}>
-          <Search className="h-4 w-4 flex-none" style={{ color: "var(--text-mute)" }} />
+          <Search className="h-4 w-4 flex-none text-ink-mute" />
           <input
             ref={inputRef}
             value={query}
@@ -499,18 +499,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
         <div className="min-h-0 flex-auto overflow-y-auto py-2 sm:max-h-[60vh]">
           {showSearching && (
-            <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>Searching…</p>
+            <p className="px-4 py-3 text-xs text-ink-dim">Searching…</p>
           )}
 
           {!searching && searchError && (
-            <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
+            <p className="px-4 py-3 text-xs text-ink-dim">
               Search isn't working right now.
             </p>
           )}
 
           {/* The way on is the "See all results" row below. */}
           {!searching && !searchError && query.trim() && quickItems === 0 && (
-            <p className="px-4 py-3 text-xs" style={{ color: "var(--text-dim)" }}>
+            <p className="px-4 py-3 text-xs text-ink-dim">
               No quick matches for "{query}".
             </p>
           )}
@@ -564,10 +564,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                       <Poster src={r.poster ?? undefined} alt="" className="h-full w-full" sizes="28px" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{r.name}</p>
+                      <p className="truncate text-sm font-medium text-ink">{r.name}</p>
                       {/* The type is a bare icon on screen, so the option's name
                           would otherwise end at the year. */}
-                      <p className="text-2xs" style={{ color: "var(--text-mute)" }}>
+                      <p className="text-2xs text-ink-mute">
                         {r.year ?? ""}{" "}
                         {r.type === "movie"
                           ? <Film aria-hidden="true" className="inline h-3 w-3" />
@@ -603,20 +603,20 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
                     style={{ background: activeIndex === idx ? "var(--surface-strong)" : "transparent" }}
                   >
-                    <action.icon aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
+                    <action.icon aria-hidden="true" className="h-4 w-4 flex-none text-ink-dim" />
                     {action.description ? (
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                        <span className="block truncate text-sm text-ink">{action.label}</span>
                         {/* Kept out of the option's name, which stays the label, and read as its description. */}
-                        <span id={`${optionId(idx)}-description`} aria-hidden="true" className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                        <span id={`${optionId(idx)}-description`} aria-hidden="true" className="block truncate text-xs text-ink-mute">
                           {action.description}
                         </span>
                       </span>
                     ) : (
-                      <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{action.label}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{action.label}</span>
                     )}
                     {action.hint && (
-                      <span className="min-w-0 truncate text-xs" style={{ color: "var(--text-mute)" }}>{action.hint}</span>
+                      <span className="min-w-0 truncate text-xs text-ink-mute">{action.hint}</span>
                     )}
                   </button>
                 );
@@ -634,8 +634,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
                   style={{ background: activeIndex === seeAllIndex ? "var(--surface-strong)" : "transparent" }}
                 >
-                  <Search aria-hidden="true" className="h-4 w-4 flex-none" style={{ color: "var(--text-dim)" }} />
-                  <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>
+                  <Search aria-hidden="true" className="h-4 w-4 flex-none text-ink-dim" />
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
                     See all results for “{query.trim()}”
                   </span>
                 </button>

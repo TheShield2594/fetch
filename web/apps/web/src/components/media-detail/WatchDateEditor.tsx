@@ -83,7 +83,7 @@ export function WatchDateEditor({
           style={{ border: "1px solid var(--border)", background: "var(--bg-0)", color: "var(--text)" }}
         />
       </div>
-      <label className="flex h-9 items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <label className="flex h-9 items-center gap-2 text-sm text-ink-dim">
         <input
           type="checkbox"
           checked={unknown}

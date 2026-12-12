@@ -82,7 +82,7 @@ export function ShowOnTvMenu({
         >
           <Suspense
             fallback={
-              <p className="flex items-center gap-2 px-4 py-3 text-sm" style={{ color: "var(--text-mute)" }}>
+              <p className="flex items-center gap-2 px-4 py-3 text-sm text-ink-mute">
                 <DotSpinner size={16} /> Loading…
               </p>
             }

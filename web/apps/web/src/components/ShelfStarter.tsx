@@ -105,7 +105,7 @@ export function ShelfStarter({
           <h2 id="shelf-starter" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
             Start your shelf
           </h2>
-          <p className="mt-1 text-callout" style={{ color: "var(--text-dim)" }}>
+          <p className="mt-1 text-callout text-ink-dim">
             {watchlist
               ? "Trending this week. Tap + on anything you want to watch: it goes on your Watchlist, and your TV sees it too."
               : "Trending this week. Open one to add it to a list."}
@@ -115,7 +115,7 @@ export function ShelfStarter({
         <div className="flex items-center gap-3" aria-live="polite">
           {addedCount > 0 && (
             <>
-              <span className="meta-row" style={{ color: "var(--text-mute)" }}>
+              <span className="meta-row text-ink-mute">
                 {addedCount} added
               </span>
               <button type="button" onClick={onDone} disabled={adding} className="btn-primary btn-sm">

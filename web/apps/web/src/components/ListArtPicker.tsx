@@ -47,14 +47,14 @@ export function ListArtPicker({
 
   if (failed) {
     return (
-      <p className="meta" style={{ color: "var(--text-mute)" }}>
+      <p className="meta text-ink-mute">
         The list's art couldn't be loaded, so its cover and backdrop can't be changed right now.
       </p>
     );
   }
   if (!choices) {
     return (
-      <p className="meta flex items-center gap-2" style={{ color: "var(--text-mute)" }}>
+      <p className="meta flex items-center gap-2 text-ink-mute">
         <DotSpinner size={12} /> Loading the list's art…
       </p>
     );
@@ -113,7 +113,7 @@ function ArtGroup({
 
   return (
     <fieldset>
-      <legend className="mb-1.5 block text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+      <legend className="mb-1.5 block text-xs font-medium text-ink-dim">
         {legend}
       </legend>
       <div
@@ -166,7 +166,7 @@ function ArtGroup({
         })}
       </div>
       {choices.length === 0 && (
-        <p className="meta mt-1" style={{ color: "var(--text-mute)" }}>
+        <p className="meta mt-1 text-ink-mute">
           {empty}
         </p>
       )}

@@ -48,7 +48,7 @@ export function HomeRowsPreview() {
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to see its Home rows.
       </p>
     );
@@ -64,11 +64,11 @@ export function HomeRowsPreview() {
           <AlertCircle size={16} /> {error}
         </p>
       ) : rows === null ? (
-        <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading the Home rows…
         </p>
       ) : shown.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           No rows yet: they come from the addons' catalogs and your lists, so add an addon in Sources first.
         </p>
       ) : (
@@ -79,12 +79,12 @@ export function HomeRowsPreview() {
               className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
               style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text)" }}
             >
-              <span className="w-5 flex-none text-right text-xs tabular-nums" style={{ color: "var(--text-mute)" }} aria-hidden="true">
+              <span className="w-5 flex-none text-right text-xs tabular-nums text-ink-mute" aria-hidden="true">
                 {index + 1}
               </span>
               <span className="min-w-0 flex-1 truncate">{row.title}</span>
               {row.addonName && (
-                <span className="hidden flex-none truncate text-xs sm:inline" style={{ color: "var(--text-mute)" }}>
+                <span className="hidden flex-none truncate text-xs sm:inline text-ink-mute">
                   {row.addonName}
                 </span>
               )}
@@ -93,7 +93,7 @@ export function HomeRowsPreview() {
         </ol>
       )}
       {rows !== null && (shown.length > PREVIEW_ROWS || hiddenCount > 0) && (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           {[
             shown.length > PREVIEW_ROWS ? `and ${shown.length - PREVIEW_ROWS} more` : null,
             hiddenCount > 0 ? `${hiddenCount} hidden` : null,

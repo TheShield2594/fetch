@@ -186,7 +186,7 @@ export function CreateProfileFlow({
         </div>
         <div>
           <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>{created.name} is ready</Heading>
-          <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-sm leading-relaxed text-ink-mute">
             Switch to {created.name} now?{created.hasPin ? " The PIN you just set opens it from now on." : ""}
           </p>
         </div>
@@ -208,7 +208,7 @@ export function CreateProfileFlow({
     <form onSubmit={submit} className="space-y-5">
       <div>
         <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>{title}</Heading>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>{subtitle}</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-mute">{subtitle}</p>
       </div>
 
       <div className="flex items-center gap-4">
@@ -251,9 +251,9 @@ export function CreateProfileFlow({
           {/* The title sits directly under the label so jsx-a11y's label rule
               can see it — SwitchRow clears the same check through its
               conditional description — and the description stacks beneath. */}
-          <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+          <span className="block text-sm font-medium text-ink">
             Kids profile
-            <span className="mt-0.5 block text-xs font-normal" style={{ color: "var(--text-mute)" }}>{KIDS_STEP_DESC}</span>
+            <span className="mt-0.5 block text-xs font-normal text-ink-mute">{KIDS_STEP_DESC}</span>
           </span>
         </label>
       )}
@@ -261,9 +261,9 @@ export function CreateProfileFlow({
       <div className="space-y-3">
         <div>
           <label htmlFor={pinId} className={LABEL_CLASS} style={{ color: "var(--text)" }}>
-            PIN <span className="font-normal" style={{ color: "var(--text-mute)" }}>(optional)</span>
+            PIN <span className="font-normal text-ink-mute">(optional)</span>
           </label>
-          <p id={pinHintId} className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p id={pinHintId} className="mt-0.5 text-xs text-ink-mute">
             {MIN_PIN_LENGTH}–{MAX_PIN_LENGTH} digits. Asked for whenever someone opens this profile, here and on the TV.
           </p>
           <div className="mt-2">

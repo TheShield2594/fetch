@@ -60,7 +60,7 @@ export function PageHeader({
             subtitle, and the only line on the screen that describes the whole
             of what is under it. */}
         {summary && (
-          <div className="mt-0.5 text-callout" style={{ color: "var(--text-dim)" }}>
+          <div className="mt-0.5 text-callout text-ink-dim">
             {summary}
           </div>
         )}

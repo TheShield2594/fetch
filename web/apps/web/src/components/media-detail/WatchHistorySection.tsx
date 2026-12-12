@@ -82,9 +82,9 @@ export function WatchHistorySection({
                   ) : (
                     <div className="flex h-full w-full items-center justify-center">
                       {event.type === "episode" ? (
-                        <Tv className="h-3.5 w-3.5" style={{ color: "var(--text-mute)" }} />
+                        <Tv className="h-3.5 w-3.5 text-ink-mute" />
                       ) : (
-                        <Film className="h-3.5 w-3.5" style={{ color: "var(--text-mute)" }} />
+                        <Film className="h-3.5 w-3.5 text-ink-mute" />
                       )}
                     </div>
                   )}
@@ -92,25 +92,25 @@ export function WatchHistorySection({
                 <div className="min-w-0 flex-1">
                   {event.type === "episode" && event.season != null && event.episode != null ? (
                     <>
-                      <p className="truncate text-sm" style={{ color: "var(--text)" }}>{watchEventTitle(event)}</p>
-                      <p className="meta-row flex items-center gap-2" style={{ color: "var(--text-mute)" }}>
+                      <p className="truncate text-sm text-ink">{watchEventTitle(event)}</p>
+                      <p className="meta-row flex items-center gap-2 text-ink-mute">
                         S{String(event.season).padStart(2, "0")}:E{String(event.episode).padStart(2, "0")}
                         {event.rewatch && <RewatchChip />}
                       </p>
                     </>
                   ) : (
                     <>
-                      <p className="truncate text-sm" style={{ color: "var(--text)" }}>{watchEventTitle(event)}</p>
+                      <p className="truncate text-sm text-ink">{watchEventTitle(event)}</p>
                       {event.rewatch && <p className="meta-row"><RewatchChip /></p>}
                     </>
                   )}
                   {event.note && !isEditing(event.id, "note") && (
-                    <p className="mt-0.5 whitespace-pre-wrap text-xs italic" style={{ color: "var(--text-dim)" }}>
+                    <p className="mt-0.5 whitespace-pre-wrap text-xs italic text-ink-dim">
                       {event.note}
                     </p>
                   )}
                 </div>
-                <time className="meta-row shrink-0" style={{ color: "var(--text-mute)" }}>
+                <time className="meta-row shrink-0 text-ink-mute">
                   {event.dateUnknown
                     ? "Unknown date"
                     : new Date(event.watchedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}

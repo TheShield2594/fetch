@@ -167,7 +167,7 @@ export function HelpAddonsSection({
 
   if (!sorted) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading addons…
       </div>
     );
@@ -175,7 +175,7 @@ export function HelpAddonsSection({
 
   if (sorted.length === 0) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         {profile.name} has no addons on this TV.
       </p>
     );
@@ -200,7 +200,7 @@ export function HelpAddonsSection({
             >
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+                  <span className="block truncate text-sm font-medium text-ink">
                     {addon.name}
                   </span>
                   {broken ? (
@@ -209,7 +209,7 @@ export function HelpAddonsSection({
                       {addon.enabled ? "Not answering — turn it off" : "Not answering · off"}
                     </span>
                   ) : !addon.reachable ? (
-                    <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+                    <span className="mt-0.5 block text-xs text-ink-mute">
                       The server couldn&apos;t read this addon either.
                     </span>
                   ) : null}
@@ -225,7 +225,7 @@ export function HelpAddonsSection({
                     off
                   </button>
                 )}
-                <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                <label className="flex items-center gap-2 text-xs text-ink-dim">
                   <span aria-hidden="true">{addon.enabled ? "On" : "Off"}</span>
                   <input
                     type="checkbox"

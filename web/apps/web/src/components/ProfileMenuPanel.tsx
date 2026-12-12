@@ -217,10 +217,10 @@ export function ProfileMenuPanel({
           <ProfileAvatar profile={profile} size="md" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <span className="truncate text-callout font-semibold" style={{ color: "var(--text)" }}>{profile.name}</span>
+              <span className="truncate text-callout font-semibold text-ink">{profile.name}</span>
               {isKids && <KidsChip />}
             </span>
-            <span className="block text-xs" style={{ color: "var(--text-mute)" }}>{t("shell.profileMenuPanel.yourProfile")}</span>
+            <span className="block text-xs text-ink-mute">{t("shell.profileMenuPanel.yourProfile")}</span>
           </span>
           <ChevronRight className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-mute)" }} />
         </Link>
@@ -270,7 +270,7 @@ export function ProfileMenuPanel({
       <div className="my-1.5 border-t" style={{ borderColor: "var(--border)" }} />
 
       <div className="px-3 pb-1 pt-1.5">
-        <p className="mb-2 text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+        <p className="mb-2 text-xs font-medium text-ink-dim">
           {t("shell.profileMenuPanel.theme")}
         </p>
         <ThemePicker layout="dots" />
@@ -321,7 +321,7 @@ export function ProfileMenuPanel({
         </button>
       )}
       {installHint && (
-        <p role="status" className="px-3 pb-1.5 text-xs" style={{ color: "var(--text-dim)" }}>
+        <p role="status" className="px-3 pb-1.5 text-xs text-ink-dim">
           {installHint}
         </p>
       )}
@@ -330,7 +330,7 @@ export function ProfileMenuPanel({
 
       {confirmingSignOut ? (
         <div role="group" aria-label={t("shell.profileMenuPanel.signOutQuestion")} className="space-y-2 px-3 py-2">
-          <p className="text-sm" style={{ color: "var(--text)" }}>{t("shell.profileMenuPanel.signOutQuestion")}</p>
+          <p className="text-sm text-ink">{t("shell.profileMenuPanel.signOutQuestion")}</p>
           <div className="flex gap-2">
             <button type="button" className="btn-danger btn-sm" disabled={signingOut} onClick={confirmSignOut}>
               <LogOut size={14} aria-hidden="true" /> {t("shell.profileMenuPanel.signOut")}

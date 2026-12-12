@@ -123,7 +123,7 @@ export function AutoPlayPatternEditor({
         />
         {check.ok && results.length > 0 && (
           <>
-            <p className="mt-2 text-xs" style={{ color: "var(--text-mute)" }} aria-live="polite">
+            <p className="mt-2 text-xs text-ink-mute" aria-live="polite">
               {matchedCount === 0
                 ? untested > 0
                   ? `None of the first ${MAX_TEST_LINES} non-blank lines would auto-play.`
@@ -137,7 +137,7 @@ export function AutoPlayPatternEditor({
                   {result.matched ? (
                     <Check size={14} className="mt-px flex-none text-success" aria-label="Matches" />
                   ) : (
-                    <X size={14} className="mt-px flex-none" style={{ color: "var(--text-mute)" }} aria-label="No match" />
+                    <X size={14} className="mt-px flex-none text-ink-mute" aria-label="No match" />
                   )}
                   <span style={{ color: result.matched ? "var(--text)" : "var(--text-mute)" }}>
                     {result.matched && result.start !== undefined && result.end !== undefined && result.end > result.start ? (

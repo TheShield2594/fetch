@@ -152,7 +152,7 @@ export function UpdatePrompt() {
           onAnimationEnd={onExitAnimationEnd}
         >
           <RefreshCw aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />
-          <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
+          <span className="text-sm font-medium text-ink">
             A new version of Fetch is available.
           </span>
           <button

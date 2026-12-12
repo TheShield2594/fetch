@@ -19,7 +19,7 @@ export function HiddenTitlesEditor({
   const titles = useMemo(() => readHiddenTitles(document), [document]);
   if (titles.length === 0) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Nothing is marked Not interested on the TV.
       </p>
     );
@@ -62,11 +62,11 @@ function HiddenTitleRow({
         />
       ) : null}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+        <p className="truncate text-sm font-medium text-ink">
           {title.name}
         </p>
         {details.length > 0 && (
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-xs text-ink-mute">
             {details.join(" · ")}
           </p>
         )}

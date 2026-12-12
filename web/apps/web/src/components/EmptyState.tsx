@@ -55,7 +55,7 @@ export function EmptyState({
         {title}
       </p>
       {children && (
-        <div className="mt-1 max-w-sm text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="mt-1 max-w-sm text-sm text-ink-dim">
           {children}
         </div>
       )}

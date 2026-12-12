@@ -128,7 +128,7 @@ export function PasswordField({
         </p>
       )}
       {hint && (
-        <p id={hintId} className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p id={hintId} className="mt-1.5 text-xs leading-relaxed text-ink-mute">
           {hint}
         </p>
       )}

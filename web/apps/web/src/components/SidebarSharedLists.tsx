@@ -84,7 +84,7 @@ export function SharedRailLists({
               <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: listTint(list) }} />
             </span>
             <span className="min-w-0 flex-1 truncate">{list.name}</span>
-            <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
+            <span className="num flex-none text-ink-mute">
               {list.itemCount}
             </span>
           </Link>

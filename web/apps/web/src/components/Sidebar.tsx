@@ -413,7 +413,7 @@ export function Sidebar({
           transitionTimingFunction: "var(--ease-settle)",
         }}
       >
-        <div className="flex items-center gap-2.5 px-4 pb-5" style={{ color: "var(--text)" }}>
+        <div className="flex items-center gap-2.5 px-4 pb-5 text-ink">
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
             className={`vt-wordmark h-4 w-auto flex-none ${RAIL_LABEL_FADE}`}
@@ -521,7 +521,7 @@ export function Sidebar({
                       />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{listDisplayName(list)}</span>
-                    <span className="num flex-none" style={{ color: "var(--text-mute)" }}>
+                    <span className="num flex-none text-ink-mute">
                       {list.itemCount}
                     </span>
                   </Link>
@@ -652,8 +652,8 @@ export function Sidebar({
             border: "1px solid var(--border-strong)",
           }}
         >
-          <p className="font-semibold" style={{ color: "var(--text)" }}>{t("shell.sidebar.tipTitle")}</p>
-          <p className="mt-1 leading-snug" style={{ color: "var(--text-dim)" }}>
+          <p className="font-semibold text-ink">{t("shell.sidebar.tipTitle")}</p>
+          <p className="mt-1 leading-snug text-ink-dim">
             {hintText}
           </p>
           <button

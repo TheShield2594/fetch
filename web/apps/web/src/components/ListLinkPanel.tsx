@@ -132,12 +132,12 @@ export function ListLinkPanel({
         style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
       >
         <Link2 className="h-4 w-4 flex-none text-accent-text" aria-hidden="true" />
-        <p className="min-w-0 flex-1" style={{ color: "var(--text-dim)" }}>
+        <p className="min-w-0 flex-1 text-ink-dim">
           {link.provider === "tmdb" ? "Titles come from " : "Kept in step with "}
-          <span className="font-semibold" style={{ color: "var(--text)" }}>{link.remoteName}</span> on{" "}
+          <span className="font-semibold text-ink">{link.remoteName}</span> on{" "}
           {SERVICE_NAMES[link.provider]}
           {link.provider === "tmdb" && " (read-only)"}
-          <span className="meta-row block" style={{ color: "var(--text-mute)" }}>
+          <span className="meta-row block text-ink-mute">
             {link.lastSyncedAt ? `Synced ${timeAgo(link.lastSyncedAt)}` : "Not synced yet"}
           </span>
         </p>

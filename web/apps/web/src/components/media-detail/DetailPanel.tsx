@@ -958,7 +958,7 @@ export function DetailPanel({
                     >
                       <span className="text-2xs font-bold tracking-[0.02em]">TMDB</span>
                       <span>{formatRating(item.rating!)}</span>
-                      <span className="font-normal" style={{ color: "var(--text-mute)" }}>
+                      <span className="font-normal text-ink-mute">
                         /{RATING_MAX}
                       </span>
                     </span>
@@ -1070,7 +1070,7 @@ export function DetailPanel({
               />
             </div>
             {watchedLine && (
-              <p className="mt-2 flex items-center gap-1.5 text-footnote font-medium lg:max-w-md" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-2 flex items-center gap-1.5 text-footnote font-medium lg:max-w-md text-ink-dim">
                 <Check aria-hidden="true" className="h-3.5 w-3.5 text-success" strokeWidth={2.5} />
                 {watchedLine}
               </p>
@@ -1078,7 +1078,7 @@ export function DetailPanel({
             {/* What is playing, when it is this title. Under the button that
                 started it rather than in a section of its own further down. */}
             {!activeCheckin && (
-              <p id="watching-now-hint" className="mt-2 text-footnote lg:max-w-md" style={{ color: "var(--text-mute)" }}>
+              <p id="watching-now-hint" className="mt-2 text-footnote lg:max-w-md text-ink-mute">
                 Watching now pins it to the top of Discover until you stop.
               </p>
             )}
@@ -1110,7 +1110,7 @@ export function DetailPanel({
             {item.description ? (
               <div>
                 <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
-                <p className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{item.description}</p>
+                <p className="text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">{item.description}</p>
               </div>
             ) : overviewPending ? (
               // The overview's place while the bundle that carries it is out.

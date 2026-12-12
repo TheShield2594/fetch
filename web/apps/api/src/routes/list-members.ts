@@ -9,8 +9,8 @@ import type {
 import { membershipCounts, requireListAccess } from "../lib/list-access.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { uuidSchema } from "../lib/request-schema.js";
 
 /*
  * Collaborative lists (#1016): a custom list shared with other profiles in the
@@ -23,7 +23,33 @@ import { requireProfileId } from "../lib/request-profile.js";
  * catalogs (v1). The web app asks GET /lists/shared for those instead.
  */
 
-const ROLES: readonly string[] = Object.values(ListMemberRole);
+const ROLES = Object.values(ListMemberRole);
+
+const sharedQuerySchema = {
+  type: "object",
+  properties: { fields: { type: "string", enum: ["summary"] } },
+} as const;
+
+const listParamsSchema = {
+  type: "object",
+  required: ["id"],
+  properties: { id: uuidSchema },
+} as const;
+
+const memberParamsSchema = {
+  type: "object",
+  required: ["id", "profileId"],
+  properties: { id: uuidSchema, profileId: uuidSchema },
+} as const;
+
+const roleBodySchema = {
+  type: "object",
+  required: ["role"],
+  properties: { role: { type: "string", enum: ROLES } },
+} as const;
+
+type ListParams = { id: string };
+type MemberParams = { id: string; profileId: string };
 
 // How many posters make a list's cover on the lists index, as GET /lists draws it.
 const LIST_COVER_POSTERS = 4;
@@ -34,11 +60,8 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
   // The lists other profiles in this account have shared with this one, with
   // whose each is and what this profile may do to it. `?fields=summary`
   // leaves out the covers, as GET /lists does, for the sidebar rail.
-  app.get<{ Querystring: { fields?: string } }>("/lists/shared", async (request, reply) => {
-    const { fields } = request.query ?? {};
-    if (fields !== undefined && fields !== "summary") {
-      return reply.code(400).send({ error: "fields must be: summary" });
-    }
+  app.get<{ Querystring: { fields?: "summary" } }>("/lists/shared", { schema: { querystring: sharedQuerySchema } }, async (request) => {
+    const { fields } = request.query;
     const profileId = requireProfileId(request);
     const me = await prisma.profile.findUnique({
       where: { id: profileId },
@@ -110,10 +133,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Leaving a list shared with this profile. Its owner can share it again.
-  app.delete<{ Params: { id: string } }>("/lists/:id/membership", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.delete<{ Params: ListParams }>("/lists/:id/membership", { schema: { params: listParamsSchema } }, async (request, reply) => {
     const { count } = await prisma.listMember.deleteMany({
       where: { listId: request.params.id, profileId: requireProfileId(request) },
     });
@@ -125,10 +145,7 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
 
   // Who the list is shared with, and who else in the account it could be.
   // Only a custom list of a non-kids profile in an account has either.
-  app.get<{ Params: { id: string } }>("/lists/:id/members", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.get<{ Params: ListParams }>("/lists/:id/members", { schema: { params: listParamsSchema } }, async (request, reply) => {
     const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { list } = found;
@@ -171,17 +188,12 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Shares the list with a profile, or changes the role it was shared with.
-  app.put<{ Params: { id: string; profileId: string }; Body: unknown }>(
+  app.put<{ Params: MemberParams; Body: { role: ListMemberRole } }>(
     "/lists/:id/members/:profileId",
+    { schema: { params: memberParamsSchema, body: roleBodySchema } },
     async (request, reply) => {
       const { id, profileId: memberId } = request.params;
-      if (!UUID_V4_PATTERN.test(id) || !UUID_V4_PATTERN.test(memberId)) {
-        return reply.code(400).send({ error: "id and profileId must be valid UUIDs" });
-      }
-      const role = request.body && typeof request.body === "object" ? (request.body as { role?: unknown }).role : undefined;
-      if (typeof role !== "string" || !ROLES.includes(role)) {
-        return reply.code(400).send({ error: "role must be one of: view, edit" });
-      }
+      const { role } = request.body;
 
       const found = await requireListAccess(reply, id, requireProfileId(request), "owner");
       if (!found) return reply;
@@ -220,8 +232,8 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
 
       const row = await prisma.listMember.upsert({
         where: { listId_profileId: { listId: list.id, profileId: member.id } },
-        create: { listId: list.id, profileId: member.id, role: role as ListMemberRole },
-        update: { role: role as ListMemberRole },
+        create: { listId: list.id, profileId: member.id, role },
+        update: { role },
       });
       return {
         member: {
@@ -235,11 +247,9 @@ const listMembersRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // Stops sharing the list with a profile.
-  app.delete<{ Params: { id: string; profileId: string } }>("/lists/:id/members/:profileId", async (request, reply) => {
+  const deleteMemberOptions = { schema: { params: memberParamsSchema } };
+  app.delete<{ Params: MemberParams }>("/lists/:id/members/:profileId", deleteMemberOptions, async (request, reply) => {
     const { id, profileId: memberId } = request.params;
-    if (!UUID_V4_PATTERN.test(id) || !UUID_V4_PATTERN.test(memberId)) {
-      return reply.code(400).send({ error: "id and profileId must be valid UUIDs" });
-    }
     const found = await requireListAccess(reply, id, requireProfileId(request), "owner");
     if (!found) return reply;
     const { count } = await prisma.listMember.deleteMany({ where: { listId: found.list.id, profileId: memberId } });

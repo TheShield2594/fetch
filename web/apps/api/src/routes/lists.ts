@@ -33,14 +33,23 @@ import { listIdsOnHome } from "../lib/collections.js";
 import { listRowKey, readStoredRows } from "../lib/home-layout.js";
 import { foldersUsingList, removeListSources } from "../lib/list-sources.js";
 import { getProfileDocument } from "../lib/profile-document.js";
-import { copyName, listSharePath } from "./shared-lists.js";
-import { ensureFresh, parseSmartRules, readSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
+import { copyName } from "./shared-lists.js";
+import { toListView, type ListViewRow } from "../lib/list-view.js";
+import { listSharePath } from "../lib/share-keys.js";
+import { ensureFresh, parseSmartRules, resolveSmartList, SMART_LIST_READ_ONLY } from "../lib/smart-lists.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
 
 // A page a client asks for is capped rather than rejected: an addon asking for
 // more than this gets a smaller page and a cursor, which is the same shape it
 // would have handled anyway.
+
+/** What `toListView` reads besides the row: the link, and the count of titles. */
+const LIST_VIEW_INCLUDE = { link: true, _count: { select: { items: true } } } satisfies Prisma.ListInclude;
+
+const listViewOf = (list: ListViewRow & { _count: { items: number } }) =>
+  toListView(list, { itemCount: list._count.items });
+
 const MAX_LIST_ITEMS_PAGE = 500;
 
 // The list's own order — "My order" in the web app, and the order its cover and
@@ -334,10 +343,10 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         prisma.list.findUnique({ where: { id: list.id } }),
         prisma.listItem.count({ where: { listId: list.id } }),
       ]);
-      return reply.code(201).send({ list: { ...(resolved ?? list), itemCount } });
+      return reply.code(201).send({ list: toListView({ ...(resolved ?? list), link: null }, { itemCount }) });
     }
 
-    return reply.code(201).send({ list: { ...list, itemCount: 0 } });
+    return reply.code(201).send({ list: toListView({ ...list, link: null }, { itemCount: 0 }) });
   });
 
   // `?fields=summary` leaves out the covers: every title panel, the rail, the
@@ -407,29 +416,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
     return {
       lists: lists.map((list) => ({
-        id: list.id,
-        name: list.name,
-        description: list.description ?? null,
-        kind: list.kind,
-        // How every reader sorts it: the list view, the TV row, Stremio (#1190).
-        sortMode: list.sortMode,
-        // Numbered in My order on the list view and the shared page (#1268).
-        ranked: list.ranked,
-        // A smart list's rules and when they last filled it (#1274).
-        ...(list.kind === ListKind.smart
-          ? { rules: readSmartRules(list.rules), rulesResolvedAt: list.rulesResolvedAt ?? null }
-          : {}),
-        // Its place among the profile's lists (#1005); null until arranged.
-        position: list.position ?? null,
-        createdAt: list.createdAt,
-        itemCount: list._count.items,
-        covers: covers.get(list.id) ?? [],
-        // The chosen cover and backdrop (#1006); null is automatic.
-        coverUrl: list.coverUrl ?? null,
-        backdropUrl: list.backdropUrl ?? null,
-        link: summarizeListLink(list.link),
-        // The read-only link to this list while it is shared; null otherwise.
-        sharePath: listSharePath(list.id, list.shareGeneration),
+        ...toListView(list, { itemCount: list._count.items, covers: covers.get(list.id) ?? [] }),
         // The watchlist only: whether it is kept in step with the Trakt watchlist.
         ...(list.kind === ListKind.watchlist ? { traktMirror: traktConnected } : {}),
         // Only with covers: a summary that said "false" would be guessing.
@@ -684,24 +671,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     });
 
     // The shape GET /lists gives each list, so the page can open it at once.
-    return reply.code(201).send({
-      list: {
-        id: list.id,
-        name: list.name,
-        description: list.description ?? null,
-        kind: list.kind,
-        sortMode: list.sortMode,
-        ranked: list.ranked,
-        position: list.position ?? null,
-        createdAt: list.createdAt,
-        itemCount: source.items.length,
-        covers: [],
-        coverUrl: list.coverUrl ?? null,
-        backdropUrl: list.backdropUrl ?? null,
-        link: null,
-        sharePath: null,
-      },
-    });
+    return reply.code(201).send({ list: toListView({ ...list, link: null }, { itemCount: source.items.length }) });
   });
 
   // What the cover and backdrop pickers offer (#1006): the posters and the
@@ -838,6 +808,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         ...(backdropUrl !== undefined ? { backdropUrl } : {}),
         ...(rules !== undefined ? { rules: rules as Prisma.InputJsonObject, rulesResolvedAt: null } : {}),
       },
+      include: LIST_VIEW_INCLUDE,
     });
     if (rules !== undefined) {
       // New rules, new titles, before the answer. A failure keeps the old
@@ -847,7 +818,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       } catch (error) {
         request.log.warn({ err: error, listId: list.id }, "Resolving a smart list's new rules failed; its next read retries");
       }
-      return { list: (await prisma.list.findUnique({ where: { id: list.id } })) ?? updated };
+      const resolved = await prisma.list.findUnique({ where: { id: list.id }, include: LIST_VIEW_INCLUDE });
+      return { list: listViewOf(resolved ?? updated) };
     }
     // Only a rename travels to a linked list; Trakt and MDBList descriptions
     // are theirs to keep.
@@ -855,7 +827,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       void pushListLinkRename(list.id, updated.name, request.log);
     }
 
-    return { list: updated };
+    return { list: listViewOf(updated) };
   });
 
   // The list's manual order. The body names items in the order they should

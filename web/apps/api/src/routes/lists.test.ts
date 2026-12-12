@@ -114,6 +114,10 @@ const listRow = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** A row as PATCH reads it back: with its link and its count of titles (#1435). */
+const viewRow = (over: Record<string, unknown> = {}) => ({ ...listRow(over), link: null, _count: { items: 0 } });
+const LIST_VIEW_INCLUDE = { link: true, _count: { select: { items: true } } };
+
 const linkRow = (over: Record<string, unknown> = {}) => ({
   id: "44444444-4444-4444-8444-444444444444",
   listId: LIST_ID,
@@ -552,7 +556,7 @@ describe("lists routes", () => {
 
     it("pushes a rename of a custom list to its linked list", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
-      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom", name: "Renamed" }));
+      prismaMock.list.update.mockResolvedValue(viewRow({ kind: "custom", name: "Renamed" }));
       const app = await buildApp();
 
       await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { name: "Renamed" } });
@@ -567,7 +571,7 @@ describe("lists routes", () => {
 
     it("sets a member's poster as the cover and its background as the backdrop", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
-      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom", coverUrl: POSTER, backdropUrl: BACKDROP }));
+      prismaMock.list.update.mockResolvedValue(viewRow({ kind: "custom", coverUrl: POSTER, backdropUrl: BACKDROP }));
       prismaMock.$queryRaw.mockResolvedValue([{ found: 1 }]);
       const app = await buildApp();
 
@@ -587,12 +591,13 @@ describe("lists routes", () => {
       expect(prismaMock.list.update).toHaveBeenCalledWith({
         where: { id: LIST_ID },
         data: { coverUrl: POSTER, backdropUrl: BACKDROP },
+        include: LIST_VIEW_INCLUDE,
       });
     });
 
     it("goes back to automatic on null, with nothing to check", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom" }));
-      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom" }));
+      prismaMock.list.update.mockResolvedValue(viewRow({ kind: "custom" }));
       const app = await buildApp();
 
       const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { coverUrl: null, backdropUrl: null } });
@@ -602,6 +607,7 @@ describe("lists routes", () => {
       expect(prismaMock.list.update).toHaveBeenCalledWith({
         where: { id: LIST_ID },
         data: { coverUrl: null, backdropUrl: null },
+        include: LIST_VIEW_INCLUDE,
       });
     });
 
@@ -687,7 +693,7 @@ describe("lists routes", () => {
   describe("PATCH /lists/:id", () => {
     it("renames a list the profile owns", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow());
-      prismaMock.list.update.mockResolvedValue(listRow({ name: "Renamed" }));
+      prismaMock.list.update.mockResolvedValue(viewRow({ name: "Renamed" }));
       const app = await buildApp();
 
       const res = await app.inject({
@@ -700,12 +706,16 @@ describe("lists routes", () => {
       expect(prismaMock.list.update).toHaveBeenCalledWith({
         where: { id: LIST_ID },
         data: { name: "Renamed" },
+        include: LIST_VIEW_INCLUDE,
       });
+      // The shape GET /lists gives (#1435), not the row: no profile id.
+      expect(res.json().list).toMatchObject({ id: LIST_ID, name: "Renamed", itemCount: 0, covers: [], link: null });
+      expect(res.json().list).not.toHaveProperty("profileId");
     });
 
     it("sets a description without touching the name or the linked list", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow({ kind: "custom", name: "Weekend" }));
-      prismaMock.list.update.mockResolvedValue(listRow({ kind: "custom", name: "Weekend", description: "Short" }));
+      prismaMock.list.update.mockResolvedValue(viewRow({ kind: "custom", name: "Weekend", description: "Short" }));
       const app = await buildApp();
 
       const res = await app.inject({
@@ -715,22 +725,22 @@ describe("lists routes", () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { description: "Short" } });
+      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { description: "Short" }, include: LIST_VIEW_INCLUDE });
       expect(listLinks.pushListLinkRename).not.toHaveBeenCalled();
     });
 
     // #1268: numbered in its own order.
     it("turns ranking on and off, and refuses anything but a boolean", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow());
-      prismaMock.list.update.mockResolvedValue(listRow());
+      prismaMock.list.update.mockResolvedValue(viewRow());
       const app = await buildApp();
 
       const on = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { ranked: true } });
       expect(on.statusCode).toBe(200);
-      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { ranked: true } });
+      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { ranked: true }, include: LIST_VIEW_INCLUDE });
 
       await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { ranked: false } });
-      expect(prismaMock.list.update).toHaveBeenLastCalledWith({ where: { id: LIST_ID }, data: { ranked: false } });
+      expect(prismaMock.list.update).toHaveBeenLastCalledWith({ where: { id: LIST_ID }, data: { ranked: false }, include: LIST_VIEW_INCLUDE });
 
       prismaMock.list.update.mockClear();
       for (const ranked of ["yes", 1, null]) {
@@ -743,12 +753,12 @@ describe("lists routes", () => {
 
     it("clears the description on an empty string", async () => {
       prismaMock.list.findFirst.mockResolvedValue(listRow());
-      prismaMock.list.update.mockResolvedValue(listRow());
+      prismaMock.list.update.mockResolvedValue(viewRow());
       const app = await buildApp();
 
       await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { description: "" } });
 
-      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { description: null } });
+      expect(prismaMock.list.update).toHaveBeenCalledWith({ where: { id: LIST_ID }, data: { description: null }, include: LIST_VIEW_INCLUDE });
     });
 
     it("rejects an over-long description and an empty body", async () => {
@@ -2523,8 +2533,8 @@ describe("lists routes", () => {
 
     it("re-resolves at once when PATCH changes the rules", async () => {
       prismaMock.list.findFirst.mockResolvedValue(smartRow());
-      prismaMock.list.update.mockResolvedValue(smartRow({ rulesResolvedAt: null }));
-      prismaMock.list.findUnique.mockResolvedValue(smartRow());
+      prismaMock.list.update.mockResolvedValue({ ...smartRow({ rulesResolvedAt: null }), link: null, _count: { items: 0 } });
+      prismaMock.list.findUnique.mockResolvedValue({ ...smartRow(), link: null, _count: { items: 0 } });
       const app = await buildApp();
 
       const res = await app.inject({
@@ -2537,6 +2547,7 @@ describe("lists routes", () => {
       expect(prismaMock.list.update).toHaveBeenCalledWith({
         where: { id: LIST_ID },
         data: { rules: { mediaType: "TV" }, rulesResolvedAt: null },
+        include: LIST_VIEW_INCLUDE,
       });
       expect(smartLists.resolveSmartList).toHaveBeenCalledWith(LIST_ID, expect.anything());
     });
@@ -2553,7 +2564,7 @@ describe("lists routes", () => {
 
     it("allows a sort change on a smart list", async () => {
       prismaMock.list.findFirst.mockResolvedValue(smartRow());
-      prismaMock.list.update.mockResolvedValue(smartRow({ sortMode: "rating" }));
+      prismaMock.list.update.mockResolvedValue({ ...smartRow({ sortMode: "rating" }), link: null, _count: { items: 0 } });
       const app = await buildApp();
 
       const res = await app.inject({ method: "PATCH", url: `/lists/${LIST_ID}`, payload: { sortMode: "rating" } });

@@ -54,6 +54,13 @@ export const shareKeyMatches = (
   return timingSafeEqual(Buffer.from(candidate), Buffer.from(expected));
 };
 
+/** The API path of a list's read-only link while it is shared; null otherwise. */
+export const listSharePath = (listId: string, generation: number | null | undefined): string | null => {
+  if (!isLiveGeneration(generation)) return null;
+  const key = deriveShareKey("list", listId, generation);
+  return key ? `/shared/lists/${listId}/${key}` : null;
+};
+
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const KEY = "[A-Za-z0-9_-]{43}";
 const PUBLIC_SHARE_PATHS = [

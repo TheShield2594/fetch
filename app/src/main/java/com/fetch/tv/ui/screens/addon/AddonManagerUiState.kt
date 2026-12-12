@@ -2,14 +2,17 @@ package com.fetch.tv.ui.screens.addon
 
 import android.graphics.Bitmap
 import com.fetch.tv.domain.model.Addon
+import com.fetch.tv.ui.screens.ScreenState
+import com.fetch.tv.ui.screens.contentOrNull
 
 data class AddonManagerUiState(
-    val isLoading: Boolean = false,
+    /**
+     * The installed addons (#1443). A failed read is an [ScreenState.Error] only while there is
+     * no list to show: one that fails behind a list leaves the list on screen.
+     */
+    val installed: ScreenState<List<Addon>> = ScreenState.Loading,
     val isInstalling: Boolean = false,
     val installUrl: String = "",
-    val installedAddons: List<Addon> = emptyList(),
-    /** The installed-addon list couldn't be read; the screen offers a retry instead of the empty state. */
-    val installedAddonsLoadFailed: Boolean = false,
     /** Install-field validation and install failures only; other failures go through [transientMessage]. */
     val error: String? = null,
     val transientMessage: String? = null,
@@ -21,7 +24,10 @@ data class AddonManagerUiState(
     // Pending change from phone
     val pendingChange: PendingChangeInfo? = null,
     val configureTarget: AddonConfigureTarget? = null
-)
+) {
+    /** The installed addons, or none while they load or after a failed first read. */
+    val installedAddons: List<Addon> get() = installed.contentOrNull.orEmpty()
+}
 
 data class PendingChangeInfo(
     val changeId: String,

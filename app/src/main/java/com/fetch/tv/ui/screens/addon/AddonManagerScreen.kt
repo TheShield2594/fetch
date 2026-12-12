@@ -130,6 +130,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import com.fetch.tv.R
+import com.fetch.tv.ui.screens.ScreenState
+import com.fetch.tv.ui.screens.text
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.fetch.tv.ui.util.rememberLongPressKeyTracker
 import com.fetch.tv.core.addon.needsConfiguration
@@ -495,21 +497,22 @@ fun AddonManagerScreen(
                         color = FetchTheme.colors.TextPrimary,
                     )
                     Spacer(modifier = Modifier.width(FetchTheme.spacing.md))
-                    if (uiState.isLoading && uiState.installedAddons.isEmpty()) {
+                    if (uiState.installed is ScreenState.Loading) {
                         LoadingIndicator(modifier = Modifier.height(FetchTheme.spacing.xl))
                     }
                 }
             }
 
-            if (uiState.installedAddonsLoadFailed && uiState.installedAddons.isEmpty()) {
+            val installed = uiState.installed
+            if (installed is ScreenState.Error) {
                 item {
                     ErrorState(
-                        message = stringResource(R.string.addon_list_load_failed),
+                        message = installed.message.text(),
                         onRetry = viewModel::retryLoadInstalledAddons,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-            } else if (uiState.installedAddons.isEmpty() && !uiState.isLoading) {
+            } else if (installed is ScreenState.Content && installed.value.isEmpty()) {
                 item {
                     Text(
                         text = stringResource(R.string.addon_empty),

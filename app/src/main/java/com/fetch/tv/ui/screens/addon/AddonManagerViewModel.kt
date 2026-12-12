@@ -7,6 +7,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fetch.tv.R
+import com.fetch.tv.ui.screens.ScreenMessage
+import com.fetch.tv.ui.screens.ScreenState
 import com.fetch.tv.core.sync.CollectionSyncService
 import com.fetch.tv.core.sync.HomeCatalogSettingsSyncService
 import com.fetch.tv.core.sync.AddonRefreshService
@@ -942,22 +944,17 @@ class AddonManagerViewModel @Inject constructor(
     private fun observeInstalledAddons() {
         installedAddonsJob?.cancel()
         installedAddonsJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = it.installedAddons.isEmpty() || it.isLoading,
-                    installedAddonsLoadFailed = false
-                )
-            }
+            // A list already on screen stays there while it is read again; an empty one goes
+            // back to loading, as there is nothing to keep.
+            _uiState.update { it.copy(installed = it.installed.reloading()) }
             addonRepository.getInstalledAddons()
                 .catch {
-                    _uiState.update { it.copy(isLoading = false, installedAddonsLoadFailed = true) }
+                    _uiState.update { it.copy(installed = it.installed.failed()) }
                 }
                 .collect { addons ->
                     _uiState.update { state ->
                         state.copy(
-                            installedAddons = addons,
-                            isLoading = false,
-                            installedAddonsLoadFailed = false,
+                            installed = ScreenState.Content(addons),
                             error = null
                         )
                     }
@@ -1049,3 +1046,15 @@ class AddonManagerViewModel @Inject constructor(
         val isDisabled: Boolean = false
     )
 }
+
+/** Reading the list again: a list on screen stays, marked refreshing; an empty one is loading again. */
+internal fun ScreenState<List<Addon>>.reloading(): ScreenState<List<Addon>> =
+    if (this is ScreenState.Content && value.isNotEmpty()) copy(refreshing = true) else ScreenState.Loading
+
+/** A failed read: the list stays if there is one, else the screen offers a retry. */
+internal fun ScreenState<List<Addon>>.failed(): ScreenState<List<Addon>> =
+    if (this is ScreenState.Content && value.isNotEmpty()) {
+        copy(refreshing = false)
+    } else {
+        ScreenState.Error(ScreenMessage.Resource(R.string.addon_list_load_failed))
+    }

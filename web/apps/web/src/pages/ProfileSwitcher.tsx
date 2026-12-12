@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, Lock, LogOut, Plus, RotateCw, X } from "lucide-
 import { api, ApiError, type Profile, runtimeConfig } from "../api";
 import { BrandLockup, BrandMark, BrandWordmark } from "../components/BrandMark";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useResource } from "../hooks/useResource";
 import { useExitAnimation } from "../hooks/useExitAnimation";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useScrollLock } from "../hooks/useScrollLock";
@@ -397,14 +398,27 @@ function ProfilePicker({
   );
 }
 
+const NO_PROFILES: Profile[] = [];
+
 export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile: Profile) => void; onClose?: (() => void) | undefined }) {
-  const [loading, setLoading] = useState(true);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [mode, setModeState] = useState<"picker" | "create" | "pin">("picker");
+  // A household with no profiles yet opens straight on Create.
+  const loadProfiles = useCallback(async (signal: AbortSignal) => {
+    const { profiles: fetched } = await api.getProfiles();
+    if (!signal.aborted) setModeState(fetched.length === 0 ? "create" : "picker");
+    return fetched;
+  }, []);
+  const listed = useResource(loadProfiles, "Could not load profiles.");
+  const profiles = listed.data ?? NO_PROFILES;
+  const { setData } = listed;
+  const setProfiles = useCallback(
+    (update: (prev: Profile[]) => Profile[]) => setData((prev) => prev && update(prev)),
+    [setData]
+  );
+  const loading = !listed.data && !listed.error;
+  const loadError = listed.data ? null : listed.error;
   const [pinTarget, setPinTarget] = useState<Profile | null>(null);
   const headingTag: HeadingTag = onClose ? "h2" : "h1";
   // Read once: the profile this browser is in as the picker opens, marked in the grid.
@@ -463,32 +477,6 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
     setModeState(next);
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { profiles: fetched } = await api.getProfiles();
-        if (cancelled) return;
-        setProfiles(fetched);
-        setLoadError(null);
-        setModeState(fetched.length === 0 ? "create" : "picker");
-      } catch (err) {
-        if (!cancelled) setLoadError(userMessage(err, "Could not load profiles."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [loadAttempt]);
-
-  const retryLoad = () => {
-    setLoading(true);
-    setLoadError(null);
-    setLoadAttempt((n) => n + 1);
-  };
-
   const selectProfile = async (profile: Profile) => {
     if (profile.hasPin) {
       setPinTarget(profile);
@@ -533,7 +521,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
         <Heading className="sr-only">Profiles</Heading>
         <div className="space-y-4">
           <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {loadError}</p>
-          <button type="button" onClick={retryLoad} className="btn-secondary btn-lg w-full">
+          <button type="button" onClick={listed.reload} className="btn-secondary btn-lg w-full">
             <RotateCw size={16} /> Try again
           </button>
         </div>

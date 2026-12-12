@@ -1,7 +1,8 @@
 import { userMessage } from "../../utils/userMessage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, ApiError, runtimeConfig } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import type { AddonCatalogOption } from "../../api";
 import { Check, AlertCircle, Copy, ExternalLink, Sparkles, RefreshCw, KeyRound } from "lucide-react";
@@ -197,14 +198,12 @@ function AddonManifestUrl({
  * configuration.
  */
 export function AddonSettings() {
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useTransientFlag();
   const [error, setError] = useState<string | null>(null);
   // Separate from `error` (which save failures also use): while the config
   // hasn't loaded, `enabled` is just the empty initial state, and saving it
   // would wipe every catalog and list from Stremio.
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<string[]>([]);
   /** What is stored, to tell an edit from what was loaded. */
   const [storedEnabled, setStoredEnabled] = useState<string[]>([]);
@@ -234,34 +233,27 @@ export function AddonSettings() {
     setMultiProfile(profiles.length > 1);
   };
 
-  // State changes only after the await, so the mount effect doesn't set state
-  // synchronously; Retry resets loading/error itself before calling this.
-  const load = useCallback(async () => {
-    try {
-      const [res, aiRes, profilesRes] = await Promise.all([
-        api.getAddonConfig(),
-        api.getAiConfig().catch(() => ({ configured: false, config: null, lastGeneratedAt: null })),
-        api.getProfiles().then((r) => r.profiles, () => null),
-      ]);
-      enabledRef.current = res.config.enabledCatalogs;
-      storedRef.current = res.config.enabledCatalogs;
-      setEnabled(res.config.enabledCatalogs);
-      setStoredEnabled(res.config.enabledCatalogs);
-      setAvailable(res.availableCatalogs);
-      setAvailableLists(res.availableLists ?? []);
-      setAiConfigured(res.aiConfigured ?? aiRes.configured);
-      setProfileKey(res.stremioProfileKey ?? null);
-      applyProfiles(profilesRes);
-    } catch (err) {
-      setLoadError(userMessage(err, "Couldn't load your Stremio addon settings. Check your connection, then retry."));
-    } finally {
-      setLoading(false);
-    }
+  // The form is seeded from the answer here, so `config.data` only says it
+  // arrived: until it does, the checkboxes would all read unchecked.
+  const load = useCallback(async (signal: AbortSignal) => {
+    const [res, aiRes, profilesRes] = await Promise.all([
+      api.getAddonConfig(),
+      api.getAiConfig().catch(() => ({ configured: false, config: null, lastGeneratedAt: null })),
+      api.getProfiles().then((r) => r.profiles, () => null),
+    ]);
+    if (signal.aborted) return true;
+    enabledRef.current = res.config.enabledCatalogs;
+    storedRef.current = res.config.enabledCatalogs;
+    setEnabled(res.config.enabledCatalogs);
+    setStoredEnabled(res.config.enabledCatalogs);
+    setAvailable(res.availableCatalogs);
+    setAvailableLists(res.availableLists ?? []);
+    setAiConfigured(res.aiConfigured ?? aiRes.configured);
+    setProfileKey(res.stremioProfileKey ?? null);
+    applyProfiles(profilesRes);
+    return true;
   }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const config = useResource(load, "Couldn't load your Stremio addon settings. Check your connection, then retry.");
 
   const retryProfiles = async () => {
     setRetryingProfiles(true);
@@ -301,7 +293,7 @@ export function AddonSettings() {
   };
 
   const toggle = (catalog: string) => {
-    if (loadError) return;
+    if (!config.data) return;
     const prev = enabledRef.current;
     const next = prev.includes(catalog) ? prev.filter((c) => c !== catalog) : [...prev, catalog];
     enabledRef.current = next;
@@ -311,25 +303,21 @@ export function AddonSettings() {
 
   const dirty = [...enabled].sort().join("\n") !== [...storedEnabled].sort().join("\n");
 
-  if (loading) {
+  if (!config.data && !config.error) {
     return <div className="flex items-center gap-2 text-sm text-ink-mute"><DotSpinner size={16} /> Loading configuration…</div>;
   }
 
-  if (loadError) {
+  if (!config.data) {
     return (
       <div className="space-y-2">
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <AlertCircle size={16} /> {loadError}
+          <AlertCircle size={16} /> {config.error}
         </p>
         {/* No form here: until the config loads, the checkboxes would all read
             unchecked and Save would replace the real config with nothing. */}
         <button
           type="button"
-          onClick={() => {
-            setLoading(true);
-            setLoadError(null);
-            void load();
-          }}
+          onClick={config.reload}
           className="btn-secondary"
         >
           <RefreshCw size={16} /> Retry

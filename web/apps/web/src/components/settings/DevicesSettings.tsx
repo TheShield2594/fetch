@@ -5,6 +5,7 @@ import { SectionError } from "../SectionError";
 import { AlertCircle, AlertTriangle, Check, LogOut, Monitor, Pencil, Tv, X } from "lucide-react";
 import { api, ApiError, type Device } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
+import { useResource } from "../../hooks/useResource";
 import { useToast } from "../../hooks/useToast";
 import { DEVICE_POLL_MS, deviceCheckIn } from "../../hooks/usePolledDevices";
 import { CheckInStatus } from "./CheckInStatus";
@@ -399,12 +400,21 @@ export const PAIR_HOW_TO = (
  * token. With none, the empty state holds the pairing box; with some, it sits
  * under them as "Sign in another TV".
  */
+const NO_DEVICES: Device[] = [];
+const fetchDevices = () => api.getDevices();
+
 export function DevicesSettings() {
-  const [devices, setDevices] = useState<Device[]>([]);
+  const listed = useResource(fetchDevices, "Failed to load devices");
+  const devices = listed.data?.devices ?? NO_DEVICES;
   /** The oldest TV app this server serves, shown in the too-old warning. */
-  const [minTvApp, setMinTvApp] = useState<string | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const minTvApp = listed.data?.minTvApp;
+  const { setData } = listed;
+  const setDevices = useCallback(
+    (update: (prev: Device[]) => Device[]) => setData((prev) => prev && { ...prev, devices: update(prev.devices) }),
+    [setData]
+  );
+  const loading = !listed.data && !listed.error;
+  const error = listed.data ? null : listed.error;
   const { showToast } = useToast();
   const [confirmingAll, setConfirmingAll] = useState(false);
   const [signingOutAll, setSigningOutAll] = useState(false);
@@ -415,7 +425,7 @@ export function DevicesSettings() {
     setAllError(null);
     try {
       const { count } = await api.revokeAllDevices();
-      setDevices([]);
+      setDevices(() => []);
       setConfirmingAll(false);
       showToast(count === 1 ? "1 device was signed out" : `${count} devices were signed out`);
     } catch (err) {
@@ -425,22 +435,17 @@ export function DevicesSettings() {
     }
   };
 
-  const load = useCallback(async (live: () => boolean = () => true) => {
+  // The pairing watch below asks again in the background. Its answer replaces
+  // the list in place; a failed check is left for the next one rather than
+  // swapping the list for an error card every few seconds.
+  const poll = useCallback(async (live: () => boolean) => {
     try {
-      const { devices: fetched, minTvApp: fetchedMinTvApp } = await api.getDevices();
-      if (!live()) return;
-      setDevices(fetched);
-      setMinTvApp(fetchedMinTvApp);
-      setError(null);
-    } catch (err) {
-      if (!live()) return;
-      setError(userMessage(err, "Failed to load devices"));
-    } finally {
-      if (live()) setLoading(false);
+      const fetched = await api.getDevices();
+      if (live()) setData(fetched);
+    } catch {
+      // The next check, or the end of the watch, settles it.
     }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
+  }, [setData]);
 
   // #1044: watch a pairing settle in. The new TV takes a minute to check in and
   // sync, so the list keeps asking — while the tab is visible — until it has
@@ -452,20 +457,20 @@ export function DevicesSettings() {
     if (!watching) return;
     let cancelled = false;
     const live = () => !cancelled;
-    if (!watching.settled) void load(live);
+    if (!watching.settled) void poll(live);
     const timer = window.setInterval(() => {
       if (Date.now() > watching.deadline) {
         setWatching(null);
         return;
       }
       // Not while the tab is hidden, and not once the answer has arrived.
-      if (!watching.settled && document.visibilityState !== "hidden") void load(live);
+      if (!watching.settled && document.visibilityState !== "hidden") void poll(live);
     }, DEVICE_POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [watching, load]);
+  }, [watching, poll]);
 
   // The answer arrived: stop asking, keep the row's tick until the time limit ends the watch.
   useEffect(() => {
@@ -503,10 +508,7 @@ export function DevicesSettings() {
         // behind. Retry goes back to the loading state and runs the load again.
         <SectionError
           message={error}
-          onRetry={() => {
-            setLoading(true);
-            void load();
-          }}
+          onRetry={listed.reload}
         />
       ) : devices.length === 0 ? (
         // The empty state is where pairing happens, rather than a sentence

@@ -1,20 +1,16 @@
 import { userMessage } from "../utils/userMessage";
 import { plural } from "../utils/plural";
 import { DotSpinner } from "../components/DotSpinner";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { BarChart3, Bell, ChevronRight, Download, List as ListIcon, Pencil, Users } from "lucide-react";
 import {
   api,
-  type CatalogList,
-  type DetailedWatchStats,
   type Profile,
-  type ProfileSummary,
   type SearchResult,
-  type WatchStats,
-  type YearInReviewStats,
 } from "../api";
 import { useProfile, useIsKidsProfile } from "../hooks/useProfile";
+import { useResource } from "../hooks/useResource";
 import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { healthDotClass } from "../components/settings/health";
 import { PageFrame } from "../components/PageFrame";
@@ -71,48 +67,49 @@ function Figure({ label, value }: { label: string; value: string | null }) {
  *
  * Its totals used to appear only inside the delete confirmation.
  */
+const NO_PROFILES: Profile[] = [];
+
 export function ProfilePage() {
   const { profile, patchProfile, openSwitcher } = useProfile();
   const isKids = useIsKidsProfile();
   const { openTitle } = useTitlePanel();
   const { sections: health } = useSettingsHealth();
-  const [stats, setStats] = useState<WatchStats | null>(null);
-  const [detailed, setDetailed] = useState<DetailedWatchStats | null>(null);
-  const [year, setYear] = useState<YearInReviewStats | null>(null);
-  const [summary, setSummary] = useState<ProfileSummary | null>(null);
-  const [lists, setLists] = useState<CatalogList[] | null>(null);
-  const [household, setHousehold] = useState<Profile[]>([]);
-  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const profileId = profile?.id;
 
-  useEffect(() => {
-    if (!profileId) return;
-    let cancelled = false;
-    const thisYear = new Date().getFullYear();
-    void Promise.all([
-      settle(api.getWatchStats()),
-      settle(api.getDetailedStats()),
-      settle(api.getYearInReview(thisYear)),
-      settle(api.getProfileSummary(profileId)),
-      settle(api.getLists()),
-      settle(api.getProfiles()),
-    ]).then(([nextStats, nextDetailed, nextYear, nextSummary, nextLists, nextProfiles]) => {
-      if (cancelled) return;
-      setStats(nextStats);
-      setDetailed(nextDetailed);
-      setYear(nextYear);
-      setSummary(nextSummary);
-      setLists(nextLists?.lists ?? null);
-      setHousehold(nextProfiles?.profiles ?? []);
-      setLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
+  // Each part is settled on its own, so this never fails: a part that
+  // couldn't be read is null and its section says so.
+  const page = useResource(
+    useCallback(async () => {
+      // No profile yet: stay on "Loading…" until there is one.
+      if (!profileId) return new Promise<never>(() => {});
+      const thisYear = new Date().getFullYear();
+      const [stats, detailed, year, summary, lists, profiles] = await Promise.all([
+        settle(api.getWatchStats()),
+        settle(api.getDetailedStats()),
+        settle(api.getYearInReview(thisYear)),
+        settle(api.getProfileSummary(profileId)),
+        settle(api.getLists()),
+        settle(api.getProfiles()),
+      ]);
+      return { stats, detailed, year, summary, lists: lists?.lists ?? null, household: profiles?.profiles ?? [] };
+    }, [profileId]),
+    "Couldn't load this profile."
+  );
+  const stats = page.data?.stats ?? null;
+  const detailed = page.data?.detailed ?? null;
+  const year = page.data?.year ?? null;
+  const summary = page.data?.summary ?? null;
+  const lists = page.data?.lists ?? null;
+  const household = page.data?.household ?? NO_PROFILES;
+  const loading = !page.data;
+  const { setData } = page;
+  const setHousehold = useCallback(
+    (update: (prev: Profile[]) => Profile[]) => setData((prev) => prev && { ...prev, household: update(prev.household) }),
+    [setData]
+  );
 
   if (!profile) {
     return (

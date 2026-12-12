@@ -1,6 +1,8 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
+import { SectionError } from "../SectionError";
+import { useResource } from "../../hooks/useResource";
 import { api } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { Check, AlertCircle, Clock, ChevronDown } from "lucide-react";
@@ -151,7 +153,6 @@ export function AiSettings() {
   // enforces it), so a local Ollama isn't offered to anyone else.
   const { isAdmin } = useAccount();
   const providers = isAdmin ? PROVIDERS : PROVIDERS.filter((p) => p.id !== "ollama");
-  const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(false);
   const [provider, setProvider] = useState<Provider>("openai");
   const [url, setUrl] = useState(PROVIDERS[0].url);
@@ -189,45 +190,41 @@ export function AiSettings() {
   /** The JSON the advanced editor opened with (or was last saved as): edits are measured from it. */
   const [advancedBaseline, setAdvancedBaseline] = useState("");
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const res = await api.getAiConfig();
-        setConfigured(res.configured);
-        setLastGeneratedAt(res.lastGeneratedAt);
-        if (res.config) {
-          const cfg = res.config as {
-            url?: string;
-            headers?: Record<string, string>;
-            payload?: { model?: string; max_tokens?: number };
-          };
-          const detected = detectProvider(cfg.url ?? "");
-          setProvider(detected);
-          setUrl(cfg.url ?? "");
-          const auth = Object.entries(cfg.headers ?? {}).find(
-            ([name]) => name.toLowerCase() === "authorization",
-          )?.[1];
-          setApiKey("");
-          setSavedKey(!!auth);
-          setSavedKeyUrl(cfg.url ?? "");
-          setModel(cfg.payload?.model ?? "");
-          setMaxTokens(cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS);
-          setAdvancedJson(JSON.stringify(res.config, null, 2));
-          setStored({
-            url: cfg.url ?? "",
-            model: cfg.payload?.model ?? "",
-            maxTokens: cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS,
-          });
-        }
-      } catch (err) {
-        setError(
-          userMessage(err, "Failed to load AI config"),
-        );
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  // The form is seeded from the answer here, so `config.data` only says it
+  // arrived. Until it has, there is no form: empty, its Save would replace
+  // the stored config with nothing.
+  const load = useCallback(async (signal: AbortSignal) => {
+    const res = await api.getAiConfig();
+    if (signal.aborted) return true;
+    setConfigured(res.configured);
+    setLastGeneratedAt(res.lastGeneratedAt);
+    if (res.config) {
+      const cfg = res.config as {
+        url?: string;
+        headers?: Record<string, string>;
+        payload?: { model?: string; max_tokens?: number };
+      };
+      const detected = detectProvider(cfg.url ?? "");
+      setProvider(detected);
+      setUrl(cfg.url ?? "");
+      const auth = Object.entries(cfg.headers ?? {}).find(
+        ([name]) => name.toLowerCase() === "authorization",
+      )?.[1];
+      setApiKey("");
+      setSavedKey(!!auth);
+      setSavedKeyUrl(cfg.url ?? "");
+      setModel(cfg.payload?.model ?? "");
+      setMaxTokens(cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS);
+      setAdvancedJson(JSON.stringify(res.config, null, 2));
+      setStored({
+        url: cfg.url ?? "",
+        model: cfg.payload?.model ?? "",
+        maxTokens: cfg.payload?.max_tokens ?? DEFAULT_MAX_TOKENS,
+      });
+    }
+    return true;
+  }, [setAdvancedJson]);
+  const config = useResource(load, "Failed to load AI config");
 
   const handleProviderChange = (next: Provider) => {
     setProvider(next);
@@ -358,7 +355,7 @@ export function AiSettings() {
     }
   };
 
-  if (loading) {
+  if (!config.data && !config.error) {
     return (
       <div
         className="flex items-center gap-2 text-sm text-ink-dim"
@@ -367,6 +364,7 @@ export function AiSettings() {
       </div>
     );
   }
+  if (!config.data) return <SectionError message={config.error ?? ""} onRetry={config.reload} />;
 
   const activePreset = PROVIDERS.find((p) => p.id === provider);
   // A key typed in is always an edit: a stored one is never shown back.

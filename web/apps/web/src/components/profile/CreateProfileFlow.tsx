@@ -215,7 +215,7 @@ export function CreateProfileFlow({
         <ProfileAvatar profile={preview} size="lg" />
         {/* Visible labels rather than placeholders, which vanished on the first keystroke. */}
         <div className="min-w-0 flex-1">
-          <label htmlFor={nameId} className={LABEL_CLASS} style={{ color: "var(--text)" }}>Profile name</label>
+          <label htmlFor={nameId} className={`${LABEL_CLASS} text-ink`}>Profile name</label>
           <input
             id={nameId}
             autoFocus
@@ -259,7 +259,7 @@ export function CreateProfileFlow({
 
       <div className="space-y-3">
         <div>
-          <label htmlFor={pinId} className={LABEL_CLASS} style={{ color: "var(--text)" }}>
+          <label htmlFor={pinId} className={`${LABEL_CLASS} text-ink`}>
             PIN <span className="font-normal text-ink-mute">(optional)</span>
           </label>
           <p id={pinHintId} className="mt-0.5 text-xs text-ink-mute">
@@ -285,7 +285,7 @@ export function CreateProfileFlow({
         </div>
         {wantsPin && (
           <div>
-            <label htmlFor={confirmId} className={LABEL_CLASS} style={{ color: "var(--text)" }}>Type the PIN again</label>
+            <label htmlFor={confirmId} className={`${LABEL_CLASS} text-ink`}>Type the PIN again</label>
             <div className="mt-2 flex items-center gap-3">
               <PinField
                 id={confirmId}

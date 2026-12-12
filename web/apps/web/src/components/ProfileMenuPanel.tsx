@@ -228,8 +228,7 @@ export function ProfileMenuPanel({
 
       <button
         type="button"
-        className={ROW}
-        style={{ color: "var(--text)" }}
+        className={`${ROW} text-ink`}
         onClick={() => {
           close(false);
           openSwitcher();
@@ -243,8 +242,7 @@ export function ProfileMenuPanel({
       {profile?.hasPin && (
         <button
           type="button"
-          className={ROW}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} text-ink`}
           onClick={() => {
             close(false);
             lockActiveProfile();
@@ -307,8 +305,7 @@ export function ProfileMenuPanel({
       {canInstall && (
         <button
           type="button"
-          className={ROW}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} text-ink`}
           onClick={() =>
             void install().then((prompted) => {
               if (prompted) close(false);
@@ -350,8 +347,7 @@ export function ProfileMenuPanel({
         <button
           ref={signOutRowRef}
           type="button"
-          className={ROW}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} text-ink`}
           onClick={() => setConfirmingSignOut(true)}
         >
           <LogOut className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />

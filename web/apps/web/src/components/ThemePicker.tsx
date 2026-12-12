@@ -98,11 +98,11 @@ export function ThemePicker({ layout }: { layout: "cards" | "dots" }) {
             <Swatch theme={theme} size={layout === "cards" ? "card" : "dot"} />
             {layout === "cards" && (
               <span className="px-1 pb-1">
-                <span className="flex items-center justify-between gap-2 text-sm font-semibold" style={{ color: "var(--text)" }}>
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold text-ink">
                   {theme.label}
                   {checked && <Check className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--accent-text)" }} />}
                 </span>
-                <span id={`${name}-${theme.id}`} className="mt-0.5 block text-xs" style={{ color: "var(--text-dim)" }}>
+                <span id={`${name}-${theme.id}`} className="mt-0.5 block text-xs text-ink-dim">
                   {theme.description}
                 </span>
               </span>

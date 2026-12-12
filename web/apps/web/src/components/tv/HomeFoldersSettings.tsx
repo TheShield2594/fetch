@@ -349,7 +349,7 @@ function SourceBuilder({
 
       {provider === "fetch" && (
         lists.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-mute)" }}>
+          <p className="text-sm text-ink-mute">
             Make a list on the Lists page first — your watchlist and any list you made can become a folder on the TV.
           </p>
         ) : (
@@ -446,7 +446,7 @@ function SourceBuilder({
 
       {provider === "addon" && (
         <div className="space-y-3">
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-xs text-ink-mute">
             The folder uses the addon installed on the TV when there is one, and loads straight from this address
             when there isn&apos;t.
           </p>
@@ -521,13 +521,13 @@ function HomeFoldersIntro({ hidable, onHide }: { hidable: boolean; onHide: () =>
   return (
     <div className="grid gap-5 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
       <div className="min-w-0 space-y-2">
-        <h2 className="text-base font-semibold" style={{ color: "var(--text)" }}>Rows of tiles on your TV&apos;s Home</h2>
-        <p className="max-w-[62ch] text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <h2 className="text-base font-semibold text-ink">Rows of tiles on your TV&apos;s Home</h2>
+        <p className="max-w-[62ch] text-sm leading-relaxed text-ink-dim">
           A folder row sits on Home beside Continue Watching. A row called <em>Studios</em> might hold tiles for Marvel,
           Pixar and A24, and each tile opens a page of titles filled from TMDB, a Trakt list, an addon catalog or one of
           your lists. Nuvio calls these collections, and its exports import here.
         </p>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Drag tiles to reorder them or move them between rows. Paired TVs pick up saved changes on their next sync.
         </p>
         {hidable && (
@@ -568,7 +568,7 @@ function TileFace({ folder }: { folder: CollectionFolder }) {
   }
   const glyph = folder.coverEmoji?.trim() || (folder.title.trim()[0] ?? "?").toUpperCase();
   return (
-    <span className="flex h-full w-full items-center justify-center text-2xl font-semibold" style={{ color: "var(--text-dim)" }}>
+    <span className="flex h-full w-full items-center justify-center text-2xl font-semibold text-ink-dim">
       {glyph}
     </span>
   );
@@ -733,7 +733,7 @@ function FolderEditor({
           <button type="button" className="btn-secondary btn-sm" disabled={index === 0} onClick={() => onMove({ rowId, index: index - 1 })} aria-label={`Move ${label} left`}>
             <ArrowLeft size={14} />
           </button>
-          <span className="w-14 text-center text-xs tabular-nums" style={{ color: "var(--text-mute)" }}>{index + 1} of {count}</span>
+          <span className="w-14 text-center text-xs tabular-nums text-ink-mute">{index + 1} of {count}</span>
           <button type="button" className="btn-secondary btn-sm" disabled={index >= count - 1} onClick={() => onMove({ rowId, index: index + 2 })} aria-label={`Move ${label} right`}>
             <ArrowRight size={14} />
           </button>
@@ -747,11 +747,11 @@ function FolderEditor({
         <h3 className={labelClass} style={labelStyle}>Filled from</h3>
         <ul className="space-y-1.5" aria-label={`Sources in ${label}`}>
           {sources.length === 0 && (
-            <li className="text-xs" style={{ color: "var(--text-mute)" }}>No sources yet. The folder is empty on the TV until it has one.</li>
+            <li className="text-xs text-ink-mute">No sources yet. The folder is empty on the TV until it has one.</li>
           )}
           {sources.map((source, sourceIndex) => (
             <li key={sourceIndex} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5" style={{ background: "var(--surface)" }}>
-              <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{describeSource(source)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-ink">{describeSource(source)}</span>
               {isDiscover(source) && (
                 <button
                   type="button"
@@ -821,7 +821,7 @@ function FolderEditor({
           <ArtworkUrlField label="Cover image" value={folder.coverImageUrl} onChange={(coverImageUrl) => onChange({ ...folder, coverImageUrl })} />
           <div className="space-y-1.5">
             <ArtworkUrlField label="Focus GIF" value={folder.focusGifUrl} onChange={(focusGifUrl) => onChange({ ...folder, focusGifUrl })} />
-            <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 role="switch"
@@ -835,7 +835,7 @@ function FolderEditor({
           <ArtworkUrlField label="Hero backdrop" value={folder.heroBackdropUrl} onChange={(heroBackdropUrl) => onChange({ ...folder, heroBackdropUrl })} />
           <ArtworkUrlField label="Hero video" value={folder.heroVideoUrl} preview={false} onChange={(heroVideoUrl) => onChange({ ...folder, heroVideoUrl })} />
           <ArtworkUrlField label="Title logo" value={folder.titleLogoUrl} onChange={(titleLogoUrl) => onChange({ ...folder, titleLogoUrl })} />
-          <label className="flex items-center gap-2 self-end text-sm sm:pb-2" style={{ color: "var(--text)" }}>
+          <label className="flex items-center gap-2 self-end text-sm sm:pb-2 text-ink">
             <input
               type="checkbox"
               role="switch"
@@ -885,11 +885,11 @@ function RowSettings({
             className="max-w-[18rem]"
           />
         </div>
-        <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+        <label className="flex items-center gap-2 text-sm text-ink">
           <input type="checkbox" role="switch" className="switch-control" checked={collection.pinToTop ?? false} onChange={(e) => onChange({ ...collection, pinToTop: e.target.checked })} />
           Pin to the top of Home
         </label>
-        <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+        <label className="flex items-center gap-2 text-sm text-ink">
           <input type="checkbox" role="switch" className="switch-control" checked={collection.showAllTab ?? true} onChange={(e) => onChange({ ...collection, showAllTab: e.target.checked })} />
           Show an &ldquo;All&rdquo; tab
         </label>
@@ -1210,8 +1210,8 @@ export function HomeFoldersSettings() {
 
         {draft.length === 0 ? (
           <div className="rounded-xl border border-dashed p-6 text-center" style={{ borderColor: "var(--border-strong)" }}>
-            <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>No folder rows yet</p>
-            <p className="mx-auto mt-1 max-w-[52ch] text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="text-sm font-semibold text-ink">No folder rows yet</p>
+            <p className="mx-auto mt-1 max-w-[52ch] text-sm text-ink-dim">
               Start a row and add folders to it, or import a row someone shared: a file from a TV or Nuvio, or a Fetch link.
             </p>
             <div className="mt-3 flex justify-center gap-2">
@@ -1259,8 +1259,8 @@ export function HomeFoldersSettings() {
                       aria-expanded={settingsOpen}
                       className="min-w-0 flex-1 rounded-lg px-1 py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      <span className="block truncate text-base font-semibold" style={{ color: "var(--text)" }}>{label}</span>
-                      <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                      <span className="block truncate text-base font-semibold text-ink">{label}</span>
+                      <span className="block truncate text-xs text-ink-mute">
                         {row.folders.length} {row.folders.length === 1 ? "folder" : "folders"} · opens as {VIEW_MODE_LABEL[row.viewMode ?? "TABBED_GRID"]}
                         {row.pinToTop ? " · pinned to the top" : ""}
                       </span>

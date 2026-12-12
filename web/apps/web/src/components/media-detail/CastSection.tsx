@@ -77,12 +77,12 @@ export function CastSection({ cast, loading }: { cast: CastMember[]; loading: bo
                   className="h-24 w-24 rounded-full flex items-center justify-center mx-auto"
                   style={{ background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
                 >
-                  <User className="h-8 w-8" style={{ color: "var(--text-mute)" }} />
+                  <User className="h-8 w-8 text-ink-mute" />
                 </div>
               )}
-              <p className="mt-2 text-2xs font-medium leading-tight truncate group-hover:underline" style={{ color: "var(--text-dim)" }} title={member.name}>{member.name}</p>
+              <p className="mt-2 text-2xs font-medium leading-tight truncate group-hover:underline text-ink-dim" title={member.name}>{member.name}</p>
               {member.character && (
-                <p className="text-2xs truncate" style={{ color: "var(--text-mute)" }} title={member.character}>{member.character}</p>
+                <p className="text-2xs truncate text-ink-mute" title={member.character}>{member.character}</p>
               )}
             </>
           );

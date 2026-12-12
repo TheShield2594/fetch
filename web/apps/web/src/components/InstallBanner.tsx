@@ -85,7 +85,7 @@ export function InstallBanner() {
                 </p>
               )}
               {hint && (
-                <p role="status" className="mt-1 text-xs" style={{ color: "var(--text-dim)" }}>
+                <p role="status" className="mt-1 text-xs text-ink-dim">
                   {hint}
                 </p>
               )}

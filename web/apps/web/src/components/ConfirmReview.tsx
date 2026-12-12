@@ -97,7 +97,7 @@ export function ConfirmReview({
         onCancel();
       }}
     >
-      <div className="text-sm" style={{ color: "var(--text)" }}>{message}</div>
+      <div className="text-sm text-ink">{message}</div>
       {children}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">

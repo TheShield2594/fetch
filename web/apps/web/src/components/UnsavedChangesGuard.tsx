@@ -113,10 +113,10 @@ export function DiscardChangesDialog({
         className="overlay-dialog relative w-full max-w-sm space-y-4 rounded-3xl border p-5 shadow-e3"
         style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
       >
-        <h2 id={titleId} className="text-base font-semibold" style={{ color: "var(--text)" }}>
+        <h2 id={titleId} className="text-base font-semibold text-ink">
           {copy.title}
         </h2>
-        <p id={messageId} className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p id={messageId} className="text-sm text-ink-dim">
           {copy.message}
         </p>
         <div className="flex flex-wrap justify-end gap-2">

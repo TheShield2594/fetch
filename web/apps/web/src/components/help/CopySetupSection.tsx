@@ -146,14 +146,14 @@ export function CopySetupSection({
   }
   if (!profiles) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading your profiles…
       </div>
     );
   }
   if (profiles.length === 0) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         You have no profile of your own to copy from.
       </p>
     );
@@ -164,13 +164,13 @@ export function CopySetupSection({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-prose text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="max-w-prose text-sm leading-relaxed text-ink-dim">
         Give {profile.name} the same addons and TV settings as one of your profiles. Their watch history and lists stay
         as they are.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-[14rem] flex-col gap-1">
-          <label htmlFor={selectId} className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+          <label htmlFor={selectId} className="text-xs font-semibold text-ink-dim">
             Copy from
           </label>
           <SelectField
@@ -213,7 +213,7 @@ export function CopySetupSection({
         )}
       </div>
       {lockedCount > 0 && (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           To copy from a profile with a PIN, open that profile on this website first.
         </p>
       )}

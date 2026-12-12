@@ -49,13 +49,13 @@ export function NowPlayingList({
               {session.poster ? (
                 <img src={session.poster} alt="" className="h-full w-full object-cover" loading="lazy" />
               ) : session.type === "movie" ? (
-                <Film className="h-5 w-5" style={{ color: "var(--text-mute)" }} />
+                <Film className="h-5 w-5 text-ink-mute" />
               ) : (
-                <Tv className="h-5 w-5" style={{ color: "var(--text-mute)" }} />
+                <Tv className="h-5 w-5 text-ink-mute" />
               )}
             </span>
             <span className="block min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+              <span className="block truncate text-sm font-medium text-ink">
                 {session.name ?? session.imdbId}
                 {session.type === "episode" && session.season != null && session.episode != null && (
                   <span style={{ color: "var(--text-mute)" }}>
@@ -70,7 +70,7 @@ export function NowPlayingList({
                 />
               </span>
             </span>
-            <span className="meta-row flex-none" style={{ color: "var(--text-mute)" }}>
+            <span className="meta-row flex-none text-ink-mute">
               {session.status}
             </span>
           </button>

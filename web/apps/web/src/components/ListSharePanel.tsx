@@ -50,7 +50,7 @@ export function ListSharePanel({
       style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}
       aria-label="Share this list"
     >
-      <h3 className="flex items-center gap-2 font-medium" style={{ color: "var(--text)" }}>
+      <h3 className="flex items-center gap-2 font-medium text-ink">
         <Link2 className="h-4 w-4" /> Share this list
       </h3>
       {url ? (

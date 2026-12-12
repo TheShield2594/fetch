@@ -113,12 +113,12 @@ export function MdbListRatings({
           const content = (
             <>
               <SourceMark rating={rating} />
-              <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+              <span className="text-sm font-semibold text-ink">
                 {value}
                 {PERCENT.has(rating.source) && "%"}
               </span>
               {!PERCENT.has(rating.source) && (
-                <span className="text-xs" style={{ color: "var(--text-mute)" }}>/{SCALE[rating.source]}</span>
+                <span className="text-xs text-ink-mute">/{SCALE[rating.source]}</span>
               )}
             </>
           );
@@ -133,7 +133,7 @@ export function MdbListRatings({
                   aria-label={`${spokenRating(rating)} — view on IMDb`}
                 >
                   {content}
-                  <ExternalLink className="h-3 w-3" style={{ color: "var(--text-mute)" }} />
+                  <ExternalLink className="h-3 w-3 text-ink-mute" />
                 </a>
               ) : (
                 <span className="flex items-center gap-1.5" role="img" aria-label={spokenRating(rating)}>

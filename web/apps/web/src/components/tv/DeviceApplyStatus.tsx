@@ -74,7 +74,7 @@ export function DeviceApplyStatus({ profileId, updatedAt }: { profileId: string;
           );
         }
         return (
-          <li key={device.id} className="flex items-center gap-1.5" style={{ color: "var(--text-mute)" }}>
+          <li key={device.id} className="flex items-center gap-1.5 text-ink-mute">
             <Clock size={13} aria-hidden="true" /> Waiting on {device.name}:{" "}
             {status.open
               ? "picks this up within a minute while this profile is open on it"

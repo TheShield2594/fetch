@@ -318,7 +318,7 @@ export function ReorderControls({
   };
 
   return (
-    <span className="relative flex flex-none items-center" style={{ color: "var(--text-mute)" }}>
+    <span className="relative flex flex-none items-center text-ink-mute">
       <button
         type="button"
         data-reorder-handle=""
@@ -390,7 +390,7 @@ export function ReorderControls({
             Move to bottom
           </button>
           <form className="flex items-center gap-2 px-3 pt-1" onSubmit={submitPosition}>
-            <label className="text-xs" style={{ color: "var(--text-dim)" }} htmlFor={`${menuId}-position`}>
+            <label className="text-xs text-ink-dim" htmlFor={`${menuId}-position`}>
               Position
             </label>
             <input

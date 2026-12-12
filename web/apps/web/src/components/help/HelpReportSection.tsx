@@ -26,7 +26,7 @@ export function HelpReportSection({
 }) {
   if (!report) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         {deviceName} hasn&apos;t sent its check yet. It shows here as soon as it does.
       </p>
     );
@@ -34,12 +34,12 @@ export function HelpReportSection({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         {reportAt ? `Last updated ${timeAgo(reportAt)}` : "Not dated"}
         {report.appVersion ? ` · Fetch ${report.appVersion} on the TV` : ""}
       </p>
       {report.rows.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           The TV&apos;s check came back empty.
         </p>
       ) : (
@@ -62,7 +62,7 @@ export function HelpReportSection({
                   style={tone.style}
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                  <span className="block text-sm font-medium text-ink">
                     <span className="sr-only">{tone.label}: </span>
                     {row.title}
                   </span>

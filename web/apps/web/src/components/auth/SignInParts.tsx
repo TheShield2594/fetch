@@ -141,7 +141,7 @@ export function SecondFactorStep({
     <form onSubmit={submit} noValidate className="space-y-4">
       <div>
         <h1 className={SECTION_TITLE}>{useRecovery ? "Use a recovery code" : "Enter your code"}</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed text-ink-mute">
           {useRecovery
             ? "Enter one of the recovery codes you saved when you turned on two-factor sign-in. Each works once."
             : "Open your authenticator app and enter the 6-digit code it shows for Fetch."}
@@ -197,7 +197,7 @@ export function SecondFactorStep({
         </button>
       </div>
       {useRecovery && (
-        <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs leading-relaxed text-ink-mute">
           No recovery codes left? The admin can turn off two-factor sign-in for your account:{" "}
           <CopyableCommand command="docker compose exec api fetch reset-2fa <username>" />. If you are the admin, see the{" "}
           <a href={RECOVERY_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">

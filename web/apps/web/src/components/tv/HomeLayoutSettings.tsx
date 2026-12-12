@@ -170,7 +170,7 @@ export function HomeLayoutSettings() {
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to arrange its Home rows.
       </p>
     );
@@ -178,7 +178,7 @@ export function HomeLayoutSettings() {
 
   if (loading || tv.loading) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading Home rows…
       </div>
     );
@@ -196,7 +196,7 @@ export function HomeLayoutSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Drag rows into the order the TV's Home screen should show them, switch off the ones you don't want, and rename
         catalog rows. Rows from new addons and lists appear at the bottom until you place them. {visibleCount} of {rows.length} shown.
         {!tv.loadError && " Pinned rows sit above the rest on the TV, in the order they were pinned; the hero picks its titles from the catalogs you tick."}
@@ -208,7 +208,7 @@ export function HomeLayoutSettings() {
       )}
 
       {rows.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           Nothing to arrange yet. Add an addon with catalogs, or make a list.
         </p>
       ) : (
@@ -252,11 +252,11 @@ export function HomeLayoutSettings() {
                         }}
                       />
                     ) : (
-                      <span className="block truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+                      <span className="block truncate text-sm font-medium text-ink">
                         {row.title}
                       </span>
                     )}
-                    <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                    <span className="block truncate text-xs text-ink-mute">
                       {describeRow(row)}
                       {isRenamed(row) ? ` · Was “${row.defaultTitle}”` : ""}
                       {pinIndex >= 0 ? ` · Pinned ${pinIndex + 1} of ${pinned.length}` : ""}
@@ -289,7 +289,7 @@ export function HomeLayoutSettings() {
                   {!row.available && <StatusBadge ok={false} label="Not reachable from here" />}
                   <span className="ml-auto flex flex-wrap items-center gap-4">
                     {tvKey && row.source === "addon" && (
-                      <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                      <label className="flex items-center gap-2 text-xs text-ink-dim">
                         <input
                           type="checkbox"
                           checked={hero.includes(tvKey)}
@@ -301,7 +301,7 @@ export function HomeLayoutSettings() {
                       </label>
                     )}
                     {tvKey && (
-                      <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                      <label className="flex items-center gap-2 text-xs text-ink-dim">
                         Pin to top
                         <input
                           type="checkbox"
@@ -314,7 +314,7 @@ export function HomeLayoutSettings() {
                         />
                       </label>
                     )}
-                    <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                    <label className="flex items-center gap-2 text-xs text-ink-dim">
                       Show
                       <input
                         type="checkbox"

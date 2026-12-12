@@ -124,8 +124,8 @@ function SheetSection({ title, children, description }: { title: string; descrip
   return (
     <section aria-labelledby={id} className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
       <div>
-        <h3 id={id} className="text-sm font-semibold" style={{ color: "var(--text)" }}>{title}</h3>
-        {description && <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>{description}</p>}
+        <h3 id={id} className="text-sm font-semibold text-ink">{title}</h3>
+        {description && <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">{description}</p>}
       </div>
       {children}
     </section>
@@ -163,8 +163,8 @@ function SwitchRow({
         className="switch-control mt-0.5"
       />
       <span>
-        <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>{label}</span>
-        {description && <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>{description}</span>}
+        <span className="block text-sm font-medium text-ink">{label}</span>
+        {description && <span className="mt-0.5 block text-xs text-ink-mute">{description}</span>}
       </span>
     </label>
   );
@@ -208,7 +208,7 @@ function NewPinFields({
     <div className="space-y-3">
       <div>
         <label htmlFor={pinId} className={LABEL} style={{ color: "var(--text)" }}>{label}</label>
-        <p id={hintId} className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>{MIN_PIN_LENGTH}–{MAX_PIN_LENGTH} digits</p>
+        <p id={hintId} className="mt-0.5 text-xs text-ink-mute">{MIN_PIN_LENGTH}–{MAX_PIN_LENGTH} digits</p>
         <div className="mt-2">
           <PinField
             id={pinId}
@@ -304,7 +304,7 @@ function PinSection({
   if (!profile.hasPin && !isActive) {
     return (
       <SheetSection title="PIN">
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm leading-relaxed text-ink-dim">
           {profile.name} has no PIN. A first PIN can only be set from inside {profile.name}, so nobody is
           locked out by a PIN they didn&apos;t choose.
         </p>
@@ -434,7 +434,7 @@ function PinSection({
                 Forgot the PIN?
               </button>
             ) : (
-              <p className="text-xs" style={{ color: "var(--text-mute)" }}>Forgot the PIN? Ask the admin to clear it.</p>
+              <p className="text-xs text-ink-mute">Forgot the PIN? Ask the admin to clear it.</p>
             )
           )}
           <div className="flex gap-2">
@@ -545,11 +545,11 @@ function DeleteSection({
   return (
     <SheetSection title="Delete profile">
       {isOnlyProfile ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           {profile.name} is the only profile, and an account always keeps one. Add another to delete this one.
         </p>
       ) : isLastGrownUp ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           {profile.name} is the only grown-up profile. The kids profiles need one to manage them: add another
           grown-up profile to delete this one.
         </p>
@@ -560,11 +560,11 @@ function DeleteSection({
       ) : (
         <div role="alertdialog" aria-label={`Delete ${profile.name}?`} className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)" }}>
           {!summary && !failed ? (
-            <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="flex items-center gap-2 text-sm text-ink-dim">
               <DotSpinner size={14} /> Checking what {profile.name} holds…
             </p>
           ) : (
-            <p className="text-sm" style={{ color: "var(--text)" }}>
+            <p className="text-sm text-ink">
               Delete <strong>{profile.name}</strong>?{" "}
               {contents
                 ? <>Its {contents} will be deleted with it, here and on every paired TV.</>
@@ -845,7 +845,7 @@ export function ProfileSheet({
         <header className="flex items-center gap-3 px-5 pb-4 pt-5 sm:px-6">
           <ProfileAvatar profile={preview} size="lg" />
           <div className="min-w-0 flex-1">
-            <h2 id={headingId} className="truncate text-lg font-semibold" style={{ color: "var(--text)" }}>
+            <h2 id={headingId} className="truncate text-lg font-semibold text-ink">
               Edit {saved.name}
             </h2>
             <ProfileBadges profile={saved} isActive={isActive} isPrimary={isPrimary} className="mt-1" />
@@ -868,7 +868,7 @@ export function ProfileSheet({
                 <Lock size={12} className="mr-1 inline" aria-hidden="true" />
                 {saved.name}&apos;s PIN
               </label>
-              <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="text-xs text-ink-mute">
                 {saved.name} is PIN-protected. Its PIN is needed to change anything here.
               </p>
               <input

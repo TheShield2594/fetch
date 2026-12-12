@@ -118,7 +118,7 @@ function ToastContainer({
       onBlur={(event) => { if (!staysWithinStack(event)) onResume("focus"); }}
     >
       {hiddenCount > 0 && (
-        <span className="self-end text-xs font-medium" style={{ color: "var(--text-mute)" }}>
+        <span className="self-end text-xs font-medium text-ink-mute">
           +{hiddenCount} more
         </span>
       )}
@@ -182,14 +182,14 @@ function ToastRegion({
           ) : (
             // A neutral mark: info toasts carry removals and undos too, and a
             // heart read as "favourited" on "Removed from Watchlist".
-            <Info aria-hidden="true" className="h-5 w-5 flex-none" style={{ color: "var(--text-dim)" }} />
+            <Info aria-hidden="true" className="h-5 w-5 flex-none text-ink-dim" />
           )}
-          <span className="min-w-0 break-words text-sm font-medium" style={{ color: "var(--text)" }}>
+          <span className="min-w-0 break-words text-sm font-medium text-ink">
             {toast.message}
             {toast.count != null && toast.count > 1 && (
               // Says how many times, quietly, after the sentence it counts —
               // the screen reader hears "×3" as "times 3", which is right.
-              <span className="ml-1.5 num" style={{ color: "var(--text-mute)" }}>
+              <span className="ml-1.5 num text-ink-mute">
                 &times;{toast.count}
               </span>
             )}

@@ -46,7 +46,7 @@ export function AppearancePreview({ document }: { document: TvSettingsDocument }
           </p>
         </div>
       </div>
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         Font: {look.fontLabel}
         {look.fontAvailable ? "" : " (shown in a similar font)"}. Updates as you change the theme, AMOLED and font,
         before you save.

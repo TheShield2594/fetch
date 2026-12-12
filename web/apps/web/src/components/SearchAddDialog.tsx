@@ -86,7 +86,7 @@ export function SearchAddDialog({
         <div className="flex-none border-b px-5 py-3" style={{ borderColor: "var(--border)" }}>
           {field ?? (
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
               <input
                 ref={inputRef}
                 value={query}
@@ -163,7 +163,7 @@ export function SearchAddResultRow({
         <p className="truncate text-sm font-semibold" style={{ color: muted ? "var(--text-mute)" : "var(--text)" }}>
           {title}
         </p>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>{subtitle}</p>
+        <p className="text-xs text-ink-mute">{subtitle}</p>
       </div>
       {trailing}
     </button>

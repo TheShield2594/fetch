@@ -40,8 +40,8 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="text-base font-semibold" style={{ color: "var(--text)" }}>{title}</h2>
-        {children && <p className="mt-1 max-w-[62ch] text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{children}</p>}
+        <h2 className="text-base font-semibold text-ink">{title}</h2>
+        {children && <p className="mt-1 max-w-[62ch] text-sm leading-relaxed text-ink-dim">{children}</p>}
       </div>
       <button
         type="button"
@@ -75,13 +75,13 @@ function RowChoice({
       <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-[var(--surface)]">
         <input type="checkbox" checked={checked} onChange={onToggle} className="mt-0.5 h-4 w-4 flex-none accent-[var(--accent)]" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{row.title}</span>
-          <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+          <span className="block truncate text-sm font-semibold text-ink">{row.title}</span>
+          <span className="block truncate text-xs text-ink-mute">
             {row.folders.length === 0 ? "No folders" : `${names}${more}`}
           </span>
-          {detail && <span className="mt-0.5 block text-xs" style={{ color: "var(--text-dim)" }}>{detail}</span>}
+          {detail && <span className="mt-0.5 block text-xs text-ink-dim">{detail}</span>}
         </span>
-        <span className="flex-none text-xs tabular-nums" style={{ color: "var(--text-mute)" }}>
+        <span className="flex-none text-xs tabular-nums text-ink-mute">
           {plural(row.folders.length, "folder", "folders")}
         </span>
       </label>
@@ -264,7 +264,7 @@ export function ImportPanel({
             className="sr-only"
             onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ""; }}
           />
-          <p className="mt-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-2 text-xs text-ink-mute">
             On the TV: Settings → Customise Home → Edit folders → Export file. Nuvio: Collections → Export.
           </p>
         </div>
@@ -315,7 +315,7 @@ export function ImportPanel({
 
       {read && (
         <div className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border)" }}>
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             {plural(read.rows.length, "folder row", "folder rows")} in {origin}. Untick any you don&apos;t want.
           </p>
           <ul className="-mx-2 max-h-72 space-y-0.5 overflow-y-auto" aria-label="Folder rows to import">
@@ -337,12 +337,12 @@ export function ImportPanel({
             ))}
           </ul>
           {importNotes(read, addonFolders).map((note) => (
-            <p key={note} className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>{note}</p>
+            <p key={note} className="text-xs leading-relaxed text-ink-mute">{note}</p>
           ))}
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedControl label="How to import" options={MERGE_MODES} value={mode} onChange={setMode} className="max-w-[16rem]" />
             {mode === "replace" && current.length > 0 && (
-              <span className="text-xs" style={{ color: "var(--text-dim)" }}>
+              <span className="text-xs text-ink-dim">
                 Your {plural(current.length, "row", "rows")} go. Undo by discarding before you save.
               </span>
             )}
@@ -442,8 +442,8 @@ export function SharePanel({
               <p className={labelClass} style={labelStyle}>For a Fetch website: Home folders → Import → Link</p>
               <CopyLinkField label="Share link" url={link} />
               {share.code && (
-                <p className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
-                  On this website the code alone works: <span className="font-mono tabular-nums" style={{ color: "var(--text)" }}>{share.code}</span>
+                <p className="mt-1.5 text-xs text-ink-mute">
+                  On this website the code alone works: <span className="font-mono tabular-nums text-ink">{share.code}</span>
                 </p>
               )}
             </div>
@@ -454,7 +454,7 @@ export function SharePanel({
               <CopyLinkField label="TV import address" url={tvUrl} />
             </div>
           )}
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-xs text-ink-mute">
             Lasts until {new Date(share.expiresAt).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}.
             Turn it off in <Link to="/share-setup" className="underline underline-offset-2 hover:text-[var(--text)]">Share my setup</Link>.
           </p>
@@ -463,7 +463,7 @@ export function SharePanel({
       ) : (
         <>
           {saved.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>Save a folder row first, then share it here.</p>
+            <p className="text-sm text-ink-dim">Save a folder row first, then share it here.</p>
           ) : (
             <ul className="-mx-2 max-h-72 space-y-0.5 overflow-y-auto" aria-label="Folder rows to share">
               {saved.map((row) => (
@@ -486,11 +486,11 @@ export function SharePanel({
           )}
 
           {addonUrls.length > 0 && (
-            <label className="flex items-start gap-2 text-sm" style={{ color: "var(--text)" }}>
+            <label className="flex items-start gap-2 text-sm text-ink">
               <input type="checkbox" role="switch" className="switch-control mt-0.5" checked={keepAddonUrls} onChange={(e) => setKeepAddonUrls(e.target.checked)} />
               <span>
                 Include addon addresses
-                <span className="block text-xs" style={{ color: "var(--text-mute)" }}>
+                <span className="block text-xs text-ink-mute">
                   So addon folders fill on a TV without the addon. Leave off unless the addons are public.
                 </span>
               </span>
@@ -510,7 +510,7 @@ export function SharePanel({
           ))}
 
           {dirty && (
-            <p className="flex items-start gap-1.5 text-xs" style={{ color: "var(--text-dim)" }}>
+            <p className="flex items-start gap-1.5 text-xs text-ink-dim">
               <AlertCircle size={13} className="mt-0.5 flex-none" /> You have unsaved changes. The link and the file share what is saved.
             </p>
           )}

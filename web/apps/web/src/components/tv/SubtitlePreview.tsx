@@ -89,10 +89,10 @@ export function SubtitlePreview({ document }: { document: TvSettingsDocument }) 
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs" style={{ color: "var(--text-mute)" }}>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-mute">
         <span>{system ? "Uses the TV's caption settings." : "Updates as you change the style, before you save."}</span>
         {hdrEnabled && (
-          <label htmlFor={hdrId} className="flex items-center gap-2" style={{ color: "var(--text-dim)" }}>
+          <label htmlFor={hdrId} className="flex items-center gap-2 text-ink-dim">
             Show HDR
             <input
               id={hdrId}

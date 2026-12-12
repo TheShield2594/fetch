@@ -102,10 +102,10 @@ export function CardActionSheet({
         )}
         <div className={`flex items-start justify-between gap-3 ${wide ? "mb-4" : "px-3 pb-2"}`}>
           <div className="min-w-0">
-            <h2 id={headingId} className="truncate text-base font-semibold" style={{ color: "var(--text)" }}>
+            <h2 id={headingId} className="truncate text-base font-semibold text-ink">
               {title.name}
             </h2>
-            <p className="meta" style={{ color: "var(--text-mute)" }}>
+            <p className="meta text-ink-mute">
               {kindWord(title.type)}
               {watched && " · Watched"}
               {watchlist?.member && ` · In ${watchlist.label}`}

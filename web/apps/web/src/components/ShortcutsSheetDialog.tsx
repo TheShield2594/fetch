@@ -44,14 +44,14 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id="shortcuts-title" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Keyboard shortcuts</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="tap-target flex-none rounded-lg p-1 hover:opacity-80" style={{ color: "var(--text-mute)" }}>
+          <button type="button" onClick={onClose} aria-label="Close" className="tap-target flex-none rounded-lg p-1 hover:opacity-80 text-ink-mute">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="space-y-5">
           {GROUPS.map((group) => (
             <section key={group.title}>
-              <h3 className="mb-2 text-xs font-semibold" style={{ color: "var(--text-mute)" }}>{group.title}</h3>
+              <h3 className="mb-2 text-xs font-semibold text-ink-mute">{group.title}</h3>
               <dl className="space-y-2">
                 {group.rows.map((row) => (
                   <div key={row.keys} className="flex items-center justify-between gap-4 text-sm">
@@ -68,7 +68,7 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         {/* The palette has no button on a phone, by design (#1294). */}
-        <p className="mt-5 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-5 text-xs text-ink-mute">
           {IS_MAC ? "⌘ K" : "Ctrl K"} is keyboard only. On a phone, use the Search tab.
         </p>
       </div>

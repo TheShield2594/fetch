@@ -31,7 +31,7 @@ export function CheckInBlock({
         </span>
         <span className="text-sm font-semibold text-accent-text">Watching now</span>
         {activeCheckin.season != null && activeCheckin.episode != null && (
-          <span className="text-xs" style={{ color: "var(--text-mute)" }}>S{activeCheckin.season} E{activeCheckin.episode}</span>
+          <span className="text-xs text-ink-mute">S{activeCheckin.season} E{activeCheckin.episode}</span>
         )}
       </div>
       <div className="flex gap-2">

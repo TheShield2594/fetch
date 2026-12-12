@@ -49,7 +49,7 @@ export function TvOverview() {
 
   if (!overview) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading overview…
       </div>
     );
@@ -75,12 +75,12 @@ export function TvOverview() {
       </div>
 
       {failing.length > 0 && (
-        <ul className="space-y-1 text-xs" style={{ color: "var(--text-dim)" }}>
+        <ul className="space-y-1 text-xs text-ink-dim">
           {failing.map((job) => (
             <li key={job.job} className="flex items-start gap-2">
               <AlertTriangle size={14} className="mt-0.5 flex-none text-warning" />
               <span>
-                <span className="font-medium" style={{ color: "var(--text)" }}>
+                <span className="font-medium text-ink">
                   {job.job}
                 </span>{" "}
                 · {timeAgo(job.at)}
@@ -92,7 +92,7 @@ export function TvOverview() {
       )}
 
       {/* #1050: the TVs are listed once, on the TV page's device list. */}
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Devices are listed under{" "}
         <Link to="/tv" className="font-medium text-accent-text underline underline-offset-2">
           Your TVs
@@ -103,7 +103,7 @@ export function TvOverview() {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="text-xs" style={{ color: "var(--text-mute)" }}>
+            <tr className="text-xs text-ink-mute">
               <th scope="col" className="py-2 pr-4 font-medium">
                 Profile
               </th>
@@ -123,25 +123,25 @@ export function TvOverview() {
           <tbody>
             {overview.profiles.map((profile) => (
               <tr key={profile.id} className="border-t" style={{ borderColor: "var(--border)" }}>
-                <th scope="row" className="py-2 pr-4 font-medium" style={{ color: "var(--text)" }}>
+                <th scope="row" className="py-2 pr-4 font-medium text-ink">
                   {profile.name}
                 </th>
                 {COUNT_LABELS.map((column) => (
-                  <td key={column.key} className="py-2 pr-4 text-right font-mono num" style={{ color: "var(--text-dim)" }}>
+                  <td key={column.key} className="py-2 pr-4 text-right font-mono num text-ink-dim">
                     {column.key === "addons" && profile.counts.addons !== profile.counts.enabledAddons
                       ? `${profile.counts.enabledAddons}/${profile.counts.addons}`
                       : profile.counts[column.key]}
                     {column.key === "addons" && profile.addonsFromPrimary && (
-                      <span className="block font-sans text-2xs" style={{ color: "var(--text-mute)" }}>
+                      <span className="block font-sans text-2xs text-ink-mute">
                         primary's
                       </span>
                     )}
                   </td>
                 ))}
-                <td className="py-2 pr-4 text-xs" style={{ color: "var(--text-mute)" }}>
+                <td className="py-2 pr-4 text-xs text-ink-mute">
                   {profile.tvSettingsUpdatedAt ? timeAgo(profile.tvSettingsUpdatedAt) : "Never"}
                 </td>
-                <td className="py-2 text-xs" style={{ color: "var(--text-mute)" }}>
+                <td className="py-2 text-xs text-ink-mute">
                   {profile.homeLayoutUpdatedAt ? timeAgo(profile.homeLayoutUpdatedAt) : "Default"}
                 </td>
               </tr>

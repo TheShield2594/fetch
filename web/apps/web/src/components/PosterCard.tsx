@@ -260,7 +260,7 @@ export function PosterCard({
           {!cornerAction && watched && <span className="sr-only">Watched</span>}
           {listed && <span className="sr-only">In {inLists.join(", ")}</span>}
           {note && (
-            <p className="mt-0.5 line-clamp-2 text-2xs italic leading-snug" style={{ color: "var(--text-dim)" }} title={note}>
+            <p className="mt-0.5 line-clamp-2 text-2xs italic leading-snug text-ink-dim" title={note}>
               {note}
             </p>
           )}

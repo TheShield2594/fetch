@@ -211,7 +211,7 @@ export function ProviderKeysSettings() {
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to set its devices&apos; keys.
       </p>
     );
@@ -238,7 +238,7 @@ export function ProviderKeysSettings() {
         </p>
       )}
       {unreadable && (
-        <p role="status" className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <p role="status" className="flex items-start gap-2 text-sm text-ink-dim">
           <AlertCircle size={16} className="mt-0.5 flex-none text-danger" />
           The keys saved for this profile can&apos;t be read since the server&apos;s encryption key changed. Open Fetch
           on one of its TVs or computers so it saves them again, then check again here.

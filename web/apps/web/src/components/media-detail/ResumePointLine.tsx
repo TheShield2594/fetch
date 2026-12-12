@@ -92,7 +92,7 @@ export function ResumePointLine({
   return (
     <div className="mt-3 flex items-center gap-3 lg:max-w-md" data-testid="resume-point">
       <div className="min-w-0 flex-1">
-        <p className="text-footnote font-medium" style={{ color: "var(--text-dim)" }}>
+        <p className="text-footnote font-medium text-ink-dim">
           {resumePointLabel(point)}
         </p>
         <div

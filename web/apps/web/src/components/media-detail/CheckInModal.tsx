@@ -89,12 +89,12 @@ export function CheckInModal({
             <Radio className="h-4 w-4 text-accent-text" />
             <h3 id="checkin-modal-title" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Which episode are you watching?</h3>
           </div>
-          <button onClick={requestClose} aria-label="Close" className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)]" style={{ color: "var(--text-mute)" }}>
+          <button onClick={requestClose} aria-label="Close" className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] text-ink-mute">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="px-5 py-4 space-y-4">
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>Which episode of <span className="font-semibold" style={{ color: "var(--text)" }}>{seriesName}</span> are you watching?</p>
+          <p className="text-sm text-ink-dim">Which episode of <span className="font-semibold text-ink">{seriesName}</span> are you watching?</p>
           <EpisodePicker
             idPrefix="checkin"
             seasons={seasons}

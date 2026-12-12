@@ -137,7 +137,7 @@ export function HomeLayoutPreview({ document, profileId }: { document: TvSetting
           {rowNames.map((name, index) => row(name, catalog, `row-${index}`))}
         </div>
       </div>
-      <figcaption className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <figcaption className="text-xs text-ink-mute">
         Rough preview: sizes are to scale, artwork is not.
       </figcaption>
     </figure>

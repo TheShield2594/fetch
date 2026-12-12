@@ -90,9 +90,9 @@ export function ExternalRatings({
             aria-label={`IMDb rating ${imdbRating.toFixed(1)} out of 10 — view on IMDb`}
           >
             <ImdbLogo />
-            <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{imdbRating.toFixed(1)}</span>
-            <span className="text-xs" style={{ color: "var(--text-mute)" }}>/10</span>
-            <ExternalLink className="h-3 w-3" style={{ color: "var(--text-mute)" }} />
+            <span className="text-sm font-semibold text-ink">{imdbRating.toFixed(1)}</span>
+            <span className="text-xs text-ink-mute">/10</span>
+            <ExternalLink className="h-3 w-3 text-ink-mute" />
           </a>
         )}
         {rtScore != null && (
@@ -101,14 +101,14 @@ export function ExternalRatings({
             {/* The tomato already says fresh or rotten; the number stays
                 neutral, so a review score never borrows the colours that mean
                 "working" and "broken". */}
-            <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{rtScore}%</span>
+            <span className="text-sm font-semibold text-ink">{rtScore}%</span>
           </div>
         )}
         {mcScore != null && (
           <div className="flex items-center gap-1.5">
             <McIcon score={mcScore} />
-            <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{mcScore}</span>
-            <span className="text-xs" style={{ color: "var(--text-mute)" }}>/100</span>
+            <span className="text-sm font-semibold text-ink">{mcScore}</span>
+            <span className="text-xs text-ink-mute">/100</span>
           </div>
         )}
         <TmdbLink tmdbId={tmdbId} type={type} />
@@ -210,7 +210,7 @@ export function StarRating({
       </h3>
       <StarPicker value={userRating} onRate={(value) => void handleRate(value)} disabled={saving} />
       {userRating !== null && (
-        <p className="mt-1 text-2xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-2xs text-ink-mute">
           {coarse
             ? "Tap a star again for half, or a third time to remove it."
             : "Click your current rating again to remove it."}

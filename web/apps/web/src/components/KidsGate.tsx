@@ -48,7 +48,7 @@ export function KidsGate({
             {title} opens once Fetch knows which profile is in use.
           </EmptyState>
         ) : (
-          <p role="status" className="flex items-center justify-center gap-2 py-16 text-sm" style={{ color: "var(--text-mute)" }}>
+          <p role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-ink-mute">
             <DotSpinner size={16} /> Loading…
           </p>
         )}

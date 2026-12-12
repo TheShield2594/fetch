@@ -1143,11 +1143,11 @@ export function SeasonsSection({
                     }
                   >
                     {isExpanded ? (
-                      <ChevronDown className="h-3.5 w-3.5 flex-none self-center" style={{ color: "var(--text-mute)" }} />
+                      <ChevronDown className="h-3.5 w-3.5 flex-none self-center text-ink-mute" />
                     ) : (
-                      <ChevronRight className="h-3.5 w-3.5 flex-none self-center" style={{ color: "var(--text-mute)" }} />
+                      <ChevronRight className="h-3.5 w-3.5 flex-none self-center text-ink-mute" />
                     )}
-                    <span className="min-w-0 flex-1 truncate text-headline font-semibold" style={{ color: "var(--text)" }}>
+                    <span className="min-w-0 flex-1 truncate text-headline font-semibold text-ink">
                       {s.name}
                     </span>
                     {/* The count climbs as episodes are ticked off under it.
@@ -1155,7 +1155,7 @@ export function SeasonsSection({
                         while it does; the rest is prose. */}
                     {/* Specials count toward nothing, so they say how many
                         there are rather than how far along. */}
-                    <span className="flex-none text-footnote" style={{ color: "var(--text-dim)" }}>
+                    <span className="flex-none text-footnote text-ink-dim">
                       {isSpecials ? (
                         `${s.episodeCount} ${s.episodeCount === 1 ? "episode" : "episodes"}`
                       ) : (
@@ -1251,7 +1251,7 @@ export function SeasonsSection({
                       </button>
                     </p>
                   ) : (episodes ?? []).length === 0 ? (
-                    <p className="p-3 text-center text-xs" style={{ color: "var(--text-mute)" }}>No episode data</p>
+                    <p className="p-3 text-center text-xs text-ink-mute">No episode data</p>
                   ) : (
                     episodes!.map((ep) => {
                       const k = episodeKey(s.seasonNumber, ep.episodeNumber);
@@ -1331,7 +1331,7 @@ export function SeasonsSection({
                                 {ep.name}
                               </p>
                               {(ep.runtime || ep.airDate) && (
-                                <p className="mt-0.5 truncate text-footnote" style={{ color: "var(--text-mute)" }}>
+                                <p className="mt-0.5 truncate text-footnote text-ink-mute">
                                   {[
                                     ep.runtime ? `${ep.runtime} min` : null,
                                     // `2025-02-14` parses as UTC midnight, which
@@ -1442,7 +1442,7 @@ export function SeasonsSection({
                                   {isWatched || synopsisOpen ? (
                                     <span className={synopsisOpen ? "" : "line-clamp-2"}>{synopsis}</span>
                                   ) : (
-                                    <span className="underline-offset-2 hover:underline" style={{ color: "var(--text-mute)" }}>
+                                    <span className="underline-offset-2 hover:underline text-ink-mute">
                                       Show synopsis
                                     </span>
                                   )}

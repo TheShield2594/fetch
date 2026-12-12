@@ -212,7 +212,7 @@ export function useAddToList({
       style={{ background: "var(--bg-0)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
     >
       {offered.length === 0 && !creating && (
-        <p className="px-3 py-2.5 text-2xs" style={{ color: "var(--text-mute)" }}>
+        <p className="px-3 py-2.5 text-2xs text-ink-mute">
           No lists yet — create one below.
         </p>
       )}
@@ -242,9 +242,9 @@ export function useAddToList({
               {member ? (
                 <Check className="h-3.5 w-3.5 flex-none text-success" aria-hidden="true" />
               ) : (
-                <Plus className="h-3.5 w-3.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5 flex-none text-ink-mute" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text-dim)" }}>{list.name}</span>
+              <span className="min-w-0 flex-1 truncate text-ink-dim">{list.name}</span>
               {pending && (
                 <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
               )}

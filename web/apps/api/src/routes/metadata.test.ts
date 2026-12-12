@@ -110,6 +110,7 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "GET", url: "/meta/episode/tt1" });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
       expect(loadMeta).not.toHaveBeenCalled();
     });
 
@@ -243,6 +244,7 @@ describe("metadata routes", () => {
       const app = await buildApp();
       const res = await app.inject({ method: "GET", url: "/meta/episode/tt1/videos" });
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
     });
   });
 
@@ -455,6 +457,7 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "POST", url: "/metadata/sync", payload: { imdbId: "tt1" } });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "type must be one of: movie, series" });
     });
 
     it("requires an imdbId", async () => {
@@ -463,6 +466,20 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "POST", url: "/metadata/sync", payload: { type: "movie" } });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "imdbId is required" });
+    });
+
+    it.each([
+      [{ imdbId: 1, type: "movie" }, "imdbId must be a string"],
+      [{ imdbId: "tt1", type: ["movie"] }, "type must be a string"],
+    ])("refuses a wrongly typed field: %j", async (payload, error) => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/metadata/sync", payload });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+      expect(syncMetadata).not.toHaveBeenCalled();
     });
   });
 
@@ -483,6 +500,16 @@ describe("metadata routes", () => {
       await app.inject({ method: "POST", url: "/metadata/refresh-all?limit=100000" });
 
       expect(prismaMock.metadata.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 500 }));
+    });
+
+    it("refuses a repeated limit", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "POST", url: "/metadata/refresh-all?limit=5&limit=6" });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "limit must be a string" });
+      expect(prismaMock.metadata.findMany).not.toHaveBeenCalled();
     });
 
     it("falls back to 50 for a non-numeric limit", async () => {

@@ -26,6 +26,27 @@ import { droppedSeriesKey } from "../lib/dropped-shows.js";
 import { resolveProfile } from "../lib/profile.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringParams, stringQuery } from "../lib/request-schema.js";
+
+type TitleType = "movie" | "series";
+const TITLE_TYPES: TitleType[] = ["movie", "series"];
+
+/**
+ * `/meta/:type/:imdbId`. The type is refused as it always was ("type must be
+ * one of: movie, series"); a blank id is the handler's to refuse, since a
+ * pattern's message would word it differently.
+ */
+const titleParamsSchema = {
+  type: "object",
+  required: ["type", "imdbId"],
+  properties: { type: { type: "string", enum: TITLE_TYPES }, imdbId: { type: "string" } },
+} as const;
+
+/** Types only: the handler keeps its own "is required" and "must be one of" answers. */
+const syncBodySchema = {
+  type: "object",
+  properties: { imdbId: { type: "string" }, type: { type: "string" } },
+} as const;
 
 /** Resolves to `fallback` instead of rejecting, for the bundle's optional sections. */
 const settled = <T,>(work: Promise<T>, fallback: T): Promise<T> => work.catch(() => fallback);
@@ -44,13 +65,11 @@ const withGrace = <T,>(work: Promise<T>, ms: number): Promise<T | undefined> =>
   ]);
 
 const metadataRoutes: FastifyPluginAsync = async (app) => {
-  app.get<{ Params: { type: string; imdbId: string } }>(
+  app.get<{ Params: { type: TitleType; imdbId: string } }>(
     "/meta/:type/:imdbId",
+    { schema: { params: titleParamsSchema } },
     async (request, reply) => {
-      const type = getMetadataType(request.params.type);
-      if (!type) {
-        return reply.code(400).send({ error: "type must be one of: movie, series" });
-      }
+      const { type } = request.params;
 
       const imdbId = request.params.imdbId.trim();
       if (!imdbId) {
@@ -71,6 +90,8 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { type: string; imdbId: string } }>(
     "/meta/:type/:imdbId/cast",
+    // Checked by hand, so the 400 for a bad type carries the deprecation headers too.
+    { schema: { params: stringParams("type", "imdbId") } },
     async (request, reply) => {
       // The detail panel's bundle route returns the cast with everything else it
       // needs, so nothing in this repository calls this route any more; api.md
@@ -85,6 +106,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { imdbId: string } }>(
     "/meta/series/:imdbId/seasons",
+    { schema: { params: stringParams("imdbId") } },
     async (request): Promise<SeasonsResponse> => {
       return { seasons: await loadSeasons(request.params.imdbId.trim(), request.log) };
     }
@@ -92,6 +114,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { imdbId: string; seasonNumber: string } }>(
     "/meta/series/:imdbId/season/:seasonNumber/episodes",
+    { schema: { params: stringParams("imdbId", "seasonNumber") } },
     async (request, reply) => {
       const imdbId = request.params.imdbId.trim();
       const seasonNumber = Number(request.params.seasonNumber);
@@ -107,6 +130,8 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { type: string; imdbId: string } }>(
     "/meta/:type/:imdbId/providers",
+    // An unknown type answers with no providers rather than a 400, as it always has.
+    { schema: { params: stringParams("type", "imdbId") } },
     async (request) => {
       const type = getMetadataType(request.params.type);
       if (!type) return { providers: EMPTY_PROVIDERS };
@@ -118,11 +143,11 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
 
   // A title's trailers (#1093). Asked by the panel after the bundle, and only
   // drawn as a button: nothing from YouTube loads until it is pressed.
-  app.get<{ Params: { type: string; imdbId: string } }>(
+  app.get<{ Params: { type: TitleType; imdbId: string } }>(
     "/meta/:type/:imdbId/videos",
+    { schema: { params: titleParamsSchema } },
     async (request, reply) => {
-      const type = getMetadataType(request.params.type);
-      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const { type } = request.params;
       const imdbId = request.params.imdbId.trim();
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
       return { videos: await settled(loadVideos(type, imdbId, request.log), []) };
@@ -133,6 +158,7 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
   // it isn't, the bundle says `collectionPending` and the panel asks here.
   app.get<{ Params: { imdbId: string } }>(
     "/meta/movie/:imdbId/collection",
+    { schema: { params: stringParams("imdbId") } },
     async (request, reply) => {
       const imdbId = request.params.imdbId.trim();
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
@@ -152,14 +178,13 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
   //
   // The per-section routes stay: the season-episode list is still fetched on
   // demand when a season is expanded, and a bundle is the wrong shape for that.
-  app.get<{ Params: { type: string; imdbId: string } }>(
+  app.get<{ Params: { type: TitleType; imdbId: string } }>(
     "/meta/:type/:imdbId/bundle",
     // Needed for the dropped flag, which is per-profile. The rest of this
     // plugin is profile-agnostic, so the hook is scoped to this one route.
-    { preHandler: resolveProfile },
+    { preHandler: resolveProfile, schema: { params: titleParamsSchema } },
     async (request, reply) => {
-      const type = getMetadataType(request.params.type);
-      if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
+      const { type } = request.params;
 
       const imdbId = request.params.imdbId.trim();
       if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
@@ -238,120 +263,127 @@ const metadataRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Body: unknown }>("/metadata/sync", async (request, reply) => {
-    const body = request.body as Record<string, unknown> | null;
-    const imdbId = typeof body?.imdbId === "string" ? body.imdbId.trim() : "";
-    if (!imdbId) {
-      return reply.code(400).send({ error: "imdbId is required" });
-    }
-
-    const type = getMetadataType((body?.type as string | undefined) ?? "");
-    if (!type) {
-      return reply.code(400).send({ error: "type must be one of: movie, series" });
-    }
-
-    try {
-      const metadata = await syncMetadata(imdbId, type, request.log);
-      if (!metadata) {
-        return reply.code(404).send({ error: "Metadata not found on TMDB" });
-      }
-      return metadata;
-    } catch (error) {
-      rethrowIfTmdbNotConfigured(error);
-      request.log.error(error, "Metadata sync failed");
-      return reply.code(500).send({ error: "Metadata sync failed" });
-    }
-  });
-
-  app.post<{ Querystring: { limit?: string } }>("/metadata/refresh-all", { preHandler: requireAdmin }, async (request, reply) => {
-    const rawLimit = parseInt(request.query.limit ?? "50", 10);
-    const limit = isNaN(rawLimit) || rawLimit < 1 ? 50 : Math.min(rawLimit, 500);
-    // Stalest first: a successful refresh bumps `updatedAt`, so repeated runs walk through
-    // the whole library instead of refreshing the same heap-order rows every time.
-    const [allMetadata, total] = await Promise.all([
-      prisma.metadata.findMany({
-        select: { imdbId: true, type: true },
-        orderBy: [{ updatedAt: "asc" }, { imdbId: "asc" }, { type: "asc" }],
-        take: limit,
-      }),
-      prisma.metadata.count(),
-    ]);
-
-    if (allMetadata.length === 0) {
-      return reply.send({ refreshed: 0, processed: 0, total, limit });
-    }
-
-    const BATCH_SIZE = 5;
-    const BATCH_DELAY_MS = 500;
-    let tmdb: Awaited<ReturnType<typeof getTmdb>>;
-    try {
-      tmdb = await getTmdb();
-    } catch (error) {
-      rethrowIfTmdbNotConfigured(error);
-      request.log.error(error, "TMDB initialization failed for metadata refresh");
-      return reply.code(500).send({ error: "TMDB initialization failed" });
-    }
-
-    const omdbKey = await getOmdbApiKey();
-    let refreshed = 0;
-    const notRefreshed: typeof allMetadata = [];
-
-    for (let i = 0; i < allMetadata.length; i += BATCH_SIZE) {
-      const batch = allMetadata.slice(i, i + BATCH_SIZE);
-      const results = await Promise.allSettled(
-        batch.map(async (item) => {
-          const payload = await tmdb.findByImdbId(item.type, item.imdbId);
-          if (!payload) return false;
-          await upsertMetadata(payload);
-          if (!omdbKey) return true;
-          try {
-            const omdb = await fetchOmdbRatings(item.imdbId, omdbKey);
-            if (omdb) await upsertOmdbRatings(item.imdbId, item.type, omdb);
-          } catch (err) {
-            request.log.warn({ imdbId: item.imdbId, type: item.type, err }, "OMDb enrichment failed");
-          }
-          return true;
-        })
-      );
-
-      for (const [j, item] of batch.entries()) {
-        const result = results[j];
-        if (!result) continue;
-        if (result.status === "fulfilled" && result.value) {
-          refreshed++;
-          continue;
-        }
-        notRefreshed.push(item);
-        if (result.status === "rejected") {
-          request.log.warn(
-            { imdbId: item.imdbId, type: item.type, error: result.reason },
-            "Failed to refresh metadata"
-          );
-        }
+  app.post<{ Body: { imdbId?: string; type?: string } }>(
+    "/metadata/sync",
+    { schema: { body: syncBodySchema } },
+    async (request, reply) => {
+      const imdbId = request.body.imdbId?.trim();
+      if (!imdbId) {
+        return reply.code(400).send({ error: "imdbId is required" });
       }
 
-      if (i + BATCH_SIZE < allMetadata.length) {
-        await new Promise((resolve) => setTimeout(resolve, BATCH_DELAY_MS));
+      const type = getMetadataType(request.body.type ?? "");
+      if (!type) {
+        return reply.code(400).send({ error: "type must be one of: movie, series" });
       }
-    }
 
-    // Titles TMDB no longer knows (or that failed this time) would otherwise stay the
-    // stalest rows forever and take every slot of the next run. Move them behind every row
-    // that is already past the freshness window, but keep them just outside that window so
-    // syncMetadata still treats them as stale and retries TMDB.
-    if (notRefreshed.length > 0) {
       try {
-        await prisma.metadata.updateMany({
-          where: { OR: notRefreshed.map(({ imdbId, type }) => ({ imdbId, type })) },
-          data: { updatedAt: new Date(Date.now() - METADATA_FRESHNESS_MS - 1000) },
-        });
+        const metadata = await syncMetadata(imdbId, type, request.log);
+        if (!metadata) {
+          return reply.code(404).send({ error: "Metadata not found on TMDB" });
+        }
+        return metadata;
       } catch (error) {
-        request.log.warn(error, "Failed to rotate unrefreshed metadata rows");
+        rethrowIfTmdbNotConfigured(error);
+        request.log.error(error, "Metadata sync failed");
+        return reply.code(500).send({ error: "Metadata sync failed" });
       }
     }
+  );
 
-    return reply.send({ refreshed, processed: allMetadata.length, total, limit });
-  });
+  app.post<{ Querystring: { limit?: string } }>(
+    "/metadata/refresh-all",
+    { preHandler: requireAdmin, schema: { querystring: stringQuery("limit") } },
+    async (request, reply) => {
+      const rawLimit = parseInt(request.query.limit ?? "50", 10);
+      const limit = isNaN(rawLimit) || rawLimit < 1 ? 50 : Math.min(rawLimit, 500);
+      // Stalest first: a successful refresh bumps `updatedAt`, so repeated runs walk through
+      // the whole library instead of refreshing the same heap-order rows every time.
+      const [allMetadata, total] = await Promise.all([
+        prisma.metadata.findMany({
+          select: { imdbId: true, type: true },
+          orderBy: [{ updatedAt: "asc" }, { imdbId: "asc" }, { type: "asc" }],
+          take: limit,
+        }),
+        prisma.metadata.count(),
+      ]);
+
+      if (allMetadata.length === 0) {
+        return reply.send({ refreshed: 0, processed: 0, total, limit });
+      }
+
+      const BATCH_SIZE = 5;
+      const BATCH_DELAY_MS = 500;
+      let tmdb: Awaited<ReturnType<typeof getTmdb>>;
+      try {
+        tmdb = await getTmdb();
+      } catch (error) {
+        rethrowIfTmdbNotConfigured(error);
+        request.log.error(error, "TMDB initialization failed for metadata refresh");
+        return reply.code(500).send({ error: "TMDB initialization failed" });
+      }
+
+      const omdbKey = await getOmdbApiKey();
+      let refreshed = 0;
+      const notRefreshed: typeof allMetadata = [];
+
+      for (let i = 0; i < allMetadata.length; i += BATCH_SIZE) {
+        const batch = allMetadata.slice(i, i + BATCH_SIZE);
+        const results = await Promise.allSettled(
+          batch.map(async (item) => {
+            const payload = await tmdb.findByImdbId(item.type, item.imdbId);
+            if (!payload) return false;
+            await upsertMetadata(payload);
+            if (!omdbKey) return true;
+            try {
+              const omdb = await fetchOmdbRatings(item.imdbId, omdbKey);
+              if (omdb) await upsertOmdbRatings(item.imdbId, item.type, omdb);
+            } catch (err) {
+              request.log.warn({ imdbId: item.imdbId, type: item.type, err }, "OMDb enrichment failed");
+            }
+            return true;
+          })
+        );
+
+        for (const [j, item] of batch.entries()) {
+          const result = results[j];
+          if (!result) continue;
+          if (result.status === "fulfilled" && result.value) {
+            refreshed++;
+            continue;
+          }
+          notRefreshed.push(item);
+          if (result.status === "rejected") {
+            request.log.warn(
+              { imdbId: item.imdbId, type: item.type, error: result.reason },
+              "Failed to refresh metadata"
+            );
+          }
+        }
+
+        if (i + BATCH_SIZE < allMetadata.length) {
+          await new Promise((resolve) => setTimeout(resolve, BATCH_DELAY_MS));
+        }
+      }
+
+      // Titles TMDB no longer knows (or that failed this time) would otherwise stay the
+      // stalest rows forever and take every slot of the next run. Move them behind every row
+      // that is already past the freshness window, but keep them just outside that window so
+      // syncMetadata still treats them as stale and retries TMDB.
+      if (notRefreshed.length > 0) {
+        try {
+          await prisma.metadata.updateMany({
+            where: { OR: notRefreshed.map(({ imdbId, type }) => ({ imdbId, type })) },
+            data: { updatedAt: new Date(Date.now() - METADATA_FRESHNESS_MS - 1000) },
+          });
+        } catch (error) {
+          request.log.warn(error, "Failed to rotate unrefreshed metadata rows");
+        }
+      }
+
+      return reply.send({ refreshed, processed: allMetadata.length, total, limit });
+    }
+  );
 
   app.get("/genres", async () => {
     const rows = await prisma.metadata.findMany({

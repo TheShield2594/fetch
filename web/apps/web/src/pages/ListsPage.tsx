@@ -1811,8 +1811,7 @@ function ListView({
         <button
           type="button"
           onClick={onBack}
-          className="-ml-1 mb-2 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-xs font-medium hover:text-[var(--text)]"
-          style={{ color: "var(--text-mute)" }}
+          className="-ml-1 mb-2 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-xs font-medium hover:text-[var(--text)] text-ink-mute"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All lists

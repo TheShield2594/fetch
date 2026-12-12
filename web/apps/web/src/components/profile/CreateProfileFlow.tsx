@@ -237,8 +237,7 @@ export function CreateProfileFlow({
         // (#1148). The server applies the kids preset to it.
         <label
           htmlFor={kidsId}
-          className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-[var(--surface-strong)]"
-          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+          className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-[var(--surface-strong)] border-line bg-surface"
         >
           <input
             id={kidsId}

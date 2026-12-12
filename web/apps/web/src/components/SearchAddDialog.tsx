@@ -78,7 +78,7 @@ export function SearchAddDialog({
       >
         <div className="flex flex-none items-center justify-between border-b px-5 py-4 border-line">
           <h3 id={titleId} className={`${SECTION_TITLE} text-ink`}>{title}</h3>
-          <button onClick={requestClose} aria-label="Close dialog" className="rounded-lg p-1.5 hover:bg-[var(--surface)] hover:text-[var(--text)]" style={{ color: "var(--text-mute)" }}>
+          <button onClick={requestClose} aria-label="Close dialog" className="rounded-lg p-1.5 hover:bg-[var(--surface)] hover:text-[var(--text)] text-ink-mute">
             <X className="h-5 w-5" />
           </button>
         </div>

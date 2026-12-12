@@ -4,6 +4,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { getSpoilerProtection } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringQuery } from "../lib/request-schema.js";
 
 /*
  * A year and a month: the month grid pages twelve months either way and asks
@@ -32,7 +33,7 @@ const calendarRoutes: FastifyPluginAsync = async (app) => {
    * either side of today:
    * the month grid pages back through what has aired as well as forward.
    */
-  app.get<{ Querystring: { days?: string; start?: string } }>("/calendar", async (request, reply) => {
+  app.get<{ Querystring: { days?: string; start?: string } }>("/calendar", { schema: { querystring: stringQuery("days", "start") } }, async (request, reply) => {
     const days = Math.min(Math.max(Number(request.query.days) || 30, 1), 92);
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);

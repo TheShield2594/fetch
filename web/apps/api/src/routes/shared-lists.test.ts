@@ -405,3 +405,24 @@ describe("shared lists", () => {
     });
   });
 });
+
+// #1434: the params are declared, but a malformed id still answers 404 like
+// any other wrong link, so a link says nothing about which lists exist.
+describe("malformed shared-list links", () => {
+  it("answers 404, not 400, for a list id that isn't a UUID", async () => {
+    const response = await (await buildApp()).inject({ method: "GET", url: "/shared/lists/not-a-uuid/somekey" });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: "This list isn't shared, or the link is out of date." });
+  });
+
+  it("refuses a repeated fields query", async () => {
+    const response = await (await buildApp()).inject({
+      method: "GET",
+      url: "/shared/lists/not-a-uuid/somekey?fields=summary&fields=summary",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "fields must be a string" });
+  });
+});

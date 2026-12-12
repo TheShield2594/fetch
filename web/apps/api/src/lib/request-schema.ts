@@ -152,3 +152,27 @@ export const isSchemaValidationError = (error: unknown): error is FastifyError =
 export const registerRequestSchemas = (app: FastifyInstance): void => {
   app.setSchemaErrorFormatter(schemaErrorFormatter);
 };
+
+// ─── Plain string inputs ───
+
+/**
+ * Params that are any string, checked (or not) by the handler. For a route
+ * whose malformed id answers 404 on purpose, so a link says nothing about
+ * what exists, a UUID schema's 400 would be the wrong answer: this declares
+ * the params without refusing more than the handler does.
+ */
+export const stringParams = (...names: string[]) => ({
+  type: "object",
+  required: names,
+  properties: Object.fromEntries(names.map((name) => [name, { type: "string" }])),
+});
+
+/**
+ * Optional query fields, each a single string the handler parses. A repeated
+ * field (`?days=1&days=2`) arrives as an array and is refused, where a hand
+ * parse would have read it some unpredictable way.
+ */
+export const stringQuery = (...names: string[]) => ({
+  type: "object",
+  properties: Object.fromEntries(names.map((name) => [name, { type: "string" }])),
+});

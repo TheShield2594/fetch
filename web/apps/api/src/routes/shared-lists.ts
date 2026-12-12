@@ -14,6 +14,7 @@ import {
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { refuseCollaborator } from "../lib/list-access.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringParams, stringQuery } from "../lib/request-schema.js";
 
 /*
  * A list as a read-only page for someone with no account here: a friend sent a
@@ -65,7 +66,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   // Shares the list, or replaces the link when it is already shared: the old
   // link stops working, which is how one that went further than intended is
   // taken back without unsharing.
-  app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile, schema: { params: stringParams("id") } }, async (request, reply) => {
     const list = await ownList(requireProfileId(request), request.params.id);
     if (!list) {
       // A public link is the owner's to make or take back (#1016).
@@ -82,7 +83,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
     return { sharePath: listSharePath(list.id, shareGeneration) };
   });
 
-  app.delete<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile }, async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/lists/:id/share", { preHandler: resolveProfile, schema: { params: stringParams("id") } }, async (request, reply) => {
     const list = await ownList(requireProfileId(request), request.params.id);
     if (!list) {
       // A public link is the owner's to make or take back (#1016).
@@ -105,7 +106,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { listId: string; key: string }; Querystring: { fields?: string } }>(
     "/shared/lists/:listId/:key",
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    { schema: { params: stringParams("listId", "key"), querystring: stringQuery("fields") }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const { listId, key } = request.params;
       // One answer for every way of being wrong: the route says nothing about
@@ -234,7 +235,7 @@ const sharedListRoutes: FastifyPluginAsync = async (app) => {
   // never its Trakt or MDBList link, its share link or its cover.
   app.post<{ Params: { listId: string; key: string } }>(
     "/shared/lists/:listId/:key/copy",
-    { preHandler: resolveProfile, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    { preHandler: resolveProfile, schema: { params: stringParams("listId", "key") }, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const { listId, key } = request.params;
       const notFound = () => reply.code(404).send({ error: "This list isn't shared, or the link is out of date." });

@@ -71,8 +71,7 @@ export function SearchAddDialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         inert={exiting}
-        className={`glass-surface overlay-dialog flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border shadow-e3 ${exiting ? "overlay-exit" : ""}`}
-        style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        className={`glass-surface overlay-dialog flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border shadow-e3 ${exiting ? "overlay-exit" : ""} border-line bg-page-1`}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
@@ -153,13 +152,12 @@ export function SearchAddResultRow({
       className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-[var(--surface)] disabled:opacity-60 disabled:hover:bg-transparent"
     >
       <div
-        className="h-14 w-10 flex-none overflow-hidden rounded-lg ring-1"
-        style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}
+        className="h-14 w-10 flex-none overflow-hidden rounded-lg ring-1 bg-surface ring-line"
       >
         {thumbnail}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold" style={{ color: muted ? "var(--text-mute)" : "var(--text)" }}>
+        <p className={`truncate text-sm font-semibold ${muted ? "text-ink-mute" : "text-ink"}`}>
           {title}
         </p>
         <p className="text-xs text-ink-mute">{subtitle}</p>

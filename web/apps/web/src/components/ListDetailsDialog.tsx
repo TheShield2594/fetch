@@ -215,8 +215,7 @@ export function ListDetailsDialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         inert={exiting}
-        className={`glass-surface overlay-dialog w-full ${smart ? "max-w-2xl" : art ? "max-w-md" : "max-w-sm"} rounded-3xl border p-6 shadow-e3 ${exiting ? "overlay-exit" : ""}`}
-        style={{ borderColor: "var(--border)", background: "var(--bg-0)" }}
+        className={`glass-surface overlay-dialog w-full ${smart ? "max-w-2xl" : art ? "max-w-md" : "max-w-sm"} rounded-3xl border p-6 shadow-e3 ${exiting ? "overlay-exit" : ""} border-line bg-page-0`}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >

@@ -94,7 +94,7 @@ export function AutoPlayPatternEditor({
         </div>
       </div>
 
-      <p id={issueId} className="flex items-start gap-1.5 text-xs" style={{ color: check.ok ? "var(--text-mute)" : undefined }}>
+      <p id={issueId} className={`flex items-start gap-1.5 text-xs ${check.ok ? "text-ink-mute" : ""}`}>
         {check.ok ? (
           <>
             <Check size={14} className="mt-px flex-none text-success" aria-hidden="true" />
@@ -139,11 +139,11 @@ export function AutoPlayPatternEditor({
                   ) : (
                     <X size={14} className="mt-px flex-none text-ink-mute" aria-label="No match" />
                   )}
-                  <span style={{ color: result.matched ? "var(--text)" : "var(--text-mute)" }}>
+                  <span className={`${result.matched ? "text-ink" : "text-ink-mute"}`}>
                     {result.matched && result.start !== undefined && result.end !== undefined && result.end > result.start ? (
                       <>
                         {result.line.slice(0, result.start)}
-                        <mark className="rounded px-0.5" style={{ background: "rgb(var(--accent-rgb) / 0.25)", color: "inherit" }}>
+                        <mark className="rounded px-0.5 [background:rgb(var(--accent-rgb)_/_0.25)]" style={{ color: "inherit" }}>
                           {result.line.slice(result.start, result.end)}
                         </mark>
                         {result.line.slice(result.end)}

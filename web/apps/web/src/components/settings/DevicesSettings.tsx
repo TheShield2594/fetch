@@ -519,8 +519,7 @@ export function DevicesSettings() {
           <div className="flex items-start gap-4">
             <span
               aria-hidden="true"
-              className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl"
-              style={{ background: "var(--surface-strong)", color: "rgb(var(--accent-rgb))" }}
+              className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-surface-strong [color:rgb(var(--accent-rgb))]"
             >
               <Tv size={24} />
             </span>

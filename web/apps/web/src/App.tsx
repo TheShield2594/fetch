@@ -740,8 +740,7 @@ function AppShell({
                 aria-keyshortcuts="Meta+K Control+K /"
                 // 44px tall under a finger on a touch tablet, and a ring for
                 // the keyboard (#1099).
-                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11"
-                style={{ border: "0.5px solid var(--border)", color: "var(--text-mute)", background: "var(--surface)" }}
+                className="hidden h-7 w-full max-w-[13.75rem] items-center gap-2 rounded-lg px-2.5 text-footnote transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset sm:flex [@media(pointer:coarse)]:min-h-11 border-[0.5px] border-line text-ink-mute bg-surface"
               >
                 <Search className="h-3.5 w-3.5 flex-none" />
                 <span>{t("shell.app.search")}</span>

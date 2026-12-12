@@ -90,8 +90,7 @@ function FieldLabel({ field, suffix = "" }: { field: TvSettingField; suffix?: st
       {tag && " "}
       {tag && (
         <span
-          className="ml-1 inline-block rounded-full border px-1.5 py-px align-middle text-[10px] font-medium leading-tight"
-          style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+          className="ml-1 inline-block rounded-full border px-1.5 py-px align-middle text-[10px] font-medium leading-tight border-line-strong text-ink-mute"
         >
           {tag}
         </span>
@@ -352,7 +351,7 @@ function FieldWithReset({
       {children}
       {changed && (
         <div className="mt-1 flex items-center gap-2 text-xs text-ink-mute">
-          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />
+          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full [background:var(--accent)]" />
           <span>Changed from the TV&apos;s default</span>
           <button
             type="button"

@@ -184,8 +184,7 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
     <li>
       <RouterLink
         to={settingsHref(section.id)}
-        className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset border-line bg-surface"
       >
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
@@ -298,7 +297,7 @@ function SectionNav({
                     }`}
                     style={active ? undefined : { color: "var(--text-dim)" }}
                   >
-                    <span className="flex h-5 w-5 flex-none items-center justify-center [&>svg]:h-4 [&>svg]:w-4" style={{ color: active ? undefined : "var(--text-mute)" }}>
+                    <span className={`flex h-5 w-5 flex-none items-center justify-center [&>svg]:h-4 [&>svg]:w-4 ${active ? "" : "text-ink-mute"}`}>
                       {section.icon}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -356,8 +355,7 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
   return (
     <section
       aria-labelledby={headingId}
-      className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6"
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6 border-line bg-surface"
     >
       <header className="mb-5 flex flex-wrap items-center gap-3">
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
@@ -580,8 +578,7 @@ export function SettingsPage() {
                   own name and icon, so the link lands on something true. The
                   list below keeps a phone able to pick something else. */}
               <div
-                className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6"
-                style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+                className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6 border-line bg-surface"
               >
                 <header className="mb-5 flex flex-wrap items-center gap-3">
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">

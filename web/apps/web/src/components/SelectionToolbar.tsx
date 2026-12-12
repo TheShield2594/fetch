@@ -29,8 +29,7 @@ export function SelectionToolbar({
     <div
       role="toolbar"
       aria-label={label}
-      className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mt-4 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4"
-      style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 92%, transparent)" }}
+      className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mt-4 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4 border-line [background:color-mix(in_srgb,_var(--bg-1)_92%,_transparent)]"
     >
       <p className="min-w-0 flex-1 text-sm font-medium text-ink" aria-live="polite">
         {count === 0 ? "Select titles" : `${count} selected`}

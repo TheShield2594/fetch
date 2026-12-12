@@ -246,8 +246,7 @@ export function DiscoverFeature<T extends TrendingMeta>({
       aria-roledescription={count > 1 ? "carousel" : undefined}
       // Quiet while it turns by itself; a title picked by hand is announced.
       aria-live={autoAdvance && !paused ? "off" : "polite"}
-      className="relative isolate grid min-h-[26rem] touch-pan-y overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)]"
-      style={{ background: "var(--art-placeholder)" }}
+      className="relative isolate grid min-h-[26rem] touch-pan-y overflow-hidden rounded-3xl sm:min-h-[50vh] lg:min-h-[min(60vh,42rem)] [background:var(--art-placeholder)]"
     >
       {items.map((item, i) => (
         <FeatureSlide
@@ -287,8 +286,7 @@ export function DiscoverFeature<T extends TrendingMeta>({
                   aria-hidden="true"
                   className={`block h-1.5 rounded-full transition-[width,opacity] duration-base ease-settle ${
                     current ? "w-5 opacity-95" : "w-1.5 opacity-50 group-hover:opacity-80"
-                  }`}
-                  style={{ background: "var(--on-art-text)" }}
+                  } [background:var(--on-art-text)]`}
                 />
               </button>
             );
@@ -415,10 +413,9 @@ function FeatureSlide({
               type="button"
               onClick={watchlist.onAdd}
               disabled={watchlist.state !== "idle"}
-              className={`${FEATURE_BUTTON} disabled:cursor-default`}
+              className={`${FEATURE_BUTTON} disabled:cursor-default [background:var(--on-art)] [color:var(--on-art-ink)]`}
               // White on the art, as the landscape card's action is: it is the
               // one fill legible over a still of any colour.
-              style={{ background: "var(--on-art)", color: "var(--on-art-ink)" }}
             >
               {watchlist.state === "busy" ? (
                 <DotSpinner size={16} />

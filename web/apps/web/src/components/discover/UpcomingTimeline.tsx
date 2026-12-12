@@ -34,8 +34,7 @@ function UpcomingCard({ entry, onOpen }: { entry: CalendarEntry; onOpen: () => v
           laid over it. */}
       <div
         ref={artRef}
-        className="card-art aspect-video overflow-hidden rounded-2xl transition-transform duration-base group-hover:-translate-y-0.5 group-active:scale-[0.98]"
-        style={{ background: "var(--surface)", boxShadow: "0 0 0 1px var(--border)" }}
+        className="card-art aspect-video overflow-hidden rounded-2xl transition-transform duration-base group-hover:-translate-y-0.5 group-active:scale-[0.98] bg-surface [box-shadow:0_0_0_1px_var(--border)]"
       >
         <Poster
           src={still ?? entry.poster ?? undefined}
@@ -129,7 +128,7 @@ export function UpcomingTimeline({
               >
                 {day.label}
               </span>
-              <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
+              <span aria-hidden="true" className="h-px flex-1 [background:var(--border)]" />
             </div>
             <div className="flex gap-4">
               {day.entries.map((entry) => (

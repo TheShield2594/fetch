@@ -191,13 +191,8 @@ export function ProfileMenuPanel({
       aria-describedby={hintId}
       onKeyDown={onMenuKeyDown}
       onAnimationEnd={onExitAnimationEnd}
-      className={`overlay-dialog ${exiting ? "overlay-exit" : ""} fixed z-overlay-nested w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl p-1.5 shadow-e2`}
-      style={{
-        ...position,
-        background: "var(--bg-1)",
-        border: "1px solid var(--border-strong)",
-        transformOrigin: variant === "header" ? "top right" : "bottom left",
-      }}
+      className={`overlay-dialog ${exiting ? "overlay-exit" : ""} fixed z-overlay-nested w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl p-1.5 shadow-e2 bg-page-1 border border-line-strong`}
+      style={{ ...position, transformOrigin: variant === "header" ? "top right" : "bottom left" }}
     >
       {/* The arrow keys are how a menu moves, and nothing on screen says so (#1216). */}
       <p id={hintId} className="sr-only">

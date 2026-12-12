@@ -223,7 +223,7 @@ export function useAddToList({
         return (
           <Fragment key={list.id}>
             {firstShared && (
-              <p className="px-3 pb-1 pt-2.5 text-2xs font-semibold" style={{ color: "var(--text-mute)", ...(index > 0 ? divider : {}) }}>
+              <p className="px-3 pb-1 pt-2.5 text-2xs font-semibold text-ink-mute" style={{ ...(index > 0 ? divider : {}) }}>
                 Shared with you
               </p>
             )}
@@ -273,8 +273,8 @@ export function useAddToList({
             }}
             placeholder="List name…"
             aria-label="New list name"
-            className="min-w-0 flex-1 rounded-md px-2 py-1 text-sm field-control"
-            style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-1)", color: "var(--text)" }}
+            className="min-w-0 flex-1 rounded-md px-2 py-1 text-sm field-control border-line-field bg-page-1 text-ink"
+            style={{ borderWidth: 1, borderStyle: "solid" }}
           />
           <button
             type="button"
@@ -299,8 +299,8 @@ export function useAddToList({
       )}
       {/* Pinned to the panel's foot, so a long list of lists doesn't scroll it away. */}
       <div
-        className="sticky bottom-0 flex justify-end px-3 py-2"
-        style={{ background: "var(--bg-0)", borderTopWidth: 1, borderTopStyle: "solid", borderTopColor: "var(--border)" }}
+        className="sticky bottom-0 flex justify-end px-3 py-2 bg-page-0 [border-top-color:var(--border)]"
+        style={{ borderTopWidth: 1, borderTopStyle: "solid" }}
       >
         <button type="button" onClick={closeAndFocusTrigger} className="btn-secondary btn-xs">
           Done

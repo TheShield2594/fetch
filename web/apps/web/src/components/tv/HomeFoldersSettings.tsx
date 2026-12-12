@@ -505,12 +505,7 @@ const INTRO_KEY = storageKeys.homeFoldersIntroHidden;
 function HomeFoldersIntro({ hidable, onHide }: { hidable: boolean; onHide: () => void }) {
   const tile = (label: string, focused = false) => (
     <span
-      className="flex h-9 w-16 flex-none items-center justify-center rounded-md text-[10px] font-semibold"
-      style={{
-        background: focused ? "rgb(var(--accent-rgb) / 0.22)" : "var(--surface-strong)",
-        color: focused ? "var(--accent-text)" : "var(--text-dim)",
-        boxShadow: focused ? "0 0 0 2px rgb(var(--accent-rgb) / 0.7)" : undefined,
-      }}
+      className={`flex h-9 w-16 flex-none items-center justify-center rounded-md text-[10px] font-semibold ${focused ? "[background:rgb(var(--accent-rgb)_/_0.22)]" : "bg-surface-strong"} ${focused ? "text-accent-text" : "text-ink-dim"} ${focused ? "[box-shadow:0_0_0_2px_rgb(var(--accent-rgb)_/_0.7)]" : ""}`}
     >
       {label}
     </span>
@@ -537,9 +532,9 @@ function HomeFoldersIntro({ hidable, onHide }: { hidable: boolean; onHide: () =>
       </div>
       {/* The TV's Home, drawn small: a row of posters, then a folder row with one tile focused. */}
       <div aria-hidden="true" className="hidden space-y-2.5 rounded-lg p-3 sm:block bg-page-0 border border-line">
-        <span className="block text-[9px] font-semibold" style={{ color: "var(--text-mute)" }}>Continue Watching</span>
+        <span className="block text-[9px] font-semibold text-ink-mute">Continue Watching</span>
         <span className="flex gap-1.5 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6].map(poster)}</span>
-        <span className="block text-[9px] font-semibold" style={{ color: "var(--accent-text)" }}>Studios</span>
+        <span className="block text-[9px] font-semibold text-accent-text">Studios</span>
         <span className="flex gap-1.5 overflow-hidden p-0.5">
           {tile("Marvel", true)}
           {tile("Pixar")}
@@ -605,7 +600,7 @@ function FolderTile({
     // A drop target for a dragged tile; the tile's own button is what takes focus and clicks.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li className="relative flex-none" onDragOver={onDragOver} onDrop={onDrop}>
-      {dropBefore && <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28" style={{ background: "var(--accent)" }} />}
+      {dropBefore && <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28 [background:var(--accent)]" />}
       <button
         type="button"
         draggable
@@ -625,16 +620,12 @@ function FolderTile({
         style={{ opacity: dragging ? 0.4 : 1 }}
       >
         <span
-          className={`${TILE_HEIGHT} block overflow-hidden rounded-lg transition-[box-shadow,transform] duration-fast group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-focus`}
-          style={{
-            aspectRatio: TILE_ASPECT[shape],
-            background: "var(--surface-strong)",
-            boxShadow: selected ? "0 0 0 2px var(--accent), 0 6px 16px rgba(0,0,0,0.18)" : "0 1px 2px rgba(0,0,0,0.12)",
-          }}
+          className={`${TILE_HEIGHT} block overflow-hidden rounded-lg transition-[box-shadow,transform] duration-fast group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-focus bg-surface-strong`}
+          style={{ aspectRatio: TILE_ASPECT[shape], boxShadow: selected ? "0 0 0 2px var(--accent), 0 6px 16px rgba(0,0,0,0.18)" : "0 1px 2px rgba(0,0,0,0.12)" }}
         >
           <TileFace folder={folder} />
         </span>
-        <span className="mt-1.5 block max-w-[11rem] truncate text-xs font-medium" style={{ color: folder.hideTitle ? "var(--text-mute)" : "var(--text)" }}>
+        <span className={`mt-1.5 block max-w-[11rem] truncate text-xs font-medium ${folder.hideTitle ? "text-ink-mute" : "text-ink"}`}>
           {label}
         </span>
         <span className={`block text-[11px] ${sources === 0 ? "text-danger" : ""}`} style={sources === 0 ? undefined : { color: "var(--text-mute)" }}>
@@ -1265,8 +1256,7 @@ export function HomeFoldersSettings() {
                       onClick={() => setOpen(settingsOpen ? null : { kind: "row", rowId: row.id })}
                       aria-label={`Settings for ${label}`}
                       aria-pressed={settingsOpen}
-                      className={iconButton}
-                      style={{ color: settingsOpen ? "var(--accent-text)" : "var(--text-mute)" }}
+                      className={`${iconButton} ${settingsOpen ? "text-accent-text" : "text-ink-mute"}`}
                     >
                       <Settings2 size={16} />
                     </button>
@@ -1297,7 +1287,7 @@ export function HomeFoldersSettings() {
                     ))}
                     <li className="relative flex-none">
                       {dropHere && dropAt?.index === row.folders.length && row.folders.length > 0 && (
-                        <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28" style={{ background: "var(--accent)" }} />
+                        <span aria-hidden="true" className="absolute -left-[7px] top-0 z-10 h-24 w-[3px] rounded-full sm:h-28 [background:var(--accent)]" />
                       )}
                       <button
                         type="button"
@@ -1340,8 +1330,7 @@ export function HomeFoldersSettings() {
         <UnsavedChangesGuard when={dirty} />
         {/* Sticky so the decision is always in reach of the edit that made it. */}
         <div
-          className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)", boxShadow: dirty ? "var(--elevation-2)" : undefined }}
+          className={`sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3 border-line bg-page-1 ${dirty ? "[box-shadow:var(--elevation-2)]" : ""}`}
         >
           <span className="mr-auto text-xs text-ink-mute" role="status">
             {dirty ? "Unsaved changes" : "Saved"}

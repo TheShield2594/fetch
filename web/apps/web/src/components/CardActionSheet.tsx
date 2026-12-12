@@ -98,7 +98,7 @@ export function CardActionSheet({
         }}
       >
         {!wide && (
-          <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-9 rounded-full" style={{ background: "var(--border-strong)" }} />
+          <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-9 rounded-full [background:var(--border-strong)]" />
         )}
         <div className={`flex items-start justify-between gap-3 ${wide ? "mb-4" : "px-3 pb-2"}`}>
           <div className="min-w-0">

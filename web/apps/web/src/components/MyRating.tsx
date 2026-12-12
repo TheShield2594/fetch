@@ -35,13 +35,13 @@ export function MyRating({
     <span role="img" aria-label={label} title={label} className={`relative inline-flex align-middle ${className}`.trimEnd()}>
       {/* The empty row sets the width; the filled row is the same five stars
           clipped to the rating, laid over it. */}
-      <span aria-hidden="true" className="flex" style={{ color: "var(--border-strong)" }}>
+      <span aria-hidden="true" className="flex [color:var(--border-strong)]">
         {stars(false)}
       </span>
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 flex overflow-hidden"
-        style={{ width: `${filled}%`, color: "var(--accent-text)" }}
+        className="absolute inset-y-0 left-0 flex overflow-hidden text-accent-text"
+        style={{ width: `${filled}%` }}
       >
         {stars(true)}
       </span>

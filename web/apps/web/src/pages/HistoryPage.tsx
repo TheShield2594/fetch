@@ -716,7 +716,7 @@ export function HistoryPage() {
         aria-label={event.note ? `Edit note on ${watchEventLabel(event)}` : `Add note to ${watchEventLabel(event)}`}
         title={event.note ? "Edit note" : "Add note"}
       >
-        <NotebookPen aria-hidden="true" className="h-4 w-4" style={{ color: event.note ? "var(--accent-text)" : "var(--text-mute)" }} />
+        <NotebookPen aria-hidden="true" className={`h-4 w-4 ${event.note ? "text-accent-text" : "text-ink-mute"}`} />
       </button>
       <button
         type="button"
@@ -862,7 +862,7 @@ export function HistoryPage() {
               {latest.seriesRating != null && <MyRating rating={latest.seriesRating} />}
               {notes > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <NotebookPen aria-hidden="true" className="h-3 w-3" style={{ color: "var(--accent-text)" }} />
+                  <NotebookPen aria-hidden="true" className="h-3 w-3 text-accent-text" />
                   {notes === 1 ? "1 note" : `${notes} notes`}
                 </span>
               )}
@@ -1134,8 +1134,7 @@ export function HistoryPage() {
                   and a row inside it would stack a second blurred layer per row
                   — putting a wall of separate surfaces back on the Glass theme. */}
               <div
-                className="glass-panel overflow-hidden rounded-2xl"
-                style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}
+                className="glass-panel overflow-hidden rounded-2xl border border-line bg-page-1"
               >
                 {day.rows.map((row, i) => (
                   <div key={row.kind === "single" ? row.event.id : `run-${row.events[0].id}`} style={i > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
@@ -1156,8 +1155,7 @@ export function HistoryPage() {
         <div
           role="toolbar"
           aria-label="Selected watches"
-          className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4"
-          style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 92%, transparent)" }}
+          className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4 border-line [background:color-mix(in_srgb,_var(--bg-1)_92%,_transparent)]"
         >
           <p className="min-w-0 flex-1 text-sm font-medium text-ink" aria-live="polite">
             {selectedIds.size === 0 ? "Select watches" : `${selectedIds.size} selected`}

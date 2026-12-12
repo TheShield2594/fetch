@@ -61,12 +61,7 @@ export function OfflineBanner() {
               // entrance — a surface that arrives over a scrim and takes the focus
               // with it. This is an in-flow sticky notice that nothing is waiting
               // on, so it fades in at the scrim's own rate instead of popping.
-              className="glass-surface overlay-fade mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2"
-              style={{
-                background: "var(--surface-strong)",
-                border: "1px solid var(--border-strong)",
-                color: "var(--text)",
-              }}
+              className="glass-surface overlay-fade mb-5 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-e2 bg-surface-strong border border-line-strong text-ink"
             >
               <WifiOff className="h-4 w-4 flex-none" aria-hidden="true" />
               <p>

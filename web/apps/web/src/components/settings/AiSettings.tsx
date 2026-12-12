@@ -452,12 +452,7 @@ export function AiSettings() {
                 setSaved(false);
                 setTestStatus(null);
               }}
-              className="w-full rounded-xl border px-4 py-2.5 text-sm field-control"
-              style={{
-                borderColor: "var(--border-field)",
-                color: "var(--text)",
-                background: "var(--bg-1)",
-              }}
+              className="w-full rounded-xl border px-4 py-2.5 text-sm field-control border-line-field text-ink bg-page-1"
               placeholder="https://api.example.com/v1/chat/completions"
               aria-invalid={fieldErrors.url ? true : undefined}
               aria-describedby={fieldErrors.url ? "ai-url-error" : undefined}
@@ -493,12 +488,7 @@ export function AiSettings() {
                 setSaved(false);
                 setTestStatus(null);
               }}
-              className="w-full rounded-xl border px-4 py-2.5 font-mono text-sm field-control"
-              style={{
-                borderColor: "var(--border-field)",
-                color: "var(--text)",
-                background: "var(--bg-1)",
-              }}
+              className="w-full rounded-xl border px-4 py-2.5 font-mono text-sm field-control border-line-field text-ink bg-page-1"
               placeholder={keySaved ? "Saved. Paste a new key to replace it" : "sk-…"}
               // Cleared when the save lands: a key typed meanwhile would go with it.
               disabled={saving}
@@ -527,12 +517,7 @@ export function AiSettings() {
                   setSaved(false);
                   setTestStatus(null);
                 }}
-                className="w-full rounded-xl border px-4 py-2.5 text-sm field-control"
-                style={{
-                  borderColor: "var(--border-field)",
-                  color: "var(--text)",
-                  background: "var(--bg-1)",
-                }}
+                className="w-full rounded-xl border px-4 py-2.5 text-sm field-control border-line-field text-ink bg-page-1"
                 aria-invalid={fieldErrors.model ? true : undefined}
                 aria-describedby={fieldErrors.model ? "ai-model-error" : undefined}
               />
@@ -561,12 +546,7 @@ export function AiSettings() {
                   setSaved(false);
                   setTestStatus(null);
                 }}
-                className="w-full rounded-xl border px-4 py-2.5 text-sm field-control"
-                style={{
-                  borderColor: "var(--border-field)",
-                  color: "var(--text)",
-                  background: "var(--bg-1)",
-                }}
+                className="w-full rounded-xl border px-4 py-2.5 text-sm field-control border-line-field text-ink bg-page-1"
               />
               <p
                 className="mt-1 text-xs text-ink-mute"
@@ -667,12 +647,7 @@ export function AiSettings() {
           type="button"
           onClick={handleTest}
           disabled={testing}
-          className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{
-            borderColor: "var(--border-strong)",
-            color: "var(--text-dim)",
-            background: "var(--bg-1)",
-          }}
+          className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,opacity] duration-base hover:bg-[var(--surface-strong)] disabled:opacity-40 disabled:cursor-not-allowed border-line-strong text-ink-dim bg-page-1"
         >
           {testing ? (
             <>

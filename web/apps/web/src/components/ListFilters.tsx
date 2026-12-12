@@ -186,8 +186,8 @@ export function ListFiltersPanel({
   return (
     <div
       id={id}
-      className="mb-4 flex flex-col gap-3 rounded-2xl p-3"
-      style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "var(--surface)" }}
+      className="mb-4 flex flex-col gap-3 rounded-2xl p-3 border-line bg-surface"
+      style={{ borderWidth: 1, borderStyle: "solid" }}
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">

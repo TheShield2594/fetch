@@ -172,8 +172,8 @@ function ToastRegion({
               : toast.type === "error"
                 ? "border-danger/30"
                 : "border-accent-500/30"
-          }`}
-          style={{ borderLeftWidth: "4px", background: "var(--bg-1)" }}
+          } bg-page-1`}
+          style={{ borderLeftWidth: "4px" }}
         >
           {toast.type === "success" ? (
             <Check aria-hidden="true" className="h-5 w-5 flex-none text-success" />

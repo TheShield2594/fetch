@@ -103,7 +103,7 @@ export function ResumePointLine({
           aria-valuemax={100}
           aria-valuenow={Math.round(percent)}
         >
-          <div className="h-full rounded-full" style={{ width: `${percent}%`, background: "var(--accent)" }} />
+          <div className="h-full rounded-full [background:var(--accent)]" style={{ width: `${percent}%` }} />
         </div>
       </div>
       <button

@@ -497,8 +497,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
               return (
                 <li key={addon.manifestUrl}>
                   <label
-                    className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
-                    style={{ borderColor: "var(--border)", color: already ? "var(--text-mute)" : "var(--text)" }}
+                    className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm border-line ${already ? "text-ink-mute" : "text-ink"}`}
                   >
                     <input
                       type="checkbox"
@@ -538,8 +537,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
             {sharedRows.map((row) => (
               <li key={row.id}>
                 <label
-                  className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
-                  style={{ borderColor: "var(--border)", color: foldersHere ? "var(--text)" : "var(--text-mute)" }}
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm border-line ${foldersHere ? "text-ink" : "text-ink-mute"}`}
                 >
                   <input
                     type="checkbox"

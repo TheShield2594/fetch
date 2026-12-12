@@ -42,14 +42,12 @@ function DetailPanelFallback({ name, onClose, staticScrim }: { name: string; onC
         aria-label={name}
         aria-busy="true"
         onClick={(e) => e.stopPropagation()}
-        className="glass-surface overlay-panel relative flex h-full w-full max-h-screen flex-col overflow-hidden shadow-e3 sm:h-[36rem] sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl sm:border lg:h-full lg:max-h-none lg:max-w-[110rem] lg:rounded-none lg:border-y-0"
-        style={{ background: "var(--bg-0)", borderColor: "var(--border)" }}
+        className="glass-surface overlay-panel relative flex h-full w-full max-h-screen flex-col overflow-hidden shadow-e3 sm:h-[36rem] sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl sm:border lg:h-full lg:max-h-none lg:max-w-[110rem] lg:rounded-none lg:border-y-0 bg-page-0 border-line"
       >
         <button
           type="button"
           onClick={onClose}
-          className="tap-target bar-glass absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:text-[var(--text)] lg:right-6 lg:top-6"
-          style={{ color: "var(--text-dim)" }}
+          className="tap-target bar-glass absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:text-[var(--text)] lg:right-6 lg:top-6 text-ink-dim"
           aria-label="Close detail panel"
         >
           <X className="h-4 w-4" />

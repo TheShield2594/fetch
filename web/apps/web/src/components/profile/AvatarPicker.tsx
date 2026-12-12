@@ -26,11 +26,7 @@ export function AvatarPicker({
             type="button"
             onClick={() => onChange({ ...value, avatarId: null })}
             aria-pressed={value.avatarId === null}
-            className="flex aspect-square items-center justify-center rounded-full border-2 text-2xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={{
-              borderColor: value.avatarId === null ? "var(--text)" : "var(--border)",
-              color: "var(--text-dim)",
-            }}
+            className={`flex aspect-square items-center justify-center rounded-full border-2 text-2xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-dim ${value.avatarId === null ? "[border-color:var(--text)]" : "border-line"}`}
           >
             Initials
           </button>
@@ -44,11 +40,8 @@ export function AvatarPicker({
                 aria-label={avatar.name}
                 aria-pressed={selected}
                 title={avatar.name}
-                className="flex aspect-square items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-                style={{
-                  background: avatar.bgColor,
-                  boxShadow: selected ? "0 0 0 2px var(--bg-1), 0 0 0 4px var(--text)" : undefined,
-                }}
+                className={`flex aspect-square items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${selected ? "[box-shadow:0_0_0_2px_var(--bg-1),_0_0_0_4px_var(--text)]" : ""}`}
+                style={{ background: avatar.bgColor }}
               >
                 <img {...avatarImageSources(avatar.id)} alt="" className="h-[78%] w-[78%] object-contain" loading="lazy" />
               </button>
@@ -69,8 +62,8 @@ export function AvatarPicker({
                 onClick={() => onChange({ ...value, avatarColorHex: color.hex })}
                 aria-label={color.name}
                 aria-pressed={selected}
-                className="flex h-9 w-9 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-                style={{ backgroundColor: color.hex, boxShadow: selected ? "0 0 0 2px var(--bg-1), 0 0 0 4px var(--text)" : undefined }}
+                className={`flex h-9 w-9 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${selected ? "[box-shadow:0_0_0_2px_var(--bg-1),_0_0_0_4px_var(--text)]" : ""}`}
+                style={{ backgroundColor: color.hex }}
               >
                 {selected && <Check size={16} className="text-white" />}
               </button>

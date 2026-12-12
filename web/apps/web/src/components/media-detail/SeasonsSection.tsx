@@ -1300,14 +1300,7 @@ export function SeasonsSection({
                         >
                           <div className="flex items-center gap-3">
                             <span
-                              className={`num w-5 flex-none text-callout ${isCurrent ? "font-semibold" : ""}`}
-                              style={{
-                                color: isCurrent
-                                  ? "var(--accent-text)"
-                                  : isWatched
-                                    ? "var(--text-mute)"
-                                    : "var(--text-dim)",
-                              }}
+                              className={`num w-5 flex-none text-callout ${isCurrent ? "font-semibold" : ""} ${isCurrent ? "text-accent-text" : isWatched ? "text-ink-mute" : "text-ink-dim"}`}
                             >
                               {ep.episodeNumber}
                             </span>
@@ -1321,8 +1314,7 @@ export function SeasonsSection({
 
                             <div className="min-w-0 flex-1">
                               <p
-                                className={`truncate text-callout ${isCurrent ? "font-semibold" : ""}`}
-                                style={{ color: isWatched ? "var(--text-mute)" : "var(--text)" }}
+                                className={`truncate text-callout ${isCurrent ? "font-semibold" : ""} ${isWatched ? "text-ink-mute" : "text-ink"}`}
                               >
                                 {ep.name}
                               </p>

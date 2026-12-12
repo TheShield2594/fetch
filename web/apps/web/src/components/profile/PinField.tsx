@@ -97,7 +97,7 @@ export function PinField({
               opacity: disabled ? 0.5 : 1,
             }}
           >
-            {filled && <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--text)" }} />}
+            {filled && <span className="h-2.5 w-2.5 rounded-full [background:var(--text)]" />}
           </span>
         );
       })}

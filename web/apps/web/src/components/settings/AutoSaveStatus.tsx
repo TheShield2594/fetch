@@ -34,7 +34,7 @@ export function AutoSaveStatus({
       ) : saving ? (
         <><DotSpinner size={14} /> Saving…</>
       ) : saved ? (
-        <span className="flex items-center gap-2" style={{ color: "var(--status-ok)" }}><Check size={14} aria-hidden="true" /> {savedText}</span>
+        <span className="flex items-center gap-2 text-success"><Check size={14} aria-hidden="true" /> {savedText}</span>
       ) : (
         idle
       )}

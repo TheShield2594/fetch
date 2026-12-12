@@ -65,8 +65,8 @@ export function ActionMenu({
           aria-label={label}
           className={`absolute right-0 z-40 max-h-72 w-56 overflow-y-auto rounded-2xl py-1 shadow-e2 ${
             placement === "above" ? "bottom-full mb-2" : "top-full mt-1"
-          }`}
-          style={{ background: "var(--bg-0)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
+          } bg-page-0 border-line`}
+          style={{ borderWidth: 1, borderStyle: "solid" }}
         >
           {children(close)}
         </div>

@@ -247,9 +247,9 @@ function SsoSignInButton({ providerName }: { providerName: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-3 text-xs text-ink-mute">
-        <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
+        <span aria-hidden="true" className="h-px flex-1 [background:var(--border)]" />
         or
-        <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
+        <span aria-hidden="true" className="h-px flex-1 [background:var(--border)]" />
       </div>
       <button type="button" onClick={() => void start()} disabled={starting} className="btn-secondary btn-lg w-full">
         {starting ? <><DotSpinner size={16} /> Opening {providerName}…</> : <>Sign in with {providerName}</>}

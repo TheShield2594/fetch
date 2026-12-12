@@ -74,11 +74,7 @@ function PairStep({ active }: { active: boolean }) {
                 return (
                   <li
                     key={device.id}
-                    className="flex items-start gap-3 rounded-xl border px-3 py-2.5"
-                    style={{
-                      borderColor: device.name === justPaired ? "var(--border-strong)" : "var(--border)",
-                      background: "var(--bg-1)",
-                    }}
+                    className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 bg-page-1 ${device.name === justPaired ? "border-line-strong" : "border-line"}`}
                   >
                     <Icon size={18} className="mt-0.5 flex-none text-ink-mute" aria-hidden="true" />
                     <div className="min-w-0 flex-1 space-y-0.5">
@@ -305,8 +301,7 @@ export function TvSetupPage() {
                     style={i <= index || finished ? undefined : { background: "var(--surface-strong)" }}
                   />
                   <span
-                    className={`flex min-w-0 items-center gap-1 text-xs ${current ? "font-semibold" : "font-medium"}`}
-                    style={{ color: current ? "var(--text)" : "var(--text-mute)" }}
+                    className={`flex min-w-0 items-center gap-1 text-xs ${current ? "font-semibold" : "font-medium"} ${current ? "text-ink" : "text-ink-mute"}`}
                   >
                     {finished && <Check size={12} className="flex-none text-success" aria-hidden="true" />}
                     <span className="truncate">{s.label}</span>
@@ -322,8 +317,7 @@ export function TvSetupPage() {
 
       <section
         aria-labelledby={HEADING_ID}
-        className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6 border-line bg-surface"
       >
         <header className="mb-5 space-y-1">
           <p className="text-xs font-medium text-ink-mute">{position}</p>

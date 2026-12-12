@@ -209,13 +209,11 @@ export function PersonPage() {
           <img
             src={person.photo}
             alt=""
-            className="h-40 w-40 flex-none rounded-full object-cover"
-            style={{ boxShadow: "0 0 0 1px var(--border)" }}
+            className="h-40 w-40 flex-none rounded-full object-cover [box-shadow:0_0_0_1px_var(--border)]"
           />
         ) : (
           <div
-            className="flex h-40 w-40 flex-none items-center justify-center rounded-full"
-            style={{ background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
+            className="flex h-40 w-40 flex-none items-center justify-center rounded-full bg-surface-strong [box-shadow:0_0_0_1px_var(--border)]"
             aria-hidden="true"
           >
             {/* An initial, not an icon: an icon here would grow the cold start's icon chunk. */}

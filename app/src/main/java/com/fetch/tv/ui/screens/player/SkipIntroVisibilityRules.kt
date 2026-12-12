@@ -1,20 +1,34 @@
 package com.fetch.tv.ui.screens.player
 
+import com.fetch.tv.core.player.PostCreditsTarget
+import com.fetch.tv.core.player.SkipSegmentKind
+import com.fetch.tv.core.player.SkipSegmentRules
+import com.fetch.tv.core.player.SkipSpan
 import com.fetch.tv.data.repository.SkipInterval
 
-internal const val SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = 10_000
+// The rules themselves are shared with the desktop player (`:shared`'s SkipSegmentRules, #1446);
+// these read a SkipInterval's string type into the shared kinds.
+
+internal const val SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = SkipSegmentRules.AUTO_HIDE_MS
+
+/** The kind the shared Skip rules see for this interval's provider type. */
+internal fun SkipInterval.toSkipSpan(): SkipSpan = SkipSpan(
+    kind = when (type) {
+        "intro", "op" -> SkipSegmentKind.INTRO
+        "recap" -> SkipSegmentKind.RECAP
+        in PlayerNextEpisodeRules.OUTRO_SEGMENT_TYPES -> SkipSegmentKind.OUTRO
+        "movie-credits" -> SkipSegmentKind.MOVIE_CREDITS
+        "post-credits" -> SkipSegmentKind.POST_CREDITS
+        else -> SkipSegmentKind.OTHER
+    },
+    startSec = startTime,
+    endSec = endTime,
+)
 
 internal fun findActiveSkipInterval(
     intervals: List<SkipInterval>,
     positionMs: Long,
-): SkipInterval? {
-    if (intervals.isEmpty()) return null
-    val positionSec = positionMs / 1000.0
-    return intervals.find { interval ->
-        interval.type != "post-credits" &&
-            positionSec >= interval.startTime && positionSec < interval.endTime
-    }
-}
+): SkipInterval? = SkipSegmentRules.active(intervals, positionMs / 1000.0) { it.toSkipSpan() }
 
 internal fun nextActiveSkipInterval(
     intervals: List<SkipInterval>,
@@ -24,41 +38,25 @@ internal fun nextActiveSkipInterval(
 internal fun SkipInterval.followingPostCreditsScene(
     intervals: List<SkipInterval>,
     durationMs: Long,
-): SkipInterval? {
-    if (type != "movie-credits" && type !in PlayerNextEpisodeRules.OUTRO_SEGMENT_TYPES) return null
-    // Explicit post-credits scene from IntroDb
-    val explicit = intervals.filter {
-        it.type == "post-credits" && it.startTime.isFinite() && it.endTime.isFinite() &&
-            it.startTime >= endTime && it.endTime > it.startTime &&
-            // A different release can end before the submitted scene does; its start is still playable.
-            (durationMs <= 0L || it.startTime * 1000.0 < durationMs)
-    }.minByOrNull { it.startTime }
-    if (explicit != null) return explicit
-    // Heuristic: significant content after credits/outro suggests a post-credits scene.
-    if (durationMs > 0L) {
-        val creditsEndMs = (endTime * 1000.0).toLong()
-        val gapMs = durationMs - creditsEndMs
-        if (gapMs > PlayerNextEpisodeRules.POST_OUTRO_AUTOPLAY_GAP_MS) {
-            return SkipInterval(
-                startTime = endTime,
-                endTime = durationMs / 1000.0,
-                type = "post-credits",
-                provider = "heuristic"
-            )
-        }
+): SkipInterval? =
+    when (val scene = SkipSegmentRules.followingPostCredits(this, intervals, durationMs / 1000.0) { it.toSkipSpan() }) {
+        is PostCreditsTarget.Reported -> scene.segment
+        // Significant content after the credits or outro suggests a post-credits scene.
+        is PostCreditsTarget.Guessed -> SkipInterval(
+            startTime = scene.startSec,
+            endTime = scene.endSec,
+            type = "post-credits",
+            provider = "heuristic"
+        )
+        null -> null
     }
-    return null
-}
 
 internal fun isSkipIntroButtonVisible(
     hasActiveInterval: Boolean,
     dismissed: Boolean,
     controlsVisible: Boolean,
     autoHidden: Boolean,
-): Boolean {
-    val shouldShow = hasActiveInterval && (!dismissed || controlsVisible)
-    return shouldShow && (!autoHidden || controlsVisible)
-}
+): Boolean = SkipSegmentRules.visible(hasActiveInterval, dismissed, controlsVisible, autoHidden)
 
 /**
  * Whether the Skip Intro button may accept D-pad focus.
@@ -75,18 +73,11 @@ internal fun isSkipIntroCanFocus(
  * How long the button stays up when left alone: the whole segment, or the default for
  * segments shorter than that or with no known end.
  */
-internal fun skipIntroAutoHideTimeoutMs(interval: SkipInterval?): Int {
-    if (interval == null) return SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS
-    val lengthSec = interval.endTime - interval.startTime
-    if (!lengthSec.isFinite() || lengthSec <= 0.0 || interval.endTime == Double.MAX_VALUE) {
-        return SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS
-    }
-    return (lengthSec * 1000.0).coerceAtMost(MAX_SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS.toDouble()).toInt()
-        .coerceAtLeast(SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS)
-}
+internal fun skipIntroAutoHideTimeoutMs(interval: SkipInterval?): Int =
+    SkipSegmentRules.autoHideMs(interval?.toSkipSpan())
 
 /** Caps the countdown so long credit segments do not keep the button up for many minutes. */
-internal const val MAX_SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = 120_000
+internal const val MAX_SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS = SkipSegmentRules.MAX_AUTO_HIDE_MS
 
 internal fun skipIntroAutoHideRemainingMs(
     progress: Float,

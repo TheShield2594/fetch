@@ -182,8 +182,7 @@ export function useAddToList({
         ref={triggerRef}
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
-        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:text-[var(--text)] [@media(pointer:coarse)]:min-h-11"
-        style={{ borderColor: "var(--border-strong)", color: "var(--text-dim)" }}
+        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:text-[var(--text)] [@media(pointer:coarse)]:min-h-11 border-line-strong text-ink-dim"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
       >

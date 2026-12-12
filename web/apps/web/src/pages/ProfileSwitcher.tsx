@@ -373,8 +373,7 @@ function ProfilePicker({
             className="group flex w-full flex-col items-center gap-2.5 rounded-2xl p-1.5 focus:outline-none"
           >
             <span
-              className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-dashed transition-[transform,border-color] duration-base group-hover:scale-[1.04] group-hover:border-[var(--text-mute)] group-focus-visible:ring-4 group-focus-visible:ring-focus sm:h-32 sm:w-32"
-              style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+              className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-dashed transition-[transform,border-color] duration-base group-hover:scale-[1.04] group-hover:border-[var(--text-mute)] group-focus-visible:ring-4 group-focus-visible:ring-focus sm:h-32 sm:w-32 border-line-strong text-ink-mute"
             >
               <Plus className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
             </span>

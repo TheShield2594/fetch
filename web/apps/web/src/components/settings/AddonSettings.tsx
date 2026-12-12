@@ -174,8 +174,7 @@ function AddonManifestUrl({
           href={manifestUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-none inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-[var(--surface-strong)] transition-colors"
-          style={{ color: "var(--text-dim)", borderColor: "var(--border)", background: "var(--bg-0)" }}
+          className="flex-none inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-[var(--surface-strong)] transition-colors text-ink-dim border-line bg-page-0"
           aria-label="Open manifest URL"
         >
           <ExternalLink size={13} />
@@ -401,8 +400,7 @@ export function AddonSettings() {
             return (
               <label
                 key={list.id}
-                className="flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] border-[var(--border)]"
-                style={{ background: "var(--surface)" }}
+                className="flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] border-[var(--border)] bg-surface"
               >
                 <input
                   type="checkbox"

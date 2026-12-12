@@ -449,8 +449,7 @@ function DayEntriesModal({
             type="button"
             onClick={requestClose}
             aria-label="Close dialog"
-            className="ml-3 rounded-lg p-1.5 hover:bg-[var(--surface)] hover:text-[var(--text)]"
-            style={{ color: "var(--text-mute)" }}
+            className="ml-3 rounded-lg p-1.5 hover:bg-[var(--surface)] hover:text-[var(--text)] text-ink-mute"
           >
             <X className="h-5 w-5" />
           </button>

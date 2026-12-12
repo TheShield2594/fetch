@@ -43,6 +43,7 @@ import {
 } from "../lib/pairing-hub.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireDevice } from "../lib/device-gate.js";
+import { stringParams } from "../lib/request-schema.js";
 
 /** How long a code shown on the TV can be confirmed for. */
 export const PAIRING_TTL_MS = 5 * 60 * 1000;
@@ -334,6 +335,9 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
   // ─── Managing devices (website) ───
 
   // Each account sees and manages only the TVs it paired; API_TOKEN sees every one.
+  // `:id` is checked in the handler, after the owner check.
+  const OWNER_BY_ID = { preHandler: requireOwnerToken, schema: { params: stringParams("id") } };
+
   const ownedDeviceWhere = (request: FastifyRequest, id?: string) => {
     const scope = accountScope(request);
     return { ...(id ? { id } : {}), ...(scope ? { accountId: scope } : {}) };
@@ -368,7 +372,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
 
   app.patch<{ Params: { id: string }; Body: { name?: unknown } | undefined }>(
     "/devices/:id",
-    { preHandler: requireOwnerToken },
+    OWNER_BY_ID,
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       const body = request.body ?? {};
@@ -388,7 +392,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { id: string } }>(
     "/devices/:id",
-    { preHandler: requireOwnerToken },
+    OWNER_BY_ID,
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       const existing = await prisma.device.findFirst({
@@ -425,7 +429,8 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
   // `POST /profiles/:id/verify`, so the TV never holds a hash it could leak.
   app.put<{ Params: { slot: string }; Body: { name?: unknown } | undefined }>(
     "/devices/me/profiles/:slot",
-    { preHandler: requireDevice },
+    // The TV shows the slot message, so the range stays checked by hand.
+    { preHandler: requireDevice, schema: { params: stringParams("slot") } },
     async (request, reply) => {
       const slot = parseSlot(request.params.slot);
       if (slot === null) {

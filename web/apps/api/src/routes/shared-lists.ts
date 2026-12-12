@@ -5,8 +5,8 @@ import { backfillMissingMetadata } from "../lib/metadata.js";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
-  deriveShareKey,
   isLiveGeneration,
+  listSharePath,
   nextGeneration,
   retiredGeneration,
   shareKeyMatches,
@@ -47,12 +47,6 @@ export const copyName = (source: string, taken: readonly string[]): string => {
     const candidate = `${base.slice(0, MAX_LIST_NAME - suffix.length).trimEnd()}${suffix}`;
     if (!names.has(candidate.toLowerCase())) return candidate;
   }
-};
-
-export const listSharePath = (listId: string, generation: number | null | undefined): string | null => {
-  if (!isLiveGeneration(generation)) return null;
-  const key = deriveShareKey("list", listId, generation);
-  return key ? `/shared/lists/${listId}/${key}` : null;
 };
 
 const sharedListRoutes: FastifyPluginAsync = async (app) => {

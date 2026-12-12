@@ -83,8 +83,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
             href={providers.link}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline"
-            style={{ color: "var(--text-dim)" }}
+            className="inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline text-ink-dim"
           >
             See all on TMDB
             <ExternalLink aria-hidden="true" className="h-3 w-3" />
@@ -112,7 +111,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
                     <MonitorPlay className="h-3.5 w-3.5 text-ink-mute" />
                   )}
                   {provider.name}
-                  {withAds && <span style={{ color: "var(--text-mute)" }}>· with ads</span>}
+                  {withAds && <span className="text-ink-mute">· with ads</span>}
                 </li>
               ))}
             </ul>

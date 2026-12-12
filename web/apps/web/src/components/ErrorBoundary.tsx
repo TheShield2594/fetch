@@ -67,7 +67,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <AlertTriangle aria-hidden="true" className="h-4 w-4 flex-none text-danger" />
-          <span style={{ color: "var(--text)" }}>Couldn&apos;t show {this.props.name ?? "this section"}.</span>
+          <span className="text-ink">Couldn&apos;t show {this.props.name ?? "this section"}.</span>
           <button type="button" onClick={this.resetErrorBoundary} className="btn-secondary btn-sm">
             Retry
           </button>
@@ -103,7 +103,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <h1 className={`${SECTION_TITLE} text-ink`}>
               Something went wrong
             </h1>
-            <p style={{ color: "var(--text-mute)" }}>
+            <p className="text-ink-mute">
               {isPage
                 ? "This page failed to load. Try again, or pick another from the menu."
                 : "An unexpected error occurred. Try again, or reload the page."}
@@ -127,8 +127,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </div>
           {import.meta.env.DEV && this.state.error && (
             <pre
-              className="mt-4 max-w-xl overflow-auto rounded-lg bg-black/5 p-4 text-left text-xs"
-              style={{ color: "var(--text-mute)" }}
+              className="mt-4 max-w-xl overflow-auto rounded-lg bg-black/5 p-4 text-left text-xs text-ink-mute"
             >
               {this.state.error.message}
               {this.state.error.stack ? `\n\n${this.state.error.stack}` : ""}

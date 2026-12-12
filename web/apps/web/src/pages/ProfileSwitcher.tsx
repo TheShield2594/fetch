@@ -82,8 +82,7 @@ function Shell({
               type="button"
               onClick={requestClose}
               aria-label="Close"
-              className="tap-target flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-              style={{ color: "var(--text-mute)" }}
+              className="tap-target flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset text-ink-mute"
             >
               <X className="h-5 w-5" />
             </button>
@@ -241,8 +240,7 @@ function PinPrompt({
             setTyped((was) => !was);
             setPin("");
           }}
-          className="text-xs underline-offset-2 hover:underline"
-          style={{ color: "var(--text-mute)" }}
+          className="text-xs underline-offset-2 hover:underline text-ink-mute"
         >
           {typed ? "Use the number boxes" : "PIN has letters or more than 8 digits?"}
         </button>

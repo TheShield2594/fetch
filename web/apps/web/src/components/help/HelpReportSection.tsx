@@ -68,8 +68,7 @@ export function HelpReportSection({
                   </span>
                   {row.detail && (
                     <span
-                      className="mt-0.5 block whitespace-pre-line text-xs leading-relaxed"
-                      style={{ color: "var(--text-dim)" }}
+                      className="mt-0.5 block whitespace-pre-line text-xs leading-relaxed text-ink-dim"
                     >
                       {row.detail}
                     </span>

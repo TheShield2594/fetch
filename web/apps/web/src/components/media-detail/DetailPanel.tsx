@@ -940,7 +940,7 @@ export function DetailPanel({
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout" style={{ color: "var(--text-dim)" }}>
                   {factLine.map((part, index) => (
                     <span key={part} className="flex items-center gap-2">
-                      {index > 0 && <span aria-hidden="true" style={{ color: "var(--text-mute)" }}>·</span>}
+                      {index > 0 && <span aria-hidden="true" className="text-ink-mute">·</span>}
                       {part}
                     </span>
                   ))}
@@ -952,8 +952,7 @@ export function DetailPanel({
                       profile's own rating. */}
                   {hasRating && (
                     <span
-                      className="inline-flex items-center gap-1 font-semibold"
-                      style={{ color: "var(--text)" }}
+                      className="inline-flex items-center gap-1 font-semibold text-ink"
                       title={ratingLabel(item.rating!)}
                     >
                       <span className="text-2xs font-bold tracking-[0.02em]">TMDB</span>
@@ -994,7 +993,7 @@ export function DetailPanel({
               {director && (
                 <p className="mt-1 truncate text-footnote lg:text-callout" style={{ color: "var(--text-mute)" }}>
                   {item.type === "movie" ? "Directed by " : "Created by "}
-                  <span style={{ color: "var(--text-dim)" }}>{director}</span>
+                  <span className="text-ink-dim">{director}</span>
                 </p>
               )}
             </div>

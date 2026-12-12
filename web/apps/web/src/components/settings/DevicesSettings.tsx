@@ -313,8 +313,7 @@ function DeviceRow({
               type="button"
               onClick={() => setEditing(false)}
               aria-label="Cancel renaming"
-              className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
-              style={{ color: "var(--text-mute)" }}
+              className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)] text-ink-mute"
             >
               <X size={16} />
             </button>
@@ -338,8 +337,7 @@ function DeviceRow({
                 type="button"
                 onClick={startEditing}
                 aria-label={`Rename ${device.name}`}
-                className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
-                style={{ color: "var(--text-mute)" }}
+                className="tap-target rounded-lg p-1.5 hover:bg-[var(--surface-strong)] text-ink-mute"
               >
                 <Pencil size={16} />
               </button>

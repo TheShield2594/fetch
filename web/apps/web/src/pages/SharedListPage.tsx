@@ -125,8 +125,7 @@ function SharedTitle({ item, rank }: { item: SharedItem; rank?: number | undefin
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${item.name} on IMDb`}
-            className="text-2xs font-medium underline-offset-2 hover:underline"
-            style={{ color: "var(--text-mute)" }}
+            className="text-2xs font-medium underline-offset-2 hover:underline text-ink-mute"
           >
             IMDb
           </a>

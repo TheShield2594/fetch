@@ -256,7 +256,7 @@ function AccountRow({
     <li className="rounded-xl border px-3 py-2.5 text-sm" style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <strong style={{ color: "var(--text)" }}>{account.username}</strong>
+          <strong className="text-ink">{account.username}</strong>
           {account.isAdmin && <span className="ml-2 text-xs text-accent-text">Admin</span>}
           {isMe && <span className="ml-2 text-xs">You</span>}
           {account.totpEnabled && <span className="ml-2 text-xs">Two-factor on</span>}

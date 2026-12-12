@@ -49,7 +49,7 @@ export function OmdbSettings() {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed text-ink-dim">
-        OMDB provides ratings from <strong style={{ color: "var(--text)" }}>IMDb</strong>, <strong style={{ color: "var(--text)" }}>Rotten Tomatoes</strong>, and <strong style={{ color: "var(--text)" }}>Metacritic</strong> for every movie and show in your detail panels.
+        OMDB provides ratings from <strong className="text-ink">IMDb</strong>, <strong className="text-ink">Rotten Tomatoes</strong>, and <strong className="text-ink">Metacritic</strong> for every movie and show in your detail panels.
         Get a free API key at{" "}
         <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
           omdbapi.com

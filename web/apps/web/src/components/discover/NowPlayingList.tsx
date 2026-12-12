@@ -58,7 +58,7 @@ export function NowPlayingList({
               <span className="block truncate text-sm font-medium text-ink">
                 {session.name ?? session.imdbId}
                 {session.type === "episode" && session.season != null && session.episode != null && (
-                  <span style={{ color: "var(--text-mute)" }}>
+                  <span className="text-ink-mute">
                     {" "}S{session.season}E{session.episode}
                   </span>
                 )}

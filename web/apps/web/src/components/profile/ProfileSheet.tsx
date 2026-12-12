@@ -854,8 +854,7 @@ export function ProfileSheet({
             type="button"
             onClick={() => askToClose()}
             aria-label="Close"
-            className="tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={{ color: "var(--text-mute)" }}
+            className="tap-target flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
           >
             <X size={18} />
           </button>

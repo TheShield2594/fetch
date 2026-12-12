@@ -474,8 +474,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             onChange={(e) => { setQuery(e.target.value); setActiveIndex(0); }}
             onKeyDown={onKeyDown}
             placeholder="Search everything…"
-            className="w-full rounded-md bg-transparent text-sm field-control"
-            style={{ color: "var(--text)" }}
+            className="w-full rounded-md bg-transparent text-sm field-control text-ink"
             aria-label="Search everything"
             role="combobox"
             aria-expanded={hasList}

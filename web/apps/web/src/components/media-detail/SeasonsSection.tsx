@@ -119,8 +119,7 @@ function EpisodeMenu({
         aria-label={`More for ${episodeName}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className="tap-target flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        style={{ color: "var(--text-mute)" }}
+        className="tap-target flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
       >
         <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
       </button>
@@ -140,8 +139,7 @@ function EpisodeMenu({
               triggerRef.current?.focus();
               onMarkThrough();
             }}
-            className="block w-full px-3.5 py-3 text-left text-sm font-medium transition-colors hover:bg-[var(--surface)] disabled:opacity-50"
-            style={{ color: "var(--text)" }}
+            className="block w-full px-3.5 py-3 text-left text-sm font-medium transition-colors hover:bg-[var(--surface)] disabled:opacity-50 text-ink"
           >
             Mark this and all previous watched
           </button>
@@ -1436,8 +1434,7 @@ export function SeasonsSection({
                                   // Named only while the text is withheld; once
                                   // it is drawn, the text is the name.
                                   aria-label={isWatched || synopsisOpen ? undefined : `Show synopsis of ${ep.name}`}
-                                  className="block w-full rounded-md text-left text-footnote leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                                  style={{ color: "var(--text-dim)" }}
+                                  className="block w-full rounded-md text-left text-footnote leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-dim"
                                 >
                                   {isWatched || synopsisOpen ? (
                                     <span className={synopsisOpen ? "" : "line-clamp-2"}>{synopsis}</span>

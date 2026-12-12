@@ -142,9 +142,9 @@ function AddonManifestUrl({
     <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
       <p className="text-sm font-medium text-ink-dim">Manifest URL</p>
       <p className="text-xs leading-relaxed text-ink-mute">
-        Copy this URL and paste it into Stremio under <strong style={{ color: "var(--text-dim)" }}>Add-ons &rarr; Install from URL</strong>.
+        Copy this URL and paste it into Stremio under <strong className="text-ink-dim">Add-ons &rarr; Install from URL</strong>.
         {profileName && (
-          <> It installs the addon for <strong style={{ color: "var(--text-dim)" }}>{profileName}</strong>—catalogs and anything you mark as watched from Stremio belong to that profile.</>
+          <> It installs the addon for <strong className="text-ink-dim">{profileName}</strong>—catalogs and anything you mark as watched from Stremio belong to that profile.</>
         )}
       </p>
       <div className="flex items-center gap-2">
@@ -356,7 +356,7 @@ export function AddonSettings() {
       )}
       <p className="text-sm leading-relaxed text-ink-mute">
         Choose which catalogs appear in Stremio
-        {multiProfile && profileName ? <> for <strong style={{ color: "var(--text-dim)" }}>{profileName}</strong> — each profile picks its own</> : null}.
+        {multiProfile && profileName ? <> for <strong className="text-ink-dim">{profileName}</strong> — each profile picks its own</> : null}.
         Changes take effect after the manifest cache refreshes (~60s).
       </p>
 

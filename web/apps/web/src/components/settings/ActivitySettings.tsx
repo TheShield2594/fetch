@@ -105,14 +105,13 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
                 <span className={NOTABLE.has(event.kind) ? "font-medium text-danger" : ""} style={NOTABLE.has(event.kind) ? undefined : { color: "var(--text)" }}>
                   {describeEvent(event)}
                 </span>
-                {event.detail && <span style={{ color: "var(--text-dim)" }}> · {event.detail}</span>}
+                {event.detail && <span className="text-ink-dim"> · {event.detail}</span>}
                 {where && <span className="block text-xs text-ink-mute">{where}</span>}
               </span>
               <time
                 dateTime={event.createdAt}
                 title={new Date(event.createdAt).toLocaleString()}
-                className="flex-none text-xs"
-                style={{ color: "var(--text-mute)" }}
+                className="flex-none text-xs text-ink-mute"
               >
                 {timeAgo(event.createdAt)}
               </time>

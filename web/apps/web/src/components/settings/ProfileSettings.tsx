@@ -124,7 +124,7 @@ function UnprotectedProfilesNotice({
     >
       <ShieldAlert size={16} aria-hidden="true" className="mt-0.5 flex-none text-warning" />
       <p className="min-w-0 flex-1">
-        A kids profile can switch into <strong style={{ color: "var(--text)" }}>{names}</strong> on this website, because{" "}
+        A kids profile can switch into <strong className="text-ink">{names}</strong> on this website, because{" "}
         {unprotected.length === 1 ? "it has" : "they have"} no PIN. Switch to each and set a PIN in its profile sheet.
       </p>
       {active ? (

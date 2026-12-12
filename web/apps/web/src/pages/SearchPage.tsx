@@ -1005,8 +1005,7 @@ function SearchBrowse({
                   type="button"
                   onClick={() => onForgetRecent(q)}
                   aria-label={`Remove "${q}" from recent searches`}
-                  className="mr-1 grid h-7 w-7 place-items-center rounded-full transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  style={{ color: "var(--text-mute)" }}
+                  className="mr-1 grid h-7 w-7 place-items-center rounded-full transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
                 >
                   <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>

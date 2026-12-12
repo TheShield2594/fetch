@@ -250,7 +250,7 @@ export function TraktSettings() {
       {status?.redirectUri && !status.connected && status.configured && (
         <div className="rounded-xl px-4 py-3 space-y-1" style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
           <p className="text-xs text-ink-dim">
-            Your Trakt app's <strong style={{ color: "var(--text-dim)" }}>Redirect URI</strong> must be set to:
+            Your Trakt app's <strong className="text-ink-dim">Redirect URI</strong> must be set to:
           </p>
           <code className="block text-sm text-accent-text break-all select-all">{status.redirectUri}</code>
           <p className="text-xs text-ink-dim">

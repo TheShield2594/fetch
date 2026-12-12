@@ -47,8 +47,7 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
         type="button"
         onClick={onClose}
         aria-label={`Close ${title.toLowerCase()}`}
-        className="flex-none rounded-lg p-1.5 hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        style={{ color: "var(--text-mute)" }}
+        className="flex-none rounded-lg p-1.5 hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
       >
         <X size={16} />
       </button>

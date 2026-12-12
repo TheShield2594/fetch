@@ -91,8 +91,7 @@ function TrailerOverlay({ video, titleName, onClose }: { video: TitleVideo; titl
           type="button"
           onClick={requestClose}
           aria-label="Close trailer"
-          className="tap-target bar-glass absolute -top-12 right-0 flex h-9 w-9 items-center justify-center rounded-full"
-          style={{ color: "var(--text)" }}
+          className="tap-target bar-glass absolute -top-12 right-0 flex h-9 w-9 items-center justify-center rounded-full text-ink"
         >
           <X className="h-4 w-4" />
         </button>

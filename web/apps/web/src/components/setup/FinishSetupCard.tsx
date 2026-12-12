@@ -32,7 +32,7 @@ export function FinishSetupCard() {
       style={{ borderColor: "var(--border)", background: "var(--surface)" }}
     >
       <p className="min-w-0 flex-1 text-sm text-ink-dim">
-        <strong style={{ color: "var(--text)" }}>Setup isn&apos;t finished.</strong> Pick up at {STEP_NAMES[progress.step]}.
+        <strong className="text-ink">Setup isn&apos;t finished.</strong> Pick up at {STEP_NAMES[progress.step]}.
       </p>
       <button
         type="button"

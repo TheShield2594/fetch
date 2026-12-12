@@ -254,8 +254,7 @@ export function NotificationChannelsSettings() {
                       type="button"
                       onClick={() => test(channel)}
                       disabled={busyId === channel.id}
-                      className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50"
-                      style={{ color: "var(--text-dim)" }}
+                      className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50 text-ink-dim"
                       title="Send a test notification"
                       aria-label={`Send a test notification to ${channel.name}`}
                     >
@@ -265,8 +264,7 @@ export function NotificationChannelsSettings() {
                       type="button"
                       onClick={() => toggle(channel)}
                       disabled={busyId === channel.id}
-                      className="rounded-lg px-2 py-1 text-xs hover:bg-[var(--surface-strong)] disabled:opacity-50"
-                      style={{ color: "var(--text-dim)" }}
+                      className="rounded-lg px-2 py-1 text-xs hover:bg-[var(--surface-strong)] disabled:opacity-50 text-ink-dim"
                       aria-label={`${channel.enabled ? "Disable" : "Enable"} ${channel.name}`}
                     >
                       {channel.enabled ? "Disable" : "Enable"}

@@ -295,8 +295,7 @@ export function HelpSessionPage() {
             ref={endedRef}
             tabIndex={-1}
             role="status"
-            className="text-sm font-medium focus:outline-none"
-            style={{ color: "var(--text)" }}
+            className="text-sm font-medium focus:outline-none text-ink"
           >
             {endedMessage(session, left)}
           </p>

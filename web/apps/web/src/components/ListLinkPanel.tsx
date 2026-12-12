@@ -177,7 +177,7 @@ export function ListLinkPanel({
       className="mb-5 space-y-3 rounded-xl border px-4 py-3 text-sm"
       style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
     >
-      <p style={{ color: "var(--text-dim)" }}>
+      <p className="text-ink-dim">
         {readOnly
           ? "Titles come from TMDB; changes here aren't sent back."
           : "Adds and removes go both ways. Deleting either list never deletes the other."}

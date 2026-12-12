@@ -517,7 +517,7 @@ export function StatsPage() {
                     className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
                     style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
                   >
-                    {g.genre} <span style={{ color: "var(--text-mute)" }}>{g.count}</span>
+                    {g.genre} <span className="text-ink-mute">{g.count}</span>
                   </Link>
                 </li>
               ))}
@@ -852,7 +852,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-film" /> Films
         </span>
-        <span style={{ color: "var(--text-mute)" }}>Each band has its own scale. Pick a month to see it in History.</span>
+        <span className="text-ink-mute">Each band has its own scale. Pick a month to see it in History.</span>
       </div>
     </div>
   );
@@ -1020,7 +1020,7 @@ function MilestoneBadges({
               style={{ border: "1px dashed var(--border-strong)", color: "var(--text-dim)" }}
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}{" "}
-              <span style={{ color: "var(--text-mute)" }}>
+              <span className="text-ink-mute">
                 {m.value.toLocaleString()} of {m.threshold.toLocaleString()}
               </span>
             </span>

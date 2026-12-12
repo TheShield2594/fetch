@@ -360,8 +360,7 @@ function FieldWithReset({
             type="button"
             onClick={onReset}
             aria-label={`Reset ${field.label} to default`}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 underline-offset-2 hover:underline"
-            style={{ color: "var(--text-dim)" }}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 underline-offset-2 hover:underline text-ink-dim"
           >
             <RotateCcw size={12} /> Reset
           </button>

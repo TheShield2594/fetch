@@ -29,8 +29,7 @@ export function TmdbLink({
       href={`https://www.themoviedb.org/${type === "movie" ? "movie" : "tv"}/${tmdbId}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-1 rounded-md py-0.5 text-xs transition-opacity hover:opacity-80"
-      style={{ color: "var(--text-dim)" }}
+      className="flex items-center gap-1 rounded-md py-0.5 text-xs transition-opacity hover:opacity-80 text-ink-dim"
       aria-label="View on TMDB"
     >
       <TmdbLogo />

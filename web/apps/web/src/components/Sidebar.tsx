@@ -605,8 +605,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={togglePin}
-            className="rail-row flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            style={{ color: "var(--text-dim)" }}
+            className="rail-row flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset text-ink-dim"
             aria-label={pinned ? t("shell.sidebar.unpinSidebar") : t("shell.sidebar.pinSidebarOpen")}
             title={expanded ? undefined : pinned ? t("shell.sidebar.unpinSidebar") : t("shell.sidebar.pinSidebarOpen")}
           >

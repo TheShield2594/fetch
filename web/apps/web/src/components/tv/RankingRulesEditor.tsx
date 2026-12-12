@@ -99,8 +99,7 @@ export function ChipInput({
           placeholder={values.length === 0 ? placeholder : undefined}
           spellCheck={false}
           autoCapitalize="off"
-          className="min-w-[8rem] flex-1 bg-transparent px-1 py-1 text-sm outline-none"
-          style={{ color: "var(--text)" }}
+          className="min-w-[8rem] flex-1 bg-transparent px-1 py-1 text-sm outline-none text-ink"
           onChange={(e) => {
             const text = e.target.value;
             if (text.includes(",")) {

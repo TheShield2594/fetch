@@ -209,7 +209,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
                 }
               />
               {library.name}
-              <span style={{ color: "var(--text-mute)" }}>{LIBRARY_KINDS[library.kind]}</span>
+              <span className="text-ink-mute">{LIBRARY_KINDS[library.kind]}</span>
             </label>
           ))
         )}
@@ -348,7 +348,7 @@ export function MediaServersSettings() {
       )}
 
       {servers && providers.length === 0 && (
-        <p style={{ color: "var(--text-mute)" }}>This server isn&apos;t set up for media servers.</p>
+        <p className="text-ink-mute">This server isn&apos;t set up for media servers.</p>
       )}
 
       {providers.includes("plex") && (

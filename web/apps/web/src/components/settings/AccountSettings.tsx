@@ -294,7 +294,7 @@ export function AccountSettings() {
         <p className="text-sm text-ink-dim">
           {account ? (
             <>
-              Signed in as <strong style={{ color: "var(--text)" }}>{account.username}</strong>
+              Signed in as <strong className="text-ink">{account.username}</strong>
               {account.isAdmin && <span className="ml-2 text-xs text-accent-text">Admin</span>}
             </>
           ) : (

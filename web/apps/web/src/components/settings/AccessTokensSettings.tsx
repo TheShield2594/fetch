@@ -39,7 +39,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
   return (
     <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
       <p>
-        Copy the token for <strong style={{ color: "var(--text)" }}>{name}</strong> now. It won't be shown again; make a
+        Copy the token for <strong className="text-ink">{name}</strong> now. It won't be shown again; make a
         new one if you lose it.
       </p>
       <div className="flex items-center gap-2">

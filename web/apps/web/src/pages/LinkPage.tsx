@@ -77,7 +77,7 @@ export function LinkPage() {
       <div className="mx-auto max-w-xl space-y-6 py-10">
         <div className="flex items-center gap-3">
           <Tv size={28} className="text-ink-mute" />
-          <h1 className={PAGE_TITLE} style={{ color: "var(--text)" }}>Sign in a TV</h1>
+          <h1 className={`${PAGE_TITLE} text-ink`}>Sign in a TV</h1>
         </div>
 
         {code && (

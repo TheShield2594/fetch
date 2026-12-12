@@ -900,8 +900,7 @@ export function SearchPage() {
                       // `shown` keeps on its own.
                       setRows((prev) => (prev && sort !== "relevance" ? sortResults(prev, sort) : null));
                     }}
-                    className="rounded-full py-1.5 pl-3 pr-8 text-sm"
-                    style={{ color: "var(--text-dim)" }}
+                    className="rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
                   >
                     {(Object.entries(SORT_LABELS) as [SortOption, string][]).map(([value, label]) => (
                       <option key={value} value={value}>
@@ -1182,8 +1181,7 @@ function FilterSelect({
         disabled={disabled}
         aria-describedby={hint ? hintId : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-full px-3 py-2 text-sm"
-        style={{ color: "var(--text-dim)" }}
+        className="w-full rounded-full px-3 py-2 text-sm text-ink-dim"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value} title={opt.title}>{opt.label}</option>

@@ -937,7 +937,7 @@ export function DetailPanel({
               {factsPending ? (
                 <div aria-hidden="true" data-testid="detail-facts-skeleton" className="skeleton mt-2 h-4 w-44 rounded lg:mt-3 lg:h-5" />
               ) : (factLine.length > 0 || item.certification || hasRating || item.status) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout" style={{ color: "var(--text-dim)" }}>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote lg:mt-2.5 lg:text-callout text-ink-dim">
                   {factLine.map((part, index) => (
                     <span key={part} className="flex items-center gap-2">
                       {index > 0 && <span aria-hidden="true" className="text-ink-mute">·</span>}
@@ -981,7 +981,7 @@ export function DetailPanel({
               )}
 
               {nextEpisodeText && (
-                <p className="mt-1 text-footnote font-medium lg:text-callout" style={{ color: "var(--text-dim)" }}>
+                <p className="mt-1 text-footnote font-medium lg:text-callout text-ink-dim">
                   {nextEpisodeText}
                 </p>
               )}
@@ -990,7 +990,7 @@ export function DetailPanel({
                   person is not the same kind of fact as a year or a genre, and
                   it is the one line here that names someone. */}
               {director && (
-                <p className="mt-1 truncate text-footnote lg:text-callout" style={{ color: "var(--text-mute)" }}>
+                <p className="mt-1 truncate text-footnote lg:text-callout text-ink-mute">
                   {item.type === "movie" ? "Directed by " : "Created by "}
                   <span className="text-ink-dim">{director}</span>
                 </p>

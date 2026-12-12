@@ -438,7 +438,7 @@ export function StatsPage() {
             <>
               {/* Said as a sentence, in the page's largest type, rather than
                   boxed into four tiles: these are one fact about one year. */}
-              <p className="mt-2 text-balance text-title1 font-bold leading-tight tracking-[-0.02em] sm:text-large-title" style={{ color: "var(--text)" }}>
+              <p className="mt-2 text-balance text-title1 font-bold leading-tight tracking-[-0.02em] sm:text-large-title text-ink">
                 {[
                   review.totalMovies > 0 ? plural(review.totalMovies, "film", "films") : null,
                   review.totalEpisodes > 0 ? plural(review.totalEpisodes, "episode", "episodes") : null,
@@ -514,8 +514,7 @@ export function StatsPage() {
                   <Link
                     to={genreHref(g.genre, year)}
                     aria-label={`${g.genre}, ${g.count} watched this year. Show ${g.genre} in your history`}
-                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-                    style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
+                    className="inline-block rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--surface)] [@media(pointer:coarse)]:py-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset border border-line bg-surface-strong text-ink"
                   >
                     {g.genre} <span className="text-ink-mute">{g.count}</span>
                   </Link>

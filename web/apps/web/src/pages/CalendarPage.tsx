@@ -1194,7 +1194,7 @@ export function CalendarPage() {
                       </span>
                     </h3>
                     {dayEntries.length === 0 ? (
-                      <p className="meta px-1 sm:text-center" style={{ color: "var(--text-mute)" }}>Nothing</p>
+                      <p className="meta px-1 sm:text-center text-ink-mute">Nothing</p>
                     ) : (
                       dayEntries.map((entry) => (
                         <EntryRow key={entryKey(entry)} entry={entry} onSelect={handleSelect} stackFromSm />

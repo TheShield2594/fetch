@@ -145,7 +145,7 @@ export function ProfilePage() {
       <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
         <ProfileAvatar profile={profile} size="xl" />
         <div className="min-w-0 flex-1">
-          <h1 className={`${PAGE_TITLE} truncate`} style={{ color: "var(--text)" }}>{profile.name}</h1>
+          <h1 className={`${PAGE_TITLE} truncate text-ink`}>{profile.name}</h1>
           <ProfileBadges profile={profile} isActive={false} isPrimary={isPrimary} className="mt-2" />
           <div className="mt-4 flex flex-wrap gap-2">
             {!isKids && (
@@ -242,8 +242,7 @@ export function ProfilePage() {
                   <li key={source.id}>
                     <Link
                       to={`/settings?section=${source.id}`}
-                      className="flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                      style={{ borderColor: "var(--border)" }}
+                      className="flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus border-line"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-ink">{source.title}</span>

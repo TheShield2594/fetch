@@ -256,8 +256,7 @@ export function ProfileMenuPanel({
         <Link
           to="/settings?section=profile"
           replace
-          className={ROW}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} text-ink`}
           onClick={() => close(false)}
         >
           <UserCog className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
@@ -277,8 +276,7 @@ export function ProfileMenuPanel({
         <Link
           to="/settings?section=appearance"
           replace
-          className={ROW}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} text-ink`}
           onClick={() => close(false)}
         >
           <Palette className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
@@ -290,8 +288,7 @@ export function ProfileMenuPanel({
       {!isKids && (
         <button
           type="button"
-          className={`${ROW} hidden [@media(pointer:fine)]:flex`}
-          style={{ color: "var(--text)" }}
+          className={`${ROW} hidden [@media(pointer:fine)]:flex text-ink`}
           onClick={() => {
             close(false);
             openShortcutsSheet();

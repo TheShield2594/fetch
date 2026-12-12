@@ -757,8 +757,7 @@ function FolderEditor({
                   onClick={() => { setAdding(false); setEditing(source); setEditCount((n) => n + 1); }}
                   aria-label={`Edit ${describeSource(source)}`}
                   aria-expanded={editingIndex === sourceIndex}
-                  className={`${iconButton} p-1`}
-                  style={{ color: "var(--text-mute)" }}
+                  className={`${iconButton} p-1 text-ink-mute`}
                 >
                   <Pencil size={14} />
                 </button>
@@ -767,8 +766,7 @@ function FolderEditor({
                 type="button"
                 onClick={() => { if (source === editing) setEditing(null); onRemoveSource(sourceIndex); }}
                 aria-label={`Remove ${describeSource(source)}`}
-                className={`${iconButton} p-1 hover:text-danger`}
-                style={{ color: "var(--text-mute)" }}
+                className={`${iconButton} p-1 hover:text-danger text-ink-mute`}
               >
                 <X size={14} />
               </button>
@@ -1304,8 +1302,7 @@ export function HomeFoldersSettings() {
                       <button
                         type="button"
                         onClick={() => addFolder(row.id)}
-                        className={`${TILE_HEIGHT} flex w-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs font-medium transition-colors duration-fast hover:border-[var(--accent)] hover:text-[var(--accent-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
-                        style={{ borderColor: "var(--border-strong)", color: "var(--text-mute)" }}
+                        className={`${TILE_HEIGHT} flex w-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs font-medium transition-colors duration-fast hover:border-[var(--accent)] hover:text-[var(--accent-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus border-line-strong text-ink-mute`}
                       >
                         <FolderPlus size={18} /> Folder
                       </button>

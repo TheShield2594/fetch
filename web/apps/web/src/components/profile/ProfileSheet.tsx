@@ -150,8 +150,7 @@ function SwitchRow({
   return (
     <label
       htmlFor={id}
-      className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 transition-colors ${disabled ? "opacity-60" : "cursor-pointer hover:bg-[var(--surface-strong)]"}`}
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 transition-colors ${disabled ? "opacity-60" : "cursor-pointer hover:bg-[var(--surface-strong)]"} border-line bg-surface`}
     >
       <input
         id={id}

@@ -71,8 +71,7 @@ export function WatchHistorySection({
           {history.map((event, index) => (
             <div
               key={event.id}
-              className={`rounded-lg border ${index === 0 ? "animate-slide-in" : ""}`}
-              style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+              className={`rounded-lg border ${index === 0 ? "animate-slide-in" : ""} bg-surface border-line`}
             >
               <div className="group flex items-center gap-3 px-3 py-2">
                 <div className="h-10 w-7 shrink-0 overflow-hidden rounded-md bg-surface-strong">

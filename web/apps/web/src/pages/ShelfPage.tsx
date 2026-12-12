@@ -1293,8 +1293,7 @@ export function ShelfPage() {
                     aria-label="Show one list"
                     value={listParam ?? ""}
                     onChange={(e) => setParam("list", e.target.value || null)}
-                    className="max-w-[11rem] rounded-full py-1.5 pl-3 pr-8 text-sm"
-                    style={{ color: "var(--text-dim)" }}
+                    className="max-w-[11rem] rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
                   >
                     <option value="">All saved titles</option>
                     {/* Smart lists aren't part of the library (#1277). */}
@@ -1333,8 +1332,7 @@ export function ShelfPage() {
                   aria-label="Sort the library"
                   value={sort}
                   onChange={(e) => setParam("sort", e.target.value === "added" ? null : e.target.value)}
-                  className="rounded-full py-1.5 pl-3 pr-8 text-sm"
-                  style={{ color: "var(--text-dim)" }}
+                  className="rounded-full py-1.5 pl-3 pr-8 text-sm text-ink-dim"
                 >
                   {SHELF_SORTS.map((option) => (
                     <option key={option.value} value={option.value}>

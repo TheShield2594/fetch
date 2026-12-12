@@ -1817,7 +1817,7 @@ function ListView({
         </button>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className={`truncate ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>{listDisplayName(list)}</h2>
+            <h2 className={`truncate ${PAGE_TITLE} text-ink`}>{listDisplayName(list)}</h2>
             <p className="meta-row mt-1 text-ink-mute">
               {loadingItems ? plural(list.itemCount, "title") : plural(items.length, "title")}
               {isSmart && " · Fills itself from TMDB · refreshed daily"}
@@ -2118,8 +2118,7 @@ function ListView({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             wrapperClassName="flex-none"
-            className="rounded-full py-2 pl-3 pr-8 text-sm"
-            style={{ color: "var(--text-dim)" }}
+            className="rounded-full py-2 pl-3 pr-8 text-sm text-ink-dim"
           >
             {(Object.entries(SORT_LABELS) as [SortOption, string][]).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>

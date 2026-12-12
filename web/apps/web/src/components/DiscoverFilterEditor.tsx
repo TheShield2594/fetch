@@ -187,8 +187,7 @@ function PickedChips({ label, value, onChange }: { label: string; value: Picked[
             type="button"
             onClick={() => onChange(value.filter((c) => c.id !== item.id))}
             aria-label={`Remove ${item.name} from ${label.toLowerCase()}`}
-            className={`${iconButton} p-0.5`}
-            style={{ color: "var(--text-mute)" }}
+            className={`${iconButton} p-0.5 text-ink-mute`}
           >
             <X size={12} />
           </button>

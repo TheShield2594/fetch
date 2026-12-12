@@ -6,11 +6,10 @@ import { resolveProfile } from "../lib/profile.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret } from "../lib/secret-box.js";
 import { type OutboundScope, validateNotificationUrl } from "../lib/ssrf.js";
 import { outboundScopeForProfile } from "../lib/integration-owner.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
+import { uuidSchema } from "../lib/request-schema.js";
 import {
   ChannelSendError,
   NOTIFICATION_CHANNEL_KINDS,
-  isNotificationChannelKind,
   maskChannelUrl,
   sendToChannel,
 } from "../lib/notification-channels.js";
@@ -36,13 +35,6 @@ const URL_ERROR =
   "url must be an http(s) URL and must not target the cloud-metadata/link-local range";
 const PUBLIC_URL_ERROR =
   "url must be a public address: only the admin account's profiles can notify a server on this network";
-
-// `NotificationChannel.id` is a uuid column, so a malformed id is rejected by
-// Postgres rather than simply matching nothing — an unhandled driver error and
-// a 500 where the caller sent a bad request. Authorization never depended on
-// this (the `profileId` filter is on every query here); it is the difference
-// between a 400 and a logged exception.
-const CHANNEL_ID_ERROR = "id must be a valid UUID";
 
 const readChannelUrl = (stored: string): string | null => decryptSecret(SECRET_CONTEXT.notificationChannelUrl, stored);
 const storeChannelUrl = (url: string): string => encryptSecret(SECRET_CONTEXT.notificationChannelUrl, url);
@@ -120,23 +112,42 @@ const validateForKind = (
   return null;
 };
 
+// What each request carries (#1434). The kind's failure reads as it always
+// has ("kind must be one of: …"); what a URL or token must look like for its
+// kind stays in `validateForKind`, with its own sentences.
 type ChannelBody = {
-  kind?: unknown;
-  name?: unknown;
-  url?: unknown;
-  token?: unknown;
-  enabled?: unknown;
-  adminAlerts?: unknown;
+  name?: string;
+  url?: string;
+  token?: string;
+  enabled?: boolean;
+  adminAlerts?: boolean;
 };
+const channelFieldsSchema = {
+  name: { type: "string" },
+  url: { type: "string" },
+  token: { type: "string" },
+  enabled: { type: "boolean" },
+  adminAlerts: { type: "boolean" },
+} as const;
+const createChannelBodySchema = {
+  type: "object",
+  required: ["kind"],
+  properties: { kind: { type: "string", enum: NOTIFICATION_CHANNEL_KINDS }, ...channelFieldsSchema },
+} as const;
+const updateChannelBodySchema = { type: "object", properties: channelFieldsSchema } as const;
+// `NotificationChannel.id` is a uuid column, so a malformed id is rejected by
+// Postgres rather than simply matching nothing — an unhandled driver error and
+// a 500 where the caller sent a bad request. Authorization never depended on
+// this (the `profileId` filter is on every query here); it is the difference
+// between a 400 and a logged exception. The params schema refuses one first.
+const channelIdParamsSchema = { type: "object", required: ["id"], properties: { id: uuidSchema } } as const;
 
 /**
  * The server's own alerts (lib/admin-alerts.ts) name its jobs and its TVs, so
  * only the admin may point a channel at them. Turning them off is anyone's.
  * Returns the 403 body when the request may not set what it asks for.
  */
-const adminAlertsProblem = (request: FastifyRequest, value: unknown) => {
-  if (value === undefined) return null;
-  if (typeof value !== "boolean") return { status: 400 as const, body: { error: "adminAlerts must be true or false" } };
+const adminAlertsProblem = (request: FastifyRequest, value: boolean | undefined) => {
   if (value && !isAdminRequest(request)) return { status: 403 as const, body: ADMIN_REQUIRED_RESPONSE };
   return null;
 };
@@ -150,15 +161,14 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
     return { channels: channels.map(publicChannel) };
   });
 
-  app.post<{ Body: unknown }>("/notifications/channels", { preHandler: resolveProfile }, async (request, reply) => {
-    const body = request.body as ChannelBody | null;
-
-    if (!isNotificationChannelKind(body?.kind)) {
-      return reply.code(400).send({ error: `kind must be one of: ${NOTIFICATION_CHANNEL_KINDS.join(", ")}` });
-    }
+  app.post<{ Body: ChannelBody & { kind: NotificationChannelKind } }>(
+    "/notifications/channels",
+    { preHandler: resolveProfile, schema: { body: createChannelBodySchema } },
+    async (request, reply) => {
+    const body = request.body;
     const kind = body.kind;
-    const url = typeof body.url === "string" ? body.url.trim() : "";
-    const token = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
+    const url = body.url?.trim() ?? "";
+    const token = body.token?.trim() || null;
 
     const problem = validateForKind(kind, url, !!token, await outboundScopeForProfile(requireProfileId(request)));
     if (problem) return reply.code(400).send({ error: problem });
@@ -168,7 +178,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: `token must be at most ${MAX_TOKEN_LENGTH} characters` });
     }
 
-    const name = (typeof body.name === "string" && body.name.trim() ? body.name.trim() : DEFAULT_NAMES[kind]).slice(
+    const name = (body.name?.trim() || DEFAULT_NAMES[kind]).slice(
       0,
       MAX_NAME_LENGTH
     );
@@ -186,23 +196,21 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         name,
         url: storeChannelUrl(url),
         token: token && encryptSecret(SECRET_CONTEXT.notificationChannelToken, token),
-        enabled: body.enabled === undefined ? true : body.enabled !== false,
+        enabled: body.enabled ?? true,
         adminAlerts: body.adminAlerts === true,
         profileId: requireProfileId(request),
       },
     });
 
     return reply.code(201).send({ channel: publicChannel(channel) });
-  });
+    }
+  );
 
-  app.patch<{ Params: { id: string }; Body: unknown }>(
+  app.patch<{ Params: { id: string }; Body: ChannelBody }>(
     "/notifications/channels/:id",
-    { preHandler: resolveProfile },
+    { preHandler: resolveProfile, schema: { params: channelIdParamsSchema, body: updateChannelBodySchema } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: CHANNEL_ID_ERROR });
-      }
-      const body = request.body as ChannelBody | null;
+      const body = request.body;
       const existing = await prisma.notificationChannel.findFirst({
         where: { id: request.params.id, profileId: requireProfileId(request) },
       });
@@ -210,16 +218,11 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
 
       // Omitting `url` keeps the stored one, which is all the UI can do: it
       // only ever sees the masked form.
-      const newUrl = typeof body?.url === "string" ? body.url.trim() : undefined;
+      const newUrl = body.url?.trim();
       const url = newUrl ?? readChannelUrl(existing.url);
       // An empty string clears a stored token; omitting the field keeps it,
       // which is what the UI sends back when it never saw the token to begin with.
-      const newToken =
-        body?.token === undefined
-          ? undefined
-          : typeof body.token === "string" && body.token.trim()
-            ? body.token.trim()
-            : null;
+      const newToken = body.token === undefined ? undefined : body.token.trim() || null;
       // Kept tokens stay as they are on disk — already encrypted, and nothing
       // here needs to read one back to decide whether the channel is valid.
       const token =
@@ -243,7 +246,7 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
       if (newToken && newToken.length > MAX_TOKEN_LENGTH) {
         return reply.code(400).send({ error: `token must be at most ${MAX_TOKEN_LENGTH} characters` });
       }
-      const alertsProblem = adminAlertsProblem(request, body?.adminAlerts);
+      const alertsProblem = adminAlertsProblem(request, body.adminAlerts);
       if (alertsProblem) return reply.code(alertsProblem.status).send(alertsProblem.body);
 
       const channel = await prisma.notificationChannel.update({
@@ -251,11 +254,9 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
         data: {
           ...(newUrl !== undefined ? { url: storeChannelUrl(newUrl) } : {}),
           token,
-          ...(typeof body?.name === "string" && body.name.trim()
-            ? { name: body.name.trim().slice(0, MAX_NAME_LENGTH) }
-            : {}),
-          ...(typeof body?.enabled === "boolean" ? { enabled: body.enabled } : {}),
-          ...(typeof body?.adminAlerts === "boolean" ? { adminAlerts: body.adminAlerts } : {}),
+          ...(body.name?.trim() ? { name: body.name.trim().slice(0, MAX_NAME_LENGTH) } : {}),
+          ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
+          ...(body.adminAlerts !== undefined ? { adminAlerts: body.adminAlerts } : {}),
         },
       });
 
@@ -265,11 +266,8 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { id: string } }>(
     "/notifications/channels/:id",
-    { preHandler: resolveProfile },
+    { preHandler: resolveProfile, schema: { params: channelIdParamsSchema } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: CHANNEL_ID_ERROR });
-      }
       const { count } = await prisma.notificationChannel.deleteMany({
         where: { id: request.params.id, profileId: requireProfileId(request) },
       });
@@ -283,11 +281,8 @@ const notificationRoutes: FastifyPluginAsync = async (app) => {
   // from the container, and none of those are visible from the URL alone.
   app.post<{ Params: { id: string } }>(
     "/notifications/channels/:id/test",
-    { preHandler: resolveProfile },
+    { preHandler: resolveProfile, schema: { params: channelIdParamsSchema } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.id)) {
-        return reply.code(400).send({ error: CHANNEL_ID_ERROR });
-      }
       const channel = await prisma.notificationChannel.findFirst({
         where: { id: request.params.id, profileId: requireProfileId(request) },
       });

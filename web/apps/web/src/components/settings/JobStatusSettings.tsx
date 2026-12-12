@@ -1,9 +1,10 @@
 import { userMessage } from "../../utils/userMessage";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useResource } from "../../hooks/useResource";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { AlertTriangle, Play, Timer } from "lucide-react";
-import { api, ApiError, type JobFailure, type JobRun } from "../../api";
+import { api, ApiError } from "../../api";
 import { StatusBadge } from "./StatusBadge";
 import { timeAgo } from "../../utils/timeAgo";
 
@@ -44,30 +45,16 @@ const formatDuration = (ms: number): string => {
 // see README's Security section). This surfaces the last failure of each so
 // it's visible without needing Sentry.
 export function JobStatusSettings() {
-  const [loading, setLoading] = useState(true);
-  const [failures, setFailures] = useState<JobFailure[]>([]);
-  const [runs, setRuns] = useState<JobRun[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  // A failed load can be tried again (#1161): each attempt re-runs the effect.
-  const [attempt, setAttempt] = useState(0);
-
-  const load = useCallback(async () => {
-    const result = await api.getJobStatus();
-    setFailures(result.failures);
-    setRuns(result.runs ?? []);
-  }, []);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        await load();
-      } catch (err) {
-        setError(userMessage(err, "Failed to load job status"));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [attempt, load]);
+  // A failed load can be tried again (#1161) with `reload`; so can a "Run now"
+  // re-read, which keeps the times on screen while it asks (#1438).
+  const status = useResource(
+    useCallback(async () => {
+      const result = await api.getJobStatus();
+      return { failures: result.failures, runs: result.runs ?? [] };
+    }, []),
+    "Failed to load job status"
+  );
+  const { reload } = status;
 
   // "Run now" (#1322): what each press did, by job, and the timer that
   // re-reads the status once the run has had time to record itself.
@@ -83,7 +70,7 @@ export function JobStatusSettings() {
       next = { kind: "started", text: "Started. It runs with the others in its group." };
       clearTimeout(refreshTimer.current);
       // A failed re-read leaves the times as they were; the next visit catches up.
-      refreshTimer.current = setTimeout(() => void load().catch(() => {}), REFRESH_AFTER_RUN_MS);
+      refreshTimer.current = setTimeout(reload, REFRESH_AFTER_RUN_MS);
     } catch (err) {
       next = err instanceof ApiError && err.status === 409
         ? { kind: "running", text: "Already running." }
@@ -92,26 +79,19 @@ export function JobStatusSettings() {
     setRunStates((prev) => ({ ...prev, [job]: next }));
   };
 
-  // Back to the checking state, then a fresh attempt (#1161).
-  const retry = () => {
-    setLoading(true);
-    setError(null);
-    setAttempt((n) => n + 1);
-  };
-
-  if (loading) {
+  if (status.data === undefined) {
+    if (status.error) {
+      // #1161: the shared retry card, as Stats and History already use — a
+      // bare error leaves a dead section behind. Retry goes back to checking.
+      return <SectionError message={status.error} onRetry={reload} />;
+    }
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
         <DotSpinner size={16} /> Checking background job status…
       </div>
     );
   }
-
-  if (error) {
-    // #1161: the shared retry card, as Stats and History already use — a
-    // bare error leaves a dead section behind.
-    return <SectionError message={error} onRetry={retry} />;
-  }
+  const { failures, runs } = status.data;
 
   // A job that takes longer than the interval it is scheduled on has the next
   // tick dropped — it is quietly running less often than configured, which a

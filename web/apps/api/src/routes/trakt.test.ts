@@ -308,6 +308,27 @@ describe("POST /trakt/poll", () => {
     });
   });
 
+  it("takes a poll with no body, and passes full through when it is given", async () => {
+    traktClientMock.syncTraktPlayback.mockResolvedValue({ fetched: 0, resumePoints: 0, removedFromTrakt: 0 });
+    const app = await buildApp();
+
+    expect((await app.inject({ method: "POST", url: "/trakt/poll" })).statusCode).toBe(200);
+    expect(traktClientMock.pollTraktHistory).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { full: false });
+
+    expect((await app.inject({ method: "POST", url: "/trakt/poll", payload: { full: true } })).statusCode).toBe(200);
+    expect(traktClientMock.pollTraktHistory).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { full: true });
+  });
+
+  it("refuses a full that isn't a boolean", async () => {
+    const app = await buildApp();
+
+    const response = await app.inject({ method: "POST", url: "/trakt/poll", payload: { full: "yes" } });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "full must be a boolean" });
+    expect(traktClientMock.pollTraktHistory).not.toHaveBeenCalled();
+  });
+
   it("keeps a poll whose history landed a success when only the resume points fail", async () => {
     traktClientMock.syncTraktPlayback.mockRejectedValue(new Error("Trakt request failed (502)"));
     const app = await buildApp();

@@ -16,6 +16,7 @@ import { getProfileDocument } from "../lib/profile-document.js";
 import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringParams } from "../lib/request-schema.js";
 
 const DROPPED_KEY = droppedSeriesKey;
 
@@ -157,25 +158,37 @@ const removedPlay = (e: { watchedAt: Date; dateUnknown: boolean; plays: number; 
 const seriesRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.get<{ Params: { imdbId: string } }>("/show/:imdbId/dropped", async (request) => {
-    const row = await prisma.kV.findUnique({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
-    return { dropped: !!row };
-  });
+  app.get<{ Params: { imdbId: string } }>(
+    "/show/:imdbId/dropped",
+    { schema: { params: stringParams("imdbId") } },
+    async (request) => {
+      const row = await prisma.kV.findUnique({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
+      return { dropped: !!row };
+    }
+  );
 
-  app.post<{ Params: { imdbId: string } }>("/show/:imdbId/drop", async (request) => {
-    const key = DROPPED_KEY(requireProfileId(request), request.params.imdbId);
-    await prisma.kV.upsert({
-      where: { key },
-      create: { key, value: "true", updatedAt: new Date() },
-      update: { value: "true", updatedAt: new Date() },
-    });
-    return { dropped: true };
-  });
+  app.post<{ Params: { imdbId: string } }>(
+    "/show/:imdbId/drop",
+    { schema: { params: stringParams("imdbId") } },
+    async (request) => {
+      const key = DROPPED_KEY(requireProfileId(request), request.params.imdbId);
+      await prisma.kV.upsert({
+        where: { key },
+        create: { key, value: "true", updatedAt: new Date() },
+        update: { value: "true", updatedAt: new Date() },
+      });
+      return { dropped: true };
+    }
+  );
 
-  app.delete<{ Params: { imdbId: string } }>("/show/:imdbId/drop", async (request) => {
-    await prisma.kV.deleteMany({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
-    return { dropped: false };
-  });
+  app.delete<{ Params: { imdbId: string } }>(
+    "/show/:imdbId/drop",
+    { schema: { params: stringParams("imdbId") } },
+    async (request) => {
+      await prisma.kV.deleteMany({ where: { key: DROPPED_KEY(requireProfileId(request), request.params.imdbId) } });
+      return { dropped: false };
+    }
+  );
 
   app.get("/series/progress", async (request) => {
     const profileId = requireProfileId(request);
@@ -358,45 +371,50 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     return { progress };
   });
 
-  app.get<{ Params: { imdbId: string } }>("/series/progress/:imdbId", async (request, reply) => {
-    const { imdbId } = request.params;
-    const profileId = requireProfileId(request);
+  app.get<{ Params: { imdbId: string } }>(
+    "/series/progress/:imdbId",
+    { schema: { params: stringParams("imdbId") } },
+    async (request, reply) => {
+      const { imdbId } = request.params;
+      const profileId = requireProfileId(request);
 
-    const row = await prisma.seriesProgress.findUnique({
-      where: { profileId_seriesImdbId: { profileId, seriesImdbId: imdbId } },
-    });
-    if (!row) return reply.code(404).send({ error: "No progress found for this series" });
+      const row = await prisma.seriesProgress.findUnique({
+        where: { profileId_seriesImdbId: { profileId, seriesImdbId: imdbId } },
+      });
+      if (!row) return reply.code(404).send({ error: "No progress found for this series" });
 
-    const [meta, uniqueEpisodes] = await Promise.all([
-      prisma.metadata.findUnique({
-        where: { imdbId_type: { imdbId, type: "series" } },
-        select: { name: true, poster: true, totalSeasons: true, totalEpisodes: true },
-      }),
-      prisma.watchEvent.groupBy({
-        by: ["season", "episode"],
-        where: { profileId, seriesImdbId: imdbId, type: "episode" },
-      }),
-    ]);
+      const [meta, uniqueEpisodes] = await Promise.all([
+        prisma.metadata.findUnique({
+          where: { imdbId_type: { imdbId, type: "series" } },
+          select: { name: true, poster: true, totalSeasons: true, totalEpisodes: true },
+        }),
+        prisma.watchEvent.groupBy({
+          by: ["season", "episode"],
+          where: { profileId, seriesImdbId: imdbId, type: "episode" },
+        }),
+      ]);
 
-    return {
-      progress: {
-        seriesImdbId: row.seriesImdbId,
-        lastSeason: row.lastSeason,
-        lastEpisode: row.lastEpisode,
-        lastWatchedAt: row.lastWatchedAt,
-        updatedAt: row.updatedAt,
-        name: meta?.name ?? null,
-        poster: meta?.poster ?? null,
-        totalSeasons: meta?.totalSeasons ?? null,
-        totalEpisodes: meta?.totalEpisodes ?? null,
-        // Specials don't count toward "N of M" (#1308).
-        watchedEpisodes: uniqueEpisodes.filter((e) => e.season !== 0).length,
-      },
-    };
-  });
+      return {
+        progress: {
+          seriesImdbId: row.seriesImdbId,
+          lastSeason: row.lastSeason,
+          lastEpisode: row.lastEpisode,
+          lastWatchedAt: row.lastWatchedAt,
+          updatedAt: row.updatedAt,
+          name: meta?.name ?? null,
+          poster: meta?.poster ?? null,
+          totalSeasons: meta?.totalSeasons ?? null,
+          totalEpisodes: meta?.totalEpisodes ?? null,
+          // Specials don't count toward "N of M" (#1308).
+          watchedEpisodes: uniqueEpisodes.filter((e) => e.season !== 0).length,
+        },
+      };
+    }
+  );
 
   app.post<{ Params: { imdbId: string }; Body: unknown }>(
     "/series/:imdbId/watch-next",
+    { schema: { params: stringParams("imdbId") } },
     async (request, reply) => {
       const { imdbId } = request.params;
       const profileId = requireProfileId(request);
@@ -489,26 +507,31 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.get<{ Params: { imdbId: string } }>("/series/:imdbId/watched-episodes", async (request) => {
-    const { imdbId } = request.params;
-    const profileId = requireProfileId(request);
+  app.get<{ Params: { imdbId: string } }>(
+    "/series/:imdbId/watched-episodes",
+    { schema: { params: stringParams("imdbId") } },
+    async (request) => {
+      const { imdbId } = request.params;
+      const profileId = requireProfileId(request);
 
-    // Grouped rather than `distinct`, so each episode carries how many times it
-    // has been played: unticking one deletes every play, and the client asks
-    // first when that is more than one.
-    const groups = await prisma.watchEvent.groupBy({
-      by: ["season", "episode"],
-      where: { profileId, type: "episode", seriesImdbId: imdbId, season: { not: null }, episode: { not: null } },
-      _sum: { plays: true },
-    });
+      // Grouped rather than `distinct`, so each episode carries how many times it
+      // has been played: unticking one deletes every play, and the client asks
+      // first when that is more than one.
+      const groups = await prisma.watchEvent.groupBy({
+        by: ["season", "episode"],
+        where: { profileId, type: "episode", seriesImdbId: imdbId, season: { not: null }, episode: { not: null } },
+        _sum: { plays: true },
+      });
 
-    return {
-      episodes: groups.map((g) => ({ season: g.season!, episode: g.episode!, plays: g._sum.plays ?? 1 })),
-    };
-  });
+      return {
+        episodes: groups.map((g) => ({ season: g.season!, episode: g.episode!, plays: g._sum.plays ?? 1 })),
+      };
+    }
+  );
 
   app.post<{ Params: { imdbId: string; seasonNumber: string; episodeNumber: string }; Body: unknown }>(
     "/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch",
+    { schema: { params: stringParams("imdbId", "seasonNumber", "episodeNumber") } },
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
@@ -539,6 +562,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { imdbId: string; seasonNumber: string; episodeNumber: string } }>(
     "/series/:imdbId/season/:seasonNumber/episode/:episodeNumber/watch",
+    { schema: { params: stringParams("imdbId", "seasonNumber", "episodeNumber") } },
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
@@ -572,6 +596,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
    */
   app.delete<{ Params: { imdbId: string; seasonNumber: string } }>(
     "/series/:imdbId/season/:seasonNumber/watched",
+    { schema: { params: stringParams("imdbId", "seasonNumber") } },
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);
@@ -600,6 +625,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     Body: { episodeNumbers?: unknown; watchedAtByEpisode?: unknown } | null;
   }>(
     "/series/:imdbId/season/:seasonNumber/watch-all",
+    { schema: { params: stringParams("imdbId", "seasonNumber") } },
     async (request, reply) => {
       const { imdbId } = request.params;
       const seasonNumber = Number(request.params.seasonNumber);

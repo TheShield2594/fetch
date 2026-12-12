@@ -17,12 +17,25 @@ import {
   saveMdbListKey,
 } from "../lib/mdblist-ratings.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody, stringParams } from "../lib/request-schema.js";
 
 // Each profile connects its own MDBList account, as in the TV app: every route
 // acts on the requesting profile's. Signing in is MDBList's OAuth device flow,
 // the one the TV uses: a code to enter on mdblist.com, polled until approved.
 
 const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
+// `{ "full": true }` reads everything; the body may be left out.
+const syncBodySchema = {
+  type: "object",
+  properties: { full: { type: "boolean" } },
+} as const;
+
+// Typed only: a missing or blank key keeps its "apiKey is required".
+const keyBodySchema = {
+  type: "object",
+  properties: { apiKey: { type: "string" } },
+} as const;
 
 const mdbListRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -54,8 +67,8 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // `{ "full": true }` reads everything even when MDBList reports no change.
-  app.post<{ Body: { full?: unknown } | undefined }>("/mdblist/sync", async (request, reply) => {
-    const { full } = request.body ?? {};
+  app.post<{ Body: { full?: boolean } }>("/mdblist/sync", optionalBody(syncBodySchema), async (request, reply) => {
+    const { full } = request.body;
     try {
       return await syncMdbList(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {
@@ -79,9 +92,10 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/mdblist/key", async (request) => getMdbListKeyStatus(requireProfileId(request)));
 
-  app.put<{ Body: { apiKey?: unknown } | undefined }>("/mdblist/key", SIGN_IN_RATE_LIMIT, async (request, reply) => {
-    const { apiKey } = request.body ?? {};
-    if (typeof apiKey !== "string" || !apiKey.trim()) {
+  const keyOptions = { ...optionalBody(keyBodySchema), ...SIGN_IN_RATE_LIMIT };
+  app.put<{ Body: { apiKey?: string } }>("/mdblist/key", keyOptions, async (request, reply) => {
+    const { apiKey } = request.body;
+    if (!apiKey?.trim()) {
       return reply.code(400).send({ error: "apiKey is required" });
     }
     try {
@@ -99,7 +113,9 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
     return getMdbListKeyStatus(requireProfileId(request));
   });
 
-  app.get<{ Params: { type: string; imdbId: string } }>("/mdblist/ratings/:type/:imdbId", async (request, reply) => {
+  // Checked by hand: the one 400 names the whole expected path.
+  const ratingsOptions = { schema: { params: stringParams("type", "imdbId") } };
+  app.get<{ Params: { type: string; imdbId: string } }>("/mdblist/ratings/:type/:imdbId", ratingsOptions, async (request, reply) => {
     const { type, imdbId } = request.params;
     if ((type !== "movie" && type !== "series") || !/^tt\d{1,10}$/.test(imdbId)) {
       return reply.code(400).send({ error: "Expected /mdblist/ratings/movie|series/tt…" });

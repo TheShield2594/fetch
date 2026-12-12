@@ -10,6 +10,7 @@ import {
   syncSimkl,
 } from "../lib/simkl.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody } from "../lib/request-schema.js";
 
 // Each profile connects its own Simkl account, as in the TV app: every route
 // acts on the requesting profile's. Signing in is Simkl's PIN flow, the one the
@@ -19,6 +20,12 @@ import { requireProfileId } from "../lib/request-profile.js";
 // Starting a sign-in asks Simkl for a code, and polling asks it again; bounded
 // like the Trakt OAuth routes so a stuck page can't hammer Simkl.
 const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
+// `{ "full": true }` asks for a complete read; the body may be left out.
+const syncBodySchema = {
+  type: "object",
+  properties: { full: { type: "boolean" } },
+} as const;
 
 const simklRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -48,8 +55,8 @@ const simklRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // `{ "full": true }` reads the whole library again rather than what changed.
-  app.post<{ Body: { full?: unknown } | undefined }>("/simkl/sync", async (request, reply) => {
-    const { full } = request.body ?? {};
+  app.post<{ Body: { full?: boolean } }>("/simkl/sync", optionalBody(syncBodySchema), async (request, reply) => {
+    const { full } = request.body;
     try {
       return await syncSimkl(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {

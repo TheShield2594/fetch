@@ -25,6 +25,7 @@
 import type {
   FastifyError,
   FastifyInstance,
+  FastifyRequest,
   FastifySchemaValidationError,
   FastifyServerOptions,
 } from "fastify";
@@ -175,4 +176,25 @@ export const stringParams = (...names: string[]) => ({
 export const stringQuery = (...names: string[]) => ({
   type: "object",
   properties: Object.fromEntries(names.map((name) => [name, { type: "string" }])),
+});
+
+// ─── Optional bodies ───
+
+/**
+ * Runs before validation and stands an empty object in for a missing body, so
+ * a bodyless POST gets past a body schema as it got past `request.body ?? {}`.
+ * Without it the schema refuses the request with "body must be an object".
+ */
+const emptyBodyAsObject = async (request: FastifyRequest): Promise<void> => {
+  request.body ??= {};
+};
+
+/**
+ * Route options for a body that may be left out, as the web app does for a
+ * POST with nothing to say (`{ method: "POST" }`). Spread into the route's
+ * options: `{ ...optionalBody(schema), config: … }`.
+ */
+export const optionalBody = (body: Record<string, unknown>) => ({
+  preValidation: emptyBodyAsObject,
+  schema: { body },
 });

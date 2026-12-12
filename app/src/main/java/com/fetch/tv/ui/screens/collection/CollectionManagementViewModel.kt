@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.fetch.tv.ui.screens.ScreenMessage
 import com.fetch.tv.ui.screens.ScreenState
 import com.fetch.tv.ui.screens.contentOrNull
 import javax.inject.Inject
@@ -70,7 +71,7 @@ class CollectionManagementViewModel @Inject constructor(
                     // A store that can't be read: said on screen, with Retry, rather than an
                     // uncaught failure in the view model's scope.
                     _uiState.update {
-                        it.copy(collections = ScreenState.Error(error.message ?: context.getString(R.string.error_unknown)))
+                        it.copy(collections = ScreenState.Error(error.message?.let(ScreenMessage::Text) ?: ScreenMessage.Resource(R.string.error_unknown)))
                     }
                 }
                 .collectLatest { collections ->

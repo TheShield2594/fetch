@@ -1,5 +1,9 @@
 package com.fetch.tv.ui.screens
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+
 /**
  * What a screen (or one part of it) has to show: still loading, failed, or its content (#1443).
  *
@@ -17,7 +21,7 @@ sealed interface ScreenState<out T> {
     data object Loading : ScreenState<Nothing>
 
     /** Nothing to show, and why. [canRetry] is false where asking again can't help. */
-    data class Error(val message: String, val canRetry: Boolean = true) : ScreenState<Nothing>
+    data class Error(val message: ScreenMessage, val canRetry: Boolean = true) : ScreenState<Nothing>
 
     /** The content, and whether a reload is running behind it. */
     data class Content<out T>(val value: T, val refreshing: Boolean = false) : ScreenState<T>
@@ -26,3 +30,20 @@ sealed interface ScreenState<out T> {
 /** The content, or null while loading or after a failure. */
 val <T> ScreenState<T>.contentOrNull: T?
     get() = (this as? ScreenState.Content<T>)?.value
+
+/**
+ * What an [ScreenState.Error] says. Our own wording is a string resource, which the screen
+ * looks up when it draws, so the message follows a language change made while the app was
+ * running. [Text] is for words that come from elsewhere, such as a server's own message.
+ */
+sealed interface ScreenMessage {
+    data class Resource(@StringRes val id: Int) : ScreenMessage
+    data class Text(val text: String) : ScreenMessage
+}
+
+/** The message in the current language. */
+@Composable
+fun ScreenMessage.text(): String = when (this) {
+    is ScreenMessage.Resource -> stringResource(id)
+    is ScreenMessage.Text -> text
+}

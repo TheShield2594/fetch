@@ -4,6 +4,7 @@ import android.content.Context
 import com.fetch.tv.core.sync.CollectionSyncService
 import com.fetch.tv.data.local.CollectionsDataStore
 import com.fetch.tv.domain.model.Collection
+import com.fetch.tv.ui.screens.ScreenMessage
 import com.fetch.tv.ui.screens.ScreenState
 import io.mockk.coVerify
 import io.mockk.every
@@ -71,7 +72,7 @@ class CollectionManagementViewModelTest {
     fun `a store that can't be read is an error, and retry reads it again`() = runTest {
         source = flow { throw IOException("disk unreadable") }
         val model = viewModel()
-        assertEquals(ScreenState.Error("disk unreadable"), model.uiState.value.collections)
+        assertEquals(ScreenState.Error(ScreenMessage.Text("disk unreadable")), model.uiState.value.collections)
 
         source = stored
         stored.emit(listOf(first))

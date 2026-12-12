@@ -6,6 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { stringParams, stringQuery, uuidSchema } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
@@ -189,6 +190,10 @@ type WatchPatternRow = {
   plays: bigint;
 };
 
+const BY_EVENT_ID = {
+  schema: { params: { type: "object", required: ["eventId"], properties: { eventId: uuidSchema } } },
+} as const;
+
 const watchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -314,15 +319,14 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(wasCreated ? 201 : 200).send({ watchEvent: serializeWatchEvent(watchEvent) });
   });
 
-  // `WatchEvent.id` is a uuid column, so a malformed id is rejected by Postgres
-  // rather than simply matching nothing — an unhandled driver error and a 500
-  // where the caller sent a bad request.
-  app.patch<{ Params: { eventId: string }; Body: { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null }>("/watch/:eventId", async (request, reply) => {
+  // `WatchEvent.id` is a uuid column, so a malformed id is refused by the
+  // params schema (BY_EVENT_ID): Postgres would reject it rather than simply
+  // match nothing, an unhandled driver error and a 500 where the caller sent a
+  // bad request.
+  type PatchBody = { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null;
+  app.patch<{ Params: { eventId: string }; Body: PatchBody }>("/watch/:eventId", BY_EVENT_ID, async (request, reply) => {
     const { eventId } = request.params;
     const profileId = requireProfileId(request);
-    if (!UUID_V4_PATTERN.test(eventId)) {
-      return reply.code(400).send({ error: "eventId must be a valid UUID" });
-    }
     const body = request.body;
     if (!body || typeof body !== "object" || (body.note === undefined && body.watchedAt === undefined && body.dateUnknown === undefined)) {
       return reply.code(400).send({ error: "Send at least one of note, watchedAt or dateUnknown" });
@@ -394,12 +398,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.delete<{ Params: { eventId: string } }>("/watch/:eventId", async (request, reply) => {
+  app.delete<{ Params: { eventId: string } }>("/watch/:eventId", BY_EVENT_ID, async (request, reply) => {
     const { eventId } = request.params;
     const profileId = requireProfileId(request);
-    if (!UUID_V4_PATTERN.test(eventId)) {
-      return reply.code(400).send({ error: "eventId must be a valid UUID" });
-    }
     try {
       const traktQueued = await prisma.$transaction(async (tx) => {
         const event = await tx.watchEvent.findFirst({ where: { id: eventId, profileId } });
@@ -601,7 +602,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
 
   // Unmarks a film: every play of it goes, as "not watched" means on a TV.
   // Episodes have their own route under /series.
-  app.delete<{ Params: { imdbId: string } }>("/watch/movie/:imdbId", async (request, reply) => {
+  app.delete<{ Params: { imdbId: string } }>("/watch/movie/:imdbId", { schema: { params: stringParams("imdbId") } }, async (request, reply) => {
     const imdbId = request.params.imdbId.trim();
     if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
     const profileId = requireProfileId(request);
@@ -623,17 +624,12 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     Querystring: { limit?: string; offset?: string; imdbId?: string; type?: string; q?: string; before?: string; genre?: string };
   }>(
     "/watch/history",
+    // A repeated parameter (`?type=a&type=b`) would parse as an array, and a
+    // string method called on one was a 500: the schema refuses it first.
+    { schema: { querystring: stringQuery("limit", "offset", "imdbId", "type", "q", "before", "genre") } },
     async (request, reply) => {
       const limit = Math.min(Math.max(Number(request.query.limit) || 50, 1), 200);
       const offset = Math.max(Number(request.query.offset) || 0, 0);
-
-      // A repeated parameter (`?type=a&type=b`) parses as an array, and calling
-      // a string method on one is a 500 where the caller sent a bad request.
-      for (const field of ["imdbId", "type", "q", "before", "genre"] as const) {
-        if (request.query[field] !== undefined && typeof request.query[field] !== "string") {
-          return reply.code(400).send({ error: `${field} must be given at most once` });
-        }
-      }
 
       const imdbId = request.query.imdbId?.trim();
       // Filtering here rather than client-side: the client paginates, so a
@@ -815,12 +811,8 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
    */
   app.get<{ Querystring: { tz?: string; type?: string } }>(
     "/watch/history/months",
+    { schema: { querystring: stringQuery("tz", "type") } },
     async (request, reply) => {
-      for (const field of ["tz", "type"] as const) {
-        if (request.query[field] !== undefined && typeof request.query[field] !== "string") {
-          return reply.code(400).send({ error: `${field} must be given at most once` });
-        }
-      }
       const tz = request.query.tz?.trim() || "UTC";
       if (!isTimeZone(tz)) return reply.code(400).send({ error: "tz must be an IANA time zone name" });
 
@@ -1088,7 +1080,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.get<{ Params: { year: string } }>("/watch/stats/year/:year", async (request, reply) => {
+  app.get<{ Params: { year: string } }>("/watch/stats/year/:year", { schema: { params: stringParams("year") } }, async (request, reply) => {
     const profileId = requireProfileId(request);
     if (!/^\d{4}$/.test(request.params.year)) {
       return reply.code(400).send({ error: "year must be a valid 4-digit year" });

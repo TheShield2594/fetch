@@ -423,6 +423,6 @@ describe("malformed shared-list links", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ error: "fields must be a string" });
+    expect(response.json()).toEqual({ error: "fields must be given at most once" });
   });
 });

@@ -383,6 +383,6 @@ describe("search browse query", () => {
     const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&genre=18&genre=35" });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: "genre must be a string" });
+    expect(res.json()).toEqual({ error: "genre must be given at most once" });
   });
 });

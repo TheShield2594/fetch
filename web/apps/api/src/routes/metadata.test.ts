@@ -508,7 +508,7 @@ describe("metadata routes", () => {
       const res = await app.inject({ method: "POST", url: "/metadata/refresh-all?limit=5&limit=6" });
 
       expect(res.statusCode).toBe(400);
-      expect(res.json()).toEqual({ error: "limit must be a string" });
+      expect(res.json()).toEqual({ error: "limit must be given at most once" });
       expect(prismaMock.metadata.findMany).not.toHaveBeenCalled();
     });
 

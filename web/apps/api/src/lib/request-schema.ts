@@ -115,6 +115,11 @@ export const schemaErrorFormatter = (
       return new Error(`${field} must be one of: ${allowed.join(", ")}`);
     }
     case "type": {
+      // Nothing is coerced, so a query value is a string, or an array when the
+      // field was given more than once: that is the only way to get it wrong.
+      if (dataVar === "querystring" && error.instancePath) {
+        return new Error(`${field} must be given at most once`);
+      }
       // A nullable field's type is a list; naming every member of it reads
       // worse than naming the one that matters.
       const type = String(params.type).split(",").filter((t) => t !== "null")[0] ?? String(params.type);

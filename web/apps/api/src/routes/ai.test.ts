@@ -353,7 +353,7 @@ describe("ai routes", () => {
       const res = await app.inject({ method: "GET", url: "/trending?window=day&window=week" });
 
       expect(res.statusCode).toBe(400);
-      expect(res.json()).toEqual({ error: "window must be a string" });
+      expect(res.json()).toEqual({ error: "window must be given at most once" });
     });
 
     it("returns 500 when TMDB is unconfigured", async () => {

@@ -26,7 +26,7 @@ import {
 } from "../lib/setup-share.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
-import { nullable } from "../lib/request-schema.js";
+import { nullable, stringParams } from "../lib/request-schema.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -321,15 +321,20 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string } }>("/setup-shares/:id", { preHandler: requireSignedIn }, async (request, reply) => {
-    const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(404).send({ error: "Not found" });
-    await prisma.setupShare.updateMany({
-      where: { id: request.params.id, accountId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    return reply.code(204).send();
-  });
+  app.delete<{ Params: { id: string } }>(
+    "/setup-shares/:id",
+    // A malformed id is a 404, as any id this account doesn't own is.
+    { preHandler: requireSignedIn, schema: { params: stringParams("id") } },
+    async (request, reply) => {
+      const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
+      if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(404).send({ error: "Not found" });
+      await prisma.setupShare.updateMany({
+        where: { id: request.params.id, accountId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return reply.code(204).send();
+    }
+  );
 
   // ─── The friend ───
 
@@ -337,7 +342,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
   // the link). One answer for every way of being wrong.
   app.get<{ Params: { code: string } }>(
     "/shared/setups/:code",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    { schema: { params: stringParams("code") }, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const code = normalizeSetupCode(request.params.code);
       const share = isSetupCode(code) ? await findShareByCode(code) : null;
@@ -352,7 +357,7 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
   // takes the link as it is. A share without Home folders is a 404 here.
   app.get<{ Params: { code: string } }>(
     "/shared/setups/:code/home-folders.json",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    { schema: { params: stringParams("code") }, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const code = normalizeSetupCode(request.params.code);
       const share = isSetupCode(code) ? await findShareByCode(code) : null;

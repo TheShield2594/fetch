@@ -21,6 +21,7 @@ import {
 } from "../lib/help-session.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireDevice } from "../lib/device-gate.js";
+import { stringParams } from "../lib/request-schema.js";
 
 /**
  * Ask a helper (see lib/help-session.ts).
@@ -100,6 +101,9 @@ const parseSlot = (raw: unknown): number | null => {
   if (raw === undefined || raw === null) return PRIMARY_SLOT;
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= MAX_DEVICE_PROFILE_SLOTS ? raw : null;
 };
+
+// `:id` is declared but checked in the handler, after the sign-in check.
+const SESSION_BY_ID = { preHandler: requireSignedIn, schema: { params: stringParams("id") } };
 
 const helpRoutes: FastifyPluginAsync = async (app) => {
   // ─── The TV ───
@@ -282,7 +286,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  app.get<{ Params: { id: string } }>("/help/sessions/:id", { preHandler: requireSignedIn }, async (request, reply) => {
+  app.get<{ Params: { id: string } }>("/help/sessions/:id", SESSION_BY_ID, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(403).send();
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const session = await prisma.helpSession.findFirst({
@@ -298,7 +302,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { id: string } }>(
     "/help/sessions/:id",
-    { preHandler: requireSignedIn },
+    SESSION_BY_ID,
     async (request, reply) => {
       if (request.auth?.kind !== "session") return reply.code(403).send();
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });

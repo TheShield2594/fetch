@@ -48,7 +48,7 @@ export function AppearanceSettings() {
     <div className="space-y-6">
       <div className="space-y-3">
         <ThemePicker layout="cards" />
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Saved to this profile, so it follows you to another browser.
         </p>
       </div>
@@ -76,7 +76,7 @@ export function AppearanceSettings() {
             </option>
           ))}
         </SelectField>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           For Fetch’s menus and navigation. Match browser uses the language your browser asks for. Applies to this browser.
         </p>
       </div>
@@ -88,10 +88,10 @@ export function AppearanceSettings() {
         </p>
         <SegmentedControl label="Text size" options={TEXT_SIZE_OPTIONS} value={textSize} onChange={setTextSize} />
         {/* Drawn at the size it describes, so the choice can be judged before leaving the page. */}
-        <p className="text-sm" style={{ color: "var(--text)" }}>
+        <p className="text-sm text-ink">
           The quick brown fox watched the whole season in one night.
         </p>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Scales text across Fetch. Applies to this browser.
         </p>
       </div>
@@ -114,7 +114,7 @@ export function AppearanceSettings() {
             </option>
           ))}
         </SelectField>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Stronger text and borders in every theme. Saved in this browser.
         </p>
       </div>
@@ -137,7 +137,7 @@ export function AppearanceSettings() {
             </option>
           ))}
         </SelectField>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           On stills carousels, page transitions and animations; Off keeps them even if your device asks for less
           motion. Applies to this browser.
         </p>
@@ -165,14 +165,14 @@ export function AppearanceSettings() {
             </option>
           ))}
         </SelectField>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           The calendar lays its weeks out from this day. Saved to this device.
         </p>
       </div>
 
       <div className="border-t pt-6" style={{ borderColor: "var(--border)" }}>
-        <h3 className="text-sm font-semibold" style={{ color: "var(--text)" }}>Install the app</h3>
-        <p className="mt-1 text-sm" style={{ color: "var(--text-dim)" }}>
+        <h3 className="text-sm font-semibold text-ink">Install the app</h3>
+        <p className="mt-1 text-sm text-ink-dim">
           {state === "installed"
             ? "You’re using Fetch as an installed app."
             : state === "needs-https"
@@ -194,7 +194,7 @@ export function AppearanceSettings() {
           </button>
         )}
         {hint && (
-          <p role="status" className="mt-2 text-xs" style={{ color: "var(--text-dim)" }}>
+          <p role="status" className="mt-2 text-xs text-ink-dim">
             {hint}
           </p>
         )}

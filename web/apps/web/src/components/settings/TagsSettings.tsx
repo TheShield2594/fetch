@@ -99,7 +99,7 @@ export function TagsSettings() {
       );
     }
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
@@ -107,14 +107,14 @@ export function TagsSettings() {
 
   if (tags.length === 0) {
     return (
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         No tags yet. Add one to a title from its panel, under Tags, and it shows up here to rename, delete or browse.
       </p>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <ul className="divide-y rounded-xl" style={{ border: "1px solid var(--border)", borderColor: "var(--border)" }}>
         {tags.map((tag) => (
           <li key={tag.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5" style={{ borderColor: "var(--border)" }}>
@@ -161,7 +161,7 @@ export function TagsSettings() {
                   >
                     {tag.name}
                   </Link>
-                  <p className="text-xs" style={{ color: "var(--text-mute)" }}>{titles(tag.itemCount)}</p>
+                  <p className="text-xs text-ink-mute">{titles(tag.itemCount)}</p>
                 </div>
                 {confirmingId !== tag.id && (
                   <>

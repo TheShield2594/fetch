@@ -74,7 +74,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
         error={error}
       >
         {needsPin && (
-          <label className="block text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+          <label className="block text-xs font-semibold text-ink-dim">
             Profile PIN
             <input
               type="password"
@@ -140,8 +140,8 @@ function AddonManifestUrl({
 
   return (
     <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
-      <p className="text-sm font-medium" style={{ color: "var(--text-dim)" }}>Manifest URL</p>
-      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="text-sm font-medium text-ink-dim">Manifest URL</p>
+      <p className="text-xs leading-relaxed text-ink-mute">
         Copy this URL and paste it into Stremio under <strong style={{ color: "var(--text-dim)" }}>Add-ons &rarr; Install from URL</strong>.
         {profileName && (
           <> It installs the addon for <strong style={{ color: "var(--text-dim)" }}>{profileName}</strong>—catalogs and anything you mark as watched from Stremio belong to that profile.</>
@@ -181,7 +181,7 @@ function AddonManifestUrl({
           <ExternalLink size={13} />
         </a>
       </div>
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         The URL points to your addon server, and Stremio must be able to reach it. Keep it to yourself: anyone with it can see this profile's catalogs and mark things watched.
         {multiProfile && " To use a different profile in Stremio, switch profiles here and install the URL shown then — each profile has its own."}
       </p>
@@ -313,7 +313,7 @@ export function AddonSettings() {
   const dirty = [...enabled].sort().join("\n") !== [...storedEnabled].sort().join("\n");
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading configuration…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-mute"><DotSpinner size={16} /> Loading configuration…</div>;
   }
 
   if (loadError) {
@@ -344,7 +344,7 @@ export function AddonSettings() {
       <UnsavedChangesGuard when={dirty} />
       <AddonManifestUrl profileName={profileName} multiProfile={multiProfile} profileKey={profileKey} onRotated={setProfileKey} />
       {profilesFailed && (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+        <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-ink-mute">
           <AlertCircle size={14} className="flex-none text-warning" aria-hidden="true" />
           <span className="flex-1">
             Couldn't load profile details, so this can't say which profile the URL belongs to. Each profile has its own URL.
@@ -354,7 +354,7 @@ export function AddonSettings() {
           </button>
         </div>
       )}
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="text-sm leading-relaxed text-ink-mute">
         Choose which catalogs appear in Stremio
         {multiProfile && profileName ? <> for <strong style={{ color: "var(--text-dim)" }}>{profileName}</strong> — each profile picks its own</> : null}.
         Changes take effect after the manifest cache refreshes (~60s).
@@ -377,7 +377,7 @@ export function AddonSettings() {
                 disabled={isAiCatalog && !aiConfigured}
                 className="checkbox-control"
               />
-              <span className="flex-1 text-sm font-medium" style={{ color: "var(--text)" }}>{catalog.label}</span>
+              <span className="flex-1 text-sm font-medium text-ink">{catalog.label}</span>
               {isAiCatalog && (
                 <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>
                   <Sparkles className="h-2.5 w-2.5" /> AI
@@ -388,14 +388,14 @@ export function AddonSettings() {
         })}
       </div>
       {available.some((c) => c.requiresAi) && !aiConfigured && (
-        <p className="text-xs italic" style={{ color: "var(--text-mute)" }}>Configure AI Recommendations to enable the AI Picks catalogs.</p>
+        <p className="text-xs italic text-ink-mute">Configure AI Recommendations to enable the AI Picks catalogs.</p>
       )}
 
       {/* User lists */}
       {availableLists.length > 0 && (
         <div className="space-y-2">
           <p className={`pt-1 ${KICKER}`} style={{ color: "var(--text-mute)" }}>My lists</p>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>Each list adds separate film and show catalogs to Stremio.</p>
+          <p className="text-xs text-ink-mute">Each list adds separate film and show catalogs to Stremio.</p>
           {availableLists.map((list) => {
             const catalogId = `list:${list.id}`;
             return (
@@ -410,7 +410,7 @@ export function AddonSettings() {
                   onChange={() => toggle(catalogId)}
                   className="checkbox-control"
                 />
-                <span className="text-sm font-medium" style={{ color: "var(--text)" }}>{list.name}</span>
+                <span className="text-sm font-medium text-ink">{list.name}</span>
               </label>
             );
           })}

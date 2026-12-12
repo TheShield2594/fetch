@@ -79,13 +79,13 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
   }
   if (!events) {
     return (
-      <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading…
       </p>
     );
   }
   if (events.length === 0) {
-    return <p className="text-sm" style={{ color: "var(--text-mute)" }}>Nothing recorded yet.</p>;
+    return <p className="text-sm text-ink-mute">Nothing recorded yet.</p>;
   }
 
   const shown = showAll ? events : events.slice(0, SHOWN_AT_FIRST);
@@ -106,7 +106,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
                   {describeEvent(event)}
                 </span>
                 {event.detail && <span style={{ color: "var(--text-dim)" }}> · {event.detail}</span>}
-                {where && <span className="block text-xs" style={{ color: "var(--text-mute)" }}>{where}</span>}
+                {where && <span className="block text-xs text-ink-mute">{where}</span>}
               </span>
               <time
                 dateTime={event.createdAt}
@@ -125,7 +125,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
           {showAll ? "Show less" : `Show all ${events.length}`}
         </button>
       )}
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>Kept for 90 days.</p>
+      <p className="text-xs text-ink-mute">Kept for 90 days.</p>
     </div>
   );
 }

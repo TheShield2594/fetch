@@ -23,6 +23,12 @@ export default {
         danger: "var(--status-bad)",
         success: "var(--status-ok)",
         warning: "var(--status-warn)",
+        // The three text tokens (#1440): `text-ink`, `text-ink-dim` and
+        // `text-ink-mute` are --text, --text-dim and --text-mute, so a theme
+        // change is one edit in src/index.css rather than one per component,
+        // and a hover or focus class can override them, which an inline style
+        // never let it.
+        ink: { DEFAULT: "var(--text)", dim: "var(--text-dim)", mute: "var(--text-mute)" },
         // The focus indicator, which answers SC 1.4.11's 3:1 rather than
         // 1.4.3's 4.5:1 — `ring-focus` everywhere a control takes a ring.
         focus: "var(--focus-ring)",

@@ -46,7 +46,7 @@ function PasswordSignIn({ provider, onSignedIn }: { provider: "jellyfin" | "emby
 
   return (
     <form onSubmit={(event) => void submit(event)} className="space-y-2" aria-label={`Sign in to ${name}`}>
-      <p className="text-sm font-medium" style={{ color: "var(--text)" }}>{name}</p>
+      <p className="text-sm font-medium text-ink">{name}</p>
       <label htmlFor={`${id}-address`} className="sr-only">{name} server address</label>
       <input
         id={`${id}-address`}
@@ -112,8 +112,8 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
     <li className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-medium" style={{ color: "var(--text)" }}>{label}</p>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-sm font-medium text-ink">{label}</p>
+          <p className="text-xs text-ink-mute">
             {server.userName ? `Signed in as ${server.userName} · ` : ""}
             {server.lastSyncedAt ? `Synced ${new Date(server.lastSyncedAt).toLocaleString()}` : "Not synced yet"}
           </p>
@@ -169,7 +169,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
           className="space-y-3 border-t pt-3"
         />
       )}
-      <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+      <label className="flex items-center gap-2 text-xs text-ink-dim">
         <input
           type="checkbox"
           role="switch"
@@ -186,14 +186,14 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
         Import watch progress (what you watched there, and where you stopped)
       </label>
       <fieldset className="space-y-1">
-        <legend className="text-xs font-medium" style={{ color: "var(--text)" }}>Libraries to read</legend>
+        <legend className="text-xs font-medium text-ink">Libraries to read</legend>
         {libraries === null ? (
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>All of them, until the server lists them.</p>
+          <p className="text-xs text-ink-mute">All of them, until the server lists them.</p>
         ) : libraries.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>The server has no film or series libraries.</p>
+          <p className="text-xs text-ink-mute">The server has no film or series libraries.</p>
         ) : (
           libraries.map((library) => (
-            <label key={library.id} className="flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+            <label key={library.id} className="flex items-center gap-2 text-xs text-ink-dim">
               <input
                 type="checkbox"
                 checked={library.selected}
@@ -318,14 +318,14 @@ export function MediaServersSettings() {
 
   if (!servers && !error) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">
         Sign this profile in to your media servers, as on the TV. What you watch on them comes into Fetch, with
         where you stopped, and what you mark watched here is marked played there. This is separate from the
@@ -353,7 +353,7 @@ export function MediaServersSettings() {
 
       {providers.includes("plex") && (
         <div className="space-y-2">
-          <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Plex</p>
+          <p className="text-sm font-medium text-ink">Plex</p>
           {plexLink ? (
             <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
               <p>
@@ -363,10 +363,10 @@ export function MediaServersSettings() {
                 </a>{" "}
                 and enter this code:
               </p>
-              <p className="font-mono text-2xl tracking-widest" style={{ color: "var(--text)" }} aria-label="Plex code">
+              <p className="font-mono text-2xl tracking-widest text-ink" aria-label="Plex code">
                 {plexLink.code}
               </p>
-              <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="flex items-center gap-2 text-xs text-ink-mute">
                 <DotSpinner size={12} /> Waiting for you to enter it…
               </p>
             </div>

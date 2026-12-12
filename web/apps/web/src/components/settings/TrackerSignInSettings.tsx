@@ -159,14 +159,14 @@ export function TrackerSignInSettings({
 
   if (!status && !error) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">{intro}</p>
 
       {status && (
@@ -191,10 +191,10 @@ export function TrackerSignInSettings({
             </a>{" "}
             and enter this code:
           </p>
-          <p className="font-mono text-2xl tracking-widest" style={{ color: "var(--text)" }} aria-label={`${name} code`}>
+          <p className="font-mono text-2xl tracking-widest text-ink" aria-label={`${name} code`}>
             {status.pending.userCode}
           </p>
-          <p className="flex items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="flex items-center gap-2 text-xs text-ink-mute">
             <DotSpinner size={12} /> Waiting for you to enter it…
           </p>
         </div>
@@ -261,7 +261,7 @@ export function TrackerSignInSettings({
         )}
       </div>
       {status?.lastSyncedAt && (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Last synced {new Date(status.lastSyncedAt).toLocaleString()}.
         </p>
       )}

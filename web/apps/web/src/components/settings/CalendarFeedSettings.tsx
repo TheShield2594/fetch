@@ -64,14 +64,14 @@ export function CalendarFeedSettings() {
 
   if (path === undefined) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">
         Subscribe to this profile's calendar from your phone or computer: upcoming episodes of what you're watching
         and what's on your Watchlist, and your Watchlist films' release dates.
@@ -80,7 +80,7 @@ export function CalendarFeedSettings() {
       {path ? (
         <>
           <CopyLinkField label="Calendar feed address" url={apiUrl(path)} />
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-xs text-ink-mute">
             In your calendar app, add a calendar by URL (Apple: Add Subscription Calendar; Google: From URL) and paste
             this. Anyone with the address can read the feed, so replace it if it gets out.
           </p>

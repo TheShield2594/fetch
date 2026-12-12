@@ -93,8 +93,8 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Duplicate watches</p>
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm font-semibold text-ink-dim">Duplicate watches</p>
+        <p className="text-sm leading-relaxed text-ink-dim">
           Imports and connected services skip a watch {profileName} already has on the same day, and importing the
           same file twice adds nothing. Look here for copies that slipped past that: the same watch dated a day apart
           by two sources, or a &ldquo;date unknown&rdquo; mark next to the real one.
@@ -121,7 +121,7 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
 
       {groups && groups.length > 0 && (
         <div className="space-y-3">
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             {plural(groups.length, "possible duplicate", "possible duplicates")}
             {truncated ? " (not all of them; merge these, then look again for the rest)" : ""}. Untick any that were
             really watched twice.
@@ -141,12 +141,12 @@ export function DuplicateWatchesSection({ profileName }: { profileName: string }
                       className="mt-1"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                      <span className="block text-sm font-medium text-ink">
                         {title}
                       </span>
                       <span className="mt-1 block space-y-0.5">
                         {group.events.map((event) => (
-                          <span key={event.id} className="block text-xs" style={{ color: "var(--text-dim)" }}>
+                          <span key={event.id} className="block text-xs text-ink-dim">
                             {formatWatch(event)}
                             {event.plays > 1 ? ` · ${plural(event.plays, "play", "plays")}` : ""}
                             {event.fromTrakt ? " · from Trakt" : ""}

@@ -65,13 +65,13 @@ export function TmdbSettings({
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking TMDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={16} /> Checking TMDB status…</div>;
   }
 
   return (
     <div className="space-y-4">
       {!embedded && (
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm leading-relaxed text-ink-dim">
           TMDB provides the posters, ratings, cast and episode data for every movie and show in your
           catalog — without a key, searching and metadata refreshes stop working. Get a free API key at{" "}
           <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
@@ -88,7 +88,7 @@ export function TmdbSettings({
       </div>
 
       {status.source === "env" && (
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm leading-relaxed text-ink-dim">
           This key comes from the <code style={{ color: "var(--text-dim)" }}>TMDB_API_KEY</code>{" "}
           environment variable. Saving a key below overrides it, no restart needed.
         </p>

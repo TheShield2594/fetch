@@ -115,19 +115,19 @@ export function PreferencesSettings() {
   }
 
   if (prefs.data === undefined) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Loading preferences…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={16} /> Loading preferences…</div>;
   }
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Configure metadata language, streaming region, and spoiler protection.
         Changes affect TMDB metadata fetching and Stremio catalog content.
       </p>
 
       {/* Language */}
       <div>
-        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Metadata language</label>
+        <label htmlFor="pref-language" className="mb-1.5 block text-sm font-medium text-ink-dim">Metadata language</label>
         {isAdmin && (
           <LocaleFilter id="pref-language-filter" label="Filter languages" value={languageQuery} onChange={setLanguageQuery} />
         )}
@@ -144,7 +144,7 @@ export function PreferencesSettings() {
             <option key={l.code} value={l.code}>{l.label === l.code ? l.code : `${l.label} (${l.code})`}</option>
           ))}
         </SelectField>
-        <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-xs text-ink-mute">
           Titles, descriptions, and metadata will be fetched in this language from TMDB.
           {isAdmin ? " Everyone on this server shares it." : " It is the same for everyone on this server, and only the admin can change it."}
         </p>
@@ -152,7 +152,7 @@ export function PreferencesSettings() {
 
       {/* Region */}
       <div>
-        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Streaming region</label>
+        <label htmlFor="pref-region" className="mb-1.5 block text-sm font-medium text-ink-dim">Streaming region</label>
         <LocaleFilter id="pref-region-filter" label="Filter regions" value={regionQuery} onChange={setRegionQuery} />
         <SelectField
           id="pref-region"
@@ -167,7 +167,7 @@ export function PreferencesSettings() {
             <option key={r.code} value={r.code}>{r.label === r.code ? r.code : `${r.label} (${r.code})`}</option>
           ))}
         </SelectField>
-        <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-xs text-ink-mute">
           Streaming service catalogs (Netflix, Disney+, etc.) show content available in this region.
         </p>
       </div>
@@ -177,7 +177,7 @@ export function PreferencesSettings() {
           disabled rather than refused after the click. */}
       {availableProviders.length > 0 && (
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium" style={{ color: "var(--text-dim)" }}>Show on Discover</legend>
+          <legend className="mb-1.5 block text-sm font-medium text-ink-dim">Show on Discover</legend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
             {availableProviders.map((provider) => {
               const checked = streamingProviders.includes(provider.key);
@@ -205,7 +205,7 @@ export function PreferencesSettings() {
               );
             })}
           </div>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-xs text-ink-mute">
             {streamingProviders.length >= MAX_DISCOVER_PROVIDERS
               ? `Up to ${MAX_DISCOVER_PROVIDERS}. Untick one to choose another.`
               : `Up to ${MAX_DISCOVER_PROVIDERS}.`}{" "}
@@ -227,11 +227,11 @@ export function PreferencesSettings() {
           className="switch-control mt-0.5"
         />
         <div>
-          <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
+          <span className="text-sm font-medium flex items-center gap-2 text-ink">
             <Shield size={14} className="text-[var(--text-mute)]" />
             Spoiler Protection
           </span>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-0.5 text-xs text-ink-mute">
             Hides series descriptions in Stremio for shows you haven't finished watching yet.
           </p>
         </div>
@@ -248,11 +248,11 @@ export function PreferencesSettings() {
           onChange={(e) => setAskWatchDate(e.target.checked)}
           className="switch-control row-span-2 mt-0.5"
         />
-        <span className="text-sm font-medium flex items-center gap-2" style={{ color: "var(--text)" }}>
+        <span className="text-sm font-medium flex items-center gap-2 text-ink">
           <CalendarClock size={14} className="text-[var(--text-mute)]" aria-hidden="true" />
           Ask when I watched
         </span>
-        <span className="col-start-2 mt-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+        <span className="col-start-2 mt-0.5 text-xs text-ink-mute">
           Off: Mark watched logs a film or episode as watched just now, with Undo and Change date on the confirmation.
           A whole season still asks. Saved on this browser.
         </span>

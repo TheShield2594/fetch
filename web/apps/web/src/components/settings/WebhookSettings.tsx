@@ -44,7 +44,7 @@ function WebhookUrl({ label, url }: { label: string; url: string }) {
 
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium" style={{ color: "var(--text-dim)" }}>{label}</p>
+      <p className="text-xs font-medium text-ink-dim">{label}</p>
       <div className="flex items-center gap-2">
         <input
           readOnly
@@ -153,14 +153,14 @@ export function WebhookSettings() {
 
   if (!status) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">
         Point your media server's webhook at this link and Fetch marks what you finish as watched. Plays go to the
         profile named like the media-server user, or else your first profile, and only ever to your own profiles.
@@ -172,7 +172,7 @@ export function WebhookSettings() {
           {SERVERS.map((server) => (
             <WebhookUrl key={server.id} label={server.label} url={webhookUrl(server.id, newKey)} />
           ))}
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="text-xs text-ink-mute">
             The key is part of this address, so anything that logs URLs (a reverse proxy, for example) records it.
             Regenerate the key if it leaks.
           </p>
@@ -231,7 +231,7 @@ export function WebhookSettings() {
         </div>
       )}
       {status.configured && !newKey && (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Making a new link stops the old one working, so update your media server with it.
         </p>
       )}

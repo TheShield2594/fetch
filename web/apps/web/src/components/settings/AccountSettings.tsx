@@ -52,7 +52,7 @@ function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: 
   return (
     <form onSubmit={submit} className="space-y-3">
       <div>
-        <label htmlFor="account-username" className="block text-xs font-semibold" style={{ color: "var(--text)" }}>
+        <label htmlFor="account-username" className="block text-xs font-semibold text-ink">
           New username
         </label>
         <input
@@ -68,7 +68,7 @@ function UsernameForm({ current, onDone, onCancel }: { current: string; onDone: 
           aria-describedby="account-username-rule"
           className="mt-1.5 w-full rounded-xl border border-[var(--border-field)] bg-[var(--bg-0)] px-4 py-3 text-sm text-[var(--text)] field-control"
         />
-        <p id="account-username-rule" className="mt-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p id="account-username-rule" className="mt-1.5 text-xs text-ink-mute">
           {USERNAME_RULE} You sign in with it; it is stored in lower case.
         </p>
       </div>
@@ -145,7 +145,7 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
         error={errors.confirm}
       />
       {/* The whole label is the target, and under a finger at least 44px. */}
-      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1" style={{ color: "var(--text-dim)" }}>
+      <label className="flex cursor-pointer items-start gap-2 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-1 text-ink-dim">
         <input
           type="checkbox"
           checked={signOutTvs}
@@ -188,7 +188,7 @@ function DeleteAccount({ isAdmin, totpEnabled }: { isAdmin: boolean; totpEnabled
 
   if (isAdmin) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         You are the admin, so this account can&apos;t be deleted while it runs the server. Make another account the admin
         in Invites &amp; accounts first.
       </p>
@@ -291,7 +291,7 @@ export function AccountSettings() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           {account ? (
             <>
               Signed in as <strong style={{ color: "var(--text)" }}>{account.username}</strong>

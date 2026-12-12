@@ -85,7 +85,7 @@ export function PairingCodeForm({
         {/* Labels that stay once typing starts: a placeholder alone was the
             only thing saying what each field was for. */}
         <label className="order-1 flex flex-col gap-1 sm:w-44 sm:flex-none">
-          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>Code on the device</span>
+          <span className="text-xs font-semibold text-ink-dim">Code on the device</span>
           <input
             type="text"
             value={code}
@@ -101,8 +101,8 @@ export function PairingCodeForm({
           />
         </label>
         <label className="order-4 flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
-          <span className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
-            Name <span className="font-normal" style={{ color: "var(--text-mute)" }}>(optional)</span>
+          <span className="text-xs font-semibold text-ink-dim">
+            Name <span className="font-normal text-ink-mute">(optional)</span>
           </span>
           <input
             type="text"
@@ -123,7 +123,7 @@ export function PairingCodeForm({
           {saving ? <DotSpinner size={14} /> : <Check size={14} />} Sign in device
         </button>
       </div>
-      <p id="pairing-code-hint" className="order-2 text-xs" style={{ color: "var(--text-mute)" }}>
+      <p id="pairing-code-hint" className="order-2 text-xs text-ink-mute">
         Eight letters and numbers, as the TV or computer shows them. The dash fills itself in.
       </p>
       {error && (
@@ -172,7 +172,7 @@ function DeviceDetails({ device, minTvApp }: { device: Device; minTvApp?: string
   const errored = failing && Boolean(device.lastSyncError);
   if (!sync && facts.length === 0 && !warned && !errored) return null;
   return (
-    <div className="mt-1 space-y-0.5 pl-[30px] text-xs" style={{ color: "var(--text-mute)" }}>
+    <div className="mt-1 space-y-0.5 pl-[30px] text-xs text-ink-mute">
       {sync && (
         <p className={sync.tone === "fail" ? "text-danger" : sync.tone === "ok" ? "text-success" : undefined}>
           {sync.text}
@@ -287,7 +287,7 @@ function DeviceRow({
   return (
     <li className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
       <div className="flex items-center gap-3">
-        <Icon size={18} className="flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+        <Icon size={18} className="flex-none text-ink-mute" aria-hidden="true" />
         {editing ? (
           <form onSubmit={rename} className="flex min-w-0 flex-1 items-center gap-1">
             <input
@@ -322,12 +322,12 @@ function DeviceRow({
         ) : (
           <>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{device.name}</p>
+              <p className="truncate text-sm font-medium text-ink">{device.name}</p>
               {watching ? (
                 // #1044: the new TV's first minutes, live, in place of the last-seen line.
                 <CheckInStatus device={device} />
               ) : (
-                <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                <p className="text-xs text-ink-mute">
                   {device.lastSeenAt ? `Last seen ${timeAgo(device.lastSeenAt)}` : "Not seen since pairing"} · paired{" "}
                   {new Date(device.createdAt).toLocaleDateString()}
                 </p>
@@ -497,7 +497,7 @@ export function DevicesSettings() {
   return (
     <div className="space-y-4">
       {loading ? (
-        <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading devices…
         </div>
       ) : error ? (
@@ -526,8 +526,8 @@ export function DevicesSettings() {
               <Tv size={24} />
             </span>
             <div className="min-w-0">
-              <p className="text-base font-semibold" style={{ color: "var(--text)" }}>No TV or computer is signed in yet</p>
-              <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+              <p className="text-base font-semibold text-ink">No TV or computer is signed in yet</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-dim">
                 {PAIR_HOW_TO}
               </p>
             </div>
@@ -554,8 +554,8 @@ export function DevicesSettings() {
 
       {!loading && !error && devices.length > 0 && (
         <div className="space-y-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
-          <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Sign in another TV or computer</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{PAIR_HOW_TO}</p>
+          <p className="text-sm font-semibold text-ink">Sign in another TV or computer</p>
+          <p className="text-sm leading-relaxed text-ink-dim">{PAIR_HOW_TO}</p>
           {pairForm}
         </div>
       )}

@@ -37,7 +37,7 @@ function ProfileCard({
     >
       <ProfileAvatar profile={profile} size="lg" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold" style={{ color: "var(--text)" }}>{profile.name}</p>
+        <p className="truncate text-base font-semibold text-ink">{profile.name}</p>
         <ProfileBadges profile={profile} isActive={isActive} isPrimary={isPrimary} className="mt-1.5" />
       </div>
       {/* Any profile's TV can be set up from the one in use; a kids profile can't open the TV page itself. */}
@@ -68,11 +68,11 @@ function IdleLockSetting() {
   // is the browser's, and says so where it sits (#1164).
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <p className="w-full text-xs" style={{ color: "var(--text-mute)" }}>
-        <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+      <p className="w-full text-xs text-ink-mute">
+        <span className="font-semibold text-ink-dim">Applies to: </span>
         This browser only
       </p>
-      <label htmlFor={id} className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <label htmlFor={id} className="text-sm text-ink-dim">
         Lock PIN profiles on this browser after
       </label>
       <SelectField
@@ -186,7 +186,7 @@ export function ProfileSettings() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         {activeProfile ? <>You&apos;re watching as <strong>{activeProfile.name}</strong>. </> : null}
         Each profile keeps its own watch history, lists and stats. Paired TVs pick up changes here on their next sync.{" "}
         {activeProfile && (
@@ -252,7 +252,7 @@ export function ProfileSettings() {
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading profiles…
         </div>
       ) : error ? (

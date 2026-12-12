@@ -637,7 +637,7 @@ export function AiSettings() {
             aria-describedby={advancedJsonError ? "ai-advanced-json-error" : undefined}
           />
           {keySaved && (
-            <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="mt-1 text-xs text-ink-mute">
               <code>{SAVED_KEY_AUTHORIZATION}</code> stands for your saved key and keeps it. Replace it with{" "}
               <code>Bearer</code> and a new key to change it.
             </p>

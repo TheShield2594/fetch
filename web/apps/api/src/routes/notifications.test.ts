@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, InjectOptions } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import { first } from "../lib/test-fixtures/present.js";
 
@@ -66,6 +66,48 @@ describe("notification channel routes", () => {
     );
     prismaMock.notificationChannel.deleteMany.mockResolvedValue({ count: 1 });
     sendToChannel.mockResolvedValue(undefined);
+  });
+
+  // #1434: what the declared schemas refuse. The kind and id sentences are the
+  // ones these routes always gave.
+  describe("request checks", () => {
+    const cases: [string, InjectOptions, string][] = [
+      ["a missing kind", { method: "POST", url: "/notifications/channels", payload: { url: "https://ntfy.sh/x" } }, "kind is required"],
+      [
+        "an unknown kind",
+        { method: "POST", url: "/notifications/channels", payload: { kind: "pager", url: "https://ntfy.sh/x" } },
+        "kind must be one of: ntfy, gotify, discord, webhook, apprise",
+      ],
+      [
+        "a name that isn't a string",
+        { method: "POST", url: "/notifications/channels", payload: { kind: "ntfy", url: "https://ntfy.sh/x", name: 5 } },
+        "name must be a string",
+      ],
+      [
+        "enabled that isn't a boolean",
+        { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { enabled: "no" } },
+        "enabled must be a boolean",
+      ],
+      [
+        "adminAlerts that isn't a boolean",
+        { method: "PATCH", url: `/notifications/channels/${CHANNEL_ID}`, payload: { adminAlerts: 1 } },
+        "adminAlerts must be a boolean",
+      ],
+      ["a malformed id on PATCH", { method: "PATCH", url: "/notifications/channels/nope", payload: {} }, "id must be a valid UUID"],
+      ["a malformed id on DELETE", { method: "DELETE", url: "/notifications/channels/nope" }, "id must be a valid UUID"],
+      ["a malformed id on test", { method: "POST", url: "/notifications/channels/nope/test" }, "id must be a valid UUID"],
+    ];
+
+    it.each(cases)("refuses %s", async (_name, request, error) => {
+      const app = await buildApp();
+      const res = await app.inject(request);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+      expect(prismaMock.notificationChannel.create).not.toHaveBeenCalled();
+      expect(prismaMock.notificationChannel.update).not.toHaveBeenCalled();
+      expect(prismaMock.notificationChannel.deleteMany).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /notifications/channels", () => {

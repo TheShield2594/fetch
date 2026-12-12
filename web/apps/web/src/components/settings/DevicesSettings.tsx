@@ -285,7 +285,7 @@ function DeviceRow({
   // #1043: a computer running the desktop app is shown as one, not as a TV.
   const Icon = deviceKind(device) === "computer" ? Monitor : Tv;
   return (
-    <li className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+    <li className="rounded-xl border px-3 py-2.5 border-line bg-page-1">
       <div className="flex items-center gap-3">
         <Icon size={18} className="flex-none text-ink-mute" aria-hidden="true" />
         {editing ? (
@@ -512,8 +512,7 @@ export function DevicesSettings() {
         // The empty state is where pairing happens, rather than a sentence
         // pointing somewhere else to do it.
         <div
-          className="space-y-4 rounded-2xl border p-5 sm:p-6"
-          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+          className="space-y-4 rounded-2xl border p-5 sm:p-6 border-line bg-surface"
         >
           <div className="flex items-start gap-4">
             <span
@@ -551,7 +550,7 @@ export function DevicesSettings() {
       )}
 
       {!loading && !error && devices.length > 0 && (
-        <div className="space-y-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+        <div className="space-y-2 border-t pt-4 border-line">
           <p className="text-sm font-semibold text-ink">Sign in another TV or computer</p>
           <p className="text-sm leading-relaxed text-ink-dim">{PAIR_HOW_TO}</p>
           {pairForm}

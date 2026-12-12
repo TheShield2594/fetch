@@ -29,6 +29,12 @@ export default {
         // and a hover or focus class can override them, which an inline style
         // never let it.
         ink: { DEFAULT: "var(--text)", dim: "var(--text-dim)", mute: "var(--text-mute)" },
+        // The surfaces, page backgrounds and hairlines (#1440), the same way:
+        // `bg-surface`, `bg-surface-strong`, `bg-page-0`, `bg-page-1`,
+        // `border-line`, `border-line-strong` and `border-line-field`.
+        surface: { DEFAULT: "var(--surface)", strong: "var(--surface-strong)" },
+        page: { 0: "var(--bg-0)", 1: "var(--bg-1)" },
+        line: { DEFAULT: "var(--border)", strong: "var(--border-strong)", field: "var(--border-field)" },
         // The focus indicator, which answers SC 1.4.11's 3:1 rather than
         // 1.4.3's 4.5:1 — `ring-focus` everywhere a control takes a ring.
         focus: "var(--focus-ring)",

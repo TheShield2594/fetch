@@ -267,7 +267,7 @@ export function ProfileMenuPanel({
         </Link>
       )}
 
-      <div className="my-1.5 border-t" style={{ borderColor: "var(--border)" }} />
+      <div className="my-1.5 border-t border-line" />
 
       <div className="px-3 pb-1 pt-1.5">
         <p className="mb-2 text-xs font-medium text-ink-dim">
@@ -301,7 +301,7 @@ export function ProfileMenuPanel({
         >
           <Keyboard className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           <span className="flex-1">{t("shell.profileMenuPanel.keyboardShortcuts")}</span>
-          <kbd className="rounded px-1.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
+          <kbd className="rounded px-1.5 text-2xs font-medium bg-surface-strong text-ink-dim">?</kbd>
         </button>
       )}
       {canInstall && (
@@ -326,7 +326,7 @@ export function ProfileMenuPanel({
         </p>
       )}
 
-      <div className="my-1.5 border-t" style={{ borderColor: "var(--border)" }} />
+      <div className="my-1.5 border-t border-line" />
 
       {confirmingSignOut ? (
         <div role="group" aria-label={t("shell.profileMenuPanel.signOutQuestion")} className="space-y-2 px-3 py-2">

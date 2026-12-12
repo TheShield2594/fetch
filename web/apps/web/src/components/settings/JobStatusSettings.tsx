@@ -119,8 +119,7 @@ export function JobStatusSettings() {
       {failures.map((failure) => (
         <div
           key={failure.job}
-          className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm border-line bg-page-1"
         >
           <div className="flex items-center gap-2 font-semibold text-ink">
             <AlertTriangle size={16} className="flex-none text-warning" />
@@ -136,8 +135,7 @@ export function JobStatusSettings() {
       {overrunning.map((run) => (
         <div
           key={`overran-${run.job}`}
-          className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm border-line bg-page-1"
         >
           <div className="flex items-center gap-2 font-semibold text-ink">
             <Timer size={16} className="flex-none text-warning" />

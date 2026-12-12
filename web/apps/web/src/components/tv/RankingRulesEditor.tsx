@@ -344,7 +344,7 @@ type BooleanKey =
 function Section({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }}>
+    <section aria-labelledby={id} className="space-y-3 rounded-2xl border p-4 border-line">
       <div>
         <h5 id={id} className={`${subHeading} text-ink`}>
           {title}
@@ -698,7 +698,7 @@ function RankingRulesTransfer({
       </div>
 
       {panel === "import" && (
-        <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+        <div className="space-y-2 rounded-xl border p-3 border-line">
           <label htmlFor={pasteId} className={labelClass} style={labelStyle}>
             Paste exported rules
           </label>
@@ -726,7 +726,7 @@ function RankingRulesTransfer({
       )}
 
       {panel === "copy" && (
-        <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+        <div className="space-y-2 rounded-xl border p-3 border-line">
           {profiles === null ? (
             <p className="text-sm text-ink-dim">
               Loading profiles…

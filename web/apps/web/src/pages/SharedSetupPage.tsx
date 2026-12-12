@@ -119,8 +119,7 @@ export function SharedSetupPage() {
                 {state.setup.addons.map((addon, index) => (
                   <li
                     key={`${index}-${addon.name}`}
-                    className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-                    style={{ borderColor: "var(--border)" }}
+                    className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm border-line"
                   >
                     <Puzzle size={16} aria-hidden="true" style={hint} /> {addon.name}
                   </li>
@@ -136,8 +135,7 @@ export function SharedSetupPage() {
                 {state.setup.homeFolders!.map((row, index) => (
                   <li
                     key={`${index}-${row.id}`}
-                    className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
-                    style={{ borderColor: "var(--border)" }}
+                    className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm border-line"
                   >
                     <FolderTree size={16} aria-hidden="true" style={hint} /> {row.title || "Untitled row"}
                     <span className="ml-auto text-xs" style={hint}>

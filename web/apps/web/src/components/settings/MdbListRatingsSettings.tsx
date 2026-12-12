@@ -371,7 +371,7 @@ export function MdbListRatingsSettings() {
       </p>
       {/* Keyed by profile: each holds state that belongs to the profile it loaded for. */}
       <ApiKeyForm key={`key-${profileId}`} />
-      <div className="border-t pt-6" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 border-line">
         <DisplayForm key={`display-${profileId}`} profileId={profileId} />
       </div>
     </div>

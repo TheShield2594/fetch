@@ -93,7 +93,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: "var(--border)" }}>
+    <div className="flex flex-wrap items-center gap-2 border-t pt-3 border-line">
       <button type="button" onClick={() => setConfirming(true)} className="btn-secondary btn-sm">
         <KeyRound size={14} /> Change this profile&apos;s addon URL
       </button>
@@ -139,7 +139,7 @@ function AddonManifestUrl({
   };
 
   return (
-    <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+    <div className="rounded-xl border p-4 space-y-3 border-line bg-surface">
       <p className="text-sm font-medium text-ink-dim">Manifest URL</p>
       <p className="text-xs leading-relaxed text-ink-mute">
         Copy this URL and paste it into Stremio under <strong className="text-ink-dim">Add-ons &rarr; Install from URL</strong>.
@@ -148,7 +148,7 @@ function AddonManifestUrl({
         )}
       </p>
       <div className="flex items-center gap-2">
-        <code className="flex-1 overflow-x-auto rounded-lg border px-3 py-2 text-xs select-all whitespace-nowrap scrollbar-hide" style={{ borderColor: "var(--border)", background: "var(--bg-0)", color: "var(--text-dim)" }}>
+        <code className="flex-1 overflow-x-auto rounded-lg border px-3 py-2 text-xs select-all whitespace-nowrap scrollbar-hide border-line bg-page-0 text-ink-dim">
           {manifestUrl}
         </code>
         <button
@@ -379,7 +379,7 @@ export function AddonSettings() {
               />
               <span className="flex-1 text-sm font-medium text-ink">{catalog.label}</span>
               {isAiCatalog && (
-                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>
+                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold bg-surface-strong text-ink-dim">
                   <Sparkles className="h-2.5 w-2.5" /> AI
                 </span>
               )}

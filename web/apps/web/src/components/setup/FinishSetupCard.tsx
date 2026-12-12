@@ -28,8 +28,7 @@ export function FinishSetupCard() {
   return (
     <section
       aria-label="Finish setting up"
-      className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 border-line bg-surface"
     >
       <p className="min-w-0 flex-1 text-sm text-ink-dim">
         <strong className="text-ink">Setup isn&apos;t finished.</strong> Pick up at {STEP_NAMES[progress.step]}.

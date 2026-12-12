@@ -238,8 +238,7 @@ export function NotificationChannelsSettings() {
             return (
               <li
                 key={channel.id}
-                className="rounded-xl border p-3"
-                style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+                className="rounded-xl border p-3 border-line bg-page-1"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-ink">
@@ -328,7 +327,7 @@ export function NotificationChannelsSettings() {
         </ul>
       )}
 
-      <form onSubmit={add} className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+      <form onSubmit={add} className="space-y-3 border-t pt-4 border-line">
         <div>
           <label htmlFor="channel-kind" className={labelClass} style={labelStyle}>
             Channel

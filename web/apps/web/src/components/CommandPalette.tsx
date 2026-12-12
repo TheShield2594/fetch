@@ -483,8 +483,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-autocomplete="list"
           />
           <kbd
-            className="rounded px-1.5 py-0.5 text-2xs font-medium"
-            style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}
+            className="rounded px-1.5 py-0.5 text-2xs font-medium bg-surface-strong text-ink-mute"
           >
             Esc
           </kbd>
@@ -654,8 +653,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             {CARD_SHORTCUTS.map((shortcut) => (
               <span key={shortcut.keys} className="inline-flex items-center gap-1.5">
                 <kbd
-                  className="rounded px-1.5 py-0.5 text-2xs font-medium"
-                  style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}
+                  className="rounded px-1.5 py-0.5 text-2xs font-medium bg-surface-strong text-ink-dim"
                 >
                   {shortcut.keys}
                 </kbd>
@@ -663,7 +661,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               </span>
             ))}
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="rounded px-1.5 py-0.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
+              <kbd className="rounded px-1.5 py-0.5 text-2xs font-medium bg-surface-strong text-ink-dim">?</kbd>
               All shortcuts
             </span>
           </div>

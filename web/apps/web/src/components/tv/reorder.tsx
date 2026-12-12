@@ -371,8 +371,7 @@ export function ReorderControls({
           id={menuId}
           role="group"
           aria-label={`Move ${label} to`}
-          className="absolute left-0 top-full z-20 mt-1 w-56 space-y-1 rounded-xl border p-2 shadow-e1"
-          style={{ borderColor: "var(--border-strong)", background: "var(--surface-strong)", color: "var(--text)" }}
+          className="absolute left-0 top-full z-20 mt-1 w-56 space-y-1 rounded-xl border p-2 shadow-e1 border-line-strong bg-surface-strong text-ink"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();

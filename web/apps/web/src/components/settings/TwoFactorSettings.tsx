@@ -100,7 +100,7 @@ function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username:
   };
 
   return (
-    <div className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+    <div className="space-y-3 rounded-xl border p-4 border-line bg-surface">
       <UnsavedChangesGuard when copy={LEAVE_CODES_COPY} />
       <p className="text-sm font-medium text-ink">Save your recovery codes</p>
       <p className="text-xs leading-relaxed text-ink-mute">
@@ -196,7 +196,7 @@ function Enrol({ username, onEnabled, onCancel }: { username: string | null; onE
             6-digit code it shows.
           </p>
           <p className="text-xs text-ink-mute">Can&apos;t scan? Enter this key in the app instead:</p>
-          <code className="block break-all rounded-lg border px-3 py-2 font-mono text-xs select-all" style={{ borderColor: "var(--border)", background: "var(--bg-0)" }}>
+          <code className="block break-all rounded-lg border px-3 py-2 font-mono text-xs select-all border-line bg-page-0">
             {groupSecret(setup.secret)}
           </code>
           {username && <p className="text-xs text-ink-mute">It appears in the app as Fetch ({username}).</p>}

@@ -76,8 +76,7 @@ export function HomeRowsPreview() {
           {shown.slice(0, PREVIEW_ROWS).map((row, index) => (
             <li
               key={row.key}
-              className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
-              style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text)" }}
+              className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm border-line bg-page-1 text-ink"
             >
               <span className="w-5 flex-none text-right text-xs tabular-nums text-ink-mute" aria-hidden="true">
                 {index + 1}

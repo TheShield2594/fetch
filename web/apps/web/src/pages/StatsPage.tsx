@@ -564,7 +564,7 @@ export function StatsPage() {
                   className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 [@media(pointer:coarse)]:min-h-11 transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <span className="w-28 shrink-0 truncate text-sm group-hover:text-accent-text" style={{ color: "var(--text)" }}>{g.genre}</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-strong">
                     <span
                       className="block h-full rounded-full bg-chart-film transition-[width] duration-slow"
                       style={{ width: `${(g.count / maxGenreCount) * 100}%` }}
@@ -587,7 +587,7 @@ export function StatsPage() {
               <li key={n.network} className="flex items-center gap-3 py-1.5">
                 <span className="w-28 shrink-0 truncate text-sm text-ink">{n.network}</span>
                 {/* The bar repeats the episode count beside it, for the eye. */}
-                <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
+                <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-surface-strong">
                   <span
                     className="block h-full rounded-full bg-chart-episode transition-[width] duration-slow"
                     style={{ width: `${(n.episodes / maxNetworkEpisodes) * 100}%` }}
@@ -832,7 +832,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
                   {band(m.episodes, episodeMax, "bg-chart-episode", "h-[104px]")}
                   {/* The films' band, under a hairline: a second axis, not a
                       continuation of the first. */}
-                  <span className="mt-4 block w-full border-t pt-4" style={{ borderColor: "var(--border)" }}>
+                  <span className="mt-4 block w-full border-t pt-4 border-line">
                     {band(m.movies, filmMax, "bg-chart-film", "h-[56px]")}
                   </span>
                   <span className="meta-row text-ink-mute">

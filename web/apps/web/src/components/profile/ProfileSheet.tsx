@@ -122,7 +122,7 @@ export function describeProfileContents(summary: ProfileSummary): string | null 
 function SheetSection({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
+    <section aria-labelledby={id} className="space-y-3 border-t pt-5 border-line">
       <div>
         <h3 id={id} className="text-sm font-semibold text-ink">{title}</h3>
         {description && <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">{description}</p>}
@@ -558,7 +558,7 @@ function DeleteSection({
           <Trash2 size={14} /> Delete {profile.name}…
         </button>
       ) : (
-        <div role="alertdialog" aria-label={`Delete ${profile.name}?`} className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)" }}>
+        <div role="alertdialog" aria-label={`Delete ${profile.name}?`} className="space-y-3 rounded-xl border p-4 border-line-strong">
           {!summary && !failed ? (
             <p className="flex items-center gap-2 text-sm text-ink-dim">
               <DotSpinner size={14} /> Checking what {profile.name} holds…
@@ -862,7 +862,7 @@ export function ProfileSheet({
 
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6">
           {needsPin && (
-            <div className="space-y-2 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--surface)" }}>
+            <div className="space-y-2 rounded-xl border p-4 border-line-strong bg-surface">
               <label htmlFor={unlockId} className={`${LABEL} text-ink`}>
                 <Lock size={12} className="mr-1 inline" aria-hidden="true" />
                 {saved.name}&apos;s PIN
@@ -1138,8 +1138,7 @@ export function ProfileSheet({
             this footer from being squeezed by the scroller above. */}
         <div
           data-testid="profile-sheet-actions"
-          className="flex-none space-y-3 border-t px-5 py-3 sm:px-6"
-          style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className="flex-none space-y-3 border-t px-5 py-3 sm:px-6 border-line bg-page-1"
         >
           {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-sm text-danger"><AlertCircle size={15} className="mt-0.5 flex-none" /> {error}</p>}
           <div className="flex gap-2">

@@ -29,7 +29,7 @@ export function SyncFailure({
   const what = action === "sync" ? `Couldn't sync with ${service}` : `Couldn't import everything from ${service}`;
 
   return (
-    <div role="alert" className="space-y-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--border-strong)" }}>
+    <div role="alert" className="space-y-2 rounded-xl border px-3 py-2 text-sm border-line-strong">
       <p className="flex items-start gap-2 text-danger">
         <AlertCircle size={16} className="mt-0.5 flex-none" />
         <span>

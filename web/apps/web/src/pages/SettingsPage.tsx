@@ -80,7 +80,7 @@ function TwoParts({ first, title, second }: { first: ReactNode; title: string; s
   return (
     <div className="space-y-6">
       {first}
-      <div className="space-y-4 border-t pt-6" style={{ borderColor: "var(--border)" }}>
+      <div className="space-y-4 border-t pt-6 border-line">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {second}
       </div>
@@ -111,7 +111,7 @@ const SECTION_PARTS: Record<string, { icon: ReactNode; content: ReactNode }> = {
     content: (
       <div className="space-y-6">
         <PushSettings />
-        <div className="border-t pt-6" style={{ borderColor: "var(--border)" }}>
+        <div className="border-t pt-6 border-line">
           <NotificationChannelsSettings />
         </div>
       </div>
@@ -187,7 +187,7 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
         className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
-        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
         </span>
         <span className="min-w-0 flex-1">
@@ -360,7 +360,7 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
       style={{ borderColor: "var(--border)", background: "var(--surface)" }}
     >
       <header className="mb-5 flex flex-wrap items-center gap-3">
-        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
         </span>
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
@@ -584,7 +584,7 @@ export function SettingsPage() {
                 style={{ borderColor: "var(--border)", background: "var(--surface)" }}
               >
                 <header className="mb-5 flex flex-wrap items-center gap-3">
-                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg" style={{ background: "var(--surface-strong)", color: "var(--text-mute)" }}>
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
                     <Lock size={20} />
                   </span>
                   <h2 className={`min-w-0 flex-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>

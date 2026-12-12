@@ -1215,8 +1215,7 @@ export function DetailPanel({
                 under a divider. */}
             <section
               aria-labelledby={trackingHeadingId}
-              className="order-6 space-y-4 rounded-2xl border p-4"
-              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+              className="order-6 space-y-4 rounded-2xl border p-4 border-line bg-surface"
             >
               <h3 id={trackingHeadingId} className={`${MICRO_LABEL} text-ink-mute`}>
                 Your tracking

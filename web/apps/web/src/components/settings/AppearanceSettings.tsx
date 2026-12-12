@@ -53,7 +53,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 space-y-2 border-line">
         <label htmlFor="appearance_language" className="text-xs font-medium">
           Language
         </label>
@@ -81,7 +81,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 space-y-2 border-line">
         {/* The group names itself to assistive tech; this is its visible label. */}
         <p className="text-xs font-medium" aria-hidden="true">
           Text size
@@ -96,7 +96,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 space-y-2 border-line">
         <label htmlFor="appearance_contrast" className="text-xs font-medium">
           Higher contrast
         </label>
@@ -119,7 +119,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 space-y-2 border-line">
         <label htmlFor="appearance_motion" className="text-xs font-medium">
           Reduce motion
         </label>
@@ -143,7 +143,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-2" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 space-y-2 border-line">
         <label htmlFor="appearance_week_start" className="text-xs font-medium">
           Week starts on
         </label>
@@ -170,7 +170,7 @@ export function AppearanceSettings() {
         </p>
       </div>
 
-      <div className="border-t pt-6" style={{ borderColor: "var(--border)" }}>
+      <div className="border-t pt-6 border-line">
         <h3 className="text-sm font-semibold text-ink">Install the app</h3>
         <p className="mt-1 text-sm text-ink-dim">
           {state === "installed"

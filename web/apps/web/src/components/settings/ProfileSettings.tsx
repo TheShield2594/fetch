@@ -119,8 +119,7 @@ function UnprotectedProfilesNotice({
   return (
     <div
       data-testid="unprotected-profiles-notice"
-      className="flex flex-wrap items-start gap-3 rounded-xl border p-3 text-sm"
-      style={{ borderColor: "var(--border)", background: "var(--bg-1)", color: "var(--text-dim)" }}
+      className="flex flex-wrap items-start gap-3 rounded-xl border p-3 text-sm border-line bg-page-1 text-ink-dim"
     >
       <ShieldAlert size={16} aria-hidden="true" className="mt-0.5 flex-none text-warning" />
       <p className="min-w-0 flex-1">
@@ -221,7 +220,7 @@ export function ProfileSettings() {
       {profiles.some((p) => p.hasPin) && <IdleLockSetting />}
 
       {adding && (
-        <div className="rounded-2xl border p-5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+        <div className="rounded-2xl border p-5 border-line bg-page-1">
           <CreateProfileFlow
             title="Add a profile"
             subtitle="Its own history, lists and stats, here and on every paired TV."

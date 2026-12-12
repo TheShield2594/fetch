@@ -96,8 +96,7 @@ export function ResumePointLine({
           {resumePointLabel(point)}
         </p>
         <div
-          className="mt-1.5 h-1 overflow-hidden rounded-full"
-          style={{ background: "var(--surface-strong)" }}
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-strong"
           role="progressbar"
           aria-label="Watched so far"
           aria-valuemin={0}

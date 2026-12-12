@@ -293,7 +293,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
               const keyed = looksLikePersonalKey(addon.manifestUrl);
               return (
                 <li key={addon.id}>
-                  <label className="flex items-start gap-3 rounded-xl border px-3 py-2" style={{ borderColor: "var(--border)" }}>
+                  <label className="flex items-start gap-3 rounded-xl border px-3 py-2 border-line">
                     <input
                       type="checkbox"
                       className="checkbox-control mt-0.5"
@@ -332,7 +332,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           <ul className="space-y-1.5">
             {folderRows.map((row) => (
               <li key={row.id}>
-                <label className="flex items-start gap-3 rounded-xl border px-3 py-2" style={{ borderColor: "var(--border)" }}>
+                <label className="flex items-start gap-3 rounded-xl border px-3 py-2 border-line">
                   <input
                     type="checkbox"
                     className="checkbox-control mt-0.5"
@@ -412,8 +412,7 @@ function CreatedLink({ share }: { share: SetupShare }) {
   const link = setupShareLink(share);
   return (
     <div
-      className="max-w-2xl space-y-2 rounded-2xl border p-4"
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      className="max-w-2xl space-y-2 rounded-2xl border p-4 border-line bg-surface"
       role="status"
     >
       <p className="text-sm font-semibold text-ink">
@@ -454,7 +453,7 @@ function OpenShareRow({ share, onStopped }: { share: SetupShare; onStopped: () =
   };
 
   return (
-    <li className="rounded-2xl border px-4 py-3" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+    <li className="rounded-2xl border px-4 py-3 border-line bg-surface">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-56">
           <p className="text-sm font-semibold text-ink">

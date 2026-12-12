@@ -47,8 +47,7 @@ function HiddenTitleRow({
   ].filter(Boolean);
   return (
     <li
-      className="flex items-start gap-3 rounded-xl border p-3"
-      style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+      className="flex items-start gap-3 rounded-xl border p-3 border-line bg-page-1"
     >
       {title.poster && !posterFailed ? (
         // onError is a load event, not a user interaction.

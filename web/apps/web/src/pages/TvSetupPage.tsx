@@ -127,7 +127,7 @@ function SourcesStep() {
         </SubHeading>
         <TvAddonsSettings />
       </section>
-      <section className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
+      <section className="space-y-3 border-t pt-5 border-line">
         <SubHeading
           blurb={
             <>
@@ -189,11 +189,11 @@ function MetadataStep() {
         </SubHeading>
         <ProviderKeysSettings />
       </section>
-      <section className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
+      <section className="space-y-3 border-t pt-5 border-line">
         <SubHeading blurb="These stay on the device, so finish them there.">Sign in on the device</SubHeading>
         <ul className="space-y-2">
           {ON_DEVICE_SIGN_INS.map((item) => (
-            <li key={item.name} className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+            <li key={item.name} className="rounded-xl border px-3 py-2.5 border-line bg-page-1">
               <p className="text-sm font-medium text-ink">{item.name}</p>
               <p className="text-xs text-ink-dim">{item.where}</p>
               <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">{item.why}</p>
@@ -214,7 +214,7 @@ function ExperienceStep() {
         </SubHeading>
         <TvSettingsForm section="appearance" />
       </section>
-      <section className="space-y-3 border-t pt-5" style={{ borderColor: "var(--border)" }}>
+      <section className="space-y-3 border-t pt-5 border-line">
         <SubHeading blurb="What Home opens on, top to bottom.">Home rows</SubHeading>
         <HomeRowsPreview />
       </section>

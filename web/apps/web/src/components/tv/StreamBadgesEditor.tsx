@@ -139,8 +139,7 @@ function BadgePreview({
       />
       <figure
         aria-label="Preview of a source on the TV"
-        className="space-y-2 rounded-xl border p-3"
-        style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+        className="space-y-2 rounded-xl border p-3 border-line-strong bg-page-1"
       >
         {showAddon && (
           <p className="text-xs font-semibold text-ink-dim">
@@ -219,8 +218,7 @@ function PackBadges({
           return (
             <li key={`${index}-${filter.name}`}>
               <label
-                className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
-                style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+                className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 border-line bg-surface"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <BadgeChip badge={filter} />
@@ -380,8 +378,7 @@ function BadgeForm({
 
   return (
     <form
-      className="space-y-3 rounded-xl border p-3"
-      style={{ borderColor: "var(--border)" }}
+      className="space-y-3 rounded-xl border p-3 border-line"
       aria-label={filter ? `Edit ${filter.name}` : "Add a badge"}
       onSubmit={(e) => {
         e.preventDefault();
@@ -446,8 +443,7 @@ function BadgeForm({
               aria-label="Tag colour"
               value={pickerColor(draft.tagColor)}
               onChange={(e) => set({ tagColor: e.target.value })}
-              className="h-8 w-12 cursor-pointer rounded-lg border"
-              style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+              className="h-8 w-12 cursor-pointer rounded-lg border border-line-strong bg-page-1"
             />
           )}
           <label className="flex items-center gap-2">
@@ -460,8 +456,7 @@ function BadgeForm({
               aria-label="Text colour"
               value={pickerColor(draft.textColor)}
               onChange={(e) => set({ textColor: e.target.value })}
-              className="h-8 w-12 cursor-pointer rounded-lg border"
-              style={{ borderColor: "var(--border-strong)", background: "var(--bg-1)" }}
+              className="h-8 w-12 cursor-pointer rounded-lg border border-line-strong bg-page-1"
             />
           )}
         </div>
@@ -491,7 +486,7 @@ function BadgeForm({
         </div>
       </div>
 
-      <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
+      <div className="space-y-2 rounded-xl border p-3 border-line bg-page-1">
         <label htmlFor={`${id}-release`} className={labelClass} style={labelStyle}>
           Try it on a release name
         </label>
@@ -572,8 +567,7 @@ function CustomPackBadges({
           ) : (
             <li
               key={filter.id || index}
-              className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
-              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+              className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 border-line bg-surface"
             >
               <BadgeChip badge={filter} />
               <span className="min-w-0 flex-1">
@@ -737,7 +731,7 @@ export function StreamBadgesEditor({
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }} aria-label="Badge packs">
+      <section className="space-y-3 rounded-2xl border p-4 border-line" aria-label="Badge packs">
         <div>
           <h5 className={`${subHeading} text-ink`}>
             Packs ({rules.imports.length} of {STREAM_BADGE_IMPORT_LIMIT})
@@ -856,7 +850,7 @@ export function StreamBadgesEditor({
             </button>
           ))}
 
-        <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+        <div className="space-y-2 rounded-xl border p-3 border-line">
           <div role="radiogroup" aria-label="Add a pack from" className="flex flex-wrap gap-4 text-sm text-ink">
             <label className="flex items-center gap-2">
               <input type="radio" name={`${urlId}-mode`} checked={mode === "url"} onChange={() => setMode("url")} /> An address
@@ -921,7 +915,7 @@ export function StreamBadgesEditor({
       </section>
 
       {rules.imports.length > 0 && (
-        <section className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }} aria-label="Badge preview">
+        <section className="space-y-3 rounded-2xl border p-4 border-line" aria-label="Badge preview">
           <h5 className={`${subHeading} text-ink`}>
             Preview
           </h5>

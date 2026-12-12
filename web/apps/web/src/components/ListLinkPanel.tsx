@@ -128,8 +128,7 @@ export function ListLinkPanel({
   if (link) {
     return (
       <div
-        className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-3 text-sm"
-        style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+        className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-3 text-sm border-line bg-page-1"
       >
         <Link2 className="h-4 w-4 flex-none text-accent-text" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-ink-dim">
@@ -174,8 +173,7 @@ export function ListLinkPanel({
 
   return (
     <div
-      className="mb-5 space-y-3 rounded-xl border px-4 py-3 text-sm"
-      style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
+      className="mb-5 space-y-3 rounded-xl border px-4 py-3 text-sm border-line bg-page-1"
     >
       <p className="text-ink-dim">
         {readOnly

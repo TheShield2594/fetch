@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, CalendarPlus, RefreshCw, X } from "lucide-react";
 import { api } from "../../api";
@@ -8,6 +8,16 @@ import { CopyLinkField } from "../CopyLinkField";
 import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
 import { ConfirmReview } from "../ConfirmReview";
+import { useResource } from "../../hooks/useResource";
+
+async function loadFeedPath(): Promise<string | null> {
+  const feed = await api.getCalendarFeed();
+  // `path` is a string or null; anything else would read as still loading.
+  if (typeof feed?.path !== "string" && feed?.path !== null) throw new TypeError("Unexpected answer");
+  return feed.path;
+}
+
+const feedLoadMessage = (err: unknown) => loadErrorMessage(err, "the calendar feed");
 
 /**
  * This profile's calendar as a feed a phone or desktop calendar can subscribe
@@ -16,28 +26,19 @@ import { ConfirmReview } from "../ConfirmReview";
  * address working.
  */
 export function CalendarFeedSettings() {
-  const [path, setPath] = useState<string | null | undefined>(undefined);
+  const feed = useResource(loadFeedPath, feedLoadMessage);
+  // What turning the feed on or off left, over what the load said.
+  const [changed, setChanged] = useState<{ path: string | null } | null>(null);
+  const path = changed ? changed.path : feed.data;
+  const setPath = (next: string | null) => setChanged({ path: next });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A failed load is not "the feed is off": offering "Turn on" then would
   // issue a new address and break every calendar subscribed to the old one.
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const loadError = feed.error;
   // Replacing the address or turning the feed off, confirmed first (#1168):
   // every calendar subscribed to the address stops updating.
   const [confirming, setConfirming] = useState<"replace" | "off" | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getCalendarFeed().then((feed) => {
-      // `path` is a string or null; anything else would read as still loading.
-      if (typeof feed?.path !== "string" && feed?.path !== null) throw new TypeError("Unexpected answer");
-      if (!cancelled) setPath(feed.path);
-    }).catch((err: unknown) => {
-      if (!cancelled) setLoadError(loadErrorMessage(err, "the calendar feed"));
-    });
-    return () => { cancelled = true; };
-  }, [attempt]);
 
   const run = async (action: () => Promise<string | null>) => {
     setConfirming(null);
@@ -58,7 +59,7 @@ export function CalendarFeedSettings() {
   });
 
   if (path === undefined && loadError) {
-    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} className="" />;
+    return <LoadErrorBanner message={loadError} onRetry={feed.reload} className="" />;
   }
 
   if (path === undefined) {

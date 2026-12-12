@@ -1,8 +1,8 @@
-import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { type AccountEvent, api } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { timeAgo } from "../../utils/timeAgo";
 import { describeUserAgent } from "../../utils/userAgent";
 
@@ -51,51 +51,31 @@ const describeEvent = (event: AccountEvent): string => EVENT_LABELS[event.kind] 
 
 const SHOWN_AT_FIRST = 8;
 
+const ACTIVITY_LOAD_MESSAGE = "Couldn't load recent activity.";
+
+async function loadActivity(): Promise<AccountEvent[]> {
+  const result = await api.getActivity();
+  // An answer without the list is a failure, not a load that never ends.
+  if (!Array.isArray(result?.events)) throw new TypeError("Unexpected answer");
+  return result.events;
+}
+
 /**
  * Settings → Account → "Recent activity": the last 50 sign-ins, failed
  * attempts, TV pairings and password and PIN changes, from the last 90 days.
  */
 export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
-  const [events, setEvents] = useState<AccountEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A new `epoch` (something on the page changed the account) asks again.
+  const load = useCallback(() => loadActivity(), [epoch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activity = useResource(load, ACTIVITY_LOAD_MESSAGE);
+  const events = activity.data;
+  const error = activity.error;
   const [showAll, setShowAll] = useState(false);
-  // A failed load can be tried again (#1161): each attempt re-runs the effect.
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getActivity().then(
-      (result) => {
-        if (cancelled) return;
-        // An answer without the list is a failure, not a load that never ends.
-        if (!Array.isArray(result?.events)) {
-          setError("Couldn't load recent activity.");
-          setEvents([]);
-          return;
-        }
-        setEvents(result.events);
-        setError(null);
-      },
-      (err: unknown) => {
-        if (!cancelled) setError(userMessage(err, "Could not load recent activity."));
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [epoch, attempt]);
-
-  // Back to the loading state, then a fresh attempt (#1161).
-  const retry = () => {
-    setEvents(null);
-    setError(null);
-    setAttempt((n) => n + 1);
-  };
 
   if (error) {
     // #1161: the shared retry card, as Stats and History already use — a
     // bare error leaves a dead section behind.
-    return <SectionError message={error} onRetry={retry} />;
+    return <SectionError message={error} onRetry={activity.reload} />;
   }
   if (!events) {
     return (

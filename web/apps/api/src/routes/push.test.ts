@@ -109,7 +109,51 @@ describe("push routes", () => {
       });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "keys is required" });
       expect(resolvePushEndpoint).not.toHaveBeenCalled();
+    });
+
+    it("rejects an empty key", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/push/subscribe",
+        payload: subscribeBody({ keys: { p256dh: "p256dh-value", auth: "" } }),
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "keys.auth must not be empty" });
+      expect(prismaMock.pushSubscription.upsert).not.toHaveBeenCalled();
+    });
+
+    it("rejects an endpoint that isn't a string", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/push/subscribe",
+        payload: subscribeBody({ endpoint: 42 }),
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "endpoint must be a string" });
+    });
+
+    it("stores the endpoint trimmed", async () => {
+      const app = await buildApp();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/push/subscribe",
+        payload: subscribeBody({ endpoint: `  ${ENDPOINT}  ` }),
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(resolvePushEndpoint).toHaveBeenCalledWith(ENDPOINT);
+      expect(prismaMock.pushSubscription.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { endpoint: ENDPOINT } })
+      );
     });
 
     it("rejects a blank endpoint", async () => {
@@ -122,6 +166,7 @@ describe("push routes", () => {
       });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "endpoint must not be empty" });
     });
   });
 
@@ -148,6 +193,7 @@ describe("push routes", () => {
       const res = await app.inject({ method: "POST", url: "/push/unsubscribe", payload: {} });
 
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "endpoint is required" });
       expect(prismaMock.pushSubscription.deleteMany).not.toHaveBeenCalled();
     });
   });
@@ -189,6 +235,7 @@ describe("push routes", () => {
     it("rejects a missing endpoint", async () => {
       const res = await status({});
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "endpoint is required" });
     });
   });
 
@@ -202,6 +249,7 @@ describe("push routes", () => {
     it("rejects a missing endpoint", async () => {
       const res = await test({});
       expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "endpoint is required" });
       expect(sendPushToSubscription).not.toHaveBeenCalled();
     });
 

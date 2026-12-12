@@ -410,7 +410,7 @@ export function StatsPage() {
         />
 
         {historyYearsFailed && (
-          <p role="status" className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-ink-mute">
             Couldn&apos;t check for older years with history, so some may be missing.
             <button
               type="button"
@@ -431,7 +431,7 @@ export function StatsPage() {
           ) : !review ? (
             <div className="skeleton mt-3 h-10 w-2/3 rounded-xl" />
           ) : yearIsEmpty ? (
-            <p className="mt-2 text-xl font-semibold" style={{ color: "var(--text-dim)" }}>
+            <p className="mt-2 text-xl font-semibold text-ink-dim">
               Nothing logged in {year}.
             </p>
           ) : (
@@ -445,7 +445,7 @@ export function StatsPage() {
                 ].filter(Boolean).join(" and ")}
                 .
               </p>
-              <p className="mt-1.5 text-callout" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-1.5 text-callout text-ink-dim">
                 {review.totalRuntimeMinutes > 0 && <>About {formatMinutes(review.totalRuntimeMinutes)} of watching. </>}
                 {busiestMonth?.name && (
                   <>
@@ -532,7 +532,7 @@ export function StatsPage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="stats-monthly" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Last 12 months</h2>
             {thisMonth !== null && (
-              <span className="text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+              <span className="text-xs font-medium text-ink-dim">
                 {plural(thisMonth, "watch", "watches")} so far this month
               </span>
             )}
@@ -570,7 +570,7 @@ export function StatsPage() {
                       style={{ width: `${(g.count / maxGenreCount) * 100}%` }}
                     />
                   </span>
-                  <span className="meta w-8 text-right" style={{ color: "var(--text-mute)" }}>{g.count}</span>
+                  <span className="meta w-8 text-right text-ink-mute">{g.count}</span>
                 </Link>
               </li>
             ))}
@@ -585,7 +585,7 @@ export function StatsPage() {
           <ul>
             {networks.map((n) => (
               <li key={n.network} className="flex items-center gap-3 py-1.5">
-                <span className="w-28 shrink-0 truncate text-sm" style={{ color: "var(--text)" }}>{n.network}</span>
+                <span className="w-28 shrink-0 truncate text-sm text-ink">{n.network}</span>
                 {/* The bar repeats the episode count beside it, for the eye. */}
                 <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--surface-strong)" }}>
                   <span
@@ -593,7 +593,7 @@ export function StatsPage() {
                     style={{ width: `${(n.episodes / maxNetworkEpisodes) * 100}%` }}
                   />
                 </span>
-                <span className="meta shrink-0 text-right" style={{ color: "var(--text-mute)" }}>
+                <span className="meta shrink-0 text-right text-ink-mute">
                   {plural(n.episodes, "episode", "episodes")} · {plural(n.shows, "show", "shows")}
                 </span>
               </li>
@@ -602,7 +602,7 @@ export function StatsPage() {
           {/* A network is only known once a show's details have been
               fetched, so the list can stand on part of what was watched. */}
           {networkCoverage && networkCoverage.known < networkCoverage.total && (
-            <p className="mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="mt-3 text-xs text-ink-mute">
               Based on {networkCoverage.known.toLocaleString()} of {plural(networkCoverage.total, "show", "shows")}. The others have
               no known network yet.
             </p>
@@ -616,7 +616,7 @@ export function StatsPage() {
           <h2 id="stats-top-rated" className={`mb-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             Best reviewed
           </h2>
-          <p className="mb-3 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="mb-3 text-sm text-ink-dim">
             Of everything you have watched, by TMDB score.
           </p>
           <PosterGrid density="compact">
@@ -653,13 +653,13 @@ export function StatsPage() {
                 className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${figureDividers(i, smColumns)}`}
                 style={{ borderColor: "var(--border)" }}
               >
-                <dt className="meta-row" style={{ color: "var(--text-mute)" }}>{figure.label}</dt>
+                <dt className="meta-row text-ink-mute">{figure.label}</dt>
                 {/* The number in the wordmark's dots, the unit in type: the
                     figure is what the screen is for, and "days" is a word. */}
-                <dd className="flex min-w-0 items-end gap-2 leading-none" style={{ color: "var(--text)" }}>
+                <dd className="flex min-w-0 items-end gap-2 leading-none text-ink">
                   <DotNumber value={figure.value.toLocaleString()} className="text-title1" />
                   {figure.unit && (
-                    <span className="text-callout font-semibold" style={{ color: "var(--text-dim)" }}>
+                    <span className="text-callout font-semibold text-ink-dim">
                       {figure.value === 1 ? figure.unit[0] : figure.unit[1]}
                     </span>
                   )}
@@ -768,8 +768,8 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
   // scales are read as two small charts rather than as one where a 6-film bar
   // seems to outweigh a 12-episode one.
   const scaleLabel = (what: string, max: number) => (
-    <span className="block text-2xs leading-tight" style={{ color: "var(--text-mute)" }}>
-      <span className="font-semibold" style={{ color: "var(--text-dim)" }}>{what}</span>
+    <span className="block text-2xs leading-tight text-ink-mute">
+      <span className="font-semibold text-ink-dim">{what}</span>
       <br />
       top <span className="num">{max}</span>
     </span>
@@ -782,7 +782,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
           {/* The window said out loud, and the way either side of it. The
               buttons clear a 44px touch target: on a phone they are the
               chart's main controls, so they are not tap-toy-sized. */}
-          <p className="text-xs font-medium" style={{ color: "var(--text-dim)" }} aria-live="polite">
+          <p className="text-xs font-medium text-ink-dim" aria-live="polite">
             {monthSpanLabel(shown[0]!.month, shown.at(-1)!.month, " – ")}
           </p>
           <div className="flex items-center gap-2">
@@ -835,7 +835,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
                   <span className="mt-4 block w-full border-t pt-4" style={{ borderColor: "var(--border)" }}>
                     {band(m.movies, filmMax, "bg-chart-film", "h-[56px]")}
                   </span>
-                  <span className="meta-row" style={{ color: "var(--text-mute)" }}>
+                  <span className="meta-row text-ink-mute">
                     {date.toLocaleDateString(undefined, { month: "short" })}
                   </span>
                 </Link>
@@ -845,7 +845,7 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
         </ol>
       </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-dim)" }}>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-dim">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-chart-episode" /> Episodes
         </span>
@@ -927,7 +927,7 @@ function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
         />
         <div aria-hidden="true" className="mt-1 flex gap-2">
           {pattern.weekdays.map((_, i) => (
-            <span key={i} className="meta-row min-w-0 flex-1 truncate text-center" style={{ color: "var(--text-mute)" }}>
+            <span key={i} className="meta-row min-w-0 flex-1 truncate text-center text-ink-mute">
               {weekdayName(i, "short")}
             </span>
           ))}
@@ -944,13 +944,13 @@ function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
         />
         <div aria-hidden="true" className="mt-1 flex gap-px sm:gap-0.5">
           {pattern.hours.map((_, i) => (
-            <span key={i} className="meta-row min-w-0 flex-1 overflow-visible whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
+            <span key={i} className="meta-row min-w-0 flex-1 overflow-visible whitespace-nowrap text-ink-mute">
               {ticks.has(i) ? hourName(i) : ""}
             </span>
           ))}
         </div>
       </div>
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         Days and hours in {pattern.timeZone === "UTC" ? "UTC" : `${pattern.timeZone.replace(/_/g, " ")} time`}. Watches with no
         known date are left out.
       </p>
@@ -991,7 +991,7 @@ function MilestoneBadges({
   return (
     <section className="glass-panel rounded-2xl p-5" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
       <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
-        <Award className="h-5 w-5" style={{ color: "var(--text-dim)" }} /> Milestones
+        <Award className="h-5 w-5 text-ink-dim" /> Milestones
       </h2>
       {earned.length > 0 ? (
         <div className="flex flex-wrap gap-2">
@@ -1009,7 +1009,7 @@ function MilestoneBadges({
           ))}
         </div>
       ) : (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>None reached yet. The next ones are below.</p>
+        <p className="text-sm text-ink-dim">None reached yet. The next ones are below.</p>
       )}
       {upcoming.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">

@@ -102,7 +102,7 @@ function SharedTitle({ item, rank }: { item: SharedItem; rank?: number | undefin
         <span className="mt-1.5 block truncate text-sm font-medium group-hover:underline">{item.name}</span>
       </a>
       <figcaption>
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           {[item.type === "movie" ? "Film" : "Series", item.year].filter(Boolean).join(" · ")}
           {/* TMDB's score, labelled as the signed-in cards label it (#1260). */}
           {item.rating != null && item.rating > 0 && (
@@ -115,7 +115,7 @@ function SharedTitle({ item, rank }: { item: SharedItem; rank?: number | undefin
           )}
         </p>
         {item.genres && item.genres.length > 0 && (
-          <p className="truncate text-xs" style={{ color: "var(--text-dim)" }}>
+          <p className="truncate text-xs text-ink-dim">
             {item.genres.slice(0, 2).join(", ")}
           </p>
         )}
@@ -190,9 +190,9 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
     !query.trim();
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-[1400px] px-5 py-8 sm:px-8" style={{ color: "var(--text)" }}>
+    <main className="mx-auto min-h-dvh w-full max-w-[1400px] px-5 py-8 sm:px-8 text-ink">
       {state.status === "loading" && (
-        <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading the list…
         </p>
       )}
@@ -200,7 +200,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
       {state.status === "missing" && (
         <div className="mx-auto max-w-prose py-16 text-center">
           <h1 className={PAGE_TITLE}>This list isn't shared</h1>
-          <p className="mt-3 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="mt-3 text-sm text-ink-dim">
             The link is out of date, or the list's owner stopped sharing it. Ask them for a new link.
           </p>
         </div>
@@ -209,7 +209,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
       {state.status === "failed" && (
         <div className="mx-auto max-w-prose py-16 text-center">
           <h1 className={PAGE_TITLE}>The list couldn't be loaded</h1>
-          <p className="mt-3 text-sm" style={{ color: "var(--text-dim)" }}>Check your connection and reload the page.</p>
+          <p className="mt-3 text-sm text-ink-dim">Check your connection and reload the page.</p>
         </div>
       )}
 
@@ -218,17 +218,17 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
           {/* Over the backdrop its owner chose, when there is one (#1006). */}
           <header className={`relative isolate mb-6 ${state.data.list.backdropUrl ? "px-3 pt-8" : ""}`}>
             <ListBackdrop src={state.data.list.backdropUrl} />
-            <p className="text-xs font-medium" style={{ color: "var(--text-mute)" }}>
+            <p className="text-xs font-medium text-ink-mute">
               Shared list
             </p>
             <h1 className={`mt-1 ${PAGE_TITLE}`}>{state.data.list.name}</h1>
-            <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
+            <p className="meta-row mt-1 text-ink-mute">
               {state.data.list.truncated
                 ? `Showing the first ${state.data.items.length.toLocaleString()} of ${state.data.list.itemCount.toLocaleString()} titles`
                 : plural(state.data.list.itemCount, "title")}
             </p>
             {state.data.list.description && (
-              <p className="mt-2 max-w-prose text-sm" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-2 max-w-prose text-sm text-ink-dim">
                 {state.data.list.description}
               </p>
             )}
@@ -255,7 +255,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
           {state.data.items.length > SEARCH_FROM && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <div className="relative min-w-0 flex-1 basis-56">
-                <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
                 <input
                   type="search"
                   value={query}
@@ -271,9 +271,9 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
           )}
 
           {state.data.items.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>Nothing on this list yet.</p>
+            <p className="text-sm text-ink-dim">Nothing on this list yet.</p>
           ) : shown.length === 0 ? (
-            <p className="py-10 text-center text-sm" style={{ color: "var(--text-dim)" }}>No titles match</p>
+            <p className="py-10 text-center text-sm text-ink-dim">No titles match</p>
           ) : (
             <PosterGrid density="library">
               {shown.map((item, index) => (
@@ -282,7 +282,7 @@ export function SharedListPage({ listId, shareKey }: { listId: string; shareKey:
             </PosterGrid>
           )}
 
-          <footer className="mt-10 text-xs" style={{ color: "var(--text-mute)" }}>
+          <footer className="mt-10 text-xs text-ink-mute">
             Shared from Fetch. This page is read-only.
           </footer>
         </>

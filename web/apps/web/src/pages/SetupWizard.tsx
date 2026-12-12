@@ -122,7 +122,7 @@ function WizardShell({
               />
             ))}
           </div>
-          <p className="text-center text-xs font-medium" style={{ color: "var(--text-mute)" }} aria-hidden="true">
+          <p className="text-center text-xs font-medium text-ink-mute" aria-hidden="true">
             {label}
           </p>
         </div>
@@ -136,7 +136,7 @@ function WizardShell({
         </div>
 
         {onFinishLater && (
-          <p className="text-center text-sm" style={{ color: "var(--text-mute)" }}>
+          <p className="text-center text-sm text-ink-mute">
             <button
               type="button"
               onClick={onFinishLater}
@@ -196,7 +196,7 @@ function TextField({
         className={`mt-1.5 ${INPUT_CLASS}`}
       />
       {hint && (
-        <p id={hintId} className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p id={hintId} className="mt-1.5 text-xs leading-relaxed text-ink-mute">
           {hint}
         </p>
       )}
@@ -247,7 +247,7 @@ function SsoSignInButton({ providerName }: { providerName: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-3 text-xs" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-3 text-xs text-ink-mute">
         <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
         or
         <span aria-hidden="true" className="h-px flex-1" style={{ background: "var(--border)" }} />
@@ -300,7 +300,7 @@ function DeadInviteStep({ reason }: { reason: "unknown" | "used" | "expired" }) 
     <div className="space-y-4">
       <div>
         <h1 className={SECTION_TITLE}>This invite can't be used</h1>
-        <p role="alert" className="mt-1 text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+        <p role="alert" className="mt-1 text-sm leading-relaxed [text-wrap:pretty] text-ink-mute">
           {DEAD_INVITE_COPY[reason]} Ask whoever sent it for a new one.
         </p>
       </div>
@@ -438,7 +438,7 @@ function AccountStep({
 
   if (inviteState === "checking") {
     return (
-      <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <p className="flex items-center justify-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Checking your invite…
       </p>
     );
@@ -464,12 +464,12 @@ function AccountStep({
         {/* Not "Welcome to Fetch": the lockup above already says the name,
             and a step's heading is better spent saying what the step wants. */}
         <h1 className={SECTION_TITLE}>{copy.title}</h1>
-        <p className="mt-1 text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed [text-wrap:pretty] text-ink-mute">
           {copy.body}
         </p>
       </div>
       {mode === "login" && sessionExpired && (
-        <p role="status" className="text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-mute)" }}>
+        <p role="status" className="text-sm leading-relaxed [text-wrap:pretty] text-ink-mute">
           Your session expired. Sign in again to pick up where you left off.
         </p>
       )}
@@ -554,7 +554,7 @@ function AccountStep({
       {/* Behind a disclosure: the admin's recovery guide is for one person,
           and every friend signing in would otherwise read it. */}
       {mode === "login" && (
-        <details className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <details className="text-xs leading-relaxed text-ink-mute">
           <summary className="tap-target inline-flex min-h-11 cursor-pointer items-center rounded underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
             Forgot password?
           </summary>
@@ -636,7 +636,7 @@ function NewPasswordStep({
     <form onSubmit={submit} noValidate className="space-y-4">
       <div>
         <h1 className={SECTION_TITLE}>Choose a new password</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed text-ink-mute">
           You signed in as <strong>{account.username}</strong> with a temporary password. Choose your own to continue.
         </p>
       </div>
@@ -678,7 +678,7 @@ function SignedInStep({ account, onContinue }: { account: Account; onContinue: (
     <div className="space-y-4">
       <div>
         <h1 className={SECTION_TITLE}>Signed in</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed text-ink-mute">
           You're signed in as <strong>{account.username}</strong>.
         </p>
       </div>
@@ -694,7 +694,7 @@ function StepHeading({ title, children }: { title: string; children: ReactNode }
   return (
     <div>
       <h1 className={SECTION_TITLE}>{title}</h1>
-      <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="mt-1 text-sm leading-relaxed text-ink-mute">
         {children}
       </p>
     </div>
@@ -800,7 +800,7 @@ function ProfileStep({
 
   if (!profiles) {
     return (
-      <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <p className="flex items-center justify-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </p>
     );
@@ -912,13 +912,13 @@ function TmdbStep({
 
       {confirmingSkip && !configured && (
         <div role="alert" className="space-y-2 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--surface)" }}>
-          <p className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <p className="flex items-center gap-2 text-sm font-semibold text-ink">
             <AlertTriangle size={16} className="text-warning" /> Without a key:
           </p>
-          <ul className="list-disc space-y-0.5 pl-6 text-sm" style={{ color: "var(--text-dim)" }}>
+          <ul className="list-disc space-y-0.5 pl-6 text-sm text-ink-dim">
             {TMDB_MISSING_EFFECTS.map((effect) => <li key={effect}>{effect}</li>)}
           </ul>
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>You can add one later in Settings → TMDB.</p>
+          <p className="text-sm text-ink-dim">You can add one later in Settings → TMDB.</p>
         </div>
       )}
 
@@ -1023,7 +1023,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
           Connect where you already keep track, and what you&apos;ve watched fills in on its own. You can add more later
           in Settings.
         </StepHeading>
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           History is kept per profile. You&apos;ll pick your profile when setup is done; then connect Trakt, Simkl,
           MDBList or a media server from Settings.
         </p>
@@ -1043,11 +1043,11 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
       </StepHeading>
 
       {available === null ? (
-        <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+        <p className="flex items-center gap-2 text-sm text-ink-mute">
           <DotSpinner size={16} /> Checking what this server offers…
         </p>
       ) : sources.length === 0 && !checkFailed ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           This server isn&apos;t set up for any history sources yet. You can add titles yourself from Search.
         </p>
       ) : sources.length === 0 ? null : (
@@ -1068,8 +1068,8 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
                     {source.icon}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold" style={{ color: "var(--text)" }}>{source.name}</span>
-                    <span className="block text-xs leading-snug" style={{ color: "var(--text-mute)" }}>{source.blurb}</span>
+                    <span className="block text-sm font-semibold text-ink">{source.name}</span>
+                    <span className="block text-xs leading-snug text-ink-mute">{source.blurb}</span>
                   </span>
                   <ChevronDown size={16} className={`flex-none transition-transform ${expanded ? "rotate-180" : ""}`} style={{ color: "var(--text-mute)" }} />
                 </button>
@@ -1095,8 +1095,8 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
           addon under Settings → Addon; none of them was offered here. They open
           in a new tab so the wizard keeps its place. */}
       <div className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
-        <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Or import</p>
-        <p className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="text-sm font-semibold text-ink">Or import</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-ink-mute">
           <a href="/settings?section=data" target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
             Import a file (Letterboxd, IMDb, Simkl export, Fetch backup)
           </a>{" "}
@@ -1142,7 +1142,7 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
       {paired.length > 0 && (
         <ul className="space-y-1" aria-label="TVs signed in">
           {paired.map(({ key, name }) => (
-            <li key={key} className="flex items-center gap-2 text-sm" style={{ color: "var(--text)" }}>
+            <li key={key} className="flex items-center gap-2 text-sm text-ink">
               <CheckCircle2 size={16} className="text-success" /> {name} is signed in.
             </li>
           ))}
@@ -1150,7 +1150,7 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
       )}
 
       <div className="flex items-start gap-3">
-        <Tv size={20} className="mt-1.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+        <Tv size={20} className="mt-1.5 flex-none text-ink-mute" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <PairingCodeForm
             onPaired={(name) => {
@@ -1163,7 +1163,7 @@ function TvStep({ onContinue, onBack, onSetUpTv }: { onContinue: () => void; onB
 
       {/* #1139: the step assumed a TV that already had Fetch on it and never
           said where the app comes from. */}
-      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs leading-relaxed text-ink-mute">
         Don&apos;t have Fetch on your TV yet?{" "}
         <a href={TV_APP_INSTALL_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2 hover:decoration-2">
           Get the TV app
@@ -1192,7 +1192,7 @@ function DoneStep({ tmdbConfigured, onFinish, onBack }: { tmdbConfigured: boolea
       </div>
       <div>
         <h1 className={SECTION_TITLE}>You're all set</h1>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-1 text-sm leading-relaxed text-ink-mute">
           {/* Only promises the trending starter when it can appear: it needs
               a TMDB key, and only shows on a Shelf with nothing on it yet. */}
           {tmdbConfigured
@@ -1424,7 +1424,7 @@ export function SetupWizard({
   if (!resumeChecked || !accountReady) {
     return (
       <WizardShell step={step} showProgress={false}>
-        <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+        <p className="flex items-center justify-center gap-2 text-sm text-ink-mute">
           <DotSpinner size={16} /> Connecting…
         </p>
       </WizardShell>
@@ -1476,7 +1476,7 @@ export function SetupWizard({
               </button>
             </>
           ) : (
-            <p className="flex items-center justify-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+            <p className="flex items-center justify-center gap-2 text-sm text-ink-mute">
               <DotSpinner size={16} /> Connecting…
             </p>
           )}

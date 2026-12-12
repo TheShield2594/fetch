@@ -597,7 +597,7 @@ export function SearchPage() {
         style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 90%, transparent)" }}
       >
         <div className="relative">
-          <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+          <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-mute" />
           <input
             value={filters.query}
             onChange={(e) => setFilters({ query: e.target.value })}
@@ -676,7 +676,7 @@ export function SearchPage() {
           )}
 
           {isSearching && (
-            <span className="ml-auto flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+            <span className="ml-auto flex items-center gap-2 text-sm text-ink-mute">
               <DotSpinner size={16} />
               Searching…
             </span>
@@ -880,12 +880,12 @@ export function SearchPage() {
               {/* The one sort control. It used to be in the filter panel and
                   again as a row of pills here, two controls for one setting. */}
               <div className="flex items-center justify-between gap-3">
-                <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+                <p className="meta-row text-ink-mute">
                   {shown.length} {shown.length === 1 ? "result" : "results"}
                   {hasMore ? " so far" : ""}
                 </p>
                 <div className="flex items-center gap-2">
-                  <label htmlFor={sortId} className="text-xs" style={{ color: "var(--text-mute)" }}>
+                  <label htmlFor={sortId} className="text-xs text-ink-mute">
                     Sort
                   </label>
                   <SelectField
@@ -914,7 +914,7 @@ export function SearchPage() {
               {query && filters.sort !== "relevance" && (
                 // (#1123) TMDB cannot sort a text search, so the sort covers
                 // what has loaded, not everything TMDB could return.
-                <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+                <p className="meta-row text-ink-mute">
                   Sorted within the results loaded so far.
                 </p>
               )}
@@ -985,7 +985,7 @@ function SearchBrowse({
             <h2 id="search-recent" className={KICKER} style={{ color: "var(--text-mute)" }}>
               Recent searches
             </h2>
-            <button type="button" onClick={onClearRecent} className="tap-target rounded text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus" style={{ color: "var(--text-mute)" }}>
+            <button type="button" onClick={onClearRecent} className="tap-target rounded text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute">
               Clear
             </button>
           </div>
@@ -1070,7 +1070,7 @@ function SearchBrowse({
             Trending this week
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            <p className="meta-row" style={{ color: "var(--text-mute)" }}>
+            <p className="meta-row text-ink-mute">
               Trending could not be loaded.
             </p>
             <button type="button" onClick={onRetryTrending} className="btn-secondary btn-sm">
@@ -1106,7 +1106,7 @@ function MatchedPeopleLine({ people }: { people: SearchPerson[] }) {
   const [first, second] = people;
   if (!first) return null;
   return (
-    <p className="text-sm" style={{ color: "var(--text-dim)" }} data-testid="matched-people">
+    <p className="text-sm text-ink-dim" data-testid="matched-people">
       Showing titles for{" "}
       {second ? (
         <>
@@ -1191,7 +1191,7 @@ function FilterSelect({
           <option key={opt.value} value={opt.value} title={opt.title}>{opt.label}</option>
         ))}
       </SelectField>
-      {hint && <p id={hintId} className="text-xs" style={{ color: "var(--text-mute)" }}>{hint}</p>}
+      {hint && <p id={hintId} className="text-xs text-ink-mute">{hint}</p>}
     </div>
   );
 }

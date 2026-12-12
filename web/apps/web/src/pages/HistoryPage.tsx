@@ -707,7 +707,7 @@ export function HistoryPage() {
         aria-label={`Edit date of ${watchEventLabel(event)}`}
         title="Edit date"
       >
-        <Clock aria-hidden="true" className="h-4 w-4" style={{ color: "var(--text-mute)" }} />
+        <Clock aria-hidden="true" className="h-4 w-4 text-ink-mute" />
       </button>
       <button
         type="button"
@@ -745,9 +745,9 @@ export function HistoryPage() {
         // — which a raw tag renders as a hole.
         <Poster src={event.poster} alt={watchEventTitle(event)} className="h-full w-full" sizes="56px" />
       ) : event.type === "movie" ? (
-        <Film className="h-5 w-5" style={{ color: "var(--text-mute)" }} />
+        <Film className="h-5 w-5 text-ink-mute" />
       ) : (
-        <Tv className="h-5 w-5" style={{ color: "var(--text-mute)" }} />
+        <Tv className="h-5 w-5 text-ink-mute" />
       )}
     </div>
   );
@@ -795,21 +795,21 @@ export function HistoryPage() {
           )}
           {rowPoster(event)}
           <div className="pointer-events-none relative min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+            <p className="truncate text-sm font-medium text-ink">
               {watchEventTitle(event)}
               {event.type === "episode" && event.season != null && event.episode != null && (
-                <span className="meta-row" style={{ color: "var(--text-mute)" }}>
+                <span className="meta-row text-ink-mute">
                   {" "}S{event.season}E{event.episode}
                 </span>
               )}
             </p>
-            <p className="meta-row flex items-center gap-2" style={{ color: "var(--text-mute)" }}>
+            <p className="meta-row flex items-center gap-2 text-ink-mute">
               {time && <time dateTime={event.watchedAt}>{time}</time>}
               {event.rewatch && <RewatchChip />}
               {rating != null && <MyRating rating={rating} />}
             </p>
             {event.note && editingNoteId !== event.id && (
-              <p className="mt-1 whitespace-pre-wrap text-xs italic" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-1 whitespace-pre-wrap text-xs italic text-ink-dim">
                 {event.note}
               </p>
             )}
@@ -852,13 +852,13 @@ export function HistoryPage() {
           {openOverlay(latest, title)}
           {rowPoster(latest)}
           <div className="pointer-events-none relative min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{title}</p>
-            <p className="meta-row truncate" style={{ color: "var(--text-dim)" }}>
+            <p className="truncate text-sm font-medium text-ink">{title}</p>
+            <p className="meta-row truncate text-ink-dim">
               {episodeRangeLabel(run)} · {run.length} episodes
             </p>
             {/* Wraps between its parts, never inside one: on a phone the time
                 range, the stars and the note count don't fit on a line. */}
-            <p className="meta-row flex flex-wrap items-center gap-x-2 [&>*]:whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
+            <p className="meta-row flex flex-wrap items-center gap-x-2 [&>*]:whitespace-nowrap text-ink-mute">
               {first && last && <span>{first === last ? last : `${first} – ${last}`}</span>}
               {latest.seriesRating != null && <MyRating rating={latest.seriesRating} />}
               {notes > 0 && (
@@ -899,8 +899,8 @@ export function HistoryPage() {
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="meta-row flex flex-wrap items-center gap-x-2" style={{ color: "var(--text-dim)" }}>
-                      <span className="font-medium" style={{ color: "var(--text)" }}>
+                    <p className="meta-row flex flex-wrap items-center gap-x-2 text-ink-dim">
+                      <span className="font-medium text-ink">
                         {event.season != null && event.episode != null ? `S${event.season} E${event.episode}` : "Episode"}
                       </span>
                       {timeOf(event) && <time dateTime={event.watchedAt}>{timeOf(event)}</time>}
@@ -908,7 +908,7 @@ export function HistoryPage() {
                       {event.rating != null && <MyRating rating={event.rating} />}
                     </p>
                     {event.note && editingNoteId !== event.id && (
-                      <p className="mt-0.5 whitespace-pre-wrap text-xs italic" style={{ color: "var(--text-dim)" }}>
+                      <p className="mt-0.5 whitespace-pre-wrap text-xs italic text-ink-dim">
                         {event.note}
                       </p>
                     )}
@@ -964,7 +964,7 @@ export function HistoryPage() {
             that happen to be loaded. */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[12rem] flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
             <input
               type="search"
               value={queryDraft}
@@ -982,7 +982,7 @@ export function HistoryPage() {
                 aria-label="Clear the title filter"
                 className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <X aria-hidden="true" className="h-4 w-4" style={{ color: "var(--text-mute)" }} />
+                <X aria-hidden="true" className="h-4 w-4 text-ink-mute" />
               </button>
             )}
           </div>
@@ -1011,7 +1011,7 @@ export function HistoryPage() {
         </div>
 
         {genre && (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-dim">
             <span>Only {genre}.</span>
             <button
               type="button"
@@ -1036,7 +1036,7 @@ export function HistoryPage() {
         )}
 
         {month && (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-dim">
             <span>From the end of {monthLabel(month)}, going back.</span>
             <button
               type="button"
@@ -1130,7 +1130,7 @@ export function HistoryPage() {
               {/* The day, and what it added up to. */}
               <h2 className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
                 <span className={KICKER} style={{ color: "var(--text-dim)" }}>{dayLabel(day.date, now)}</span>
-                <span className="meta-row" style={{ color: "var(--text-mute)" }}>{dayTotals(day)}</span>
+                <span className="meta-row text-ink-mute">{dayTotals(day)}</span>
               </h2>
               {/* One surface per day, with hairlines between the rows. Not
                   .glass-row on each: the group container is the .glass-panel,
@@ -1162,7 +1162,7 @@ export function HistoryPage() {
           className="glass-surface sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 shadow-e2 sm:bottom-4"
           style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 92%, transparent)" }}
         >
-          <p className="min-w-0 flex-1 text-sm font-medium" style={{ color: "var(--text)" }} aria-live="polite">
+          <p className="min-w-0 flex-1 text-sm font-medium text-ink" aria-live="polite">
             {selectedIds.size === 0 ? "Select watches" : `${selectedIds.size} selected`}
           </p>
           <button
@@ -1190,7 +1190,7 @@ export function HistoryPage() {
       {hasMore && (
         <div ref={sentinelRef} className="flex justify-center py-4">
           {loadingMore ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>Loading…</p>
+            <p className="text-sm text-ink-dim">Loading…</p>
           ) : loadMoreError ? (
             <p role="alert" className="flex flex-wrap items-center justify-center gap-3 text-sm text-danger">
               {loadMoreError}

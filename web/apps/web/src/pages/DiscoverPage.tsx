@@ -744,7 +744,7 @@ export function DiscoverPage() {
         <SectionError variant="page" message={error} onRetry={retryLoad}>
           {isAdmin && (
             <>
-              <p className="mt-2 text-sm" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-2 text-sm text-ink-dim">
                 API base: <span className="font-mono">{runtimeConfig.getApiBase()}</span>
               </p>
               <Link
@@ -1096,7 +1096,7 @@ export function DiscoverPage() {
           <SectionHeader title="Coming up">
             {seeAll("/calendar", "Full calendar")}
           </SectionHeader>
-          <p className="-mt-2 mb-3 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="-mt-2 mb-3 text-sm text-ink-dim">
             New episodes and releases from your library in the next two weeks
           </p>
           {calendar.loading && calendar.value.length === 0 ? (

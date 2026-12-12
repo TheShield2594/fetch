@@ -387,14 +387,14 @@ function EntryRow({
       </div>
       <div className="min-w-0 flex-1">
         <p className={`flex min-w-0 items-center gap-2 ${stackFromSm ? "sm:flex-wrap sm:gap-1" : ""}`}>
-          <span className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{entry.seriesName}</span>
+          <span className="truncate text-sm font-semibold text-ink">{entry.seriesName}</span>
           {badge && (
             <span className="flex-none rounded-full bg-accent-500 px-2 py-0.5 text-2xs font-semibold text-accent-on">
               {badge}
             </span>
           )}
         </p>
-        <p className="meta-row mt-0.5 truncate" style={{ color: "var(--text-dim)" }}>{entryCaption(entry)}</p>
+        <p className="meta-row mt-0.5 truncate text-ink-dim">{entryCaption(entry)}</p>
       </div>
     </button>
   );
@@ -443,7 +443,7 @@ function DayEntriesModal({
         <div className="flex flex-none items-center justify-between border-b px-5 py-4" style={{ borderColor: "var(--border)" }}>
           <div className="min-w-0">
             <h2 id="calendar-day-modal-title" className={`truncate ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>{longDate(date)}</h2>
-            <p className="meta-row" style={{ color: "var(--text-mute)" }}>{countLabel(entries)}</p>
+            <p className="meta-row text-ink-mute">{countLabel(entries)}</p>
           </div>
           <button
             type="button"
@@ -1084,7 +1084,7 @@ export function CalendarPage() {
                     <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
                       {bucket.label}
                       {singleDay && bucket.days[0] && (
-                        <span className="meta ml-2 font-normal" style={{ color: "var(--text-mute)" }}>
+                        <span className="meta ml-2 font-normal text-ink-mute">
                           {bucket.days[0].date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
                         </span>
                       )}
@@ -1165,7 +1165,7 @@ export function CalendarPage() {
           </div>
 
           {(atEarliestWeek || atLatestWeek) && (
-            <p id="calendar-range-note" className="-mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p id="calendar-range-note" className="-mt-3 text-xs text-ink-mute">
               The calendar reaches a year either way from this month.
             </p>
           )}
@@ -1250,7 +1250,7 @@ export function CalendarPage() {
           </div>
 
           {(atEarliestMonth || atLatestMonth) && (
-            <p id="calendar-range-note" className="-mt-3 text-xs" style={{ color: "var(--text-mute)" }}>
+            <p id="calendar-range-note" className="-mt-3 text-xs text-ink-mute">
               The calendar reaches a year either way from this month.
             </p>
           )}
@@ -1376,7 +1376,7 @@ export function CalendarPage() {
                                     </span>
                                   ))}
                                   {more > 0 && (
-                                    <span className="meta font-semibold" style={{ color: "var(--text-mute)" }}>+{more}</span>
+                                    <span className="meta font-semibold text-ink-mute">+{more}</span>
                                   )}
                                 </span>
                               </button>

@@ -73,7 +73,7 @@ export function SharedSetupPage() {
   };
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-3xl px-5 py-8 sm:px-8" style={{ color: "var(--text)" }}>
+    <main className="mx-auto min-h-dvh w-full max-w-3xl px-5 py-8 sm:px-8 text-ink">
       {state.status === "loading" && (
         <p className="flex items-center gap-2 text-sm" style={dim}>
           <DotSpinner size={16} /> Loading the shared setup…

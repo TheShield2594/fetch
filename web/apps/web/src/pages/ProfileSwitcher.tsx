@@ -76,7 +76,7 @@ function Shell({
           <div className="flex w-full max-w-4xl items-center justify-between">
             <div className="flex items-center gap-2.5">
               <BrandMark className="h-8 w-8 flex-none" />
-              <BrandWordmark className="h-4 w-auto" style={{ color: "var(--text)" }} />
+              <BrandWordmark className="h-4 w-auto text-ink" />
             </div>
             <button
               type="button"
@@ -202,7 +202,7 @@ function PinPrompt({
         <ProfileAvatar profile={profile} size="xl" />
         <div>
           <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>Enter PIN for {profile.name}</Heading>
-          <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>This profile is PIN-protected.</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-mute">This profile is PIN-protected.</p>
         </div>
       </div>
       <div className="flex flex-col items-center gap-3">
@@ -263,7 +263,7 @@ function PinPrompt({
           Forgot PIN?
         </button>
       ) : (
-        <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="text-xs text-ink-mute">
           Forgot the PIN? Whoever runs this Fetch server can clear it.
         </p>
       )}
@@ -380,7 +380,7 @@ function ProfilePicker({
             >
               <Plus className="h-8 w-8 sm:h-10 sm:w-10" aria-hidden="true" />
             </span>
-            <span className="text-base font-semibold" style={{ color: "var(--text-dim)" }}>Add profile</span>
+            <span className="text-base font-semibold text-ink-dim">Add profile</span>
           </button>
         </li>
       </ul>
@@ -521,7 +521,7 @@ export function ProfileSwitcher({ onSelected, onClose }: { onSelected: (profile:
     return (
       <Shell onClose={onClose} onExiting={cancelFlows}>
         <Heading className="sr-only">Profiles</Heading>
-        <div className="flex items-center justify-center gap-2 py-6 text-sm" style={{ color: "var(--text-mute)" }}>
+        <div className="flex items-center justify-center gap-2 py-6 text-sm text-ink-mute">
           <DotSpinner size={16} /> Loading profiles…
         </div>
       </Shell>

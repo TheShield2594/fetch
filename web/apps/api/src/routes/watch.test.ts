@@ -366,6 +366,13 @@ describe("watch routes", () => {
   });
 
   describe("PATCH /watch/:eventId", () => {
+    it("keeps its sentence for a bodyless edit", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "PATCH", url: "/watch/33333333-3333-4333-8333-333333333333" });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "Send at least one of note, watchedAt or dateUnknown" });
+    });
+
     it("404s when the event doesn't belong to this profile", async () => {
       prismaMock.watchEvent.findFirst.mockResolvedValue(null);
       const app = await buildApp();

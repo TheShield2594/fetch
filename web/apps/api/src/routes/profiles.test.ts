@@ -95,6 +95,13 @@ describe("profiles routes", () => {
   });
 
   describe("POST /profiles", () => {
+    it("keeps its sentence for a bodyless create", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/profiles" });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "name is required" });
+    });
+
     it("rejects a missing name", async () => {
       const app = await buildApp();
       const response = await app.inject({ method: "POST", url: "/profiles", payload: {} });

@@ -17,6 +17,8 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     clearProfileData(request, reply)
   );
 
+  // No body schema: the body is an export file, which the importer reads and
+  // explains in its own words, as the account and CSV imports below do.
   app.post<{ Body: unknown }>("/import", async (request, reply) => {
     const result = await importIntoProfile(request, requireProfileId(request), request.body);
     if (!result.ok) return reply.code(result.status).send(result.body);

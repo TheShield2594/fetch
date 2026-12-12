@@ -6,7 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { stringParams, stringQuery, uuidSchema, parsedFields } from "../lib/request-schema.js";
+import { stringParams, stringQuery, uuidSchema, parsedFields, optionalBody } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
@@ -190,9 +190,14 @@ type WatchPatternRow = {
   plays: bigint;
 };
 
-const BY_EVENT_ID = {
-  schema: { params: { type: "object", required: ["eventId"], properties: { eventId: uuidSchema } } },
-} as const;
+const EVENT_ID_PARAMS = { type: "object", required: ["eventId"], properties: { eventId: uuidSchema } } as const;
+const BY_EVENT_ID = { schema: { params: EVENT_ID_PARAMS } };
+
+// These bodies' fields are parsed by the handlers, whose sentences name what
+// each needs; a missing body reads as an empty one, as it always has.
+const EDIT_OPTIONS = optionalBody(parsedFields("note", "watchedAt", "dateUnknown"), { params: EVENT_ID_PARAMS });
+const DELETE_MANY_OPTIONS = optionalBody(parsedFields("ids"));
+const MERGE_OPTIONS = optionalBody(parsedFields("groups"));
 
 const watchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -210,6 +215,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     name?: unknown;
     poster?: unknown;
   } | null;
+  // No body schema: a missing body answers "type and imdbId are required",
+  // where a schema would say "body must be an object", and the field checks
+  // normalise as well as validate (content ids, dates, play counts).
   app.post<{ Body: LogWatchBody }>("/watch", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "type and imdbId are required" });
@@ -324,7 +332,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // match nothing, an unhandled driver error and a 500 where the caller sent a
   // bad request.
   type PatchBody = { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null;
-  app.patch<{ Params: { eventId: string }; Body: PatchBody }>("/watch/:eventId", BY_EVENT_ID, async (request, reply) => {
+  app.patch<{ Params: { eventId: string }; Body: PatchBody }>("/watch/:eventId", EDIT_OPTIONS, async (request, reply) => {
     const { eventId } = request.params;
     const profileId = requireProfileId(request);
     const body = request.body;
@@ -431,7 +439,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // series progress they feed agree afterwards. `deleted` says how many rows
   // this profile actually lost, which can be fewer than `ids.length` when
   // the list moved between picking and pressing.
-  app.post<{ Body: { ids?: unknown } | null }>("/watch/delete", async (request, reply) => {
+  app.post<{ Body: { ids?: unknown } | null }>("/watch/delete", DELETE_MANY_OPTIONS, async (request, reply) => {
     const profileId = requireProfileId(request);
     const body = request.body;
     const ids = body?.ids;
@@ -480,7 +488,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.get("/watch/duplicates", async (request) => listDuplicateGroups(requireProfileId(request)));
 
   // Merges the groups the person confirmed: `{ groups: [[id, id, …], …] }`.
-  app.post<{ Body: { groups?: unknown } | null }>("/watch/duplicates/merge", async (request, reply) => {
+  app.post<{ Body: { groups?: unknown } | null }>("/watch/duplicates/merge", MERGE_OPTIONS, async (request, reply) => {
     const body = request.body;
     const groups = body?.groups;
     if (

@@ -43,7 +43,7 @@ import {
 } from "../lib/pairing-hub.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireDevice } from "../lib/device-gate.js";
-import { stringParams } from "../lib/request-schema.js";
+import { stringParams, optionalBody, parsedFields } from "../lib/request-schema.js";
 
 /** How long a code shown on the TV can be confirmed for. */
 export const PAIRING_TTL_MS = 5 * 60 * 1000;
@@ -377,7 +377,8 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
 
   app.patch<{ Params: { id: string }; Body: { name?: unknown } | undefined }>(
     "/devices/:id",
-    OWNER_BY_ID,
+    // The website's rename. The name keeps its own check and sentence.
+    { ...optionalBody(parsedFields("name"), { params: stringParams("id") }), preHandler: requireOwnerToken },
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       const body = request.body ?? {};

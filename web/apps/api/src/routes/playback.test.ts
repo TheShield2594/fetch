@@ -114,6 +114,15 @@ describe("playback routes", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/playback?type=series" });
       expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "type must be one of: movie, episode" });
+    });
+
+    it("refuses a repeated type rather than reading one of them", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback?type=movie&type=episode" });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "type must be a string" });
+      expect(prismaMock.playbackProgress.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -254,6 +263,14 @@ describe("playback routes", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/playback/tt0903747?season=2" });
       expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "season and episode must be given together" });
+    });
+
+    it("refuses a repeated season", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: "/playback/tt0903747?season=1&season=2&episode=3" });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "season must be a string" });
     });
 
     it("rejects a non-numeric episode", async () => {
@@ -451,6 +468,7 @@ describe("playback routes", () => {
       const response = await app.inject({ method: "DELETE", url: "/playback/tt0111161" });
 
       expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "id must be a valid UUID" });
       expect(prismaMock.playbackProgress.deleteMany).not.toHaveBeenCalled();
     });
   });

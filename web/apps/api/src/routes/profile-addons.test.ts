@@ -218,6 +218,20 @@ describe("profile addon routes", () => {
     );
   });
 
+  it.each([
+    ["PATCH", "", { enabled: false }],
+    ["POST", "/refresh", undefined],
+    ["DELETE", "", undefined],
+  ] as const)("refuses a malformed addon id on %s before looking it up", async (method, suffix, payload) => {
+    const app = await buildApp();
+    const url = `/profiles/${PROFILE_ID}/addons/not-a-uuid${suffix}`;
+    const response = await app.inject(payload ? { method, url, payload } : { method, url });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "addonId must be a valid UUID" });
+    expect(prismaMock.profileAddon.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.profileAddon.deleteMany).not.toHaveBeenCalled();
+  });
+
   describe("PUT /profiles/:id/addons/order", () => {
     it("rewrites every position", async () => {
       prismaMock.profileAddon.findMany.mockResolvedValue([row(), row({ id: OTHER_ID, manifestUrl: URL_B })]);

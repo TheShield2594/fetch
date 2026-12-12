@@ -1136,8 +1136,7 @@ export function CalendarPage() {
                 onClick={() => setWeek(addDays(weekCursor, -7))}
                 aria-label="Previous week"
                 aria-describedby={atEarliestWeek ? "calendar-range-note" : undefined}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent border border-line text-ink-dim"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1147,16 +1146,14 @@ export function CalendarPage() {
                 onClick={() => setWeek(addDays(weekCursor, 7))}
                 aria-label="Next week"
                 aria-describedby={atLatestWeek ? "calendar-range-note" : undefined}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent border border-line text-ink-dim"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setWeek(thisWeek)}
-                className="ml-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)]"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="ml-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)] border border-line text-ink-dim"
               >
                 This week
               </button>
@@ -1185,7 +1182,7 @@ export function CalendarPage() {
                 const isToday = date.getTime() === today.getTime();
                 return (
                   <li key={dateKey(date)} className="min-w-0 space-y-1.5">
-                    <h3 className="flex items-baseline gap-1.5 sm:flex-col sm:items-center sm:gap-0.5 sm:pb-1" style={{ borderBottom: "1px solid var(--border)" }}>
+                    <h3 className="flex items-baseline gap-1.5 sm:flex-col sm:items-center sm:gap-0.5 sm:pb-1 border-b border-line">
                       <span className="sr-only">{longDate(date)}{isToday ? " (today)" : ""}</span>
                       <span aria-hidden="true" className={`${MICRO_LABEL} text-ink-mute`}>
                         {date.toLocaleDateString(undefined, { weekday: "short" })}
@@ -1221,8 +1218,7 @@ export function CalendarPage() {
                 onClick={() => setMonth(addMonths(monthCursor, -1))}
                 aria-label="Previous month"
                 aria-describedby={atEarliestMonth ? "calendar-range-note" : undefined}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent border border-line text-ink-dim"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1232,16 +1228,14 @@ export function CalendarPage() {
                 onClick={() => setMonth(addMonths(monthCursor, 1))}
                 aria-label="Next month"
                 aria-describedby={atLatestMonth ? "calendar-range-note" : undefined}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-strong)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent border border-line text-ink-dim"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setMonth(startOfMonth(today))}
-                className="ml-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)]"
-                style={{ border: "1px solid var(--border)", color: "var(--text-dim)" }}
+                className="ml-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)] border border-line text-ink-dim"
               >
                 Today
               </button>
@@ -1265,12 +1259,11 @@ export function CalendarPage() {
             </EmptyState>
           ) : (
             <div
-              className="overflow-hidden rounded-2xl"
-              style={{ border: "1px solid var(--border)" }}
+              className="overflow-hidden rounded-2xl border border-line"
               role={loading ? undefined : "table"}
               aria-label={loading ? undefined : `What's coming in ${monthTitle}`}
             >
-              <div role={loading ? undefined : "rowgroup"} style={{ borderBottom: "1px solid var(--border)" }}>
+              <div role={loading ? undefined : "rowgroup"} className="border-b border-line">
                 <div className="grid grid-cols-7" role={loading ? undefined : "row"}>
                   {weekdayHeaders(weekStart).map(({ label, full }) => (
                     <div

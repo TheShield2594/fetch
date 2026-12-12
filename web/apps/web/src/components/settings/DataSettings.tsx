@@ -478,7 +478,7 @@ export function DataSettings() {
         </button>
       </div>
 
-      <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="space-y-4 pt-5 border-t border-line">
         <div>
           <p className="text-sm font-semibold text-ink-dim">Export all profiles</p>
           <p className="text-sm leading-relaxed text-ink-dim">
@@ -492,7 +492,7 @@ export function DataSettings() {
         {exportAllResult && <p role="status" className="flex items-center gap-2 text-sm text-success"><Check size={16} /> {exportAllResult}</p>}
       </div>
 
-      <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="space-y-4 pt-5 border-t border-line">
         <div>
           <p className="text-sm font-semibold text-ink-dim">Import into {profileName}</p>
           <p className="text-sm leading-relaxed text-ink-dim">
@@ -572,7 +572,7 @@ export function DataSettings() {
         {importError && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {importError}</p>}
       </div>
 
-      <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="space-y-4 pt-5 border-t border-line">
         <div>
           <p className="text-sm font-semibold text-ink-dim">Import from another tracker</p>
           <p className="text-sm leading-relaxed text-ink-dim">
@@ -627,17 +627,17 @@ export function DataSettings() {
         {externalError && <p role="alert" className="flex items-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {externalError}</p>}
       </div>
 
-      <div className="pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="pt-5 border-t border-line">
         <StremioImportSection profileName={profileName} />
       </div>
 
-      <div className="pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="pt-5 border-t border-line">
         <DuplicateWatchesSection profileName={profileName} />
       </div>
 
       {/* Short of deleting the profile, the only way to start a profile's
           history or ratings over. */}
-      <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="space-y-4 pt-5 border-t border-line">
         <div>
           <p className="text-sm font-semibold text-ink-dim">Clear history or ratings</p>
           <p className="text-sm leading-relaxed text-ink-dim">

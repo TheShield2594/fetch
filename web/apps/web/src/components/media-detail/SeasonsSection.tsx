@@ -127,8 +127,7 @@ function EpisodeMenu({
           id={panelId}
           role="group"
           aria-label={`More for ${episodeName}`}
-          className="absolute right-0 z-30 mt-1 w-64 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl shadow-e2"
-          style={{ background: "var(--bg-0)", border: "1px solid var(--border)" }}
+          className="absolute right-0 z-30 mt-1 w-64 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl shadow-e2 bg-page-0 border border-line"
         >
           <button
             type="button"
@@ -1235,7 +1234,7 @@ export function SeasonsSection({
               </div>
 
               {isExpanded && (
-                <div style={{ borderTop: "1px solid var(--border)" }}>
+                <div className="border-t border-line">
                   {episodesLoading[s.seasonNumber] ? (
                     <div className="space-y-1.5 p-2">
                       {[1, 2, 3].map((i) => <div key={i} className="skeleton h-9 rounded-lg" />)}

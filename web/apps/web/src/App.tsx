@@ -639,8 +639,7 @@ function AppShell({
         // `not-sr-only` zeroes the padding it restores, so the box has to be
         // rebuilt under the same variant rather than set unconditionally.
         // `focus-visible`, so it shows for the keyboard only (#1099).
-        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-blocking focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        style={{ background: "var(--bg-1)", color: "var(--text)", border: "1px solid var(--border-strong)" }}
+        className="sr-only rounded-xl text-sm font-semibold shadow-e2 focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-blocking focus-visible:px-4 focus-visible:py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus bg-page-1 text-ink border border-line-strong"
       >
         {t("shell.app.skipToContent")}
       </a>

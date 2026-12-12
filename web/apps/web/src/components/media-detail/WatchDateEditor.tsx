@@ -79,8 +79,7 @@ export function WatchDateEditor({
             setValue(e.target.value);
             setError(null);
           }}
-          className="h-9 w-full rounded-lg px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50"
-          style={{ border: "1px solid var(--border)", background: "var(--bg-0)", color: "var(--text)" }}
+          className="h-9 w-full rounded-lg px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 border border-line bg-page-0 text-ink"
         />
       </div>
       <label className="flex h-9 items-center gap-2 text-sm text-ink-dim">

@@ -64,8 +64,7 @@ export function ShelfTagChip({
   if (!name) return null;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1 text-xs font-medium"
-      style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
+      className="inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1 text-xs font-medium border border-line bg-surface-strong text-ink"
     >
       {name}
       <button

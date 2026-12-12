@@ -183,7 +183,7 @@ export function TrackerSignInSettings({
       )}
 
       {status?.pending && !status.connected && (
-        <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+        <div className="space-y-2 rounded-xl p-3 border border-line bg-page-1">
           <p>
             Go to{" "}
             <a href={status.pending.verificationUrlComplete ?? status.pending.verificationUrl} target="_blank" rel="noopener noreferrer" className="underline">

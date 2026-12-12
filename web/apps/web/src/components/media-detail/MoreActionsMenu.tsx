@@ -111,15 +111,14 @@ export function MoreActionsMenu({
           id={panelId}
           role="group"
           aria-label="More actions"
-          className="absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl shadow-e2"
-          style={{ background: "var(--bg-0)", border: "1px solid var(--border)" }}
+          className="absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-xl shadow-e2 bg-page-0 border border-line"
         >
           {onShare && <MenuItem icon={Share2} label="Share…" onSelect={choose(onShare)} />}
           <MenuItem icon={Link2} label="Copy link" onSelect={choose(onCopyLink)} />
           {/* No confirm on either: both are undone from the toast the panel
               raises, and dropping from this same item too. */}
           {onMarkUnwatched && (
-            <div style={{ borderTop: "1px solid var(--border)" }}>
+            <div className="border-t border-line">
               <MenuItem
                 icon={EyeOff}
                 label="Mark unwatched"
@@ -129,7 +128,7 @@ export function MoreActionsMenu({
             </div>
           )}
           {drop && (
-            <div style={{ borderTop: "1px solid var(--border)" }}>
+            <div className="border-t border-line">
               <MenuItem
                 icon={drop.isDropped ? Undo2 : X}
                 label={drop.isDropped ? "Undrop this show" : "Drop this show"}

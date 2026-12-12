@@ -129,8 +129,7 @@ function WizardShell({
         )}
 
         <div
-          className="rounded-2xl p-6 shadow-e1"
-          style={{ border: "1px solid var(--border)", backgroundColor: "var(--bg-0)" }}
+          className="rounded-2xl p-6 shadow-e1 border border-line bg-page-0"
         >
           {children}
         </div>

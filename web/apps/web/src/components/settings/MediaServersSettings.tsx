@@ -109,7 +109,7 @@ function ServerRow({ server, onChange }: { server: MediaServer; onChange: () => 
   };
 
   return (
-    <li className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
+    <li className="space-y-2 rounded-xl p-3 border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-ink">{label}</p>
@@ -355,7 +355,7 @@ export function MediaServersSettings() {
         <div className="space-y-2">
           <p className="text-sm font-medium text-ink">Plex</p>
           {plexLink ? (
-            <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+            <div className="space-y-2 rounded-xl p-3 border border-line bg-page-1">
               <p>
                 Go to{" "}
                 <a href={plexLink.linkUrl} target="_blank" rel="noopener noreferrer" className="underline">

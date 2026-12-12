@@ -88,6 +88,16 @@ describe("useResource", () => {
     expect(result.current.data).toBe("new");
   });
 
+  it("lets the page change what it loaded without asking again", async () => {
+    const load = vi.fn(async () => ["a", "b"]);
+    const { result } = renderHook(() => useResource(load, "Couldn't load"));
+    await waitFor(() => expect(result.current.data).toEqual(["a", "b"]));
+
+    act(() => result.current.setData((prev) => prev?.filter((item) => item !== "a")));
+    expect(result.current).toMatchObject({ data: ["b"], loading: false, error: null });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("aborts on unmount and sets nothing afterwards", async () => {
     const answer = deferred<string>();
     let signal: AbortSignal | undefined;

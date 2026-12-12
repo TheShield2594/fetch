@@ -1,8 +1,9 @@
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { type FormEvent, useId, useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, Check, Copy, Download, KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 import { api, ApiError, type SecondFactor, type TotpStatus } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { encodeQr, qrSvgPath } from "../../utils/qrCode";
 import { ConfirmReview } from "../ConfirmReview";
@@ -284,30 +285,21 @@ function Reauth({
   );
 }
 
+const loadTotpStatus = async (): Promise<TotpStatus> => api.getTotpStatus();
+
 /**
  * Settings → Account → Two-factor sign-in (#564). Optional and off by default:
  * a server only on the home network has little to gain from it, one reachable
  * from the internet a lot.
  */
 export function TwoFactorSettings({ username, onChanged }: { username: string | null; onChanged: () => void }) {
-  const [status, setStatus] = useState<TotpStatus | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const totp = useResource(loadTotpStatus, "Could not load two-factor sign-in.");
+  const status = totp.data ?? null;
+  const loadError = totp.error;
+  const load = totp.reload;
   const [mode, setMode] = useState<"idle" | "enrol" | "disable" | "regenerate">("idle");
   const [codes, setCodes] = useState<string[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api.getTotpStatus());
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(userMessage(err, "Could not load two-factor sign-in."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   if (codes) {
     return (
@@ -316,7 +308,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
         username={username}
         onDone={() => {
           setCodes(null);
-          void load();
+          load();
         }}
       />
     );
@@ -326,7 +318,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
         <AlertCircle size={16} /> {loadError}
-        <button type="button" className="btn-secondary btn-sm" onClick={() => void load()}>
+        <button type="button" className="btn-secondary btn-sm" onClick={load}>
           <RefreshCw size={14} /> Retry
         </button>
       </div>
@@ -388,7 +380,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
             setMode("idle");
             setNotice("Two-factor sign-in is off.");
             onChanged();
-            await load();
+            load();
           }}
           onCancel={() => setMode("idle")}
         />

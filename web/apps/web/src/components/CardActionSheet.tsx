@@ -160,7 +160,7 @@ export function CardActionSheet({
             )}
             {onOpen && (
               <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
-                <button type="button" onClick={onOpen} className={row} style={{ color: "var(--text)" }}>
+                <button type="button" onClick={onOpen} className={`${row} text-ink`}>
                   <Info aria-hidden="true" className={icon} style={iconStyle} />
                   Open details
                 </button>
@@ -174,7 +174,7 @@ export function CardActionSheet({
                   className={row}
                   style={{ color: "var(--text)" }}
                 >
-                  <CircleMinus aria-hidden="true" className={icon} style={{ color: "var(--text-mute)" }} />
+                  <CircleMinus aria-hidden="true" className={`${icon} text-ink-mute`} />
                   {remove.label}
                 </button>
               </li>

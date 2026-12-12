@@ -207,7 +207,7 @@ function NewPinFields({
   return (
     <div className="space-y-3">
       <div>
-        <label htmlFor={pinId} className={LABEL} style={{ color: "var(--text)" }}>{label}</label>
+        <label htmlFor={pinId} className={`${LABEL} text-ink`}>{label}</label>
         <p id={hintId} className="mt-0.5 text-xs text-ink-mute">{MIN_PIN_LENGTH}–{MAX_PIN_LENGTH} digits</p>
         <div className="mt-2">
           <PinField
@@ -228,7 +228,7 @@ function NewPinFields({
       </div>
       {pin.length >= MIN_PIN_LENGTH && (
         <div>
-          <label htmlFor={confirmId} className={LABEL} style={{ color: "var(--text)" }}>Type it again</label>
+          <label htmlFor={confirmId} className={`${LABEL} text-ink`}>Type it again</label>
           <div className="mt-2 flex items-center gap-3">
             <PinField
               id={confirmId}
@@ -391,7 +391,7 @@ function PinSection({
         <form onSubmit={submit} className="space-y-4">
           {needsCurrentField && (
             <div>
-              <label htmlFor={currentId} className={LABEL} style={{ color: "var(--text)" }}>Current PIN</label>
+              <label htmlFor={currentId} className={`${LABEL} text-ink`}>Current PIN</label>
               {/* Any text: a PIN chosen before the 4–8 digit rule still has to work. */}
               <input
                 id={currentId}
@@ -576,7 +576,7 @@ function DeleteSection({
           )}
           {askPin && (
             <div>
-              <label htmlFor={pinId} className={LABEL} style={{ color: "var(--text)" }}>PIN for {profile.name}, to confirm</label>
+              <label htmlFor={pinId} className={`${LABEL} text-ink`}>PIN for {profile.name}, to confirm</label>
               <input
                 id={pinId}
                 autoFocus
@@ -864,7 +864,7 @@ export function ProfileSheet({
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6">
           {needsPin && (
             <div className="space-y-2 rounded-xl border p-4" style={{ borderColor: "var(--border-strong)", background: "var(--surface)" }}>
-              <label htmlFor={unlockId} className={LABEL} style={{ color: "var(--text)" }}>
+              <label htmlFor={unlockId} className={`${LABEL} text-ink`}>
                 <Lock size={12} className="mr-1 inline" aria-hidden="true" />
                 {saved.name}&apos;s PIN
               </label>
@@ -888,7 +888,7 @@ export function ProfileSheet({
 
           <section className="space-y-4" aria-label="Name and picture">
             <div>
-              <label htmlFor={nameId} className={LABEL} style={{ color: "var(--text)" }}>Name</label>
+              <label htmlFor={nameId} className={`${LABEL} text-ink`}>Name</label>
               <input
                 id={nameId}
                 aria-invalid={errorField === "name" || undefined}
@@ -931,7 +931,7 @@ export function ProfileSheet({
               }
             />
             <div>
-              <label htmlFor={`${nameId}-rating`} className={LABEL} style={{ color: "var(--text)" }}>Highest rating allowed on the TV</label>
+              <label htmlFor={`${nameId}-rating`} className={`${LABEL} text-ink`}>Highest rating allowed on the TV</label>
               <SelectField
                 id={`${nameId}-rating`}
                 value={draft.parental.maxRating ?? ""}
@@ -968,7 +968,7 @@ export function ProfileSheet({
               <fieldset className="space-y-3" disabled={parentalLocked}>
                 <legend className="sr-only">Kids rules</legend>
                 <div>
-                  <label htmlFor={`${nameId}-autoplay`} className={LABEL} style={{ color: "var(--text)" }}>Autoplay in a row</label>
+                  <label htmlFor={`${nameId}-autoplay`} className={`${LABEL} text-ink`}>Autoplay in a row</label>
                   <SelectField
                     id={`${nameId}-autoplay`}
                     value={draft.rules.autoplayEpisodeCap ?? ""}
@@ -1009,7 +1009,7 @@ export function ProfileSheet({
                   description="Videos chosen by YouTube Kids. No search, no sign-in."
                 />
                 <div>
-                  <label htmlFor={`${nameId}-daily`} className={LABEL} style={{ color: "var(--text)" }}>Daily screen time</label>
+                  <label htmlFor={`${nameId}-daily`} className={`${LABEL} text-ink`}>Daily screen time</label>
                   <SelectField
                     id={`${nameId}-daily`}
                     value={draft.rules.dailyMinutes ?? ""}
@@ -1040,7 +1040,7 @@ export function ProfileSheet({
                 {hasBedtime && (
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor={`${nameId}-bed-from`} className={LABEL} style={{ color: "var(--text)" }}>From</label>
+                      <label htmlFor={`${nameId}-bed-from`} className={`${LABEL} text-ink`}>From</label>
                       <input
                         id={`${nameId}-bed-from`}
                         type="time"
@@ -1054,7 +1054,7 @@ export function ProfileSheet({
                       />
                     </div>
                     <div>
-                      <label htmlFor={`${nameId}-bed-until`} className={LABEL} style={{ color: "var(--text)" }}>Until</label>
+                      <label htmlFor={`${nameId}-bed-until`} className={`${LABEL} text-ink`}>Until</label>
                       <input
                         id={`${nameId}-bed-until`}
                         type="time"

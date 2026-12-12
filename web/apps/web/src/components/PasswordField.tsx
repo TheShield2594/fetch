@@ -82,7 +82,7 @@ export function PasswordField({
     .join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className={FIELD_LABEL_CLASS} style={{ color: "var(--text)" }}>
+      <label htmlFor={id} className={`${FIELD_LABEL_CLASS} text-ink`}>
         {label}
       </label>
       <div className="relative mt-1.5">

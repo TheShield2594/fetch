@@ -185,7 +185,7 @@ export function CreateProfileFlow({
           <ProfileAvatar profile={created} size="xl" />
         </div>
         <div>
-          <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>{created.name} is ready</Heading>
+          <Heading className={`${SECTION_TITLE} text-ink`}>{created.name} is ready</Heading>
           <p className="mt-1 text-sm leading-relaxed text-ink-mute">
             Switch to {created.name} now?{created.hasPin ? " The PIN you just set opens it from now on." : ""}
           </p>
@@ -207,7 +207,7 @@ export function CreateProfileFlow({
   return (
     <form onSubmit={submit} className="space-y-5">
       <div>
-        <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>{title}</Heading>
+        <Heading className={`${SECTION_TITLE} text-ink`}>{title}</Heading>
         <p className="mt-1 text-sm leading-relaxed text-ink-mute">{subtitle}</p>
       </div>
 

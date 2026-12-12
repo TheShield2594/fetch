@@ -247,11 +247,11 @@ export function PosterCard({
       {children}
       {captionTitle !== null && (
         <>
-          <p className={CARD_TITLE} style={{ color: "var(--text)" }}>
+          <p className={`${CARD_TITLE} text-ink`}>
             {captionTitle}
           </p>
           {(meta || rating) && (
-            <p className={CARD_META} style={{ color: "var(--text-mute)" }}>
+            <p className={`${CARD_META} text-ink-mute`}>
               {meta}
               {meta && rating && " · "}
               {rating && <CardRatingMark rating={rating} />}

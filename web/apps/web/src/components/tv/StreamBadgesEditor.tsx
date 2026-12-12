@@ -739,7 +739,7 @@ export function StreamBadgesEditor({
     <div className="space-y-4">
       <section className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }} aria-label="Badge packs">
         <div>
-          <h5 className={subHeading} style={{ color: "var(--text)" }}>
+          <h5 className={`${subHeading} text-ink`}>
             Packs ({rules.imports.length} of {STREAM_BADGE_IMPORT_LIMIT})
           </h5>
           <p className="mt-0.5 text-xs text-ink-mute">
@@ -922,7 +922,7 @@ export function StreamBadgesEditor({
 
       {rules.imports.length > 0 && (
         <section className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }} aria-label="Badge preview">
-          <h5 className={subHeading} style={{ color: "var(--text)" }}>
+          <h5 className={`${subHeading} text-ink`}>
             Preview
           </h5>
           <BadgePreview rules={rules} placement={placement} showFileSize={showFileSize} showAddon={showAddon} />

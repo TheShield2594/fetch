@@ -1013,7 +1013,7 @@ export function CalendarPage() {
               (#1313). Its cards are the agenda's, tick and all. */}
           {airedUnwatched.length > 0 && (
             <section aria-labelledby="calendar-aired-unwatched" className="space-y-3">
-              <h2 id="calendar-aired-unwatched" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+              <h2 id="calendar-aired-unwatched" className={`${SECTION_TITLE} text-ink`}>
                 Aired, not watched
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1081,7 +1081,7 @@ export function CalendarPage() {
                 const singleDay = bucket.label === "Today" || bucket.label === "Tomorrow";
                 return (
                   <section key={bucket.label} aria-label={bucket.label} className="space-y-3">
-                    <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+                    <h2 className={`${SECTION_TITLE} text-ink`}>
                       {bucket.label}
                       {singleDay && bucket.days[0] && (
                         <span className="meta ml-2 font-normal text-ink-mute">
@@ -1097,7 +1097,7 @@ export function CalendarPage() {
                       {bucket.days.map((day) => (
                         <div key={dateKey(day.date)} className="min-w-0 space-y-2">
                           {!singleDay && (
-                            <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>{day.label}</h3>
+                            <h3 className={`${KICKER} text-ink-mute`}>{day.label}</h3>
                           )}
                           <div
                             className={
@@ -1161,7 +1161,7 @@ export function CalendarPage() {
                 This week
               </button>
             </div>
-            <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>{weekTitle}</h2>
+            <h2 className={`${SECTION_TITLE} text-ink`}>{weekTitle}</h2>
           </div>
 
           {(atEarliestWeek || atLatestWeek) && (
@@ -1187,7 +1187,7 @@ export function CalendarPage() {
                   <li key={dateKey(date)} className="min-w-0 space-y-1.5">
                     <h3 className="flex items-baseline gap-1.5 sm:flex-col sm:items-center sm:gap-0.5 sm:pb-1" style={{ borderBottom: "1px solid var(--border)" }}>
                       <span className="sr-only">{longDate(date)}{isToday ? " (today)" : ""}</span>
-                      <span aria-hidden="true" className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+                      <span aria-hidden="true" className={`${MICRO_LABEL} text-ink-mute`}>
                         {date.toLocaleDateString(undefined, { weekday: "short" })}
                       </span>
                       <span
@@ -1246,7 +1246,7 @@ export function CalendarPage() {
                 Today
               </button>
             </div>
-            <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>{monthTitle}</h2>
+            <h2 className={`${SECTION_TITLE} text-ink`}>{monthTitle}</h2>
           </div>
 
           {(atEarliestMonth || atLatestMonth) && (

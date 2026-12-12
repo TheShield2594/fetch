@@ -89,7 +89,7 @@ export function TagsSection({
           of pills and a lone input read as orphaned from whatever was above it.
           The input's `aria-label` already named it for assistive tech — this is
           for the eye. */}
-      <h3 className={KICKER} style={{ color: "var(--text-mute)" }}>Tags</h3>
+      <h3 className={`${KICKER} text-ink-mute`}>Tags</h3>
       <div className="flex flex-wrap items-center gap-2">
         {tags.map((tag) => (
           <span

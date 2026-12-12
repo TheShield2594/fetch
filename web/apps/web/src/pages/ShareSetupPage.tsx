@@ -91,7 +91,7 @@ export function ShareSetupPage() {
       </div>
 
       <section aria-labelledby="share-make" className="space-y-4">
-        <h2 id="share-make" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+        <h2 id="share-make" className={`${SECTION_TITLE} text-ink`}>
           Make a link
         </h2>
         {loadError ? (
@@ -154,7 +154,7 @@ export function ShareSetupPage() {
       </section>
 
       <section aria-labelledby="share-open" className="space-y-3">
-        <h2 id="share-open" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+        <h2 id="share-open" className={`${SECTION_TITLE} text-ink`}>
           Your open links
         </h2>
         {sharesError ? (

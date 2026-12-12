@@ -51,7 +51,7 @@ function PairStep({ active }: { active: boolean }) {
       />
 
       <div className="space-y-2">
-        <h3 className={KICKER} style={{ color: "var(--text)" }}>Your devices</h3>
+        <h3 className={`${KICKER} text-ink`}>Your devices</h3>
         {/* Polite, so the tick is read out when a device checks in. */}
         <div aria-live="polite">
           {error && devices === null ? (
@@ -104,7 +104,7 @@ function PairStep({ active }: { active: boolean }) {
 function SubHeading({ children, blurb }: { children: ReactNode; blurb?: ReactNode }) {
   return (
     <div>
-      <h3 className={KICKER} style={{ color: "var(--text)" }}>{children}</h3>
+      <h3 className={`${KICKER} text-ink`}>{children}</h3>
       {blurb && <p className="mt-1 text-sm leading-relaxed text-ink-dim">{blurb}</p>}
     </div>
   );

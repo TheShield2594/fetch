@@ -411,7 +411,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
   return (
     <section aria-labelledby="import-whats-in" className="max-w-2xl space-y-5">
       <div>
-        <h2 id="import-whats-in" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+        <h2 id="import-whats-in" className={`${SECTION_TITLE} text-ink`}>
           {share.label || "Someone"}&apos;s setup
         </h2>
         <p className="mt-1 text-xs" style={hint}>

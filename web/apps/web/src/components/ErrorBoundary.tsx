@@ -100,7 +100,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <AlertTriangle className="h-7 w-7" />
           </div>
           <div className="space-y-1">
-            <h1 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+            <h1 className={`${SECTION_TITLE} text-ink`}>
               Something went wrong
             </h1>
             <p style={{ color: "var(--text-mute)" }}>

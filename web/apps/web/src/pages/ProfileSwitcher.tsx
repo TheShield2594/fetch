@@ -201,7 +201,7 @@ function PinPrompt({
       <div className="flex flex-col items-center gap-4">
         <ProfileAvatar profile={profile} size="xl" />
         <div>
-          <Heading className={SECTION_TITLE} style={{ color: "var(--text)" }}>Enter PIN for {profile.name}</Heading>
+          <Heading className={`${SECTION_TITLE} text-ink`}>Enter PIN for {profile.name}</Heading>
           <p className="mt-1 text-sm leading-relaxed text-ink-mute">This profile is PIN-protected.</p>
         </div>
       </div>

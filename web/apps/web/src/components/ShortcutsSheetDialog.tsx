@@ -43,7 +43,7 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="shortcuts-title" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Keyboard shortcuts</h2>
+          <h2 id="shortcuts-title" className={`${SECTION_TITLE} text-ink`}>Keyboard shortcuts</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="tap-target flex-none rounded-lg p-1 hover:opacity-80 text-ink-mute">
             <X className="h-4 w-4" />
           </button>

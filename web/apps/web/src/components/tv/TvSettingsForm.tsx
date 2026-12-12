@@ -566,7 +566,7 @@ function TvSettingsFormFor({
       {/* At the top, by the Home and Posters fields it follows most. */}
       {section === "layout" && (
         <section className="space-y-3" aria-labelledby="tv-settings-layout-preview">
-          <h4 id="tv-settings-layout-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+          <h4 id="tv-settings-layout-preview" className={`${groupHeading} text-ink-mute`}>
             Preview
           </h4>
           <HomeLayoutPreview document={document} profileId={profileId} />
@@ -577,7 +577,7 @@ function TvSettingsFormFor({
         fields.length === 0 ? null : (
           <section key={group.id} className="space-y-3" aria-labelledby={`tv-settings-${group.id}`}>
             <div>
-              <h4 id={`tv-settings-${group.id}`} className={groupHeading} style={{ color: "var(--text-mute)" }}>
+              <h4 id={`tv-settings-${group.id}`} className={`${groupHeading} text-ink-mute`}>
                 {group.title}
               </h4>
               {group.help && (
@@ -644,7 +644,7 @@ function TvSettingsFormFor({
 
       {section === "appearance" && (
         <section className="space-y-3" aria-labelledby="tv-settings-appearance-preview">
-          <h4 id="tv-settings-appearance-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+          <h4 id="tv-settings-appearance-preview" className={`${groupHeading} text-ink-mute`}>
             Preview
           </h4>
           <AppearancePreview document={document} />
@@ -653,7 +653,7 @@ function TvSettingsFormFor({
 
       {section === "subtitles" && (
         <section className="space-y-3" aria-labelledby="tv-settings-subtitle-preview">
-          <h4 id="tv-settings-subtitle-preview" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+          <h4 id="tv-settings-subtitle-preview" className={`${groupHeading} text-ink-mute`}>
             Preview
           </h4>
           <SubtitlePreview document={document} />
@@ -663,7 +663,7 @@ function TvSettingsFormFor({
       {section === "content" && (
         <section className="space-y-3" aria-labelledby="tv-settings-hidden-titles">
           <div>
-            <h4 id="tv-settings-hidden-titles" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            <h4 id="tv-settings-hidden-titles" className={`${groupHeading} text-ink-mute`}>
               Not interested
             </h4>
             <p className="mt-1 text-xs text-ink-mute">
@@ -680,7 +680,7 @@ function TvSettingsFormFor({
       {section === "streams" && (
         <section className="space-y-3" aria-labelledby="tv-settings-ranking">
           <div>
-            <h4 id="tv-settings-ranking" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            <h4 id="tv-settings-ranking" className={`${groupHeading} text-ink-mute`}>
               Best match ranking
             </h4>
             <p className="mt-1 text-xs text-ink-mute">
@@ -700,7 +700,7 @@ function TvSettingsFormFor({
       {section === "streams" && (
         <section className="space-y-3" aria-labelledby="tv-settings-badges">
           <div>
-            <h4 id="tv-settings-badges" className={groupHeading} style={{ color: "var(--text-mute)" }}>
+            <h4 id="tv-settings-badges" className={`${groupHeading} text-ink-mute`}>
               Stream badges
             </h4>
             <p className="mt-1 text-xs text-ink-mute">

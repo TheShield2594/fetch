@@ -21,7 +21,7 @@ export function SectionHeader({
   return (
     <div className="mb-3 flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+        <h2 className={`${SECTION_TITLE} text-ink`}>
           {title}
         </h2>
         {count !== undefined && count > 0 && (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useState } from "react";
 import { userMessage } from "../utils/userMessage";
 
 export type Resource<T> = {
@@ -10,6 +10,12 @@ export type Resource<T> = {
   loading: boolean;
   /** Asks again. Leaves `data` where it is until the new answer arrives. */
   reload: () => void;
+  /**
+   * Changes `data` in place, for a page that edits what it loaded (renames a
+   * row, drops a deleted one) without asking again. A request still out lands
+   * over it, as any newer answer does.
+   */
+  setData: Dispatch<SetStateAction<T | undefined>>;
 };
 
 /**
@@ -62,5 +68,5 @@ export function useResource<T>(
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const loading = settled?.request !== request;
-  return { data, error: loading ? null : (settled?.error ?? null), loading, reload };
+  return { data, error: loading ? null : (settled?.error ?? null), loading, reload, setData };
 }

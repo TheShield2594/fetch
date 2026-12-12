@@ -9,9 +9,9 @@ import {
   type SearchResult,
   type WatchPattern,
   type WatchStats,
-  type YearInReviewStats,
 } from "../api";
 import { useCachedState } from "../hooks/useCachedState";
+import { useResource } from "../hooks/useResource";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { allFresh } from "../utils/dataCache";
 import { seriesBar, seriesMax } from "../utils/monthlyBars";
@@ -122,6 +122,15 @@ const monthHref = (month: string): string => `/history?month=${month}`;
  * wall of numbers with no way out: four stat tiles, a chart and two grids of posters
  * that were pictures rather than links.
  */
+const NO_YEARS: number[] = [];
+
+const loadHistoryYears = async (signal: AbortSignal): Promise<number[]> => {
+  const months = await api.getWatchHistoryMonths({ signal });
+  return months.map((m) => Number(m.month.slice(0, 4))).filter((y) => Number.isInteger(y) && y > 1900);
+};
+
+const loadWatchPattern = async (signal: AbortSignal): Promise<WatchPattern> => api.getWatchPattern(signal);
+
 export function StatsPage() {
   const [stats, setStats, statsMeta] = useCachedState<WatchStats | null>(cacheKeys.statsSummary, null);
   const [detailed, setDetailed, detailedMeta] = useCachedState<DetailedWatchStats | null>(cacheKeys.statsDetailed, null);
@@ -144,10 +153,6 @@ export function StatsPage() {
   // the current year is listed right above it in the picker, empty-looking by
   // comparison, and nothing says the panel isn't showing it.
   const [year, setYear] = useState(() => new Date().getFullYear());
-  // Keyed by the year it answers for, so a slow response for the year just
-  // left is never drawn under the year just picked.
-  const [yearReview, setYearReview] = useState<YearInReviewStats | null>(null);
-  const [yearError, setYearError] = useState<{ year: number; message: string } | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -197,61 +202,46 @@ export function StatsPage() {
     return () => controller.abort();
   }, [load, openedFromCache]);
 
-  // The panel can log a watch or change a rating, and every figure here is
-  // built from those. Closing it asks for all three again.
-  const [yearReload, setYearReload] = useState(0);
-  useOnTitleClose(({ wrote }) => {
-    if (!wrote) return;
-    void load();
-    setYearReload((n) => n + 1);
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getYearInReview(year)
-      .then((data) => { if (!cancelled) { setYearReview(data); setYearError(null); } })
-      .catch((err) => {
-        if (!cancelled) setYearError({ year, message: userMessage(err, `Couldn't load your ${year} summary.`) });
-      });
-    return () => { cancelled = true; };
-  }, [year, yearReload]);
+  // The year's summary. A reload keeps the last answer on screen, so it is
+  // keyed by the year it answers for below: a slow response for the year just
+  // left is never drawn under the year just picked.
+  const loadYearReview = useCallback(async () => api.getYearInReview(year), [year]);
+  const yearReviewMessage = useCallback(
+    (err: unknown) => userMessage(err, `Couldn't load your ${year} summary.`),
+    [year]
+  );
+  const yearReview = useResource(loadYearReview, yearReviewMessage);
 
   // Every year with history, not just the last six: imported history from
   // years back was otherwise unreachable here (#1134). The last six stay listed
-  // whatever the answer, so the picker works before it lands or if it fails.
-  const [historyYears, setHistoryYears] = useState<number[]>([]);
-  const [historyYearsFailed, setHistoryYearsFailed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => api.getWatchHistoryMonths())
-      .then((months) => {
-        if (cancelled) return;
-        setHistoryYearsFailed(false);
-        setHistoryYears(months.map((m) => Number(m.month.slice(0, 4))).filter((y) => Number.isInteger(y) && y > 1900));
-      })
-      // The recent years stay listed either way; this only says older ones may be missing, and
-      // keeps whatever an earlier answer listed.
-      .catch(() => {
-        if (!cancelled) setHistoryYearsFailed(true);
-      });
-    return () => { cancelled = true; };
-  }, [yearReload]);
+  // whatever the answer, so the picker works before it lands or if it fails;
+  // a failed reload keeps whatever an earlier answer listed.
+  const historyMonths = useResource(loadHistoryYears, "Couldn't list every year with history.");
+  const historyYears = historyMonths.data ?? NO_YEARS;
+  const historyYearsFailed = historyMonths.error !== null;
+
   // When you watch (#1318): asked on its own, so a failure here only leaves
-  // the section out rather than taking the page's figures with it.
-  const [pattern, setPattern] = useState<WatchPattern | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.resolve()
-      .then(() => api.getWatchPattern(controller.signal))
-      .then((answer) => {
-        if (!controller.signal.aborted) setPattern(answer);
-      })
-      .catch(() => {
-        // Nothing to say: the section is extra, and the rest of the page stands.
-      });
-    return () => controller.abort();
-  }, [yearReload]);
+  // the section out rather than taking the page's figures with it. Its error
+  // goes unsaid: the section is extra, and the rest of the page stands.
+  const watchPattern = useResource(loadWatchPattern, "Couldn't load when you watch.");
+  const pattern = watchPattern.data ?? null;
+
+  const { reload: reloadYearReview } = yearReview;
+  const { reload: reloadHistoryYears } = historyMonths;
+  const { reload: reloadWatchPattern } = watchPattern;
+  const reloadSections = useCallback(() => {
+    reloadYearReview();
+    reloadHistoryYears();
+    reloadWatchPattern();
+  }, [reloadYearReview, reloadHistoryYears, reloadWatchPattern]);
+
+  // The panel can log a watch or change a rating, and every figure here is
+  // built from those. Closing it asks for all of them again.
+  useOnTitleClose(({ wrote }) => {
+    if (!wrote) return;
+    void load();
+    reloadSections();
+  });
 
   const yearOptions = useMemo(() => {
     const thisYear = new Date().getFullYear();
@@ -259,8 +249,10 @@ export function StatsPage() {
     return [...new Set([...recent, ...historyYears, year])].sort((a, b) => b - a);
   }, [historyYears, year]);
 
-  const review = yearReview?.year === year ? yearReview : null;
-  const reviewError = yearError?.year === year ? yearError.message : null;
+  const review = yearReview.data?.year === year ? yearReview.data : null;
+  // Always about `year`: a new year is a new request, and `error` is only ever
+  // the newest request's.
+  const reviewError = yearReview.error;
 
   // "Stats", as the navigation calls it.
   const header = <PageHeader title="Stats" className="" />;
@@ -273,7 +265,7 @@ export function StatsPage() {
       message={`Couldn't refresh your stats: ${refreshError}`}
       onRetry={() => {
         setRefreshError(null);
-        setYearReload((n) => n + 1);
+        reloadSections();
         void load();
       }}
     />
@@ -423,7 +415,7 @@ export function StatsPage() {
             <button
               type="button"
               className="font-medium text-accent-text underline-offset-2 hover:underline"
-              onClick={() => setYearReload((n) => n + 1)}
+              onClick={reloadSections}
             >
               Retry
             </button>
@@ -434,7 +426,7 @@ export function StatsPage() {
           <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>
           {reviewError ? (
             <div className="mt-2">
-              <SectionError message={reviewError} onRetry={() => setYearReload((n) => n + 1)} />
+              <SectionError message={reviewError} onRetry={reloadSections} />
             </div>
           ) : !review ? (
             <div className="skeleton mt-3 h-10 w-2/3 rounded-xl" />

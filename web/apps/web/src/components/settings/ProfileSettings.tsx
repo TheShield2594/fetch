@@ -1,11 +1,11 @@
-import { userMessage } from "../../utils/userMessage";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { Link } from "react-router";
 import { KeyRound, Monitor, Pencil, Plus, ShieldAlert, Users } from "lucide-react";
 import { SectionError } from "../SectionError";
 import { api, notifyServiceWorkerToInvalidateApiCache, runtimeConfig, type Profile } from "../../api";
 import { useProfile } from "../../hooks/useProfile";
+import { useResource } from "../../hooks/useResource";
 import { useToast } from "../../hooks/useToast";
 import { ProfileAvatar } from "../ProfileAvatar";
 import { ProfileBadges } from "../profile/ProfileBadges";
@@ -140,37 +140,23 @@ function UnprotectedProfilesNotice({
   );
 }
 
+const NO_PROFILES: Profile[] = [];
+
+const loadProfiles = async (): Promise<Profile[]> => (await api.getProfiles()).profiles;
+
 export function ProfileSettings() {
   const { profile: activeProfile, setProfile: setActiveProfile, openSwitcher } = useProfile();
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // A failed load can be tried again (#1161).
+  const profileList = useResource(loadProfiles, "Failed to load profiles");
+  const profiles = profileList.data ?? NO_PROFILES;
+  const { loading, error, reload: retry, setData } = profileList;
+  const setProfiles = useCallback(
+    (update: (prev: Profile[]) => Profile[]) => setData((prev) => update(prev ?? NO_PROFILES)),
+    [setData]
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const { showToast } = useToast();
-  // A failed load can be tried again (#1161): each attempt re-runs the effect.
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const { profiles: fetched } = await api.getProfiles();
-        setProfiles(fetched);
-      } catch (err) {
-        setError(userMessage(err, "Failed to load profiles"));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [attempt]);
-
-  // Back to the loading state, then a fresh attempt (#1161).
-  const retry = () => {
-    setLoading(true);
-    setError(null);
-    setAttempt((n) => n + 1);
-  };
-
   const handleUpdated = (updated: Profile) => {
     setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     if (activeProfile?.id === updated.id) setActiveProfile(updated);

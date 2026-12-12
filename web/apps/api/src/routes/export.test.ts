@@ -836,7 +836,7 @@ describe("export routes", () => {
 
   describe("parseCsv", () => {
     it("keeps commas and escaped quotes inside a quoted field", async () => {
-      const { parseCsv } = await import("./export.js");
+      const { parseCsv } = await import("../lib/export/csv.js");
       expect(parseCsv('a,b\n"x,y","he said ""hi"""')).toEqual([
         ["a", "b"],
         ["x,y", 'he said "hi"'],
@@ -846,7 +846,7 @@ describe("export routes", () => {
     // #1264: the web app's "Export as IMDb CSV" of one list comes back in
     // through the imdb-list import, quoting and series included.
     it("reads back the web app's IMDb export of a list", async () => {
-      const { parseCsv } = await import("./export.js");
+      const { parseCsv } = await import("../lib/export/csv.js");
       const { parseImdbList } = await import("../lib/external-import.js");
       const exported =
         "Position,Const,Title,Title Type,Year\r\n" +

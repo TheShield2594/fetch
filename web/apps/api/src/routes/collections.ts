@@ -123,8 +123,10 @@ const readCollections = async (request: FastifyRequest, reply: FastifyReply) => 
 // older guard the website's editor used before it sent `If-Match` (a cached
 // older page may still): a 409 on a mismatch, checked in the same statement
 // as the write.
-const writeCollections = async (request: FastifyRequest, reply: FastifyReply) => {
-  const body = (request.body ?? {}) as { collections?: unknown; baseUpdatedAt?: unknown };
+type CollectionsBody = { collections?: unknown; baseUpdatedAt?: unknown } | undefined;
+
+const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody }>, reply: FastifyReply) => {
+  const body = request.body ?? {};
   const result = validateCollections(body.collections);
   if (!result.ok) return reply.code(400).send({ error: result.error });
 
@@ -187,7 +189,7 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   app.get("/collections", readCollections);
-  app.put<{ Body: unknown }>("/collections", writeCollections);
+  app.put<{ Body: CollectionsBody }>("/collections", writeCollections);
 
   // People, studios and film collections by name, so the builder can pick a
   // TMDB source instead of asking for its numeric id.
@@ -243,11 +245,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   // rather than by the browser, whose Content-Security-Policy can't name every
   // host a community addon lives on; installing an addon on the TV list
   // (`POST /profiles/:id/addons`) reads it the same way, under the same rules.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { manifestUrl?: unknown } | undefined }>(
     "/collections/addon-manifest",
     { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = ((request.body ?? {}) as { manifestUrl?: unknown }).manifestUrl;
+      const raw = request.body?.manifestUrl;
       const base = typeof raw === "string" && raw.length <= 2048 ? addonBase(raw) : null;
       const manifestUrl = base ? normalizeManifestUrl(`${base}/manifest.json`) : null;
       if (!base || !manifestUrl) {
@@ -265,11 +267,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
   // A stream badge pack file, fetched for the website's badge settings, which
   // parses it with the TV's rules. Through the server for the reason above.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { url?: unknown } | undefined }>(
     "/collections/badge-pack",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = ((request.body ?? {}) as { url?: unknown }).url;
+      const raw = request.body?.url;
       const packUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeBadgePackUrl(raw) : null;
       if (!packUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
@@ -285,11 +287,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
   // A Home folders file at a web address, for the website's Import
   // (lib/home-folders-file.ts): the browser can't fetch other sites itself.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { url?: unknown } | undefined }>(
     "/collections/import-url",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = ((request.body ?? {}) as { url?: unknown }).url;
+      const raw = request.body?.url;
       const fileUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeHomeFoldersUrl(raw) : null;
       if (!fileUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
@@ -306,11 +308,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   // The first page of one source, so the website's builder can show what a row
   // will hold before it is saved. An addon catalog is read from the address the
   // source carries (`addonUrl`): the server doesn't know the TV's addons.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { source?: unknown } | undefined }>(
     "/collections/preview",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const source = ((request.body ?? {}) as { source?: unknown }).source as PreviewSource | undefined;
+      const source = request.body?.source as PreviewSource | undefined;
       const invalid = validateSource(source, "source");
       if (invalid || !source) return reply.code(400).send({ error: invalid ?? "source is required" });
 
@@ -428,7 +430,7 @@ export const profileCollectionsRoutes: FastifyPluginAsync = async (app) => {
       lists: lists.map(({ _count, ...list }) => ({ ...list, itemCount: _count.items })),
     };
   });
-  app.put<{ Body: unknown }>("/profiles/:id/collections", { preHandler: resolveProfileParam }, writeCollections);
+  app.put<{ Body: CollectionsBody }>("/profiles/:id/collections", { preHandler: resolveProfileParam }, writeCollections);
 };
 
 export default collectionsRoutes;

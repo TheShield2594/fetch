@@ -214,8 +214,8 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post<{ Body: unknown }>("/addon/config", { preHandler: resolveProfile }, async (request, reply) => {
-    const body = request.body as { enabledCatalogs?: unknown } | null;
+  app.post<{ Body: { enabledCatalogs?: unknown } | null }>("/addon/config", { preHandler: resolveProfile }, async (request, reply) => {
+    const body = request.body;
     if (!body || !Array.isArray(body.enabledCatalogs)) {
       return reply.code(400).send({ error: "enabledCatalogs must be an array of strings" });
     }

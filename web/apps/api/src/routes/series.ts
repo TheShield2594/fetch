@@ -595,7 +595,10 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Params: { imdbId: string; seasonNumber: string }; Body: unknown }>(
+  app.post<{
+    Params: { imdbId: string; seasonNumber: string };
+    Body: { episodeNumbers?: unknown; watchedAtByEpisode?: unknown } | null;
+  }>(
     "/series/:imdbId/season/:seasonNumber/watch-all",
     async (request, reply) => {
       const { imdbId } = request.params;
@@ -604,7 +607,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "seasonNumber must be a positive integer" });
       }
 
-      const body = request.body as { episodeNumbers?: unknown } | null;
+      const body = request.body;
       if (
         !Array.isArray(body?.episodeNumbers) ||
         body.episodeNumbers.length === 0 ||
@@ -618,7 +621,7 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       // Per-episode times ("each episode on the day it aired"), overriding the
       // shared one for the episodes they name.
       const byEpisode = new Map<number, Date>();
-      const rawByEpisode = (request.body as { watchedAtByEpisode?: unknown }).watchedAtByEpisode;
+      const rawByEpisode = body.watchedAtByEpisode;
       if (rawByEpisode !== undefined) {
         if (!rawByEpisode || typeof rawByEpisode !== "object" || Array.isArray(rawByEpisode)) {
           return reply.code(400).send({ error: "watchedAtByEpisode must be an object of episode number to ISO 8601 date" });

@@ -238,12 +238,12 @@ const OWN_LIST_KINDS = [ListKind.custom, ListKind.smart];
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: unknown }>("/lists", async (request, reply) => {
+  app.post<{ Body: { name?: unknown; kind?: unknown; rules?: unknown; description?: unknown } | null }>("/lists", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "name and kind are required" });
     }
 
-    const body = request.body as { name?: unknown; kind?: unknown; rules?: unknown };
+    const body = request.body;
     if (typeof body.name !== "string" || !body.name.trim()) {
       return reply.code(400).send({ error: "name and kind are required" });
     }
@@ -274,7 +274,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: "Only smart lists have rules" });
     }
 
-    const description = parseDescription((request.body as { description?: unknown }).description);
+    const description = parseDescription(body.description);
     if (typeof description === "object" && description !== null) {
       return reply.code(400).send({ error: description.error });
     }
@@ -419,8 +419,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // watchlist and the collection are not ordered here: every client puts them
   // first. An id that isn't one of this profile's custom lists refuses the
   // whole order rather than applying part of it.
-  app.put<{ Body: unknown }>("/lists/order", async (request, reply) => {
-    const raw = request.body && typeof request.body === "object" ? (request.body as { ids?: unknown }).ids : undefined;
+  app.put<{ Body: { ids?: unknown } | null }>("/lists/order", async (request, reply) => {
+    const raw = request.body && typeof request.body === "object" ? request.body.ids : undefined;
     if (!Array.isArray(raw) || raw.some((id) => typeof id !== "string" || !UUID_V4_PATTERN.test(id))) {
       return reply.code(400).send({ error: "ids must be an array of list ids" });
     }
@@ -475,11 +475,11 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.put<{ Params: { id: string }; Body: unknown }>("/lists/:id/link", async (request, reply) => {
+  app.put<{ Params: { id: string }; Body: { provider?: unknown; remoteId?: unknown } | undefined }>("/lists/:id/link", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
-    const body = (request.body ?? {}) as { provider?: unknown; remoteId?: unknown };
+    const body = request.body ?? {};
     if (!isListLinkProvider(body.provider)) {
       return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
     }
@@ -735,7 +735,16 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return { posters: pick("poster"), backdrops: pick("background") };
   });
 
-  app.patch<{ Params: { id: string }; Body: unknown }>("/lists/:id", async (request, reply) => {
+  type EditListBody = {
+    name?: unknown;
+    description?: unknown;
+    sortMode?: unknown;
+    ranked?: unknown;
+    coverUrl?: unknown;
+    backdropUrl?: unknown;
+    rules?: unknown;
+  } | null;
+  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
@@ -747,15 +756,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
     // Any field on its own is an edit; none is a mistake. A name, when sent,
     // still has to be a real one — a list can't be renamed to nothing.
-    const body = request.body as {
-      name?: unknown;
-      description?: unknown;
-      sortMode?: unknown;
-      ranked?: unknown;
-      coverUrl?: unknown;
-      backdropUrl?: unknown;
-      rules?: unknown;
-    };
+    const body = request.body;
     if (
       body.rules === undefined &&
       body.name === undefined &&
@@ -901,13 +902,13 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         AND li."imdbId" = v."imdbId"
     `);
 
-  app.put<{ Params: { id: string }; Body: unknown }>("/lists/:id/order", async (request, reply) => {
+  app.put<{ Params: { id: string }; Body: { from?: unknown; expected?: unknown; append?: unknown } | null }>("/lists/:id/order", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
     const refs = parseItemRefs(request.body, MAX_REORDER_ITEMS);
     if (typeof refs === "string") return reply.code(400).send({ error: refs });
-    const { from, expected, append } = request.body as { from?: unknown; expected?: unknown; append?: unknown };
+    const { from, expected, append } = request.body ?? {};
     if (from !== undefined && !(typeof from === "number" && Number.isInteger(from) && from >= 0)) {
       return reply.code(400).send({ error: "from must be a non-negative integer" });
     }
@@ -1095,11 +1096,11 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // TMDB doesn't know as "not found". A bare IMDb id that is both a film and
   // a show answers both. What resolves is stored as metadata, as a search's
   // results are, so a title added from here has its name and poster.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { lines?: unknown } | null }>(
     "/lists/resolve",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = (request.body as { lines?: unknown } | null)?.lines;
+      const raw = request.body?.lines;
       if (!Array.isArray(raw) || raw.some((line) => typeof line !== "string")) {
         return reply.code(400).send({ error: "lines must be an array of strings" });
       }
@@ -1276,20 +1277,17 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Params: { listId: string }; Body: unknown }>(
+  app.post<{
+    Params: { listId: string };
+    Body: { type?: unknown; imdbId?: unknown; title?: unknown; poster?: unknown; addedAt?: unknown } | null;
+  }>(
     "/lists/:listId/items",
     async (request, reply) => {
       if (!request.body || typeof request.body !== "object") {
         return reply.code(400).send({ error: "type and imdbId are required" });
       }
 
-      const body = request.body as {
-        type?: unknown;
-        imdbId?: unknown;
-        title?: unknown;
-        poster?: unknown;
-        addedAt?: unknown;
-      };
+      const body = request.body;
       if (!Object.values(ListItemType).includes(body.type as ListItemType)) {
         return reply.code(400).send({ error: "type must be one of: movie, series" });
       }

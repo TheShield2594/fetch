@@ -257,23 +257,24 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
 
   // ─── Scrobble ───
 
-  app.post<{ Body: unknown }>("/scrobble/start", async (request, reply) => {
+  type ScrobbleStartBody = {
+    type?: unknown;
+    imdbId?: unknown;
+    seriesImdbId?: unknown;
+    season?: unknown;
+    episode?: unknown;
+    progress?: unknown;
+    positionSeconds?: unknown;
+    durationSeconds?: unknown;
+    name?: unknown;
+    poster?: unknown;
+  } | null;
+  app.post<{ Body: ScrobbleStartBody }>("/scrobble/start", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "type and imdbId are required" });
     }
 
-    const body = request.body as {
-      type?: unknown;
-      imdbId?: unknown;
-      seriesImdbId?: unknown;
-      season?: unknown;
-      episode?: unknown;
-      progress?: unknown;
-      positionSeconds?: unknown;
-      durationSeconds?: unknown;
-      name?: unknown;
-      poster?: unknown;
-    };
+    const body = request.body;
 
     if (!Object.values(WatchEventType).includes(body.type as WatchEventType)) {
       return reply.code(400).send({ error: "type must be one of: movie, episode" });
@@ -345,19 +346,20 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(created ? 201 : 200).send({ session });
   });
 
-  app.post<{ Body: unknown }>("/scrobble/pause", async (request, reply) => {
+  type ScrobblePauseBody = {
+    imdbId?: unknown;
+    season?: unknown;
+    episode?: unknown;
+    progress?: unknown;
+    positionSeconds?: unknown;
+    durationSeconds?: unknown;
+  } | null;
+  app.post<{ Body: ScrobblePauseBody }>("/scrobble/pause", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const body = request.body as {
-      imdbId?: unknown;
-      season?: unknown;
-      episode?: unknown;
-      progress?: unknown;
-      positionSeconds?: unknown;
-      durationSeconds?: unknown;
-    };
+    const body = request.body;
     if (typeof body.imdbId !== "string" || !body.imdbId.trim()) {
       return reply.code(400).send({ error: "imdbId is required" });
     }
@@ -413,19 +415,20 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(200).send({ session: updated });
   });
 
-  app.post<{ Body: unknown }>("/scrobble/stop", async (request, reply) => {
+  type ScrobbleStopBody = {
+    imdbId?: unknown;
+    season?: unknown;
+    episode?: unknown;
+    progress?: unknown;
+    positionSeconds?: unknown;
+    durationSeconds?: unknown;
+  } | null;
+  app.post<{ Body: ScrobbleStopBody }>("/scrobble/stop", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "imdbId is required" });
     }
 
-    const body = request.body as {
-      imdbId?: unknown;
-      season?: unknown;
-      episode?: unknown;
-      progress?: unknown;
-      positionSeconds?: unknown;
-      durationSeconds?: unknown;
-    };
+    const body = request.body;
     if (typeof body.imdbId !== "string" || !body.imdbId.trim()) {
       return reply.code(400).send({ error: "imdbId is required" });
     }

@@ -138,9 +138,9 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ url: url.toString(), redirectUri });
   });
 
-  app.get("/trakt/oauth/callback", OAUTH_RATE_LIMIT, async (request, reply) => {
-    const { code, state, error: oauthError, error_description: oauthErrorDescription } =
-      request.query as { code?: string; state?: string; error?: string; error_description?: string };
+  type CallbackQuery = { code?: string; state?: string; error?: string; error_description?: string };
+  app.get<{ Querystring: CallbackQuery }>("/trakt/oauth/callback", OAUTH_RATE_LIMIT, async (request, reply) => {
+    const { code, state, error: oauthError, error_description: oauthErrorDescription } = request.query;
 
     if (oauthError) {
       request.log.warn({ error: oauthError, error_description: oauthErrorDescription }, "Trakt OAuth denied");
@@ -536,9 +536,9 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   // `{ "full": true }` forces a complete history backfill instead of resuming
   // from the last poll — the way to recover history an earlier windowed sync
   // never imported, without disconnecting and reconnecting the account.
-  app.post("/trakt/poll", { preHandler: resolveProfile }, async (request, reply) => {
+  app.post<{ Body: { full?: unknown } | undefined }>("/trakt/poll", { preHandler: resolveProfile }, async (request, reply) => {
     try {
-      const { full } = (request.body ?? {}) as { full?: boolean };
+      const { full } = request.body ?? {};
       const profileId = requireProfileId(request);
       const history = await pollTraktHistory(request.log, profileId, { full: full === true });
       const watchlist = await syncTraktWatchlist(request.log, profileId);

@@ -375,3 +375,14 @@ describe("search routes", () => {
     });
   });
 });
+
+// #1434: each browse filter is declared as one string.
+describe("search browse query", () => {
+  it("refuses a filter given twice", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "GET", url: "/search/browse?type=movie&genre=18&genre=35" });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "genre must be a string" });
+  });
+});

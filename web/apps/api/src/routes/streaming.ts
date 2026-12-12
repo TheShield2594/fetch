@@ -10,12 +10,14 @@ import { getRpdbApiKey, applyRpdbToMetaList } from "../lib/rpdb.js";
 import { trendingCacheGet, trendingCacheSet } from "../lib/cache.js";
 import { getMetadataType } from "../lib/types.js";
 import type { StremioMetaPreview, StremioMetaType } from "../lib/types.js";
+import { stringQuery } from "../lib/request-schema.js";
 
 const REGION_PATTERN = /^[A-Z]{2}$/;
 
 const streamingRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Querystring: { type?: string; provider?: string; region?: string } }>(
     "/streaming",
+    { schema: { querystring: stringQuery("type", "provider", "region") } },
     async (request, reply) => {
       const rawType = request.query.type ?? "movie";
       const type = getMetadataType(rawType);
@@ -83,7 +85,7 @@ const streamingRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.get<{ Querystring: { type?: string } }>("/anime", async (request, reply) => {
+  app.get<{ Querystring: { type?: string } }>("/anime", { schema: { querystring: stringQuery("type") } }, async (request, reply) => {
     const rawType = request.query.type ?? "series";
     const type = getMetadataType(rawType);
     if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });

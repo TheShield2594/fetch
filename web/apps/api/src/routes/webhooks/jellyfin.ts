@@ -7,6 +7,25 @@ import {
 } from "../../lib/webhook-gate.js";
 import { resolveWebhookProfile } from "../../lib/webhook-profile.js";
 
+/**
+ * What the Jellyfin webhook plugin posts. There is no body schema: the payload is whatever the
+ * server's template renders, and a missing body answers "Empty body".
+ */
+type JellyfinPayload = {
+  NotificationType?: string;
+  ItemType?: string;
+  Name?: string;
+  SeriesName?: string;
+  Season?: number;
+  Episode?: number;
+  Provider_imdb?: string;
+  SeriesId?: string;
+  // The webhook plugin's playback templates expose the viewer under
+  // NotificationUsername; older/custom templates send plain Username.
+  NotificationUsername?: string;
+  Username?: string;
+};
+
 const jellyfinWebhookRoutes: FastifyPluginAsync = async (app) => {
   // The secret is checked before the body is read (see `webhook-gate.ts`).
   const routeOptions = {
@@ -15,23 +34,10 @@ const jellyfinWebhookRoutes: FastifyPluginAsync = async (app) => {
     config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
   };
 
-  app.post("/webhooks/jellyfin", routeOptions, async (request, reply) => {
+  app.post<{ Body: JellyfinPayload | null }>("/webhooks/jellyfin", routeOptions, async (request, reply) => {
     const caller = webhookCallerOf(request);
 
-    const body = request.body as {
-      NotificationType?: string;
-      ItemType?: string;
-      Name?: string;
-      SeriesName?: string;
-      Season?: number;
-      Episode?: number;
-      Provider_imdb?: string;
-      SeriesId?: string;
-      // The webhook plugin's playback templates expose the viewer under
-      // NotificationUsername; older/custom templates send plain Username.
-      NotificationUsername?: string;
-      Username?: string;
-    } | null;
+    const body = request.body;
 
     if (!body) {
       return reply.code(400).send({ error: "Empty body" });

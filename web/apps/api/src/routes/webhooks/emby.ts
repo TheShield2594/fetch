@@ -26,6 +26,10 @@ type EmbyItem = {
   SeriesProviderIds?: EmbyProviderIds;
 };
 
+/**
+ * What Emby posts. There is no body schema: the payload is whatever the
+ * server's template renders, and a missing body answers "Empty body".
+ */
 type EmbyPayload = {
   Event?: string;
   Item?: EmbyItem;
@@ -87,10 +91,10 @@ const embyWebhookRoutes: FastifyPluginAsync = async (app) => {
     config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
   };
 
-  app.post("/webhooks/emby", routeOptions, async (request, reply) => {
+  app.post<{ Body: EmbyPayload }>("/webhooks/emby", routeOptions, async (request, reply) => {
     const caller = webhookCallerOf(request);
 
-    const body = request.body as EmbyPayload;
+    const body = request.body;
     if (!body) {
       return reply.code(400).send({ error: "Empty body" });
     }

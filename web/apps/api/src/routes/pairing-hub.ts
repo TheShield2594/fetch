@@ -23,6 +23,9 @@ const pairingHubRoutes: FastifyPluginAsync = async (app) => {
   sweeper.unref();
   app.addHook("onClose", async () => clearInterval(sweeper));
 
+  // No body schemas: the callers are TVs and other Fetch servers, and a missing
+  // or odd field falls back to a default or answers in words those callers
+  // already show.
   app.post<{ Body: { name?: unknown; handoffHash?: unknown } | undefined }>(
     "/hub/pair/start",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },

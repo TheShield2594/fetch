@@ -38,6 +38,7 @@ import {
   selectDiscoveryCatalogs,
 } from "@fetch/shared";
 import type { AddonConfigResponse, DiscoveryCatalog } from "@fetch/shared";
+import { optionalBody, parsedFields, stringParams, stringQuery } from "../lib/request-schema.js";
 
 const STREMIO_ADDON_ID = "com.fetch.api";
 const STREMIO_ADDON_VERSION = "1.0.0";
@@ -130,6 +131,8 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     Querystring: { type?: string; limit?: string; skip?: string; profileId?: string };
   }>(
     "/stremio/list/:listId",
+    // Checked by hand, type before listId, as they always were.
+    { schema: { params: stringParams("listId"), querystring: stringQuery("type", "limit", "skip", "profileId") } },
     async (request, reply) => {
       const type = parseMetaType(request.query.type);
       if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
@@ -214,9 +217,11 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post<{ Body: { enabledCatalogs?: unknown } | null }>("/addon/config", { preHandler: resolveProfile }, async (request, reply) => {
+  // The list keeps its hand check, whose one sentence covers every way of getting it wrong.
+  const configOptions = { ...optionalBody(parsedFields("enabledCatalogs")), preHandler: resolveProfile };
+  app.post<{ Body: { enabledCatalogs?: unknown } }>("/addon/config", configOptions, async (request, reply) => {
     const body = request.body;
-    if (!body || !Array.isArray(body.enabledCatalogs)) {
+    if (!Array.isArray(body.enabledCatalogs)) {
       return reply.code(400).send({ error: "enabledCatalogs must be an array of strings" });
     }
 
@@ -263,7 +268,12 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
   // a 256-bit secret.
   const PUBLIC_STREMIO_RATE_LIMIT = { max: 240, timeWindow: "1 minute" };
 
-  const publicRoute = { config: { rateLimit: PUBLIC_STREMIO_RATE_LIMIT } };
+  // Stremio reads these, so nothing here answers with a schema's 400: the
+  // params are plain strings, and `skip` is taken or ignored as it always was.
+  const publicRoute = {
+    config: { rateLimit: PUBLIC_STREMIO_RATE_LIMIT },
+    schema: { params: stringParams("secret") },
+  };
 
   const configureHandler = async (_request: unknown, reply: FastifyReply) => {
     if (!FETCH_WEB_PUBLIC) return reply.code(404).send({ error: "Not configured" });
@@ -490,7 +500,7 @@ const stremioRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Params: { secret: string; type: string; id: string }; Querystring: { skip?: string } }>(
     "/addon/stremio/:secret/catalog/:type/:id.json",
-    publicRoute,
+    { ...publicRoute, schema: { params: stringParams("secret", "type", "id"), querystring: parsedFields("skip") } },
     async (request, reply) => {
       const profileId = await resolveProfileFromStremioSecret(request.params.secret);
       if (!profileId) return reply.code(404).send({ metas: [] });

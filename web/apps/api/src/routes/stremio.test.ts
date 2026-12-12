@@ -187,7 +187,15 @@ describe("stremio routes — addon config is per profile", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "POST", url: "/addon/config", payload: {} });
       expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "enabledCatalogs must be an array of strings" });
       expect(prismaMock.kV.upsert).not.toHaveBeenCalled();
+    });
+
+    it("gives the same sentence when there is no body at all", async () => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/addon/config" });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: "enabledCatalogs must be an array of strings" });
     });
   });
 

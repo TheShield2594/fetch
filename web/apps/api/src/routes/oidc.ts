@@ -19,6 +19,7 @@ import { verifyOwnPassword } from "../lib/own-password.js";
 import { createSession, SESSION_COOKIE_MAX_AGE_SEC } from "../lib/sessions.js";
 import { clearAuthCookies, PROFILE_COOKIE, setSessionCookie } from "../lib/session-cookie.js";
 import { mintTotpChallenge } from "../lib/totp.js";
+import { parsedFields } from "../lib/request-schema.js";
 
 // Single sign-on with an OpenID Connect provider (lib/oidc.ts). Signing in
 // starts on the website's sign-in screen; linking starts in Settings, from a
@@ -133,9 +134,10 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
 
   // Registered at its own path; a proxy in front may add a prefix (`/api`),
   // which is why the configured redirect URI, not this, is what the provider is told.
-  // No query schema either: a callback this can't use goes back to the website
-  // with a message, not a JSON 400 the person would be left looking at.
-  app.get<{ Querystring: { state?: unknown } }>(OIDC_CALLBACK_PATH, SSO_RATE_LIMIT, async (request, reply) => {
+  // Its query is declared without rules: a callback this can't use goes back to
+  // the website with a message, not a JSON 400 the person would be left looking at.
+  const callbackOptions = { ...SSO_RATE_LIMIT, schema: { querystring: parsedFields("state") } };
+  app.get<{ Querystring: { state?: unknown } }>(OIDC_CALLBACK_PATH, callbackOptions, async (request, reply) => {
     const settings = oidcSettings();
     if (!settings) return reply.code(404).send(SSO_OFF);
     const query = request.query;

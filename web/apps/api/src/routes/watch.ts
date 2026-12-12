@@ -6,7 +6,7 @@ import { resolveProfile } from "../lib/profile.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { stringParams, stringQuery, uuidSchema } from "../lib/request-schema.js";
+import { stringParams, stringQuery, uuidSchema, parsedFields } from "../lib/request-schema.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
@@ -888,7 +888,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
    * zone falls back to UTC rather than failing, and the answer names the zone
    * it used. Undated watches have no weekday or hour and are left out.
    */
-  app.get<{ Querystring: { tz?: unknown } }>("/watch/stats/pattern", async (request) => {
+  // `tz` falls back to UTC rather than being refused, so it is declared without rules.
+  const patternOptions = { schema: { querystring: parsedFields("tz") } };
+  app.get<{ Querystring: { tz?: unknown } }>("/watch/stats/pattern", patternOptions, async (request) => {
     const timeZone = patternTimeZone(request.query.tz);
 
     // One pass, at most 7 × 24 rows: each (weekday, hour) cell, which Node

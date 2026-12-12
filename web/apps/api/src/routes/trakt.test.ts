@@ -140,6 +140,16 @@ describe("trakt OAuth — the callback is bound to the flow that started it", ()
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
+  it("answers a callback with a repeated state with its page, not a JSON 400", async () => {
+    const app = await buildApp();
+
+    const response = await app.inject({ method: "GET", url: "/trakt/oauth/callback?code=c&state=a&state=b" });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.headers["content-type"]).toMatch(/^text\/html/);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects a callback with no state at all, without exchanging the code", async () => {
     const app = await buildApp();
 

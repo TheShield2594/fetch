@@ -204,3 +204,18 @@ export const optionalBody = (body: Record<string, unknown>, schema: Record<strin
   preValidation: emptyBodyAsObject,
   schema: { ...schema, body },
 });
+
+// ─── Fields the handler parses ───
+
+/**
+ * An object whose named fields may hold anything. For a route whose checks
+ * are parsers with answers of their own, or one that takes a bad value on
+ * purpose (a callback that answers a browser with a page, a time zone that
+ * falls back to UTC): it declares what the route reads without refusing
+ * anything the handler would have taken. As a querystring it refuses nothing;
+ * as a body, only one that isn't an object.
+ */
+export const parsedFields = (...names: string[]) => ({
+  type: "object",
+  properties: Object.fromEntries(names.map((name) => [name, {}])),
+});

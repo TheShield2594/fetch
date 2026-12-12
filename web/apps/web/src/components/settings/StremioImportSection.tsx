@@ -86,8 +86,8 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Import from a Stremio account</p>
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm font-semibold text-ink-dim">Import from a Stremio account</p>
+        <p className="text-sm leading-relaxed text-ink-dim">
           Bring a Stremio library&apos;s watched films and episodes and its resume points into{" "}
           <strong>{profileName}</strong>. You approve a code on stremio.com; Fetch reads the library once and signs out.
           Nothing is removed, and plays already here are kept.
@@ -96,14 +96,14 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
 
       {state.state === "waiting" && (
         <div className="space-y-2 rounded-xl p-4" style={{ border: "1px solid var(--border)" }}>
-          <p className="text-sm" style={{ color: "var(--text)" }}>
+          <p className="text-sm text-ink">
             Open{" "}
             <a href={state.link} target="_blank" rel="noopener noreferrer" className="underline">
               {state.link} <ExternalLink size={12} className="inline" />
             </a>{" "}
             on any device signed in to Stremio and approve the code:
           </p>
-          <p className="text-2xl font-bold tracking-widest" style={{ color: "var(--text)" }} aria-label="Stremio code">
+          <p className="text-2xl font-bold tracking-widest text-ink" aria-label="Stremio code">
             {state.code}
           </p>
           <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>

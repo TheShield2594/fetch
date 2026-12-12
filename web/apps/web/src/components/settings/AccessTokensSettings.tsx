@@ -56,7 +56,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
         </button>
       </div>
       {copyError && <p role="alert" className="text-xs text-danger">Couldn't copy. Select the token and copy it by hand.</p>}
-      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs text-ink-mute">
         Send it as <code>Authorization: Bearer …</code>.
       </p>
     </div>
@@ -138,14 +138,14 @@ export function AccessTokensSettings() {
       return <SectionError message={loaded.error} onRetry={loaded.reload} />;
     }
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">
         An access token lets a script or an integration such as Home Assistant use the API as you, without your
         password. It reaches your profiles only, can't change your account or sign-ins, and stops working the moment
@@ -159,8 +159,8 @@ export function AccessTokensSettings() {
           {tokens.map((token) => (
             <li key={token.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5" style={{ borderColor: "var(--border)" }}>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" style={{ color: "var(--text)" }}>{token.name}</p>
-                <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                <p className="truncate font-medium text-ink">{token.name}</p>
+                <p className="text-xs text-ink-mute">
                   {token.readOnly ? "Read-only" : "Read and write"}
                   {" · "}
                   {token.lastUsedAt ? `Last used ${timeAgo(token.lastUsedAt)}` : "Never used"}

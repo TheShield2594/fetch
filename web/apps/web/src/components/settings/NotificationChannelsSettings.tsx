@@ -216,19 +216,19 @@ export function NotificationChannelsSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Somewhere else to send episode notifications, for when browser push isn't an option — it needs https
         and, on iOS, the app added to your home screen. These are a single POST to something you already run.
       </p>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading channels…
         </div>
       ) : loadError ? (
         <SectionError message={loadError} onRetry={loaded.reload} />
       ) : channels.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm text-ink-dim">
           No channels yet.
         </p>
       ) : (
@@ -242,10 +242,10 @@ export function NotificationChannelsSettings() {
                 style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
+                  <span className="text-sm font-medium text-ink">
                     {channel.name}
                   </span>
-                  <span className="text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
+                  <span className="text-2xs font-semibold text-ink-mute">
                     {kindSpec(channel.kind).label}
                   </span>
                   <StatusBadge ok={channel.enabled} label={channel.enabled ? "Enabled" : "Disabled"} />
@@ -294,7 +294,7 @@ export function NotificationChannelsSettings() {
                   />
                 )}
                 {channel.urlReadable ? (
-                  <p className="mt-1 truncate font-mono text-xs" style={{ color: "var(--text-mute)" }}>
+                  <p className="mt-1 truncate font-mono text-xs text-ink-mute">
                     {channel.url}
                   </p>
                 ) : (
@@ -306,7 +306,7 @@ export function NotificationChannelsSettings() {
                 {/* The server's own alerts name its jobs and its TVs, so only
                     the admin is offered them. */}
                 {isAdmin && (
-                  <label className="mt-2 flex items-center gap-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                  <label className="mt-2 flex items-center gap-2 text-xs text-ink-dim">
                     <input
                       type="checkbox"
                       checked={channel.adminAlerts === true}
@@ -352,7 +352,7 @@ export function NotificationChannelsSettings() {
               </option>
             ))}
           </SelectField>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-xs text-ink-mute">
             {spec.help}
           </p>
         </div>

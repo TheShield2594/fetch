@@ -102,12 +102,12 @@ function RecoveryCodes({ codes, username, onDone }: { codes: string[]; username:
   return (
     <div className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
       <UnsavedChangesGuard when copy={LEAVE_CODES_COPY} />
-      <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Save your recovery codes</p>
-      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="text-sm font-medium text-ink">Save your recovery codes</p>
+      <p className="text-xs leading-relaxed text-ink-mute">
         If you lose your phone, each of these signs you in once in place of a code. They won&apos;t be shown again:
         keep them somewhere safe, away from your phone.
       </p>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-sm" style={{ color: "var(--text-dim)" }} aria-label="Recovery codes">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-sm text-ink-dim" aria-label="Recovery codes">
         {codes.map((code) => <li key={code}>{code}</li>)}
       </ul>
       <div className="flex flex-wrap gap-2">
@@ -190,16 +190,16 @@ function Enrol({ username, onEnabled, onCancel }: { username: string | null; onE
     <form onSubmit={confirm} noValidate className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <QrCode value={setup.uri} label="QR code to add Fetch to an authenticator app" />
-        <div className="min-w-0 space-y-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <div className="min-w-0 space-y-2 text-sm text-ink-dim">
           <p>
             Scan this with an authenticator app (such as 1Password, Bitwarden, Google Authenticator or Aegis), then enter the
             6-digit code it shows.
           </p>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>Can&apos;t scan? Enter this key in the app instead:</p>
+          <p className="text-xs text-ink-mute">Can&apos;t scan? Enter this key in the app instead:</p>
           <code className="block break-all rounded-lg border px-3 py-2 font-mono text-xs select-all" style={{ borderColor: "var(--border)", background: "var(--bg-0)" }}>
             {groupSecret(setup.secret)}
           </code>
-          {username && <p className="text-xs" style={{ color: "var(--text-mute)" }}>It appears in the app as Fetch ({username}).</p>}
+          {username && <p className="text-xs text-ink-mute">It appears in the app as Fetch ({username}).</p>}
         </div>
       </div>
       <CodeField label="Code from the app" value={code} onChange={setCode} />
@@ -326,17 +326,17 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
   }
 
   if (!status) {
-    return <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}><DotSpinner size={16} /> Loading…</p>;
+    return <p className="flex items-center gap-2 text-sm text-ink-mute"><DotSpinner size={16} /> Loading…</p>;
   }
 
   if (!status.enabled) {
     return (
       <div className="space-y-3">
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-mute)" }}>
+        <p className="text-sm leading-relaxed text-ink-mute">
           Ask for a code from an authenticator app as well as your password when signing in to the website. Worth turning on
           if your server can be reached from the internet. TVs aren&apos;t affected: they sign in by pairing.
         </p>
-        {notice && <p role="status" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><Check size={16} /> {notice}</p>}
+        {notice && <p role="status" className="flex items-center gap-2 text-sm text-ink-dim"><Check size={16} /> {notice}</p>}
         {mode === "enrol" ? (
           <Enrol
             username={username}
@@ -359,7 +359,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
 
   return (
     <div className="space-y-3">
-      <p className="flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="flex flex-wrap items-center gap-2 text-sm text-ink-dim">
         <ShieldCheck size={16} className="text-success" aria-hidden="true" />
         <span>
           On. Signing in asks for a code from your authenticator app.{" "}

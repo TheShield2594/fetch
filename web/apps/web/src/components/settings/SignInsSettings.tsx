@@ -55,16 +55,16 @@ function SignInRow({ signIn, onEnded }: { signIn: SignIn; onEnded: () => void })
     <li className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
       <div className="flex items-center gap-3">
         {signIn.kind === "tv" ? (
-          <Tv size={18} className="flex-none" style={{ color: "var(--text-mute)" }} />
+          <Tv size={18} className="flex-none text-ink-mute" />
         ) : (
-          <Globe size={18} className="flex-none" style={{ color: "var(--text-mute)" }} />
+          <Globe size={18} className="flex-none text-ink-mute" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>
+          <p className="truncate text-sm font-medium text-ink">
             {name}
             {signIn.current && <span className="ml-2 text-xs text-accent-text">This browser</span>}
           </p>
-          <p className="text-xs" style={{ color: "var(--text-mute)" }}>{describeSignIn(signIn)}</p>
+          <p className="text-xs text-ink-mute">{describeSignIn(signIn)}</p>
         </div>
         {!signIn.current && !confirming && (
           <button
@@ -156,7 +156,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
   }
   if (!signIns) {
     return (
-      <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading…
       </p>
     );
@@ -164,7 +164,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
 
   return (
     <div className="space-y-3">
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Browsers stay signed in for 30 days after they were last used, and never more than 90 days. TVs stay signed in
         until you sign them out.
       </p>
@@ -207,7 +207,7 @@ export function SignInsSettings({ epoch = 0, onChanged }: { epoch?: number; onCh
             error={allError}
           >
             {tvs > 0 && !tvsOnly && (
-              <label className="flex items-start gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+              <label className="flex items-start gap-2 text-sm text-ink-dim">
                 <input type="checkbox" checked={includeTvs} onChange={(e) => setIncludeTvs(e.target.checked)} className="mt-0.5" />
                 <span>
                   Sign out {tvs === 1 ? "the TV" : `all ${tvs} TVs`} too. {tvs === 1 ? "It" : "They"} will need pairing again.

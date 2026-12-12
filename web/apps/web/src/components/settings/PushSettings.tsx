@@ -158,7 +158,7 @@ export function PushSettings() {
     // quickstart hands out — `navigator.serviceWorker` is absent no matter how
     // modern the browser is, because the origin isn't secure.
     return (
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Push needs Fetch on an <strong>https://</strong> address (or localhost) — browsers
         switch off service workers and notifications on a plain http one, so this has nothing to
         do with your browser. Put Fetch behind a reverse proxy with a certificate to enable
@@ -173,7 +173,7 @@ export function PushSettings() {
     // Home Screen: in a tab the APIs simply aren't there. That is a two-tap fix
     // and nothing about the browser, so it must not read as one.
     return (
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         On iPhone and iPad, notifications need Fetch on your Home Screen — Safari doesn&apos;t
         offer them to a tab. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>,
         open Fetch from there and come back to this page to turn them on. (Needs iOS 16.4 or
@@ -183,11 +183,11 @@ export function PushSettings() {
   }
 
   if (!supported) {
-    return <p className="text-sm" style={{ color: "var(--text-dim)" }}>Push notifications aren&apos;t supported in this browser.</p>;
+    return <p className="text-sm text-ink-dim">Push notifications aren&apos;t supported in this browser.</p>;
   }
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking notification status…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={16} /> Checking notification status…</div>;
   }
 
   // Blocked at the browser level. Enabling cannot work and pressing the button
@@ -198,7 +198,7 @@ export function PushSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Get a push notification when the next episode of a series you're tracking airs.
       </p>
 
@@ -209,14 +209,14 @@ export function PushSettings() {
         />
       </div>
 
-      <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+      <p className="text-xs leading-relaxed text-ink-mute">
         {elsewhereName
           ? `This browser's alerts go to ${elsewhereName}. A browser gets one profile's alerts at a time.`
           : "These alerts belong to this browser: it gets one profile's at a time, and turning them on here sends them to this one."}
       </p>
 
       {blocked ? (
-        <p className="flex items-start gap-2 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="flex items-start gap-2 text-sm leading-relaxed text-ink-dim">
           <BellOff size={16} className="mt-0.5 flex-none" aria-hidden="true" />
           <span>
             Your browser is blocking notifications for this site, so Fetch can&apos;t ask for
@@ -263,7 +263,7 @@ export function PushSettings() {
             )}
           </button>
           {test === "sent" && (
-            <p role="status" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+            <p role="status" className="flex items-center gap-2 text-sm text-ink-dim">
               <Check size={16} aria-hidden="true" /> Sent. It should appear on this device in a moment.
             </p>
           )}

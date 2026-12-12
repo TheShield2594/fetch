@@ -231,7 +231,7 @@ export function TraktSettings() {
   };
 
   if (loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking Trakt status…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={16} /> Checking Trakt status…</div>;
   }
 
   return (
@@ -249,11 +249,11 @@ export function TraktSettings() {
 
       {status?.redirectUri && !status.connected && status.configured && (
         <div className="rounded-xl px-4 py-3 space-y-1" style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
-          <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+          <p className="text-xs text-ink-dim">
             Your Trakt app's <strong style={{ color: "var(--text-dim)" }}>Redirect URI</strong> must be set to:
           </p>
           <code className="block text-sm text-accent-text break-all select-all">{status.redirectUri}</code>
-          <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+          <p className="text-xs text-ink-dim">
             Set this at trakt.tv under Settings &gt; Your API Apps &gt; Edit. A mismatch causes an OAuth error. Only the app's Client ID is needed; no Client Secret.
           </p>
         </div>
@@ -306,7 +306,7 @@ export function TraktSettings() {
       </div>
 
       {awaitingSignIn && !linked && (
-        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-ink-dim">
           {pollStopped ? (
             <>Finished signing in on trakt.tv? Use Check again to see it here.</>
           ) : (
@@ -335,7 +335,7 @@ export function TraktSettings() {
       )}
 
       {linked && (
-        <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+        <p className="text-xs text-ink-dim">
           Sync now brings in what is new since the last sync, as the scheduled sync does. Import everything again
           pulls everything Fetch can hold from Trakt: your entire watch history (every play,
           however far back, with its own date), ratings, watchlist, collection and personal lists. It can take

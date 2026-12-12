@@ -75,7 +75,7 @@ function ApiKeyForm() {
 
   if (!status && !error) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Checking the MDBList key…
       </div>
     );
@@ -104,7 +104,7 @@ function ApiKeyForm() {
           ratings and no key is asked for. One saved earlier can still be removed. */}
       {status?.signInAvailable && !status.hasKey ? (
         !status.signedIn && (
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm leading-relaxed text-ink-dim">
             Sign in to MDBList under Where history comes from to show these ratings.
           </p>
         )
@@ -225,7 +225,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading rating settings…
       </div>
     );
@@ -242,7 +242,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
   return (
     <div className="space-y-4">
       <label className={switchRow}>
-        <span className="text-sm" style={{ color: "var(--text)" }}>
+        <span className="text-sm text-ink">
           Show MDBList ratings on detail pages
         </span>
         <input
@@ -256,9 +256,9 @@ function DisplayForm({ profileId }: { profileId: string }) {
 
       {settings.enabled && (
         <label className={switchRow}>
-          <span className="min-w-0 text-sm" style={{ color: "var(--text)" }}>
+          <span className="min-w-0 text-sm text-ink">
             Show ratings on the Home hero
-            <span className="mt-0.5 block text-xs" style={{ color: "var(--text-mute)" }}>
+            <span className="mt-0.5 block text-xs text-ink-mute">
               On the TV, under the featured title at the top of Home.
             </span>
           </span>
@@ -273,7 +273,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
       )}
 
       <fieldset className="space-y-2" disabled={!settings.enabled}>
-        <legend className="mb-2 text-xs font-medium" style={{ color: "var(--text-dim)" }}>
+        <legend className="mb-2 text-xs font-medium text-ink-dim">
           Ratings to show, in order
         </legend>
         <ol className="space-y-2">
@@ -294,7 +294,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
                   onMove={move}
                 />
                 <label className="flex flex-1 cursor-pointer items-center justify-between gap-3">
-                  <span className="text-sm" style={{ color: "var(--text)" }}>
+                  <span className="text-sm text-ink">
                     {label}
                   </span>
                   <input
@@ -347,7 +347,7 @@ export function MdbListRatingsSettings() {
 
   if (!profileId) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Choose a profile to set up its MDBList ratings.
       </p>
     );
@@ -355,7 +355,7 @@ export function MdbListRatingsSettings() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Ratings from IMDb, Trakt, TMDB, Rotten Tomatoes, Letterboxd, Metacritic and MyAnimeList on this profile&apos;s
         detail pages, read through MDBList with this profile&apos;s MDBList sign-in (under Where history comes from),
         or with an API key from{" "}

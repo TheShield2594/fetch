@@ -44,12 +44,12 @@ export function RpdbSettings() {
   };
 
   if (status.loading) {
-    return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking RPDB status…</div>;
+    return <div className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={16} /> Checking RPDB status…</div>;
   }
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         RPDB (Rating Poster Database) overlays rating badges directly onto poster images.
         When enabled, all posters across the web UI and Stremio will show rating badges on the artwork.
         Get an API key at{" "}

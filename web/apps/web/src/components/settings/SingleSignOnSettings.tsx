@@ -68,7 +68,7 @@ export function SingleSignOnSettings() {
 
   if (!status) {
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-mute">
         <DotSpinner size={16} /> Loading…
       </div>
     );
@@ -76,7 +76,7 @@ export function SingleSignOnSettings() {
 
   if (!status.enabled) {
     return (
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Single sign-on isn't set up on this server. The admin can connect an OpenID Connect provider such as Authelia,
         Authentik or Pocket-ID; see{" "}
         <a href={README_SSO_URL} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline">
@@ -90,14 +90,14 @@ export function SingleSignOnSettings() {
   const provider = status.providerName ?? "single sign-on";
 
   return (
-    <div className="space-y-4 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="space-y-4 text-sm text-ink-dim">
       <p className="leading-relaxed">
         Link your {provider} account to sign in to Fetch with it. Your password keeps working too, and two-factor
         sign-in, if it's on, is still asked for.
       </p>
 
       {outcome?.kind === "linked" && (
-        <p role="status" className="flex items-center gap-2" style={{ color: "var(--text)" }}>
+        <p role="status" className="flex items-center gap-2 text-ink">
           <CheckCircle2 size={16} className="text-accent-text" /> Linked. You can now sign in with {provider}.
         </p>
       )}
@@ -113,10 +113,10 @@ export function SingleSignOnSettings() {
           style={{ border: "1px solid var(--border)" }}
         >
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium" style={{ color: "var(--text)" }}>
+            <p className="truncate font-medium text-ink">
               {status.linked.label ?? `Your ${provider} account`}
             </p>
-            <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="text-xs text-ink-mute">
               Linked {timeAgo(status.linked.createdAt)}
               {" · "}
               {status.linked.lastUsedAt ? `Last used ${timeAgo(status.linked.lastUsedAt)}` : "Not used to sign in yet"}

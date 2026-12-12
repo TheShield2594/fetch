@@ -462,8 +462,8 @@ export function DataSettings() {
     <div className="space-y-6">
       <div className="space-y-4">
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Export {profileName}</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm font-semibold text-ink-dim">Export {profileName}</p>
+          <p className="text-sm leading-relaxed text-ink-dim">
             Download a JSON file with {profileName}&apos;s lists, watch history, series progress and ratings. It covers
             this profile only; switch profile to export another.
           </p>
@@ -480,8 +480,8 @@ export function DataSettings() {
 
       <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Export all profiles</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm font-semibold text-ink-dim">Export all profiles</p>
+          <p className="text-sm leading-relaxed text-ink-dim">
             One file with every profile you can open here. A profile with a PIN is only included if its PIN was
             entered on this browser. Import the file below to restore them, here or on another account.
           </p>
@@ -494,8 +494,8 @@ export function DataSettings() {
 
       <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Import into {profileName}</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm font-semibold text-ink-dim">Import into {profileName}</p>
+          <p className="text-sm leading-relaxed text-ink-dim">
             Restore from a Fetch JSON export (one profile&apos;s, or all profiles&apos;), or import watch history from a CSV file with columns <code>imdbId,type,season,episode,watchedAt</code>.
             You&apos;ll see what the file holds before anything is imported.
           </p>
@@ -542,7 +542,7 @@ export function DataSettings() {
           </button>
         </div>
         {previewPanel("fetch")}
-        {reviewing && !preview && <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={14} /> Reading the file…</p>}
+        {reviewing && !preview && <p className="flex items-center gap-2 text-sm text-ink-dim"><DotSpinner size={14} /> Reading the file…</p>}
         {accountReview && (
           <AccountImportReview
             // A review of another file starts over: its targets and keys are this file's.
@@ -574,8 +574,8 @@ export function DataSettings() {
 
       <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Import from another tracker</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm font-semibold text-ink-dim">Import from another tracker</p>
+          <p className="text-sm leading-relaxed text-ink-dim">
             Migrate watch history, ratings and lists from a Letterboxd, IMDb, or Simkl export. Letterboxd titles
             come without an IMDb id, so they are matched by name and year; any that can&apos;t be matched are skipped
             and counted.
@@ -639,8 +639,8 @@ export function DataSettings() {
           history or ratings over. */}
       <div className="space-y-4 pt-5" style={{ borderTop: "1px solid var(--border)" }}>
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--text-dim)" }}>Clear history or ratings</p>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm font-semibold text-ink-dim">Clear history or ratings</p>
+          <p className="text-sm leading-relaxed text-ink-dim">
             Start {profileName}&apos;s watch history or ratings over. Lists and settings stay.
           </p>
         </div>

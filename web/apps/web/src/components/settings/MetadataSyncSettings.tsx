@@ -37,7 +37,7 @@ export function MetadataSyncSettings() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Re-fetch metadata (posters, descriptions, etc.) from TMDB for the tracked titles that were refreshed longest ago, a
         batch at a time.
       </p>

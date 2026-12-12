@@ -86,7 +86,7 @@ export function JobStatusSettings() {
       return <SectionError message={status.error} onRetry={reload} />;
     }
     return (
-      <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+      <div className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Checking background job status…
       </div>
     );
@@ -111,7 +111,7 @@ export function JobStatusSettings() {
       )}
 
       {failures.length > 0 && (
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm leading-relaxed text-ink-dim">
           These background jobs failed on their most recent run. They'll clear automatically once a run succeeds again.
         </p>
       )}
@@ -122,14 +122,14 @@ export function JobStatusSettings() {
           className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm"
           style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
         >
-          <div className="flex items-center gap-2 font-semibold" style={{ color: "var(--text)" }}>
+          <div className="flex items-center gap-2 font-semibold text-ink">
             <AlertTriangle size={16} className="flex-none text-warning" />
             {jobLabel(failure.job)}
-            <span className="ml-auto text-xs font-normal" style={{ color: "var(--text-mute)" }}>
+            <span className="ml-auto text-xs font-normal text-ink-mute">
               {timeAgo(failure.failedAt)}
             </span>
           </div>
-          <p className="font-mono text-xs break-words" style={{ color: "var(--text-dim)" }}>{failure.message}</p>
+          <p className="font-mono text-xs break-words text-ink-dim">{failure.message}</p>
         </div>
       ))}
 
@@ -139,14 +139,14 @@ export function JobStatusSettings() {
           className="flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm"
           style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
         >
-          <div className="flex items-center gap-2 font-semibold" style={{ color: "var(--text)" }}>
+          <div className="flex items-center gap-2 font-semibold text-ink">
             <Timer size={16} className="flex-none text-warning" />
             {jobLabel(run.job)}
-            <span className="ml-auto text-xs font-normal" style={{ color: "var(--text-mute)" }}>
+            <span className="ml-auto text-xs font-normal text-ink-mute">
               {run.durationMs !== null && formatDuration(run.durationMs)}
             </span>
           </div>
-          <p className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="text-xs leading-relaxed text-ink-dim">
             Took longer than its scheduled interval, so the next run was skipped. Harmless for a one-off backfill;
             if it keeps happening, give this job a longer interval.
           </p>
@@ -154,7 +154,7 @@ export function JobStatusSettings() {
       ))}
 
       {timed.length > 0 && (
-        <dl className="space-y-1 text-xs" style={{ color: "var(--text-mute)" }}>
+        <dl className="space-y-1 text-xs text-ink-mute">
           {timed.map((run) => {
             const state = runStates[run.job];
             return (

@@ -123,7 +123,7 @@ export function AccountImportReview({
           return (
             <li key={entry.index} className="space-y-1">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm font-medium" style={{ color: "var(--text)" }}>
+                <span className="text-sm font-medium text-ink">
                   {entry.name}
                   {entry.isKidsProfile && <span style={{ color: "var(--text-dim)" }}> (kids)</span>}
                 </span>
@@ -151,7 +151,7 @@ export function AccountImportReview({
                 </SelectField>
               </div>
               {reason && (
-                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                <p className="text-xs text-ink-dim">
                   {reason}
                 </p>
               )}

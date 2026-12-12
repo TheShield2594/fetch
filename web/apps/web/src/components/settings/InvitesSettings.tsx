@@ -51,7 +51,7 @@ function NewInvite({ url }: { url: string }) {
 
   return (
     <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
-      <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm text-ink-dim">
         Send this link to the person you're inviting. It works once, and it won't be shown again.
       </p>
       <div className="flex items-center gap-2">
@@ -143,7 +143,7 @@ function TemporaryPasswordForm({
       className="mt-3 space-y-3 border-t pt-3"
       style={{ borderColor: "var(--border)" }}
     >
-      <p className="text-sm" style={{ color: "var(--text)" }}>
+      <p className="text-sm text-ink">
         Give <strong>{account.username}</strong> a temporary password. They&apos;re signed out of every browser and asked
         to choose their own when they next sign in. Their TVs stay signed in. Pass the password on to them yourself.
       </p>
@@ -397,7 +397,7 @@ function InviteRow({ invite, onRevoked }: { invite: ListedInvite; onRevoked: () 
   };
 
   return (
-    <li className="text-sm" style={{ color: "var(--text-dim)" }}>
+    <li className="text-sm text-ink-dim">
       <div className="flex items-center justify-between gap-3">
         <span>
           Created {formatDate(invite.createdAt)} · {invite.state}
@@ -527,13 +527,13 @@ export function InvitesSettings() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         Nobody can sign up without an invite. Each person gets their own account with their own profiles, lists and
         history.
       </p>
 
-      <div className="space-y-1 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
-        <p className="font-medium" style={{ color: "var(--text)" }}>What members can do</p>
+      <div className="space-y-1 text-sm leading-relaxed text-ink-dim">
+        <p className="font-medium text-ink">What members can do</p>
         <p>
           Members have their own profiles, lists, history, TVs and webhook key. Only the admin changes the
           server&apos;s settings (API keys, the Trakt app, the Stremio addon), invites people and manages accounts.
@@ -566,7 +566,7 @@ export function InvitesSettings() {
 
       {accounts && (
         <div className="space-y-2">
-          <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Accounts</p>
+          <p className="text-sm font-medium text-ink">Accounts</p>
           <ul className="space-y-2">
             {accounts.map((account) => (
               <AccountRow
@@ -585,7 +585,7 @@ export function InvitesSettings() {
 
       {invites && invites.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium" style={{ color: "var(--text)" }}>Invites</p>
+          <p className="text-sm font-medium text-ink">Invites</p>
           <ul className="space-y-1">
             {invites.map((invite) => (
               <InviteRow key={invite.id} invite={invite} onRevoked={load} />

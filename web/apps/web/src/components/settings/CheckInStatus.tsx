@@ -27,7 +27,7 @@ export function CheckInStatus({ device }: { device: Device }) {
     );
   }
   return (
-    <span className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+    <span className="flex items-center gap-1.5 text-xs text-ink-mute">
       <DotSpinner size={14} />
       {checkIn === "seen" && device.lastSeenAt ? `Seen ${timeAgo(device.lastSeenAt)}, syncing…` : "Waiting for it to check in…"}
     </span>

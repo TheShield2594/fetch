@@ -12,6 +12,7 @@ import { getRegionSetting } from "../lib/settings.js";
 import { ownerForRequest } from "../lib/integration-owner.js";
 import { resolveProfile } from "../lib/profile.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { stringQuery } from "../lib/request-schema.js";
 
 type Decoratable = Awaited<ReturnType<Awaited<ReturnType<typeof getTmdb>>["search"]>>[number];
 
@@ -105,11 +106,29 @@ const regionCertifications = (tmdb: Tmdb, region: string): Promise<TmdbCertifica
   return lookup;
 };
 
+/** Each filter is one string the handler parses (#1434); the web app sets each once. */
+const BROWSE_QUERY_SCHEMA = stringQuery(
+  "type",
+  "q",
+  "genre",
+  "yearMin",
+  "yearMax",
+  "ratingMin",
+  "sort",
+  "provider",
+  "language",
+  "runtimeMin",
+  "runtimeMax",
+  "certification",
+  "page"
+);
+
 const searchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   app.get<{ Querystring: { type?: string; query?: string; q?: string } }>(
     "/search",
+    { schema: { querystring: stringQuery("type", "query", "q") } },
     async (request, reply) => {
       const rawType = request.query.type ?? "all";
       const isAll = rawType === "all";
@@ -190,7 +209,7 @@ const searchRoutes: FastifyPluginAsync = async (app) => {
       certification?: string;
       page?: string;
     };
-  }>("/search/browse", async (request, reply) => {
+  }>("/search/browse", { schema: { querystring: BROWSE_QUERY_SCHEMA } }, async (request, reply) => {
     const type = getMetadataType(request.query.type ?? "");
     if (!type) return reply.code(400).send({ error: "type must be one of: movie, series" });
 

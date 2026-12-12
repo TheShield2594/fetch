@@ -73,7 +73,7 @@ export function InstallBanner() {
               {needsHttps ? (
                 <p>
                   <span className="font-semibold">Fetch can’t be installed from this address.</span>{" "}
-                  <span style={{ color: "var(--text-dim)" }}>
+                  <span className="text-ink-dim">
                     Browsers allow installing, offline use and notifications only from an https:// address or
                     localhost. Serve Fetch through a reverse proxy with a certificate to turn all three on.
                   </span>
@@ -81,7 +81,7 @@ export function InstallBanner() {
               ) : (
                 <p>
                   <span className="font-semibold">Install Fetch as an app.</span>{" "}
-                  <span style={{ color: "var(--text-dim)" }}>It opens full screen, works offline and can notify you.</span>
+                  <span className="text-ink-dim">It opens full screen, works offline and can notify you.</span>
                 </p>
               )}
               {hint && (
@@ -99,8 +99,7 @@ export function InstallBanner() {
               type="button"
               onClick={dismiss}
               aria-label={needsHttps ? "Dismiss install notice" : "Dismiss install offer"}
-              className="tap-target -mr-1 -mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              style={{ color: "var(--text-mute)" }}
+              className="tap-target -mr-1 -mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
             >
               <X className="h-4 w-4" />
             </button>

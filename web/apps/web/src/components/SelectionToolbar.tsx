@@ -43,8 +43,7 @@ export function SelectionToolbar({
         type="button"
         onClick={onDone}
         aria-label="Done selecting"
-        className="rounded-lg p-1.5 hover:bg-[var(--surface)]"
-        style={{ color: "var(--text-mute)" }}
+        className="rounded-lg p-1.5 hover:bg-[var(--surface)] text-ink-mute"
       >
         <X className="h-4 w-4" />
       </button>

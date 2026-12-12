@@ -457,8 +457,7 @@ export function TvPage() {
             type="button"
             onClick={() => setDismissedFor(sectionId)}
             aria-label="Dismiss notice"
-            className="tap-target -mr-1 -mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={{ color: "var(--text-mute)" }}
+            className="tap-target -mr-1 -mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
           >
             <X className="h-4 w-4" />
           </button>

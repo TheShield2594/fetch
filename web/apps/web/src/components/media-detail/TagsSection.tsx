@@ -94,8 +94,7 @@ export function TagsSection({
         {tags.map((tag) => (
           <span
             key={tag.id}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-strong)] px-3 py-1.5 text-xs font-medium"
-            style={{ color: "var(--text-dim)" }}
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-strong)] px-3 py-1.5 text-xs font-medium text-ink-dim"
           >
             <TagIcon className="h-3 w-3" />
             {tag.name}

@@ -875,8 +875,7 @@ export function HistoryPage() {
             aria-expanded={open}
             aria-controls={panelId}
             aria-label={`${open ? "Hide" : "Show"} the ${run.length} episodes of ${title}`}
-            className="relative z-10 flex h-9 flex-none items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            style={{ color: "var(--text-dim)" }}
+            className="relative z-10 flex h-9 flex-none items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset text-ink-dim"
           >
             <span aria-hidden="true">{open ? "Hide" : "Show"}</span>
             <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-fast ${open ? "rotate-180" : ""}`} />

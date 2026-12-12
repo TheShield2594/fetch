@@ -190,8 +190,7 @@ export function SecondFactorStep({
           // A pending check that succeeds still signs this browser in, so it
           // can't be abandoned half-way.
           disabled={submitting}
-          className="font-medium underline disabled:opacity-50"
-          style={{ color: "var(--text-mute)" }}
+          className="font-medium underline disabled:opacity-50 text-ink-mute"
         >
           Back
         </button>

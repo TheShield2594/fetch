@@ -218,7 +218,7 @@ export function ProfilePage() {
           <ul className={`${PANEL} divide-y py-1`} style={{ ...PANEL_STYLE, borderColor: "var(--border)" }}>
             {lists.slice(0, 8).map((list) => (
               <li key={list.id} className="flex items-center gap-3 py-2.5" style={{ borderColor: "var(--border)" }}>
-                <ListIcon size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />
+                <ListIcon size={16} aria-hidden="true" className="text-ink-mute" />
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">{list.name}</span>
                 <span className="text-sm text-ink-mute">
                   {list.itemCount.toLocaleString()} {list.itemCount === 1 ? "title" : "titles"}
@@ -255,7 +255,7 @@ export function ProfilePage() {
                           {state?.label}
                         </span>
                       </span>
-                      <ChevronRight size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />
+                      <ChevronRight size={16} aria-hidden="true" className="text-ink-mute" />
                     </Link>
                   </li>
                 );

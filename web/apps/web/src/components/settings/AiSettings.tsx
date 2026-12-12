@@ -361,8 +361,7 @@ export function AiSettings() {
   if (loading) {
     return (
       <div
-        className="flex items-center gap-2 text-sm"
-        style={{ color: "var(--text-dim)" }}
+        className="flex items-center gap-2 text-sm text-ink-dim"
       >
         <DotSpinner size={16} /> Loading…
       </div>
@@ -382,8 +381,7 @@ export function AiSettings() {
     <div className="space-y-4">
       <UnsavedChangesGuard when={dirty} />
       <p
-        className="text-sm leading-relaxed"
-        style={{ color: "var(--text-dim)" }}
+        className="text-sm leading-relaxed text-ink-dim"
       >
         Connect an OpenAI-compatible LLM to generate personalised
         recommendations based on your watch history. It is yours: it is used
@@ -398,8 +396,7 @@ export function AiSettings() {
         />
         {lastGeneratedAt && (
           <span
-            className="inline-flex items-center gap-1.5 text-xs"
-            style={{ color: "var(--text-dim)" }}
+            className="inline-flex items-center gap-1.5 text-xs text-ink-dim"
           >
             <Clock size={12} /> Last generated {timeAgo(lastGeneratedAt)}
           </span>
@@ -411,8 +408,7 @@ export function AiSettings() {
           <div>
             <label
               htmlFor="ai-provider"
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--text-dim)" }}
+              className="mb-1 block text-xs font-medium text-ink-dim"
             >
               Provider
             </label>
@@ -445,8 +441,7 @@ export function AiSettings() {
           <div>
             <label
               htmlFor="ai-url"
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--text-dim)" }}
+              className="mb-1 block text-xs font-medium text-ink-dim"
             >
               Endpoint URL
             </label>
@@ -477,12 +472,11 @@ export function AiSettings() {
           <div>
             <label
               htmlFor="ai-key"
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--text-dim)" }}
+              className="mb-1 block text-xs font-medium text-ink-dim"
             >
               API Key{" "}
               {provider === "ollama" && (
-                <span style={{ color: "var(--text-mute)" }}>
+                <span className="text-ink-mute">
                   (usually not required)
                 </span>
               )}
@@ -522,8 +516,7 @@ export function AiSettings() {
             <div className="flex-1">
               <label
                 htmlFor="ai-model"
-                className="mb-1 block text-xs font-medium"
-                style={{ color: "var(--text-dim)" }}
+                className="mb-1 block text-xs font-medium text-ink-dim"
               >
                 Model
               </label>
@@ -554,8 +547,7 @@ export function AiSettings() {
             <div className="w-32">
               <label
                 htmlFor="ai-max-tokens"
-                className="mb-1 block text-xs font-medium"
-                style={{ color: "var(--text-dim)" }}
+                className="mb-1 block text-xs font-medium text-ink-dim"
               >
                 Max tokens
               </label>
@@ -579,8 +571,7 @@ export function AiSettings() {
                 }}
               />
               <p
-                className="mt-1 text-xs"
-                style={{ color: "var(--text-mute)" }}
+                className="mt-1 text-xs text-ink-mute"
               >
                 Minimum {MIN_MAX_TOKENS} — lower values are truncated and raised automatically
               </p>

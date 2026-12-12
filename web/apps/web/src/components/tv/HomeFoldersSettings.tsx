@@ -811,8 +811,7 @@ function FolderEditor({
 
       <details className="group">
         <summary
-          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
-          style={{ color: "var(--text-dim)" }}
+          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden text-ink-dim"
         >
           <ChevronRight aria-hidden="true" size={14} className="transition-transform duration-fast group-open:rotate-90" />
           Artwork
@@ -1180,8 +1179,7 @@ export function HomeFoldersSettings() {
                   /* nothing to forget */
                 }
               }}
-              className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              style={{ color: "var(--text-mute)" }}
+              className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute"
             >
               <CircleHelp size={14} /> What are these?
             </button>
@@ -1349,7 +1347,7 @@ export function HomeFoldersSettings() {
           className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border px-3 py-2 sm:bottom-3"
           style={{ borderColor: "var(--border)", background: "var(--bg-1)", boxShadow: dirty ? "var(--elevation-2)" : undefined }}
         >
-          <span className="mr-auto text-xs" role="status" style={{ color: "var(--text-mute)" }}>
+          <span className="mr-auto text-xs text-ink-mute" role="status">
             {dirty ? "Unsaved changes" : "Saved"}
           </span>
           <button type="button" onClick={discard} disabled={!dirty || saving} className="btn-secondary btn-sm">

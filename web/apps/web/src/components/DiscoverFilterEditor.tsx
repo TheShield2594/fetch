@@ -502,8 +502,7 @@ export function DiscoverFilterEditor({
       </div>
       <details className="group" open={moreFiltersSet || undefined}>
         <summary
-          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden"
-          style={{ color: "var(--text-dim)" }}
+          className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden text-ink-dim"
         >
           <ChevronRight aria-hidden="true" size={14} className="transition-transform duration-fast group-open:rotate-90" />
           More filters

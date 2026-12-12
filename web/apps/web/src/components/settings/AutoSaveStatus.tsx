@@ -28,7 +28,7 @@ export function AutoSaveStatus({
   savedText?: ReactNode;
 }) {
   return (
-    <p className="flex min-h-5 items-center gap-2 text-xs" aria-live="polite" style={{ color: "var(--text-mute)" }}>
+    <p className="flex min-h-5 items-center gap-2 text-xs text-ink-mute" aria-live="polite">
       {error ? (
         <span className="flex items-center gap-2 text-danger"><AlertCircle size={14} aria-hidden="true" /> {error}</span>
       ) : saving ? (

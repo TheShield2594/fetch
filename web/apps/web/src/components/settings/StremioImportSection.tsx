@@ -106,7 +106,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
           <p className="text-2xl font-bold tracking-widest text-ink" aria-label="Stremio code">
             {state.code}
           </p>
-          <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
+          <p className="flex items-center gap-2 text-sm text-ink-dim" role="status">
             <DotSpinner size={14} /> Waiting for approval…
           </p>
           <button type="button" onClick={() => void cancel()} className="btn-secondary">
@@ -117,7 +117,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
 
       {state.state === "importing" && (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm" role="status" style={{ color: "var(--text-dim)" }}>
+          <p className="flex items-center gap-2 text-sm text-ink-dim" role="status">
             <DotSpinner size={14} /> Importing your Stremio library…
           </p>
           {/* The import runs on the server and can't be cancelled once under

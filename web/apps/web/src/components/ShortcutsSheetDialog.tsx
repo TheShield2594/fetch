@@ -55,7 +55,7 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
               <dl className="space-y-2">
                 {group.rows.map((row) => (
                   <div key={row.keys} className="flex items-center justify-between gap-4 text-sm">
-                    <dt style={{ color: "var(--text-dim)" }}>{row.does}</dt>
+                    <dt className="text-ink-dim">{row.does}</dt>
                     <dd>
                       <kbd className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text)" }}>
                         {row.keys}

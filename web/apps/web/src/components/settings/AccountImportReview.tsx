@@ -125,7 +125,7 @@ export function AccountImportReview({
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm font-medium text-ink">
                   {entry.name}
-                  {entry.isKidsProfile && <span style={{ color: "var(--text-dim)" }}> (kids)</span>}
+                  {entry.isKidsProfile && <span className="text-ink-dim"> (kids)</span>}
                 </span>
                 <SelectField
                   aria-label={`Import ${entry.name} into`}

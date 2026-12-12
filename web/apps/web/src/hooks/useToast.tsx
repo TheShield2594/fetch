@@ -227,8 +227,7 @@ function ToastRegion({
             // The one interactive control in the app that had no focus-visible
             // ring, so tabbing to it left no visible focus at all — SC 2.4.7.
             // 32px drawn, and the full 44px under a finger (#1099); it was ~22px.
-            className="tap-target ml-1 flex h-8 w-8 flex-none items-center justify-center rounded-md transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            style={{ color: "var(--text-mute)" }}
+            className="tap-target ml-1 flex h-8 w-8 flex-none items-center justify-center rounded-md transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset text-ink-mute"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>

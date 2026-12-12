@@ -89,7 +89,7 @@ export function TmdbSettings({
 
       {status.source === "env" && (
         <p className="text-sm leading-relaxed text-ink-dim">
-          This key comes from the <code style={{ color: "var(--text-dim)" }}>TMDB_API_KEY</code>{" "}
+          This key comes from the <code className="text-ink-dim">TMDB_API_KEY</code>{" "}
           environment variable. Saving a key below overrides it, no restart needed.
         </p>
       )}

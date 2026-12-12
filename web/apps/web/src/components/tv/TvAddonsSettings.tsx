@@ -376,8 +376,7 @@ export function TvAddonsSettings() {
                       href={addon.configureUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)]"
-                      style={{ color: "var(--text-dim)" }}
+                      className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] text-ink-dim"
                       title="Configure (opens the addon's own page)"
                       aria-label={`Configure ${addon.name}`}
                     >
@@ -391,8 +390,7 @@ export function TvAddonsSettings() {
                       askToReconfigure(addon);
                     }}
                     disabled={isBusy(addon.id) || confirmingRemove === addon.id}
-                    className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50"
-                    style={{ color: "var(--text-dim)" }}
+                    className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50 text-ink-dim"
                     title={
                       addon.configureUrl
                         ? "Reconfigure (opens the addon's own page; paste the new install link back here)"
@@ -406,8 +404,7 @@ export function TvAddonsSettings() {
                     type="button"
                     onClick={() => void refresh(addon)}
                     disabled={isBusy(addon.id)}
-                    className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50"
-                    style={{ color: "var(--text-dim)" }}
+                    className="rounded-lg p-1.5 hover:bg-[var(--surface-strong)] disabled:opacity-50 text-ink-dim"
                     title="Reload the manifest"
                     aria-label={`Reload ${addon.name}'s manifest`}
                   >

@@ -138,8 +138,7 @@ export function BrandLockup() {
       <BrandMark className="h-16 w-16" />
       <BrandWordmark className="vt-wordmark mt-4 h-6 w-auto text-ink" />
       <span
-        className="mt-1.5 text-2xs font-semibold uppercase tracking-[0.2em]"
-        style={{ color: "var(--text-mute)" }}
+        className="mt-1.5 text-2xs font-semibold uppercase tracking-[0.2em] text-ink-mute"
       >
         {TAGLINE}
       </span>

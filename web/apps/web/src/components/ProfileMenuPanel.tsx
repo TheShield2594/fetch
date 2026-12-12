@@ -222,7 +222,7 @@ export function ProfileMenuPanel({
             </span>
             <span className="block text-xs text-ink-mute">{t("shell.profileMenuPanel.yourProfile")}</span>
           </span>
-          <ChevronRight className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-mute)" }} />
+          <ChevronRight className="h-4 w-4 flex-none text-ink-mute" aria-hidden="true" />
         </Link>
       )}
 
@@ -235,7 +235,7 @@ export function ProfileMenuPanel({
           openSwitcher();
         }}
       >
-        <Users className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+        <Users className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
         {t("shell.profileMenuPanel.switchProfile")}
       </button>
       {/* Only a PIN profile has anything to lock: without a PIN the picker
@@ -250,7 +250,7 @@ export function ProfileMenuPanel({
             lockActiveProfile();
           }}
         >
-          <Lock className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <Lock className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           {t("shell.profileMenuPanel.lock", { name: profile.name })}
         </button>
       )}
@@ -262,7 +262,7 @@ export function ProfileMenuPanel({
           style={{ color: "var(--text)" }}
           onClick={() => close(false)}
         >
-          <UserCog className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <UserCog className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           {t("shell.profileMenuPanel.manageProfiles")}
         </Link>
       )}
@@ -283,7 +283,7 @@ export function ProfileMenuPanel({
           style={{ color: "var(--text)" }}
           onClick={() => close(false)}
         >
-          <Palette className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <Palette className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           {t("shell.profileMenuPanel.appearance")}
         </Link>
       )}
@@ -299,7 +299,7 @@ export function ProfileMenuPanel({
             openShortcutsSheet();
           }}
         >
-          <Keyboard className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <Keyboard className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           <span className="flex-1">{t("shell.profileMenuPanel.keyboardShortcuts")}</span>
           <kbd className="rounded px-1.5 text-2xs font-medium" style={{ background: "var(--surface-strong)", color: "var(--text-dim)" }}>?</kbd>
         </button>
@@ -316,7 +316,7 @@ export function ProfileMenuPanel({
             })
           }
         >
-          <Download className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <Download className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           {installState === "ios" ? t("shell.profileMenuPanel.addToHomeScreen") : t("shell.profileMenuPanel.installApp")}
         </button>
       )}
@@ -354,7 +354,7 @@ export function ProfileMenuPanel({
           style={{ color: "var(--text)" }}
           onClick={() => setConfirmingSignOut(true)}
         >
-          <LogOut className="h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
+          <LogOut className="h-4 w-4 flex-none text-ink-dim" aria-hidden="true" />
           {t("shell.profileMenuPanel.signOut")}
         </button>
       )}

@@ -1255,8 +1255,7 @@ export function ShelfPage() {
                   <span className="sr-only">Filter the library by title</span>
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
-                    style={{ color: "var(--text-mute)" }}
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-mute"
                   />
                   <input
                     type="search"

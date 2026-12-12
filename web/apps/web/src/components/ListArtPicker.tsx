@@ -144,8 +144,7 @@ function ArtGroup({
               />
               {option.url === null ? (
                 <span
-                  className="flex h-full w-full flex-col items-center justify-center gap-1 text-2xs font-medium"
-                  style={{ color: "var(--text-dim)" }}
+                  className="flex h-full w-full flex-col items-center justify-center gap-1 text-2xs font-medium text-ink-dim"
                 >
                   <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                   Auto

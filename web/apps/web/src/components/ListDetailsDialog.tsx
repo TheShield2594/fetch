@@ -226,8 +226,7 @@ export function ListDetailsDialog({
             type="button"
             onClick={requestClose}
             aria-label="Close"
-            className="rounded-lg p-1 hover:opacity-80"
-            style={{ color: "var(--text-mute)" }}
+            className="rounded-lg p-1 hover:opacity-80 text-ink-mute"
           >
             <X className="h-4 w-4" />
           </button>
@@ -257,7 +256,7 @@ export function ListDetailsDialog({
           </div>
           <div>
             <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium text-ink-dim">
-              Description <span style={{ color: "var(--text-mute)" }}>(optional)</span>
+              Description <span className="text-ink-mute">(optional)</span>
             </label>
             <textarea
               id={descriptionId}
@@ -281,7 +280,7 @@ export function ListDetailsDialog({
                 className="mt-0.5 h-4 w-4 flex-none cursor-pointer accent-accent-500"
               />
               <span>
-                Ranked list <span style={{ color: "var(--text-mute)" }}>(number the titles in My order)</span>
+                Ranked list <span className="text-ink-mute">(number the titles in My order)</span>
               </span>
             </label>
           )}

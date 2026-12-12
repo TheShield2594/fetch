@@ -72,8 +72,7 @@ export function ShelfTagChip({
         type="button"
         onClick={() => setSearchParams(clearTag, { replace: true })}
         aria-label={`Stop showing only ${name}`}
-        className="grid h-6 w-6 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-        style={{ color: "var(--text-dim)" }}
+        className="grid h-6 w-6 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 text-ink-dim"
       >
         <X size={14} />
       </button>

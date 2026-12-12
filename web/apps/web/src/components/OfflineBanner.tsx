@@ -71,7 +71,7 @@ export function OfflineBanner() {
               <WifiOff className="h-4 w-4 flex-none" aria-hidden="true" />
               <p>
                 <span className="font-semibold">Offline</span>
-                <span style={{ color: "var(--text-dim)" }}>
+                <span className="text-ink-dim">
                   {" "}
                   {cached
                     ? "— showing saved data. You can still mark things watched; anything else has to wait."

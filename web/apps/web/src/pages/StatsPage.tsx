@@ -745,8 +745,8 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
             sits on it whatever that height turns out to be. */}
         {bar.value > 0 && (
           <span
-            className="meta pointer-events-none absolute inset-x-0 text-center"
-            style={{ bottom: `calc(${bar.height}% + 2px)`, color: "var(--text-mute)" }}
+            className="meta pointer-events-none absolute inset-x-0 text-center text-ink-mute"
+            style={{ bottom: `calc(${bar.height}% + 2px)` }}
           >
             {bar.value}
           </span>
@@ -755,8 +755,8 @@ function MonthlyChart({ monthly }: { monthly: DetailedWatchStats["monthly"] }) {
           <span className={`block w-full rounded-t transition-[height,opacity] duration-slow ${color}`} style={{ height: `${bar.height}%` }} />
         ) : (
           <span
-            className="block w-full rounded border border-dashed"
-            style={{ height: `${bar.height}%`, minHeight: "3px", background: "var(--surface-strong)", borderColor: "var(--border-strong)" }}
+            className="block w-full rounded border border-dashed bg-surface-strong border-line-strong"
+            style={{ height: `${bar.height}%`, minHeight: "3px" }}
           />
         )}
       </span>
@@ -988,7 +988,7 @@ function MilestoneBadges({
   if (earned.length === 0 && upcoming.length === 0) return null;
 
   return (
-    <section className="glass-panel rounded-2xl p-5" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+    <section className="glass-panel rounded-2xl p-5 border border-line bg-page-1">
       <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE} text-ink`}>
         <Award className="h-5 w-5 text-ink-dim" /> Milestones
       </h2>
@@ -1014,8 +1014,8 @@ function MilestoneBadges({
           {upcoming.map((m) => (
             <span
               key={m.label}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium"
-              style={{ border: "1px dashed var(--border-strong)", color: "var(--text-dim)" }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink-dim"
+              style={{ border: "1px dashed var(--border-strong)" }}
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}{" "}
               <span className="text-ink-mute">

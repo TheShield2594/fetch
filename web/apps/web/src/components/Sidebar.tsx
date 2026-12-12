@@ -104,10 +104,10 @@ const RAIL_ROW =
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
   return (
     <p
-      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE}`}
+      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE} text-ink-mute`}
       // Quaternary rather than the secondary the rows take: a heading that
       // competes with the rows under it is a row.
-      style={{ color: "var(--text-mute)", ...railLabelStyle(expanded) }}
+      style={{ ...railLabelStyle(expanded) }}
       // A heading over a column of unlabelled icons names nothing, and a
       // screen reader should not read one out while the rail is a rail.
       aria-hidden={!expanded}
@@ -437,13 +437,8 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base"}`}
-              style={{
-                height: marker.height,
-                transform: `translateY(${marker.top}px)`,
-                background: "var(--surface-strong)",
-                transitionTimingFunction: "var(--ease-settle)",
-              }}
+              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base"} bg-surface-strong`}
+              style={{ height: marker.height, transform: `translateY(${marker.top}px)`, transitionTimingFunction: "var(--ease-settle)" }}
             />
           )}
           {SIDEBAR_NAV_ITEMS.map((item) => (
@@ -470,9 +465,8 @@ export function Sidebar({
                   theme follows the TV sidebar instead: quiet glyphs, and the
                   accent only on the current page. See --nav-glyph in index.css. */}
               <item.icon
-                className="h-[1.0625rem] w-[1.0625rem] flex-none"
+                className="h-[1.0625rem] w-[1.0625rem] flex-none [color:var(--nav-glyph)]"
                 strokeWidth={2}
-                style={{ color: "var(--nav-glyph)" }}
               />
               <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
                 {t(item.labelKey)}
@@ -506,8 +500,7 @@ export function Sidebar({
                     key={list.id}
                     to={`/lists?list=${encodeURIComponent(list.id)}`}
                     aria-current={isCurrent ? "page" : undefined}
-                    className={`${RAIL_ROW} ${isCurrent ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-                    style={{ color: isCurrent ? "var(--text)" : "var(--text-dim)" }}
+                    className={`${RAIL_ROW} ${isCurrent ? "font-medium" : "hover:bg-[var(--surface)]"} ${isCurrent ? "text-ink" : "text-ink-dim"}`}
                     onPointerEnter={() => prefetchRoute("/lists")}
                     onFocus={() => prefetchRoute("/lists")}
                   >
@@ -543,16 +536,14 @@ export function Sidebar({
           <Link
             to="/lists"
             aria-current={listsRowCurrent ? "page" : undefined}
-            className={`${RAIL_ROW} ${listsRowCurrent ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-            style={{ color: listsRowCurrent ? "var(--text)" : expanded && railLists.length > 0 ? "var(--text-mute)" : "var(--text-dim)" }}
+            className={`${RAIL_ROW} ${listsRowCurrent ? "font-medium" : "hover:bg-[var(--surface)]"} ${listsRowCurrent ? "text-ink" : expanded && railLists.length > 0 ? "text-ink-mute" : "text-ink-dim"}`}
             title={expanded ? undefined : t("shell.nav.lists")}
             onPointerEnter={() => prefetchRoute("/lists")}
             onFocus={() => prefetchRoute("/lists")}
           >
             <List
-              className="h-[1.0625rem] w-[1.0625rem] flex-none"
+              className="h-[1.0625rem] w-[1.0625rem] flex-none [color:var(--nav-glyph)]"
               strokeWidth={2}
-              style={{ color: "var(--nav-glyph)" }}
             />
             <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
               {expanded && railLists.length > 0 ? t("shell.sidebar.allLists") : t("shell.nav.lists")}
@@ -578,9 +569,8 @@ export function Sidebar({
               >
                 <span className="relative flex flex-none">
                   <item.icon
-                    className="h-[1.0625rem] w-[1.0625rem] flex-none"
+                    className="h-[1.0625rem] w-[1.0625rem] flex-none [color:var(--nav-glyph)]"
                     strokeWidth={2}
-                    style={{ color: "var(--nav-glyph)" }}
                   />
                   {/* On the icon, so it shows with the rail collapsed too. The
                       words are for a screen reader: the dot is never the whole
@@ -600,7 +590,7 @@ export function Sidebar({
             as the pane's footer rather than as two more rows of the group above
             them — which is what they became once the nav grew tall enough to
             reach down here. */}
-        <div className="mt-2 flex-none px-2.5 pt-2" style={{ borderTop: "0.5px solid var(--border)" }}>
+        <div className="mt-2 flex-none px-2.5 pt-2 border-t-[0.5px] border-line">
           {profileMenu?.(expanded)}
           <button
             type="button"
@@ -642,14 +632,9 @@ export function Sidebar({
         <div
           // Moved by transform rather than `left`, on the rail's own curve, and
           // held clear of a landscape notch the way the rail is (#1094).
-          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base`}
+          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base bg-surface-strong border border-line-strong`}
           onAnimationEnd={hint.onExitAnimationEnd}
-          style={{
-            transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))`,
-            transitionTimingFunction: "var(--ease-settle)",
-            background: "var(--surface-strong)",
-            border: "1px solid var(--border-strong)",
-          }}
+          style={{ transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))`, transitionTimingFunction: "var(--ease-settle)" }}
         >
           <p className="font-semibold text-ink">{t("shell.sidebar.tipTitle")}</p>
           <p className="mt-1 leading-snug text-ink-dim">

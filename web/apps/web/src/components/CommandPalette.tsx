@@ -461,8 +461,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`glass-surface overlay-dialog relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl shadow-e3 ${exiting ? "overlay-exit" : ""}`}
-        style={{ background: "var(--bg-0)", border: "1px solid var(--border-strong)" }}
+        className={`glass-surface overlay-dialog relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl shadow-e3 ${exiting ? "overlay-exit" : ""} bg-page-0 border border-line-strong`}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
@@ -558,7 +557,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] ${searching && !libraryIds.has(r.imdbId) ? "opacity-60" : ""}`}
                     style={{ background: activeIndex === i ? "var(--surface-strong)" : "transparent" }}
                   >
-                    <div aria-hidden="true" className="h-9 w-7 flex-none overflow-hidden rounded" style={{ boxShadow: "0 0 0 1px var(--border)" }}>
+                    <div aria-hidden="true" className="h-9 w-7 flex-none overflow-hidden rounded [box-shadow:0_0_0_1px_var(--border)]">
                       <Poster src={r.poster ?? undefined} alt="" className="h-full w-full" sizes="28px" />
                     </div>
                     <div className="min-w-0 flex-1">

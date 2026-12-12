@@ -756,8 +756,7 @@ export function StreamBadgesEditor({
               return (
                 <li
                   key={pack.sourceUrl}
-                  className="space-y-3 rounded-xl border p-3"
-                  style={{ borderColor: isActive ? "var(--accent)" : "var(--border)", background: "var(--bg-1)" }}
+                  className={`space-y-3 rounded-xl border p-3 bg-page-1 ${isActive ? "[border-color:var(--accent)]" : "border-line"}`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <button

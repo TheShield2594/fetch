@@ -97,7 +97,7 @@ function RotateAddonUrl({ profileId, profileName, onRotated }: { profileId: stri
       <button type="button" onClick={() => setConfirming(true)} className="btn-secondary btn-sm">
         <KeyRound size={14} /> Change this profile&apos;s addon URL
       </button>
-      <span role="status" className="text-xs" style={{ color: done ? "var(--text-dim)" : "var(--text-mute)" }}>
+      <span role="status" className={`text-xs ${done ? "text-ink-dim" : "text-ink-mute"}`}>
         {done ? "New URL ready. Install it in Stremio to keep syncing." : "If the URL got out, replace it here."}
       </span>
     </div>

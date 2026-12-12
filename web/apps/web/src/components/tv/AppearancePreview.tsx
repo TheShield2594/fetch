@@ -16,8 +16,8 @@ export function AppearancePreview({ document }: { document: TvSettingsDocument }
         role="img"
         aria-label="Preview of the TV's colours and font"
         data-testid="appearance-preview"
-        className="overflow-hidden rounded-xl border p-4"
-        style={{ borderColor: "var(--border-strong)", background: look.background, fontFamily: look.fontFamily }}
+        className="overflow-hidden rounded-xl border p-4 border-line-strong"
+        style={{ background: look.background, fontFamily: look.fontFamily }}
       >
         <div aria-hidden="true" className="space-y-3">
           <div className="flex items-center gap-3">

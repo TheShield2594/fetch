@@ -115,7 +115,7 @@ export function TagsSettings() {
 
   return (
     <div className="space-y-4 text-sm text-ink-dim">
-      <ul className="divide-y rounded-xl" style={{ border: "1px solid var(--border)", borderColor: "var(--border)" }}>
+      <ul className="divide-y rounded-xl border border-line">
         {tags.map((tag) => (
           <li key={tag.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 border-line">
             {editingId === tag.id ? (

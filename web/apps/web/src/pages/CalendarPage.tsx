@@ -374,8 +374,8 @@ function EntryRow({
       className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-[background-color,transform] duration-base active:scale-[0.99] active:duration-fast hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${stackFromSm ? "sm:flex-col sm:items-stretch sm:gap-1.5 sm:p-1" : ""}`}
     >
       <div
-        className={`w-24 flex-none overflow-hidden rounded-lg ${stackFromSm ? "sm:w-full" : ""}`}
-        style={{ aspectRatio: "16 / 9", background: "var(--surface)" }}
+        className={`w-24 flex-none overflow-hidden rounded-lg ${stackFromSm ? "sm:w-full" : ""} bg-surface`}
+        style={{ aspectRatio: "16 / 9" }}
       >
         <Poster
           src={art ?? undefined}
@@ -435,8 +435,7 @@ function DayEntriesModal({
         aria-labelledby="calendar-day-modal-title"
         tabIndex={-1}
         inert={exiting}
-        className={`glass-surface overlay-dialog flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl shadow-e3 ${exiting ? "overlay-exit" : ""}`}
-        style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}
+        className={`glass-surface overlay-dialog flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl shadow-e3 ${exiting ? "overlay-exit" : ""} border border-line bg-page-1`}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
@@ -1282,7 +1281,7 @@ export function CalendarPage() {
               ) : (
                 <div role="rowgroup">
                   {monthWeeks.map((week, wi) => (
-                    <div key={wi} role="row" className="grid grid-cols-7" style={{ borderTop: wi > 0 ? "1px solid var(--border)" : undefined }}>
+                    <div key={wi} role="row" className={`grid grid-cols-7 ${wi > 0 ? "border-t border-line" : ""}`}>
                       {week.map((day) => {
                         const inMonth = day.getMonth() === monthCursor.getMonth();
                         const isToday = startOfDay(day).getTime() === today.getTime();
@@ -1308,12 +1307,8 @@ export function CalendarPage() {
                           <div
                             key={day.toISOString()}
                             role="cell"
-                            className="min-h-[5.5rem] sm:min-h-[8rem]"
-                            style={{
-                              borderLeft: "1px solid var(--border)",
-                              background: inMonth ? undefined : "var(--surface)",
-                              opacity: inMonth ? 1 : 0.5,
-                            }}
+                            className={`min-h-[5.5rem] sm:min-h-[8rem] border-l border-line ${inMonth ? "" : "bg-surface"}`}
+                            style={{ opacity: inMonth ? 1 : 0.5 }}
                           >
                             {dayEntries.length === 0 ? (
                               <div className="flex flex-col items-start p-1.5">
@@ -1336,8 +1331,8 @@ export function CalendarPage() {
                                   {shown.map((entry) => (
                                     <span
                                       key={entryKey(entry)}
-                                      className="relative block w-8 flex-none overflow-hidden rounded sm:w-10"
-                                      style={{ aspectRatio: "2 / 3", background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
+                                      className="relative block w-8 flex-none overflow-hidden rounded sm:w-10 bg-surface-strong [box-shadow:0_0_0_1px_var(--border)]"
+                                      style={{ aspectRatio: "2 / 3" }}
                                       data-watched={entry.watched ? "" : undefined}
                                     >
                                       <Poster

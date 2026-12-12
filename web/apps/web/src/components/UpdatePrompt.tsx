@@ -147,8 +147,8 @@ export function UpdatePrompt() {
           // -translate-x-1/2, and a running keyframe on `transform` would replace
           // that translate for its duration, lurching the banner sideways. Opacity
           // doesn't collide.
-          className={`glass-surface overlay-fade fixed bottom-6 left-1/2 z-update flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] ${exiting ? "overlay-exit" : ""}`}
-          style={{ borderLeftWidth: "4px", borderColor: "var(--border)", background: "var(--bg-1)" }}
+          className={`glass-surface overlay-fade fixed bottom-6 left-1/2 z-update flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-xl border px-5 py-3.5 shadow-e2 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] ${exiting ? "overlay-exit" : ""} border-line bg-page-1`}
+          style={{ borderLeftWidth: "4px" }}
           onAnimationEnd={onExitAnimationEnd}
         >
           <RefreshCw aria-hidden="true" className="h-5 w-5 flex-none text-accent-text" />

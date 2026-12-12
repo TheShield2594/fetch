@@ -38,8 +38,7 @@ export function ShortcutsSheetDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="shortcuts-title"
         tabIndex={-1}
-        className="glass-surface overlay-dialog w-full max-w-md rounded-3xl border p-6 shadow-e3"
-        style={{ borderColor: "var(--border)", background: "var(--bg-0)" }}
+        className="glass-surface overlay-dialog w-full max-w-md rounded-3xl border p-6 shadow-e3 border-line bg-page-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">

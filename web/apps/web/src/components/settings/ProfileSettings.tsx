@@ -32,8 +32,7 @@ function ProfileCard({
 }) {
   return (
     <li
-      className="flex items-center gap-4 rounded-2xl border p-4"
-      style={{ borderColor: isActive ? "rgb(var(--accent-rgb) / 0.45)" : "var(--border)", background: "var(--surface)" }}
+      className={`flex items-center gap-4 rounded-2xl border p-4 bg-surface ${isActive ? "[border-color:rgb(var(--accent-rgb)_/_0.45)]" : "border-line"}`}
     >
       <ProfileAvatar profile={profile} size="lg" />
       <div className="min-w-0 flex-1">

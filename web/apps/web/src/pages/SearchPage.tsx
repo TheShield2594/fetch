@@ -593,8 +593,8 @@ export function SearchPage() {
         // Sticks under the app bar at the bar's own height (`--header-h` in
         // index.css) — a number of its own here drifted to a stale 76px and
         // left a see-through gap between the bar and the panel (#1058).
-        className="glass-surface sticky top-[var(--header-h)] z-sticky rounded-2xl p-4 backdrop-blur-xl shadow-e1"
-        style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "color-mix(in srgb, var(--bg-1) 90%, transparent)" }}
+        className="glass-surface sticky top-[var(--header-h)] z-sticky rounded-2xl p-4 backdrop-blur-xl shadow-e1 border-line [background:color-mix(in_srgb,_var(--bg-1)_90%,_transparent)]"
+        style={{ borderWidth: 1, borderStyle: "solid" }}
       >
         <div className="relative">
           <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-mute" />
@@ -621,8 +621,7 @@ export function SearchPage() {
               type="button"
               onClick={() => setFilters({ query: "" })}
               aria-label="Clear search"
-              className="tap-target absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-              style={{ backgroundColor: "var(--border)", color: "var(--text)" }}
+              className="tap-target absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [background-color:var(--border)] text-ink"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
@@ -685,7 +684,7 @@ export function SearchPage() {
 
         {/* Filters. Each one is part of the question asked of TMDB. */}
         {filtersOpen && (
-          <div id={advancedFiltersId} className="mt-3 grid grid-cols-2 gap-3 rounded-2xl p-3 sm:grid-cols-3" style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)", background: "var(--surface)" }}>
+          <div id={advancedFiltersId} className="mt-3 grid grid-cols-2 gap-3 rounded-2xl p-3 sm:grid-cols-3 border-line bg-surface" style={{ borderWidth: 1, borderStyle: "solid" }}>
             <FilterSelect
               label="Genre"
               value={filters.genre}

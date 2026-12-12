@@ -38,8 +38,8 @@ export function SelectField({
       </select>
       <ChevronDown
         aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
-        style={{ width: chevronSize, height: chevronSize, color: "var(--text-mute)" }}
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-mute"
+        style={{ width: chevronSize, height: chevronSize }}
       />
     </div>
   );

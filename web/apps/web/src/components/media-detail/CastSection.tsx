@@ -68,14 +68,12 @@ export function CastSection({ cast, loading }: { cast: CastMember[]; loading: bo
                 <img
                   src={member.photo}
                   alt={member.id ? "" : member.name}
-                  className="h-24 w-24 rounded-full object-cover mx-auto"
-                  style={{ boxShadow: "0 0 0 1px var(--border)" }}
+                  className="h-24 w-24 rounded-full object-cover mx-auto [box-shadow:0_0_0_1px_var(--border)]"
                   loading="lazy"
                 />
               ) : (
                 <div
-                  className="h-24 w-24 rounded-full flex items-center justify-center mx-auto"
-                  style={{ background: "var(--surface-strong)", boxShadow: "0 0 0 1px var(--border)" }}
+                  className="h-24 w-24 rounded-full flex items-center justify-center mx-auto bg-surface-strong [box-shadow:0_0_0_1px_var(--border)]"
                 >
                   <User className="h-8 w-8 text-ink-mute" />
                 </div>

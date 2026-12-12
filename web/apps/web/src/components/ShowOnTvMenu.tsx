@@ -77,8 +77,8 @@ export function ShowOnTvMenu({
           role="group"
           aria-label="Show on TV"
           hidden={!open}
-          className="absolute right-0 top-full z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-2xl shadow-e2"
-          style={{ background: "var(--bg-0)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
+          className="absolute right-0 top-full z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-2xl shadow-e2 bg-page-0 border-line"
+          style={{ borderWidth: 1, borderStyle: "solid" }}
         >
           <Suspense
             fallback={

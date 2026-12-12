@@ -224,8 +224,7 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
     <li>
       <Link
         to={tvLink({ section: section.id }, section.scope === "profile" ? setupProfileId : null)}
-        className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        className="glass-row flex h-full items-center gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-base hover:border-[var(--border-strong)] active:scale-[0.98] active:duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset border-line bg-surface"
       >
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
@@ -389,8 +388,7 @@ export function TvPage() {
         </Link>
         <section
           aria-labelledby={headingId}
-          className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6"
-          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+          className="glass-panel content-in rounded-2xl border p-5 shadow-e1 sm:p-6 border-line bg-surface"
         >
           <header className="mb-5 flex flex-wrap items-center gap-3">
             <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
@@ -471,8 +469,7 @@ export function TvPage() {
       >
         <span
           aria-hidden="true"
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl"
-          style={{ background: "var(--surface-strong)", color: "rgb(var(--accent-rgb))" }}
+          className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-surface-strong [color:rgb(var(--accent-rgb))]"
         >
           <Wand2 size={22} />
         </span>

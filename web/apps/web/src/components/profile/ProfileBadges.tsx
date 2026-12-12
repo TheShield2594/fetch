@@ -42,7 +42,7 @@ export function ProfileBadges({
 /** "Kids", on its own: the rail and the profile menu wear it beside the name. */
 export function KidsChip() {
   return (
-    <span className={CHIP} style={{ background: "color-mix(in srgb, var(--status-ok) 16%, transparent)", color: "var(--status-ok)" }}>
+    <span className={`${CHIP} [background:color-mix(in_srgb,_var(--status-ok)_16%,_transparent)] text-success`}>
       Kids
     </span>
   );

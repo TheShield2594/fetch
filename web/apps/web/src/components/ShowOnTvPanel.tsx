@@ -186,7 +186,7 @@ export function ShowOnTvPanel({
         </p>
       )}
 
-      <p className="border-t px-3 pb-1 pt-2 text-xs" style={{ borderColor: "var(--border)", ...hintStyle }}>
+      <p className="border-t px-3 pb-1 pt-2 text-xs border-line" style={{ ...hintStyle }}>
         Arrange it in <Link to="/tv?section=home-folders" className="underline hover:text-[var(--text)]">Home folders</Link> or{" "}
         <Link to="/settings?section=addon" className="underline hover:text-[var(--text)]">Stremio addon</Link>.
       </p>

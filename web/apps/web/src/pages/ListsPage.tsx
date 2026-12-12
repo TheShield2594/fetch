@@ -622,8 +622,8 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
   if (covers.length === 0) {
     return (
       <div
-        className="flex aspect-poster items-center justify-center rounded-2xl"
-        style={{ background: "var(--surface)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
+        className="flex aspect-poster items-center justify-center rounded-2xl bg-surface border-line"
+        style={{ borderWidth: 1, borderStyle: "solid" }}
       >
         <FolderOpen className="h-10 w-10 text-ink-mute" aria-hidden="true" />
       </div>
@@ -2230,7 +2230,7 @@ function ListView({
         </PosterGrid>
       ) : displayedItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1" style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}>
+          <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1 bg-surface ring-line">
             <Search className="h-10 w-10 text-ink-mute" />
           </div>
           <p className={`mt-4 ${SECTION_TITLE} text-ink-dim`}>No titles match</p>

@@ -68,11 +68,8 @@ export function SubtitlePreview({ document }: { document: TvSettingsDocument }) 
         ref={boxRef}
         role="img"
         aria-label="Preview of subtitles on the TV"
-        className="relative aspect-video w-full overflow-hidden rounded-xl border"
-        style={{
-          borderColor: "var(--border-strong)",
-          background: "radial-gradient(ellipse at 30% 35%, #3a4a5c 0%, #1b2430 45%, #07090c 100%)",
-        }}
+        className="relative aspect-video w-full overflow-hidden rounded-xl border border-line-strong"
+        style={{ background: "radial-gradient(ellipse at 30% 35%, #3a4a5c 0%, #1b2430 45%, #07090c 100%)" }}
       >
         <div
           aria-hidden="true"

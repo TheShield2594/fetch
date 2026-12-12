@@ -70,18 +70,13 @@ export function MoreSheet({
        */}
       <div
         ref={sheetRef}
-        className={`overlay-sheet absolute inset-x-3 bottom-0 rounded-3xl p-2 pt-2.5 shadow-e3 ${exiting ? "overlay-exit" : ""}`}
+        className={`overlay-sheet absolute inset-x-3 bottom-0 rounded-3xl p-2 pt-2.5 shadow-e3 ${exiting ? "overlay-exit" : ""} bg-page-1 border-[0.5px] border-line`}
         onAnimationEnd={onExitAnimationEnd}
-        style={{
-          background: "var(--bg-1)",
-          border: "0.5px solid var(--border)",
-          marginBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
-        }}
+        style={{ marginBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
       >
         <span
           aria-hidden="true"
-          className="mx-auto mb-2 block h-1 w-9 rounded-full"
-          style={{ background: "var(--border-strong)" }}
+          className="mx-auto mb-2 block h-1 w-9 rounded-full [background:var(--border-strong)]"
         />
         <ul>
           {(isKids ? MORE_NAV_ITEMS.filter((item) => !item.adultOnly) : MORE_NAV_ITEMS).map((item, index) => {
@@ -103,8 +98,7 @@ export function MoreSheet({
                   onTouchStart={() => prefetch(item.to)}
                   onPointerEnter={() => prefetch(item.to)}
                   aria-current={isActive ? "page" : undefined}
-                  className="flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  style={{ color: isActive ? "var(--accent-text)" : "var(--text)" }}
+                  className={`flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${isActive ? "text-accent-text" : "text-ink"}`}
                 >
                   <Icon
                     className="h-[1.375rem] w-[1.375rem] flex-none"

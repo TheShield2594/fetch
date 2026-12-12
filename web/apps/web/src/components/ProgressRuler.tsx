@@ -152,8 +152,7 @@ export function ProgressRuler({
             >
               {justFilled && (
                 <span
-                  className="tick-fill absolute inset-0 rounded-[2px]"
-                  style={{ background: "rgb(var(--accent-rgb))" }}
+                  className="tick-fill absolute inset-0 rounded-[2px] bg-accent-500"
                 />
               )}
               {/* The tick in flight. Drawn as a child fill rather than as a
@@ -162,8 +161,8 @@ export function ProgressRuler({
                   watched one, just less of it. */}
               {current && (
                 <span
-                  className="block h-full rounded-[2px] transition-[width] duration-slow ease-out"
-                  style={{ width: `${part * 100}%`, background: "rgb(var(--accent-rgb))" }}
+                  className="block h-full rounded-[2px] transition-[width] duration-slow ease-out bg-accent-500"
+                  style={{ width: `${part * 100}%` }}
                 />
               )}
             </span>
@@ -180,8 +179,8 @@ export function ProgressRuler({
       style={{ height: thickness, background: track }}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-slow ease-out"
-        style={{ width: `${fraction * 100}%`, background: "rgb(var(--accent-rgb))" }}
+        className="h-full rounded-full transition-[width] duration-slow ease-out bg-accent-500"
+        style={{ width: `${fraction * 100}%` }}
       />
     </div>
   );

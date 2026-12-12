@@ -50,11 +50,7 @@ export function HelpReportSection({
               <li
                 key={row.key}
                 data-tone={row.tone}
-                className="flex items-start gap-3 rounded-xl border px-4 py-3"
-                style={{
-                  borderColor: "var(--border)",
-                  background: "var(--bg-1)",
-                }}
+                className="flex items-start gap-3 rounded-xl border px-4 py-3 border-line bg-page-1"
               >
                 <span
                   aria-hidden="true"

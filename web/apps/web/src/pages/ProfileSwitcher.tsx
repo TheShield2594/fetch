@@ -61,8 +61,7 @@ function Shell({
   if (onClose) {
     return (
       <div
-        className={`overlay-fade fixed inset-0 z-blocking overflow-y-auto ${exiting ? "overlay-exit" : ""}`}
-        style={{ background: "var(--bg-0)" }}
+        className={`overlay-fade fixed inset-0 z-blocking overflow-y-auto ${exiting ? "overlay-exit" : ""} bg-page-0`}
         role="dialog"
         aria-modal="true"
         aria-label="Switch profile"
@@ -335,15 +334,13 @@ function ProfilePicker({
                 className="group flex w-full flex-col items-center gap-2.5 rounded-2xl p-1.5 focus:outline-none disabled:cursor-wait"
               >
                 <span
-                  className="relative rounded-full transition-[transform,box-shadow] duration-base group-hover:scale-[1.04] group-active:scale-[0.97] group-focus-visible:ring-4 group-focus-visible:ring-focus"
-                  style={{ boxShadow: isActive ? "0 0 0 3px var(--bg-0), 0 0 0 6px rgb(var(--accent-rgb))" : undefined }}
+                  className={`relative rounded-full transition-[transform,box-shadow] duration-base group-hover:scale-[1.04] group-active:scale-[0.97] group-focus-visible:ring-4 group-focus-visible:ring-focus ${isActive ? "[box-shadow:0_0_0_3px_var(--bg-0),_0_0_0_6px_rgb(var(--accent-rgb))]" : ""}`}
                 >
                   <ProfileAvatar profile={profile} size="xl" />
                   {profile.hasPin && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full"
-                      style={{ background: "var(--bg-1)", border: "2px solid var(--bg-0)", color: "var(--text-dim)" }}
+                      className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-page-1 border-[2px] border-[color:var(--bg-0)] text-ink-dim"
                     >
                       <Lock size={14} />
                     </span>
@@ -354,7 +351,7 @@ function ProfilePicker({
                     </span>
                   )}
                 </span>
-                <span className="w-full truncate text-base font-semibold" style={{ color: isActive ? "var(--text)" : "var(--text-dim)" }}>
+                <span className={`w-full truncate text-base font-semibold ${isActive ? "text-ink" : "text-ink-dim"}`}>
                   {profile.name}
                 </span>
                 <span aria-hidden="true" className="-mt-1 flex min-h-5 items-center gap-1.5">

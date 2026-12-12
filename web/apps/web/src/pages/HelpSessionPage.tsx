@@ -100,8 +100,7 @@ function HelpSection({ id, title, children }: { id: string; title: string; child
   return (
     <section
       aria-labelledby={id}
-      className="glass-panel space-y-4 rounded-2xl border p-5 sm:p-6"
-      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      className="glass-panel space-y-4 rounded-2xl border p-5 sm:p-6 border-line bg-surface"
     >
       <h2 id={id} className={`${SECTION_TITLE} text-ink`}>
         {title}
@@ -285,11 +284,7 @@ export function HelpSessionPage() {
 
       {ended && (
         <div
-          className="space-y-3 rounded-2xl border px-4 py-3"
-          style={{
-            borderColor: "var(--border-strong)",
-            background: "var(--surface-strong)",
-          }}
+          className="space-y-3 rounded-2xl border px-4 py-3 border-line-strong bg-surface-strong"
         >
           <p
             ref={endedRef}

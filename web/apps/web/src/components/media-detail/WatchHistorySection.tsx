@@ -139,8 +139,7 @@ export function WatchHistorySection({
                   >
                     <Pencil
                       aria-hidden="true"
-                      className="h-3.5 w-3.5"
-                      style={{ color: event.note ? "var(--accent-text)" : "var(--text-mute)" }}
+                      className={`h-3.5 w-3.5 ${event.note ? "text-accent-text" : "text-ink-mute"}`}
                     />
                   </button>
                 )}

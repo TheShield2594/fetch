@@ -838,8 +838,7 @@ export function ProfileSheet({
         tabIndex={-1}
         inert={exiting}
         onAnimationEnd={onExitAnimationEnd}
-        className={`overlay-side-sheet absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-3xl shadow-e3 focus:outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[30rem] sm:rounded-none sm:rounded-l-3xl ${exiting ? "overlay-exit" : ""}`}
-        style={{ background: "var(--bg-1)", borderLeft: "0.5px solid var(--border)" }}
+        className={`overlay-side-sheet absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-3xl shadow-e3 focus:outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[30rem] sm:rounded-none sm:rounded-l-3xl ${exiting ? "overlay-exit" : ""} bg-page-1 border-l-[0.5px] border-line`}
       >
         <header className="flex items-center gap-3 px-5 pb-4 pt-5 sm:px-6">
           <ProfileAvatar profile={preview} size="lg" />

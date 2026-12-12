@@ -39,8 +39,7 @@ export function NowPlayingList({
             type="button"
             onClick={() => onOpen(session)}
             aria-label={`Open details for ${session.name ?? session.imdbId}${episodeOf(session)}, ${session.status}`}
-            className="glass-row flex w-full items-center gap-3 rounded-xl bg-[var(--bg-1)] p-3 text-left transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            style={{ border: "1px solid var(--border)" }}
+            className="glass-row flex w-full items-center gap-3 rounded-xl bg-[var(--bg-1)] p-3 text-left transition-colors hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus border border-line"
           >
             <span
               className="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-lg bg-surface-strong"

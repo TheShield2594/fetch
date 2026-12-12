@@ -212,7 +212,7 @@ export function ProfilePage() {
         ) : lists.length === 0 ? (
           <p className="text-sm text-ink-mute">No lists yet.</p>
         ) : (
-          <ul className={`${PANEL} divide-y py-1`} style={{ ...PANEL_STYLE, borderColor: "var(--border)" }}>
+          <ul className={`${PANEL} divide-y py-1 border-line`} style={{ ...PANEL_STYLE }}>
             {lists.slice(0, 8).map((list) => (
               <li key={list.id} className="flex items-center gap-3 py-2.5 border-line">
                 <ListIcon size={16} aria-hidden="true" className="text-ink-mute" />

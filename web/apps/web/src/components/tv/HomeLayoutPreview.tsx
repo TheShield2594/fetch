@@ -111,8 +111,8 @@ export function HomeLayoutPreview({ document, profileId }: { document: TvSetting
         ref={frameRef}
         aria-hidden="true"
         data-testid="home-preview"
-        className="relative aspect-video w-full overflow-hidden rounded-xl border"
-        style={{ borderColor: "var(--border-strong)", background: "#0a0a0b", fontFamily: '"Schibsted Grotesk", sans-serif' }}
+        className="relative aspect-video w-full overflow-hidden rounded-xl border border-line-strong"
+        style={{ background: "#0a0a0b", fontFamily: '"Schibsted Grotesk", sans-serif' }}
       >
         {hero && (
           <div

@@ -835,7 +835,7 @@ describe("watch routes", () => {
       expect(prismaMock.watchEvent.findMany).not.toHaveBeenCalled();
     });
 
-    it.each(["type", "imdbId"])("rejects a repeated %s rather than 500ing on the array", async (field) => {
+    it.each(["type", "imdbId", "q", "before", "genre", "limit", "offset"])("rejects a repeated %s rather than 500ing on the array", async (field) => {
       prismaMock.watchEvent.findMany.mockResolvedValue([]);
       const app = await buildApp();
       const response = await app.inject({
@@ -991,6 +991,14 @@ describe("watch routes", () => {
   });
 
   describe("GET /watch/history/months", () => {
+    it.each(["tz", "type"])("rejects a repeated %s", async (field) => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "GET", url: `/watch/history/months?${field}=a&${field}=b` });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: `${field} must be given at most once` });
+    });
+
     it("lists the months that have history, newest first, cut in the caller's time zone", async () => {
       prismaMock.$queryRaw.mockResolvedValueOnce([
         { month: "2026-11", events: 12 },

@@ -121,7 +121,7 @@ describe("playback routes", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/playback?type=movie&type=episode" });
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toEqual({ error: "type must be a string" });
+      expect(response.json()).toEqual({ error: "type must be given at most once" });
       expect(prismaMock.playbackProgress.findMany).not.toHaveBeenCalled();
     });
   });
@@ -270,7 +270,7 @@ describe("playback routes", () => {
       const app = await buildApp();
       const response = await app.inject({ method: "GET", url: "/playback/tt0903747?season=1&season=2&episode=3" });
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toEqual({ error: "season must be a string" });
+      expect(response.json()).toEqual({ error: "season must be given at most once" });
     });
 
     it("rejects a non-numeric episode", async () => {

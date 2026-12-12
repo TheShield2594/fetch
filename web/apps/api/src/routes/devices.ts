@@ -22,6 +22,7 @@ import {
   type SlottedProfile,
 } from "../lib/device-slots.js";
 import { parseProfileAttributes, PROFILE_VIEW_SELECT, toProfileView } from "../lib/profile-view.js";
+import { toDeviceSyncView, toDeviceView } from "../lib/device-view.js";
 import { resolveKidsRulesWrite } from "../lib/kids-rules.js";
 import {
   hasParentalAuthority,
@@ -34,7 +35,7 @@ import {
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { recordAccountEvent } from "../lib/account-events.js";
-import { MIN_TV_APP, isTvAppTooOld } from "../lib/version.js";
+import { MIN_TV_APP } from "../lib/version.js";
 import {
   claimThroughHub,
   isLoopbackAddress,
@@ -80,13 +81,6 @@ const deviceNameFrom = (raw: unknown, fallback: string): string => {
   return trimmed || fallback;
 };
 
-const toDeviceView = (device: { id: string; name: string; createdAt: Date; lastSeenAt: Date | null }) => ({
-  id: device.id,
-  name: device.name,
-  createdAt: device.createdAt.toISOString(),
-  lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
-});
-
 type DeviceRow = Prisma.DeviceGetPayload<{ include: { profileSlots: { include: { profile: { select: { name: true } } } } } }>;
 
 /**
@@ -95,14 +89,9 @@ type DeviceRow = Prisma.DeviceGetPayload<{ include: { profileSlots: { include: {
  */
 const toDeviceDetailView = (device: DeviceRow, profileNames: Map<string, string>) => ({
   ...toDeviceView(device),
-  appVersion: device.appVersion,
-  flavor: device.flavor,
   // #1050: the one device list also warns about a TV too old to sync (#639),
   // with the minimum from /sync/overview so the copy can say which version.
-  appTooOld: isTvAppTooOld(device.appVersion),
-  lastSyncAt: device.lastSyncAt?.toISOString() ?? null,
-  lastSyncOk: device.lastSyncOk,
-  lastSyncError: device.lastSyncError,
+  ...toDeviceSyncView(device),
   currentProfile:
     device.lastProfileId && profileNames.has(device.lastProfileId)
       ? { id: device.lastProfileId, name: profileNames.get(device.lastProfileId)! }

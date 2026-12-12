@@ -1,5 +1,6 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useState } from "react";
+import { useResource } from "../../hooks/useResource";
+import { useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
 import { api, type TrackerSyncSummary } from "../../api";
@@ -52,27 +53,21 @@ export function TrackerSignInSettings({
   intro: string;
   client: TrackerSignInApi;
 }) {
-  const [status, setStatus] = useState<TrackerStatus | null>(null);
+  const loadStatus = useCallback(() => client.status(), [client]);
+  const loadMessage = useCallback((err: unknown) => userMessage(err, `Couldn't load ${name}.`), [name]);
+  const loaded = useResource(loadStatus, loadMessage);
+  // What a check, a sign-in, a sync or a disconnect returned, over what the load said.
+  const [changed, setChanged] = useState<TrackerStatus | null>(null);
+  const status = changed ?? loaded.data ?? null;
+  const setStatus = (next: TrackerStatus | ((current: TrackerStatus | null) => TrackerStatus | null)) =>
+    setChanged((current) => (typeof next === "function" ? next(current ?? loaded.data ?? null) : next));
   const [busy, setBusy] = useState<"connect" | "sync" | "disconnect" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // An action's own failure; until one is tried (undefined), the load's.
+  const [actionError, setError] = useState<string | null | undefined>(undefined);
+  const error = actionError === undefined ? loaded.error : actionError;
   const [result, setResult] = useState<string | null>(null);
   /** Which of Sync now and Import everything again failed, and why. */
   const [syncFailure, setSyncFailure] = useState<{ full: boolean; reason: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    client
-      .status()
-      .then((loaded) => {
-        if (!cancelled) setStatus(loaded);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(userMessage(err, `Couldn't load ${name}.`));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, name]);
 
   // While a code is waiting to be entered, check every `interval` seconds.
   // Each answer replaces `status`, which schedules the next check, or stops
@@ -94,7 +89,7 @@ export function TrackerSignInSettings({
           if (outcome === "expired") setError("The code expired before it was entered. Start again.");
           else if (outcome === "denied") setError(`The sign-in was declined on ${name}.`);
           else setError(null);
-          setStatus(outcome === "pending" ? { ...next, pending: next.pending ?? pending } : next);
+          setChanged(outcome === "pending" ? { ...next, pending: next.pending ?? pending } : next);
         } catch (err) {
           setError(userMessage(err, `Couldn't check the ${name} sign-in.`));
           setFailedPolls((n) => n + 1);

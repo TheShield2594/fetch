@@ -3,21 +3,61 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { resolveProfile } from "../lib/profile.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { NON_BLANK, uuidSchema } from "../lib/request-schema.js";
 
-const isValidItemType = (v: unknown): v is ItemType => v === "movie" || v === "series" || v === "episode";
+const ITEM_TYPES = [ItemType.movie, ItemType.series, ItemType.episode] as const;
+const itemTypeSchema = { type: "string", enum: ITEM_TYPES } as const;
+const nonBlankSchema = { type: "string", pattern: NON_BLANK } as const;
+
+// A tag's name. Its length is checked in the handler, after trimming, so that
+// padding doesn't count against the limit.
+const MAX_TAG_NAME_LENGTH = 50;
+const TAG_NAME_TOO_LONG = `name must be ${MAX_TAG_NAME_LENGTH} characters or fewer`;
+
+const tagIdParamsSchema = {
+  type: "object",
+  required: ["tagId"],
+  properties: { tagId: uuidSchema },
+} as const;
+
+const tagNameBodySchema = {
+  type: "object",
+  required: ["name"],
+  properties: { name: nonBlankSchema },
+} as const;
+
+const tagsQuerySchema = {
+  type: "object",
+  properties: { type: itemTypeSchema, imdbId: { type: "string" } },
+} as const;
+
+const assignBodySchema = {
+  type: "object",
+  required: ["tagName", "type", "imdbId"],
+  properties: { tagName: nonBlankSchema, type: itemTypeSchema, imdbId: nonBlankSchema },
+} as const;
+
+const unassignBodySchema = {
+  type: "object",
+  required: ["tagId", "type", "imdbId"],
+  properties: { tagId: uuidSchema, type: itemTypeSchema, imdbId: nonBlankSchema },
+} as const;
+
+type TagIdParams = { tagId: string };
+type TagNameBody = { name: string };
+type ItemRef = { type: ItemType; imdbId: string };
 
 const tagsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
   // List all tags for the profile, optionally scoped to a specific item.
-  app.get<{ Querystring: { type?: string; imdbId?: string } }>("/tags", async (request, reply) => {
+  app.get<{ Querystring: Partial<ItemRef> }>("/tags", { schema: { querystring: tagsQuerySchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
     const { type, imdbId } = request.query;
 
     if (type !== undefined || imdbId !== undefined) {
-      if (!isValidItemType(type) || typeof imdbId !== "string" || !imdbId.trim()) {
+      if (type === undefined || imdbId === undefined || !imdbId.trim()) {
         return reply.code(400).send({ error: "type and imdbId are required together" });
       }
       const tags = await prisma.tag.findMany({
@@ -36,12 +76,10 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Create a tag (or return the existing one with that name).
-  app.post<{ Body: unknown }>("/tags", async (request, reply) => {
+  app.post<{ Body: TagNameBody }>("/tags", { schema: { body: tagNameBodySchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { name?: unknown } | null;
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
-    if (!name) return reply.code(400).send({ error: "name is required" });
-    if (name.length > 50) return reply.code(400).send({ error: "name must be 50 characters or fewer" });
+    const name = request.body.name.trim();
+    if (name.length > MAX_TAG_NAME_LENGTH) return reply.code(400).send({ error: TAG_NAME_TOO_LONG });
 
     const tag = await prisma.tag.upsert({
       where: { profileId_name: { profileId, name } },
@@ -53,30 +91,22 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
 
   // `Tag.id` is a uuid column, so a malformed id is rejected by Postgres rather
   // than simply matching nothing — an unhandled driver error and a 500 where the
-  // caller sent a bad request. Guarded here as the sibling routes in lists.ts
-  // already do.
-  app.delete<{ Params: { tagId: string } }>("/tags/:tagId", async (request, reply) => {
+  // caller sent a bad request. The params schemas here refuse one first.
+  app.delete<{ Params: TagIdParams }>("/tags/:tagId", { schema: { params: tagIdParamsSchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
     const { tagId } = request.params;
-    if (!UUID_V4_PATTERN.test(tagId)) {
-      return reply.code(400).send({ error: "tagId must be a valid UUID" });
-    }
     await prisma.tag.deleteMany({ where: { id: tagId, profileId } });
     return reply.code(204).send();
   });
 
   // Rename a tag (#1117). Rename only: a name another of the profile's tags
   // already has is a 409 rather than a merge, so the manager can say so.
-  app.patch<{ Params: { tagId: string }; Body: unknown }>("/tags/:tagId", async (request, reply) => {
+  const renameSchema = { params: tagIdParamsSchema, body: tagNameBodySchema };
+  app.patch<{ Params: TagIdParams; Body: TagNameBody }>("/tags/:tagId", { schema: renameSchema }, async (request, reply) => {
     const profileId = requireProfileId(request);
     const { tagId } = request.params;
-    if (!UUID_V4_PATTERN.test(tagId)) {
-      return reply.code(400).send({ error: "tagId must be a valid UUID" });
-    }
-    const body = request.body as { name?: unknown } | null;
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
-    if (!name) return reply.code(400).send({ error: "name is required" });
-    if (name.length > 50) return reply.code(400).send({ error: "name must be 50 characters or fewer" });
+    const name = request.body.name.trim();
+    if (name.length > MAX_TAG_NAME_LENGTH) return reply.code(400).send({ error: TAG_NAME_TOO_LONG });
 
     const tag = await prisma.tag.findFirst({ where: { id: tagId, profileId } });
     if (!tag) return reply.code(404).send({ error: "Tag not found" });
@@ -99,12 +129,9 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
 
   // The titles carrying one of the profile's tags (#1117), for the Shelf's
   // `?tag=` filter. Episodes are included; the caller decides what to show.
-  app.get<{ Params: { tagId: string } }>("/tags/:tagId/items", async (request, reply) => {
+  app.get<{ Params: TagIdParams }>("/tags/:tagId/items", { schema: { params: tagIdParamsSchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
     const { tagId } = request.params;
-    if (!UUID_V4_PATTERN.test(tagId)) {
-      return reply.code(400).send({ error: "tagId must be a valid UUID" });
-    }
     const tag = await prisma.tag.findFirst({ where: { id: tagId, profileId }, select: { id: true } });
     if (!tag) return reply.code(404).send({ error: "Tag not found" });
 
@@ -117,16 +144,11 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Assign a tag to an item, creating the tag by name if needed.
-  app.post<{ Body: unknown }>("/tags/assign", async (request, reply) => {
+  app.post<{ Body: ItemRef & { tagName: string } }>("/tags/assign", { schema: { body: assignBodySchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { tagName?: unknown; type?: unknown; imdbId?: unknown } | null;
-    const tagName = typeof body?.tagName === "string" ? body.tagName.trim() : "";
-    const type = body?.type;
-    const imdbId = typeof body?.imdbId === "string" ? body.imdbId.trim() : "";
-
-    if (!tagName) return reply.code(400).send({ error: "tagName is required" });
-    if (!isValidItemType(type)) return reply.code(400).send({ error: "type must be one of: movie, series, episode" });
-    if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
+    const tagName = request.body.tagName.trim();
+    const { type } = request.body;
+    const imdbId = request.body.imdbId.trim();
 
     const tag = await prisma.tag.upsert({
       where: { profileId_name: { profileId, name: tagName } },
@@ -143,19 +165,10 @@ const tagsRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(200).send({ tag: toTagPayload(tag) });
   });
 
-  app.delete<{ Body: unknown }>("/tags/assign", async (request, reply) => {
+  app.delete<{ Body: ItemRef & { tagId: string } }>("/tags/assign", { schema: { body: unassignBodySchema } }, async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { tagId?: unknown; type?: unknown; imdbId?: unknown } | null;
-    const tagId = typeof body?.tagId === "string" ? body.tagId.trim() : "";
-    const type = body?.type;
-    const imdbId = typeof body?.imdbId === "string" ? body.imdbId.trim() : "";
-
-    if (!tagId) return reply.code(400).send({ error: "tagId is required" });
-    if (!UUID_V4_PATTERN.test(tagId)) {
-      return reply.code(400).send({ error: "tagId must be a valid UUID" });
-    }
-    if (!isValidItemType(type)) return reply.code(400).send({ error: "type must be one of: movie, series, episode" });
-    if (!imdbId) return reply.code(400).send({ error: "imdbId is required" });
+    const { tagId, type } = request.body;
+    const imdbId = request.body.imdbId.trim();
 
     const tag = await prisma.tag.findFirst({ where: { id: tagId, profileId } });
     if (!tag) return reply.code(404).send({ error: "Tag not found" });

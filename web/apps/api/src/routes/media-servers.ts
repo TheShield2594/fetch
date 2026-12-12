@@ -81,7 +81,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.post<{ Params: { provider: string }; Body: unknown }>(
+  app.post<{ Params: { provider: string }; Body: { address?: unknown; username?: unknown; password?: unknown } | undefined }>(
     "/media-servers/:provider/sign-in",
     SIGN_IN_RATE_LIMIT,
     async (request, reply) => {
@@ -89,7 +89,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
       if (provider !== "jellyfin" && provider !== "emby") {
         return reply.code(404).send({ error: "Sign in to Plex with a link code" });
       }
-      const body = (request.body ?? {}) as { address?: unknown; username?: unknown; password?: unknown };
+      const body = request.body ?? {};
       const address = typeof body.address === "string" ? body.address.trim() : "";
       const username = typeof body.username === "string" ? body.username.trim() : "";
       const password = typeof body.password === "string" ? body.password : "";
@@ -104,14 +104,11 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.patch<{ Params: { id: string }; Body: unknown }>("/media-servers/:id", async (request, reply) => {
+  app.patch<{ Params: { id: string }; Body: { importWatchState?: unknown; selectedLibraries?: unknown } | undefined }>("/media-servers/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
-    const { importWatchState, selectedLibraries } = (request.body ?? {}) as {
-      importWatchState?: unknown;
-      selectedLibraries?: unknown;
-    };
+    const { importWatchState, selectedLibraries } = request.body ?? {};
     if (importWatchState === undefined && selectedLibraries === undefined) {
       return reply.code(400).send({ error: "importWatchState or selectedLibraries is required" });
     }

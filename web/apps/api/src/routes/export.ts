@@ -1213,9 +1213,9 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   // Clears the active profile's watch history (with the progress worked out
   // from it and its resume points) or its ratings, short of deleting the
   // profile. Lists and settings are left alone.
-  app.post<{ Body: unknown }>("/data/clear", async (request, reply) => {
+  app.post<{ Body: { history?: unknown; ratings?: unknown } | undefined }>("/data/clear", async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = (request.body ?? {}) as { history?: unknown; ratings?: unknown };
+    const body = request.body ?? {};
     const history = body.history === true;
     const ratings = body.ratings === true;
     if (!history && !ratings) return reply.code(400).send({ error: "Choose history, ratings or both" });
@@ -1505,9 +1505,9 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(200).send({ status: "imported", profiles: results });
   });
 
-  app.post<{ Body: unknown }>("/import/csv", async (request, reply) => {
+  app.post<{ Body: { csv?: unknown } | null }>("/import/csv", async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { csv?: unknown } | null;
+    const body = request.body;
     if (!body || typeof body.csv !== "string" || !body.csv.trim()) {
       return reply.code(400).send({ error: "csv is required" });
     }

@@ -104,7 +104,10 @@ const parseSlot = (raw: unknown): number | null => {
 const helpRoutes: FastifyPluginAsync = async (app) => {
   // ─── The TV ───
 
-  app.post<{ Body: unknown }>(
+  // No schemas on these routes: their checks are parsers (a profile slot, a
+  // whole Check everything report, a code a person reads out), each with an
+  // answer in words the TV or the helper can act on.
+  app.post<{ Body: { profileSlot?: unknown; report?: unknown } | null }>(
     "/devices/me/help",
     {
       preHandler: requireDevice,
@@ -112,10 +115,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       const deviceId = request.deviceId!;
-      const body = (request.body ?? {}) as {
-        profileSlot?: unknown;
-        report?: unknown;
-      };
+      const body = request.body ?? {};
       const slot = parseSlot(body.profileSlot);
       if (slot === null) {
         return reply.code(400).send({
@@ -181,14 +181,14 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
     return { session: session ? toDeviceSessionView(session) : null };
   });
 
-  app.put<{ Body: unknown }>(
+  app.put<{ Body: { report?: unknown } | null }>(
     "/devices/me/help/report",
     {
       preHandler: requireDevice,
       config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
     },
     async (request, reply) => {
-      const parsed = parseHelpReport((request.body as { report?: unknown } | null)?.report);
+      const parsed = parseHelpReport(request.body?.report);
       if (!parsed) return reply.code(400).send({ error: "report isn't a Check everything report" });
       const session = await prisma.helpSession.findFirst({
         where: { deviceId: request.deviceId!, ...openSessionWhere() },
@@ -212,7 +212,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
 
   // ─── The helper ───
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { code?: unknown } | null }>(
     "/help/join",
     {
       preHandler: requireSignedIn,
@@ -221,7 +221,7 @@ const helpRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       if (request.auth?.kind !== "session") return reply.code(403).send();
       const accountId = request.auth.accountId;
-      const raw = (request.body as { code?: unknown } | null)?.code;
+      const raw = request.body?.code;
       const code = typeof raw === "string" ? normalizeHelpCode(raw) : "";
       if (code.length !== HELP_CODE_LENGTH)
         return reply.code(400).send({ error: "The code is six letters and numbers" });

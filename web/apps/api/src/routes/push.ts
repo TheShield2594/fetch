@@ -4,11 +4,37 @@ import { getPushPublicKey, sendPushToSubscription } from "../lib/push.js";
 import { ownsProfile, resolveProfile } from "../lib/profile.js";
 import { resolvePushEndpoint } from "../lib/ssrf.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { NON_BLANK } from "../lib/request-schema.js";
 
-type SubscribeBody = {
-  endpoint?: unknown;
-  keys?: { p256dh?: unknown; auth?: unknown };
-};
+// A browser's push endpoint. Blank is refused here; whether it is a real push
+// service's https URL is resolvePushEndpoint's call, in the handler.
+const endpointSchema = { type: "string", pattern: NON_BLANK } as const;
+
+const endpointBodySchema = {
+  type: "object",
+  required: ["endpoint"],
+  properties: { endpoint: endpointSchema },
+} as const;
+
+type EndpointBody = { endpoint: string };
+
+const subscribeBodySchema = {
+  type: "object",
+  required: ["endpoint", "keys"],
+  properties: {
+    endpoint: endpointSchema,
+    keys: {
+      type: "object",
+      required: ["p256dh", "auth"],
+      properties: {
+        p256dh: { type: "string", minLength: 1 },
+        auth: { type: "string", minLength: 1 },
+      },
+    },
+  },
+} as const;
+
+type SubscribeBody = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 const pushRoutes: FastifyPluginAsync = async (app) => {
   app.get("/push/public-key", async () => {
@@ -16,15 +42,11 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
     return { publicKey };
   });
 
-  app.post<{ Body: unknown }>("/push/subscribe", { preHandler: resolveProfile }, async (request, reply) => {
-    const body = request.body as SubscribeBody | null;
-    const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
-    const p256dh = typeof body?.keys?.p256dh === "string" ? body.keys.p256dh : "";
-    const auth = typeof body?.keys?.auth === "string" ? body.keys.auth : "";
+  const subscribeOptions = { preHandler: resolveProfile, schema: { body: subscribeBodySchema } };
+  app.post<{ Body: SubscribeBody }>("/push/subscribe", subscribeOptions, async (request, reply) => {
+    const endpoint = request.body.endpoint.trim();
+    const { p256dh, auth } = request.body.keys;
 
-    if (!endpoint || !p256dh || !auth) {
-      return reply.code(400).send({ error: "endpoint and keys.p256dh/keys.auth are required" });
-    }
     // Real push subscriptions only ever point at a browser vendor's push
     // service (e.g. fcm.googleapis.com, updates.push.services.mozilla.com) over
     // https. Rejecting anything else — including public names that resolve to a
@@ -52,12 +74,9 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
   // A POST because the endpoint is the subscription's address, and it does not
   // belong in a URL that proxies log. Another account's profile is not named:
   // all this browser learns is that its alerts go somewhere it can't see.
-  app.post<{ Body: unknown }>("/push/status", { preHandler: resolveProfile }, async (request, reply) => {
-    const body = request.body as { endpoint?: unknown } | null;
-    const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
-    if (!endpoint) {
-      return reply.code(400).send({ error: "endpoint is required" });
-    }
+  const endpointOptions = { preHandler: resolveProfile, schema: { body: endpointBodySchema } };
+  app.post<{ Body: EndpointBody }>("/push/status", endpointOptions, async (request) => {
+    const endpoint = request.body.endpoint.trim();
 
     const subscription = await prisma.pushSubscription.findUnique({
       where: { endpoint },
@@ -77,15 +96,11 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
   // "is push working here?" has an answer short of waiting for an episode to
   // air. Another profile's subscription is a 404, the same as no subscription:
   // this browser's alerts go there, and testing them is that profile's to do.
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: EndpointBody }>(
     "/push/test",
-    { preHandler: resolveProfile, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...endpointOptions, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const body = request.body as { endpoint?: unknown } | null;
-      const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
-      if (!endpoint) {
-        return reply.code(400).send({ error: "endpoint is required" });
-      }
+      const endpoint = request.body.endpoint.trim();
 
       const subscription = await prisma.pushSubscription.findUnique({ where: { endpoint } });
       if (!subscription || subscription.profileId !== request.profileId) {
@@ -108,12 +123,8 @@ const pushRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Body: unknown }>("/push/unsubscribe", { preHandler: resolveProfile }, async (request, reply) => {
-    const body = request.body as { endpoint?: unknown } | null;
-    const endpoint = typeof body?.endpoint === "string" ? body.endpoint.trim() : "";
-    if (!endpoint) {
-      return reply.code(400).send({ error: "endpoint is required" });
-    }
+  app.post<{ Body: EndpointBody }>("/push/unsubscribe", endpointOptions, async (request) => {
+    const endpoint = request.body.endpoint.trim();
 
     await prisma.pushSubscription.deleteMany({ where: { endpoint, profileId: requireProfileId(request) } });
     return { subscribed: false };

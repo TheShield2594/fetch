@@ -288,6 +288,21 @@ describe("setup shares: the sharer", () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it("says what a malformed request is missing (#1434)", async () => {
+    const app = await buildApp(SHARER);
+    const create = await app.inject({
+      method: "POST",
+      url: `/profiles/${PROFILE_ID}/setup-shares`,
+      payload: { addonIds: "all", includeSettings: true },
+    });
+    expect(create.statusCode).toBe(400);
+    expect(create.json()).toEqual({ error: "addonIds must be an array" });
+
+    const open = await app.inject({ method: "POST", url: "/setup-shares/open", payload: {} });
+    expect(open.statusCode).toBe(400);
+    expect(open.json()).toEqual({ error: "link is required" });
+  });
+
   it("turns a link off for its own account only", async () => {
     const app = await buildApp(SHARER);
     const response = await app.inject({ method: "DELETE", url: `/setup-shares/${SHARE_ID}` });

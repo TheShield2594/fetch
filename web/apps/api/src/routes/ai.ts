@@ -377,8 +377,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post<{ Body: unknown }>("/ai/config", async (request, reply) => {
-    const body = request.body as { config?: unknown } | null;
+  app.post<{ Body: { config?: unknown } | null }>("/ai/config", async (request, reply) => {
+    const body = request.body;
     const cfg = body?.config as Record<string, unknown> | undefined;
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);
@@ -456,8 +456,8 @@ const aiRoutes: FastifyPluginAsync = async (app) => {
   // socket error are as much of an internal port scan as the response body
   // would be, since the endpoint is allowed to point at the LAN. See
   // lib/outbound-test.ts.
-  app.post<{ Body: unknown }>("/ai/test", async (request) => {
-    const body = request.body as { config?: unknown } | null;
+  app.post<{ Body: { config?: unknown } | null }>("/ai/test", async (request) => {
+    const body = request.body;
     const cfg = body?.config as Record<string, unknown> | undefined;
     const owner = await ownerForRequest(request);
     const scope = await outboundScopeForOwner(owner);

@@ -26,6 +26,7 @@ import {
 } from "../lib/setup-share.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { nullable } from "../lib/request-schema.js";
 
 /*
  * Share my setup (lib/setup-share.ts).
@@ -161,6 +162,38 @@ const openRemoteShare = async (apiBase: string, code: string, accountId: string)
   return share ? { share } : { status: 502, error: "That website answered, but not with a shared setup." };
 };
 
+
+// What to share. addonIds and includeSettings are required; the folder rows
+// to share (by id), whether their addon addresses go too, and a label are
+// optional. A blank label falls back to the profile's name.
+const createShareBodySchema = {
+  type: "object",
+  required: ["addonIds", "includeSettings"],
+  properties: {
+    addonIds: { type: "array", items: { type: "string" } },
+    includeSettings: { type: "boolean" },
+    label: nullable({}, "string"),
+    homeFolderIds: nullable({ items: { type: "string" } }, "array"),
+    keepAddonUrls: nullable({}, "boolean"),
+  },
+} as const;
+
+type CreateShareBody = {
+  addonIds: string[];
+  includeSettings: boolean;
+  label?: string | null;
+  homeFolderIds?: string[] | null;
+  keepAddonUrls?: boolean | null;
+};
+
+// A pasted link or code. Whether it is one is parseSetupLink's call, which
+// answers a person who pasted the wrong thing in words they can act on.
+const openShareBodySchema = {
+  type: "object",
+  required: ["link"],
+  properties: { link: { type: "string" } },
+} as const;
+
 const setupShareRoutes: FastifyPluginAsync = async (app) => {
   // ─── The sharer ───
 
@@ -183,30 +216,19 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Params: { id: string }; Body: unknown }>(
+  app.post<{ Params: { id: string }; Body: CreateShareBody }>(
     "/profiles/:id/setup-shares",
     {
+      schema: { body: createShareBodySchema },
       preHandler: [requireSignedIn, resolveProfileParam, requireOwnProfile],
       config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
     },
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
       const profileId = requireProfileId(request);
-      const body = (request.body ?? {}) as {
-        addonIds?: unknown;
-        includeSettings?: unknown;
-        label?: unknown;
-        homeFolderIds?: unknown;
-        keepAddonUrls?: unknown;
-      };
-      const addonIds = Array.isArray(body.addonIds) ? body.addonIds.filter((id) => typeof id === "string") : null;
-      if (!addonIds || typeof body.includeSettings !== "boolean") {
-        return reply.code(400).send({ error: "addonIds (a list) and includeSettings (true or false) are required" });
-      }
-      // Optional: the folder rows to share, by id, and whether their addon addresses go too.
-      const homeFolderIds = Array.isArray(body.homeFolderIds)
-        ? new Set(body.homeFolderIds.filter((id): id is string => typeof id === "string"))
-        : new Set<string>();
+      const body = request.body;
+      const addonIds = body.addonIds;
+      const homeFolderIds = new Set(body.homeFolderIds ?? []);
       const profile = await prisma.profile.findUnique({
         where: { id: profileId },
         select: { name: true, isKidsProfile: true },
@@ -340,13 +362,12 @@ const setupShareRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { link: string } }>(
     "/setup-shares/open",
-    { preHandler: requireSignedIn, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { schema: { body: openShareBodySchema }, preHandler: requireSignedIn, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const accountId = request.auth!.kind === "session" ? request.auth!.accountId : "";
-      const raw = (request.body as { link?: unknown } | null)?.link;
-      const parsed = typeof raw === "string" ? parseSetupLink(raw) : null;
+      const parsed = parseSetupLink(request.body.link);
       if (!parsed) {
         return reply.code(400).send({ error: "Paste the whole link, or the twelve-character code" });
       }

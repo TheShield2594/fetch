@@ -48,8 +48,8 @@ const simklRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // `{ "full": true }` reads the whole library again rather than what changed.
-  app.post("/simkl/sync", async (request, reply) => {
-    const { full } = (request.body ?? {}) as { full?: unknown };
+  app.post<{ Body: { full?: unknown } | undefined }>("/simkl/sync", async (request, reply) => {
+    const { full } = request.body ?? {};
     try {
       return await syncSimkl(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {

@@ -192,24 +192,25 @@ type WatchPatternRow = {
 const watchRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
-  app.post<{ Body: unknown }>("/watch", async (request, reply) => {
+  type LogWatchBody = {
+    type?: unknown;
+    imdbId?: unknown;
+    seriesImdbId?: unknown;
+    season?: unknown;
+    episode?: unknown;
+    watchedAt?: unknown;
+    dateUnknown?: unknown;
+    note?: unknown;
+    plays?: unknown;
+    name?: unknown;
+    poster?: unknown;
+  } | null;
+  app.post<{ Body: LogWatchBody }>("/watch", async (request, reply) => {
     if (!request.body || typeof request.body !== "object") {
       return reply.code(400).send({ error: "type and imdbId are required" });
     }
 
-    const body = request.body as {
-      type?: unknown;
-      imdbId?: unknown;
-      seriesImdbId?: unknown;
-      season?: unknown;
-      episode?: unknown;
-      watchedAt?: unknown;
-      dateUnknown?: unknown;
-      note?: unknown;
-      plays?: unknown;
-      name?: unknown;
-      poster?: unknown;
-    };
+    const body = request.body;
 
     if (!Object.values(WatchEventType).includes(body.type as WatchEventType)) {
       return reply.code(400).send({ error: "type must be one of: movie, episode" });
@@ -316,13 +317,13 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // `WatchEvent.id` is a uuid column, so a malformed id is rejected by Postgres
   // rather than simply matching nothing — an unhandled driver error and a 500
   // where the caller sent a bad request.
-  app.patch<{ Params: { eventId: string }; Body: unknown }>("/watch/:eventId", async (request, reply) => {
+  app.patch<{ Params: { eventId: string }; Body: { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null }>("/watch/:eventId", async (request, reply) => {
     const { eventId } = request.params;
     const profileId = requireProfileId(request);
     if (!UUID_V4_PATTERN.test(eventId)) {
       return reply.code(400).send({ error: "eventId must be a valid UUID" });
     }
-    const body = request.body as { note?: unknown; watchedAt?: unknown; dateUnknown?: unknown } | null;
+    const body = request.body;
     if (!body || typeof body !== "object" || (body.note === undefined && body.watchedAt === undefined && body.dateUnknown === undefined)) {
       return reply.code(400).send({ error: "Send at least one of note, watchedAt or dateUnknown" });
     }
@@ -429,9 +430,9 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   // series progress they feed agree afterwards. `deleted` says how many rows
   // this profile actually lost, which can be fewer than `ids.length` when
   // the list moved between picking and pressing.
-  app.post<{ Body: unknown }>("/watch/delete", async (request, reply) => {
+  app.post<{ Body: { ids?: unknown } | null }>("/watch/delete", async (request, reply) => {
     const profileId = requireProfileId(request);
-    const body = request.body as { ids?: unknown } | null;
+    const body = request.body;
     const ids = body?.ids;
     if (
       !Array.isArray(ids) ||
@@ -478,8 +479,8 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
   app.get("/watch/duplicates", async (request) => listDuplicateGroups(requireProfileId(request)));
 
   // Merges the groups the person confirmed: `{ groups: [[id, id, …], …] }`.
-  app.post<{ Body: unknown }>("/watch/duplicates/merge", async (request, reply) => {
-    const body = request.body as { groups?: unknown } | null;
+  app.post<{ Body: { groups?: unknown } | null }>("/watch/duplicates/merge", async (request, reply) => {
+    const body = request.body;
     const groups = body?.groups;
     if (
       !Array.isArray(groups) ||

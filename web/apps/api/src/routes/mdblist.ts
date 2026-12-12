@@ -54,8 +54,8 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // `{ "full": true }` reads everything even when MDBList reports no change.
-  app.post("/mdblist/sync", async (request, reply) => {
-    const { full } = (request.body ?? {}) as { full?: unknown };
+  app.post<{ Body: { full?: unknown } | undefined }>("/mdblist/sync", async (request, reply) => {
+    const { full } = request.body ?? {};
     try {
       return await syncMdbList(requireProfileId(request), request.log, { full: full === true });
     } catch (error) {
@@ -79,8 +79,8 @@ const mdbListRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/mdblist/key", async (request) => getMdbListKeyStatus(requireProfileId(request)));
 
-  app.put("/mdblist/key", SIGN_IN_RATE_LIMIT, async (request, reply) => {
-    const { apiKey } = (request.body ?? {}) as { apiKey?: unknown };
+  app.put<{ Body: { apiKey?: unknown } | undefined }>("/mdblist/key", SIGN_IN_RATE_LIMIT, async (request, reply) => {
+    const { apiKey } = request.body ?? {};
     if (typeof apiKey !== "string" || !apiKey.trim()) {
       return reply.code(400).send({ error: "apiKey is required" });
     }

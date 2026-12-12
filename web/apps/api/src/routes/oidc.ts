@@ -106,7 +106,9 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     return startFlow(request, reply, settings, "login", null);
   });
 
-  app.post("/auth/oidc/link", SSO_RATE_LIMIT, async (request, reply) => {
+  // No body schema: whatever arrives as the password is checked as one, so a
+  // missing or malformed one counts as a wrong attempt towards the lockout.
+  app.post<{ Body: { currentPassword?: unknown } | null }>("/auth/oidc/link", SSO_RATE_LIMIT, async (request, reply) => {
     const accountId = signedInAccount(request, reply, "link single sign-on");
     if (!accountId) return reply;
     const settings = oidcSettings();
@@ -116,7 +118,7 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
     // Linking adds a way to sign in to this account, so it takes the password,
     // like any other change to how the account signs in. A stolen session
     // alone can't give its thief a door that outlives it.
-    const check = await verifyOwnPassword(request, account, (request.body as { currentPassword?: unknown } | null)?.currentPassword);
+    const check = await verifyOwnPassword(request, account, request.body?.currentPassword);
     if (!check.ok) return reply.code(check.status).send(check.body);
     return startFlow(request, reply, settings, "link", accountId);
   });
@@ -131,10 +133,12 @@ const oidcRoutes: FastifyPluginAsync = async (app) => {
 
   // Registered at its own path; a proxy in front may add a prefix (`/api`),
   // which is why the configured redirect URI, not this, is what the provider is told.
-  app.get(OIDC_CALLBACK_PATH, SSO_RATE_LIMIT, async (request, reply) => {
+  // No query schema either: a callback this can't use goes back to the website
+  // with a message, not a JSON 400 the person would be left looking at.
+  app.get<{ Querystring: { state?: unknown } }>(OIDC_CALLBACK_PATH, SSO_RATE_LIMIT, async (request, reply) => {
     const settings = oidcSettings();
     if (!settings) return reply.code(404).send(SSO_OFF);
-    const query = request.query as { state?: unknown };
+    const query = request.query;
     const callbackQuery = request.url.includes("?") ? request.url.slice(request.url.indexOf("?") + 1) : "";
 
     const flow = await consumeOidcFlow(query.state, readFlowCookie(request.headers.cookie));

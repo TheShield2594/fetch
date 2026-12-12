@@ -202,11 +202,11 @@ const confirmThroughHub = async (
 const devicesRoutes: FastifyPluginAsync = async (app) => {
   // ─── Pairing ───
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { name?: unknown } | undefined }>(
     "/devices/pair/start",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const body = (request.body ?? {}) as { name?: unknown };
+      const body = request.body ?? {};
       const now = new Date();
       await prisma.devicePairing.deleteMany({ where: { expiresAt: { lte: now } } });
 
@@ -256,11 +256,11 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown } | undefined }>(
     "/devices/pair/confirm",
     { preHandler: requireOwnerToken, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const body = (request.body ?? {}) as { code?: unknown; name?: unknown; apiBase?: unknown; webBase?: unknown };
+      const body = request.body ?? {};
       const code = typeof body.code === "string" ? normalizePairingCode(body.code) : "";
       if (code.length !== PAIRING_CODE_LENGTH) {
         return reply.code(400).send({ error: `code must be ${PAIRING_CODE_LENGTH} letters and digits` });
@@ -366,12 +366,12 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
     return { count };
   });
 
-  app.patch<{ Params: { id: string }; Body: unknown }>(
+  app.patch<{ Params: { id: string }; Body: { name?: unknown } | undefined }>(
     "/devices/:id",
     { preHandler: requireOwnerToken },
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
-      const body = (request.body ?? {}) as { name?: unknown };
+      const body = request.body ?? {};
       if (typeof body.name !== "string" || !body.name.trim()) {
         return reply.code(400).send({ error: "name is required" });
       }
@@ -423,7 +423,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
   // Creates or updates the profile in a slot, from the TV's profile editor.
   // A PIN is never sent here: PINs are set on the website and verified by
   // `POST /profiles/:id/verify`, so the TV never holds a hash it could leak.
-  app.put<{ Params: { slot: string }; Body: unknown }>(
+  app.put<{ Params: { slot: string }; Body: { name?: unknown } | undefined }>(
     "/devices/me/profiles/:slot",
     { preHandler: requireDevice },
     async (request, reply) => {
@@ -431,7 +431,7 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
       if (slot === null) {
         return reply.code(400).send({ error: `slot must be between 1 and ${MAX_DEVICE_PROFILE_SLOTS}` });
       }
-      const body = (request.body ?? {}) as { name?: unknown };
+      const body = request.body ?? {};
       const attributes = parseProfileAttributes(body);
       if (!attributes.ok) return reply.code(400).send({ error: attributes.error });
       if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {

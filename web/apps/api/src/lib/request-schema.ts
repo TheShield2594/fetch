@@ -51,6 +51,16 @@ export const requestSchemaOptions: Pick<FastifyServerOptions, "ajv"> = {
  */
 export const NON_BLANK = "\\S";
 
+/**
+ * A version 4 UUID, the ids Prisma gives every row. The same rule as
+ * `UUID_V4_PATTERN` from @fetch/shared, spelled without the `i` flag a JSON
+ * Schema pattern can't carry. A failure reads "<field> must be a valid UUID",
+ * as the hand-written checks say.
+ */
+export const UUID_PATTERN =
+  "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$";
+export const uuidSchema = { type: "string", pattern: UUID_PATTERN } as const;
+
 /** Bounds shared by the fields that show up in more than one payload. */
 export const MAX_IMDB_ID_LENGTH = 32;
 export const MAX_TITLE_LENGTH = 300;
@@ -122,9 +132,9 @@ export const schemaErrorFormatter = (
     case "exclusiveMaximum":
       return new Error(`${field} must be at most ${String(params.limit)}`);
     case "pattern":
-      return params.pattern === NON_BLANK
-        ? new Error(`${field} must not be empty`)
-        : new Error(`${field} is not in the expected format`);
+      if (params.pattern === NON_BLANK) return new Error(`${field} must not be empty`);
+      if (params.pattern === UUID_PATTERN) return new Error(`${field} must be a valid UUID`);
+      return new Error(`${field} is not in the expected format`);
     default:
       return new Error(`${field} ${error.message ?? "is invalid"}`);
   }

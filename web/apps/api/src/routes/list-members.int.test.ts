@@ -285,7 +285,29 @@ describe("sharing a list", () => {
     expect((await share(s.kid.id)).statusCode).toBe(400);
     expect((await share(s.outsider.id)).statusCode).toBe(404);
     expect((await share(s.owner.id)).statusCode).toBe(400);
-    expect((await share(s.stranger.id, "admin")).statusCode).toBe(400);
+    const badRole = await share(s.stranger.id, "admin");
+    expect(badRole.statusCode).toBe(400);
+    expect(badRole.json()).toEqual({ error: "role must be one of: view, edit" });
+    expect(await prisma.listMember.count()).toBe(2);
+  });
+
+  it("refuses malformed ids and query fields before reading anything", async () => {
+    const s = await seed();
+    as(s.owner);
+    const cases: Array<[Promise<{ statusCode: number; json: () => unknown }>, string]> = [
+      [inject("PUT", `/lists/not-a-uuid/members/${s.stranger.id}`, { role: "view" }), "id must be a valid UUID"],
+      [inject("PUT", `/lists/${s.list.id}/members/not-a-uuid`, { role: "view" }), "profileId must be a valid UUID"],
+      [inject("PUT", `/lists/${s.list.id}/members/${s.stranger.id}`, {}), "role is required"],
+      [inject("DELETE", `/lists/${s.list.id}/members/not-a-uuid`), "profileId must be a valid UUID"],
+      [inject("GET", "/lists/not-a-uuid/members"), "id must be a valid UUID"],
+      [inject("DELETE", "/lists/not-a-uuid/membership"), "id must be a valid UUID"],
+      [inject("GET", "/lists/shared?fields=everything"), "fields must be one of: summary"],
+    ];
+    for (const [pending, error] of cases) {
+      const response = await pending;
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error });
+    }
     expect(await prisma.listMember.count()).toBe(2);
   });
 

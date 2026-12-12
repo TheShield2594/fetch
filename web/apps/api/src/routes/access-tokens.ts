@@ -28,11 +28,11 @@ const accessTokenRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // The token is in this response and nowhere else afterwards.
-  app.post("/auth/tokens", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+  app.post<{ Body: { name?: unknown; readOnly?: unknown; expiresInDays?: unknown } | undefined }>("/auth/tokens", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const accountId = signedInAccount(request, reply);
     if (!accountId) return reply;
 
-    const body = (request.body ?? {}) as { name?: unknown; readOnly?: unknown; expiresInDays?: unknown };
+    const body = request.body ?? {};
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name || name.length > MAX_ACCESS_TOKEN_NAME_LENGTH) {
       return reply.code(400).send({ error: `name is required (at most ${MAX_ACCESS_TOKEN_NAME_LENGTH} characters)` });

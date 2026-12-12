@@ -23,11 +23,11 @@ const pairingHubRoutes: FastifyPluginAsync = async (app) => {
   sweeper.unref();
   app.addHook("onClose", async () => clearInterval(sweeper));
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { name?: unknown; handoffHash?: unknown } | undefined }>(
     "/hub/pair/start",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const body = (request.body ?? {}) as { name?: unknown; handoffHash?: unknown };
+      const body = request.body ?? {};
       const started = startHubPairing({ name: body.name, handoffHash: body.handoffHash, ip: request.ip });
       if (!started.ok) {
         if (started.reason === "invalid") {
@@ -58,11 +58,11 @@ const pairingHubRoutes: FastifyPluginAsync = async (app) => {
     return { status: "linked", api: poll.link.api, web: poll.link.web };
   });
 
-  app.post<{ Body: unknown }>(
+  app.post<{ Body: { code?: unknown; api?: unknown; web?: unknown } | undefined }>(
     "/hub/pair/claim",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const body = (request.body ?? {}) as { code?: unknown; api?: unknown; web?: unknown };
+      const body = request.body ?? {};
       const api = parsePublicAddress(body.api);
       if (typeof body.code !== "string" || !api) {
         return reply.code(400).send({ error: "code and api are required" });

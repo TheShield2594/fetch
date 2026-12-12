@@ -161,7 +161,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
-  app.post<{ Params: { id: string }; Body: unknown }>(
+  app.post<{ Params: { id: string }; Body: { pin?: unknown } | undefined }>(
     "/profiles/:id/verify",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
@@ -181,7 +181,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
           .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
       }
 
-      const body = (request.body ?? {}) as { pin?: unknown };
+      const body = request.body ?? {};
       const pin = typeof body.pin === "string" ? body.pin.trim() : "";
       if (!pin || !(await pinMatches(pin, profile.pinHash))) {
         await recordPinFailure(profile.id);
@@ -194,7 +194,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: unknown }>("/profiles/:id", async (request, reply) => {
+  app.patch<{ Params: { id: string }; Body: { name?: unknown; pin?: unknown; currentPin?: unknown } | undefined }>("/profiles/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
@@ -202,7 +202,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     const profile = await findOwnedProfileRow(request, request.params.id);
     if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
-    const body = (request.body ?? {}) as { name?: unknown; pin?: unknown; currentPin?: unknown };
+    const body = request.body ?? {};
     const attributes = parseProfileAttributes(body);
     if (!attributes.ok) return reply.code(400).send({ error: attributes.error });
     const data: { name?: string; pinHash?: string | null } & typeof attributes.data &
@@ -343,7 +343,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   // after entering the account password again; anyone else, or a profile in
   // another account, is turned away. The operator's equivalent is
   // `fetch clear-pin` on the server (src/cli.ts).
-  app.post<{ Params: { id: string }; Body: unknown }>(
+  app.post<{ Params: { id: string }; Body: { password?: unknown } | undefined }>(
     "/profiles/:id/clear-pin",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
@@ -369,7 +369,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
           .code(429)
           .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
       }
-      const body = (request.body ?? {}) as { password?: unknown };
+      const body = request.body ?? {};
       const password = typeof body.password === "string" && body.password.length <= 256 ? body.password : "";
       if (!password || !(await pinMatches(password, account.passwordHash))) {
         await recordFailure(attemptKey);
@@ -392,7 +392,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
   //
   // A PIN-protected profile needs its profile token or its PIN, like any other
   // change to it.
-  app.post<{ Params: { id: string }; Body: unknown }>(
+  app.post<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>(
     "/profiles/:id/addon-url/rotate",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
@@ -403,7 +403,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
       if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
       if (profile.pinHash && !hasValidProfileToken(request, profile)) {
-        const body = (request.body ?? {}) as { currentPin?: unknown };
+        const body = request.body ?? {};
         const proof = await verifyCurrentPin(profile.id, profile.pinHash, body.currentPin);
         if (proof === "locked_out") return reply.code(429).send(await lockedOutBody(profile.id));
         if (proof === "missing") return reply.code(401).send(TARGET_PROFILE_LOCKED_RESPONSE);
@@ -496,7 +496,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string }; Body: unknown }>("/profiles/:id", async (request, reply) => {
+  app.delete<{ Params: { id: string }; Body: { currentPin?: unknown } | undefined }>("/profiles/:id", async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) {
       return reply.code(400).send({ error: "id must be a valid UUID" });
     }
@@ -534,7 +534,7 @@ const profilesRoutes: FastifyPluginAsync = async (app) => {
           .send({ error: "Too many incorrect attempts. Try again later.", retryAfterSec: lockout.retryAfterSec });
       }
 
-      const body = (request.body ?? {}) as { currentPin?: unknown };
+      const body = request.body ?? {};
       const currentPin = typeof body.currentPin === "string" ? body.currentPin.trim() : "";
       if (!currentPin || !(await pinMatches(currentPin, profile.pinHash))) {
         await recordPinFailure(profile.id);

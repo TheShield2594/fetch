@@ -143,7 +143,8 @@ describe("JobStatusSettings", () => {
       });
       await vi.advanceTimersByTimeAsync(5000);
 
-      expect(getJobStatus).toHaveBeenCalledTimes(2);
+      // The re-read is asked on the render after the timer fires (#1438).
+      await vi.waitFor(() => expect(getJobStatus).toHaveBeenCalledTimes(2));
       expect(await screen.findByText(/77 ms/)).toBeInTheDocument();
     });
 

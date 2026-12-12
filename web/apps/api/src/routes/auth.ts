@@ -25,6 +25,7 @@ import {
   SESSION_MAX_AGE_MS,
 } from "../lib/sessions.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { stringParams } from "../lib/request-schema.js";
 import { lockedOut, loginAttemptKey, verifyOwnPassword } from "../lib/own-password.js";
 import { oidcSettings } from "../lib/oidc.js";
 import { listAccountEvents, recordAccountEvent, requestOrigin } from "../lib/account-events.js";
@@ -78,6 +79,11 @@ const WEB_PUBLIC_BASE = (process.env.FETCH_WEB_PUBLIC ?? process.env.WEB_PUBLIC_
 // The same budget as PIN verification: these take a password, and the server
 // is reachable from the internet.
 const CREDENTIAL_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+
+// `:id` is declared but checked in the handler, after the sign-in or admin
+// check, so a caller who may not use the route learns nothing from a 400.
+const ID_PARAMS = stringParams("id");
+const ADMIN_BY_ID = { preHandler: requireAdmin, schema: { params: ID_PARAMS } };
 
 /**
  * Compared against when the username doesn't exist, so a wrong username takes
@@ -565,7 +571,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string } }>("/auth/sessions/:id", async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/auth/sessions/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
     if (request.auth?.kind !== "session") return reply.code(400).send({ error: "Sign in to manage your sign-ins" });
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const { count } = await prisma.session.deleteMany({
@@ -767,7 +773,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.delete<{ Params: { id: string } }>("/auth/invites/:id", { preHandler: requireAdmin }, async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/auth/invites/:id", ADMIN_BY_ID, async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     await prisma.invite.deleteMany({ where: { id: request.params.id } });
     return reply.code(204).send();
@@ -848,7 +854,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Deletes the account and everything its profiles own.
-  app.delete<{ Params: { id: string } }>("/auth/accounts/:id", { preHandler: requireAdmin }, async (request, reply) => {
+  app.delete<{ Params: { id: string } }>("/auth/accounts/:id", ADMIN_BY_ID, async (request, reply) => {
     if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
     const account = await prisma.account.findUnique({ where: { id: request.params.id } });
     if (!account) return reply.code(404).send({ error: "Account not found" });
@@ -863,7 +869,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   // password is asked again; the admin changes their own in Account.
   app.post<{ Params: { id: string } }>(
     "/auth/accounts/:id/password",
-    { preHandler: requireAdmin, ...CREDENTIAL_RATE_LIMIT },
+    { ...ADMIN_BY_ID, ...CREDENTIAL_RATE_LIMIT },
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       const body = bodyOf(request);
@@ -887,7 +893,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   // temporary password; the admin turns their own off in Account.
   app.post<{ Params: { id: string } }>(
     "/auth/accounts/:id/totp/remove",
-    { preHandler: requireAdmin, ...CREDENTIAL_RATE_LIMIT },
+    { ...ADMIN_BY_ID, ...CREDENTIAL_RATE_LIMIT },
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       if (request.auth?.kind === "session" && request.auth.accountId === request.params.id) {
@@ -909,7 +915,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
   // the caller stops being it. The admin's password is asked again.
   app.post<{ Params: { id: string } }>(
     "/auth/accounts/:id/make-admin",
-    { preHandler: requireAdmin, ...CREDENTIAL_RATE_LIMIT },
+    { ...ADMIN_BY_ID, ...CREDENTIAL_RATE_LIMIT },
     async (request, reply) => {
       if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
       const target = await prisma.account.findUnique({ where: { id: request.params.id } });

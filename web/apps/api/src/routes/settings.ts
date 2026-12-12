@@ -22,7 +22,7 @@ import { deleteSecretKv, writeSecretKv } from "../lib/secret-store.js";
 import { isServiceRequest } from "../lib/service-request.js";
 import { failuresFrom, getJobRuns } from "../lib/job-status.js";
 import { isJobRunnable, runJobNow } from "../lib/job-registry.js";
-import { nullable } from "../lib/request-schema.js";
+import { nullable, stringParams } from "../lib/request-schema.js";
 
 // Every field is optional, as the form may post any of them; a blank or null
 // one is left as it is. Whether a code is a real language or region, and
@@ -301,7 +301,11 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
   // while that tick is already running starts nothing (409).
   app.post<{ Params: { name: string } }>(
     "/settings/jobs/:name/run",
-    { preHandler: requireAdmin, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    {
+      preHandler: requireAdmin,
+      schema: { params: stringParams("name") },
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+    },
     async (request, reply) => {
       const status = runJobNow(request.params.name);
       if (status === "unknown") {

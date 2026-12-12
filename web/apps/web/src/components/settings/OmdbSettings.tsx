@@ -1,44 +1,36 @@
 import { RemoveKeyButton } from "./RemoveKeyButton";
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 export function OmdbSettings() {
-  const [loading, setLoading] = useState(true);
-  const [configured, setConfigured] = useState(false);
+  const status = useResource(useCallback(() => api.getOmdbStatus(), []), "Failed to load OMDB status");
+  // Set by a save or a removal here; until then the panel shows what was read.
+  const [changed, setChanged] = useState<boolean | null>(null);
+  const configured = changed ?? status.data?.configured ?? false;
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useTransientFlag();
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const status = await api.getOmdbStatus();
-        setConfigured(status.configured);
-      } catch (err) {
-        setError(userMessage(err, "Failed to load OMDB status"));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  // A save's own error; until one is tried, the panel shows why the status couldn't be read.
+  const [saveError, setSaveError] = useState<string | null | undefined>(undefined);
+  const error = saveError === undefined ? status.error : saveError;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
       const result = await api.setOmdbKey(apiKey.trim());
-      setConfigured(result.configured);
+      setChanged(result.configured);
       setSaved(true);
     } catch (err) {
-      setError(userMessage(err, "Failed to save OMDB key"));
+      setSaveError(userMessage(err, "Failed to save OMDB key"));
     } finally {
       setSaving(false);
     }
@@ -46,11 +38,11 @@ export function OmdbSettings() {
 
   const disconnect = async () => {
     await api.removeOmdbKey();
-    setConfigured(false);
+    setChanged(false);
     setApiKey("");
   };
 
-  if (loading) {
+  if (status.loading) {
     return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Checking OMDB status…</div>;
   }
 

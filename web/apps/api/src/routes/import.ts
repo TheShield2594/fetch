@@ -16,7 +16,7 @@ import {
   normalizeImdbId,
   tooManyRowsMessage,
 } from "../lib/import-validation.js";
-import { parseCsv } from "./export.js";
+import { parseCsv } from "../lib/export/csv.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem } from "../lib/tracker-import.js";
 import { addTitlesToNamedList } from "../lib/trakt-import.js";
 import {

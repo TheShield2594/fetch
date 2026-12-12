@@ -39,6 +39,15 @@ describe("TmdbSettings", () => {
     expect(screen.getByLabelText("TMDB API key")).toHaveValue("");
   });
 
+  it("says why the status couldn't be read, and still offers the form", async () => {
+    getTmdbStatus.mockRejectedValue(new Error("Server unreachable"));
+    render(<TmdbSettings />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server unreachable");
+    expect(screen.getByLabelText("TMDB API key")).toBeInTheDocument();
+    expect(screen.getByText("Not configured")).toBeInTheDocument();
+  });
+
   it("surfaces the reason a key was rejected", async () => {
     setTmdbKey.mockRejectedValue(new Error("TMDB rejected that API key"));
     await renderLoaded();

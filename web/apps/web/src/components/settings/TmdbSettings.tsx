@@ -1,11 +1,16 @@
 import { RemoveKeyButton } from "./RemoveKeyButton";
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type TmdbStatus } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { Eye, EyeOff, Check, AlertCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
+
+// What the panel shows when the status couldn't be read. One object, so the
+// effect that reports the status to the setup wizard doesn't run on every render.
+const NO_KEY: TmdbStatus = { configured: false, source: null };
 
 const STATUS_LABEL: Record<"db" | "env", string> = {
   db: "Active",
@@ -20,13 +25,18 @@ export function TmdbSettings({
   /** The setup wizard's step heading already says what TMDB is and where the key comes from; Settings still needs the intro. */
   embedded?: boolean;
 } = {}) {
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<TmdbStatus>({ configured: false, source: null });
+  const read = useResource(useCallback(() => api.getTmdbStatus(), []), "Failed to load TMDB status");
+  // Set by a save or a removal here; until then the panel shows what was read.
+  const [changed, setChanged] = useState<TmdbStatus | null>(null);
+  const status = changed ?? read.data ?? NO_KEY;
+  const loading = read.loading;
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useTransientFlag();
-  const [error, setError] = useState<string | null>(null);
+  // A save's own error; until one is tried, the panel shows why the status couldn't be read.
+  const [saveError, setSaveError] = useState<string | null | undefined>(undefined);
+  const error = saveError === undefined ? read.error : saveError;
 
   // The setup wizard reads whether a key is in place, to know whether going on
   // without one needs saying.
@@ -34,36 +44,24 @@ export function TmdbSettings({
     if (!loading) onStatus?.(status);
   }, [loading, status, onStatus]);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        setStatus(await api.getTmdbStatus());
-      } catch (err) {
-        setError(userMessage(err, "Failed to load TMDB status"));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
-      setStatus(await api.setTmdbKey(apiKey.trim()));
+      setChanged(await api.setTmdbKey(apiKey.trim()));
       setApiKey("");
       setSaved(true);
     } catch (err) {
-      setError(userMessage(err, "Failed to save TMDB key"));
+      setSaveError(userMessage(err, "Failed to save TMDB key"));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async () => {
-    setError(null);
-    setStatus(await api.removeTmdbKey());
+    setSaveError(null);
+    setChanged(await api.removeTmdbKey());
   };
 
   if (loading) {

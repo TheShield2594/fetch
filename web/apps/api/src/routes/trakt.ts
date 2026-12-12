@@ -29,6 +29,7 @@ import { traktRedirectUri } from "../lib/trakt-redirect-uri.js";
 import { resolveProfile } from "../lib/profile.js";
 import type { SeriesProgressCandidate } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody } from "../lib/request-schema.js";
 
 // Tighter than the global 200/min bucket, on the two routes that touch the
 // OAuth state table: the callback is unauthenticated by construction (trakt.tv
@@ -98,6 +99,12 @@ const withImportLock =
 // Sign-in is the Authorization Code flow with PKCE on auth.trakt.tv, as Trakt's
 // API docs now require: no client secret is sent, and the code is only good
 // together with the verifier minted alongside the `state`.
+
+// `{ "full": true }` asks for a complete backfill; the body may be left out.
+const pollBodySchema = {
+  type: "object",
+  properties: { full: { type: "boolean" } },
+} as const;
 
 const traktRoutes: FastifyPluginAsync = async (app) => {
   app.get("/trakt/status", { preHandler: resolveProfile }, async (request, reply) => {
@@ -536,9 +543,10 @@ const traktRoutes: FastifyPluginAsync = async (app) => {
   // `{ "full": true }` forces a complete history backfill instead of resuming
   // from the last poll — the way to recover history an earlier windowed sync
   // never imported, without disconnecting and reconnecting the account.
-  app.post<{ Body: { full?: unknown } | undefined }>("/trakt/poll", { preHandler: resolveProfile }, async (request, reply) => {
+  const pollOptions = { ...optionalBody(pollBodySchema), preHandler: resolveProfile };
+  app.post<{ Body: { full?: boolean } }>("/trakt/poll", pollOptions, async (request, reply) => {
     try {
-      const { full } = request.body ?? {};
+      const { full } = request.body;
       const profileId = requireProfileId(request);
       const history = await pollTraktHistory(request.log, profileId, { full: full === true });
       const watchlist = await syncTraktWatchlist(request.log, profileId);

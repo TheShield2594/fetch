@@ -464,7 +464,7 @@ export function StatsPage() {
         {/* The year in its own artwork: what was actually watched, most first. */}
         {mostWatched.length > 0 && (
           <div>
-            <h3 className={`mb-3 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Most watched</h3>
+            <h3 className={`mb-3 ${KICKER} text-ink-dim`}>Most watched</h3>
             <PosterGrid density="compact">
               {mostWatched.slice(0, 10).map((item, index) => (
                 <PosterCard
@@ -487,7 +487,7 @@ export function StatsPage() {
 
         {yearTopRated.length > 0 && (
           <div>
-            <h3 className={`mb-3 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Your top rated</h3>
+            <h3 className={`mb-3 ${KICKER} text-ink-dim`}>Your top rated</h3>
             <PosterGrid density="compact">
               {yearTopRated.map((item) => (
                 <PosterCard
@@ -507,7 +507,7 @@ export function StatsPage() {
 
         {yearGenres.length > 0 && (
           <div>
-            <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>Genres this year</h3>
+            <h3 className={`mb-2 ${KICKER} text-ink-dim`}>Genres this year</h3>
             <ul className="flex flex-wrap gap-2">
               {yearGenres.map((g) => (
                 <li key={g.genre}>
@@ -544,7 +544,7 @@ export function StatsPage() {
       {/* ── When you watch ── */}
       {pattern && hasPlays(pattern) && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-pattern">
-          <h2 id="stats-pattern" className={`mb-4 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>When you watch</h2>
+          <h2 id="stats-pattern" className={`mb-4 ${SECTION_TITLE} text-ink`}>When you watch</h2>
           <WatchPatternChart pattern={pattern} />
         </section>
       )}
@@ -552,7 +552,7 @@ export function StatsPage() {
       {/* ── Genres, all time ── */}
       {genres.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
-          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Genres, all time</h2>
+          <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE} text-ink`}>Genres, all time</h2>
           <ul>
             {genres.map((g) => (
               <li key={g.genre}>
@@ -581,7 +581,7 @@ export function StatsPage() {
       {/* ── Top networks ── */}
       {networks.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-networks">
-          <h2 id="stats-networks" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>Top networks</h2>
+          <h2 id="stats-networks" className={`mb-3 ${SECTION_TITLE} text-ink`}>Top networks</h2>
           <ul>
             {networks.map((n) => (
               <li key={n.network} className="flex items-center gap-3 py-1.5">
@@ -613,7 +613,7 @@ export function StatsPage() {
       {/* ── Highest rated among what was watched ── */}
       {bestReviewed.length > 0 && (
         <section aria-labelledby="stats-top-rated">
-          <h2 id="stats-top-rated" className={`mb-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id="stats-top-rated" className={`mb-1 ${SECTION_TITLE} text-ink`}>
             Best reviewed
           </h2>
           <p className="mb-3 text-sm text-ink-dim">
@@ -917,7 +917,7 @@ function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By day of the week</h3>
+        <h3 className={`mb-2 ${KICKER} text-ink-dim`}>By day of the week</h3>
         <PatternBars
           counts={pattern.weekdays}
           label="Plays by day of the week"
@@ -934,7 +934,7 @@ function WatchPatternChart({ pattern }: { pattern: WatchPattern }) {
         </div>
       </div>
       <div>
-        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-dim)" }}>By hour of the day</h3>
+        <h3 className={`mb-2 ${KICKER} text-ink-dim`}>By hour of the day</h3>
         <PatternBars
           counts={pattern.hours}
           label="Plays by hour of the day"
@@ -990,7 +990,7 @@ function MilestoneBadges({
 
   return (
     <section className="glass-panel rounded-2xl p-5" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
-      <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+      <h2 className={`mb-4 flex items-center gap-2 ${SECTION_TITLE} text-ink`}>
         <Award className="h-5 w-5 text-ink-dim" /> Milestones
       </h2>
       {earned.length > 0 ? (

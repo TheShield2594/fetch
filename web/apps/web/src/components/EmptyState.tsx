@@ -51,7 +51,7 @@ export function EmptyState({
         className={page ? "h-10 w-auto" : "h-7 w-auto"}
         style={{ color: "var(--text-mute)", opacity: 0.7 }}
       />
-      <p className={`${page ? "mt-4 text-base" : "mt-3 text-sm"} font-semibold`} style={{ color: "var(--text)" }}>
+      <p className={`${page ? "mt-4 text-base" : "mt-3 text-sm"} font-semibold text-ink`}>
         {title}
       </p>
       {children && (

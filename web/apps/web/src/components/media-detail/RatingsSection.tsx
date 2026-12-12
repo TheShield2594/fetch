@@ -60,14 +60,14 @@ export function ExternalRatings({
       if (tmdbId == null) return null;
       return (
         <div>
-          <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Ratings</h3>
+          <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Ratings</h3>
           <TmdbLink tmdbId={tmdbId} type={type} />
         </div>
       );
     }
     return (
       <div>
-        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Ratings</h3>
+        <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Ratings</h3>
         <div className="flex flex-wrap items-center gap-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="skeleton h-5 w-16 rounded" />
@@ -78,7 +78,7 @@ export function ExternalRatings({
   }
   return (
     <div>
-      <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Ratings</h3>
+      <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Ratings</h3>
       <div className="flex flex-wrap items-center gap-4">
         {imdbRating != null && (
           <a
@@ -204,7 +204,7 @@ export function StarRating({
 
   return (
     <div>
-      <h3 className={`mb-2 flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+      <h3 className={`mb-2 flex items-center gap-2 ${KICKER} text-ink-mute`}>
         <Star className="h-3.5 w-3.5" /> Your rating <span className="font-normal">(out of {STARS_MAX})</span>
       </h3>
       <StarPicker value={userRating} onRate={(value) => void handleRate(value)} disabled={saving} />

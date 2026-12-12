@@ -396,7 +396,7 @@ export function TvPage() {
             <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
               {current.icon}
             </span>
-            <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+            <h1 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE} text-ink`}>
               {current.title}
             </h1>
             {current.scope === "profile" && others.length > 0 ? (

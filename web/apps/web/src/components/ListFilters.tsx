@@ -238,7 +238,7 @@ export function ListFiltersPanel({
           </SelectField>
         </div>
         <div className="flex flex-col gap-1">
-          <span className={`flex items-center gap-1.5 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+          <span className={`flex items-center gap-1.5 ${MICRO_LABEL} text-ink-mute`}>
             Watched
             {watchedLoading && (
               <span role="status" aria-label="Loading what you've watched" className="flex">

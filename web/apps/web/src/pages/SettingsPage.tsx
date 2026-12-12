@@ -363,7 +363,7 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
           {section.icon}
         </span>
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${SECTION_TITLE} text-ink`}>
           {section.title}
         </h2>
         {health && !section.ownsStatus && <HealthMark health={health} />}
@@ -587,7 +587,7 @@ export function SettingsPage() {
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-surface-strong text-ink-mute">
                     <Lock size={20} />
                   </span>
-                  <h2 className={`min-w-0 flex-1 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+                  <h2 className={`min-w-0 flex-1 ${SECTION_TITLE} text-ink`}>
                     {adminBlocked.title}
                   </h2>
                 </header>

@@ -1071,7 +1071,7 @@ function HistoryStep({ onContinue, onBack }: { onContinue: () => void; onBack: (
                     <span className="block text-sm font-semibold text-ink">{source.name}</span>
                     <span className="block text-xs leading-snug text-ink-mute">{source.blurb}</span>
                   </span>
-                  <ChevronDown size={16} className={`flex-none transition-transform ${expanded ? "rotate-180" : ""}`} style={{ color: "var(--text-mute)" }} />
+                  <ChevronDown size={16} className={`flex-none transition-transform ${expanded ? "rotate-180" : ""} text-ink-mute`} />
                 </button>
                 {expanded && (
                   <div id={panelId} className="border-t p-4 border-line">

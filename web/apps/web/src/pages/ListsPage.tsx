@@ -871,7 +871,7 @@ function ListsIndex({
       {/* #1016: below the profile's own, and never arranged with them. */}
       {!draft && shared.length > 0 && (
         <section aria-labelledby="lists-shared-title" className="mt-8">
-          <h2 id="lists-shared-title" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id="lists-shared-title" className={`mb-3 ${SECTION_TITLE} text-ink`}>
             Shared with you
           </h2>
           <PosterGrid className="content-in">
@@ -2237,7 +2237,7 @@ function ListView({
           <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1" style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}>
             <Search className="h-10 w-10 text-ink-mute" />
           </div>
-          <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No titles match</p>
+          <p className={`mt-4 ${SECTION_TITLE} text-ink-dim`}>No titles match</p>
           <p className="mt-1 text-sm text-ink-mute">
             {activeFilters > 0 ? "Nothing on this list matches every filter. Try loosening one." : "Try a different search term."}
           </p>

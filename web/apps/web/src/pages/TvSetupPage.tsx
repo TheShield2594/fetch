@@ -327,7 +327,7 @@ export function TvSetupPage() {
       >
         <header className="mb-5 space-y-1">
           <p className="text-xs font-medium text-ink-mute">{position}</p>
-          <h2 id={HEADING_ID} ref={headingRef} tabIndex={-1} className={`focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id={HEADING_ID} ref={headingRef} tabIndex={-1} className={`focus:outline-none ${SECTION_TITLE} text-ink`}>
             {step.title}
           </h2>
           {stepId !== "pair" && (

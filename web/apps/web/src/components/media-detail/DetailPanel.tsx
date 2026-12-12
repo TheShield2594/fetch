@@ -929,7 +929,7 @@ export function DetailPanel({
                   />
                 </h2>
               ) : (
-                <h2 className={`${DISPLAY_TITLE} break-words`} style={{ color: "var(--text)" }}>{displayName}</h2>
+                <h2 className={`${DISPLAY_TITLE} break-words text-ink`}>{displayName}</h2>
               )}
 
               {/* One line of facts, and the certification as a badge at the end
@@ -1108,7 +1108,7 @@ export function DetailPanel({
           <div className={`order-3 space-y-6 empty:hidden lg:col-start-3 lg:row-start-1 ${heroArt ? "lg:self-end" : "lg:self-start"}`}>
             {item.description ? (
               <div>
-                <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Overview</h3>
+                <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Overview</h3>
                 <p className="text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">{item.description}</p>
               </div>
             ) : overviewPending ? (

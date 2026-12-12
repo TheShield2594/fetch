@@ -84,7 +84,7 @@ function KeyRow({
     <li className={rowClass} style={rowStyle}>
       <form onSubmit={save} className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={inputId} className={`${labelClass} mb-0 text-sm`} style={{ color: "var(--text)" }}>
+          <label htmlFor={inputId} className={`${labelClass} mb-0 text-sm text-ink`}>
             {entry.label}
           </label>
           <StatusBadge ok={set} label={set ? "Set" : "Not set"} />

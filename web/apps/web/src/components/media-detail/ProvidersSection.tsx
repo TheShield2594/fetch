@@ -51,7 +51,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
   if (loading) {
     return (
       <div>
-        <h3 className={`mb-2 flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h3 className={`mb-2 flex items-center gap-2 ${KICKER} text-ink-mute`}>
           <MonitorPlay className="h-3.5 w-3.5" /> Where to Watch
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -70,7 +70,7 @@ export function ProvidersSection({ providers, loading }: { providers: WatchProvi
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className={`flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h3 className={`flex items-center gap-2 ${KICKER} text-ink-mute`}>
           <MonitorPlay className="h-3.5 w-3.5" /> Where to Watch
           {providers.region && (
             <span className="font-normal normal-case tracking-normal" data-testid="providers-region">

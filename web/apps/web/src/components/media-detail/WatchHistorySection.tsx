@@ -54,7 +54,7 @@ export function WatchHistorySection({
       {/* No "Log a Watch" button beside the heading: the panel's primary
           action is that button, and two of them a scroll apart read as two
           different things. */}
-      <h3 className={`mb-3 flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+      <h3 className={`mb-3 flex items-center gap-2 ${KICKER} text-ink-mute`}>
         <Clock className="h-3.5 w-3.5" /> Watch history
       </h3>
 

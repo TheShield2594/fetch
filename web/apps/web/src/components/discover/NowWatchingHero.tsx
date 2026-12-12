@@ -54,7 +54,7 @@ export function NowWatchingHero({
     // Discover and it was invisible to heading navigation — the one
     // element a screen-reader user jumping by heading would most expect to land
     // on was the one they couldn't reach.
-    <h2 className={`mt-1 truncate ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>{checkin.name}</h2>
+    <h2 className={`mt-1 truncate ${SECTION_TITLE} text-ink`}>{checkin.name}</h2>
   );
   const episode = checkin.season != null && checkin.episode != null && (
     <p className="mt-1 text-sm text-ink-dim">

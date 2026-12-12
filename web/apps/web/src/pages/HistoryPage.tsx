@@ -1129,7 +1129,7 @@ export function HistoryPage() {
             <section key={day.key} aria-label={dayLabel(day.date, now)} className="min-w-0">
               {/* The day, and what it added up to. */}
               <h2 className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-                <span className={KICKER} style={{ color: "var(--text-dim)" }}>{dayLabel(day.date, now)}</span>
+                <span className={`${KICKER} text-ink-dim`}>{dayLabel(day.date, now)}</span>
                 <span className="meta-row text-ink-mute">{dayTotals(day)}</span>
               </h2>
               {/* One surface per day, with hairlines between the rows. Not

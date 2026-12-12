@@ -68,7 +68,7 @@ export function DiscoverRail({
     <section>
       <div className="mb-3 flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+          <h2 className={`${SECTION_TITLE} text-ink`}>
             {title}
           </h2>
           <p className="mt-0.5 truncate text-sm text-ink-dim">

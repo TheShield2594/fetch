@@ -519,7 +519,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               group's visible heading, and the one control on it. */}
           {!query.trim() && shownResults.length > 0 && (
             <div className="flex items-center justify-between px-4 pb-1">
-              <p aria-hidden="true" className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+              <p aria-hidden="true" className={`${MICRO_LABEL} text-ink-mute`}>
                 Recent titles
               </p>
               <button

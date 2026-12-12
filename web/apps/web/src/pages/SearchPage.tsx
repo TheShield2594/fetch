@@ -694,7 +694,7 @@ export function SearchPage() {
             />
 
             <div className="flex flex-col gap-1">
-              <label className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>Year</label>
+              <label className={`${MICRO_LABEL} text-ink-mute`}>Year</label>
               <div className="flex gap-1.5">
                 <input
                   type="number"
@@ -982,7 +982,7 @@ function SearchBrowse({
       {recent.length > 0 && (
         <section aria-labelledby="search-recent">
           <div className="mb-2.5 flex items-center justify-between">
-            <h2 id="search-recent" className={KICKER} style={{ color: "var(--text-mute)" }}>
+            <h2 id="search-recent" className={`${KICKER} text-ink-mute`}>
               Recent searches
             </h2>
             <button type="button" onClick={onClearRecent} className="tap-target rounded text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink-mute">
@@ -1177,7 +1177,7 @@ function FilterSelect({
   const hintId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>{label}</label>
+      <label htmlFor={id} className={`${MICRO_LABEL} text-ink-mute`}>{label}</label>
       <SelectField
         id={id}
         value={value}

@@ -191,11 +191,11 @@ export function ListFiltersPanel({
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
-          <span className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>Type</span>
+          <span className={`${MICRO_LABEL} text-ink-mute`}>Type</span>
           <SegmentedControl label="Filter by type" options={TYPE_OPTIONS} value={filters.type} onChange={(type) => onChange({ type })} className="w-56" />
         </div>
         <div className="flex w-40 flex-col gap-1">
-          <span className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>Year</span>
+          <span className={`${MICRO_LABEL} text-ink-mute`}>Year</span>
           <div className="flex gap-1.5">
             <input
               type="number"
@@ -224,7 +224,7 @@ export function ListFiltersPanel({
           </div>
         </div>
         <div className="flex w-36 flex-col gap-1">
-          <label htmlFor={ratingId} className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>TMDB rating</label>
+          <label htmlFor={ratingId} className={`${MICRO_LABEL} text-ink-mute`}>TMDB rating</label>
           <SelectField
             id={ratingId}
             value={filters.minRating}

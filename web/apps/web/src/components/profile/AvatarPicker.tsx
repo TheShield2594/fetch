@@ -20,7 +20,7 @@ export function AvatarPicker({
   return (
     <div className="space-y-4">
       <fieldset className="space-y-2">
-        <legend className={LEGEND} style={{ color: "var(--text-mute)" }}>Picture</legend>
+        <legend className={`${LEGEND} text-ink-mute`}>Picture</legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-2">
           <button
             type="button"
@@ -58,7 +58,7 @@ export function AvatarPicker({
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className={LEGEND} style={{ color: "var(--text-mute)" }}>Colour</legend>
+        <legend className={`${LEGEND} text-ink-mute`}>Colour</legend>
         <div className="flex flex-wrap gap-2.5">
           {PROFILE_COLORS.map((color) => {
             const selected = value.avatarColorHex?.toUpperCase() === color.hex;

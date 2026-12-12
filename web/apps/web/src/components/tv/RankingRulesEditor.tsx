@@ -347,7 +347,7 @@ function Section({ title, intro, children }: { title: string; intro: string; chi
   return (
     <section aria-labelledby={id} className="space-y-3 rounded-2xl border p-4" style={{ borderColor: "var(--border)" }}>
       <div>
-        <h5 id={id} className={subHeading} style={{ color: "var(--text)" }}>
+        <h5 id={id} className={`${subHeading} text-ink`}>
           {title}
         </h5>
         <p className="mt-0.5 text-xs text-ink-mute">

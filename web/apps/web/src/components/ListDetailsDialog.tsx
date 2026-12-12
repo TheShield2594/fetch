@@ -221,7 +221,7 @@ export function ListDetailsDialog({
         onAnimationEnd={onExitAnimationEnd}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h3 id={titleId} className={SECTION_TITLE} style={{ color: "var(--text)" }}>{title}</h3>
+          <h3 id={titleId} className={`${SECTION_TITLE} text-ink`}>{title}</h3>
           <button
             type="button"
             onClick={requestClose}

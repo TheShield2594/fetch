@@ -103,7 +103,7 @@ function HelpSection({ id, title, children }: { id: string; title: string; child
       className="glass-panel space-y-4 rounded-2xl border p-5 sm:p-6"
       style={{ borderColor: "var(--border)", background: "var(--surface)" }}
     >
-      <h2 id={id} className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+      <h2 id={id} className={`${SECTION_TITLE} text-ink`}>
         {title}
       </h2>
       {children}

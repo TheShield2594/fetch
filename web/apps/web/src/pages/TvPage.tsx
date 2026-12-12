@@ -539,13 +539,13 @@ export function TvPage() {
       </section>
 
       <section aria-labelledby="tv-devices" className="space-y-3">
-        <h2 id="tv-devices" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Your TVs</h2>
+        <h2 id="tv-devices" className={`${SECTION_TITLE} text-ink`}>Your TVs</h2>
         <DevicesSettings />
       </section>
 
       <section aria-labelledby="tv-profile" className="space-y-3">
         <div>
-          <h2 id="tv-profile" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+          <h2 id="tv-profile" className={`${SECTION_TITLE} text-ink`}>
             {profileName ? `${profileName} on the TV` : "This profile on the TV"}
           </h2>
           <p className="mt-1 text-sm text-ink-mute">
@@ -565,7 +565,7 @@ export function TvPage() {
       </section>
 
       <section aria-labelledby="tv-account" className="space-y-3">
-        <h2 id="tv-account" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Every profile</h2>
+        <h2 id="tv-account" className={`${SECTION_TITLE} text-ink`}>Every profile</h2>
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {accountSections.map((section) => <SectionTile key={section.id} section={section} setupProfileId={null} />)}
         </ul>

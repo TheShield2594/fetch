@@ -1245,7 +1245,7 @@ export function ShelfPage() {
 
           <section aria-labelledby="shelf-rest">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="shelf-rest" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+              <h2 id="shelf-rest" className={`${SECTION_TITLE} text-ink`}>
                 Library <span className="meta font-normal text-ink-mute">{rest.length}</span>
               </h2>
               {/* Real controls where a label used to look like one: "31 ·

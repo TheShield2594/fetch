@@ -168,7 +168,7 @@ export function ProfilePage() {
       <div className="grid gap-8 xl:grid-cols-2 xl:items-start">
       <section aria-labelledby="profile-totals" className="min-w-0 space-y-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="profile-totals" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Watched</h2>
+          <h2 id="profile-totals" className={`${SECTION_TITLE} text-ink`}>Watched</h2>
           <Link to="/stats" className="tap-target inline-flex items-center gap-1 text-sm font-medium text-accent-text">
             <BarChart3 size={14} aria-hidden="true" /> All stats
           </Link>
@@ -189,7 +189,7 @@ export function ProfilePage() {
 
       {detailed && detailed.topRated.length > 0 && (
         <section aria-labelledby="profile-top" className="space-y-3">
-          <h2 id="profile-top" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Best reviewed of what {profile.name} watched</h2>
+          <h2 id="profile-top" className={`${SECTION_TITLE} text-ink`}>Best reviewed of what {profile.name} watched</h2>
           <PosterGrid density="compact">
             {detailed.topRated.slice(0, 6).map((item) => (
               <PosterCard
@@ -207,7 +207,7 @@ export function ProfilePage() {
 
       <section aria-labelledby="profile-lists" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="profile-lists" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Lists</h2>
+          <h2 id="profile-lists" className={`${SECTION_TITLE} text-ink`}>Lists</h2>
           <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open lists</Link>
         </div>
         {lists === null ? (
@@ -233,7 +233,7 @@ export function ProfilePage() {
         <>
           <section aria-labelledby="profile-services" className="space-y-3">
             <div>
-              <h2 id="profile-services" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Connected services</h2>
+              <h2 id="profile-services" className={`${SECTION_TITLE} text-ink`}>Connected services</h2>
               <p className="mt-1 text-sm text-ink-dim">
                 Signed in for {profile.name} only. Other profiles connect their own.
               </p>
@@ -264,7 +264,7 @@ export function ProfilePage() {
           </section>
 
           <section aria-labelledby="profile-more" className="space-y-3">
-            <h2 id="profile-more" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Notifications and data</h2>
+            <h2 id="profile-more" className={`${SECTION_TITLE} text-ink`}>Notifications and data</h2>
             <div className="flex flex-wrap gap-2">
               <Link to="/settings?section=notifications" className="btn-secondary btn-sm">
                 <Bell size={14} /> Notifications for {profile.name}

@@ -903,7 +903,7 @@ export function DetailPanel({
                 * "Ended" are the one thing here a reader cannot infer.
                 */}
               {titlePending ? (
-                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                <h2 className={`${DISPLAY_TITLE} text-ink`}>
                   <span className="sr-only">{displayName}</span>
                   <span aria-hidden="true" data-testid="detail-title-skeleton" className="skeleton block h-8 w-2/3 max-w-sm rounded-lg lg:h-12" />
                 </h2>
@@ -911,7 +911,7 @@ export function DetailPanel({
                 /* The logo art in place of the set title (#1115); the heading
                    stays, for a screen reader, and comes back into view if the
                    image cannot load. */
-                <h2 className={DISPLAY_TITLE} style={{ color: "var(--text)" }}>
+                <h2 className={`${DISPLAY_TITLE} text-ink`}>
                   <span className="sr-only">{displayName}</span>
                   <img
                     src={item.logo!}
@@ -1219,7 +1219,7 @@ export function DetailPanel({
               className="order-6 space-y-4 rounded-2xl border p-4"
               style={{ borderColor: "var(--border)", background: "var(--surface)" }}
             >
-              <h3 id={trackingHeadingId} className={MICRO_LABEL} style={{ color: "var(--text-mute)" }}>
+              <h3 id={trackingHeadingId} className={`${MICRO_LABEL} text-ink-mute`}>
                 Your tracking
               </h3>
               <ListsSection

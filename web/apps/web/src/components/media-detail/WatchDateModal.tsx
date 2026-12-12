@@ -158,7 +158,7 @@ export function WatchDateModal({
         onAnimationEnd={onExitAnimationEnd}
       >
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h3 id="watch-date-modal-title" className={SECTION_TITLE} style={{ color: "var(--text)" }}>{heading}</h3>
+          <h3 id="watch-date-modal-title" className={`${SECTION_TITLE} text-ink`}>{heading}</h3>
           <button type="button" onClick={requestClose} aria-label="Close" className="flex-none rounded-lg p-1 hover:opacity-80 text-ink-mute">
             <X className="h-4 w-4" />
           </button>

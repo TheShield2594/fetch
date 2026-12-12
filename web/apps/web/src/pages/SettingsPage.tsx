@@ -220,7 +220,7 @@ function StatusBoard({ sections, health, summary }: { sections: SettingsSection[
   return (
     <section aria-labelledby="settings-board" className="space-y-5">
       <div>
-        <h2 id="settings-board" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Status</h2>
+        <h2 id="settings-board" className={`${SECTION_TITLE} text-ink`}>Status</h2>
         {/*
          * A polite live region because it arrives a moment after the page: the
          * status requests resolve together, and a screen reader that has

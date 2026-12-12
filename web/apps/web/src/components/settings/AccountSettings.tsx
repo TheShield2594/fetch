@@ -342,7 +342,7 @@ export function AccountSettings() {
       {account && (
         <>
           <section aria-labelledby="account-password" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
-            <h3 id="account-password" className={SUBHEADING} style={{ color: "var(--text)" }}>Change password</h3>
+            <h3 id="account-password" className={`${SUBHEADING} text-ink`}>Change password</h3>
             <ChangePasswordForm
               onChanged={() => {
                 refresh();
@@ -352,7 +352,7 @@ export function AccountSettings() {
           </section>
 
           <section aria-labelledby="account-2fa" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
-            <h3 id="account-2fa" className={SUBHEADING} style={{ color: "var(--text)" }}>Two-factor sign-in</h3>
+            <h3 id="account-2fa" className={`${SUBHEADING} text-ink`}>Two-factor sign-in</h3>
             <TwoFactorSettings
               username={account.username}
               onChanged={() => {
@@ -363,17 +363,17 @@ export function AccountSettings() {
           </section>
 
           <section aria-labelledby="account-signins" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
-            <h3 id="account-signins" className={SUBHEADING} style={{ color: "var(--text)" }}>Where you&apos;re signed in</h3>
+            <h3 id="account-signins" className={`${SUBHEADING} text-ink`}>Where you&apos;re signed in</h3>
             <SignInsSettings epoch={epoch} onChanged={changed} />
           </section>
 
           <section aria-labelledby="account-activity" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
-            <h3 id="account-activity" className={SUBHEADING} style={{ color: "var(--text)" }}>Recent activity</h3>
+            <h3 id="account-activity" className={`${SUBHEADING} text-ink`}>Recent activity</h3>
             <ActivitySettings epoch={epoch} />
           </section>
 
           <section aria-labelledby="account-delete" className={DIVIDED} style={{ borderColor: "var(--border)" }}>
-            <h3 id="account-delete" className={SUBHEADING} style={{ color: "var(--text)" }}>Delete account</h3>
+            <h3 id="account-delete" className={`${SUBHEADING} text-ink`}>Delete account</h3>
             <DeleteAccount isAdmin={account.isAdmin} totpEnabled={account.totpEnabled === true} />
           </section>
         </>

@@ -423,7 +423,7 @@ export function StatsPage() {
         )}
 
         <div>
-          <h2 id="stats-year" className={KICKER} style={{ color: "var(--text-mute)" }}>{year} in review</h2>
+          <h2 id="stats-year" className={`${KICKER} text-ink-mute`}>{year} in review</h2>
           {reviewError ? (
             <div className="mt-2">
               <SectionError message={reviewError} onRetry={reloadSections} />
@@ -530,7 +530,7 @@ export function StatsPage() {
       {detailed && detailed.monthly.length > 0 && (
         <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-monthly">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h2 id="stats-monthly" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Last 12 months</h2>
+            <h2 id="stats-monthly" className={`${SECTION_TITLE} text-ink`}>Last 12 months</h2>
             {thisMonth !== null && (
               <span className="text-xs font-medium text-ink-dim">
                 {plural(thisMonth, "watch", "watches")} so far this month
@@ -638,7 +638,7 @@ export function StatsPage() {
       {/* ── All time ── */}
       {stats && (
         <section aria-labelledby="stats-all-time" className="space-y-4">
-          <h2 id="stats-all-time" className={SECTION_TITLE} style={{ color: "var(--text)" }}>All time</h2>
+          <h2 id="stats-all-time" className={`${SECTION_TITLE} text-ink`}>All time</h2>
           {/* Ruled rows of figures rather than bordered tiles. The hours
               figure is only there when the API reports one (#1316): with it
               the seven figures sit four and three from `sm` up, without it

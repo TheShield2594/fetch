@@ -102,7 +102,7 @@ export function ShelfStarter({
     <section aria-labelledby="shelf-starter" className="content-in mt-2 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 id="shelf-starter" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
+          <h2 id="shelf-starter" className={`${SECTION_TITLE} text-ink`}>
             Start your shelf
           </h2>
           <p className="mt-1 text-callout text-ink-dim">

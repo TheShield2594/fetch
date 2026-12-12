@@ -6,7 +6,8 @@ import { getJobRuns } from "../lib/job-status.js";
 import { sendAdminAlert, tvSyncAlert } from "../lib/admin-alerts.js";
 import { accountScope, isAdminRequest } from "../lib/request-auth.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
-import { MIN_TV_APP, isTvAppTooOld } from "../lib/version.js";
+import { MIN_TV_APP } from "../lib/version.js";
+import { DEVICE_SYNC_SELECT, toDeviceSyncView } from "../lib/device-view.js";
 
 /**
  * The read-only account dashboard: what each profile has that a TV syncs, and
@@ -94,16 +95,7 @@ const syncOverviewRoutes: FastifyPluginAsync = async (app) => {
       : await prisma.device.findMany({
           where: scope ? { accountId: scope } : {},
           orderBy: { createdAt: "asc" },
-          select: {
-            id: true,
-            name: true,
-            lastSeenAt: true,
-            appVersion: true,
-            flavor: true,
-            lastSyncAt: true,
-            lastSyncOk: true,
-            lastSyncError: true,
-          },
+          select: DEVICE_SYNC_SELECT,
         });
 
     const addonCounts = countsByProfile(addons);
@@ -138,19 +130,7 @@ const syncOverviewRoutes: FastifyPluginAsync = async (app) => {
       })),
       ...(devices
         ? {
-            devices: devices.map((device) => ({
-              id: device.id,
-              name: device.name,
-              lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
-              appVersion: device.appVersion,
-              flavor: device.flavor,
-              lastSyncAt: device.lastSyncAt?.toISOString() ?? null,
-              lastSyncOk: device.lastSyncOk,
-              lastSyncError: device.lastSyncError,
-              // Below what this server serves: the TV is refused with a 426
-              // until its app is updated (#639).
-              appTooOld: isTvAppTooOld(device.appVersion),
-            })),
+            devices: devices.map(toDeviceSyncView),
             minTvApp: MIN_TV_APP,
           }
         : {}),

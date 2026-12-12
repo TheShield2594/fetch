@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { AlertCircle, Check, Plus, Send, Trash2 } from "lucide-react";
@@ -8,6 +8,16 @@ import { api, type NotificationChannel, type NotificationChannelKind } from "../
 import { SelectField } from "../SelectField";
 import { StatusBadge } from "./StatusBadge";
 import { useAccount } from "../../hooks/useAccount";
+import { useResource } from "../../hooks/useResource";
+
+const CHANNELS_LOAD_MESSAGE = "Couldn't load your notification channels.";
+
+async function loadChannels(): Promise<NotificationChannel[]> {
+  const { channels } = await api.getNotificationChannels();
+  // No list is a failed load, not a crash on `.length` further down.
+  if (!Array.isArray(channels)) throw new TypeError("Unexpected answer");
+  return channels;
+}
 
 type KindSpec = {
   id: NotificationChannelKind;
@@ -82,12 +92,16 @@ const labelStyle = { color: "var(--text-dim)" };
 // These channels are the way round that: one HTTP POST to something the
 // self-hoster already runs.
 export function NotificationChannelsSettings() {
-  const [channels, setChannels] = useState<NotificationChannel[]>([]);
-  const [loading, setLoading] = useState(true);
+  const loaded = useResource(loadChannels, CHANNELS_LOAD_MESSAGE);
+  // Channels added, changed or removed here, over what the load said.
+  const [edited, setEdited] = useState<NotificationChannel[] | null>(null);
+  const channels = edited ?? loaded.data ?? [];
+  const setChannels = (change: (current: NotificationChannel[]) => NotificationChannel[]) =>
+    setEdited((current) => change(current ?? loaded.data ?? []));
+  const loading = loaded.loading;
   // A failed load must not render as "no channels yet" — that reads as a
   // settled fact and invites adding a duplicate of one already there.
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const loadError = loaded.error;
 
   const [kind, setKind] = useState<NotificationChannelKind>("ntfy");
   const [name, setName] = useState("");
@@ -98,23 +112,6 @@ export function NotificationChannelsSettings() {
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, { ok: boolean; message: string }>>({});
-
-  useEffect(() => {
-    void (async () => {
-      setLoading(true);
-      try {
-        const { channels: loaded } = await api.getNotificationChannels();
-        // No list is a failed load, not a crash on `.length` further down.
-        if (!Array.isArray(loaded)) throw new TypeError("Unexpected answer");
-        setChannels(loaded);
-        setLoadError(null);
-      } catch (err) {
-        setLoadError(userMessage(err, "Couldn't load your notification channels."));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [attempt]);
 
   const spec = kindSpec(kind);
 
@@ -229,7 +226,7 @@ export function NotificationChannelsSettings() {
           <DotSpinner size={16} /> Loading channels…
         </div>
       ) : loadError ? (
-        <SectionError message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        <SectionError message={loadError} onRetry={loaded.reload} />
       ) : channels.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--text-dim)" }}>
           No channels yet.

@@ -1,10 +1,13 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { AlertCircle, CheckCircle2, Link2, Unlink } from "lucide-react";
 import { ssoApi as api, ssoErrorMessage, type SsoStatus, takeSsoOutcome } from "../../api/sso";
 import { timeAgo } from "../../utils/timeAgo";
 import { PasswordField } from "../PasswordField";
 import { DotSpinner } from "../DotSpinner";
 import { userMessage } from "../../utils/userMessage";
+import { useResource } from "../../hooks/useResource";
+
+const SSO_LOAD_MESSAGE = "Couldn't load single sign-on.";
 
 const README_SSO_URL = "https://github.com/TheShield2594/fetch/blob/main/web/README.md#single-sign-on";
 
@@ -15,30 +18,17 @@ const README_SSO_URL = "https://github.com/TheShield2594/fetch/blob/main/web/REA
  * adds a way in; unlinking doesn't.
  */
 export function SingleSignOnSettings() {
-  const [status, setStatus] = useState<SsoStatus | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const loaded = useResource(api.getSso, SSO_LOAD_MESSAGE);
+  // An unlink made here, over what the load said.
+  const [changed, setChanged] = useState<SsoStatus | null>(null);
+  const status = changed ?? loaded.data;
+  const loadError = loaded.error;
   // Back from the provider after linking: said once, then out of the address.
   const [outcome] = useState(() => takeSsoOutcome(["linked", "error"]));
   const [linking, setLinking] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getSso().then(
-      (next) => {
-        if (!cancelled) setStatus(next);
-      },
-      (err: unknown) => {
-        if (!cancelled) setLoadError(userMessage(err, "Couldn't load single sign-on."));
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
 
   const link = async (event: FormEvent) => {
     event.preventDefault();
@@ -59,7 +49,7 @@ export function SingleSignOnSettings() {
     setError(null);
     try {
       await api.unlinkSso();
-      setStatus((current) => (current ? { ...current, linked: null } : current));
+      if (status) setChanged({ ...status, linked: null });
     } catch (err) {
       setError(userMessage(err, "Couldn't unlink."));
     } finally {
@@ -71,10 +61,7 @@ export function SingleSignOnSettings() {
     return (
       <div className="space-y-3 text-sm">
         <p role="alert" className="flex items-center gap-2 text-danger"><AlertCircle size={16} /> {loadError}</p>
-        <button type="button" onClick={() => {
-            setLoadError(null);
-            setAttempt((n) => n + 1);
-          }} className="btn-secondary">Retry</button>
+        <button type="button" onClick={loaded.reload} className="btn-secondary">Retry</button>
       </div>
     );
   }

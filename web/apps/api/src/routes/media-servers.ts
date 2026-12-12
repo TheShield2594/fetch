@@ -16,8 +16,8 @@ import {
   startPlexLink,
   syncMediaServer,
 } from "../lib/media-servers.js";
-import { UUID_V4_PATTERN } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody, stringParams, uuidSchema } from "../lib/request-schema.js";
 
 // A profile's Plex, Jellyfin and Emby sign-ins, as the TV app keeps them. Every
 // route acts on the requesting profile's. Plex signs in with a link code
@@ -28,6 +28,30 @@ import { requireProfileId } from "../lib/request-profile.js";
 // credential routes.
 const SIGN_IN_RATE_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 const POLL_RATE_LIMIT = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
+
+const idParamsSchema = {
+  type: "object",
+  required: ["id"],
+  properties: { id: uuidSchema },
+} as const;
+const BY_ID = { schema: { params: idParamsSchema } };
+
+// Types only: missing or blank fields keep "address and username are required".
+const signInBodySchema = {
+  type: "object",
+  properties: {
+    address: { type: "string" },
+    username: { type: "string" },
+    password: { type: "string" },
+  },
+} as const;
+
+// selectedLibraries keeps its hand check, whose one message covers a wrong
+// type, a wrong member and too many alike.
+const patchBodySchema = {
+  type: "object",
+  properties: { importWatchState: { type: "boolean" } },
+} as const;
 
 const publicServer = (connection: { id: string; provider: string; details: MediaServerDetails; createdAt: Date }) => ({
   id: connection.id,
@@ -81,18 +105,17 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.post<{ Params: { provider: string }; Body: { address?: unknown; username?: unknown; password?: unknown } | undefined }>(
+  app.post<{ Params: { provider: string }; Body: { address?: string; username?: string; password?: string } }>(
     "/media-servers/:provider/sign-in",
-    SIGN_IN_RATE_LIMIT,
+    { ...optionalBody(signInBodySchema, { params: stringParams("provider") }), ...SIGN_IN_RATE_LIMIT },
     async (request, reply) => {
       const provider = request.params.provider;
       if (provider !== "jellyfin" && provider !== "emby") {
         return reply.code(404).send({ error: "Sign in to Plex with a link code" });
       }
-      const body = request.body ?? {};
-      const address = typeof body.address === "string" ? body.address.trim() : "";
-      const username = typeof body.username === "string" ? body.username.trim() : "";
-      const password = typeof body.password === "string" ? body.password : "";
+      const address = request.body.address?.trim() ?? "";
+      const username = request.body.username?.trim() ?? "";
+      const password = request.body.password ?? "";
       if (!address || !username) return reply.code(400).send({ error: "address and username are required" });
       try {
         const details = await signInMediaBrowser(requireProfileId(request), provider, { address, username, password });
@@ -104,16 +127,14 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 
-  app.patch<{ Params: { id: string }; Body: { importWatchState?: unknown; selectedLibraries?: unknown } | undefined }>("/media-servers/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
+  const patchOptions = optionalBody(patchBodySchema, { params: idParamsSchema });
+  type PatchBody = { importWatchState?: boolean; selectedLibraries?: unknown };
+  app.patch<{ Params: { id: string }; Body: PatchBody }>("/media-servers/:id", patchOptions, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
-    const { importWatchState, selectedLibraries } = request.body ?? {};
+    const { importWatchState, selectedLibraries } = request.body;
     if (importWatchState === undefined && selectedLibraries === undefined) {
       return reply.code(400).send({ error: "importWatchState or selectedLibraries is required" });
-    }
-    if (importWatchState !== undefined && typeof importWatchState !== "boolean") {
-      return reply.code(400).send({ error: "importWatchState must be a boolean" });
     }
     if (
       selectedLibraries !== undefined &&
@@ -144,8 +165,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Asks the server for its libraries again (one added since sign-in), keeping what was chosen.
-  app.post<{ Params: { id: string } }>("/media-servers/:id/libraries/refresh", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
+  app.post<{ Params: { id: string } }>("/media-servers/:id/libraries/refresh", BY_ID, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     try {
@@ -157,8 +177,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.post<{ Params: { id: string } }>("/media-servers/:id/sync", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
+  app.post<{ Params: { id: string } }>("/media-servers/:id/sync", BY_ID, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     try {
@@ -169,8 +188,7 @@ const mediaServerRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.delete<{ Params: { id: string } }>("/media-servers/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) return reply.code(400).send({ error: "id must be a valid UUID" });
+  app.delete<{ Params: { id: string } }>("/media-servers/:id", BY_ID, async (request, reply) => {
     const connection = await getProfileMediaServer(requireProfileId(request), request.params.id);
     if (!connection) return reply.code(404).send({ error: "Server not found" });
     await removeMediaServer(connection);

@@ -1,5 +1,5 @@
 import { userMessage } from "../../utils/userMessage";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { api, type UserPreferences } from "../../api";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
@@ -11,6 +11,7 @@ import { LoadErrorBanner } from "../LoadErrorBanner";
 import { loadErrorMessage } from "../../utils/loadError";
 import { filterLocaleOptions, languageOptions, regionOptions } from "../../utils/locales";
 import { useAskWatchDate } from "../../utils/watchDatePreference";
+import { useResource } from "../../hooks/useResource";
 
 /**
  * A text box that narrows the select under it by name or code (#1171). The
@@ -37,52 +38,40 @@ function LocaleFilter({ id, label, value, onChange }: { id: string; label: strin
 /** How many services Discover gives a rail to; the API refuses a fourth. */
 const MAX_DISCOVER_PROVIDERS = 3;
 
+type PreferenceFields = Pick<UserPreferences, "language" | "region" | "spoilerProtection"> & {
+  streamingProviders: string[];
+};
+
+const preferencesLoadMessage = (err: unknown) => loadErrorMessage(err, "your preferences");
+
 export function PreferencesSettings() {
   // Region and spoiler protection are each account's; the metadata language
   // is the server's, since everyone shares the same fetched metadata.
   const { isAdmin } = useAccount();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useTransientFlag();
-  const [error, setError] = useState<string | null>(null);
-  const [language, setLanguage] = useState("en-US");
-  const [region, setRegion] = useState("US");
-  const [spoilerProtection, setSpoilerProtection] = useState(false);
-  // The services Discover gives an "On <service>" rail (#1298), and every one
-  // there is to choose from. The account's, like the region.
-  const [streamingProviders, setStreamingProviders] = useState<string[]>([]);
-  const [availableProviders, setAvailableProviders] = useState<NonNullable<UserPreferences["availableProviders"]>>([]);
   // A failed load must not leave an editable form showing the defaults: a
   // change would then post them over the real values (for the admin, resetting
   // the server-wide metadata language and clearing every cache).
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const prefs = useResource(api.getPreferences, preferencesLoadMessage);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useTransientFlag();
+  const [error, setError] = useState<string | null>(null);
+  // What was changed here, over what was read: each select and the switch
+  // shows its change at once, and a save's answer replaces it.
+  const [changes, setChanges] = useState<Partial<PreferenceFields>>({});
+  const change = (patch: Partial<PreferenceFields>) => setChanges((current) => ({ ...current, ...patch }));
+  const language = changes.language ?? prefs.data?.language ?? "en-US";
+  const region = changes.region ?? prefs.data?.region ?? "US";
+  const spoilerProtection = changes.spoilerProtection ?? prefs.data?.spoilerProtection ?? false;
+  // The services Discover gives an "On <service>" rail (#1298), and every one
+  // there is to choose from. The account's, like the region.
+  const streamingProviders = changes.streamingProviders ?? prefs.data?.streamingProviders ?? [];
+  const availableProviders = prefs.data?.availableProviders ?? [];
   // Every language and region, named in the browser's language (#1171).
   const allLanguages = useMemo(() => languageOptions(), []);
   const allRegions = useMemo(() => regionOptions(), []);
   const [languageQuery, setLanguageQuery] = useState("");
   const [regionQuery, setRegionQuery] = useState("");
   const [askWatchDate, setAskWatchDate] = useAskWatchDate();
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const prefs = await api.getPreferences();
-        if (cancelled) return;
-        setLanguage(prefs.language);
-        setRegion(prefs.region);
-        setSpoilerProtection(prefs.spoilerProtection);
-        setStreamingProviders(prefs.streamingProviders ?? []);
-        setAvailableProviders(prefs.availableProviders ?? []);
-      } catch (err) {
-        if (!cancelled) setLoadError(loadErrorMessage(err, "your preferences"));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [attempt]);
 
   /**
    * Saves on change: these are selects and a switch, and Settings saves those
@@ -105,10 +94,12 @@ export function PreferencesSettings() {
     setError(null);
     try {
       const updated = await api.updatePreferences(patch);
-      setLanguage(updated.language);
-      setRegion(updated.region);
-      setSpoilerProtection(updated.spoilerProtection);
-      if (updated.streamingProviders) setStreamingProviders(updated.streamingProviders);
+      change({
+        language: updated.language,
+        region: updated.region,
+        spoilerProtection: updated.spoilerProtection,
+        ...(updated.streamingProviders ? { streamingProviders: updated.streamingProviders } : {}),
+      });
       setSaved(true);
     } catch (err) {
       setError(userMessage(err, "Failed to save preferences"));
@@ -119,11 +110,11 @@ export function PreferencesSettings() {
     }
   };
 
-  if (loadError) {
-    return <LoadErrorBanner message={loadError} onRetry={() => { setLoadError(null); setLoading(true); setAttempt((n) => n + 1); }} className="" />;
+  if (prefs.data === undefined && prefs.error) {
+    return <LoadErrorBanner message={prefs.error} onRetry={prefs.reload} className="" />;
   }
 
-  if (loading) {
+  if (prefs.data === undefined) {
     return <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}><DotSpinner size={16} /> Loading preferences…</div>;
   }
 
@@ -144,7 +135,7 @@ export function PreferencesSettings() {
           id="pref-language"
           value={language}
           disabled={saving || !isAdmin}
-          onChange={(e) => { setLanguage(e.target.value); void save({ language: e.target.value }); }}
+          onChange={(e) => { change({ language: e.target.value }); void save({ language: e.target.value }); }}
           className="w-full rounded-xl px-4 py-3 text-sm"
           wrapperClassName="w-full"
           chevronSize={16}
@@ -167,7 +158,7 @@ export function PreferencesSettings() {
           id="pref-region"
           value={region}
           disabled={saving}
-          onChange={(e) => { setRegion(e.target.value); void save({ region: e.target.value }); }}
+          onChange={(e) => { change({ region: e.target.value }); void save({ region: e.target.value }); }}
           className="w-full rounded-xl px-4 py-3 text-sm"
           wrapperClassName="w-full"
           chevronSize={16}
@@ -205,7 +196,7 @@ export function PreferencesSettings() {
                       const next = e.target.checked
                         ? [...streamingProviders, provider.key]
                         : streamingProviders.filter((key) => key !== provider.key);
-                      setStreamingProviders(next);
+                      change({ streamingProviders: next });
                       void save({ streamingProviders: next });
                     }}
                   />
@@ -232,7 +223,7 @@ export function PreferencesSettings() {
           role="switch"
           checked={spoilerProtection}
           disabled={saving}
-          onChange={(e) => { setSpoilerProtection(e.target.checked); void save({ spoilerProtection: e.target.checked }); }}
+          onChange={(e) => { change({ spoilerProtection: e.target.checked }); void save({ spoilerProtection: e.target.checked }); }}
           className="switch-control mt-0.5"
         />
         <div>

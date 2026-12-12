@@ -1,11 +1,12 @@
 import { userMessage } from "../../utils/userMessage";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { DotSpinner } from "../DotSpinner";
 import { SectionError } from "../SectionError";
 import { AlertCircle, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api, type AccessToken } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { ConfirmReview } from "../ConfirmReview";
+import { useResource } from "../../hooks/useResource";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { copyText } from "../../utils/copyText";
 
@@ -19,6 +20,13 @@ const LIFETIMES: { label: string; days: number | null }[] = [
   { label: "No expiry", days: null },
 ];
 const DEFAULT_LIFETIME = "1";
+
+async function loadTokens(): Promise<AccessToken[]> {
+  const res = await api.getAccessTokens();
+  // An answer without the list is a failure, not a load that never ends.
+  if (!Array.isArray(res?.tokens)) throw new TypeError("Unexpected answer");
+  return res.tokens;
+}
 
 function NewToken({ name, token }: { name: string; token: string }) {
   const [copied, setCopied] = useTransientFlag();
@@ -61,39 +69,24 @@ function NewToken({ name, token }: { name: string; token: string }) {
  * is named, can be limited to reading, and is revoked on its own.
  */
 export function AccessTokensSettings() {
-  const [tokens, setTokens] = useState<AccessToken[] | null>(null);
+  const loaded = useResource(loadTokens, "Couldn't load your access tokens.");
+  // The list as this panel changed it (a token made or revoked); until then, what was read.
+  const [edited, setEdited] = useState<AccessToken[] | null>(null);
+  const tokens = edited ?? loaded.data ?? null;
+  const setTokens = (change: (current: AccessToken[]) => AccessToken[]) =>
+    setEdited((current) => change(current ?? loaded.data ?? []));
   const [created, setCreated] = useState<{ id: string; name: string; token: string } | null>(null);
   const [name, setName] = useState("");
   const [readOnly, setReadOnly] = useState(true);
   const [lifetime, setLifetime] = useState(DEFAULT_LIFETIME);
   const [busy, setBusy] = useState(false);
+  // An action's error, kept apart from a failed load (#1161): that has its
+  // own Retry, while create/revoke failures keep the inline alert below.
   const [error, setError] = useState<string | null>(null);
-  // Kept apart from an action's error (#1161): a failed load has its own
-  // Retry, while create/revoke failures keep the inline alert below.
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // A failed load can be tried again (#1161): each attempt re-runs the effect.
-  const [attempt, setAttempt] = useState(0);
   const nameId = useId();
   const lifetimeId = useId();
   const readOnlyId = useId();
 
-  useEffect(() => {
-    api.getAccessTokens().then((res) => {
-      // An answer without the list is a failure, not a load that never ends.
-      if (!Array.isArray(res?.tokens)) throw new TypeError("Unexpected answer");
-      setTokens(res.tokens);
-      setLoadError(null);
-    }).catch((err: unknown) => {
-      setLoadError(userMessage(err, "Couldn't load your access tokens."));
-    });
-  }, [attempt]);
-
-  // Back to the loading state, then a fresh attempt (#1161).
-  const retryLoad = () => {
-    setTokens(null);
-    setLoadError(null);
-    setAttempt((n) => n + 1);
-  };
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -108,7 +101,7 @@ export function AccessTokensSettings() {
         expiresInDays: LIFETIMES[Number(lifetime)]?.days ?? null,
       });
       setCreated({ id: made.accessToken.id, name: made.accessToken.name, token: made.token });
-      setTokens((current) => [...(current ?? []), made.accessToken]);
+      setTokens((current) => [...current, made.accessToken]);
       setName("");
     } catch (err) {
       setError(userMessage(err, "Couldn't make an access token."));
@@ -125,7 +118,7 @@ export function AccessTokensSettings() {
     setError(null);
     try {
       await api.revokeAccessToken(token.id);
-      setTokens((current) => (current ?? []).filter((entry) => entry.id !== token.id));
+      setTokens((current) => current.filter((entry) => entry.id !== token.id));
       // By id: two tokens can share a name, and revoking the older one must not
       // hide the newer one's secret, which is shown only this once.
       setCreated((current) => (current?.id === token.id ? null : current));
@@ -140,8 +133,9 @@ export function AccessTokensSettings() {
   if (!tokens) {
     // A failed load gets the shared retry card rather than an empty list and
     // a dead section (#1161).
-    if (loadError) {
-      return <SectionError message={loadError} onRetry={retryLoad} />;
+    // A failed load can be tried again (#1161), going back to Loading first.
+    if (loaded.error) {
+      return <SectionError message={loaded.error} onRetry={loaded.reload} />;
     }
     return (
       <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>

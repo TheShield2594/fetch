@@ -40,6 +40,16 @@ describe("useResource", () => {
     expect(result.current).toMatchObject({ data: "second", loading: false, error: null });
   });
 
+  it("words a failure with the caller's own function when given one", async () => {
+    const load = async () => {
+      throw new Error("429");
+    };
+    const word = (err: unknown) => `Couldn't load: ${(err as Error).message}`;
+    const { result } = renderHook(() => useResource(load, word));
+
+    await waitFor(() => expect(result.current).toMatchObject({ loading: false, error: "Couldn't load: 429" }));
+  });
+
   it("keeps the last answer on screen while a reload runs, and after it fails", async () => {
     const answers = [deferred<string>(), deferred<string>()];
     let call = 0;

@@ -25,7 +25,8 @@ export type Resource<T> = {
  *   aborted when a newer request starts or the component unmounts; an answer
  *   to an aborted request is dropped, so nothing is set after unmount and an
  *   older answer never lands over a newer one.
- * - A failure is said with `userMessage(err, fallbackMessage)`.
+ * - A failure is said with `userMessage(err, message)`, or by `message(err)`
+ *   when it is a function (keep that one stable too, as for `load`).
  * - `data` is never cleared by a reload, so a page that has an answer keeps
  *   showing it. Draw the spinner and the error card only while `data` is
  *   undefined, and a background reload can't blank the page.
@@ -35,7 +36,7 @@ export type Resource<T> = {
  */
 export function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  fallbackMessage: string
+  message: string | ((err: unknown) => string)
 ): Resource<T> {
   const [attempt, setAttempt] = useState(0);
   // One object per question asked: a new `load` or a reload is a new one.
@@ -53,11 +54,11 @@ export function useResource<T>(
       },
       (err: unknown) => {
         if (controller.signal.aborted) return;
-        setSettled({ request, error: userMessage(err, fallbackMessage) });
+        setSettled({ request, error: typeof message === "function" ? message(err) : userMessage(err, message) });
       }
     );
     return () => controller.abort();
-  }, [request, fallbackMessage]);
+  }, [request, message]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const loading = settled?.request !== request;

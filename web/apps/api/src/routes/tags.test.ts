@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, InjectOptions } from "fastify";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 
 const PROFILE_ID = "11111111-1111-4111-8111-111111111111";
@@ -359,6 +359,58 @@ describe("tags routes", () => {
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe("tagId must be a valid UUID");
       expect(prismaMock.tag.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  // What a malformed request is told, now that the schemas answer it (#1434).
+  describe("request checks", () => {
+    const cases: Array<[string, InjectOptions, string]> = [
+      ["a blank name", { method: "POST", url: "/tags", payload: { name: "  " } }, "name must not be empty"],
+      ["a missing name", { method: "POST", url: "/tags", payload: {} }, "name is required"],
+      [
+        "a name over 50 characters once trimmed",
+        { method: "POST", url: "/tags", payload: { name: ` ${"x".repeat(51)} ` } },
+        "name must be 50 characters or fewer",
+      ],
+      [
+        "an unknown item type",
+        { method: "POST", url: "/tags/assign", payload: { tagName: "comfort", type: "book", imdbId: "tt1" } },
+        "type must be one of: movie, series, episode",
+      ],
+      [
+        "a blank imdbId",
+        { method: "POST", url: "/tags/assign", payload: { tagName: "comfort", type: "movie", imdbId: " " } },
+        "imdbId must not be empty",
+      ],
+      [
+        "a tag id that isn't a UUID",
+        { method: "DELETE", url: "/tags/assign", payload: { tagId: "nope", type: "movie", imdbId: "tt1" } },
+        "tagId must be a valid UUID",
+      ],
+      ["a malformed tag id in the path", { method: "GET", url: "/tags/nope/items" }, "tagId must be a valid UUID"],
+      ["an unknown type filter", { method: "GET", url: "/tags?type=book&imdbId=tt1" }, "type must be one of: movie, series, episode"],
+      ["a type filter without imdbId", { method: "GET", url: "/tags?type=movie" }, "type and imdbId are required together"],
+    ];
+
+    it.each(cases)("refuses %s", async (_name, request, error) => {
+      const app = await buildApp();
+
+      const res = await app.inject(request);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+      expect(prismaMock.tag.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.tag.findFirst).not.toHaveBeenCalled();
+      expect(prismaMock.tag.findMany).not.toHaveBeenCalled();
+    });
+
+    it("takes an upper-case UUID, as the hand-written check did", async () => {
+      prismaMock.tag.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+
+      const res = await app.inject({ method: "GET", url: `/tags/${TAG_ID.toUpperCase().replace("4222", "4AAA")}/items` });
+
+      expect(res.statusCode).toBe(404);
     });
   });
 });

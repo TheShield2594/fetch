@@ -467,8 +467,7 @@ function DayEntriesModal({
                   type="button"
                   onClick={() => onMarkWatched(entry)}
                   aria-label={markWatchedLabel(entry)}
-                  className="tap-target flex flex-none items-center justify-center rounded-full hover:bg-[var(--surface)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-                  style={{ color: "var(--text-mute)" }}
+                  className="tap-target flex flex-none items-center justify-center rounded-full hover:bg-[var(--surface)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset text-ink-mute"
                 >
                   <Check className="h-5 w-5" />
                 </button>

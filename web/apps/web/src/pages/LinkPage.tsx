@@ -111,8 +111,7 @@ export function LinkPage() {
                 autoComplete="url"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="w-full rounded-lg border px-3 py-2 text-sm field-control"
-                style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+                className="w-full rounded-lg border px-3 py-2 text-sm field-control border-line-field text-ink bg-page-1"
               />
             </label>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}

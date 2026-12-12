@@ -107,8 +107,7 @@ export function HelpPage() {
           inputMode="text"
           aria-describedby={error ? `${hintId} ${errorId}` : hintId}
           aria-invalid={error ? true : undefined}
-          className="num field-control h-16 w-full rounded-2xl border px-4 text-center text-3xl font-semibold tracking-[0.2em]"
-          style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+          className="num field-control h-16 w-full rounded-2xl border px-4 text-center text-3xl font-semibold tracking-[0.2em] border-line-field text-ink bg-page-1"
         />
         <p id={hintId} className="text-xs text-ink-mute">
           Six letters and numbers. Spaces, dashes and small letters are fine.

@@ -93,8 +93,7 @@ export function SearchAddDialog({
                 onChange={(e) => onQueryChange(e.target.value)}
                 placeholder={placeholder}
                 aria-label={inputLabel}
-                className="w-full rounded-full border py-2.5 pl-9 pr-3 text-sm field-control"
-                style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+                className="w-full rounded-full border py-2.5 pl-9 pr-3 text-sm field-control border-line-field bg-surface text-ink"
               />
             </div>
           )}

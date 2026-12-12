@@ -388,8 +388,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           onChange={(event) => setLabel(event.target.value)}
           placeholder={profile.name}
           aria-describedby={labelHintId}
-          className="field-control w-full rounded-xl border px-4 py-2.5 text-sm"
-          style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+          className="field-control w-full rounded-xl border px-4 py-2.5 text-sm border-line-field text-ink bg-page-1"
         />
         <p id={labelHintId} className="text-xs" style={hint}>
           They see &ldquo;{label.trim() || profile.name} shared their Fetch setup with you&rdquo;.

@@ -215,8 +215,7 @@ function PinPrompt({
             value={pin}
             disabled={locked}
             onChange={(e) => setPin(e.target.value)}
-            className="w-full max-w-xs rounded-xl border px-4 py-3 text-center text-sm field-control"
-            style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+            className="w-full max-w-xs rounded-xl border px-4 py-3 text-center text-sm field-control border-line-field text-ink bg-page-1"
           />
         ) : (
           <PinField

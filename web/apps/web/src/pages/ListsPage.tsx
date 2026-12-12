@@ -530,8 +530,7 @@ function AddItemModal({
               }}
               rows={4}
               placeholder={"tt0110912\nhttps://www.imdb.com/title/tt0133093/\nhttps://www.themoviedb.org/tv/1399"}
-              className="w-full resize-y rounded-2xl border px-3 py-2 font-mono text-xs field-control"
-              style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
+              className="w-full resize-y rounded-2xl border px-3 py-2 font-mono text-xs field-control border-line-field bg-surface text-ink"
             />
             <div className="mt-2 flex items-center gap-2">
               <p className="min-w-0 flex-1 text-xs text-ink-mute">
@@ -2104,8 +2103,7 @@ function ListView({
               }}
               placeholder="Search this list…"
               aria-label="Search within list"
-              className="w-full rounded-full border py-2 pl-9 pr-3 text-sm field-control"
-              style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+              className="w-full rounded-full border py-2 pl-9 pr-3 text-sm field-control border-line-field text-ink bg-page-1"
             />
           </div>
           <ListFiltersButton

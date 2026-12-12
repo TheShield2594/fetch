@@ -286,8 +286,7 @@ export function ImportSetupPage() {
             spellCheck={false}
             aria-invalid={openError ? true : undefined}
             aria-describedby={openError ? linkErrorId : undefined}
-            className="field-control min-w-0 flex-1 basis-64 rounded-xl border px-4 py-2.5 text-sm"
-            style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
+            className="field-control min-w-0 flex-1 basis-64 rounded-xl border px-4 py-2.5 text-sm border-line-field text-ink bg-page-1"
           />
           <button type="submit" disabled={opening} className="btn-primary">
             {opening ? <DotSpinner size={16} /> : <ArrowRight size={16} aria-hidden="true" />} Open

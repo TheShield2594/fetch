@@ -401,8 +401,7 @@ export function ReorderControls({
               placeholder={`1–${count}`}
               value={position}
               onChange={(event) => setPosition(event.target.value)}
-              className="w-20 rounded-lg border px-2 py-1 text-sm field-control"
-              style={{ borderColor: "var(--border-field)", background: "var(--bg-1)", color: "var(--text)" }}
+              className="w-20 rounded-lg border px-2 py-1 text-sm field-control border-line-field bg-page-1 text-ink"
             />
             <button type="submit" className="btn-secondary px-2 py-1 text-xs">
               Move

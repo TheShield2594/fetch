@@ -48,8 +48,7 @@ function NewToken({ name, token }: { name: string; token: string }) {
           value={token}
           aria-label="New access token"
           onFocus={(e) => e.currentTarget.select()}
-          className="w-full min-w-0 rounded-lg border px-2.5 py-1.5 font-mono text-xs field-control"
-          style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+          className="w-full min-w-0 rounded-lg border px-2.5 py-1.5 font-mono text-xs field-control border-line-field text-ink bg-page-0"
         />
         <button type="button" onClick={copy} className="btn-secondary flex-none" aria-label="Copy access token">
           {copied ? <Check size={16} /> : <Copy size={16} />}
@@ -214,8 +213,7 @@ export function AccessTokensSettings() {
               maxLength={60}
               placeholder="Home Assistant"
               autoComplete="off"
-              className="w-full rounded-lg border px-2.5 py-1.5 field-control"
-              style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+              className="w-full rounded-lg border px-2.5 py-1.5 field-control border-line-field text-ink bg-page-0"
             />
           </div>
           <div className="space-y-1">
@@ -224,8 +222,7 @@ export function AccessTokensSettings() {
               id={lifetimeId}
               value={lifetime}
               onChange={(e) => setLifetime(e.target.value)}
-              className="block rounded-lg border px-2.5 py-1.5 field-control"
-              style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-0)" }}
+              className="block rounded-lg border px-2.5 py-1.5 field-control border-line-field text-ink bg-page-0"
             >
               {LIFETIMES.map((option, index) => (
                 <option key={option.label} value={index}>{option.label}</option>

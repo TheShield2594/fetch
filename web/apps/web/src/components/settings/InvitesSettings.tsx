@@ -50,7 +50,7 @@ function NewInvite({ url }: { url: string }) {
   };
 
   return (
-    <div className="space-y-2 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+    <div className="space-y-2 rounded-xl p-3 border border-line bg-page-1">
       <p className="text-sm text-ink-dim">
         Send this link to the person you're inviting. It works once, and it won't be shown again.
       </p>

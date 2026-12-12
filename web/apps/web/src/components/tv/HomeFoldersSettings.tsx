@@ -536,7 +536,7 @@ function HomeFoldersIntro({ hidable, onHide }: { hidable: boolean; onHide: () =>
         )}
       </div>
       {/* The TV's Home, drawn small: a row of posters, then a folder row with one tile focused. */}
-      <div aria-hidden="true" className="hidden space-y-2.5 rounded-lg p-3 sm:block" style={{ background: "var(--bg-0)", border: "1px solid var(--border)" }}>
+      <div aria-hidden="true" className="hidden space-y-2.5 rounded-lg p-3 sm:block bg-page-0 border border-line">
         <span className="block text-[9px] font-semibold" style={{ color: "var(--text-mute)" }}>Continue Watching</span>
         <span className="flex gap-1.5 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6].map(poster)}</span>
         <span className="block text-[9px] font-semibold" style={{ color: "var(--accent-text)" }}>Studios</span>

@@ -964,8 +964,7 @@ export function DetailPanel({
                   )}
                   {item.certification?.trim() && (
                     <span
-                      className="rounded-[3px] px-1 text-2xs font-bold"
-                      style={{ border: "1px solid var(--border-strong)", color: "var(--text-dim)" }}
+                      className="rounded-[3px] px-1 text-2xs font-bold border border-line-strong text-ink-dim"
                     >
                       {item.certification.trim()}
                     </span>

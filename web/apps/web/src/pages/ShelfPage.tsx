@@ -1348,8 +1348,7 @@ export function ShelfPage() {
             {genre && (
               <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-dim">
                 <span
-                  className="rounded-full px-3 py-1 text-xs font-medium"
-                  style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
+                  className="rounded-full px-3 py-1 text-xs font-medium border border-line bg-surface-strong text-ink"
                 >
                   {genre}
                 </span>

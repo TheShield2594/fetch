@@ -1001,8 +1001,7 @@ function MilestoneBadges({
               // Earned reads brighter than what is still to come, in the
               // page's own neutrals: the warning colour said something was
               // wrong with a thing that went right.
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
-              style={{ border: "1px solid var(--border-strong)", background: "var(--surface-strong)", color: "var(--text)" }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border border-line-strong bg-surface-strong text-ink"
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}
             </span>

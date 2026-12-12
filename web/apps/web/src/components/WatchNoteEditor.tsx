@@ -72,8 +72,7 @@ export function WatchNoteEditor({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } }}
         placeholder="What did you think?"
-        className="w-full resize-y rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-focus"
-        style={{ border: "1px solid var(--border)", background: "var(--bg-0)", color: "var(--text)" }}
+        className="w-full resize-y rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-focus border border-line bg-page-0 text-ink"
       />
       <div className="mt-2 flex justify-end gap-2">
         <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={saving}>

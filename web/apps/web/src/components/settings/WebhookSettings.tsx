@@ -167,7 +167,7 @@ export function WebhookSettings() {
       </p>
 
       {newKey ? (
-        <div className="space-y-3 rounded-xl p-3" style={{ border: "1px solid var(--border)", background: "var(--bg-1)" }}>
+        <div className="space-y-3 rounded-xl p-3 border border-line bg-page-1">
           <p>Copy the one for your server now. The link won't be shown again; make a new one if you lose it.</p>
           {SERVERS.map((server) => (
             <WebhookUrl key={server.id} label={server.label} url={webhookUrl(server.id, newKey)} />

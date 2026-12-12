@@ -95,7 +95,7 @@ export function StremioImportSection({ profileName }: { profileName: string }) {
       </div>
 
       {state.state === "waiting" && (
-        <div className="space-y-2 rounded-xl p-4" style={{ border: "1px solid var(--border)" }}>
+        <div className="space-y-2 rounded-xl p-4 border border-line">
           <p className="text-sm text-ink">
             Open{" "}
             <a href={state.link} target="_blank" rel="noopener noreferrer" className="underline">

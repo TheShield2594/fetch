@@ -466,7 +466,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={onExitAnimationEnd}
       >
-        <div className="flex flex-none items-center gap-3 px-4 py-3.5" style={{ borderBottom: "1px solid var(--border)" }}>
+        <div className="flex flex-none items-center gap-3 px-4 py-3.5 border-b border-line">
           <Search className="h-4 w-4 flex-none text-ink-mute" />
           <input
             ref={inputRef}
@@ -646,8 +646,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             is. Not on a touch screen, which has no keys to press. */}
         {!query.trim() && (
           <div
-            className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs [@media(pointer:fine)]:flex"
-            style={{ borderTop: "1px solid var(--border)", color: "var(--text-mute)" }}
+            className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs [@media(pointer:fine)]:flex border-t border-line text-ink-mute"
           >
             <span>On a focused card:</span>
             {CARD_SHORTCUTS.map((shortcut) => (

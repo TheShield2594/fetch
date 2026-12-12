@@ -65,8 +65,7 @@ export function InstallBanner() {
         {reveal.rendered && (
           <aside
             aria-label="Install Fetch"
-            className="mb-5 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm"
-            style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)" }}
+            className="mb-5 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm bg-surface border border-line text-ink"
           >
             <Icon className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" style={{ color: "var(--text-dim)" }} />
             <div className="min-w-0 flex-1">

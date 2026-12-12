@@ -311,9 +311,8 @@ class CollectionManagementViewModel @Inject constructor(
         }
     }
 
-    fun getExportJson(): String {
-        return collectionsDataStore.exportToJson(loadedCollections().orEmpty())
-    }
+    /** The collections as JSON, or null when they haven't been read: there is nothing to export. */
+    fun getExportJson(): String? = loadedCollections()?.let(collectionsDataStore::exportToJson)
 
     /**
      * The collections as last read, or null before the first read. A change built on the empty
@@ -327,7 +326,8 @@ class CollectionManagementViewModel @Inject constructor(
      * versions write the file directly, the same place [loadFromFile] reads it from.
      */
     suspend fun exportToDownloads(context: android.content.Context): Boolean {
-        val json = getExportJson()
+        // Without read collections an export would replace the last backup with an empty one.
+        val json = getExportJson() ?: return false
         return withContext(Dispatchers.IO) {
             try {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {

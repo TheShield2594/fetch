@@ -23,6 +23,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,6 +90,15 @@ class CollectionManagementViewModelTest {
         runCurrent()
 
         coVerify(exactly = 0) { dataStore.setCollections(any()) }
+    }
+
+    @Test
+    fun `nothing is exported when the store couldn't be read`() = runTest {
+        source = flow { throw IOException("disk unreadable") }
+        val model = viewModel()
+
+        assertNull(model.getExportJson())
+        assertFalse(model.exportToDownloads(mockk()))
     }
 
     @Test

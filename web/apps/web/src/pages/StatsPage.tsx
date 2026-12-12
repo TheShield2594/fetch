@@ -27,6 +27,7 @@ import { useOnTitleClose, useTitlePanel } from "../components/media-detail/title
 import { formatMinutes } from "./history-groups";
 import { mergeGenreCounts } from "../utils/genres";
 import { plural } from "../utils/plural";
+import { cacheKeys } from "../utils/cacheKeys";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -122,8 +123,8 @@ const monthHref = (month: string): string => `/history?month=${month}`;
  * that were pictures rather than links.
  */
 export function StatsPage() {
-  const [stats, setStats, statsMeta] = useCachedState<WatchStats | null>("stats:summary", null);
-  const [detailed, setDetailed, detailedMeta] = useCachedState<DetailedWatchStats | null>("stats:detailed", null);
+  const [stats, setStats, statsMeta] = useCachedState<WatchStats | null>(cacheKeys.statsSummary, null);
+  const [detailed, setDetailed, detailedMeta] = useCachedState<DetailedWatchStats | null>(cacheKeys.statsDetailed, null);
   // Whether this mount painted both answers from the cache. Frozen at mount:
   // the skip below may only stand on data that is actually on screen.
   const [openedFromCache] = useState(() => statsMeta.hadCachedValue && detailedMeta.hadCachedValue);
@@ -190,7 +191,7 @@ export function StatsPage() {
   // effect makes the keys fresh while the page is still on its skeleton with
   // nothing to show, and skipping then left it there for good.
   useEffect(() => {
-    if (openedFromCache && allFresh(["stats:summary", "stats:detailed"])) return;
+    if (openedFromCache && allFresh([cacheKeys.statsSummary, cacheKeys.statsDetailed])) return;
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();

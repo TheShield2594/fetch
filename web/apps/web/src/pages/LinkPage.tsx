@@ -5,9 +5,10 @@ import { runtimeConfig } from "../api";
 import { formatPairingCodeInput } from "../components/settings/DevicesSettings";
 import { PAGE_TITLE } from "../components/typography";
 import { normalizeSiteAddress } from "../utils/siteAddress";
+import { storageKeys } from "../utils/cacheKeys";
 
 /** The website this browser went on to last time, so the next TV is one tap. */
-export const LINK_SITE_KEY = "fetch_link_site";
+export const LINK_SITE_KEY = storageKeys.linkSite;
 
 const readRemembered = (): string => {
   try {

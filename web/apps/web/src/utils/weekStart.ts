@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { storageKeys } from "./cacheKeys";
 
 /**
  * The day of the week the calendar's month grid starts on.
@@ -23,7 +24,7 @@ import { useSyncExternalStore } from "react";
 
 export type WeekStartOverride = "locale" | "sunday" | "monday" | "saturday";
 
-const WEEK_START_KEY = "fetch_week_start";
+const WEEK_START_KEY = storageKeys.weekStart;
 
 /** Fired by `setWeekStartOverride`; `useWeekStartOverride` listens for it. */
 export const WEEK_START_EVENT = "fetch:week-start";

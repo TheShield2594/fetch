@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { storageKeys } from "../utils/cacheKeys";
 
 /**
  * Higher contrast (#1326): Off, On, or Match system (the device's
@@ -19,7 +20,7 @@ export const CONTRAST_OPTIONS: { value: ContrastChoice; label: string }[] = [
   { value: "system", label: "Match system" },
 ];
 
-const STORAGE_KEY = "fetch:contrast";
+const STORAGE_KEY = storageKeys.contrast;
 const QUERY = "(prefers-contrast: more)";
 
 type LiveWindow = Window & { __fetchContrast?: ContrastChoice };

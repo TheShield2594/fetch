@@ -8,6 +8,7 @@ import {
   subscribeScope,
   writeCacheForScope,
 } from "../utils/dataCache";
+import type { CacheKey } from "../utils/cacheKeys";
 
 export type CachedStateOptions = {
   /** Older than this and the cached value isn't shown at all. */
@@ -41,7 +42,7 @@ export type CachedState<T> = [
  * way — it just happens underneath the content instead of in place of it.
  */
 export function useCachedState<T>(
-  key: string,
+  key: CacheKey<T>,
   fallback: T,
   options: CachedStateOptions = {}
 ): CachedState<T> {

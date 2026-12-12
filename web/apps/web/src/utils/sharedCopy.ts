@@ -1,3 +1,5 @@
+import { storageKeys } from "./cacheKeys";
+
 /**
  * "Copy to my Fetch" on a shared list's page (#1258). The page itself makes no
  * credentialed request, so its button is a plain link into the signed-in app:
@@ -11,7 +13,7 @@
 export const COPY_SHARED_PARAM = "copyShared";
 
 const VALUE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([A-Za-z0-9_-]{43})$/i;
-const STORAGE_KEY = "fetch:pending-shared-copy";
+const STORAGE_KEY = storageKeys.pendingSharedCopy;
 
 /** The list and key a `copyShared` value names, or null for anything else. */
 export function parseCopyShared(value: string | null | undefined): { listId: string; key: string } | null {

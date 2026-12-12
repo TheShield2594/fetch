@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { applyBrowserSetting, type BrowserSetting, useBrowserSetting } from "./useBrowserSetting";
 import { MOTION_CHANGE_EVENT, prefersReducedMotion, REDUCED_MOTION_QUERY } from "../utils/viewTransition";
+import { storageKeys } from "../utils/cacheKeys";
 
 /**
  * Reduce motion (#1327): Match system, On or Off, per browser — like higher
@@ -23,7 +24,7 @@ export const MOTION_OPTIONS: { value: MotionChoice; label: string }[] = [
 ];
 
 const MOTION: BrowserSetting<MotionChoice> = {
-  storageKey: "fetch:motion",
+  storageKey: storageKeys.motion,
   attribute: "data-motion",
   values: ["system", "reduce", "full"],
   // useReducedMotion listens for this; prefersReducedMotion() reads the attribute.

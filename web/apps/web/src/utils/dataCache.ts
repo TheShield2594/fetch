@@ -9,6 +9,8 @@
 // revalidates behind it. Nothing here replaces the service worker: that layer
 // survives a reload and works offline, this one removes the spinner.
 
+import type { AnyCacheKey, CacheKey, CachePrefix } from "./cacheKeys";
+
 type Entry = { value: unknown; at: number };
 
 const entries = new Map<string, Entry>();
@@ -77,19 +79,19 @@ export function getCacheScope(): string {
  * active, and storing it under the new scope would show one profile another's
  * data. Callers capture the scope before they await and pass it back here.
  */
-export function writeCacheForScope(expectedScope: string, key: string, value: unknown): void {
+export function writeCacheForScope<T>(expectedScope: string, key: CacheKey<T>, value: T): void {
   if (expectedScope !== scope) return;
   writeCache(key, value);
 }
 
-export function readCache<T>(key: string, maxAgeMs = DEFAULT_MAX_AGE_MS): T | undefined {
+export function readCache<T>(key: CacheKey<T>, maxAgeMs = DEFAULT_MAX_AGE_MS): T | undefined {
   const entry = entries.get(scopedKey(key));
   if (!entry) return undefined;
   if (Date.now() - entry.at > maxAgeMs) return undefined;
   return entry.value as T;
 }
 
-export function isFresh(key: string, freshMs = DEFAULT_FRESH_MS): boolean {
+export function isFresh(key: AnyCacheKey, freshMs = DEFAULT_FRESH_MS): boolean {
   const entry = entries.get(scopedKey(key));
   return !!entry && Date.now() - entry.at <= freshMs;
 }
@@ -107,11 +109,11 @@ export function isFresh(key: string, freshMs = DEFAULT_FRESH_MS): boolean {
  * All or nothing: a page whose answers arrive together paints them together,
  * and one key missing means the load runs for all of them.
  */
-export function allFresh(keys: readonly string[], freshMs = DEFAULT_FRESH_MS): boolean {
+export function allFresh(keys: readonly AnyCacheKey[], freshMs = DEFAULT_FRESH_MS): boolean {
   return keys.length > 0 && keys.every((key) => isFresh(key, freshMs));
 }
 
-export function writeCache(key: string, value: unknown): void {
+export function writeCache<T>(key: CacheKey<T>, value: T): void {
   entries.set(scopedKey(key), { value, at: Date.now() });
   notify(key);
 }
@@ -122,7 +124,7 @@ function notify(key: string): void {
   for (const listener of listeners) listener();
 }
 
-export function subscribe(key: string, listener: () => void): () => void {
+export function subscribe(key: AnyCacheKey, listener: () => void): () => void {
   let listeners = subscribers.get(key);
   if (!listeners) {
     listeners = new Set();
@@ -138,9 +140,10 @@ export function subscribe(key: string, listener: () => void): () => void {
 /**
  * Drops cached entries whose key starts with `prefix`, so the next read goes to
  * the network. Called after a mutation: adding to a list has to be visible on
- * the lists page immediately, not in thirty seconds.
+ * the lists page immediately, not in thirty seconds. An exact key drops that
+ * key (and any key it is the start of).
  */
-export function invalidate(prefix: string): void {
+export function invalidate(prefix: CachePrefix | AnyCacheKey): void {
   const scopedPrefix = scopedKey(prefix);
   const touched = new Set<string>();
   for (const key of [...entries.keys()]) {

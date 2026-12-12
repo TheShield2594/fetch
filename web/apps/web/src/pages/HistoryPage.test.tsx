@@ -7,6 +7,7 @@ import { ToastProvider } from "../hooks/useToast";
 import { readCache, resetDataCacheForTests } from "../utils/dataCache";
 import { HistoryPage } from "./HistoryPage";
 import { first } from "../test/present";
+import { cacheKeys } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -465,9 +466,9 @@ describe("HistoryPage caching and pagination", () => {
     await user.click(screen.getByRole("button", { name: "Films" }));
     await waitFor(() => expect(episodeRow()).not.toBeInTheDocument());
 
-    expect(readCache("history:events:movie")).toEqual([ALIEN]);
+    expect(readCache(cacheKeys.historyEvents("movie"))).toEqual([ALIEN]);
     // Untouched: still the whole history, which is what the next mount opens on.
-    expect(readCache("history:events:all")).toEqual([ALIEN, EPISODE]);
+    expect(readCache(cacheKeys.historyEvents("all"))).toEqual([ALIEN, EPISODE]);
   });
 
   /*
@@ -1139,7 +1140,7 @@ describe("HistoryPage binges, days and finding things", () => {
     renderPage("/history?q=alien");
     await screen.findByText("Alien");
 
-    expect(readCache("history:events:all")).toBeUndefined();
+    expect(readCache(cacheKeys.historyEvents("all"))).toBeUndefined();
   });
 
   // The kind is part of the address (#1131): the page opens on the one the URL

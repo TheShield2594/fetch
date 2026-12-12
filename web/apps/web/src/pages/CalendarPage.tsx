@@ -22,7 +22,6 @@ import { useHistoryParam } from "../hooks/useHistoryParam";
 import { useCachedState } from "../hooks/useCachedState";
 import { useClockBoundary } from "../hooks/useClockBoundary";
 import { useToast } from "../hooks/useToast";
-import { calendarAgendaCacheKey } from "../utils/routePrefetch";
 import { agendaWindow } from "../utils/calendarDate";
 import { firstDayOfWeek, useWeekStartOverride } from "../utils/weekStart";
 import { SECTION_TITLE, KICKER, MICRO_LABEL } from "../components/typography";
@@ -33,6 +32,7 @@ import {
   calendarEntryLabel as entryLabel,
   calendarEntryTime,
 } from "../utils/calendarEntry";
+import { cacheKeys } from "../utils/cacheKeys";
 
 /*
  * The calendar.
@@ -615,10 +615,10 @@ export function CalendarPage() {
   // window, and a fresh answer for yesterday's must not stand in for it.
   const [entries, setEntries, entriesMeta] = useCachedState<CalendarEntry[]>(
     view === "month"
-      ? `calendar:entries:month:${queryStart}`
+      ? cacheKeys.calendarMonth(queryStart)
       : view === "week"
-        ? `calendar:entries:week:${queryStart}`
-        : calendarAgendaCacheKey(agendaDays, today),
+        ? cacheKeys.calendarWeek(queryStart)
+        : cacheKeys.calendarAgenda(agendaDays, today),
     []
   );
   const [loading, setLoading] = useState(!entriesMeta.hadCachedValue);
@@ -629,7 +629,7 @@ export function CalendarPage() {
   // last had (nothing, on a first load), and an empty section isn't drawn.
   const pastStart = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - PAST_DAYS));
   const [pastEntries, setPastEntries, pastMeta] = useCachedState<CalendarEntry[]>(
-    `calendar:entries:past:${pastStart}`,
+    cacheKeys.calendarPast(pastStart),
     []
   );
   const [showAllPast, setShowAllPast] = useState(false);

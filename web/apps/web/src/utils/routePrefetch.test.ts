@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   IDLE_PREFETCH,
   ROUTE_LOADERS,
-  calendarAgendaCacheKey,
-  historyHasMoreCacheKey,
   loadDetailPanel,
   prefetchRoute,
   resetPrefetchStateForTests,
@@ -12,6 +10,7 @@ import { readCache, resetDataCacheForTests } from "./dataCache";
 import { PAGE_SIZE } from "../pages/history-paging";
 import { MORE_NAV_ITEMS, PRIMARY_NAV_ITEMS } from "../components/MobileTabBar";
 import { SIDEBAR_NAV_ITEMS } from "../components/Sidebar";
+import { cacheKeys } from "./cacheKeys";
 
 // A nav item with no loader still navigates — it just pays for its chunk on the
 // click instead of on the approach, silently, which is the delay this module
@@ -92,7 +91,7 @@ describe("route prefetch coverage", () => {
     await mockApi({ getWatchHistory: async () => events });
 
     prefetchRoute("/history");
-    await vi.waitFor(() => expect(readCache("history:events:all")).toEqual(events), WARM_UP);
+    await vi.waitFor(() => expect(readCache(cacheKeys.historyEvents("all"))).toEqual(events), WARM_UP);
   });
 
   // The page counts the offset of its next request from the rows it is holding,
@@ -118,7 +117,7 @@ describe("route prefetch coverage", () => {
     await mockApi({ getWatchHistory: async () => full });
 
     prefetchRoute("/history");
-    await vi.waitFor(() => expect(readCache(historyHasMoreCacheKey("all"))).toBe(true), WARM_UP);
+    await vi.waitFor(() => expect(readCache(cacheKeys.historyHasMore("all"))).toBe(true), WARM_UP);
   });
 
   // The agenda is "the next 30 days from today", so the day is part of the
@@ -131,10 +130,10 @@ describe("route prefetch coverage", () => {
     await mockApi({ getCalendar: async () => ({ calendar }) });
 
     prefetchRoute("/calendar");
-    await vi.waitFor(() => expect(readCache(calendarAgendaCacheKey(30))).toEqual(calendar), WARM_UP);
+    await vi.waitFor(() => expect(readCache(cacheKeys.calendarAgenda(30))).toEqual(calendar), WARM_UP);
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    expect(calendarAgendaCacheKey(30, tomorrow)).not.toBe(calendarAgendaCacheKey(30));
+    expect(cacheKeys.calendarAgenda(30, tomorrow)).not.toBe(cacheKeys.calendarAgenda(30));
   });
 
   it("ignores paths it doesn't know rather than throwing at them", () => {

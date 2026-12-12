@@ -20,6 +20,7 @@ import { THEMES, ThemeContext, type ThemeChoiceId } from "../hooks/useTheme";
 import { signOut } from "../utils/signOut";
 import { useAccount } from "../hooks/useAccount";
 import { matchedSettings, matchesSearch, SETTINGS_INDEX, settingsHref } from "../pages/settingsIndex";
+import { cacheKeys } from "../utils/cacheKeys";
 
 type Action = {
   id: string;
@@ -332,7 +333,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
    */
   const listMatches: Action[] = !q
     ? []
-    : orderListsForRail((readCache<CatalogList[]>("lists:all") ?? []).filter(isShownList))
+    : orderListsForRail((readCache<CatalogList[]>(cacheKeys.listsAll) ?? []).filter(isShownList))
         .map((list) => ({ id: list.id, name: listDisplayName(list) }))
         .filter((list) => list.name.toLowerCase().includes(q))
         .slice(0, 5)

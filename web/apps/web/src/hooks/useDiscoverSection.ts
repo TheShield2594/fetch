@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readCache } from "../utils/dataCache";
+import type { CacheKey } from "../utils/cacheKeys";
 import { useCachedState } from "./useCachedState";
 
 /**
@@ -45,7 +46,7 @@ export type DiscoverSection<T> = {
 
 export function useDiscoverSection<TValue, TFetched = TValue>(
   /** The `useCachedState` key, and what a failure is logged under. */
-  key: string,
+  key: CacheKey<TValue>,
   initial: TValue,
   fetcher: () => Promise<TFetched>,
   options: {

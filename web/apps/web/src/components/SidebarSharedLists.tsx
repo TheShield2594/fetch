@@ -6,6 +6,7 @@ import { request } from "../api/client";
 import { useCachedState } from "../hooks/useCachedState";
 import { isFresh, readCache, subscribe } from "../utils/dataCache";
 import { listTint } from "./sidebar-data";
+import { cacheKeys } from "../utils/cacheKeys";
 
 /*
  * The rail's "Shared with you" rows (#1016): lists other profiles in the
@@ -28,7 +29,7 @@ export function SharedRailLists({
   heading: (text: string) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const [lists, setLists] = useCachedState<CatalogList[]>("lists:shared", []);
+  const [lists, setLists] = useCachedState<CatalogList[]>(cacheKeys.listsShared, []);
   // A list mutation invalidates the key; the cached rows above keep showing,
   // so ask again rather than wait for the rail to remount. That includes an
   // invalidation while the key is empty because a refetch is still running.
@@ -39,15 +40,15 @@ export function SharedRailLists({
   const inFlight = useRef<AbortController | null>(null);
   useEffect(
     () =>
-      subscribe("lists:shared", () => {
-        if (readCache("lists:shared") !== undefined) return;
+      subscribe(cacheKeys.listsShared, () => {
+        if (readCache(cacheKeys.listsShared) !== undefined) return;
         inFlight.current?.abort();
         setReload((n) => n + 1);
       }),
     []
   );
   useEffect(() => {
-    if (isFresh("lists:shared")) return;
+    if (isFresh(cacheKeys.listsShared)) return;
     const controller = new AbortController();
     inFlight.current = controller;
     // Silent on failure, as the rail's own lists are: an absent group, not an error.

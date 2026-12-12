@@ -6,6 +6,7 @@ import { ToastProvider } from "../hooks/useToast";
 import { resetDataCacheForTests, writeCache } from "../utils/dataCache";
 import { FEATURE_GRACE_MS } from "../components/discover/featureCandidates";
 import { DiscoverPage } from "./DiscoverPage";
+import { cacheKeys } from "../utils/cacheKeys";
 
 /*
  * Which titles Discover's lead holds, and when it decides (#1083).
@@ -116,10 +117,10 @@ describe("Discover's lead", () => {
 
   it("loads again when the watched titles aren't cached, even with the rest fresh", async () => {
     // An earlier visit cached everything but the watched titles (that request failed).
-    writeCache("dash:progress", []);
-    writeCache("dash:history", []);
-    writeCache("dash:checkin", null);
-    writeCache("dash:now-playing", []);
+    writeCache(cacheKeys.progress, []);
+    writeCache(cacheKeys.history, []);
+    writeCache(cacheKeys.checkin, null);
+    writeCache(cacheKeys.nowPlaying, []);
     vi.mocked(api.getWatchedTitles).mockResolvedValue({ movies: [ARRIVAL.id], series: [] });
     renderDiscover();
 
@@ -255,7 +256,7 @@ describe("Discover's lead, personally", () => {
       ...history,
     ] as unknown as WatchEvent[];
     beforeEach(() => {
-      writeCache("dash:because", { seed: { imdbId: "tt-fargo", type: "series", name: "Fargo" }, metas: [SOLARIS] });
+      writeCache(cacheKeys.because, { seed: { imdbId: "tt-fargo", type: "series", name: "Fargo" }, metas: [SOLARIS] });
       vi.mocked(api.getWatchHistory).mockResolvedValue(newer);
     });
 

@@ -1,4 +1,5 @@
 import { createElement, lazy, type ComponentProps, type ComponentType, type LazyExoticComponent } from "react";
+import { storageKeys } from "./cacheKeys";
 
 /**
  * A page's code failed to arrive: a dropped connection, or a chunk an upgrade
@@ -59,7 +60,7 @@ export const retryFailedImports = (): boolean => {
   return true;
 };
 
-const RELOAD_KEY = "fetch:chunk-reload-at";
+const RELOAD_KEY = storageKeys.chunkReloadAt;
 /** A reload for a missing chunk within this long of the last one is a loop, not a fix. */
 const RELOAD_GUARD_MS = 60_000;
 

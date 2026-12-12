@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Download, ShieldAlert, X } from "lucide-react";
 import { MANUAL_INSTALL_HINT, useInstallOffer } from "../hooks/useInstallOffer";
 import { useBannerReveal } from "../hooks/useBannerReveal";
+import { storageKeys } from "../utils/cacheKeys";
 
-const DISMISSED_KEY = "fetch:install-banner-dismissed";
+const DISMISSED_KEY = storageKeys.installBannerDismissed;
 
 function wasDismissed(): boolean {
   try {

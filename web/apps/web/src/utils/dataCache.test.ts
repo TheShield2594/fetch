@@ -12,69 +12,70 @@ import {
   writeCache,
   writeCacheForScope,
 } from "./dataCache";
+import { testCacheKey } from "../test/cacheKeys";
 
 afterEach(() => resetDataCacheForTests());
 
 describe("dataCache", () => {
   it("reads back synchronously — the whole point, since render can't await", () => {
-    writeCache("watchlist", [1, 2, 3]);
-    expect(readCache<number[]>("watchlist")).toEqual([1, 2, 3]);
+    writeCache(testCacheKey("watchlist"), [1, 2, 3]);
+    expect(readCache(testCacheKey<number[]>("watchlist"))).toEqual([1, 2, 3]);
   });
 
   it("hides an entry once it is past the caller's max age", () => {
-    writeCache("stats", { plays: 4 });
-    expect(readCache("stats", 10_000)).toEqual({ plays: 4 });
-    expect(readCache("stats", -1)).toBeUndefined();
+    writeCache(testCacheKey("stats"), { plays: 4 });
+    expect(readCache(testCacheKey("stats"), 10_000)).toEqual({ plays: 4 });
+    expect(readCache(testCacheKey("stats"), -1)).toBeUndefined();
   });
 
   it("separates freshness from usability", () => {
-    writeCache("history", []);
+    writeCache(testCacheKey("history"), []);
     // Usable and recent: no refetch needed.
-    expect(isFresh("history", 10_000)).toBe(true);
+    expect(isFresh(testCacheKey("history"), 10_000)).toBe(true);
     // Usable but past its freshness window: show it, revalidate behind it.
-    expect(isFresh("history", -1)).toBe(false);
-    expect(readCache("history", 10_000)).toEqual([]);
+    expect(isFresh(testCacheKey("history"), -1)).toBe(false);
+    expect(readCache(testCacheKey("history"), 10_000)).toEqual([]);
   });
 
   it("calls a set of keys fresh only when every one of them is", () => {
-    writeCache("a", 1);
-    writeCache("b", 2);
-    expect(allFresh(["a", "b"])).toBe(true);
+    writeCache(testCacheKey("a"), 1);
+    writeCache(testCacheKey("b"), 2);
+    expect(allFresh([testCacheKey("a"), testCacheKey("b")])).toBe(true);
     // One missing — never fetched, or dropped by a write — and the set isn't.
-    expect(allFresh(["a", "b", "c"])).toBe(false);
-    invalidate("b");
-    expect(allFresh(["a", "b"])).toBe(false);
+    expect(allFresh([testCacheKey("a"), testCacheKey("b"), testCacheKey("c")])).toBe(false);
+    invalidate(testCacheKey("b"));
+    expect(allFresh([testCacheKey("a"), testCacheKey("b")])).toBe(false);
     // Nothing to vouch for is not fresh.
     expect(allFresh([])).toBe(false);
   });
 
   it("notifies subscribers so two widgets on one key can't drift apart", () => {
     const listener = vi.fn();
-    subscribe("lists", listener);
-    writeCache("lists", ["a"]);
+    subscribe(testCacheKey("lists"), listener);
+    writeCache(testCacheKey("lists"), ["a"]);
     expect(listener).toHaveBeenCalledTimes(1);
-    invalidate("lists");
+    invalidate(testCacheKey("lists"));
     expect(listener).toHaveBeenCalledTimes(2);
-    expect(readCache("lists")).toBeUndefined();
+    expect(readCache(testCacheKey("lists"))).toBeUndefined();
   });
 
   it("invalidates by prefix, so one write can clear a family of keys", () => {
-    writeCache("lists:a", 1);
-    writeCache("lists:b", 2);
-    writeCache("history", 3);
-    invalidate("lists");
-    expect(readCache("lists:a")).toBeUndefined();
-    expect(readCache("lists:b")).toBeUndefined();
-    expect(readCache("history")).toBe(3);
+    writeCache(testCacheKey("lists:a"), 1);
+    writeCache(testCacheKey("lists:b"), 2);
+    writeCache(testCacheKey("history"), 3);
+    invalidate(testCacheKey("lists"));
+    expect(readCache(testCacheKey("lists:a"))).toBeUndefined();
+    expect(readCache(testCacheKey("lists:b"))).toBeUndefined();
+    expect(readCache(testCacheKey("history"))).toBe(3);
   });
 
   describe("scoping", () => {
     it("keeps one profile from reading another's entries", () => {
       setCacheScope("profile-a#0");
-      writeCache("watchlist", ["a's row"]);
+      writeCache(testCacheKey("watchlist"), ["a's row"]);
 
       setCacheScope("profile-b#0");
-      expect(readCache("watchlist")).toBeUndefined();
+      expect(readCache(testCacheKey("watchlist"))).toBeUndefined();
     });
 
     it("drops a write whose scope is no longer active", () => {
@@ -85,15 +86,15 @@ describe("dataCache", () => {
       const captured = getCacheScope();
 
       setCacheScope("profile-b#0");
-      writeCacheForScope(captured, "lists:all", ["a's lists"]);
+      writeCacheForScope(captured, testCacheKey("lists:all"), ["a's lists"]);
 
-      expect(readCache("lists:all")).toBeUndefined();
+      expect(readCache(testCacheKey("lists:all"))).toBeUndefined();
     });
 
     it("still writes when the scope held throughout", () => {
       setCacheScope("profile-a#0");
-      writeCacheForScope(getCacheScope(), "lists:all", ["a's lists"]);
-      expect(readCache<string[]>("lists:all")).toEqual(["a's lists"]);
+      writeCacheForScope(getCacheScope(), testCacheKey("lists:all"), ["a's lists"]);
+      expect(readCache(testCacheKey("lists:all"))).toEqual(["a's lists"]);
     });
 
     it("tells subscribers the identity moved, not just that a key did", () => {
@@ -118,10 +119,10 @@ describe("dataCache", () => {
       // after a mutation never arrived and the view sat stale forever.
       const listener = vi.fn();
       setCacheScope("profile-a#0");
-      subscribe("lists:all", listener);
+      subscribe(testCacheKey("lists:all"), listener);
 
       setCacheScope("profile-b#0");
-      writeCache("lists:all", ["b's lists"]);
+      writeCache(testCacheKey("lists:all"), ["b's lists"]);
 
       expect(listener).toHaveBeenCalledTimes(1);
     });

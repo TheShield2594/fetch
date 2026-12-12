@@ -6,6 +6,7 @@ import type { TrendingMeta } from "../api";
 import { ToastProvider } from "./useToast";
 import { resetDataCacheForTests } from "../utils/dataCache";
 import { useLibraryMarks } from "./useLibraryMarks";
+import { cacheKeys } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -68,7 +69,7 @@ describe("useLibraryMarks", () => {
     // The lists are already known (Discover filled the cache); the mount's
     // read of them is slow, and answers from before the add.
     const { writeCache } = await import("../utils/dataCache");
-    writeCache("lists:discover-membership", { lists: [WATCHLIST], members: {} });
+    writeCache(cacheKeys.listsDiscoverMembership, { lists: [WATCHLIST], members: {} });
     const late = deferred<{ items: [] }>();
     vi.mocked(api.getAllListItems).mockReturnValueOnce(late.promise as never);
     const { result } = renderHook(() => useLibraryMarks(vi.fn()), { wrapper });

@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./en.json";
+import { storageKeys } from "../utils/cacheKeys";
 
 /*
  * The website's words, phase 1 (#1175): the shell — the rail, the top bar, the
@@ -23,7 +24,7 @@ import en from "./en.json";
  */
 
 /** Where the reader's choice is kept. Per browser, like text size and contrast. */
-export const UI_LANGUAGE_KEY = "fetch:ui-language";
+export const UI_LANGUAGE_KEY = storageKeys.uiLanguage;
 
 /** The languages that ship, as Appearance offers them. Names in their own language. */
 export const UI_LANGUAGES = [{ code: "en", name: "English" }] as const;

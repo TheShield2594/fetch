@@ -15,6 +15,7 @@ import { signOut } from "../utils/signOut";
 import { CommandPalette } from "./CommandPalette";
 import { TitlePanelProvider } from "./media-detail/titlePanel";
 import { NAV_DESTINATIONS } from "./navDestinations";
+import { cacheKeys } from "../utils/cacheKeys";
 
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
@@ -913,7 +914,7 @@ describe("CommandPalette", () => {
   // #1293: one list, by name, from what the rail last loaded.
   describe("lists", () => {
     const cacheLists = () =>
-      writeCache("lists:all", [
+      writeCache(cacheKeys.listsAll, [
         { id: "watchlist", name: "Watchlist", kind: "watchlist", itemCount: 12 },
         { id: "l-horror", name: "October horror", kind: "custom", itemCount: 9 },
         { id: "l-heist", name: "Heist nights", kind: "custom", itemCount: 4 },

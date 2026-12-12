@@ -11,20 +11,24 @@ import com.fetch.tv.domain.model.Collection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.fetch.tv.ui.screens.ScreenState
+import com.fetch.tv.ui.screens.contentOrNull
 import javax.inject.Inject
 
 enum class ImportMode { PASTE, FILE, URL }
 
 data class CollectionManagementUiState(
-    val collections: List<Collection> = emptyList(),
-    val isLoading: Boolean = true,
+    /** The collections, once the store has been read (#1443). */
+    val collections: ScreenState<List<Collection>> = ScreenState.Loading,
     val showImportDialog: Boolean = false,
     val importText: String = "",
     val importError: String? = null,
@@ -32,8 +36,7 @@ data class CollectionManagementUiState(
     val importUrl: String = "",
     val validationResult: ValidationResult? = null,
     val validatedJson: String? = null,
-    val isLoadingImport: Boolean = false,
-    val error: String? = null
+    val isLoadingImport: Boolean = false
 )
 
 @HiltViewModel
@@ -47,13 +50,34 @@ class CollectionManagementViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CollectionManagementUiState())
     val uiState: StateFlow<CollectionManagementUiState> = _uiState.asStateFlow()
 
+    private var collectionsJob: Job? = null
+
     init {
-        viewModelScope.launch {
-            collectionsDataStore.collections.collectLatest { collections ->
-                _uiState.update {
-                    it.copy(collections = collections, isLoading = false)
+        observeCollections()
+    }
+
+    /** Reads the store again after a failed read. */
+    fun retry() {
+        _uiState.update { it.copy(collections = ScreenState.Loading) }
+        observeCollections()
+    }
+
+    private fun observeCollections() {
+        collectionsJob?.cancel()
+        collectionsJob = viewModelScope.launch {
+            collectionsDataStore.collections
+                .catch { error ->
+                    // A store that can't be read: said on screen, with Retry, rather than an
+                    // uncaught failure in the view model's scope.
+                    _uiState.update {
+                        it.copy(collections = ScreenState.Error(error.message ?: context.getString(R.string.error_unknown)))
+                    }
                 }
-            }
+                .collectLatest { collections ->
+                    _uiState.update {
+                        it.copy(collections = ScreenState.Content(collections))
+                    }
+                }
         }
     }
 
@@ -66,8 +90,9 @@ class CollectionManagementViewModel @Inject constructor(
 
     fun moveUp(index: Int) {
         if (index <= 0) return
+        val loaded = loadedCollections() ?: return
         viewModelScope.launch {
-            val current = _uiState.value.collections.toMutableList()
+            val current = loaded.toMutableList()
             val item = current.removeAt(index)
             current.add(index - 1, item)
             collectionsDataStore.setCollections(current)
@@ -76,7 +101,7 @@ class CollectionManagementViewModel @Inject constructor(
     }
 
     fun moveDown(index: Int) {
-        val current = _uiState.value.collections
+        val current = loadedCollections() ?: return
         if (index >= current.size - 1) return
         viewModelScope.launch {
             val mutableList = current.toMutableList()
@@ -122,8 +147,9 @@ class CollectionManagementViewModel @Inject constructor(
             _uiState.update { it.copy(importError = context.getString(R.string.collections_import_invalid_or_empty)) }
             return
         }
+        val loaded = loadedCollections() ?: return
         viewModelScope.launch {
-            val current = _uiState.value.collections.toMutableList()
+            val current = loaded.toMutableList()
             val existingIds = current.map { it.id }.toSet()
             for (collection in imported) {
                 if (collection.id in existingIds) {
@@ -225,8 +251,9 @@ class CollectionManagementViewModel @Inject constructor(
             _uiState.update { it.copy(importError = context.getString(R.string.collections_import_invalid_or_empty)) }
             return
         }
+        val loaded = loadedCollections() ?: return
         viewModelScope.launch {
-            val current = _uiState.value.collections.toMutableList()
+            val current = loaded.toMutableList()
             val existingIds = current.map { it.id }.toSet()
             for (collection in imported) {
                 if (collection.id in existingIds) {
@@ -285,8 +312,14 @@ class CollectionManagementViewModel @Inject constructor(
     }
 
     fun getExportJson(): String {
-        return collectionsDataStore.exportToJson(_uiState.value.collections)
+        return collectionsDataStore.exportToJson(loadedCollections().orEmpty())
     }
+
+    /**
+     * The collections as last read, or null before the first read. A change built on the empty
+     * list from before that read would write over every collection the store has.
+     */
+    private fun loadedCollections(): List<Collection>? = _uiState.value.collections.contentOrNull
 
     /**
      * Writes the collections to fetch-collections.json in Downloads, replacing any earlier export,

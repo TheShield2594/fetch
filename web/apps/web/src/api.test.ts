@@ -5,6 +5,8 @@ import { api, ApiContractError, ApiError, invalidatedCachePrefixes, migrateLegac
 import { finishSsoSignIn } from "./api/sso";
 import { readCache, resetDataCacheForTests, writeCache } from "./utils/dataCache";
 import { first } from "./test/present";
+import { cacheKeys } from "./utils/cacheKeys";
+import { looseCacheKey } from "./test/cacheKeys";
 
 type FetchMock = ReturnType<typeof vi.fn>;
 
@@ -699,7 +701,7 @@ describe("memory cache invalidation after a mutation", () => {
     // More than one prefix: the Shelf's grid is the union of every list, and
     // Discover's watchlist rail a copy of one, each cached under its own key,
     // so adding a title has to move all of them.
-    expect(invalidatedCachePrefixes("/lists/watchlist/items")).toEqual(["lists:", "shelf:", "dash:watchlist"]);
+    expect(invalidatedCachePrefixes("/lists/watchlist/items")).toEqual(["lists:", "shelf:", cacheKeys.watchlist]);
     expect(invalidatedCachePrefixes("/ratings")).toEqual(["stats:", "dash:"]);
   });
 
@@ -741,37 +743,37 @@ describe("memory cache invalidation after a mutation", () => {
 
   it("leaves the lists alone when an episode is marked watched", async () => {
     resetDataCacheForTests();
-    writeCache("lists:all", [{ id: "watchlist" }]);
-    writeCache("dash:progress", [{ imdbId: "tt1" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [{ id: "watchlist" }]);
+    writeCache(looseCacheKey(cacheKeys.progress), [{ imdbId: "tt1" }]);
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
     await api.markEpisodeWatched("tt1", 2, 3);
 
-    expect(readCache("dash:progress")).toBeUndefined();
-    expect(readCache("lists:all")).toEqual([{ id: "watchlist" }]);
+    expect(readCache(cacheKeys.progress)).toBeUndefined();
+    expect(readCache(cacheKeys.listsAll)).toEqual([{ id: "watchlist" }]);
   });
 
   it("drops every page when the mutation is one with no mapping", async () => {
     resetDataCacheForTests();
-    writeCache("lists:all", [{ id: "watchlist" }]);
-    writeCache("dash:progress", [{ imdbId: "tt1" }]);
+    writeCache(looseCacheKey(cacheKeys.listsAll), [{ id: "watchlist" }]);
+    writeCache(looseCacheKey(cacheKeys.progress), [{ imdbId: "tt1" }]);
     fetchMock.mockResolvedValue(json({ imported: {} }));
 
     await api.traktImport();
 
-    expect(readCache("lists:all")).toBeUndefined();
-    expect(readCache("dash:progress")).toBeUndefined();
+    expect(readCache(cacheKeys.listsAll)).toBeUndefined();
+    expect(readCache(cacheKeys.progress)).toBeUndefined();
   });
 
   it("invalidates even when the write failed", async () => {
     // A half-failed write can still have landed server-side.
     resetDataCacheForTests();
-    writeCache("dash:progress", [{ imdbId: "tt1" }]);
+    writeCache(looseCacheKey(cacheKeys.progress), [{ imdbId: "tt1" }]);
     fetchMock.mockResolvedValue(routeError(500, { error: "nope" }));
 
     await expect(api.markEpisodeWatched("tt1", 2, 3)).rejects.toThrow();
 
-    expect(readCache("dash:progress")).toBeUndefined();
+    expect(readCache(cacheKeys.progress)).toBeUndefined();
   });
 });
 
@@ -810,12 +812,12 @@ describe("writes the service worker is holding", () => {
     // it does — the same over-invalidate-rather-than-serve-stale rule as a write
     // that failed outright.
     resetDataCacheForTests();
-    writeCache("dash:progress", [{ imdbId: "tt1" }]);
+    writeCache(looseCacheKey(cacheKeys.progress), [{ imdbId: "tt1" }]);
     fetchMock.mockResolvedValue(queued());
 
     await expect(api.markEpisodeWatched("tt1", 2, 3)).rejects.toThrow(OfflineWriteQueuedError);
 
-    expect(readCache("dash:progress")).toBeUndefined();
+    expect(readCache(cacheKeys.progress)).toBeUndefined();
   });
 });
 

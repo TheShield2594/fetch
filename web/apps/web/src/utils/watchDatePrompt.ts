@@ -1,3 +1,5 @@
+import { storageKeys } from "./cacheKeys";
+
 /*
  * Whether Mark watched asks "When did you watch?" (#1213).
  *
@@ -10,7 +12,7 @@
  * Only the read is here, as it is on every Mark watched in the first load;
  * changing it is Settings' (`watchDatePreference.ts`).
  */
-export const SKIP_WATCH_DATE_KEY = "fetch:skipWatchDate";
+export const SKIP_WATCH_DATE_KEY = storageKeys.skipWatchDate;
 
 /** True unless the reader has chosen to skip the dialog. */
 export function shouldAskWatchDate(): boolean {

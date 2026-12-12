@@ -30,7 +30,7 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
+import { api, ApiError, markWatchStateStale, OfflineWriteQueuedError, type CatalogList, type CustomCatalogList, type ListItemWithMeta, type ListSortMode, type ListUses, type MediaType, type SearchResult, type SmartListRules } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { useToast } from "../hooks/useToast";
 import { useCachedState } from "../hooks/useCachedState";
@@ -82,6 +82,7 @@ import { listMembersApi } from "../api/listMembers";
 import { currentIdentity } from "../api/runtime";
 import { plural } from "../utils/plural";
 import { userMessage } from "../utils/userMessage";
+import { cacheKeys, storageKeys } from "../utils/cacheKeys";
 
 /*
  * Lists.
@@ -121,7 +122,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 const DEFAULT_SORT: SortOption = "manual";
 
 /** Every title the profile has watched: Discover's and the Shelf's key (#1269). */
-const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
+const WATCHED_TITLES_CACHE_KEY = cacheKeys.watchedTitles;
 
 // Per list, and the list's own (#1190): a sort is a way of looking at one list
 // — the watchlist by date added, a ranked list in its own order — so one
@@ -129,13 +130,12 @@ const WATCHED_TITLES_CACHE_KEY = "dash:watched-titles";
 // list, so the TV row, its Stremio catalog and every other browser serve it the
 // same way. It used to be kept in this browser's localStorage; a sort found
 // there is carried over to the list once, then forgotten.
-const LEGACY_SORT_PREFIX = "fetch:list-sort:";
 
 const isSortOption = (value: unknown): value is SortOption => typeof value === "string" && value in SORT_LABELS;
 
 function readLegacySort(listId: string): SortOption | null {
   try {
-    const stored = window.localStorage.getItem(LEGACY_SORT_PREFIX + listId);
+    const stored = window.localStorage.getItem(storageKeys.legacyListSort(listId));
     return isSortOption(stored) ? stored : null;
   } catch {
     // Storage unavailable: there is nothing to carry over.
@@ -146,8 +146,8 @@ function readLegacySort(listId: string): SortOption | null {
 /** Drops this browser's old copy of the list's sort; true if there was one. */
 function forgetLegacySort(listId: string): boolean {
   try {
-    if (window.localStorage.getItem(LEGACY_SORT_PREFIX + listId) === null) return false;
-    window.localStorage.removeItem(LEGACY_SORT_PREFIX + listId);
+    if (window.localStorage.getItem(storageKeys.legacyListSort(listId)) === null) return false;
+    window.localStorage.removeItem(storageKeys.legacyListSort(listId));
     return true;
   } catch {
     return false;
@@ -157,11 +157,9 @@ function forgetLegacySort(listId: string): boolean {
 // The direction of the sort (#1266) is this browser's own, per list: the list
 // keeps its sort key, and the TV row, Stremio and the shared page serve that
 // key in its default direction. Only a flipped direction is stored.
-const SORT_DIRECTION_PREFIX = "fetch:list-sort-dir:";
-
 function readSortReversed(listId: string): boolean {
   try {
-    return window.localStorage.getItem(SORT_DIRECTION_PREFIX + listId) === "reversed";
+    return window.localStorage.getItem(storageKeys.listSortDirection(listId)) === "reversed";
   } catch {
     return false;
   }
@@ -169,8 +167,8 @@ function readSortReversed(listId: string): boolean {
 
 function writeSortReversed(listId: string, reversed: boolean): void {
   try {
-    if (reversed) window.localStorage.setItem(SORT_DIRECTION_PREFIX + listId, "reversed");
-    else window.localStorage.removeItem(SORT_DIRECTION_PREFIX + listId);
+    if (reversed) window.localStorage.setItem(storageKeys.listSortDirection(listId), "reversed");
+    else window.localStorage.removeItem(storageKeys.listSortDirection(listId));
   } catch {
     // Storage unavailable: the direction lasts for this visit only.
   }
@@ -675,7 +673,7 @@ function ListBadges({ list }: { list: CatalogList }) {
     // A list shared with this profile (#1016): whose it is and what it may do.
     list.owner ? { key: "owner", icon: Users, label: list.role === "edit" ? `${list.owner.name} · Can edit` : `${list.owner.name} · Can view` } : null,
     list.sharePath ? { key: "shared", icon: Link2, label: "Shared" } : null,
-    list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
+    list.kind === "custom" && list.link ? { key: "link", icon: RefreshCw, label: LIST_LINK_SERVICE_NAMES[list.link.provider] } : null,
     list.onTvHome ? { key: "home", icon: Tv, label: "TV Home" } : null,
     list.stremioCatalog ? { key: "stremio", icon: Clapperboard, label: "Stremio" } : null,
   ].filter((badge) => badge !== null);
@@ -964,7 +962,7 @@ function ListView({
   // Merge into… (#1265): the picker is open, the linked list waiting on a
   // confirm, and a merge under way.
   const [mergeOpen, setMergeOpen] = useState(false);
-  const [mergeConfirm, setMergeConfirm] = useState<CatalogList | null>(null);
+  const [mergeConfirm, setMergeConfirm] = useState<CustomCatalogList | null>(null);
   const [merging, setMerging] = useState(false);
   const mergePanelRef = useRef<HTMLDivElement>(null);
   // A sort picked in this browser before the list kept its own (see
@@ -1718,7 +1716,7 @@ function ListView({
   // Only a list someone made takes the titles: the watchlist and the
   // collection each mean something of their own. The source can be the
   // watchlist too; the collection is what is owned, not a list to fold away.
-  const mergeTargets = lists.filter((other) => other.kind === "custom" && other.id !== list.id);
+  const mergeTargets = lists.filter((other): other is CustomCatalogList => other.kind === "custom" && other.id !== list.id);
   const canMergeFrom = list.kind === "custom" || list.kind === "watchlist";
   const closeMerge = () => {
     setMergeOpen(false);
@@ -2021,7 +2019,7 @@ function ListView({
           </div>
           <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
             This will remove the list and all its items.
-            {list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
+            {list.kind === "custom" && list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
           </p>
           <DeleteListConsequences uses={uses} sharedNow={Boolean(list.sharePath)} />
           <div className="flex gap-2">
@@ -2508,10 +2506,10 @@ function ListView({
  * linked, bookmarked and reloaded, and so Back goes from a list to the index.
  */
 export function ListsPage() {
-  const [lists, setLists] = useCachedState<CatalogList[]>("lists:all", []);
+  const [lists, setLists] = useCachedState<CatalogList[]>(cacheKeys.listsAll, []);
   // Lists other profiles in the account shared with this one (#1016), the
   // rail's cache too. A kids profile receives none.
-  const [sharedLists, setSharedLists] = useCachedState<CatalogList[]>("lists:shared", []);
+  const [sharedLists, setSharedLists] = useCachedState<CatalogList[]>(cacheKeys.listsShared, []);
   // A smart list pulls whatever TMDB's Discover gives, past a kids profile's limits.
   const isKids = useIsKidsProfile();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -2522,7 +2520,7 @@ export function ListsPage() {
   //
   // The exception is a cache only moments old, which the mount then trusts
   // instead of asking again (#976): a list deleted anywhere in this tab drops it.
-  const [listsLoaded, setListsLoaded] = useState(() => isFresh("lists:all"));
+  const [listsLoaded, setListsLoaded] = useState(() => isFresh(cacheKeys.listsAll));
   // Counts the server's full answers applied here, whatever asked for them. The sidebar's summary
   // shares the cache and can't move this, so a panel can tell a full answer from a summary.
   const [fullLoads, setFullLoads] = useState(0);
@@ -2556,7 +2554,7 @@ export function ListsPage() {
   // shared list missing, as with the profile's own; a failed one is said as
   // that, with a retry, wherever it leaves a link unresolved.
   const sharedRequestRef = useRef(0);
-  const [sharedLoaded, setSharedLoaded] = useState(() => isFresh("lists:shared"));
+  const [sharedLoaded, setSharedLoaded] = useState(() => isFresh(cacheKeys.listsShared));
   const [sharedFailed, setSharedFailed] = useState(false);
   const loadShared = useCallback(
     async (signal?: AbortSignal) => {
@@ -2600,12 +2598,12 @@ export function ListsPage() {
   // fresh entry without them still needs this page's full answer. The cache is read here, in the
   // effect, so a summary the sidebar wrote after this page rendered counts too.
   useEffect(() => {
-    const cached = readCache<CatalogList[]>("lists:all");
+    const cached = readCache<CatalogList[]>(cacheKeys.listsAll);
     const hasBadges = cached !== undefined && cached.every((list) => list.onTvHome !== undefined);
     const controller = new AbortController();
     // The shared lists are asked for all the same: the rail's summary of
     // them has no covers.
-    if (isFresh("lists:all") && hasBadges) void loadShared(controller.signal);
+    if (isFresh(cacheKeys.listsAll) && hasBadges) void loadShared(controller.signal);
     else void loadLists(controller.signal);
     return () => controller.abort();
   }, [loadLists, loadShared]);

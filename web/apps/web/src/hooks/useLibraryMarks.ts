@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { api, type CatalogList, runtimeConfig, type TrendingMeta } from "../api";
+import { api, runtimeConfig, type TrendingMeta } from "../api";
 import type { DiscoveryCardState } from "../components/discover/DiscoveryCard";
 import { useOnTitleClose } from "../components/media-detail/titlePanel";
 import { getCacheScope } from "../utils/dataCache";
 import { useCachedState } from "./useCachedState";
 import { useListMembership } from "./useListMembership";
 import { useToast } from "./useToast";
+import { cacheKeys, type ListMembershipState } from "../utils/cacheKeys";
 
-type ListMembershipState = { lists: CatalogList[]; members: Record<string, string[]> };
 
 /**
  * The watched ticks and list marks Discover's cards carry, for a page that
@@ -21,8 +21,8 @@ type ListMembershipState = { lists: CatalogList[]; members: Record<string, strin
 export function useLibraryMarks(onOpen: (item: TrendingMeta) => void): { cardState: (item: TrendingMeta) => DiscoveryCardState } {
   const { showToast } = useToast();
   const membership = useListMembership(showToast);
-  const [watchedTitles, setWatchedTitles] = useCachedState<string[]>("dash:watched-titles", []);
-  const [listState, setListState] = useCachedState<ListMembershipState | null>("lists:discover-membership", null);
+  const [watchedTitles, setWatchedTitles] = useCachedState<string[]>(cacheKeys.watchedTitles, []);
+  const [listState, setListState] = useCachedState<ListMembershipState | null>(cacheKeys.listsDiscoverMembership, null);
 
   // Each read, and each change made here, takes the next generation; a read
   // lands only if nothing newer has happened since it was asked for, so an

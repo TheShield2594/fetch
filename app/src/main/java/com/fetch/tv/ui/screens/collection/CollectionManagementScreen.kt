@@ -72,6 +72,8 @@ import androidx.tv.material3.Text
 import com.fetch.tv.data.local.ValidationResult
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.ui.components.LoadingIndicator
+import com.fetch.tv.ui.components.ErrorState
+import com.fetch.tv.ui.screens.ScreenState
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.util.contentTextDirection
 import com.fetch.tv.R
@@ -127,11 +129,20 @@ fun CollectionManagementScreen(
         }
     }
 
-    if (uiState.isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            LoadingIndicator()
+    val collections = when (val state = uiState.collections) {
+        ScreenState.Loading -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LoadingIndicator()
+            }
+            return
         }
-        return
+        is ScreenState.Error -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                ErrorState(message = state.message, onRetry = viewModel::retry, requestInitialFocus = true)
+            }
+            return
+        }
+        is ScreenState.Content -> state.value
     }
 
     if (uiState.showImportDialog) {
@@ -193,7 +204,7 @@ fun CollectionManagementScreen(
                 try { targetRequester.requestFocus() } catch (_: Exception) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(FetchTheme.spacing.sm)) {
-                if (uiState.collections.isNotEmpty()) {
+                if (collections.isNotEmpty()) {
                     FetchButton(onClick = {
                         scope.launch {
                             exportSucceeded = viewModel.exportToDownloads(context)
@@ -235,7 +246,7 @@ fun CollectionManagementScreen(
 
         Spacer(modifier = Modifier.height(FetchTheme.spacing.xl))
 
-        if (uiState.collections.isEmpty()) {
+        if (collections.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -253,14 +264,14 @@ fun CollectionManagementScreen(
                 verticalArrangement = Arrangement.spacedBy(FetchTheme.spacing.md)
             ) {
                 itemsIndexed(
-                    items = uiState.collections,
+                    items = collections,
                     key = { _, item -> item.id }
                 ) { index, collection ->
                     val editFocusRequester = itemFocusRequesters.focusRequesterFor(collection.id)
                     CollectionListItem(
                         collection = collection,
                         isFirst = index == 0,
-                        isLast = index == uiState.collections.size - 1,
+                        isLast = index == collections.size - 1,
                         editFocusRequester = editFocusRequester,
                         onEdit = {
                             lastFocusedId = collection.id

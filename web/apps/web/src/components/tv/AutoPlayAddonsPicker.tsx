@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { AlertCircle } from "lucide-react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
+import { useResource } from "../../hooks/useResource";
 import { errorMessage, labelClass, labelStyle } from "./reorder";
+
+const NO_NAMES: string[] = [];
+
+const loadErrorText = (err: unknown) => errorMessage(err, "Couldn't load this profile's addons.");
 
 /**
  * Which addons auto-play may pick from (`stream_auto_play_selected_addons`),
@@ -23,32 +28,19 @@ export function AutoPlayAddonsPicker({
   selected: string[];
   onChange: (next: string[]) => void;
 }) {
-  const [names, setNames] = useState<string[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { addons } = await api.getTvAddons(profileId);
-        if (cancelled) return;
-        const enabled = addons
-          .filter((addon) => addon.enabled)
-          .sort((a, b) => a.position - b.position)
-          .map((addon) => addon.name.trim())
-          .filter(Boolean);
-        setNames([...new Set(enabled)]);
-        setLoadError(null);
-      } catch (err) {
-        if (cancelled) return;
-        setNames([]);
-        setLoadError(errorMessage(err, "Couldn't load this profile's addons."));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const loadNames = useCallback(async () => {
+    const { addons } = await api.getTvAddons(profileId);
+    const enabled = addons
+      .filter((addon) => addon.enabled)
+      .sort((a, b) => a.position - b.position)
+      .map((addon) => addon.name.trim())
+      .filter(Boolean);
+    return [...new Set(enabled)];
   }, [profileId]);
+  const addonNames = useResource(loadNames, loadErrorText);
+  const loadError = addonNames.error;
+  // A failed load lists nothing rather than whatever an earlier profile had.
+  const names = loadError ? NO_NAMES : (addonNames.data ?? null);
 
   const installed = names ?? [];
   const missing = selected.filter((name) => !installed.includes(name));

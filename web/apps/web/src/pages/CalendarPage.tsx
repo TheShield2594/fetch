@@ -442,7 +442,7 @@ function DayEntriesModal({
       >
         <div className="flex flex-none items-center justify-between border-b px-5 py-4 border-line">
           <div className="min-w-0">
-            <h2 id="calendar-day-modal-title" className={`truncate ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>{longDate(date)}</h2>
+            <h2 id="calendar-day-modal-title" className={`truncate ${SECTION_TITLE} text-ink`}>{longDate(date)}</h2>
             <p className="meta-row text-ink-mute">{countLabel(entries)}</p>
           </div>
           <button
@@ -1277,8 +1277,7 @@ export function CalendarPage() {
                       key={label}
                       role={loading ? undefined : "columnheader"}
                       aria-label={full}
-                      className={`px-1 py-2 text-center ${MICRO_LABEL}`}
-                      style={{ color: "var(--text-mute)" }}
+                      className={`px-1 py-2 text-center ${MICRO_LABEL} text-ink-mute`}
                     >
                       {compact ? label.charAt(0) : label}
                     </div>

@@ -995,8 +995,7 @@ function SearchBrowse({
                 <button
                   type="button"
                   onClick={() => onPickRecent(q)}
-                  className={`${chip} inline-flex items-center gap-1.5 pr-1.5`}
-                  style={{ color: "var(--text-dim)" }}
+                  className={`${chip} inline-flex items-center gap-1.5 pr-1.5 text-ink-dim`}
                 >
                   <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                   {q}
@@ -1016,7 +1015,7 @@ function SearchBrowse({
       )}
 
       <section aria-labelledby="search-genres">
-        <h2 id="search-genres" className={`mb-2.5 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h2 id="search-genres" className={`mb-2.5 ${KICKER} text-ink-mute`}>
           Browse by genre
         </h2>
         <ul className="flex flex-wrap gap-2">
@@ -1031,7 +1030,7 @@ function SearchBrowse({
       </section>
 
       <section aria-labelledby="search-decades">
-        <h2 id="search-decades" className={`mb-2.5 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h2 id="search-decades" className={`mb-2.5 ${KICKER} text-ink-mute`}>
           Browse by decade
         </h2>
         <ul className="flex flex-wrap gap-2">
@@ -1049,7 +1048,7 @@ function SearchBrowse({
         // (#1124) the section says what is coming rather than appearing with
         // a jump; the skeleton is the grid's own, so the row lands in place.
         <section aria-labelledby="search-trending">
-          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE} text-ink`}>
             Trending this week
           </h2>
           <div aria-hidden="true" data-testid="trending-skeleton">
@@ -1065,7 +1064,7 @@ function SearchBrowse({
         // (#1124) both trending calls failed. The genres and decades still
         // work, so the section offers the one thing it can: asking again.
         <section aria-labelledby="search-trending">
-          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE} text-ink`}>
             Trending this week
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -1080,7 +1079,7 @@ function SearchBrowse({
       )}
       {trendingStatus === "ready" && trending !== null && trending.length > 0 && (
         <section aria-labelledby="search-trending">
-          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
+          <h2 id="search-trending" className={`mb-3 ${SECTION_TITLE} text-ink`}>
             Trending this week
           </h2>
           <PosterGrid density="results">{trending.map(renderCard)}</PosterGrid>

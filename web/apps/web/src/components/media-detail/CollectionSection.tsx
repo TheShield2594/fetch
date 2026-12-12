@@ -101,7 +101,7 @@ function FranchiseRow({
   return (
     <div data-testid="collection-section">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className={`flex min-w-0 items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h3 className={`flex min-w-0 items-center gap-2 ${KICKER} text-ink-mute`}>
           <Layers className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
           <span className="truncate">Part of {collection.name}</span>
         </h3>

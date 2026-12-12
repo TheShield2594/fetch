@@ -185,8 +185,7 @@ export function PreferencesSettings() {
               return (
                 <label
                   key={provider.key}
-                  className={`flex items-center gap-2 py-1 text-sm [@media(pointer:coarse)]:min-h-11 ${full ? "opacity-60" : "cursor-pointer"}`}
-                  style={{ color: "var(--text)" }}
+                  className={`flex items-center gap-2 py-1 text-sm [@media(pointer:coarse)]:min-h-11 ${full ? "opacity-60" : "cursor-pointer"} text-ink`}
                 >
                   <input
                     type="checkbox"

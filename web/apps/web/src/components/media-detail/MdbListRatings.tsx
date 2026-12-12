@@ -106,7 +106,7 @@ export function MdbListRatings({
 }) {
   return (
     <div>
-      <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Ratings</h3>
+      <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Ratings</h3>
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Ratings from MDBList">
         {ratings.map((rating) => {
           const value = formatValue(rating.source, rating.value);

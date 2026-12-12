@@ -19,7 +19,7 @@ export function CastSection({ cast, loading }: { cast: CastMember[]; loading: bo
   if (loading) {
     return (
       <div>
-        <h3 className={`mb-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>Cast</h3>
+        <h3 className={`mb-2 ${KICKER} text-ink-mute`}>Cast</h3>
         <div className="flex gap-3 overflow-hidden">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="flex-none w-24 space-y-1">
@@ -37,7 +37,7 @@ export function CastSection({ cast, loading }: { cast: CastMember[]; loading: bo
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className={`flex items-center gap-2 ${KICKER}`} style={{ color: "var(--text-mute)" }}>
+        <h3 className={`flex items-center gap-2 ${KICKER} text-ink-mute`}>
           <User className="h-3.5 w-3.5" /> Cast
         </h3>
         <ScrollArrows

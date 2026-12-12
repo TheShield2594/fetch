@@ -540,7 +540,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             {shownResults.length > 0 && (
               <div className="px-2 pb-2" role="group" aria-label={query.trim() ? "Titles" : "Recent titles"}>
                 {query.trim() && (
-                  <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+                  <p aria-hidden="true" className={`px-2 pb-1 ${MICRO_LABEL} text-ink-mute`}>
                     Titles
                   </p>
                 )}
@@ -580,7 +580,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
             <div className="px-2" role="group" aria-label="Navigate">
               {visibleActions.length > 0 && (
-                <p aria-hidden="true" className={`px-2 pb-1 pt-1 ${MICRO_LABEL}`} style={{ color: "var(--text-mute)" }}>
+                <p aria-hidden="true" className={`px-2 pb-1 pt-1 ${MICRO_LABEL} text-ink-mute`}>
                   Navigate
                 </p>
               )}

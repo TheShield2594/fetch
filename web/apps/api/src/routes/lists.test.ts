@@ -148,6 +148,60 @@ describe("lists routes", () => {
     smartLists.ensureFresh.mockResolvedValue(undefined);
   });
 
+  describe("request checks", () => {
+    const LIST_ID = "33333333-3333-4333-8333-333333333333";
+
+    it.each([
+      ["PUT", "/lists/not-a-uuid/link", { provider: "trakt", remoteId: "1" }],
+      ["DELETE", "/lists/not-a-uuid/link", undefined],
+      ["POST", "/lists/not-a-uuid/link/sync", undefined],
+      ["DELETE", "/lists/not-a-uuid", undefined],
+      ["GET", "/lists/not-a-uuid/uses", undefined],
+      ["POST", "/lists/not-a-uuid/duplicate", undefined],
+      ["GET", "/lists/not-a-uuid/art", undefined],
+      ["PATCH", "/lists/not-a-uuid", { name: "x" }],
+      ["PUT", "/lists/not-a-uuid/order", { from: [] }],
+    ] as const)("refuses a malformed id on %s %s", async (method, url, payload) => {
+      const app = await buildApp();
+      const res = await app.inject(payload ? { method, url, payload } : { method, url });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "id must be a valid UUID" });
+      expect(prismaMock.list.findFirst).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["POST", "/lists/not-a-uuid/items/remove", { items: [] }],
+      ["POST", "/lists/not-a-uuid/items/add", { items: [] }],
+      ["DELETE", "/lists/not-a-uuid/items/movie/tt1", undefined],
+      ["GET", "/lists/not-a-uuid/items", undefined],
+      ["POST", "/lists/not-a-uuid/items", { type: "movie", imdbId: "tt0111161" }],
+    ] as const)("refuses a malformed listId on %s %s", async (method, url, payload) => {
+      const app = await buildApp();
+      const res = await app.inject(payload ? { method, url, payload } : { method, url });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "listId must be a valid UUID" });
+    });
+
+    it("still marks the deprecated untyped item delete on its 400", async () => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "DELETE", url: "/lists/not-a-uuid/items/tt1" });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: "listId must be a valid UUID" });
+      expect(res.headers.deprecation).toBeDefined();
+    });
+
+    it.each([
+      `/lists?fields=summary&fields=summary`,
+      `/lists/${LIST_ID}/items?limit=1&limit=2`,
+      `/items/tt1/lists?type=movie&type=series`,
+    ])("refuses a repeated query field: %s", async (url) => {
+      const app = await buildApp();
+      const res = await app.inject({ method: "GET", url });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/ must be given at most once$/);
+    });
+  });
+
   describe("POST /lists", () => {
     it("creates a list scoped to the calling profile", async () => {
       prismaMock.list.create.mockResolvedValue(listRow({ name: "Weekend", kind: "custom" }));

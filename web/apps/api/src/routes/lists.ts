@@ -14,6 +14,7 @@ import { resolveProfile } from "../lib/profile.js";
 import {
   isListLinkProvider,
   LIST_LINK_PROVIDERS,
+  type ListLinkProvider,
   linkList,
   ListLinkError,
   listLinkTargets,
@@ -24,6 +25,7 @@ import {
   unlinkList,
 } from "../lib/list-links.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
+import { stringParams, stringQuery, uuidSchema } from "../lib/request-schema.js";
 import { refuseCollaborator, requireListAccess, sharedListFor } from "../lib/list-access.js";
 import { listCatalogId, listOrderFingerprint } from "@fetch/shared";
 import { getAddonConfig } from "../lib/addon.js";
@@ -235,6 +237,28 @@ const refuseSmart = (reply: FastifyReply, list: { kind: ListKind }) =>
 // index (PUT /lists/order) and deletable like any of its own.
 const OWN_LIST_KINDS = [ListKind.custom, ListKind.smart];
 
+const BY_ID = {
+  schema: { params: { type: "object", required: ["id"], properties: { id: uuidSchema } } },
+} as const;
+
+/** `:listId` as a UUID, beside the route's other params as strings. */
+const listParams = (...others: string[]) => ({
+  type: "object",
+  required: ["listId", ...others],
+  properties: {
+    listId: uuidSchema,
+    ...Object.fromEntries(others.map((name) => [name, { type: "string" }])),
+  },
+});
+const BY_LIST_ID = { schema: { params: listParams() } };
+
+// The same "provider must be one of: …" the handler used to send.
+const providerParamsSchema = {
+  type: "object",
+  required: ["provider"],
+  properties: { provider: { type: "string", enum: LIST_LINK_PROVIDERS } },
+} as const;
+
 const listsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -318,7 +342,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // the cover query ranks every item of every list the profile has. The lists
   // index, the one page that draws covers, asks without it. A summary still
   // carries `covers` (empty) so the shape is the same either way.
-  app.get<{ Querystring: { fields?: string } }>("/lists", async (request, reply) => {
+  app.get<{ Querystring: { fields?: string } }>("/lists", { schema: { querystring: stringQuery("fields") } }, async (request, reply) => {
     const { fields } = request.query ?? {};
     if (fields !== undefined && fields !== "summary") {
       return reply.code(400).send({ error: "fields must be: summary" });
@@ -464,10 +488,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(502).send({ error: error instanceof Error ? error.message : "The service didn't answer" });
   };
 
-  app.get<{ Params: { provider: string } }>("/lists/link-targets/:provider", async (request, reply) => {
-    if (!isListLinkProvider(request.params.provider)) {
-      return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
-    }
+  const linkTargetOptions = { schema: { params: providerParamsSchema } };
+  app.get<{ Params: { provider: ListLinkProvider } }>("/lists/link-targets/:provider", linkTargetOptions, async (request, reply) => {
     try {
       return { lists: await listLinkTargets(requireProfileId(request), request.params.provider, request.log) };
     } catch (error) {
@@ -475,10 +497,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.put<{ Params: { id: string }; Body: { provider?: unknown; remoteId?: unknown } | undefined }>("/lists/:id/link", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.put<{ Params: { id: string }; Body: { provider?: unknown; remoteId?: unknown } | undefined }>("/lists/:id/link", BY_ID, async (request, reply) => {
     const body = request.body ?? {};
     if (!isListLinkProvider(body.provider)) {
       return reply.code(400).send({ error: `provider must be one of: ${LIST_LINK_PROVIDERS.join(", ")}` });
@@ -505,20 +524,14 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Unlinking leaves both lists exactly as they are.
-  app.delete<{ Params: { id: string } }>("/lists/:id/link", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.delete<{ Params: { id: string } }>("/lists/:id/link", BY_ID, async (request, reply) => {
     if (await refuseCollaborator(reply, request.params.id, requireProfileId(request))) return reply;
     const removed = await unlinkList(requireProfileId(request), request.params.id);
     if (!removed) return reply.code(404).send({ error: "This list isn't linked" });
     return reply.code(204).send();
   });
 
-  app.post<{ Params: { id: string } }>("/lists/:id/link/sync", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.post<{ Params: { id: string } }>("/lists/:id/link/sync", BY_ID, async (request, reply) => {
     const link = await prisma.listLink.findFirst({ where: { listId: request.params.id, profileId: requireProfileId(request) } });
     if (!link) {
       if (await refuseCollaborator(reply, request.params.id, requireProfileId(request))) return reply;
@@ -532,10 +545,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     }
   });
 
-  app.delete<{ Params: { id: string } }>("/lists/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.delete<{ Params: { id: string } }>("/lists/:id", BY_ID, async (request, reply) => {
 
     // The owner's alone (#1016): a collaborator can leave the list, not delete it.
     const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
@@ -591,10 +601,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // confirmation to say so (#997): the Home folders it fills, whether it is a
   // row on the TV's Home, a catalog in Stremio, and whether a link to it is
   // out.
-  app.get<{ Params: { id: string } }>("/lists/:id/uses", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.get<{ Params: { id: string } }>("/lists/:id/uses", BY_ID, async (request, reply) => {
     const profileId = requireProfileId(request);
     // About the owner's TV and Stremio, so the owner's alone (#1016).
     const found = await requireListAccess(reply, request.params.id, profileId, "owner");
@@ -625,10 +632,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // Never the source's Trakt or MDBList link, its share link, or the places it
   // shows up (a Home folder, its TV row, a Stremio catalog): those are about
   // the source list.
-  app.post<{ Params: { id: string } }>("/lists/:id/duplicate", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.post<{ Params: { id: string } }>("/lists/:id/duplicate", BY_ID, async (request, reply) => {
     const profileId = requireProfileId(request);
     const sourceSelect = {
       name: true,
@@ -702,10 +706,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // backgrounds of the list's titles, in the list's own manual order, each
   // with the title's name for its label. Only https art, the only kind
   // PATCH accepts, and one choice per address.
-  app.get<{ Params: { id: string } }>("/lists/:id/art", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.get<{ Params: { id: string } }>("/lists/:id/art", BY_ID, async (request, reply) => {
     // For the cover and backdrop pickers, which only the owner has (#1016).
     const found = await requireListAccess(reply, request.params.id, requireProfileId(request), "owner");
     if (!found) return reply;
@@ -744,10 +745,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     backdropUrl?: unknown;
     rules?: unknown;
   } | null;
-  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.patch<{ Params: { id: string }; Body: EditListBody }>("/lists/:id", BY_ID, async (request, reply) => {
 
     const required = "name, description, sortMode, ranked, coverUrl, backdropUrl or rules is required";
     if (!request.body || typeof request.body !== "object") {
@@ -902,10 +900,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
         AND li."imdbId" = v."imdbId"
     `);
 
-  app.put<{ Params: { id: string }; Body: { from?: unknown; expected?: unknown; append?: unknown } | null }>("/lists/:id/order", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.id)) {
-      return reply.code(400).send({ error: "id must be a valid UUID" });
-    }
+  app.put<{ Params: { id: string }; Body: { from?: unknown; expected?: unknown; append?: unknown } | null }>("/lists/:id/order", BY_ID, async (request, reply) => {
     const refs = parseItemRefs(request.body, MAX_REORDER_ITEMS);
     if (typeof refs === "string") return reply.code(400).send({ error: refs });
     const { from, expected, append } = request.body ?? {};
@@ -1051,10 +1046,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // delete would send it.
   app.post<{ Params: { listId: string }; Body: unknown }>(
     "/lists/:listId/items/remove",
+    BY_LIST_ID,
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.listId)) {
-        return reply.code(400).send({ error: "listId must be a valid UUID" });
-      }
       const refs = parseItemRefs(request.body, MAX_BULK_ITEMS);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
@@ -1187,10 +1180,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // single add would send it, in the background.
   app.post<{ Params: { listId: string }; Body: unknown }>(
     "/lists/:listId/items/add",
+    BY_LIST_ID,
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.listId)) {
-        return reply.code(400).send({ error: "listId must be a valid UUID" });
-      }
       const refs = parseBulkAdd(request.body);
       if (typeof refs === "string") return reply.code(400).send({ error: refs });
 
@@ -1282,6 +1273,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
     Body: { type?: unknown; imdbId?: unknown; title?: unknown; poster?: unknown; addedAt?: unknown } | null;
   }>(
     "/lists/:listId/items",
+    { schema: { params: stringParams("listId") } },
     async (request, reply) => {
       if (!request.body || typeof request.body !== "object") {
         return reply.code(400).send({ error: "type and imdbId are required" });
@@ -1368,10 +1360,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { listId: string; type: string; imdbId: string } }>(
     "/lists/:listId/items/:type/:imdbId",
+    { schema: { params: listParams("type", "imdbId") } },
     async (request, reply) => {
-      if (!UUID_V4_PATTERN.test(request.params.listId)) {
-        return reply.code(400).send({ error: "listId must be a valid UUID" });
-      }
 
       const type = request.params.type;
       if (!Object.values(ListItemType).includes(type as ListItemType)) {
@@ -1408,6 +1398,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { listId: string; imdbId: string }; Querystring: { type?: string } }>(
     "/lists/:listId/items/:imdbId",
+    { schema: { params: stringParams("listId", "imdbId"), querystring: stringQuery("type") } },
     async (request, reply) => {
       // The typed route above says the type instead of inferring it, and nothing in
       // this repository calls this untyped form any more; api.md still documents it,
@@ -1578,74 +1569,75 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   app.get<{
     Params: { listId: string };
     Querystring: { type?: string; limit?: string; cursor?: string };
-  }>("/lists/:listId/items", async (request, reply) => {
-    if (!UUID_V4_PATTERN.test(request.params.listId)) {
-      return reply.code(400).send({ error: "listId must be a valid UUID" });
-    }
+  }>(
+    "/lists/:listId/items",
+    { schema: { params: listParams(), querystring: stringQuery("type", "limit", "cursor") } },
+    async (request, reply) => {
 
-    const typeFilter = request.query.type;
-    if (typeFilter !== undefined && !Object.values(ListItemType).includes(typeFilter as ListItemType)) {
-      return reply.code(400).send({ error: "type must be one of: movie, series" });
-    }
-
-    // Paging is opt-in. The list page in the web app renders a whole list in one
-    // request and has no paging UI of its own, so an absent `limit` keeps the
-    // original behaviour of returning everything rather than silently truncating
-    // every existing caller to a default page.
-    let take: number | null = null;
-    if (request.query.limit !== undefined) {
-      const parsed = Number(request.query.limit);
-      if (!Number.isInteger(parsed) || parsed < 1) {
-        return reply.code(400).send({ error: "limit must be a positive integer" });
+      const typeFilter = request.query.type;
+      if (typeFilter !== undefined && !Object.values(ListItemType).includes(typeFilter as ListItemType)) {
+        return reply.code(400).send({ error: "type must be one of: movie, series" });
       }
-      take = Math.min(parsed, MAX_LIST_ITEMS_PAGE);
+
+      // Paging is opt-in. The list page in the web app renders a whole list in one
+      // request and has no paging UI of its own, so an absent `limit` keeps the
+      // original behaviour of returning everything rather than silently truncating
+      // every existing caller to a default page.
+      let take: number | null = null;
+      if (request.query.limit !== undefined) {
+        const parsed = Number(request.query.limit);
+        if (!Number.isInteger(parsed) || parsed < 1) {
+          return reply.code(400).send({ error: "limit must be a positive integer" });
+        }
+        take = Math.min(parsed, MAX_LIST_ITEMS_PAGE);
+      }
+
+      let cursor: ListItemCursor | null = null;
+      if (request.query.cursor !== undefined) {
+        cursor = decodeListItemCursor(request.query.cursor);
+        if (!cursor) return reply.code(400).send({ error: "cursor is not a valid pagination cursor" });
+      }
+
+      // The owner, or any profile it is shared with (#1016).
+      const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "view");
+      if (!found) return reply;
+      const { list } = found;
+      // A smart list's results a day old are resolved again first (#1274).
+      await ensureFresh(list, request.log);
+
+      // In the list's own sort (#1190). The cursor names the last row served,
+      // and each sort is a total order, so the next page starts right after it
+      // whichever sort the list is in.
+      const where = {
+        listId: request.params.listId,
+        ...(typeFilter ? { type: typeFilter as ListItemType } : {}),
+      };
+      const orderBy = listItemOrderBy(list.sortMode);
+      const page = orderBy
+        ? await prisma.listItem.findMany({
+            where,
+            orderBy,
+            // One row past the page answers "is there more?" without a second COUNT
+            // over the same rows.
+            ...(take !== null ? { take: take + 1 } : {}),
+            ...(cursor
+              ? {
+                  cursor: { listId_type_imdbId: { listId: request.params.listId, ...cursor } },
+                  skip: 1,
+                }
+              : {}),
+          })
+        : await sortedByMetadataPage(list.id, list.sortMode, typeFilter as ListItemType | undefined, take, cursor);
+
+      const listItems = take !== null && page.length > take ? page.slice(0, take) : page;
+      const hasMore = listItems.length < page.length;
+
+      const items = await withMetadata(listItems);
+
+      const last = listItems[listItems.length - 1];
+      return { items, ...(hasMore && last ? { nextCursor: encodeListItemCursor(last) } : {}) };
     }
-
-    let cursor: ListItemCursor | null = null;
-    if (request.query.cursor !== undefined) {
-      cursor = decodeListItemCursor(request.query.cursor);
-      if (!cursor) return reply.code(400).send({ error: "cursor is not a valid pagination cursor" });
-    }
-
-    // The owner, or any profile it is shared with (#1016).
-    const found = await requireListAccess(reply, request.params.listId, requireProfileId(request), "view");
-    if (!found) return reply;
-    const { list } = found;
-    // A smart list's results a day old are resolved again first (#1274).
-    await ensureFresh(list, request.log);
-
-    // In the list's own sort (#1190). The cursor names the last row served,
-    // and each sort is a total order, so the next page starts right after it
-    // whichever sort the list is in.
-    const where = {
-      listId: request.params.listId,
-      ...(typeFilter ? { type: typeFilter as ListItemType } : {}),
-    };
-    const orderBy = listItemOrderBy(list.sortMode);
-    const page = orderBy
-      ? await prisma.listItem.findMany({
-          where,
-          orderBy,
-          // One row past the page answers "is there more?" without a second COUNT
-          // over the same rows.
-          ...(take !== null ? { take: take + 1 } : {}),
-          ...(cursor
-            ? {
-                cursor: { listId_type_imdbId: { listId: request.params.listId, ...cursor } },
-                skip: 1,
-              }
-            : {}),
-        })
-      : await sortedByMetadataPage(list.id, list.sortMode, typeFilter as ListItemType | undefined, take, cursor);
-
-    const listItems = take !== null && page.length > take ? page.slice(0, take) : page;
-    const hasMore = listItems.length < page.length;
-
-    const items = await withMetadata(listItems);
-
-    const last = listItems[listItems.length - 1];
-    return { items, ...(hasMore && last ? { nextCursor: encodeListItemCursor(last) } : {}) };
-  });
+  );
 
   // `?include=shared` (#1016) adds the lists shared with this profile that
   // hold the title, each marked `shared: true`, for the web app's Add to list.
@@ -1653,6 +1645,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
   // client expects.
   app.get<{ Params: { imdbId: string }; Querystring: { type?: string; include?: string } }>(
     "/items/:imdbId/lists",
+    { schema: { params: stringParams("imdbId"), querystring: stringQuery("type", "include") } },
     async (request) => {
       const { imdbId } = request.params;
       const typeFilter = request.query.type;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, InjectOptions } from "fastify";
 import { Prisma } from "@prisma/client";
 import { buildRouteApp } from "../lib/test-fixtures/route-app.js";
 import { first } from "../lib/test-fixtures/present.js";
@@ -267,6 +267,48 @@ describe("ratings routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(first(prismaMock.rating.findMany.mock.calls, "prismaMock.rating.findMany call")[0]).not.toHaveProperty("skip");
+    });
+  });
+
+  // #1434: what each route refuses, now declared as a schema. The type's
+  // sentence and the hand-written ones are unchanged.
+  describe("request checks", () => {
+    const cases: [string, InjectOptions, string][] = [
+      ["no body", { method: "POST", url: "/ratings" }, "body must be an object"],
+      ["a missing imdbId", { method: "POST", url: "/ratings", payload: { type: "movie", rating: 8 } }, "imdbId is required"],
+      ["a blank imdbId", { method: "POST", url: "/ratings", payload: { imdbId: " ", type: "movie", rating: 8 } }, "imdbId is required"],
+      [
+        "an unknown type",
+        { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "book", rating: 8 } },
+        "type must be one of: movie, series, season, episode",
+      ],
+      ["a rating that isn't a number", { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: "8" } }, "rating must be a number"],
+      [
+        "a rating out of range",
+        { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 11 } },
+        "rating must be a number between 1 and 10",
+      ],
+      ["a note that isn't a string", { method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 8, note: 3 } }, "note must be a string"],
+      ["an unknown type in the path", { method: "GET", url: "/ratings/book/tt1" }, "type must be one of: movie, series, season, episode"],
+      ["an unknown type in the list filter", { method: "GET", url: "/ratings?type=book" }, "type must be one of: movie, series, season, episode"],
+    ];
+
+    it.each(cases)("refuses %s", async (_name, request, error) => {
+      const app = await buildApp();
+      const res = await app.inject(request);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error });
+      expect(prismaMock.rating.upsert).not.toHaveBeenCalled();
+      expect(prismaMock.rating.findMany).not.toHaveBeenCalled();
+    });
+
+    it("still takes a null note", async () => {
+      prismaMock.rating.upsert.mockResolvedValue(row());
+      const app = await buildApp();
+      const res = await app.inject({ method: "POST", url: "/ratings", payload: { imdbId: "tt1", type: "movie", rating: 8, note: null } });
+
+      expect(res.statusCode).toBe(200);
     });
   });
 });

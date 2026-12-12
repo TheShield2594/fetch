@@ -446,6 +446,21 @@ describe("collections routes", () => {
       expect(guardedFetch).not.toHaveBeenCalled();
     });
 
+    it("refuses no address, or one that isn't a string, before fetching", async () => {
+      const app = await buildApp();
+      const url = "/collections/addon-manifest";
+
+      const none = await app.inject({ method: "POST", url, headers });
+      const numeric = await app.inject({ method: "POST", url, headers, payload: { manifestUrl: 5 } });
+
+      expect(none.json()).toEqual({
+        error: "That isn't an addon address. It should start with https:// (or stremio://).",
+      });
+      expect(numeric.statusCode).toBe(400);
+      expect(numeric.json()).toEqual({ error: "manifestUrl must be a string" });
+      expect(guardedFetch).not.toHaveBeenCalled();
+    });
+
     it("passes on a blocked address as a refusal", async () => {
       guardedFetch.mockResolvedValue(null);
       const app = await buildApp();
@@ -515,8 +530,22 @@ describe("collections routes", () => {
     const noQuery = await app.inject({ method: "GET", url: "/collections/tmdb-search?kind=company&q=%20", headers });
 
     expect(badKind.statusCode).toBe(400);
+    expect(badKind.json().error).toMatch(/^kind must be one of: /);
     expect(noQuery.statusCode).toBe(400);
+    expect(noQuery.json()).toEqual({ error: "q is required (at most 100 characters)" });
     expect(tmdbEntities).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing kind, and a watch-provider list for an unknown type, with the same sentences", async () => {
+    const app = await buildApp();
+
+    const noKind = await app.inject({ method: "GET", url: "/collections/tmdb-search?q=hbo", headers });
+    const badType = await app.inject({ method: "GET", url: "/collections/watch-providers?type=series", headers });
+    const noType = await app.inject({ method: "GET", url: "/collections/watch-providers", headers });
+
+    expect(noKind.json().error).toMatch(/^kind must be one of: /);
+    expect(badType.json()).toEqual({ error: "type must be one of: movie, tv" });
+    expect(noType.json()).toEqual({ error: "type must be one of: movie, tv" });
   });
 
   it("searches TMDB keywords by name", async () => {

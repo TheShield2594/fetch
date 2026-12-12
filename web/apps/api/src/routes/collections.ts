@@ -20,6 +20,7 @@ import { badgePackUrlForLog, fetchBadgePack, normalizeBadgePackUrl } from "../li
 import { fetchHomeFoldersFile, homeFoldersUrlForLog, normalizeHomeFoldersUrl } from "../lib/home-folders-file.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
+import { optionalBody } from "../lib/request-schema.js";
 
 const PREVIEW_LIMIT = 20;
 
@@ -185,6 +186,28 @@ const writeCollections = async (request: FastifyRequest<{ Body: CollectionsBody 
   return saved(row.version);
 };
 
+
+// The searches' kind and type are refused as they always were, by the enum;
+// a missing one is the handler's, which says the same.
+const tmdbSearchQuerySchema = {
+  type: "object",
+  properties: { kind: { type: "string", enum: TMDB_ENTITY_KINDS }, q: { type: "string" } },
+} as const;
+
+const watchProvidersQuerySchema = {
+  type: "object",
+  properties: { type: { type: "string", enum: ["movie", "tv"] } },
+} as const;
+
+// An address the server fetches. Typed only: a bad or over-long one keeps the
+// handler's sentence, which says what an address should look like.
+const urlBodySchema = (field: string) => ({
+  type: "object",
+  properties: { [field]: { type: "string" } },
+});
+
+// `source` is checked by validateSource, which names what each kind needs.
+const previewBodySchema = { type: "object", properties: { source: { type: "object" } } } as const;
 const collectionsRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -193,12 +216,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
   // People, studios and film collections by name, so the builder can pick a
   // TMDB source instead of asking for its numeric id.
-  app.get<{ Querystring: { kind?: string; q?: string } }>(
+  app.get<{ Querystring: { kind?: TmdbEntityKind; q?: string } }>(
     "/collections/tmdb-search",
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    { schema: { querystring: tmdbSearchQuerySchema }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const kind = request.query.kind as TmdbEntityKind | undefined;
-      if (!kind || !TMDB_ENTITY_KINDS.includes(kind)) {
+      const { kind } = request.query;
+      if (!kind) {
         return reply.code(400).send({ error: `kind must be one of: ${TMDB_ENTITY_KINDS.join(", ")}` });
       }
       const q = request.query.q?.trim() ?? "";
@@ -218,12 +241,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   // the Discover builder's "Streaming on" and "Not on" pickers. Provider ids
   // only mean something with a `watch_region`, so the answer says which region
   // it is for, and the builder saves that with the ids.
-  app.get<{ Querystring: { type?: string } }>(
+  app.get<{ Querystring: { type?: "movie" | "tv" } }>(
     "/collections/watch-providers",
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    { schema: { querystring: watchProvidersQuerySchema }, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const type = request.query.type;
-      if (type !== "movie" && type !== "tv") return reply.code(400).send({ error: "type must be one of: movie, tv" });
+      const { type } = request.query;
+      if (!type) return reply.code(400).send({ error: "type must be one of: movie, tv" });
       const region = await getRegionSetting(await ownerForRequest(request));
       // No key surfaces as 503 `tmdb_not_configured` from the app's error handler.
       const tmdb = await getTmdb();
@@ -245,12 +268,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   // rather than by the browser, whose Content-Security-Policy can't name every
   // host a community addon lives on; installing an addon on the TV list
   // (`POST /profiles/:id/addons`) reads it the same way, under the same rules.
-  app.post<{ Body: { manifestUrl?: unknown } | undefined }>(
+  app.post<{ Body: { manifestUrl?: string } }>(
     "/collections/addon-manifest",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    { ...optionalBody(urlBodySchema("manifestUrl")), config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = request.body?.manifestUrl;
-      const base = typeof raw === "string" && raw.length <= 2048 ? addonBase(raw) : null;
+      const raw = request.body.manifestUrl;
+      const base = raw !== undefined && raw.length <= 2048 ? addonBase(raw) : null;
       const manifestUrl = base ? normalizeManifestUrl(`${base}/manifest.json`) : null;
       if (!base || !manifestUrl) {
         return reply.code(400).send({ error: "That isn't an addon address. It should start with https:// (or stremio://)." });
@@ -267,12 +290,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
   // A stream badge pack file, fetched for the website's badge settings, which
   // parses it with the TV's rules. Through the server for the reason above.
-  app.post<{ Body: { url?: unknown } | undefined }>(
+  app.post<{ Body: { url?: string } }>(
     "/collections/badge-pack",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    { ...optionalBody(urlBodySchema("url")), config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = request.body?.url;
-      const packUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeBadgePackUrl(raw) : null;
+      const raw = request.body.url;
+      const packUrl = raw !== undefined && raw.length <= 2048 ? normalizeBadgePackUrl(raw) : null;
       if (!packUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
       }
@@ -287,12 +310,12 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
 
   // A Home folders file at a web address, for the website's Import
   // (lib/home-folders-file.ts): the browser can't fetch other sites itself.
-  app.post<{ Body: { url?: unknown } | undefined }>(
+  app.post<{ Body: { url?: string } }>(
     "/collections/import-url",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    { ...optionalBody(urlBodySchema("url")), config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const raw = request.body?.url;
-      const fileUrl = typeof raw === "string" && raw.length <= 2048 ? normalizeHomeFoldersUrl(raw) : null;
+      const raw = request.body.url;
+      const fileUrl = raw !== undefined && raw.length <= 2048 ? normalizeHomeFoldersUrl(raw) : null;
       if (!fileUrl) {
         return reply.code(400).send({ error: "That isn't a web address. It should start with https://." });
       }
@@ -308,11 +331,11 @@ const collectionsRoutes: FastifyPluginAsync = async (app) => {
   // The first page of one source, so the website's builder can show what a row
   // will hold before it is saved. An addon catalog is read from the address the
   // source carries (`addonUrl`): the server doesn't know the TV's addons.
-  app.post<{ Body: { source?: unknown } | undefined }>(
+  app.post<{ Body: { source?: Record<string, unknown> } }>(
     "/collections/preview",
-    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    { ...optionalBody(previewBodySchema), config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const source = request.body?.source as PreviewSource | undefined;
+      const source = request.body.source as PreviewSource | undefined;
       const invalid = validateSource(source, "source");
       if (invalid || !source) return reply.code(400).send({ error: invalid ?? "source is required" });
 

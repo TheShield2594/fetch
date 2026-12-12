@@ -275,7 +275,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
   return (
     <form onSubmit={submit} className="max-w-2xl space-y-4" noValidate>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+        <legend className="text-sm font-semibold text-ink">
           Addons to share
         </legend>
         {candidates.addonsLocked ? (
@@ -301,7 +301,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
                       onChange={(event) => toggle(addon.id, event.target.checked)}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                      <span className="block text-sm font-medium text-ink">
                         {addon.name}
                       </span>
                       {keyed && (
@@ -326,7 +326,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
 
       {folderRows.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <legend className="text-sm font-semibold text-ink">
             Home folders to share
           </legend>
           <ul className="space-y-1.5">
@@ -341,7 +341,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
                     onChange={(event) => toggleRow(row.id, event.target.checked)}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>
+                    <span className="block text-sm font-medium text-ink">
                       {row.title || "Untitled row"}
                     </span>
                     <span className="mt-0.5 block text-xs" style={hint}>
@@ -360,7 +360,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
       )}
 
       {candidates.hasSettings && (
-        <label className="flex items-start gap-3 text-sm" style={{ color: "var(--text)" }}>
+        <label className="flex items-start gap-3 text-sm text-ink">
           <input
             type="checkbox"
             className="checkbox-control mt-0.5"
@@ -416,7 +416,7 @@ function CreatedLink({ share }: { share: SetupShare }) {
       style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       role="status"
     >
-      <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+      <p className="text-sm font-semibold text-ink">
         Your link is ready
       </p>
       {link && <CopyLinkField label="Link to your setup" url={link} />}
@@ -457,7 +457,7 @@ function OpenShareRow({ share, onStopped }: { share: SetupShare; onStopped: () =
     <li className="rounded-2xl border px-4 py-3" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-56">
-          <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <p className="text-sm font-semibold text-ink">
             {share.label}
           </p>
           <p className="mt-0.5 text-xs" style={hint}>

@@ -22,10 +22,10 @@ export function PairPage() {
       <PageHeader title="Sign in a TV" className="" />
       {pairedName ? (
         <div className="space-y-3">
-          <p ref={doneRef} tabIndex={-1} role="status" className="flex items-center gap-2 text-base focus:outline-none" style={{ color: "var(--text)" }}>
+          <p ref={doneRef} tabIndex={-1} role="status" className="flex items-center gap-2 text-base focus:outline-none text-ink">
             <CheckCircle2 aria-hidden="true" size={20} className="text-success" /> {pairedName} is signed in.
           </p>
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             The TV finishes on its own in a few seconds. You can sign it out at any time from the TV page.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -36,7 +36,7 @@ export function PairPage() {
         </div>
       ) : (
         <>
-          <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>
+          <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">
             {/* Without a code in the link there is nothing on screen to check
                 yet, so the first words say what to do instead. */}
             {initialCode.trim()

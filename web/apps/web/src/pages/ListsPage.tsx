@@ -477,18 +477,18 @@ function AddItemModal({
           r.poster ? (
             <Poster src={r.poster} alt="" className="h-full w-full" sizes="40px" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4" style={{ color: "var(--text-mute)" }} /></div>
+            <div className="flex h-full w-full items-center justify-center"><Film className="h-4 w-4 text-ink-mute" /></div>
           )
         }
         title={r.name}
         subtitle={<>{r.year ?? "Unknown"} &middot; {r.type}</>}
         trailing={
           pending ? (
-            <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none" style={{ color: "var(--text-mute)" }}>
+            <span role="status" aria-label={`Adding ${r.name}`} className="flex flex-none text-ink-mute">
               <DotSpinner size={16} />
             </span>
           ) : already ? (
-            <span className="flex flex-none items-center gap-1 text-2xs font-semibold" style={{ color: "var(--text-mute)" }}>
+            <span className="flex flex-none items-center gap-1 text-2xs font-semibold text-ink-mute">
               <Check className="h-4 w-4 text-success" />
               Added
             </span>
@@ -534,7 +534,7 @@ function AddItemModal({
               style={{ borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" }}
             />
             <div className="mt-2 flex items-center gap-2">
-              <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="min-w-0 flex-1 text-xs text-ink-mute">
                 IMDb ids, IMDb links or TMDB links, one per line, up to {MAX_PASTE_LINES}.
               </p>
               <button type="submit" disabled={pasteLineCount === 0 || resolving} className="btn-secondary btn-sm flex-none">
@@ -547,7 +547,7 @@ function AddItemModal({
       footer={
         waiting.length > 0 ? (
           <>
-            <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }} aria-live="polite">
+            <p className="min-w-0 flex-1 text-sm text-ink-dim" aria-live="polite">
               {plural(waiting.length, "title")} ticked
             </p>
             <button type="button" onClick={() => setTicked(new Map())} disabled={addingTicked} className="btn-secondary btn-sm">
@@ -574,15 +574,15 @@ function AddItemModal({
             <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{pasteError}</p>
           )}
           {pasted && pasted.results.length === 0 && (
-            <p className="py-4 text-center text-sm" style={{ color: "var(--text-mute)" }}>No titles found.</p>
+            <p className="py-4 text-center text-sm text-ink-mute">No titles found.</p>
           )}
           {pasted && <div className="space-y-1">{pasted.results.map(renderRow)}</div>}
           {pasted && pasted.skipped.length > 0 && (
             <div className="mt-3">
-              <p className="mb-1 text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+              <p className="mb-1 text-xs font-semibold text-ink-dim">
                 Skipped {plural(pasted.skipped.length, "line")}
               </p>
-              <ul aria-label="Skipped lines" className="space-y-0.5 text-xs" style={{ color: "var(--text-mute)" }}>
+              <ul aria-label="Skipped lines" className="space-y-0.5 text-xs text-ink-mute">
                 {pasted.skipped.map(({ line, reason }) => (
                   <li key={line} className="flex gap-2">
                     <span className="min-w-0 truncate font-mono">{line}</span>
@@ -596,9 +596,9 @@ function AddItemModal({
       ) : (
         <>
           {error && <p role="alert" className="mb-2 rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger">{error}</p>}
-          {searching && <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>Searching…</p>}
+          {searching && <p className="py-6 text-center text-sm text-ink-mute">Searching…</p>}
           {!searching && query.trim() && results.length === 0 && (
-            <p className="py-6 text-center text-sm" style={{ color: "var(--text-mute)" }}>No results found.</p>
+            <p className="py-6 text-center text-sm text-ink-mute">No results found.</p>
           )}
           <div className="space-y-1">{results.map(renderRow)}</div>
         </>
@@ -626,7 +626,7 @@ function ListCover({ covers, coverUrl }: { covers: readonly string[]; coverUrl?:
         className="flex aspect-poster items-center justify-center rounded-2xl"
         style={{ background: "var(--surface)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
       >
-        <FolderOpen className="h-10 w-10" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+        <FolderOpen className="h-10 w-10 text-ink-mute" aria-hidden="true" />
       </div>
     );
   }
@@ -702,13 +702,13 @@ function ListCardBody({ list }: { list: CatalogList }) {
       <div className="transition-transform duration-base group-hover:scale-[1.03]">
         <ListCover covers={list.covers ?? []} coverUrl={list.coverUrl} />
       </div>
-      <p className="mt-2 truncate text-footnote font-semibold" style={{ color: "var(--text)" }}>{listDisplayName(list)}</p>
-      <p className="meta truncate" style={{ color: "var(--text-mute)" }}>
+      <p className="mt-2 truncate text-footnote font-semibold text-ink">{listDisplayName(list)}</p>
+      <p className="meta truncate text-ink-mute">
         {plural(list.itemCount, "title")}
       </p>
       <ListBadges list={list} />
       {list.description && (
-        <p className="mt-0.5 line-clamp-2 text-2xs leading-snug" style={{ color: "var(--text-dim)" }}>
+        <p className="mt-0.5 line-clamp-2 text-2xs leading-snug text-ink-dim">
           {list.description}
         </p>
       )}
@@ -821,7 +821,7 @@ function ListsIndex({
           className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
           style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
         >
-          <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="min-w-0 flex-1 text-sm text-ink-dim">
             Drag your lists, or use the arrows, to arrange them. The watchlist and the collection stay first.
           </p>
           <button type="button" onClick={() => setDraft(null)} disabled={saving} className="btn-secondary btn-sm">
@@ -912,7 +912,7 @@ function DeleteListConsequences({ uses, sharedNow }: { uses: ListUses | null; sh
   if (uses ? uses.shared : sharedNow) lines.push("Its share link stops working for anyone who has it.");
   if (lines.length === 0) return null;
   return (
-    <ul className="mb-3 list-disc space-y-0.5 pl-5 text-xs" style={{ color: "var(--text-mute)" }} aria-label="Also removed">
+    <ul className="mb-3 list-disc space-y-0.5 pl-5 text-xs text-ink-mute" aria-label="Also removed">
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
@@ -1823,7 +1823,7 @@ function ListView({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className={`truncate ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>{listDisplayName(list)}</h2>
-            <p className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>
+            <p className="meta-row mt-1 text-ink-mute">
               {loadingItems ? plural(list.itemCount, "title") : plural(items.length, "title")}
               {isSmart && " · Fills itself from TMDB · refreshed daily"}
               {list.owner && ` · Shared by ${list.owner.name} · ${canEdit ? "Can edit" : "Can view"}`}
@@ -2007,7 +2007,7 @@ function ListView({
           </div>
         </div>
         {list.description && (
-          <p className="mt-2 max-w-prose text-sm" style={{ color: "var(--text-dim)" }}>{list.description}</p>
+          <p className="mt-2 max-w-prose text-sm text-ink-dim">{list.description}</p>
         )}
       </div>
 
@@ -2017,7 +2017,7 @@ function ListView({
             <AlertTriangle className="h-4 w-4 flex-none text-danger" />
             <p role="alert" className="text-xs font-semibold text-danger">Delete "{list.name}"?</p>
           </div>
-          <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+          <p className="mb-2 text-xs text-ink-mute">
             This will remove the list and all its items.
             {list.kind === "custom" && list.link && ` Its ${LIST_LINK_SERVICE_NAMES[list.link.provider]} list is kept.`}
           </p>
@@ -2045,10 +2045,10 @@ function ListView({
             // A linked list passes what it gains on to Trakt or MDBList, so
             // that is said before anything is added.
             <>
-              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+              <p className="mb-1 text-sm font-semibold text-ink">
                 Merge into “{mergeConfirm.name}”?
               </p>
-              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="mb-2 text-xs text-ink-mute">
                 This also adds the titles to your linked {mergeConfirm.link ? LIST_LINK_SERVICE_NAMES[mergeConfirm.link.provider] : ""} list.
               </p>
               <div className="flex gap-2">
@@ -2062,10 +2062,10 @@ function ListView({
             </>
           ) : (
             <>
-              <p className="mb-1 text-sm font-semibold" style={{ color: "var(--text)" }}>
+              <p className="mb-1 text-sm font-semibold text-ink">
                 Merge “{listDisplayName(list)}” into…
               </p>
-              <p className="mb-2 text-xs" style={{ color: "var(--text-mute)" }}>
+              <p className="mb-2 text-xs text-ink-mute">
                 Its titles go on the end of the list you pick, in this list's order. Titles already there are skipped, and this list stays as it is.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -2100,7 +2100,7 @@ function ListView({
       {items.length > 0 && !draft && (
         <div className="mb-4 flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
             <input
               value={filterQuery}
               onChange={(e) => {
@@ -2182,7 +2182,7 @@ function ListView({
           className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
           style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}
         >
-          <p className="min-w-0 flex-1 text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="min-w-0 flex-1 text-sm text-ink-dim">
             Drag the posters, or use the arrows, to arrange this list.
           </p>
           <button type="button" onClick={() => setDraft(null)} disabled={savingOrder} className="btn-secondary btn-sm">
@@ -2240,10 +2240,10 @@ function ListView({
       ) : displayedItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-full ring-1" style={{ backgroundColor: "var(--surface)", "--tw-ring-color": "var(--border)" } as React.CSSProperties}>
-            <Search className="h-10 w-10" style={{ color: "var(--text-mute)" }} />
+            <Search className="h-10 w-10 text-ink-mute" />
           </div>
           <p className={`mt-4 ${SECTION_TITLE}`} style={{ color: "var(--text-dim)" }}>No titles match</p>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-sm text-ink-mute">
             {activeFilters > 0 ? "Nothing on this list matches every filter. Try loosening one." : "Try a different search term."}
           </p>
           {activeFilters > 0 && (
@@ -2426,7 +2426,7 @@ function ListView({
       {/* Where a custom list shows its link: the watchlist's is Trakt's own, made
           by connecting Trakt rather than here (#1280). */}
       {list.kind === "watchlist" && list.traktMirror && (
-        <p className="mt-6 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+        <p className="mt-6 flex items-center gap-1.5 text-xs text-ink-mute">
           <RefreshCw className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
           <span>
             Kept in step with your Trakt watchlist.{" "}

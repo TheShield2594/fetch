@@ -267,7 +267,7 @@ export function ImportSetupPage() {
       </div>
 
       <form onSubmit={submit} className="flex max-w-2xl flex-col gap-2" noValidate>
-        <label htmlFor={linkId} className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+        <label htmlFor={linkId} className="text-sm font-semibold text-ink">
           Link or code
         </label>
         <div className="flex flex-wrap gap-2">
@@ -470,7 +470,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
 
       {share.addons.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <legend className="text-sm font-semibold text-ink">
             Addons
           </legend>
           {target && addonsProfile && addonsLocked ? (
@@ -527,7 +527,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
 
       {sharedRows.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <legend className="text-sm font-semibold text-ink">
             Home folders
           </legend>
           <p className="text-xs" style={hint}>
@@ -568,7 +568,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
       )}
 
       {share.settings !== null && (
-        <label className="flex items-start gap-3 text-sm" style={{ color: "var(--text)" }}>
+        <label className="flex items-start gap-3 text-sm text-ink">
           <input
             type="checkbox"
             className="checkbox-control mt-0.5"

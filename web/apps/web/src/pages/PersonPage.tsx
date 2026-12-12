@@ -219,7 +219,7 @@ export function PersonPage() {
             aria-hidden="true"
           >
             {/* An initial, not an icon: an icon here would grow the cold start's icon chunk. */}
-            <span className="text-title1 font-semibold" style={{ color: "var(--text-mute)" }}>
+            <span className="text-title1 font-semibold text-ink-mute">
               {person.name.trim().charAt(0).toUpperCase()}
             </span>
           </div>
@@ -227,7 +227,7 @@ export function PersonPage() {
         <div className="min-w-0">
           <PageHeader title={person.name} summary={summary || undefined} className="mb-3" />
           {person.biography && (
-            <div className="max-w-prose text-sm" style={{ color: "var(--text-dim)" }}>
+            <div className="max-w-prose text-sm text-ink-dim">
               <p className={`whitespace-pre-line ${bioLong && !bioOpen ? "line-clamp-4" : ""}`}>{person.biography}</p>
               {bioLong && (
               <button

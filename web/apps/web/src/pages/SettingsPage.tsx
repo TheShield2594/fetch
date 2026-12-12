@@ -64,8 +64,8 @@ export const MOVED_TO_TV = new Set(["devices", "tv-home", "home-folders", "tv-ad
 
 function AboutSection() {
   return (
-    <div className="space-y-2 text-sm" style={{ color: "var(--text-dim)" }}>
-      <p className="text-base font-semibold" style={{ color: "var(--text)" }}>Fetch <span className="font-mono text-accent-text">v{APP_VERSION}</span></p>
+    <div className="space-y-2 text-sm text-ink-dim">
+      <p className="text-base font-semibold text-ink">Fetch <span className="font-mono text-accent-text">v{APP_VERSION}</span></p>
       <p className="text-sm">
         Fetch is a player for your TV and the website that runs it. This is where your account lives,
         where you manage the TV and its profiles, and where what you watch, your lists and your history
@@ -81,7 +81,7 @@ function TwoParts({ first, title, second }: { first: ReactNode; title: string; s
     <div className="space-y-6">
       {first}
       <div className="space-y-4 border-t pt-6" style={{ borderColor: "var(--border)" }}>
-        <h3 className="text-sm font-semibold" style={{ color: "var(--text)" }}>{title}</h3>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {second}
       </div>
     </div>
@@ -173,7 +173,7 @@ function HealthMark({ health, className = "" }: { health: SectionHealth; classNa
   return (
     <span className={`flex min-w-0 items-center gap-1.5 ${className}`}>
       <span aria-hidden="true" className={`${healthDotClass(health.tone)} flex-none`} />
-      <span className="meta-row truncate" style={{ color: "var(--text-mute)" }}>{health.label}</span>
+      <span className="meta-row truncate text-ink-mute">{health.label}</span>
     </span>
   );
 }
@@ -191,16 +191,16 @@ function SourceTile({ section, health }: { section: SettingsSection; health: Sec
           {section.icon}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{section.title}</span>
+          <span className="block truncate text-sm font-semibold text-ink">{section.title}</span>
           {/* Words as well as a colour, on every width: the label is the
               answer, the dot is how you spot it in a grid (SC 1.4.1). */}
           {health && <HealthMark health={health} className="mt-0.5" />}
           {/* What it is, for a name like RPDB that doesn't say. */}
           {section.what && (
-            <span className="mt-1 line-clamp-2 block text-xs" style={{ color: "var(--text-mute)" }}>{section.what}</span>
+            <span className="mt-1 line-clamp-2 block text-xs text-ink-mute">{section.what}</span>
           )}
         </span>
-        <ChevronRight size={16} className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <ChevronRight size={16} className="flex-none text-ink-mute" />
       </RouterLink>
     </li>
   );
@@ -228,7 +228,7 @@ function StatusBoard({ sections, health, summary }: { sections: SettingsSection[
          * silently behind it.
          */}
         {summary && (
-          <p role="status" className="meta-row mt-1" style={{ color: "var(--text-mute)" }}>{summary}</p>
+          <p role="status" className="meta-row mt-1 text-ink-mute">{summary}</p>
         )}
       </div>
       {/* The tiles are the desktop's right-hand pane. On a phone the section
@@ -304,7 +304,7 @@ function SectionNav({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{section.title}</span>
                       {found.length > 0 && (
-                        <span className="block truncate text-xs" style={{ color: "var(--text-mute)" }}>
+                        <span className="block truncate text-xs text-ink-mute">
                           {found.join(" · ")}
                         </span>
                       )}
@@ -337,9 +337,9 @@ function ScopeLine({ section }: { section: SettingsSection }) {
   const profileName = useContext(ProfileContext)?.profile?.name;
   if (!section.scope) return null;
   return (
-    <div className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+    <div className="w-full basis-full text-xs leading-relaxed text-ink-mute">
       <p>
-        <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+        <span className="font-semibold text-ink-dim">Applies to: </span>
         {scopeLabel(section.scope, profileName)}
         {section.adminOnly ? ". Only the admin can change it." : ""}
       </p>
@@ -369,7 +369,7 @@ function SectionPanel({ section, health, headingRef }: { section: SettingsSectio
         {health && !section.ownsStatus && <HealthMark health={health} />}
         {section.scope && <ScopeLine section={section} />}
         {section.what && (
-          <p className="w-full text-sm [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>{section.what}</p>
+          <p className="w-full text-sm [text-wrap:pretty] text-ink-dim">{section.what}</p>
         )}
       </header>
       {/* One section failing leaves the rest of Settings, and its menu,
@@ -468,7 +468,7 @@ export function SettingsPage() {
 
   const searchBox = (options: { showResults?: boolean } = {}) => (
     <div className="relative">
-      <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
+      <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-mute" />
       <input
         type="text"
         value={query}
@@ -497,7 +497,7 @@ export function SettingsPage() {
   );
 
   const searchStatus = searching && (
-    <div className="px-3 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div className="px-3 text-sm text-ink-dim">
       <p role="status">
         {listed.length === 0
           ? `No settings match "${query.trim()}".`
@@ -525,7 +525,7 @@ export function SettingsPage() {
     return (
       <PageFrame>
         <h1 className={PAGE_TITLE} style={{ color: "var(--text)" }}>Settings</h1>
-        <p className="mt-6 flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+        <p className="mt-6 flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> {knownSection ? `Opening ${knownSection.title}…` : "Opening…"}
         </p>
       </PageFrame>
@@ -592,7 +592,7 @@ export function SettingsPage() {
                     {adminBlocked.title}
                   </h2>
                 </header>
-                <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+                <p className="text-sm text-ink-dim">
                   This section is for the household's admin — ask them to open it, or pick another
                   section from the list.
                 </p>

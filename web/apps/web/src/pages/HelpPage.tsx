@@ -82,13 +82,13 @@ export function HelpPage() {
   return (
     <PageFrame className="space-y-6">
       <PageHeader title="Help someone's TV" className="" />
-      <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={{ color: "var(--text-dim)" }}>
+      <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">
         On their TV, they open Settings › Check everything and choose <strong>Get help</strong>. It shows a short code. Type it here to
         see what the TV checked, and to fix its addons and settings from where you are. It ends when they press Stop
         on the TV, or after an hour.
       </p>
       <form onSubmit={submit} className="flex max-w-md flex-col gap-3" noValidate>
-        <label htmlFor={inputId} className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+        <label htmlFor={inputId} className="text-sm font-semibold text-ink">
           Code on the TV
         </label>
         <input
@@ -110,7 +110,7 @@ export function HelpPage() {
           className="num field-control h-16 w-full rounded-2xl border px-4 text-center text-3xl font-semibold tracking-[0.2em]"
           style={{ borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" }}
         />
-        <p id={hintId} className="text-xs" style={{ color: "var(--text-mute)" }}>
+        <p id={hintId} className="text-xs text-ink-mute">
           Six letters and numbers. Spaces, dashes and small letters are fine.
         </p>
         {error && (

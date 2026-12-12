@@ -58,7 +58,7 @@ function Figure({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <dt className="eyebrow">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold" style={{ color: "var(--text)" }}>
+      <dd className="mt-1 text-2xl font-semibold text-ink">
         {value ?? "–"}
       </dd>
     </div>
@@ -118,7 +118,7 @@ export function ProfilePage() {
     return (
       <PageFrame>
         <h1 className="sr-only">Profile</h1>
-        <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-mute)" }}>
+        <p className="flex items-center gap-2 text-sm text-ink-mute">
           <DotSpinner size={16} /> Loading profile…
         </p>
       </PageFrame>
@@ -180,7 +180,7 @@ export function ProfilePage() {
           <Figure label="Ratings" value={summary ? summary.ratings.toLocaleString() : null} />
         </dl>
         {detailed && detailed.currentStreak > 0 && (
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             On a {detailed.currentStreak.toLocaleString()}-day streak. The longest was{" "}
             {plural(Math.max(detailed.longestStreak, detailed.currentStreak), "day", "days")}.
           </p>
@@ -211,16 +211,16 @@ export function ProfilePage() {
           <Link to="/lists" className="tap-target text-sm font-medium text-accent-text">Open lists</Link>
         </div>
         {lists === null ? (
-          <p className="text-sm" style={{ color: "var(--text-mute)" }}>{loading ? "Loading…" : "Lists couldn't be loaded."}</p>
+          <p className="text-sm text-ink-mute">{loading ? "Loading…" : "Lists couldn't be loaded."}</p>
         ) : lists.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-mute)" }}>No lists yet.</p>
+          <p className="text-sm text-ink-mute">No lists yet.</p>
         ) : (
           <ul className={`${PANEL} divide-y py-1`} style={{ ...PANEL_STYLE, borderColor: "var(--border)" }}>
             {lists.slice(0, 8).map((list) => (
               <li key={list.id} className="flex items-center gap-3 py-2.5" style={{ borderColor: "var(--border)" }}>
                 <ListIcon size={16} aria-hidden="true" style={{ color: "var(--text-mute)" }} />
-                <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text)" }}>{list.name}</span>
-                <span className="text-sm" style={{ color: "var(--text-mute)" }}>
+                <span className="min-w-0 flex-1 truncate text-sm text-ink">{list.name}</span>
+                <span className="text-sm text-ink-mute">
                   {list.itemCount.toLocaleString()} {list.itemCount === 1 ? "title" : "titles"}
                 </span>
               </li>
@@ -234,7 +234,7 @@ export function ProfilePage() {
           <section aria-labelledby="profile-services" className="space-y-3">
             <div>
               <h2 id="profile-services" className={SECTION_TITLE} style={{ color: "var(--text)" }}>Connected services</h2>
-              <p className="mt-1 text-sm" style={{ color: "var(--text-dim)" }}>
+              <p className="mt-1 text-sm text-ink-dim">
                 Signed in for {profile.name} only. Other profiles connect their own.
               </p>
             </div>
@@ -249,8 +249,8 @@ export function ProfilePage() {
                       style={{ borderColor: "var(--border)" }}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium" style={{ color: "var(--text)" }}>{source.title}</span>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-mute)" }}>
+                        <span className="block text-sm font-medium text-ink">{source.title}</span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-mute">
                           {state && <span aria-hidden="true" className={healthDotClass(state.tone)} />}
                           {state?.label}
                         </span>
@@ -273,7 +273,7 @@ export function ProfilePage() {
                 {exporting ? <DotSpinner size={14} /> : <Download size={14} />} Export {profile.name}&apos;s data
               </button>
             </div>
-            <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="text-xs text-ink-mute">
               The export is {profile.name}&apos;s history, lists, ratings and progress as one JSON file. Import it in Settings → Data.
             </p>
             {exportError && <p role="alert" className="text-sm text-danger">{exportError}</p>}

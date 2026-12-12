@@ -232,7 +232,7 @@ export function HelpSessionPage() {
             </Link>
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+          <div className="flex items-center gap-2 text-sm text-ink-dim">
             <DotSpinner size={16} /> Loading…
           </div>
         )}
@@ -324,7 +324,7 @@ export function HelpSessionPage() {
 
           <HelpSection id="help-settings" title="Settings">
             <div className="flex max-w-xs flex-col gap-1">
-              <label htmlFor={settingsSelectId} className="text-xs font-semibold" style={{ color: "var(--text-dim)" }}>
+              <label htmlFor={settingsSelectId} className="text-xs font-semibold text-ink-dim">
                 Which settings
               </label>
               <SelectField

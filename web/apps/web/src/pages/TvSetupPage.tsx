@@ -40,7 +40,7 @@ function PairStep({ active }: { active: boolean }) {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+      <p className="text-sm leading-relaxed text-ink-dim">
         {PAIR_HOW_TO}
       </p>
       <PairingCodeForm
@@ -59,11 +59,11 @@ function PairStep({ active }: { active: boolean }) {
               <AlertCircle size={16} /> {error}
             </p>
           ) : devices === null ? (
-            <p className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="flex items-center gap-2 text-sm text-ink-dim">
               <DotSpinner size={16} /> Looking for your devices…
             </p>
           ) : devices.length === 0 ? (
-            <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+            <p className="text-sm text-ink-dim">
               None yet. Once the code is confirmed, the device shows up here with a tick when it has synced.
             </p>
           ) : (
@@ -80,10 +80,10 @@ function PairStep({ active }: { active: boolean }) {
                       background: "var(--bg-1)",
                     }}
                   >
-                    <Icon size={18} className="mt-0.5 flex-none" style={{ color: "var(--text-mute)" }} aria-hidden="true" />
+                    <Icon size={18} className="mt-0.5 flex-none text-ink-mute" aria-hidden="true" />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="truncate text-sm font-medium" style={{ color: "var(--text)" }}>{device.name}</p>
-                      <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                      <p className="truncate text-sm font-medium text-ink">{device.name}</p>
+                      <p className="text-xs text-ink-mute">
                         {[kind ? DEVICE_KIND_LABEL[kind] : "TV or computer", device.appVersion ? `App ${device.appVersion}` : null]
                           .filter(Boolean)
                           .join(" · ")}
@@ -105,7 +105,7 @@ function SubHeading({ children, blurb }: { children: ReactNode; blurb?: ReactNod
   return (
     <div>
       <h3 className={KICKER} style={{ color: "var(--text)" }}>{children}</h3>
-      {blurb && <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>{blurb}</p>}
+      {blurb && <p className="mt-1 text-sm leading-relaxed text-ink-dim">{blurb}</p>}
     </div>
   );
 }
@@ -194,9 +194,9 @@ function MetadataStep() {
         <ul className="space-y-2">
           {ON_DEVICE_SIGN_INS.map((item) => (
             <li key={item.name} className="rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--border)", background: "var(--bg-1)" }}>
-              <p className="text-sm font-medium" style={{ color: "var(--text)" }}>{item.name}</p>
-              <p className="text-xs" style={{ color: "var(--text-dim)" }}>{item.where}</p>
-              <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>{item.why}</p>
+              <p className="text-sm font-medium text-ink">{item.name}</p>
+              <p className="text-xs text-ink-dim">{item.where}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">{item.why}</p>
             </li>
           ))}
         </ul>
@@ -326,13 +326,13 @@ export function TvSetupPage() {
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
         <header className="mb-5 space-y-1">
-          <p className="text-xs font-medium" style={{ color: "var(--text-mute)" }}>{position}</p>
+          <p className="text-xs font-medium text-ink-mute">{position}</p>
           <h2 id={HEADING_ID} ref={headingRef} tabIndex={-1} className={`focus:outline-none ${SECTION_TITLE}`} style={{ color: "var(--text)" }}>
             {step.title}
           </h2>
           {stepId !== "pair" && (
-            <p className="text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-              <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+            <p className="text-xs leading-relaxed text-ink-mute">
+              <span className="font-semibold text-ink-dim">Applies to: </span>
               {profileName ? `This profile (${profileName}), on every device it's used on` : "This profile, on every device it's used on"}
             </p>
           )}

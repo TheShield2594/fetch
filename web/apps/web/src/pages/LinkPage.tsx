@@ -81,9 +81,9 @@ export function LinkPage() {
         </div>
 
         {code && (
-          <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+          <p className="text-sm text-ink-dim">
             Code on the TV:{" "}
-            <strong className="font-mono text-base tracking-[0.12em]" style={{ color: "var(--text)" }}>{code}</strong>
+            <strong className="font-mono text-base tracking-[0.12em] text-ink">{code}</strong>
           </p>
         )}
 
@@ -93,7 +93,7 @@ export function LinkPage() {
               Continue to {hostLabel(remembered)} <ArrowRight size={16} />
             </button>
             <p className="text-sm">
-              <button type="button" className="underline" style={{ color: "var(--text-dim)" }} onClick={() => setEditing(true)}>
+              <button type="button" className="underline text-ink-dim" onClick={() => setEditing(true)}>
                 Use a different Fetch website
               </button>
             </p>
@@ -101,7 +101,7 @@ export function LinkPage() {
         ) : (
           <form onSubmit={submit} className="space-y-3">
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium" style={{ color: "var(--text)" }}>Your Fetch website</span>
+              <span className="text-sm font-medium text-ink">Your Fetch website</span>
               <input
                 type="text"
                 inputMode="url"
@@ -119,13 +119,13 @@ export function LinkPage() {
             <button type="submit" className="btn-primary" disabled={!address.trim()}>
               Continue <ArrowRight size={16} />
             </button>
-            <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+            <p className="text-xs text-ink-mute">
               The address you open your Fetch website at. This browser remembers it, so the next TV is one tap.
             </p>
           </form>
         )}
 
-        <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+        <p className="text-sm leading-relaxed text-ink-dim">
           Or open your Fetch website on any phone or computer, go to <strong>TV</strong> and
           type the code there. The TV finishes on its own.
         </p>

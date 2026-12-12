@@ -197,7 +197,7 @@ function SetupProfilePicker({
   const id = useId();
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <label htmlFor={id} className="font-semibold" style={{ color: "var(--text-dim)" }}>
+      <label htmlFor={id} className="font-semibold text-ink-dim">
         {label}
       </label>
       <SelectField
@@ -231,10 +231,10 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
           {section.icon}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{section.title}</span>
-          <span className="mt-0.5 block text-xs leading-snug" style={{ color: "var(--text-mute)" }}>{section.blurb}</span>
+          <span className="block truncate text-sm font-semibold text-ink">{section.title}</span>
+          <span className="mt-0.5 block text-xs leading-snug text-ink-mute">{section.blurb}</span>
         </span>
-        <ChevronRight size={16} className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <ChevronRight size={16} className="flex-none text-ink-mute" />
       </Link>
     </li>
   );
@@ -247,13 +247,13 @@ function SectionTile({ section, setupProfileId }: { section: TvSection; setupPro
 function ProfileWait({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   if (!failed) {
     return (
-      <p role="status" className="text-sm" style={{ color: "var(--text-mute)" }}>
+      <p role="status" className="text-sm text-ink-mute">
         Loading profiles…
       </p>
     );
   }
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm" style={{ color: "var(--text-dim)" }}>
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-ink-dim">
       <span>Couldn&apos;t load this account&apos;s profiles.</span>
       <button type="button" className="btn-secondary btn-sm" onClick={onRetry}>
         Try again
@@ -410,8 +410,8 @@ export function TvPage() {
                 />
               </div>
             ) : (
-              <p className="w-full basis-full text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
-                <span className="font-semibold" style={{ color: "var(--text-dim)" }}>Applies to: </span>
+              <p className="w-full basis-full text-xs leading-relaxed text-ink-mute">
+                <span className="font-semibold text-ink-dim">Applies to: </span>
                 {current.scope === "profile"
                   ? waiting
                     ? "The chosen profile"
@@ -480,10 +480,10 @@ export function TvPage() {
           <Wand2 size={22} />
         </span>
         <div className="min-w-0 flex-1 basis-56">
-          <h2 id="tv-setup" className="text-base font-semibold" style={{ color: "var(--text)" }}>
+          <h2 id="tv-setup" className="text-base font-semibold text-ink">
             Set up your TV or computer
           </h2>
-          <p className="mt-0.5 text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+          <p className="mt-0.5 text-sm leading-relaxed text-ink-dim">
             Pair it, then its sources, metadata keys and look, step by step as on the device.
           </p>
         </div>
@@ -498,12 +498,12 @@ export function TvPage() {
         className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
-        <LifeBuoy size={20} aria-hidden="true" className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <LifeBuoy size={20} aria-hidden="true" className="flex-none text-ink-mute" />
         <div className="min-w-0 flex-1 basis-56">
-          <h2 id="tv-help" className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <h2 id="tv-help" className="text-sm font-semibold text-ink">
             Help someone else&apos;s TV
           </h2>
-          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
             They press Get help under Check everything on their TV, and read you the code.
           </p>
         </div>
@@ -519,12 +519,12 @@ export function TvPage() {
         className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3"
         style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       >
-        <Share2 size={20} aria-hidden="true" className="flex-none" style={{ color: "var(--text-mute)" }} />
+        <Share2 size={20} aria-hidden="true" className="flex-none text-ink-mute" />
         <div className="min-w-0 flex-1 basis-56">
-          <h2 id="tv-share-setup" className="text-sm font-semibold" style={{ color: "var(--text)" }}>
+          <h2 id="tv-share-setup" className="text-sm font-semibold text-ink">
             Share your setup with a friend
           </h2>
-          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
             Send your addons and TV settings as a link, or add a setup someone sent you.
           </p>
         </div>
@@ -548,7 +548,7 @@ export function TvPage() {
           <h2 id="tv-profile" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
             {profileName ? `${profileName} on the TV` : "This profile on the TV"}
           </h2>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>
+          <p className="mt-1 text-sm text-ink-mute">
             Each profile has its own Home screen, addons, look and playback settings.
           </p>
           {others.length > 0 && (

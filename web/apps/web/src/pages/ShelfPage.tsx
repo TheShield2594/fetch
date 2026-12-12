@@ -1077,7 +1077,7 @@ export function ShelfPage() {
             </EmptyState>
           }
           footer={
-            <p className="text-sm" style={{ color: "var(--text-mute)" }}>
+            <p className="text-sm text-ink-mute">
               Already track somewhere else?{" "}
               <Link to="/settings" className="font-medium text-accent-text underline underline-offset-2">
                 Connect a source
@@ -1186,11 +1186,11 @@ export function ShelfPage() {
               from picking up, but not tonight's, so they wait folded away. */}
           {plan.paused.length > 0 && (
             <details className="group">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden" style={{ color: "var(--text-dim)" }}>
+              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 [&::-webkit-details-marker]:hidden text-ink-dim">
                 <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform duration-fast group-open:rotate-90" />
-                Paused <span className="num" style={{ color: "var(--text-mute)" }}>{plan.paused.length}</span>
+                Paused <span className="num text-ink-mute">{plan.paused.length}</span>
               </summary>
-              <p className="mt-1 text-sm" style={{ color: "var(--text-mute)" }}>Nothing watched in two months.</p>
+              <p className="mt-1 text-sm text-ink-mute">Nothing watched in two months.</p>
               <div role="list" aria-label="Paused" className="mt-3 flex flex-wrap gap-3">
                 {plan.paused.map((item) => (
                   <div role="listitem" key={item.key} className="flex-none">
@@ -1246,7 +1246,7 @@ export function ShelfPage() {
           <section aria-labelledby="shelf-rest">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 id="shelf-rest" className={SECTION_TITLE} style={{ color: "var(--text)" }}>
-                Library <span className="meta font-normal" style={{ color: "var(--text-mute)" }}>{rest.length}</span>
+                Library <span className="meta font-normal text-ink-mute">{rest.length}</span>
               </h2>
               {/* Real controls where a label used to look like one: "31 ·
                   Recently added" read as a sort and wasn't. */}
@@ -1347,7 +1347,7 @@ export function ShelfPage() {
             </div>
 
             {genre && (
-              <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+              <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-dim">
                 <span
                   className="rounded-full px-3 py-1 text-xs font-medium"
                   style={{ border: "1px solid var(--border)", background: "var(--surface-strong)", color: "var(--text)" }}
@@ -1375,7 +1375,7 @@ export function ShelfPage() {
 
             {rest.length === 0 ? (
               watchedHidden > 0 ? (
-                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                <p role="status" className="py-10 text-center text-sm text-ink-mute">
                   You’ve watched everything here.{" "}
                   <button
                     type="button"
@@ -1386,7 +1386,7 @@ export function ShelfPage() {
                   </button>
                 </p>
               ) : titleNeedle ? (
-                <p role="status" className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                <p role="status" className="py-10 text-center text-sm text-ink-mute">
                   Nothing in the library called “{titleQuery.trim()}”.{" "}
                   <Link
                     to={`/search?q=${encodeURIComponent(titleQuery.trim())}`}
@@ -1396,7 +1396,7 @@ export function ShelfPage() {
                   </Link>
                 </p>
               ) : genre ? (
-                <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                <p className="py-10 text-center text-sm text-ink-mute">
                   Nothing on the shelf in {genre}.
                   {/* Search browses its own genres: a show's "Sci-Fi & Fantasy" as Sci-Fi, "Soap" not at all (#1101). */}
                   {searchGenre && (
@@ -1412,7 +1412,7 @@ export function ShelfPage() {
                   )}
                 </p>
               ) : (
-                <p className="py-10 text-center text-sm" style={{ color: "var(--text-mute)" }}>
+                <p className="py-10 text-center text-sm text-ink-mute">
                   {listParam ? "Nothing in this list under this filter." : "Nothing else under this filter."}
                 </p>
               )

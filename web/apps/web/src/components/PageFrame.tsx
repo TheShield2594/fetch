@@ -53,7 +53,7 @@ export function PageHeader({
       <div className="min-w-0">
         {/* #1052: a page moves focus here programmatically (`tabIndex=-1`),
             so the heading carries no focus outline of its own. */}
-        <h1 id={titleId} className={`${PAGE_TITLE} focus:outline-none`} style={{ color: "var(--text)" }}>
+        <h1 id={titleId} className={`${PAGE_TITLE} focus:outline-none text-ink`}>
           {title}
         </h1>
         {/* 15px, not the 12px caption rank: this is the large title's own

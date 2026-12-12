@@ -155,8 +155,7 @@ export function TagsSettings() {
                 <div className="min-w-0 flex-1">
                   <Link
                     to={`/?tag=${encodeURIComponent(tag.id)}`}
-                    className="block truncate font-medium underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                    style={{ color: "var(--text)" }}
+                    className="block truncate font-medium underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus text-ink"
                   >
                     {tag.name}
                   </Link>

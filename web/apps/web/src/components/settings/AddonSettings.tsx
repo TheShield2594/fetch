@@ -353,8 +353,7 @@ export function AddonSettings() {
           return (
             <label
               key={catalog.id}
-              className={`flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] ${isAiCatalog && !aiConfigured ? "opacity-50" : ""}`}
-              style={{ background: "var(--surface)" }}
+              className={`flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 cursor-pointer transition-colors hover:bg-[var(--surface-strong)] ${isAiCatalog && !aiConfigured ? "opacity-50" : ""} bg-surface`}
             >
               <input
                 type="checkbox"

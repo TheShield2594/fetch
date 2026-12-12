@@ -124,8 +124,7 @@ export function ListsSection({
           onClick={() => toggle(watchlist)}
           disabled={membership.isPending(watchlist.id, title)}
           aria-label={`Add ${name} to Watchlist`}
-          className={`${PILL} border hover:text-[var(--text)] disabled:opacity-50`}
-          style={{ borderColor: "var(--border-strong)", color: "var(--text-dim)" }}
+          className={`${PILL} border hover:text-[var(--text)] disabled:opacity-50 border-line-strong text-ink-dim`}
         >
           <Bookmark className="h-3 w-3" aria-hidden="true" /> Add to Watchlist
         </button>

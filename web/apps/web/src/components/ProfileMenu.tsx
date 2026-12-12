@@ -89,8 +89,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           // one would be somebody's colour.
           <span
             aria-hidden="true"
-            className={`flex-none rounded-full ${variant === "header" ? "h-8 w-8" : "h-6 w-6"}`}
-            style={{ background: "var(--surface-strong)" }}
+            className={`flex-none rounded-full ${variant === "header" ? "h-8 w-8" : "h-6 w-6"} bg-surface-strong`}
           />
         )}
         {variant === "rail" && (

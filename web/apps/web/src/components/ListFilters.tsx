@@ -229,8 +229,7 @@ export function ListFiltersPanel({
             id={ratingId}
             value={filters.minRating}
             onChange={(e) => onChange({ minRating: e.target.value })}
-            className="w-full rounded-full px-3 py-2 text-sm"
-            style={{ color: "var(--text-dim)" }}
+            className="w-full rounded-full px-3 py-2 text-sm text-ink-dim"
           >
             {RATING_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>

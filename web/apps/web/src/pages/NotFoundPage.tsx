@@ -18,7 +18,7 @@ export function NotFoundPage() {
         <DotMatrixText text="404" className="h-14 w-auto sm:h-16 text-ink-mute" />
         <MarkGlyph className="h-10 w-auto sm:h-12" style={{ color: "var(--text-mute)", opacity: 0.7 }} />
       </div>
-      <h1 className={`mt-6 ${PAGE_TITLE}`} style={{ color: "var(--text)" }}>
+      <h1 className={`mt-6 ${PAGE_TITLE} text-ink`}>
         Page not found
       </h1>
       <p className="mt-2 max-w-md text-callout text-ink-dim">

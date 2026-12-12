@@ -169,6 +169,21 @@ describe("profiles routes", () => {
     });
   });
 
+  it.each([
+    ["POST", "/verify"],
+    ["PATCH", ""],
+    ["POST", "/clear-pin"],
+    ["POST", "/addon-url/rotate"],
+    ["GET", "/summary"],
+    ["DELETE", ""],
+  ] as const)("refuses a malformed id on %s /profiles/:id%s before looking the profile up", async (method, suffix) => {
+    const app = await buildApp();
+    const response = await app.inject({ method, url: `/profiles/not-a-uuid${suffix}` });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: "id must be a valid UUID" });
+    expect(prismaMock.profile.findUnique).not.toHaveBeenCalled();
+  });
+
   describe("POST /profiles/:id/verify — PIN lockout behavior", () => {
     it("rejects a non-UUID id", async () => {
       const app = await buildApp();

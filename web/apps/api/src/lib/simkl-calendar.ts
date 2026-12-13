@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { LRUCache } from "lru-cache";
 import { getConnection } from "./connections.js";
 import { isSimklConfigured } from "./simkl.js";
+import { fetchWithPolicy } from "./http.js";
 
 // Episode air times from Simkl's public TV calendar, for a profile connected to
 // Simkl: TMDB, which the calendar is built from, has only dates, and Trakt's
@@ -126,11 +127,10 @@ const loadMonth = async (
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("app-name", APP_NAME);
   url.searchParams.set("app-version", APP_VERSION);
-  const response = await fetch(url, {
+  const response = await fetchWithPolicy(url, {
     headers: { Accept: "application/json", "User-Agent": `Fetch/${APP_VERSION}` },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     redirect: "error",
-  });
+  }, { timeoutMs: REQUEST_TIMEOUT_MS });
   if (!response.ok) throw new Error(`Simkl calendar ${key} failed (${response.status})`);
   const file = (await response.json()) as SimklCalendarFile;
   const times = kind === "tv" ? simklTimesFromFile(file) : simklAnimeTimesFromFile(file);

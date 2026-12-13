@@ -174,8 +174,8 @@ class TraktPublicListSourceResolver @Inject constructor(
     private fun TraktMovieDto.toPreview(): MetaPreview? {
         val title = title?.takeIf { it.isNotBlank() } ?: return null
         val fallback = when {
-            ids?.trakt != null -> "trakt:${ids.trakt}"
-            !ids?.slug.isNullOrBlank() -> "movie:${ids.slug}"
+            ids?.trakt != null -> "trakt:${ids?.trakt}"
+            !ids?.slug.isNullOrBlank() -> "movie:${ids?.slug}"
             else -> null
         }
         val contentId = normalizeContentId(ids, fallback)
@@ -209,8 +209,8 @@ class TraktPublicListSourceResolver @Inject constructor(
     private fun TraktShowDto.toPreview(): MetaPreview? {
         val title = title?.takeIf { it.isNotBlank() } ?: return null
         val fallback = when {
-            ids?.trakt != null -> "trakt:${ids.trakt}"
-            !ids?.slug.isNullOrBlank() -> "series:${ids.slug}"
+            ids?.trakt != null -> "trakt:${ids?.trakt}"
+            !ids?.slug.isNullOrBlank() -> "series:${ids?.slug}"
             else -> null
         }
         val contentId = normalizeContentId(ids, fallback)

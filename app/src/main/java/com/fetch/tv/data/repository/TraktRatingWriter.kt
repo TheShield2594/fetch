@@ -132,6 +132,9 @@ private fun TrackingMediaKind.traktRatingType(): String = if (this == TrackingMe
 
 private fun TraktIdsDto.matches(media: TrackingMediaReference): Boolean {
     val ids = media.ids
+    val trakt = trakt
+    val tmdb = tmdb
+    val tvdb = tvdb
     return (trakt != null && ids.trakt == trakt.toLong()) ||
         (!imdb.isNullOrBlank() && ids.imdb.equals(imdb, ignoreCase = true)) ||
         (tmdb != null && ids.tmdb == tmdb.toLong()) ||

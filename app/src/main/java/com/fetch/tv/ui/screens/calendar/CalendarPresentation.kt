@@ -199,8 +199,9 @@ internal fun traktCalendarChunks(start: LocalDate, days: Int): List<Pair<LocalDa
 internal fun traktAirTimes(items: List<com.fetch.tv.data.remote.dto.trakt.TraktCalendarShowDto>): Map<String, String> = buildMap {
     items.forEach { item ->
         val airsAt = item.firstAired?.takeIf { it.isNotBlank() } ?: return@forEach
-        val season = item.episode?.season ?: return@forEach
-        val episode = item.episode.number ?: return@forEach
+        val airedEpisode = item.episode ?: return@forEach
+        val season = airedEpisode.season ?: return@forEach
+        val episode = airedEpisode.number ?: return@forEach
         val ids = item.show?.ids ?: return@forEach
         ids.imdb?.takeIf { it.isNotBlank() }?.let { put("$it:$season:$episode", airsAt) }
         ids.tmdb?.let { put("tmdb:$it:$season:$episode", airsAt) }

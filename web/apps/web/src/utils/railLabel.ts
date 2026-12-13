@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 /**
  * The rail's labels fade with it rather than popping (#1094): out on the fast
  * tier as it closes, and in a beat after it starts to open, once there is
@@ -9,7 +7,5 @@ import type { CSSProperties } from "react";
  */
 export const RAIL_LABEL_FADE = "transition-opacity duration-fast";
 
-export const railLabelStyle = (expanded: boolean): CSSProperties => ({
-  opacity: expanded ? 1 : 0,
-  transitionDelay: expanded ? "var(--duration-fast)" : "0ms",
-});
+export const railLabelClass = (expanded: boolean): string =>
+  expanded ? "opacity-100 delay-[var(--duration-fast)]" : "opacity-0 delay-0";

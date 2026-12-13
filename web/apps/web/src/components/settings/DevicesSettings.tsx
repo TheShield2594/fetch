@@ -27,7 +27,6 @@ const INPUT =
   "h-9 w-full min-w-0 rounded-lg border px-2.5 text-sm field-control";
 /** A 44px floor under a finger (WCAG 2.5.8 and Apple's minimum); a mouse keeps the compact size. */
 const COARSE_TARGET = "[@media(pointer:coarse)]:min-h-11";
-const INPUT_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 
 /**
  * The code box: confirms the code a TV is showing, which signs that TV in with
@@ -97,8 +96,7 @@ export function PairingCodeForm({
             spellCheck={false}
             aria-describedby={error ? "pairing-code-hint pairing-code-error" : "pairing-code-hint"}
             aria-invalid={error ? true : undefined}
-            className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em]`}
-            style={INPUT_STYLE}
+            className={`${INPUT} ${COARSE_TARGET} num w-full tracking-[0.12em] border-line-field text-ink bg-page-1`}
           />
         </label>
         <label className="order-4 flex flex-col gap-1 sm:min-w-[12rem] sm:flex-1">
@@ -111,8 +109,7 @@ export function PairingCodeForm({
             onChange={(e) => setName(e.target.value)}
             placeholder="Living room"
             maxLength={80}
-            className={`${INPUT} ${COARSE_TARGET} w-full`}
-            style={INPUT_STYLE}
+            className={`${INPUT} ${COARSE_TARGET} w-full border-line-field text-ink bg-page-1`}
           />
         </label>
         <button
@@ -304,8 +301,7 @@ function DeviceRow({
               }}
               maxLength={MAX_DEVICE_NAME_LENGTH}
               aria-label={`New name for ${device.name}`}
-              className={INPUT}
-              style={INPUT_STYLE}
+              className={`${INPUT} border-line-field text-ink bg-page-1`}
             />
             <button type="submit" disabled={renaming || !draftName.trim()} aria-label="Save name" className="btn-secondary btn-sm flex-none">
               {renaming ? <DotSpinner size={14} /> : <Check size={14} />}

@@ -595,12 +595,7 @@ export function AiSettings() {
               }
             }}
             rows={8}
-            className="w-full rounded-xl border px-4 py-3 font-mono text-xs placeholder:text-[var(--text-mute)] field-control resize-y"
-            style={{
-              borderColor: "var(--border-field)",
-              color: "var(--text)",
-              background: "var(--bg-1)",
-            }}
+            className="w-full rounded-xl border px-4 py-3 font-mono text-xs placeholder:text-[var(--text-mute)] field-control resize-y border-line-field text-ink bg-page-1"
             spellCheck={false}
             aria-invalid={advancedJsonError ? true : undefined}
             aria-describedby={advancedJsonError ? "ai-advanced-json-error" : undefined}

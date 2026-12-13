@@ -554,8 +554,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onClick={() => openDetail(r)}
                     onMouseEnter={() => setActiveIndex(i)}
-                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] ${searching && !libraryIds.has(r.imdbId) ? "opacity-60" : ""}`}
-                    style={{ background: activeIndex === i ? "var(--surface-strong)" : "transparent" }}
+                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] ${searching && !libraryIds.has(r.imdbId) ? "opacity-60" : ""} ${activeIndex === i ? "bg-surface-strong" : "bg-transparent"}`}
                   >
                     <div aria-hidden="true" className="h-9 w-7 flex-none overflow-hidden rounded [box-shadow:0_0_0_1px_var(--border)]">
                       <Poster src={r.poster ?? undefined} alt="" className="h-full w-full" sizes="28px" />
@@ -597,8 +596,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     onClick={action.run}
                     onMouseEnter={() => setActiveIndex(idx)}
                     aria-describedby={action.description ? `${optionId(idx)}-description` : undefined}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
-                    style={{ background: activeIndex === idx ? "var(--surface-strong)" : "transparent" }}
+                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors ${activeIndex === idx ? "bg-surface-strong" : "bg-transparent"}`}
                   >
                     <action.icon aria-hidden="true" className="h-4 w-4 flex-none text-ink-dim" />
                     {action.description ? (
@@ -628,8 +626,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   tabIndex={-1}
                   onClick={() => goToSearch(query.trim())}
                   onMouseEnter={() => setActiveIndex(seeAllIndex)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors"
-                  style={{ background: activeIndex === seeAllIndex ? "var(--surface-strong)" : "transparent" }}
+                  className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors ${activeIndex === seeAllIndex ? "bg-surface-strong" : "bg-transparent"}`}
                 >
                   <Search aria-hidden="true" className="h-4 w-4 flex-none text-ink-dim" />
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">

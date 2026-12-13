@@ -3,7 +3,7 @@ import { AlertCircle } from "lucide-react";
 import { DotSpinner } from "../DotSpinner";
 import { api } from "../../api";
 import { useResource } from "../../hooks/useResource";
-import { errorMessage, labelClass, labelStyle } from "./reorder";
+import { errorMessage, labelClass } from "./reorder";
 
 const NO_NAMES: string[] = [];
 
@@ -52,7 +52,7 @@ export function AutoPlayAddonsPicker({
 
   return (
     <fieldset className="sm:col-span-2">
-      <legend className={labelClass} style={labelStyle}>
+      <legend className={labelClass}>
         {label}
       </legend>
       {names === null && (

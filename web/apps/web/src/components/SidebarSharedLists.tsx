@@ -75,8 +75,7 @@ export function SharedRailLists({
             key={list.id}
             to={`/lists?list=${encodeURIComponent(list.id)}`}
             aria-current={isCurrent ? "page" : undefined}
-            className={`${rowClassName} ${isCurrent ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-            style={{ color: isCurrent ? "var(--text)" : "var(--text-dim)" }}
+            className={`${rowClassName} ${isCurrent ? "font-medium text-ink" : "text-ink-dim hover:bg-[var(--surface)]"}`}
             // Whose it is: the owner's profile name.
             title={list.owner?.name}
           >

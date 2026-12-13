@@ -1287,16 +1287,11 @@ export function SeasonsSection({
                           key={ep.episodeNumber}
                           ref={isTarget ? targetRowRef : undefined}
                           aria-current={isTarget ? "true" : undefined}
-                          className={`list-row w-full px-4 py-2.5 ${isTarget ? "rounded-xl transition-[outline-color] duration-slow" : ""}`}
+                          className={`list-row w-full px-4 py-2.5 ${isTarget ? `rounded-xl outline-2 -outline-offset-2 transition-[outline-color] duration-slow ${targetFlash ? "outline-[var(--accent)]" : "outline-transparent"}` : ""}`}
                           // Past the number column and its gap, so the hairline
                           // starts under the still rather than under the figure
                           // beside it.
-                          style={{
-                            "--list-inset": "2.75rem",
-                            ...(isTarget
-                              ? { outline: "2px solid", outlineOffset: "-2px", outlineColor: targetFlash ? "var(--accent)" : "transparent" }
-                              : {}),
-                          } as React.CSSProperties}
+                          style={{ "--list-inset": "2.75rem" } as React.CSSProperties}
                         >
                           <div className="flex items-center gap-3">
                             <span
@@ -1362,12 +1357,7 @@ export function SeasonsSection({
                               disabled={pendingEpisode[k]}
                               className={`tap-target flex h-5 w-5 flex-none items-center justify-center rounded-full transition-opacity hover:opacity-75 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${
                                 isWatched ? "" : "ring-[1.5px] ring-current ring-inset"
-                              }`}
-                              style={
-                                isWatched
-                                  ? { background: "rgb(var(--accent-rgb))" }
-                                  : { color: "var(--text-mute)" }
-                              }
+                              } ${isWatched ? "bg-accent-500" : ""} ${isWatched ? "" : "text-ink-mute"}`}
                               aria-pressed={isWatched}
                               aria-label={`${isWatched ? "Unmark" : "Mark"} ${ep.name} watched`}
                             >

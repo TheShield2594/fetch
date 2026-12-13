@@ -172,12 +172,7 @@ export function ShelfStarter({
                           title={label}
                           aria-pressed={state === "added"}
                           disabled={state === "busy"}
-                          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full shadow-e2 transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                          style={
-                            state === "added"
-                              ? { background: "rgb(var(--accent-rgb))", color: "white" }
-                              : { background: "rgba(0,0,0,0.65)", color: "white" }
-                          }
+                          className={`pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full shadow-e2 transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${state === "added" ? "bg-accent-500" : "bg-[rgba(0,0,0,0.65)]"} text-white`}
                         >
                           {state === "busy" ? (
                             <DotSpinner size={16} />

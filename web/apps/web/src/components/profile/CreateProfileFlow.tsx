@@ -32,7 +32,6 @@ function useOwnFlows(): StartFlow {
 
 const LABEL_CLASS = "block text-xs font-semibold";
 const INPUT_CLASS = "w-full rounded-xl border px-4 py-3 text-sm field-control";
-const INPUT_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 
 /**
  * Switches this browser into `profile`: checks its PIN (or its absence) for a
@@ -223,8 +222,7 @@ export function CreateProfileFlow({
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
-            className={`mt-1.5 ${INPUT_CLASS}`}
-            style={INPUT_STYLE}
+            className={`mt-1.5 ${INPUT_CLASS} border-line-field text-ink bg-page-1`}
           />
         </div>
       </div>

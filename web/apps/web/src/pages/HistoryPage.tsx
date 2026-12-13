@@ -57,7 +57,6 @@ const MAX_BULK_DELETE_IDS = 200;
  */
 const ICON_BUTTON =
   "flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]";
-const ICON_BUTTON_STYLE = { borderColor: "var(--border-strong)", color: "var(--text-dim)" };
 
 const timeOf = (event: WatchEvent): string | null =>
   event.dateUnknown
@@ -947,8 +946,7 @@ export function HistoryPage() {
                   aria-pressed={selecting}
                   aria-label="Select"
                   title="Select"
-                  className={`${ICON_BUTTON} ${selecting ? "bg-accent-500/15 text-accent-text" : ""}`}
-                  style={selecting ? { borderColor: "var(--border-strong)" } : ICON_BUTTON_STYLE}
+                  className={`${ICON_BUTTON} border-line-strong ${selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"}`}
                 >
                   <CheckSquare className="h-4 w-4" />
                 </button>
@@ -1137,7 +1135,7 @@ export function HistoryPage() {
                 className="glass-panel overflow-hidden rounded-2xl border border-line bg-page-1"
               >
                 {day.rows.map((row, i) => (
-                  <div key={row.kind === "single" ? row.event.id : `run-${row.events[0].id}`} style={i > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
+                  <div key={row.kind === "single" ? row.event.id : `run-${row.events[0].id}`} className={`${i > 0 ? "border-t border-line" : ""}`}>
                     {row.kind === "single" ? singleRow(row.event) : runRow(row.events, day.key)}
                   </div>
                 ))}

@@ -112,7 +112,7 @@ export function StarPicker({
                 cell would put "half a star" 24px from the cell's edge — which
                 is short of the glyph's own midpoint. */}
             <span className={`relative grid place-items-center ${starClass}`}>
-              <Star className={`absolute ${starClass}`} style={{ color: "var(--text-mute)" }} />
+              <Star className={`absolute text-ink-mute ${starClass}`} />
               {fill > 0 && (
                 <span
                   className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden"

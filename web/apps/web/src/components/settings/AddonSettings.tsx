@@ -158,14 +158,13 @@ function AddonManifestUrl({
           // (ring) states don't drop the border the idle state carries and
           // shift the box by a pixel. Only border-color changes between states,
           // and it eases with the rest.
-          className={`flex-none inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,opacity] duration-base ${
+          className={`flex-none inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,opacity] duration-base ${
             copied
-              ? "bg-success/15 text-success ring-1 ring-success/20"
+              ? "border-transparent bg-success/15 text-success ring-1 ring-success/20"
               : copyError
-                ? "bg-danger/15 text-danger ring-1 ring-danger/20"
-                : "hover:bg-[var(--surface-strong)]"
+                ? "border-transparent bg-danger/15 text-danger ring-1 ring-danger/20"
+                : "border-line bg-page-0 text-ink-dim hover:bg-[var(--surface-strong)]"
           }`}
-          style={!copied && !copyError ? { color: "var(--text-dim)", borderColor: "var(--border)", background: "var(--bg-0)" } : undefined}
           aria-label="Copy manifest URL"
         >
           {copied ? <><Check size={13} /> Copied</> : copyError ? <>Failed</> : <><Copy size={13} /> Copy</>}

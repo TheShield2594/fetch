@@ -49,7 +49,7 @@ import {
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeCollections } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
-import { announce, ReorderControls, inputClass, inputStyle, labelClass, labelStyle, moveItem, useDragReorder } from "./reorder";
+import { announce, ReorderControls, inputClass, labelClass, moveItem, useDragReorder } from "./reorder";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
 import { DiscoverFilterEditor, type DiscoverRules, EntityPicker, Field, NO_FILTERS } from "../DiscoverFilterEditor";
 import { PreviewAsProfile, SourcePreview } from "./SourcePreview";
@@ -162,7 +162,7 @@ function ArtworkUrlField({
   return (
     <div className="min-w-0">
       <label className="block">
-        <span className={labelClass} style={labelStyle}>{label}</span>
+        <span className={labelClass}>{label}</span>
         <span className="flex items-center gap-2">
           <input
             type="url"
@@ -181,7 +181,6 @@ function ArtworkUrlField({
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
             className={inputClass}
-            style={inputStyle}
           />
           {showPreview && (
             // onError is a load event, not a user interaction.
@@ -335,7 +334,7 @@ function SourceBuilder({
   const mediaPicker = <SegmentedControl label="Type" options={MEDIA} value={mediaType} onChange={setMediaType} className="max-w-[12rem]" />;
   const titleField = (
     <Field label="Row title">
-      <input value={rowTitle} onChange={(e) => setRowTitle(e.target.value)} placeholder="Shown on the TV" className={inputClass} style={inputStyle} />
+      <input value={rowTitle} onChange={(e) => setRowTitle(e.target.value)} placeholder="Shown on the TV" className={inputClass} />
     </Field>
   );
 
@@ -354,14 +353,14 @@ function SourceBuilder({
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="List">
-              <SelectField value={listId} onChange={(e) => setListId(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={listId} onChange={(e) => setListId(e.target.value)} className={inputClass} chevronSize={16}>
                 {lists.map((list) => (
                   <option key={list.id} value={list.id}>{list.name} ({list.itemCount})</option>
                 ))}
               </SelectField>
             </Field>
             <Field label="Show">
-              <SelectField value={listMedia} onChange={(e) => setListMedia(e.target.value as "" | "MOVIE" | "TV")} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={listMedia} onChange={(e) => setListMedia(e.target.value as "" | "MOVIE" | "TV")} className={inputClass} chevronSize={16}>
                 <option value="">Films and shows</option>
                 <option value="MOVIE">Films only</option>
                 <option value="TV">Shows only</option>
@@ -379,7 +378,6 @@ function SourceBuilder({
                 value={tmdbType}
                 onChange={(e) => { setTmdbType(e.target.value as TmdbSourceType); setEntity(null); setPastedId(""); }}
                 className={inputClass}
-                style={inputStyle}
                 chevronSize={16}
               >
                 {(Object.keys(TMDB_SOURCE_LABELS) as TmdbSourceType[]).map((type) => (
@@ -408,14 +406,14 @@ function SourceBuilder({
           ) : tmdbType === "NETWORK" ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Network">
-                <SelectField value={networkId} onChange={(e) => setNetworkId(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+                <SelectField value={networkId} onChange={(e) => setNetworkId(e.target.value)} className={inputClass} chevronSize={16}>
                   {TMDB_NETWORKS.map((network) => <option key={network.id} value={network.id}>{network.name}</option>)}
                   <option value="other">Another network…</option>
                 </SelectField>
               </Field>
               {networkId === "other" && (
                 <Field label="TMDB network id or link">
-                  <input value={pastedId} onChange={(e) => setPastedId(e.target.value)} placeholder="e.g. 1024" className={inputClass} style={inputStyle} />
+                  <input value={pastedId} onChange={(e) => setPastedId(e.target.value)} placeholder="e.g. 1024" className={inputClass} />
                 </Field>
               )}
               {titleField}
@@ -423,7 +421,7 @@ function SourceBuilder({
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="TMDB list link or id">
-                <input value={pastedId} onChange={(e) => setPastedId(e.target.value)} placeholder="themoviedb.org/list/…" className={inputClass} style={inputStyle} />
+                <input value={pastedId} onChange={(e) => setPastedId(e.target.value)} placeholder="themoviedb.org/list/…" className={inputClass} />
               </Field>
               {titleField}
             </div>
@@ -435,7 +433,7 @@ function SourceBuilder({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Trakt list id">
-              <input value={traktId} onChange={(e) => setTraktId(e.target.value)} inputMode="numeric" placeholder="The number in the list's API link" className={inputClass} style={inputStyle} />
+              <input value={traktId} onChange={(e) => setTraktId(e.target.value)} inputMode="numeric" placeholder="The number in the list's API link" className={inputClass} />
             </Field>
             {titleField}
           </div>
@@ -456,7 +454,6 @@ function SourceBuilder({
               placeholder="https://…/manifest.json"
               aria-label="Addon manifest URL"
               className={inputClass}
-              style={inputStyle}
             />
             <button type="button" onClick={() => void loadManifest()} disabled={!manifestUrl.trim() || loadingManifest} className="btn-secondary btn-sm flex-none">
               {loadingManifest ? <DotSpinner size={14} /> : null} Load
@@ -465,7 +462,7 @@ function SourceBuilder({
           {manifestError && <p role="alert" className="text-xs text-danger">{manifestError}</p>}
           {manifest && (
             <Field label={`Catalog from ${manifest.name}`}>
-              <SelectField value={catalogKey} onChange={(e) => setCatalogKey(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={catalogKey} onChange={(e) => setCatalogKey(e.target.value)} className={inputClass} chevronSize={16}>
                 {manifest.catalogs.map((c) => (
                   <option key={`${c.type}/${c.id}`} value={`${c.type}/${c.id}`}>{c.name} ({c.type})</option>
                 ))}
@@ -620,15 +617,15 @@ function FolderTile({
         style={{ opacity: dragging ? 0.4 : 1 }}
       >
         <span
-          className={`${TILE_HEIGHT} block overflow-hidden rounded-lg transition-[box-shadow,transform] duration-fast group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-focus bg-surface-strong`}
-          style={{ aspectRatio: TILE_ASPECT[shape], boxShadow: selected ? "0 0 0 2px var(--accent), 0 6px 16px rgba(0,0,0,0.18)" : "0 1px 2px rgba(0,0,0,0.12)" }}
+          className={`${TILE_HEIGHT} block overflow-hidden rounded-lg transition-[box-shadow,transform] duration-fast group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-focus bg-surface-strong ${selected ? "shadow-[0_0_0_2px_var(--accent),0_6px_16px_rgba(0,0,0,0.18)]" : "shadow-[0_1px_2px_rgba(0,0,0,0.12)]"}`}
+          style={{ aspectRatio: TILE_ASPECT[shape] }}
         >
           <TileFace folder={folder} />
         </span>
         <span className={`mt-1.5 block max-w-[11rem] truncate text-xs font-medium ${folder.hideTitle ? "text-ink-mute" : "text-ink"}`}>
           {label}
         </span>
-        <span className={`block text-[11px] ${sources === 0 ? "text-danger" : ""}`} style={sources === 0 ? undefined : { color: "var(--text-mute)" }}>
+        <span className={`block text-[11px] ${sources === 0 ? "text-danger" : "text-ink-mute"}`}>
           {sources === 0 ? "No sources" : `${sources} ${sources === 1 ? "source" : "sources"}`}
           {folder.hideTitle ? " · title hidden" : ""}
         </span>
@@ -685,11 +682,10 @@ function FolderEditor({
             onChange={(e) => onChange({ ...folder, coverEmoji: e.target.value.slice(0, 4) || null })}
             aria-label={`Emoji for ${label}`}
             className={`${inputClass} px-2 text-center`}
-            style={inputStyle}
           />
         </Field>
         <Field label="Folder" className="min-w-[9rem] flex-1">
-          <input value={folder.title} onChange={(e) => onChange({ ...folder, title: e.target.value })} aria-label="Folder title" className={inputClass} style={inputStyle} />
+          <input value={folder.title} onChange={(e) => onChange({ ...folder, title: e.target.value })} aria-label="Folder title" className={inputClass} />
         </Field>
         <SegmentedControl
           label={`Tiles in ${label}`}
@@ -713,7 +709,6 @@ function FolderEditor({
               if (target) onMove({ rowId: target.id, index: target.folders.length });
             }}
             className={inputClass}
-            style={inputStyle}
             chevronSize={16}
           >
             {rows.map((r) => <option key={r.id} value={r.id}>{r.title || "Untitled folder row"}</option>)}
@@ -734,7 +729,7 @@ function FolderEditor({
       </div>
 
       <div>
-        <h3 className={labelClass} style={labelStyle}>Filled from</h3>
+        <h3 className={labelClass}>Filled from</h3>
         <ul className="space-y-1.5" aria-label={`Sources in ${label}`}>
           {sources.length === 0 && (
             <li className="text-xs text-ink-mute">No sources yet. The folder is empty on the TV until it has one.</li>
@@ -855,7 +850,7 @@ function RowSettings({
     <div className="space-y-4 rounded-xl border p-4 border-line-strong bg-page-0" role="group" aria-label={`Settings for ${collection.title || "folder row"}`}>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Row name, as the TV shows it" className="min-w-[12rem] flex-1">
-          <input value={collection.title} onChange={(e) => onChange({ ...collection, title: e.target.value })} aria-label="Folder row title" className={inputClass} style={inputStyle} />
+          <input value={collection.title} onChange={(e) => onChange({ ...collection, title: e.target.value })} aria-label="Folder row title" className={inputClass} />
         </Field>
         <button type="button" onClick={onClose} aria-label="Close row settings" className={`${iconButton} text-ink-mute`}>
           <X size={16} />
@@ -863,7 +858,7 @@ function RowSettings({
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
-          <span className={labelClass} style={labelStyle}>A folder opens as</span>
+          <span className={labelClass}>A folder opens as</span>
           <SegmentedControl
             label="Layout on the TV"
             options={VIEW_MODES}
@@ -1231,11 +1226,7 @@ export function HomeFoldersSettings() {
                     } else rp.onDragOver(event);
                   }}
                   onDrop={(event) => (dragging ? dropTile(event) : rp.onDrop(event))}
-                  className="rounded-xl border p-3 transition-[border-color,background-color] duration-fast sm:p-4"
-                  style={{
-                    borderColor: dragOverIndex === rowIndex || dropHere ? "var(--accent)" : "var(--border)",
-                    background: "var(--bg-1)",
-                  }}
+                  className={`rounded-xl border bg-page-1 p-3 transition-[border-color,background-color] duration-fast sm:p-4 ${dragOverIndex === rowIndex || dropHere ? "[border-color:var(--accent)]" : "border-line"}`}
                 >
                   <div className="flex items-center gap-2">
                     <ReorderControls index={rowIndex} count={draft.length} label={label} onMove={moveRow} />

@@ -129,7 +129,7 @@ export function NowWatchingHero({
           sizes={HERO_BACKDROP_SIZES}
           className="absolute inset-0 h-full w-full"
         />
-        <div className="absolute inset-0" style={{ background: HERO_SCRIM }} />
+        <div className={`absolute inset-0 ${HERO_SCRIM}`} />
         {openTarget}
         <div className="pointer-events-none relative z-10 min-w-0">
           {label}

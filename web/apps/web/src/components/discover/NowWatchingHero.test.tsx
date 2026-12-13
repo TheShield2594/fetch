@@ -25,7 +25,7 @@ const backdropOf = (container: HTMLElement) =>
   container.querySelector("img.poster-image-backdrop");
 // The bottom-up cinematic scrim (see HERO_SCRIM), painted only over a backdrop.
 const scrimOf = (container: HTMLElement) =>
-  container.querySelector('div[style*="linear-gradient(to top"]');
+  container.querySelector('div[class*="linear-gradient(to_top"]');
 
 describe("NowWatchingHero", () => {
   const renderHero = (overrides: Partial<CheckIn> = {}) =>

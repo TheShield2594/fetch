@@ -121,8 +121,8 @@ export function LandscapeCard({
     // states as a poster card. See `.landscape-card` in index.css.
     <div
       ref={rootRef}
-      className={`landscape-card card-pressable relative isolate overflow-hidden rounded-2xl ${className}`.trimEnd()}
-      style={{ aspectRatio: "16 / 9", background: "var(--surface)" }}
+      className={`landscape-card card-pressable relative isolate overflow-hidden rounded-2xl bg-surface ${className}`.trimEnd()}
+      style={{ aspectRatio: "16 / 9" }}
     >
       <div ref={artRef} className="card-art absolute inset-0">
       <Poster

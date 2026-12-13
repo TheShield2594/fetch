@@ -102,7 +102,7 @@ export function ActivitySettings({ epoch = 0 }: { epoch?: number }) {
           return (
             <li key={event.id} className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0">
-                <span className={NOTABLE.has(event.kind) ? "font-medium text-danger" : ""} style={NOTABLE.has(event.kind) ? undefined : { color: "var(--text)" }}>
+                <span className={NOTABLE.has(event.kind) ? "font-medium text-danger" : "text-ink"}>
                   {describeEvent(event)}
                 </span>
                 {event.detail && <span className="text-ink-dim"> · {event.detail}</span>}

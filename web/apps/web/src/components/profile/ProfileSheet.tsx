@@ -97,7 +97,6 @@ const withCurrent = (choices: number[], current: number | null) =>
   current === null || choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
 
 const FIELD_CLASS = "w-full rounded-xl border px-3.5 py-2.5 text-sm field-control";
-const FIELD_STYLE = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 const LABEL = "block text-xs font-semibold";
 
 /**
@@ -402,8 +401,7 @@ function PinSection({
                 onChange={(e) => setCurrent(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`mt-1.5 max-w-[12rem] ${FIELD_CLASS}`}
-                style={FIELD_STYLE}
+                className={`mt-1.5 max-w-[12rem] ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
               />
             </div>
           )}
@@ -585,8 +583,7 @@ function DeleteSection({
                 onChange={(e) => setPin(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`mt-1.5 max-w-[12rem] ${FIELD_CLASS}`}
-                style={FIELD_STYLE}
+                className={`mt-1.5 max-w-[12rem] ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
               />
             </div>
           )}
@@ -877,8 +874,7 @@ export function ProfileSheet({
                 autoComplete="off"
                 value={unlock}
                 onChange={(e) => setUnlock(e.target.value)}
-                className={`max-w-[12rem] ${FIELD_CLASS}`}
-                style={FIELD_STYLE}
+                className={`max-w-[12rem] ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
               />
             </div>
           )}
@@ -894,8 +890,7 @@ export function ProfileSheet({
                 value={draft.name}
                 maxLength={40}
                 onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                className={`mt-1.5 ${FIELD_CLASS}`}
-                style={FIELD_STYLE}
+                className={`mt-1.5 ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
               />
             </div>
             <AvatarPicker value={draft.look} onChange={(look) => setDraft((d) => ({ ...d, look }))} />
@@ -934,8 +929,7 @@ export function ProfileSheet({
                 value={draft.parental.maxRating ?? ""}
                 onChange={(e) => setParental({ maxRating: (e.target.value || null) as RatingLevel | null })}
                 wrapperClassName="mt-1.5"
-                className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm"
-                style={FIELD_STYLE}
+                className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm border-line-field text-ink bg-page-1"
                 chevronSize={16}
               >
                 <option value="">No limit</option>
@@ -971,8 +965,7 @@ export function ProfileSheet({
                     value={draft.rules.autoplayEpisodeCap ?? ""}
                     onChange={(e) => setRules({ autoplayEpisodeCap: e.target.value ? Number(e.target.value) : null })}
                     wrapperClassName="mt-1.5"
-                    className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm"
-                    style={FIELD_STYLE}
+                    className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm border-line-field text-ink bg-page-1"
                     chevronSize={16}
                   >
                     {withCurrent(AUTOPLAY_CHOICES, draft.rules.autoplayEpisodeCap).map((cap) => (
@@ -1012,8 +1005,7 @@ export function ProfileSheet({
                     value={draft.rules.dailyMinutes ?? ""}
                     onChange={(e) => setRules({ dailyMinutes: e.target.value ? Number(e.target.value) : null })}
                     wrapperClassName="mt-1.5"
-                    className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm"
-                    style={FIELD_STYLE}
+                    className="w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-sm border-line-field text-ink bg-page-1"
                     chevronSize={16}
                   >
                     <option value="">No limit</option>
@@ -1046,8 +1038,7 @@ export function ProfileSheet({
                           const minute = minuteOf(e.target.value);
                           if (minute !== null) setRules({ bedtimeStartMinute: minute });
                         }}
-                        className={`mt-1.5 ${FIELD_CLASS}`}
-                        style={FIELD_STYLE}
+                        className={`mt-1.5 ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
                       />
                     </div>
                     <div>
@@ -1062,8 +1053,7 @@ export function ProfileSheet({
                         }}
                         aria-invalid={bedtimeEmpty || undefined}
                         aria-describedby={bedtimeEmpty ? `${nameId}-bed-error` : undefined}
-                        className={`mt-1.5 ${FIELD_CLASS}`}
-                        style={FIELD_STYLE}
+                        className={`mt-1.5 ${FIELD_CLASS} border-line-field text-ink bg-page-1`}
                       />
                     </div>
                   </div>

@@ -6,8 +6,7 @@ const TONE: Record<HelpReportRow["tone"], { label: string; dot: string; style?: 
   attention: { label: "Needs a look", dot: "bg-warning" },
   checking: {
     label: "Still checking",
-    dot: "",
-    style: { background: "var(--text-mute)" },
+    dot: "bg-ink-mute",
   },
 };
 
@@ -55,7 +54,6 @@ export function HelpReportSection({
                 <span
                   aria-hidden="true"
                   className={`mt-1.5 h-2.5 w-2.5 flex-none rounded-full ${tone.dot}`}
-                  style={tone.style}
                 />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-ink">

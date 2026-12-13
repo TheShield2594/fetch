@@ -60,11 +60,6 @@ const FEATURE_BUTTON =
   "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
 /** The second button: an outline over a translucent fill, as on the Shelf's hero. */
-const SECONDARY_ON_ART = {
-  background: "rgba(255,255,255,0.14)",
-  color: "var(--on-art-text)",
-  border: "1px solid rgba(255,255,255,0.32)",
-} as const;
 
 /** A service the slide on show streams on: quieter than the buttons below it. */
 const PROVIDER_CHIP_STYLE = {
@@ -430,7 +425,7 @@ function FeatureSlide({
           {/* The art opens the title too, but nothing says so: this does, and
               is a Tab stop of its own (#1084). Shown with or without a
               watchlist, as the Shelf's hero shows its "Open details". */}
-          <button type="button" onClick={onOpen} className={FEATURE_BUTTON} style={SECONDARY_ON_ART}>
+          <button type="button" onClick={onOpen} className={`${FEATURE_BUTTON} [color:var(--on-art-text)]`} style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.32)" }}>
             <Info aria-hidden="true" className="h-4 w-4" />
             Details
           </button>

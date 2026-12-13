@@ -117,8 +117,7 @@ function WizardShell({
             {PROGRESS_STEPS.map((s, i) => (
               <span
                 key={s}
-                className={`h-1.5 w-8 rounded-full transition-colors ${i <= index ? "bg-accent-500" : ""}`}
-                style={i <= index ? undefined : { backgroundColor: "var(--surface)" }}
+                className={`h-1.5 w-8 rounded-full transition-colors ${i <= index ? "bg-accent-500" : "bg-surface"}`}
               />
             ))}
           </div>
@@ -181,7 +180,7 @@ function TextField({
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className={LABEL_CLASS} style={{ color: "var(--text)" }}>
+      <label htmlFor={id} className={`${LABEL_CLASS} text-ink`}>
         {label}
       </label>
       <input

@@ -19,11 +19,7 @@ export function LoadErrorBanner({
   return (
     <div
       role="alert"
-      className={`flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm text-danger ${className}`}
-      style={{
-        background: "color-mix(in srgb, var(--status-bad) 8%, transparent)",
-        border: "1px solid color-mix(in srgb, var(--status-bad) 25%, transparent)",
-      }}
+      className={`flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm text-danger border border-[color:color-mix(in_srgb,var(--status-bad)_25%,transparent)] bg-[color:color-mix(in_srgb,var(--status-bad)_8%,transparent)] ${className}`}
     >
       <span className="flex-1">{message}</span>
       <button type="button" onClick={onRetry} className="btn-secondary btn-sm">

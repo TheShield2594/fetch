@@ -157,7 +157,6 @@ export function ListFiltersButton({
 
 const yearInputClass =
   "w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control";
-const yearInputStyle = { borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" } as const;
 
 export function ListFiltersPanel({
   id,
@@ -206,8 +205,8 @@ export function ListFiltersPanel({
               max="2100"
               value={filters.yearFrom}
               onChange={(e) => onChange({ yearFrom: e.target.value })}
-              className={yearInputClass}
-              style={yearInputStyle}
+              className={`${yearInputClass} border-line-field bg-page-0 text-ink`}
+              style={{ borderWidth: 1, borderStyle: "solid" }}
             />
             <input
               type="number"
@@ -218,8 +217,8 @@ export function ListFiltersPanel({
               max="2100"
               value={filters.yearTo}
               onChange={(e) => onChange({ yearTo: e.target.value })}
-              className={yearInputClass}
-              style={yearInputStyle}
+              className={`${yearInputClass} border-line-field bg-page-0 text-ink`}
+              style={{ borderWidth: 1, borderStyle: "solid" }}
             />
           </div>
         </div>

@@ -394,7 +394,7 @@ describe("ShelfPage", () => {
     await screen.findByText("The Long Shore");
     const ticks = container.querySelectorAll('[role="progressbar"] > span.flex-1');
     expect(ticks).toHaveLength(8);
-    expect([...ticks].filter((tick) => (tick as HTMLElement).style.background.includes("--accent-rgb"))).toHaveLength(3);
+    expect([...ticks].filter((tick) => (tick as HTMLElement).classList.contains("bg-accent-500"))).toHaveLength(3);
     // Nothing on the card writes the count out in words — the ticks are the
     // count — so the ruler is the only thing that can say it.
     expect(screen.getByRole("progressbar")).toHaveAccessibleName("Season 3: 3 of 8 episodes watched");

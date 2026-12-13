@@ -33,7 +33,7 @@ import {
 } from "@fetch/shared/stream-badges";
 import { api } from "../../api";
 import { DotSpinner } from "../DotSpinner";
-import { errorMessage, inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { errorMessage, inputClass, labelClass } from "./reorder";
 
 const subHeading = "text-sm font-semibold";
 
@@ -65,12 +65,9 @@ export function BadgeChip({ badge }: { badge: MatchedBadge }) {
   const showImage = badge.imageURL.trim() !== "" && !imageFailed;
   return (
     <span
-      className="inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded px-1.5 text-2xs font-semibold"
-      style={{
-        background: fill ?? (showImage ? "transparent" : "var(--surface-strong)"),
-        border: `1px solid ${border ?? (showImage ? "transparent" : "var(--border-strong)")}`,
-        color: text ?? "var(--text)",
-      }}
+      // The badge's own colours, where it has them, over the theme's.
+      className={`inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded border px-1.5 text-2xs font-semibold text-ink ${showImage ? "border-transparent bg-transparent" : "border-line-strong bg-surface-strong"}`}
+      style={{ background: fill ?? undefined, borderColor: border ?? undefined, color: text ?? undefined }}
     >
       {showImage ? (
         // onError is a load event, not a user interaction.
@@ -124,7 +121,7 @@ function BadgePreview({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className={labelClass} style={labelStyle}>
+      <label htmlFor={id} className={labelClass}>
         Try a release name
       </label>
       <input
@@ -135,7 +132,6 @@ function BadgePreview({
         autoCapitalize="off"
         onChange={(e) => setRelease(e.target.value)}
         className={`${inputClass} font-mono`}
-        style={inputStyle}
       />
       <figure
         aria-label="Preview of a source on the TV"
@@ -189,7 +185,7 @@ function PackBadges({
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[12rem] flex-1">
-          <label htmlFor={searchId} className={labelClass} style={labelStyle}>
+          <label htmlFor={searchId} className={labelClass}>
             Find a badge
           </label>
           <input
@@ -201,7 +197,6 @@ function PackBadges({
               setLimit(PAGE);
             }}
             className={inputClass}
-            style={inputStyle}
           />
         </div>
         <button type="button" className="btn-secondary disabled:opacity-50" disabled={enabledCount === pack.filters.length} onClick={() => onToggleAll(true)}>
@@ -389,13 +384,13 @@ function BadgeForm({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor={`${id}-name`} className={labelClass} style={labelStyle}>
+          <label htmlFor={`${id}-name`} className={labelClass}>
             Badge name
           </label>
-          <input id={`${id}-name`} type="text" value={draft.name} onChange={(e) => set({ name: e.target.value })} className={inputClass} style={inputStyle} />
+          <input id={`${id}-name`} type="text" value={draft.name} onChange={(e) => set({ name: e.target.value })} className={inputClass} />
         </div>
         <div>
-          <label htmlFor={`${id}-pattern`} className={labelClass} style={labelStyle}>
+          <label htmlFor={`${id}-pattern`} className={labelClass}>
             Pattern
           </label>
           <input
@@ -409,14 +404,13 @@ function BadgeForm({
             aria-describedby={`${id}-pattern-help`}
             onChange={(e) => set({ pattern: e.target.value })}
             className={`${inputClass} font-mono`}
-            style={inputStyle}
           />
-          <p id={`${id}-pattern-help`} className={`mt-1 text-xs ${patternError ? "text-danger" : ""}`} style={patternError ? undefined : { color: "var(--text-mute)" }}>
+          <p id={`${id}-pattern-help`} className={`mt-1 text-xs ${patternError ? "text-danger" : "text-ink-mute"}`}>
             {patternError ?? "A regular expression matched against the stream's name. Case counts unless it starts with (?i)."}
           </p>
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor={`${id}-image`} className={labelClass} style={labelStyle}>
+          <label htmlFor={`${id}-image`} className={labelClass}>
             Picture address (optional)
           </label>
           <input
@@ -429,7 +423,6 @@ function BadgeForm({
             placeholder="https://…/remux.png"
             onChange={(e) => set({ imageURL: e.target.value })}
             className={inputClass}
-            style={inputStyle}
           />
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs text-ink-dim">
@@ -462,10 +455,10 @@ function BadgeForm({
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[8rem] flex-1">
-            <label htmlFor={`${id}-group`} className={labelClass} style={labelStyle}>
+            <label htmlFor={`${id}-group`} className={labelClass}>
               Group
             </label>
-            <select id={`${id}-group`} value={draft.group} onChange={(e) => set({ group: e.target.value })} className={inputClass} style={inputStyle}>
+            <select id={`${id}-group`} value={draft.group} onChange={(e) => set({ group: e.target.value })} className={inputClass}>
               <option value="">None</option>
               {(pack?.groups ?? []).map((group) => (
                 <option key={group.id} value={group.id}>
@@ -477,17 +470,17 @@ function BadgeForm({
           </div>
           {draft.group === NEW_GROUP && (
             <div className="min-w-[8rem] flex-1">
-              <label htmlFor={`${id}-new-group`} className={labelClass} style={labelStyle}>
+              <label htmlFor={`${id}-new-group`} className={labelClass}>
                 New group name
               </label>
-              <input id={`${id}-new-group`} type="text" value={draft.newGroupName} onChange={(e) => set({ newGroupName: e.target.value })} className={inputClass} style={inputStyle} />
+              <input id={`${id}-new-group`} type="text" value={draft.newGroupName} onChange={(e) => set({ newGroupName: e.target.value })} className={inputClass} />
             </div>
           )}
         </div>
       </div>
 
       <div className="space-y-2 rounded-xl border p-3 border-line bg-page-1">
-        <label htmlFor={`${id}-release`} className={labelClass} style={labelStyle}>
+        <label htmlFor={`${id}-release`} className={labelClass}>
           Try it on a release name
         </label>
         <input
@@ -498,7 +491,6 @@ function BadgeForm({
           autoCapitalize="off"
           onChange={(e) => setRelease(e.target.value)}
           className={`${inputClass} font-mono`}
-          style={inputStyle}
         />
         <div className="flex flex-wrap items-center gap-1.5" aria-live="polite" data-testid="badge-form-matches">
           {/* Keyed by the picture, so a corrected address is tried afresh rather than kept as failed. */}
@@ -867,7 +859,7 @@ export function StreamBadgesEditor({
               }}
             >
               <div className="min-w-[14rem] flex-1">
-                <label htmlFor={urlId} className={labelClass} style={labelStyle}>
+                <label htmlFor={urlId} className={labelClass}>
                   Badge pack address
                 </label>
                 <input
@@ -880,7 +872,6 @@ export function StreamBadgesEditor({
                   placeholder="https://…/badges.json"
                   onChange={(e) => setUrl(e.target.value)}
                   className={inputClass}
-                  style={inputStyle}
                 />
               </div>
               <button type="submit" className="btn-primary disabled:opacity-50" disabled={busy || url.trim() === ""}>
@@ -889,7 +880,7 @@ export function StreamBadgesEditor({
             </form>
           ) : (
             <div className="space-y-2">
-              <label htmlFor={pasteId} className={labelClass} style={labelStyle}>
+              <label htmlFor={pasteId} className={labelClass}>
                 Badge pack JSON
               </label>
               <textarea
@@ -899,7 +890,6 @@ export function StreamBadgesEditor({
                 spellCheck={false}
                 onChange={(e) => setPasted(e.target.value)}
                 className={`${inputClass} font-mono`}
-                style={inputStyle}
                 placeholder='{ "filters": [{ "name": "4K", "pattern": "2160p", "imageURL": "https://…" }] }'
               />
               <button type="button" className="btn-primary disabled:opacity-50" disabled={pasted.trim() === ""} onClick={importPasted}>

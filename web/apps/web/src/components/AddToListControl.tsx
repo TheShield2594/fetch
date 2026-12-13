@@ -190,7 +190,7 @@ export function useAddToList({
       </button>
     );
 
-  const divider = { borderTopWidth: offered.length > 0 ? 1 : 0, borderTopStyle: "solid", borderTopColor: "var(--border)" } as const;
+  const divider = `border-line ${offered.length > 0 ? "border-t" : "border-t-0"}`;
 
   const panel = open ? (
     <div
@@ -207,8 +207,7 @@ export function useAddToList({
       }}
       onBlur={handlePanelBlur}
       onClick={(event) => event.stopPropagation()}
-      className={`pointer-events-auto max-h-80 overflow-y-auto overscroll-contain rounded-2xl shadow-e2 ${panelClassName}`}
-      style={{ background: "var(--bg-0)", borderWidth: 1, borderStyle: "solid", borderColor: "var(--border)" }}
+      className={`pointer-events-auto max-h-80 overflow-y-auto overscroll-contain rounded-2xl shadow-e2 border border-line bg-page-0 ${panelClassName}`}
     >
       {offered.length === 0 && !creating && (
         <p className="px-3 py-2.5 text-2xs text-ink-mute">
@@ -223,7 +222,7 @@ export function useAddToList({
         return (
           <Fragment key={list.id}>
             {firstShared && (
-              <p className="px-3 pb-1 pt-2.5 text-2xs font-semibold text-ink-mute" style={{ ...(index > 0 ? divider : {}) }}>
+              <p className={`px-3 pb-1 pt-2.5 text-2xs font-semibold text-ink-mute ${index > 0 ? divider : ""}`}>
                 Shared with you
               </p>
             )}
@@ -245,14 +244,14 @@ export function useAddToList({
               )}
               <span className="min-w-0 flex-1 truncate text-ink-dim">{list.name}</span>
               {pending && (
-                <DotSpinner size={12} style={{ color: "var(--text-mute)" }} />
+                <DotSpinner size={12} className="text-ink-mute" />
               )}
             </button>
           </Fragment>
         );
       })}
       {creating ? (
-        <div className="flex items-center gap-2 px-3 py-2.5" style={divider}>
+        <div className={`flex items-center gap-2 px-3 py-2.5 ${divider}`}>
           <input
             autoFocus
             value={newListName}
@@ -290,8 +289,7 @@ export function useAddToList({
           ref={createButtonRef}
           type="button"
           onClick={() => setCreating(true)}
-          className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-accent-text transition-colors hover:bg-[var(--surface)]"
-          style={divider}
+          className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-accent-text transition-colors hover:bg-[var(--surface)] ${divider}`}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New list…

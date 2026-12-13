@@ -191,8 +191,8 @@ export function HelpAddonsSection({
             <li
               key={addon.id}
               data-failing={broken ? "true" : undefined}
-              className={`rounded-xl border px-4 py-3 ${broken ? "border-danger/30" : ""} bg-page-1`}
-              style={{ ...(broken ? {} : { borderColor: "var(--border)" }), ...(addon.enabled ? {} : { opacity: 0.7 }) }}
+              className={`rounded-xl border px-4 py-3 ${broken ? "border-danger/30" : "border-line"} bg-page-1`}
+              style={addon.enabled ? undefined : { opacity: 0.7 }}
             >
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">

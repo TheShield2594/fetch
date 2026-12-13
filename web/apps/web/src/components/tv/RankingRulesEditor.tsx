@@ -17,7 +17,7 @@ import {
 import { ApiError, api, type Profile } from "../../api";
 import { SelectField } from "../SelectField";
 import { DraftNumberInput } from "./DraftNumberInput";
-import { ReorderControls, errorMessage, inputClass, inputStyle, labelClass, labelStyle, moveItem, useDragReorder } from "./reorder";
+import { ReorderControls, errorMessage, inputClass, labelClass, moveItem, useDragReorder } from "./reorder";
 
 type Option = { value: string; label: string };
 
@@ -25,7 +25,6 @@ const subHeading = "text-sm font-semibold";
 const switchRow =
   "flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 cursor-pointer";
 const chipClass = "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs";
-const chipStyle = { borderColor: "var(--border-strong)", background: "var(--surface)", color: "var(--text)" };
 
 function Help({ children }: { children: ReactNode }) {
   return (
@@ -72,14 +71,14 @@ export function ChipInput({
 
   return (
     <div>
-      <label htmlFor={id} className={labelClass} style={labelStyle}>
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <div
         className="flex flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1.5 field-control border-line-field bg-page-1"
       >
         {values.map((value) => (
-          <span key={value} className={chipClass} style={chipStyle}>
+          <span key={value} className={`${chipClass} border-line-strong bg-surface text-ink`}>
             {value}
             <button
               type="button"
@@ -160,7 +159,7 @@ export function OrderedPicker({
 
   return (
     <fieldset>
-      <legend className={labelClass} style={labelStyle}>
+      <legend className={labelClass}>
         {label}
       </legend>
       {values.length > 0 ? (
@@ -169,12 +168,7 @@ export function OrderedPicker({
             <li
               key={value}
               {...rowProps(index)}
-              className="flex items-center gap-2 rounded-xl border px-2 py-1.5 text-sm"
-              style={{
-                borderColor: dragOverIndex === index ? "var(--accent)" : "var(--border)",
-                background: "var(--bg-1)",
-                color: "var(--text)",
-              }}
+              className={`flex items-center gap-2 rounded-xl border bg-page-1 px-2 py-1.5 text-sm text-ink ${dragOverIndex === index ? "[border-color:var(--accent)]" : "border-line"}`}
             >
               <ReorderControls index={index} count={values.length} label={labelOf(value)} onMove={move} />
               <span className="font-mono text-2xs text-ink-mute">
@@ -203,8 +197,7 @@ export function OrderedPicker({
             <button
               key={option.value}
               type="button"
-              className={`${chipClass} hover:bg-[var(--surface-strong)]`}
-              style={chipStyle}
+              className={`${chipClass} hover:bg-[var(--surface-strong)] border-line-strong bg-surface text-ink`}
               aria-label={`Add ${option.label} to ${label}`}
               onClick={() => onChange([...values, option.value])}
             >
@@ -234,7 +227,7 @@ function CheckGroup<T extends string | number>({
 }) {
   return (
     <fieldset>
-      <legend className={labelClass} style={labelStyle}>
+      <legend className={labelClass}>
         {label}
       </legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -271,7 +264,7 @@ function ResolutionSelect({
   const known = (withAny && value === ANY_RESOLUTION) || STREAM_RESOLUTIONS.some((option) => option.value === value);
   return (
     <div>
-      <label htmlFor={id} className={labelClass} style={labelStyle}>
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <SelectField
@@ -313,7 +306,7 @@ function NumberField({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className={labelClass} style={labelStyle}>
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <DraftNumberInput
@@ -698,7 +691,7 @@ function RankingRulesTransfer({
 
       {panel === "import" && (
         <div className="space-y-2 rounded-xl border p-3 border-line">
-          <label htmlFor={pasteId} className={labelClass} style={labelStyle}>
+          <label htmlFor={pasteId} className={labelClass}>
             Paste exported rules
           </label>
           <textarea
@@ -708,7 +701,6 @@ function RankingRulesTransfer({
             spellCheck={false}
             onChange={(e) => setPasted(e.target.value)}
             className={`${inputClass} font-mono`}
-            style={inputStyle}
             placeholder='{ "preferredResolution": "FHD_1080" }'
           />
           <div className="flex flex-wrap gap-2">
@@ -737,7 +729,7 @@ function RankingRulesTransfer({
           ) : (
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[12rem] flex-1">
-                <label htmlFor={copyId} className={labelClass} style={labelStyle}>
+                <label htmlFor={copyId} className={labelClass}>
                   Profile
                 </label>
                 <SelectField

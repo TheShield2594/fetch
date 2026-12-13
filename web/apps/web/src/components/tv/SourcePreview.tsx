@@ -4,7 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { api, type CatalogMeta, type CollectionSource } from "../../api";
 import { Poster } from "../Poster";
 import { addonBaseUrl, describeSource, rememberAddonUrl, rememberedAddonUrl } from "../../utils/collections";
-import { inputClass, inputStyle } from "./reorder";
+import { inputClass } from "./reorder";
 import { request as apiRequest } from "../../api/client";
 
 function PreviewSkeleton({ count = 8 }: { count?: number }) {
@@ -87,7 +87,6 @@ export function SourcePreview({ source, compact = false }: { source: CollectionS
           placeholder={`Manifest URL for ${source.addonId}`}
           aria-label="Addon manifest URL"
           className={inputClass}
-          style={inputStyle}
         />
         <button type="submit" className="btn-secondary btn-sm">Load</button>
       </form>

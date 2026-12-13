@@ -22,7 +22,6 @@ import {
   errorMessage,
   moveItem,
   rowClass,
-  rowStyle,
   useDragReorder,
 } from "../tv/reorder";
 import { StatusBadge } from "./StatusBadge";
@@ -282,7 +281,7 @@ function DisplayForm({ profileId }: { profileId: string }) {
                 key={source}
                 {...rowProps(index)}
                 className={`${rowClass} flex items-center gap-3 ${dragOverIndex === index ? "ring-2 ring-accent-500/40" : ""}`}
-                style={{ ...rowStyle, opacity: settings.enabled ? 1 : 0.6 }}
+                style={{ opacity: settings.enabled ? 1 : 0.6 }}
               >
                 <ReorderControls
                   index={index}

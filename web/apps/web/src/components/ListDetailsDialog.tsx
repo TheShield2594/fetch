@@ -200,7 +200,6 @@ export function ListDetailsDialog({
     }
   };
 
-  const fieldStyle = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
 
   return (
     <div
@@ -244,8 +243,7 @@ export function ListDetailsDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={LIST_NAME_MAX}
-              className="w-full rounded-xl border px-3.5 py-2.5 text-sm field-control"
-              style={fieldStyle}
+              className="w-full rounded-xl border px-3.5 py-2.5 text-sm field-control border-line-field text-ink bg-page-1"
             />
             {duplicateOf !== null && (
               <p className="meta mt-1 text-ink-mute">
@@ -263,8 +261,7 @@ export function ListDetailsDialog({
               onChange={(e) => setDescription(e.target.value)}
               maxLength={LIST_DESCRIPTION_MAX}
               rows={3}
-              className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm field-control"
-              style={fieldStyle}
+              className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm field-control border-line-field text-ink bg-page-1"
             />
             <p className="meta mt-1 text-right text-ink-mute" aria-live="polite">
               {description.length > LIST_DESCRIPTION_MAX - 40 ? `${LIST_DESCRIPTION_MAX - description.length} left` : ""}

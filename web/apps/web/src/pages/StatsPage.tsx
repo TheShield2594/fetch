@@ -63,7 +63,6 @@ function nextMilestone(milestones: Milestone[], value: number) {
 }
 
 const PANEL = "glass-panel rounded-2xl p-5";
-const PANEL_STYLE = { border: "1px solid var(--border)", background: "var(--bg-1)" } as const;
 
 /**
  * The rule between figures in the all-time grid: on every cell but the first
@@ -527,7 +526,7 @@ export function StatsPage() {
 
       {/* ── Monthly activity ── */}
       {detailed && detailed.monthly.length > 0 && (
-        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-monthly">
+        <section className={`${PANEL} border border-line bg-page-1`} aria-labelledby="stats-monthly">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 id="stats-monthly" className={`${SECTION_TITLE} text-ink`}>Last 12 months</h2>
             {thisMonth !== null && (
@@ -542,7 +541,7 @@ export function StatsPage() {
 
       {/* ── When you watch ── */}
       {pattern && hasPlays(pattern) && (
-        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-pattern">
+        <section className={`${PANEL} border border-line bg-page-1`} aria-labelledby="stats-pattern">
           <h2 id="stats-pattern" className={`mb-4 ${SECTION_TITLE} text-ink`}>When you watch</h2>
           <WatchPatternChart pattern={pattern} />
         </section>
@@ -550,7 +549,7 @@ export function StatsPage() {
 
       {/* ── Genres, all time ── */}
       {genres.length > 0 && (
-        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-genres">
+        <section className={`${PANEL} border border-line bg-page-1`} aria-labelledby="stats-genres">
           <h2 id="stats-genres" className={`mb-3 ${SECTION_TITLE} text-ink`}>Genres, all time</h2>
           <ul>
             {genres.map((g) => (
@@ -579,7 +578,7 @@ export function StatsPage() {
 
       {/* ── Top networks ── */}
       {networks.length > 0 && (
-        <section className={PANEL} style={PANEL_STYLE} aria-labelledby="stats-networks">
+        <section className={`${PANEL} border border-line bg-page-1`} aria-labelledby="stats-networks">
           <h2 id="stats-networks" className={`mb-3 ${SECTION_TITLE} text-ink`}>Top networks</h2>
           <ul>
             {networks.map((n) => (
@@ -643,14 +642,12 @@ export function StatsPage() {
               the seven figures sit four and three from `sm` up, without it
               the six sit three and three (#1320). */}
           <dl
-            className={`${PANEL} grid grid-cols-2 gap-y-4 ${smColumns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
-            style={PANEL_STYLE}
+            className={`${PANEL} grid grid-cols-2 gap-y-4 ${smColumns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"} border border-line bg-page-1`}
           >
             {allTimeFigures.map((figure, i) => (
               <div
                 key={figure.label}
-                className={`flex flex-col-reverse gap-1 px-1 sm:px-4 ${figureDividers(i, smColumns)}`}
-                style={{ borderColor: "var(--border)" }}
+                className={`flex flex-col-reverse gap-1 border-line px-1 sm:px-4 ${figureDividers(i, smColumns)}`}
               >
                 <dt className="meta-row text-ink-mute">{figure.label}</dt>
                 {/* The number in the wordmark's dots, the unit in type: the
@@ -894,12 +891,8 @@ function PatternBars({
             role="img"
             aria-label={`${name(i)}: ${plural(count, "play", "plays")}`}
             title={`${name(i)}: ${plural(count, "play", "plays")}`}
-            className={`block w-full rounded-t ${count > 0 ? "bg-chart-film" : ""}`}
-            style={
-              count > 0
-                ? { height: `${(count / max) * 100}%` }
-                : { height: "3px", background: "var(--surface-strong)" }
-            }
+            className={`block w-full rounded-t ${count > 0 ? "bg-chart-film" : "bg-surface-strong"}`}
+            style={{ height: count > 0 ? `${(count / max) * 100}%` : "3px" }}
           />
         </li>
       ))}
@@ -1014,8 +1007,7 @@ function MilestoneBadges({
           {upcoming.map((m) => (
             <span
               key={m.label}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink-dim"
-              style={{ border: "1px dashed var(--border-strong)" }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink-dim border border-line-strong border-dashed"
             >
               <m.icon className="h-3.5 w-3.5" /> {m.label}{" "}
               <span className="text-ink-mute">

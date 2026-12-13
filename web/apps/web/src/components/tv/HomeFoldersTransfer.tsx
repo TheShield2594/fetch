@@ -19,7 +19,7 @@ import { copyText } from "../../utils/copyText";
 import { CopyLinkField } from "../CopyLinkField";
 import { DotSpinner } from "../DotSpinner";
 import { SegmentedControl } from "../SegmentedControl";
-import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { inputClass, labelClass } from "./reorder";
 import { plural } from "../../utils/plural";
 
 /*
@@ -34,7 +34,6 @@ import { plural } from "../../utils/plural";
  */
 
 const panelClass = "space-y-4 rounded-xl border p-4";
-const panelStyle = { borderColor: "var(--border-strong)", background: "var(--bg-1)" };
 
 function PanelHeader({ title, onClose, children }: { title: string; onClose: () => void; children?: React.ReactNode }) {
   return (
@@ -243,7 +242,7 @@ export function ImportPanel({
   };
 
   return (
-    <section className={panelClass} style={panelStyle} aria-label="Import Home folders">
+    <section className={`${panelClass} border-line-strong bg-page-1`} aria-label="Import Home folders">
       <PanelHeader title="Import Home folders" onClose={onClose}>
         From a file the TV exported, a Nuvio collection, or a Fetch setup link. Nothing changes until you import and
         then save.
@@ -272,7 +271,7 @@ export function ImportPanel({
       {from === "paste" && (
         <div className="space-y-2">
           <label className="block">
-            <span className={labelClass} style={labelStyle}>Home folders JSON</span>
+            <span className={labelClass}>Home folders JSON</span>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -280,7 +279,6 @@ export function ImportPanel({
               spellCheck={false}
               placeholder='[{ "id": "…", "title": "Studios", "folders": [ … ] }]'
               className={`${inputClass} font-mono text-xs`}
-              style={inputStyle}
             />
           </label>
           <button type="button" className="btn-secondary btn-sm" disabled={!text.trim()} onClick={() => take(readHomeFoldersText(text, { knownListIds }), "what you pasted")}>
@@ -298,7 +296,6 @@ export function ImportPanel({
             aria-label="Link or code"
             inputMode="url"
             className={`${inputClass} min-w-[14rem] flex-1`}
-            style={inputStyle}
           />
           <button type="submit" className="btn-secondary btn-sm flex-none" disabled={busy || !link.trim()}>
             {busy ? <DotSpinner size={14} /> : <Link2 size={14} />} Open
@@ -428,7 +425,7 @@ export function SharePanel({
   const tvUrl = share ? homeFoldersJsonUrl(share) : null;
 
   return (
-    <section className={panelClass} style={panelStyle} aria-label="Share Home folders">
+    <section className={`${panelClass} border-line-strong bg-page-1`} aria-label="Share Home folders">
       <PanelHeader title="Share Home folders" onClose={onClose}>
         A link anyone can open on their own Fetch website or import straight on a TV. It lasts a week, and you can
         turn it off sooner.
@@ -438,7 +435,7 @@ export function SharePanel({
         <div className="space-y-4">
           {link && (
             <div>
-              <p className={labelClass} style={labelStyle}>For a Fetch website: Home folders → Import → Link</p>
+              <p className={labelClass}>For a Fetch website: Home folders → Import → Link</p>
               <CopyLinkField label="Share link" url={link} />
               {share.code && (
                 <p className="mt-1.5 text-xs text-ink-mute">
@@ -449,7 +446,7 @@ export function SharePanel({
           )}
           {tvUrl && (
             <div>
-              <p className={labelClass} style={labelStyle}>For a TV: Edit folders → Import → URL</p>
+              <p className={labelClass}>For a TV: Edit folders → Import → URL</p>
               <CopyLinkField label="TV import address" url={tvUrl} />
             </div>
           )}
@@ -500,8 +497,7 @@ export function SharePanel({
             <p
               key={note.text}
               role={note.warn ? "alert" : undefined}
-              className={`text-xs leading-relaxed ${note.warn ? "flex items-start gap-1.5 text-danger" : ""}`}
-              style={note.warn ? undefined : { color: "var(--text-mute)" }}
+              className={`text-xs leading-relaxed ${note.warn ? "flex items-start gap-1.5 text-danger" : "text-ink-mute"}`}
             >
               {note.warn && <AlertCircle size={13} className="mt-0.5 flex-none" />}
               {note.text}

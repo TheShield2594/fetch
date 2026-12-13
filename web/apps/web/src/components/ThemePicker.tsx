@@ -75,15 +75,11 @@ export function ThemePicker({ layout }: { layout: "cards" | "dots" }) {
           <label
             key={theme.id}
             title={layout === "dots" ? theme.label : undefined}
-            className={
+            className={`${
               layout === "cards"
                 ? "group relative flex cursor-pointer flex-col gap-2 rounded-xl p-1.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
                 : "relative cursor-pointer rounded-full p-0.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
-            }
-            style={{
-              boxShadow: checked ? "0 0 0 2px var(--accent-text)" : undefined,
-              background: layout === "cards" && checked ? "var(--surface)" : undefined,
-            }}
+            } ${checked ? "[box-shadow:0_0_0_2px_var(--accent-text)]" : ""} ${layout === "cards" && checked ? "bg-surface" : ""}`}
           >
             <input
               type="radio"

@@ -13,8 +13,6 @@ import { formatShareExpiry, isKidsProfile, readableHere } from "../utils/setupSh
 import { userMessage } from "../utils/userMessage";
 import { plural } from "../utils/plural";
 
-const dim = { color: "var(--text-dim)" } as const;
-const hint = { color: "var(--text-mute)" } as const;
 
 /** How long a lockout lasts, rounded up so the wait it names is never too short. */
 const waitFor = (seconds: number | undefined) => {
@@ -256,11 +254,11 @@ export function ImportSetupPage() {
   return (
     <PageFrame className="space-y-8">
       <div className="space-y-3">
-        <Link to="/tv" className="inline-flex items-center gap-1 text-sm" style={dim}>
+        <Link to="/tv" className="inline-flex items-center gap-1 text-sm text-ink-dim">
           <ChevronLeft size={14} aria-hidden="true" /> TV
         </Link>
         <PageHeader title="Import a setup" className="" />
-        <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={dim}>
+        <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">
           Someone shared their addons, Home folders or TV settings with you. Paste the link they sent, even if it&apos;s from another
           Fetch website, and choose what to add to which profile.
         </p>
@@ -413,7 +411,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
         <h2 id="import-whats-in" className={`${SECTION_TITLE} text-ink`}>
           {share.label || "Someone"}&apos;s setup
         </h2>
-        <p className="mt-1 text-xs" style={hint}>
+        <p className="mt-1 text-xs text-ink-mute">
           {share.fromThisWebsite ? "Shared on this website" : "Shared from another Fetch website"} · the link works until{" "}
           {formatShareExpiry(share.expiresAt)}
         </p>
@@ -424,16 +422,16 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
           <AlertCircle size={16} aria-hidden="true" /> {profilesError}
         </p>
       ) : !profiles ? (
-        <p className="flex items-center gap-2 text-sm" style={dim}>
+        <p className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading your profiles…
         </p>
       ) : offered.length === 0 ? (
-        <p className="text-sm" style={dim}>
+        <p className="text-sm text-ink-dim">
           There&apos;s no grown-up&apos;s profile to add it to.
         </p>
       ) : (
         <div className="flex max-w-xs flex-col gap-1">
-          <label htmlFor={selectId} className="text-xs font-semibold" style={dim}>
+          <label htmlFor={selectId} className="text-xs font-semibold text-ink-dim">
             Add to
           </label>
           <SelectField
@@ -460,7 +458,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
             })}
           </SelectField>
           {offered.some((p) => lockedReason(p)) && (
-            <p className="text-xs" style={hint}>
+            <p className="text-xs text-ink-mute">
               To add to a profile with a PIN, open that profile on this website first.
             </p>
           )}
@@ -473,7 +471,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
             Addons
           </legend>
           {target && addonsProfile && addonsLocked ? (
-            <p className="text-xs" style={hint}>
+            <p className="text-xs text-ink-mute">
               {target.name} uses {addonsProfile.name}&apos;s addons, which has a PIN. To add these, open{" "}
               {addonsProfile.name} on this website first.
             </p>
@@ -481,7 +479,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
             target &&
             addonsProfile &&
             addonsProfile.id !== target.id && (
-              <p className="text-xs" style={hint}>
+              <p className="text-xs text-ink-mute">
                 These go on {addonsProfile.name}&apos;s addons, which {target.name} uses.
               </p>
             )
@@ -528,7 +526,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
           <legend className="text-sm font-semibold text-ink">
             Home folders
           </legend>
-          <p className="text-xs" style={hint}>
+          <p className="text-xs text-ink-mute">
             {foldersHere || !target
               ? "Added beside your own folder rows. A row you already had from them is brought up to date."
               : `Home folders go on the profile open on this website. To add these to ${target.name}, switch to ${target.name} first.`}
@@ -554,7 +552,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
                     }
                   />
                   <span className="min-w-0 flex-1">{row.title || "Untitled row"}</span>
-                  <span className="text-xs" style={hint}>
+                  <span className="text-xs text-ink-mute">
                     {plural(row.folders.length, "folder")}
                   </span>
                 </label>
@@ -575,7 +573,7 @@ function ImportForm({ share }: { share: OpenedSetupShare }) {
           />
           <span>
             Use their TV settings
-            <span className="block text-xs" style={hint}>
+            <span className="block text-xs text-ink-mute">
               This replaces {target ? `${target.name}'s` : "the profile's"} TV settings: theme, subtitles, playback. Watch
               history and lists stay as they are.
             </span>

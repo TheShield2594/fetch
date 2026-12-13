@@ -694,7 +694,7 @@ function AppShell({
        * nothing while the bar is transparent.
        */}
       <header
-        className={`app-header fixed top-0 left-0 right-0 z-header backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle ${sidebarPad}`}
+        className={`app-header fixed top-0 left-0 right-0 z-header backdrop-blur-xl transition-[padding,background-color,border-color] duration-base ease-settle border-b-[0.5px] ${scrolled ? "border-line [background-color:var(--bar-tint)]" : "border-transparent bg-transparent"} ${sidebarPad}`}
         // The glass theme tints the bar from a rule in index.css keyed to
         // this attribute rather than joining the inline style: its tint has
         // to win over the transparent-at-rest value below, which an inline
@@ -703,10 +703,6 @@ function AppShell({
         // every theme (#1056).
         data-scrolled={scrolled ? "" : undefined}
         role={emptyHeader ? "none" : undefined}
-        style={{
-          borderBottom: `0.5px solid ${scrolled ? "var(--border)" : "transparent"}`,
-          backgroundColor: scrolled ? "var(--bar-tint)" : "transparent",
-        }}
       >
         <div className="safe-pr mx-auto flex max-w-[1400px] items-center justify-between gap-4 pl-4 py-2 [--gutter-r:1rem] sm:pl-6 sm:py-2.5 sm:[--gutter-r:1.5rem]">
           {/* The toolbar's search field opens the command palette, and is

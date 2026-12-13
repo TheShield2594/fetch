@@ -23,8 +23,7 @@ import { kindWord, PosterCard } from "../components/PosterCard";
 import { useTitlePanel } from "../components/media-detail/titlePanel";
 import { downloadProfileExport } from "../utils/exportDownload";
 
-const PANEL = "rounded-2xl border p-5";
-const PANEL_STYLE = { borderColor: "var(--border)", background: "var(--bg-1)" } as const;
+const PANEL = "rounded-2xl border border-line bg-page-1 p-5";
 
 /** The sources a profile signs in to itself, each with its own row on the status board. */
 const PROFILE_SOURCES = [
@@ -170,7 +169,7 @@ export function ProfilePage() {
             <BarChart3 size={14} aria-hidden="true" /> All stats
           </Link>
         </div>
-        <dl className={`${PANEL} grid grid-cols-2 gap-y-5 sm:grid-cols-4`} style={PANEL_STYLE}>
+        <dl className={`${PANEL} grid grid-cols-2 gap-y-5 sm:grid-cols-4`}>
           <Figure label="Films" value={stats ? stats.totalMovies.toLocaleString() : null} />
           <Figure label="Episodes" value={stats ? stats.totalEpisodes.toLocaleString() : null} />
           <Figure label={`Hours in ${new Date().getFullYear()}`} value={hoursThisYear !== null ? hoursThisYear.toLocaleString() : null} />
@@ -212,7 +211,7 @@ export function ProfilePage() {
         ) : lists.length === 0 ? (
           <p className="text-sm text-ink-mute">No lists yet.</p>
         ) : (
-          <ul className={`${PANEL} divide-y py-1 border-line`} style={{ ...PANEL_STYLE }}>
+          <ul className={`${PANEL} divide-y py-1`}>
             {lists.slice(0, 8).map((list) => (
               <li key={list.id} className="flex items-center gap-3 py-2.5 border-line">
                 <ListIcon size={16} aria-hidden="true" className="text-ink-mute" />

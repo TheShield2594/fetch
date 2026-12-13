@@ -1269,22 +1269,16 @@ export function ShelfPage() {
                     }}
                     placeholder="Filter by title"
                     autoComplete="off"
-                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11"
-                    style={{ border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+                    className="field-control w-[11rem] rounded-full py-1.5 pl-8 pr-3 text-sm placeholder:text-[var(--text-mute)] [@media(pointer:coarse)]:min-h-11 border border-line-field bg-page-0 text-ink"
                   />
                 </label>
                 <button
                   type="button"
                   aria-pressed={unwatchedOnly}
                   onClick={() => setParam("unwatched", unwatchedOnly ? null : "1")}
-                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 ${
-                    unwatchedOnly ? "bg-accent-500/15 text-accent-text" : ""
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus [@media(pointer:coarse)]:min-h-11 border ${
+                    unwatchedOnly ? "border-line-strong bg-accent-500/15 text-accent-text" : "border-line-field bg-page-0 text-ink-dim"
                   }`}
-                  style={
-                    unwatchedOnly
-                      ? { border: "1px solid var(--border-strong)" }
-                      : { border: "1px solid var(--border-field)", background: "var(--bg-0)", color: "var(--text-dim)" }
-                  }
                 >
                   Unwatched
                 </button>
@@ -1316,14 +1310,9 @@ export function ShelfPage() {
                     aria-pressed={selecting}
                     aria-label="Select"
                     title="Select"
-                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
-                      selecting ? "bg-accent-500/15 text-accent-text" : ""
+                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-strong transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] ${
+                      selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"
                     }`}
-                    style={
-                      selecting
-                        ? { borderColor: "var(--border-strong)" }
-                        : { borderColor: "var(--border-strong)", color: "var(--text-dim)" }
-                    }
                   >
                     <CheckSquare className="h-4 w-4" />
                   </button>

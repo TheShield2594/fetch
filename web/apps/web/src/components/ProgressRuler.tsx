@@ -86,7 +86,7 @@ export function ProgressRuler({
   onArt = false,
   className = "",
 }: ProgressRulerProps) {
-  const track = onArt ? "rgba(255,255,255,0.28)" : "var(--border-strong)";
+  const track = onArt ? "bg-[rgba(255,255,255,0.28)]" : "bg-line-strong";
   // What the ruler showed last time, so the ticks filled since then can grow
   // in rather than appearing: marking an episode should visibly advance the
   // ruler. Only within one total — a new season is a new ruler, not progress.
@@ -141,14 +141,11 @@ export function ProgressRuler({
           return (
             <span
               key={i}
-              className="relative flex-1 overflow-hidden rounded-[2px]"
-              style={{
-                height: thickness,
-                // A tick filled by the latest change starts as track and has
-                // its fill grow across it; every other filled tick is simply
-                // the accent.
-                background: filled && !justFilled ? "rgb(var(--accent-rgb))" : track,
-              }}
+              // A tick filled by the latest change starts as track and has
+              // its fill grow across it; every other filled tick is simply
+              // the accent.
+              className={`relative flex-1 overflow-hidden rounded-[2px] ${filled && !justFilled ? "bg-accent-500" : track}`}
+              style={{ height: thickness }}
             >
               {justFilled && (
                 <span
@@ -175,8 +172,8 @@ export function ProgressRuler({
   return (
     <div
       {...a11y}
-      className={`w-full overflow-hidden rounded-full ${className}`}
-      style={{ height: thickness, background: track }}
+      className={`w-full overflow-hidden rounded-full ${track} ${className}`}
+      style={{ height: thickness }}
     >
       <div
         className="h-full rounded-full transition-[width] duration-slow ease-out bg-accent-500"

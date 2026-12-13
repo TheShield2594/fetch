@@ -4,13 +4,11 @@ export function StatusBadge({ ok, label, bad = false }: { ok: boolean; label: st
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-        ok ? "bg-success/10 text-success ring-1 ring-success/20" : faulty ? "bg-danger/10 text-danger ring-1 ring-danger/20" : "ring-1"
+        ok ? "bg-success/10 text-success ring-1 ring-success/20" : faulty ? "bg-danger/10 text-danger ring-1 ring-danger/20" : "bg-surface-strong text-ink-mute ring-1 ring-inset ring-line-strong"
       }`}
-      style={ok || faulty ? undefined : { background: "var(--surface-strong)", color: "var(--text-mute)", boxShadow: "inset 0 0 0 1px var(--border-strong)" }}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-success" : faulty ? "bg-danger" : ""}`}
-        style={ok || faulty ? undefined : { background: "var(--text-mute)" }}
+        className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-success" : faulty ? "bg-danger" : "bg-ink-mute"}`}
       />
       {label}
     </span>

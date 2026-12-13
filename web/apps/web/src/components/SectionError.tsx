@@ -59,8 +59,7 @@ export function SectionError({
 
   return (
     <div
-      className="flex flex-col items-center gap-2 rounded-2xl py-8 text-center"
-      style={{ border: "1px dashed var(--border-strong)" }}
+      className="flex flex-col items-center gap-2 rounded-2xl py-8 text-center border border-line-strong border-dashed"
     >
       <AlertCircle className="h-7 w-7 text-ink-mute" />
       <p className="text-sm text-ink-dim">

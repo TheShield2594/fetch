@@ -101,11 +101,10 @@ export function MoreSheet({
                   className={`flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3 text-headline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${isActive ? "text-accent-text" : "text-ink"}`}
                 >
                   <Icon
-                    className="h-[1.375rem] w-[1.375rem] flex-none"
+                    className={`h-[1.375rem] w-[1.375rem] flex-none ${isActive ? "text-accent-text" : "text-ink-dim"}`}
                     strokeWidth={1.9}
                     // Neutral glyphs, like the rows' words: red is "you are
                     // here", so only the current page's icon takes it.
-                    style={{ color: isActive ? "var(--accent-text)" : "var(--text-dim)" }}
                   />
                   {item.label}
                 </Link>

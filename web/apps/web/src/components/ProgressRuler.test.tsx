@@ -13,7 +13,7 @@ describe("ProgressRuler", () => {
 
   it("fills exactly the units that are finished", () => {
     const { container } = render(<ProgressRuler value={3} total={6} discrete label="3 of 6 episodes" />);
-    const filled = ticks(container).map((tick) => tick.style.background.includes("--accent-rgb"));
+    const filled = ticks(container).map((tick) => tick.classList.contains("bg-accent-500"));
 
     expect(filled).toEqual([true, true, true, false, false, false]);
   });
@@ -66,7 +66,7 @@ describe("ProgressRuler", () => {
 
   it("clamps a value past the total instead of drawing ticks that overflow the row", () => {
     const { container } = render(<ProgressRuler value={99} total={4} discrete label="4 of 4 episodes" />);
-    const filled = ticks(container).map((tick) => tick.style.background.includes("--accent-rgb"));
+    const filled = ticks(container).map((tick) => tick.classList.contains("bg-accent-500"));
 
     expect(filled).toEqual([true, true, true, true]);
   });

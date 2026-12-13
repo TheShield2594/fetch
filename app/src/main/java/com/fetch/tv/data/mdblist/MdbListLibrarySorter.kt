@@ -32,7 +32,7 @@ internal class MdbListLibrarySorter(
     // releases for order=asc, so the oldest are requested with order=desc.
     override fun observeReleaseOrder(listKey: String, descending: Boolean): Flow<List<String>?> =
         observeOrder(listKey, RELEASED_ORDER_KEY, reversed = descending) {
-            it.items(listKey, "released", "desc").oldestFirst()
+            it.items(listKey, "released", "desc").mdbListOldestFirst { item -> item.releaseDate ?: item.media.year?.toString() }
         }
 
     private fun observeOrder(
@@ -56,12 +56,6 @@ internal class MdbListLibrarySorter(
             previous.copy(library = updated) to updated.orderKeys(order, reversed)
         }
     }.distinctUntilChanged()
-
-    // The order direction is undocumented, so it is checked against the returned release dates.
-    private fun List<MdbListLibraryItem>.oldestFirst(): List<MdbListLibraryItem> {
-        val dates = mapNotNull { it.releaseDate ?: it.media.year?.toString() }
-        return if (dates.isNotEmpty() && dates.first() > dates.last()) reversed() else this
-    }
 
     private fun MdbListLibrarySnapshot.orderKeys(order: List<MdbListLibraryOrderItem>, reversed: Boolean): List<String> {
         val index = MdbListMediaIndex(MdbListSyncSnapshot(0))

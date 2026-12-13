@@ -605,8 +605,8 @@ export function SearchPage() {
             aria-label="Search films and shows"
             // Where "/" puts the cursor on this page (useGlobalShortcuts).
             data-search-input=""
-            className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
-            style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+            className="w-full rounded-full py-3.5 pl-14 pr-12 text-base placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base border-line-field bg-page-0 text-ink"
+            style={{ borderWidth: 1, borderStyle: "solid" }}
             // Arriving at Search is asking to type, on a phone too (the Search
             // tab put you on <main>, with nothing to type into). Not under a
             // finger when a query is already showing results: a shared link
@@ -709,8 +709,8 @@ export function SearchPage() {
                     commitYear("yearMin", e.target.value);
                   }}
                   onBlur={() => commitYear("yearMin", yearMinDraft)}
-                  className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
-                  style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+                  className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control border-line-field bg-page-0 text-ink"
+                  style={{ borderWidth: 1, borderStyle: "solid" }}
                 />
                 <input
                   type="number"
@@ -724,8 +724,8 @@ export function SearchPage() {
                     commitYear("yearMax", e.target.value);
                   }}
                   onBlur={() => commitYear("yearMax", yearMaxDraft)}
-                  className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control"
-                  style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+                  className="w-full min-w-0 rounded-full px-1.5 py-2 text-center text-sm placeholder:text-[var(--text-mute)] field-control border-line-field bg-page-0 text-ink"
+                  style={{ borderWidth: 1, borderStyle: "solid" }}
                 />
               </div>
               {yearsReversed && (
@@ -970,7 +970,6 @@ function SearchBrowse({
 }) {
   const chip =
     "rounded-full px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-base hover:bg-[var(--surface-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-  const chipStyle = { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text-dim)" } as const;
 
   return (
     // Isolated like the search results, and for the same reason: the trending
@@ -989,7 +988,7 @@ function SearchBrowse({
           </div>
           <ul className="flex flex-wrap gap-2">
             {recent.map((q) => (
-              <li key={q} className="inline-flex items-center rounded-full" style={chipStyle}>
+              <li key={q} className="inline-flex items-center rounded-full border border-line bg-surface text-ink-dim">
                 <button
                   type="button"
                   onClick={() => onPickRecent(q)}
@@ -1019,7 +1018,7 @@ function SearchBrowse({
         <ul className="flex flex-wrap gap-2">
           {GENRE_OPTIONS.map((genre) => (
             <li key={genre}>
-              <button type="button" onClick={() => onPickGenre(genre)} className={chip} style={chipStyle}>
+              <button type="button" onClick={() => onPickGenre(genre)} className={`${chip} border border-line bg-surface text-ink-dim`}>
                 {genre}
               </button>
             </li>
@@ -1034,7 +1033,7 @@ function SearchBrowse({
         <ul className="flex flex-wrap gap-2">
           {DECADES.map((start) => (
             <li key={start}>
-              <button type="button" onClick={() => onPickDecade(start)} className={chip} style={chipStyle}>
+              <button type="button" onClick={() => onPickDecade(start)} className={`${chip} border border-line bg-surface text-ink-dim`}>
                 {start}s
               </button>
             </li>

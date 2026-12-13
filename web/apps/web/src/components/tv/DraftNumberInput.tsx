@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { inputClass, inputStyle } from "./reorder";
+import { inputClass } from "./reorder";
 
 /**
  * Numbers typed but not yet applied (they apply on blur or Enter). A form that
@@ -72,7 +72,6 @@ export function DraftNumberInput({
         if (e.key === "Enter") commit();
       }}
       className={inputClass}
-      style={inputStyle}
     />
   );
 }

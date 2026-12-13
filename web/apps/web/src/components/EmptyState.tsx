@@ -48,8 +48,8 @@ export function EmptyState({
       data-empty-state=""
     >
       <MarkGlyph
-        className={page ? "h-10 w-auto" : "h-7 w-auto"}
-        style={{ color: "var(--text-mute)", opacity: 0.7 }}
+        className={`text-ink-mute ${page ? "h-10 w-auto" : "h-7 w-auto"}`}
+        style={{ opacity: 0.7 }}
       />
       <p className={`${page ? "mt-4 text-base" : "mt-3 text-sm"} font-semibold text-ink`}>
         {title}

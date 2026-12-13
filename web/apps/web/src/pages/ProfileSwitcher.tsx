@@ -316,7 +316,7 @@ function ProfilePicker({
 }) {
   return (
     <div className="space-y-8 text-center">
-      <Heading className={PAGE_TITLE} style={{ color: "var(--text)" }}>Who&apos;s watching?</Heading>
+      <Heading className={`${PAGE_TITLE} text-ink`}>Who&apos;s watching?</Heading>
       {error && (
         <p role="alert" className="flex items-center justify-center gap-2 text-sm text-danger"><AlertCircle size={16} /> {error}</p>
       )}

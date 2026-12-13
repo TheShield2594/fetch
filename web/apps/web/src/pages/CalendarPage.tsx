@@ -1186,8 +1186,7 @@ export function CalendarPage() {
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`meta mb-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-semibold ${isToday ? "bg-accent-500 text-accent-on" : ""}`}
-                        style={isToday ? undefined : { color: "var(--text)" }}
+                        className={`meta mb-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-semibold ${isToday ? "bg-accent-500 text-accent-on" : "text-ink"}`}
                       >
                         {date.getDate()}
                       </span>
@@ -1297,8 +1296,7 @@ export function CalendarPage() {
                         const number = (
                           <span
                             aria-hidden="true"
-                            className={`meta inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-semibold ${isToday ? "bg-accent-500 text-accent-on" : ""}`}
-                            style={isToday ? undefined : { color: "var(--text-mute)" }}
+                            className={`meta inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-semibold ${isToday ? "bg-accent-500 text-accent-on" : "text-ink-mute"}`}
                           >
                             {day.getDate()}
                           </span>

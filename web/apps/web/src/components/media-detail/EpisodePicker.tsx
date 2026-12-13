@@ -34,7 +34,6 @@ export function clampEpisode(
 }
 
 const FIELD_CLASS = "w-full rounded-xl border px-3 py-2.5 text-sm field-control";
-const FIELD_STYLE = { borderColor: "var(--border-field)", background: "var(--surface)", color: "var(--text)" };
 const LABEL_CLASS = "mb-1.5 block text-xs font-medium";
 
 /**
@@ -80,8 +79,7 @@ export function EpisodePicker({
             // A new season starts at its first episode: carrying "episode 14"
             // from a long season into a short one names nothing.
             onChange={(e) => onChange({ season: Number(e.target.value), episode: 1 })}
-            className={FIELD_CLASS}
-            style={FIELD_STYLE}
+            className={`${FIELD_CLASS} border-line-field bg-surface text-ink`}
           >
             {real.map((s) => (
               <option key={s.seasonNumber} value={s.seasonNumber}>{s.name}</option>
@@ -94,8 +92,7 @@ export function EpisodePicker({
             min={1}
             value={season}
             onChange={(e) => onChange({ season: typed(e), episode })}
-            className={FIELD_CLASS}
-            style={FIELD_STYLE}
+            className={`${FIELD_CLASS} border-line-field bg-surface text-ink`}
           />
         )}
       </div>
@@ -106,8 +103,7 @@ export function EpisodePicker({
             id={episodeId}
             value={episode}
             onChange={(e) => onChange({ season, episode: Number(e.target.value) })}
-            className={FIELD_CLASS}
-            style={FIELD_STYLE}
+            className={`${FIELD_CLASS} border-line-field bg-surface text-ink`}
           >
             {Array.from({ length: current.episodeCount }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>Episode {n}</option>
@@ -120,8 +116,7 @@ export function EpisodePicker({
             min={1}
             value={episode}
             onChange={(e) => onChange({ season, episode: typed(e) })}
-            className={FIELD_CLASS}
-            style={FIELD_STYLE}
+            className={`${FIELD_CLASS} border-line-field bg-surface text-ink`}
           />
         )}
       </div>

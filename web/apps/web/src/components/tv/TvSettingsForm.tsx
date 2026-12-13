@@ -32,7 +32,7 @@ import { readBadgeRules, withBadgeRules } from "@fetch/shared/stream-badges";
 import { api } from "../../api";
 import { useTvProfile } from "./TvProfileContext";
 import { SelectField } from "../SelectField";
-import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { inputClass, labelClass } from "./reorder";
 import { DraftNumberInput, PendingDraftsContext } from "./DraftNumberInput";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeTvSettings, sameValue } from "./merge";
@@ -130,7 +130,7 @@ function FieldControl({
       const known = field.options.some((option) => String(option.value) === current);
       return (
         <div>
-          <label htmlFor={id} className={labelClass} style={labelStyle}>
+          <label htmlFor={id} className={labelClass}>
             <FieldLabel field={field} />
           </label>
           <SelectField
@@ -181,7 +181,7 @@ function FieldControl({
     case "number":
       return (
         <div>
-          <label htmlFor={id} className={labelClass} style={labelStyle}>
+          <label htmlFor={id} className={labelClass}>
             <FieldLabel field={field} suffix={field.unit ? ` (${field.unit})` : ""} />
           </label>
           <DraftNumberInput
@@ -205,7 +205,7 @@ function FieldControl({
       const transparent = argbAlpha(argb) === 0;
       return (
         <div>
-          <span className={labelClass} style={labelStyle}>
+          <span className={labelClass}>
             <FieldLabel field={field} />
           </span>
           <div className="flex items-center gap-3">
@@ -245,7 +245,7 @@ function FieldControl({
       }
       return (
         <fieldset className="sm:col-span-2">
-          <legend className={labelClass} style={labelStyle}>
+          <legend className={labelClass}>
             <FieldLabel field={field} />
           </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -279,7 +279,7 @@ function FieldControl({
       }
       return (
         <div className="sm:col-span-2">
-          <label htmlFor={id} className={labelClass} style={labelStyle}>
+          <label htmlFor={id} className={labelClass}>
             <FieldLabel field={field} />
           </label>
           <input
@@ -291,7 +291,6 @@ function FieldControl({
             autoCapitalize="off"
             onChange={(e) => onChange(e.target.value)}
             className={`${inputClass} font-mono`}
-            style={inputStyle}
           />
           <FieldHelp text={field.help} />
         </div>
@@ -300,7 +299,7 @@ function FieldControl({
       const colors = readPalette(value as string, field.count);
       return (
         <fieldset>
-          <legend className={labelClass} style={labelStyle}>
+          <legend className={labelClass}>
             <FieldLabel field={field} />
           </legend>
           <div className="flex items-center gap-3">
@@ -715,8 +714,7 @@ function TvSettingsFormFor({
       )}
 
       <div
-        className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""}`}
-        style={dirty ? { borderColor: "var(--border-strong)", background: "var(--surface-strong)" } : undefined}
+        className={`flex flex-wrap items-center gap-2 ${dirty ? "sticky bottom-3 z-10 rounded-2xl border p-3 shadow-e1" : ""} ${dirty ? "border-line-strong" : ""} ${dirty ? "bg-surface-strong" : ""}`}
       >
         <button
           type="button"

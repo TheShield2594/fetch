@@ -22,10 +22,11 @@
  * own: black text in a light well on the light theme, white in a dark one on
  * the dark themes.
  *
- * Used by the Now Watching hero and Discover's lead feature.
+ * Used by the Now Watching hero and Discover's lead feature. A class, so the
+ * tokens stay out of the inline style (#1440).
  */
 export const HERO_SCRIM =
-  "linear-gradient(to top, var(--bg-0) 6%, color-mix(in srgb, var(--bg-0) 82%, transparent) 30%, color-mix(in srgb, var(--bg-0) 30%, transparent) 58%, transparent 88%)";
+  "[background:linear-gradient(to_top,var(--bg-0)_6%,color-mix(in_srgb,var(--bg-0)_82%,transparent)_30%,color-mix(in_srgb,var(--bg-0)_30%,transparent)_58%,transparent_88%)]";
 
 /**
  * `sizes` for a hero's backdrop: the page column, which is the viewport less

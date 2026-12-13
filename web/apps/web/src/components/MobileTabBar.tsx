@@ -72,8 +72,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
 
   // --accent-text, not --accent: the label is text on the bar, and on the light
   // theme --accent measures 2.2:1 there against 5.5:1 for --accent-text.
-  const tabStyle = (isActive: boolean) =>
-    isActive ? { color: "var(--accent-text)" } : { color: "var(--text-dim)" };
+  const tabColour = (isActive: boolean) => (isActive ? "text-accent-text" : "text-ink-dim");
 
   return (
     <>
@@ -88,13 +87,9 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
           bar without the bar growing a halo. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-header h-36 sm:hidden"
-        style={{
-          // Solid by the bar's top edge, so a poster's caption passing under
-          // it is gone rather than cut in half behind the glass.
-          background:
-            "linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg-0) 85%, transparent) 45%, var(--bg-0) 75%)",
-        }}
+        // Solid by the bar's top edge, so a poster's caption passing under
+        // it is gone rather than cut in half behind the glass.
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-header h-36 sm:hidden [background:linear-gradient(180deg,transparent,color-mix(in_srgb,var(--bg-0)_85%,transparent)_45%,var(--bg-0)_75%)]"
       />
 
       <nav
@@ -123,8 +118,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
                 key={item.to}
                 to={item.to}
                 aria-current={isActive ? "page" : undefined}
-                className={`${TAB_CLASSES} ${isActive ? "font-semibold" : "font-medium"}`}
-                style={tabStyle(isActive)}
+                className={`${TAB_CLASSES} ${isActive ? "font-semibold" : "font-medium"} ${tabColour(isActive)}`}
                 // Touch-down leads the click by ~100 ms, and on a warm
                 // connection that is most of the chunk fetch. The idle pass in
                 // App.tsx has usually beaten us here; this covers the taps that
@@ -151,8 +145,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
             onFocus={() => void loadMoreSheet()}
             aria-haspopup="dialog"
             aria-expanded={more.isOpen}
-            className={`${TAB_CLASSES} ${moreActive ? "font-semibold" : "font-medium"}`}
-            style={tabStyle(moreActive)}
+            className={`${TAB_CLASSES} ${moreActive ? "font-semibold" : "font-medium"} ${tabColour(moreActive)}`}
           >
             <MoreHorizontal className="h-6 w-6 flex-none" strokeWidth={moreActive ? 2.1 : 1.9} />
             <span className="max-w-full truncate">{t("shell.mobileTabBar.more")}</span>

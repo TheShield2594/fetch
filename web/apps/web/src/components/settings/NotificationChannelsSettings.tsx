@@ -82,10 +82,8 @@ const KINDS: [KindSpec, ...KindSpec[]] = [
 const kindSpec = (kind: NotificationChannelKind): KindSpec => KINDS.find((k) => k.id === kind) ?? KINDS[0];
 
 const inputClass =
-  "w-full rounded-xl border px-4 py-2.5 text-sm field-control";
-const inputStyle = { borderColor: "var(--border-field)", color: "var(--text)", background: "var(--bg-1)" };
-const labelClass = "mb-1 block text-xs font-medium";
-const labelStyle = { color: "var(--text-dim)" };
+  "w-full rounded-xl border px-4 py-2.5 text-sm field-control border-line-field text-ink bg-page-1";
+const labelClass = "mb-1 block text-xs font-medium text-ink-dim";
 
 // Web push needs VAPID keys, https and — on iOS — an installed home-screen app,
 // which is exactly what a plain http://192.168.x.x deployment can't provide.
@@ -329,7 +327,7 @@ export function NotificationChannelsSettings() {
 
       <form onSubmit={add} className="space-y-3 border-t pt-4 border-line">
         <div>
-          <label htmlFor="channel-kind" className={labelClass} style={labelStyle}>
+          <label htmlFor="channel-kind" className={labelClass}>
             Channel
           </label>
           <SelectField
@@ -355,7 +353,7 @@ export function NotificationChannelsSettings() {
         </div>
 
         <div>
-          <label htmlFor="channel-url" className={labelClass} style={labelStyle}>
+          <label htmlFor="channel-url" className={labelClass}>
             {spec.urlLabel}
           </label>
           <input
@@ -365,13 +363,12 @@ export function NotificationChannelsSettings() {
             onChange={(e) => setUrl(e.target.value)}
             placeholder={spec.urlPlaceholder}
             className={inputClass}
-            style={inputStyle}
           />
         </div>
 
         {spec.tokenLabel && (
           <div>
-            <label htmlFor="channel-token" className={labelClass} style={labelStyle}>
+            <label htmlFor="channel-token" className={labelClass}>
               {spec.tokenLabel}
             </label>
             <input
@@ -385,13 +382,12 @@ export function NotificationChannelsSettings() {
               data-bwignore
               spellCheck={false}
               className={inputClass}
-              style={inputStyle}
             />
           </div>
         )}
 
         <div>
-          <label htmlFor="channel-name" className={labelClass} style={labelStyle}>
+          <label htmlFor="channel-name" className={labelClass}>
             Name (optional)
           </label>
           <input
@@ -401,7 +397,6 @@ export function NotificationChannelsSettings() {
             onChange={(e) => setName(e.target.value)}
             placeholder={spec.label}
             className={inputClass}
-            style={inputStyle}
           />
         </div>
 

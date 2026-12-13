@@ -7,7 +7,7 @@ import {
   compileAutoPlayPattern,
 } from "@fetch/shared/auto-play-pattern";
 import { SelectField } from "../SelectField";
-import { inputClass, inputStyle, labelClass, labelStyle } from "./reorder";
+import { inputClass, labelClass } from "./reorder";
 
 /** Lines the tester tries at most: release names, not a document. */
 const MAX_TEST_LINES = 50;
@@ -48,7 +48,7 @@ export function AutoPlayPatternEditor({
     <div className="space-y-3 sm:col-span-2">
       <div className="grid gap-3 sm:grid-cols-[1fr_minmax(0,16rem)]">
         <div>
-          <label htmlFor={id} className={labelClass} style={labelStyle}>
+          <label htmlFor={id} className={labelClass}>
             {label}
           </label>
           <input
@@ -67,11 +67,10 @@ export function AutoPlayPatternEditor({
               if (value !== value.trim()) onChange(value.trim());
             }}
             className={`${inputClass} font-mono`}
-            style={inputStyle}
           />
         </div>
         <div>
-          <label htmlFor={`${id}-preset`} className={labelClass} style={labelStyle}>
+          <label htmlFor={`${id}-preset`} className={labelClass}>
             Preset
           </label>
           <SelectField
@@ -109,7 +108,7 @@ export function AutoPlayPatternEditor({
       </p>
 
       <div>
-        <label htmlFor={testerId} className={labelClass} style={labelStyle}>
+        <label htmlFor={testerId} className={labelClass}>
           Try it on release names, one per line
         </label>
         <textarea
@@ -119,7 +118,6 @@ export function AutoPlayPatternEditor({
           spellCheck={false}
           onChange={(e) => setTestText(e.target.value)}
           className={`${inputClass} font-mono text-xs`}
-          style={inputStyle}
         />
         {check.ok && results.length > 0 && (
           <>

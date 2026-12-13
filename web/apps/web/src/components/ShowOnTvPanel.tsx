@@ -107,20 +107,19 @@ export function ShowOnTvPanel({
     }
   };
 
-  const hintStyle = { color: "var(--text-mute)" };
 
   return (
     <div className="space-y-1 p-1">
       <label className="flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--surface)]">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-ink">Home row</span>
-          <span className="block text-xs" style={hintStyle}>
+          <span className="block text-xs text-ink-mute">
             {home.loadError ? "Couldn't check the TV's Home." : onHome ? "On TV Home, as a folder row." : "A folder row on the TV's Home."}
           </span>
         </span>
         {home.saving || (home.loading && !home.loadError) ? (
           <span role="status" aria-label="Working" className="mt-1 flex-none">
-            <DotSpinner size={16} style={hintStyle} />
+            <DotSpinner size={16} className="text-ink-mute" />
           </span>
         ) : null}
         <input
@@ -163,12 +162,12 @@ export function ShowOnTvPanel({
       <label className="flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--surface)]">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-ink">Stremio catalog</span>
-          <span className="block text-xs" style={hintStyle}>
+          <span className="block text-xs text-ink-mute">
             {inStremio ? "In Stremio, as Movies and Series catalogs." : "Movies and Series catalogs in the Stremio addon."}
           </span>
         </span>
         {stremioBusy && <span role="status" aria-label="Working" className="mt-1 flex-none">
-            <DotSpinner size={16} style={hintStyle} />
+            <DotSpinner size={16} className="text-ink-mute" />
           </span>}
         <input
           type="checkbox"
@@ -186,7 +185,7 @@ export function ShowOnTvPanel({
         </p>
       )}
 
-      <p className="border-t px-3 pb-1 pt-2 text-xs border-line" style={{ ...hintStyle }}>
+      <p className="border-t px-3 pb-1 pt-2 text-xs border-line text-ink-mute">
         Arrange it in <Link to="/tv?section=home-folders" className="underline hover:text-[var(--text)]">Home folders</Link> or{" "}
         <Link to="/settings?section=addon" className="underline hover:text-[var(--text)]">Stremio addon</Link>.
       </p>

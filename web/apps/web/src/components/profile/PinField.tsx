@@ -90,12 +90,8 @@ export function PinField({
           <span
             key={index}
             aria-hidden="true"
-            className={`flex min-w-0 shrink grow-0 items-center justify-center rounded-xl border-2 transition-colors duration-fast ${box}`}
-            style={{
-              borderColor: invalid ? "var(--status-bad)" : current ? "var(--focus-ring)" : filled ? "var(--border-strong)" : "var(--border-field)",
-              background: "var(--bg-1)",
-              opacity: disabled ? 0.5 : 1,
-            }}
+            className={`flex min-w-0 shrink grow-0 items-center justify-center rounded-xl border-2 bg-page-1 transition-colors duration-fast ${invalid ? "border-danger" : current ? "border-focus" : filled ? "border-line-strong" : "border-line-field"} ${box}`}
+            style={{ opacity: disabled ? 0.5 : 1 }}
           >
             {filled && <span className="h-2.5 w-2.5 rounded-full [background:var(--text)]" />}
           </span>

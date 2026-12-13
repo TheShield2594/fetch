@@ -36,12 +36,6 @@ const SHELF_HERO_SCRIM =
   "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.6) 38%, rgba(0,0,0,0.1) 75%), linear-gradient(to right, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 60%)";
 
 /** White fills: the one fill legible over a still of any colour. */
-const PRIMARY_STYLE = { background: "var(--on-art)", color: "var(--on-art-ink)" } as const;
-const SECONDARY_STYLE = {
-  background: "rgba(255,255,255,0.14)",
-  color: "var(--on-art-text)",
-  border: "1px solid rgba(255,255,255,0.32)",
-} as const;
 const BUTTON =
   "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform duration-fast active:scale-[0.97] disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset";
 
@@ -87,8 +81,7 @@ export function ShelfHero({
   const busy = action?.busy ?? false;
   return (
     <div
-      className={`relative isolate flex min-h-[17rem] flex-col justify-end overflow-hidden rounded-3xl shadow-e1 sm:min-h-[19rem] lg:min-h-[21rem] ${className}`.trimEnd()}
-      style={{ background: "var(--art-placeholder)" }}
+      className={`relative isolate flex min-h-[17rem] flex-col justify-end overflow-hidden rounded-3xl shadow-e1 sm:min-h-[19rem] lg:min-h-[21rem] [background:var(--art-placeholder)] ${className}`.trimEnd()}
     >
       <Poster
         src={art ?? undefined}
@@ -140,8 +133,7 @@ export function ShelfHero({
               onClick={action.onClick}
               disabled={busy}
               aria-label={action.label}
-              className={BUTTON}
-              style={PRIMARY_STYLE}
+              className={`${BUTTON} [background:var(--on-art)] [color:var(--on-art-ink)]`}
             >
               {busy ? (
                 <DotSpinner size={16} />
@@ -157,8 +149,8 @@ export function ShelfHero({
             type="button"
             onClick={onDetails}
             aria-label={`Open details for ${title}`}
-            className={BUTTON}
-            style={SECONDARY_STYLE}
+            className={`${BUTTON} [color:var(--on-art-text)]`}
+            style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.32)" }}
           >
             <Info aria-hidden="true" className="h-4 w-4" />
             Open details

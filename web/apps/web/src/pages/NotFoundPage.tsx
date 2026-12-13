@@ -16,7 +16,7 @@ export function NotFoundPage() {
     <PageFrame className="py-16">
       <div className="flex items-end gap-4" aria-hidden="true">
         <DotMatrixText text="404" className="h-14 w-auto sm:h-16 text-ink-mute" />
-        <MarkGlyph className="h-10 w-auto sm:h-12" style={{ color: "var(--text-mute)", opacity: 0.7 }} />
+        <MarkGlyph className="h-10 w-auto sm:h-12 text-ink-mute" style={{ opacity: 0.7 }} />
       </div>
       <h1 className={`mt-6 ${PAGE_TITLE} text-ink`}>
         Page not found

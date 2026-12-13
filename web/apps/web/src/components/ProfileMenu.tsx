@@ -4,7 +4,7 @@ import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import { useProfile } from "../hooks/useProfile";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { KidsChip } from "./profile/ProfileBadges";
-import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
+import { RAIL_LABEL_FADE, railLabelClass } from "../utils/railLabel";
 import { useTranslation } from "react-i18next";
 
 const loadPanel = () => import("./ProfileMenuPanel");
@@ -65,21 +65,14 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
         onClick={open ? menu.close : menu.open}
         onPointerEnter={() => void loadPanel()}
         onFocus={() => void loadPanel()}
+        // Current, it looks like a current rail row (the fill the rail's
+        // marker draws), and on a phone the circle takes an accent ring.
         className={
           variant === "header"
             ? // The Settings circle's size and outline beside it, so the two read
               // as one pair and both are a full 44px under a finger (#1099).
-              "tap-target flex h-11 w-11 flex-none items-center justify-center rounded-full transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-            : "rail-row flex w-full items-center gap-2.5 rounded-lg px-2 py-[0.3125rem] text-footnote transition-colors hover:bg-[var(--surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset"
-        }
-        // Current, it looks like a current rail row (the fill the rail's
-        // marker draws), and on a phone the circle takes an accent ring.
-        style={
-          variant === "rail"
-            ? current
-              ? { color: "var(--text)", background: "var(--surface-strong)" }
-              : { color: "var(--text-dim)" }
-            : { border: current ? "2px solid var(--accent)" : "1px solid var(--border-strong)", background: "var(--surface)" }
+              `tap-target flex h-11 w-11 flex-none items-center justify-center rounded-full bg-surface transition-transform duration-fast active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${current ? "border-2 border-[color:var(--accent)]" : "border border-line-strong"}`
+            : `rail-row flex w-full items-center gap-2.5 rounded-lg px-2 py-[0.3125rem] text-footnote transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-ring-offset ${current ? "bg-surface-strong text-ink" : "text-ink-dim hover:bg-[var(--surface)]"}`
         }
       >
         {profile ? (
@@ -93,7 +86,7 @@ export function ProfileMenu({ variant, expanded = true }: { variant: "header" | 
           />
         )}
         {variant === "rail" && (
-          <span className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
+          <span className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}>
             <span className="truncate">{name}</span>
             {profile?.parental?.isKidsProfile && <KidsChip />}
           </span>

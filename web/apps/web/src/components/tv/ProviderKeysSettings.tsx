@@ -5,7 +5,7 @@ import { api, ApiError, type ProviderKeyNames } from "../../api";
 import { useTvProfile } from "./TvProfileContext";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
 import { StatusBadge } from "../settings/StatusBadge";
-import { errorMessage, inputClass, inputStyle, labelClass, labelStyle, rowClass, rowStyle } from "./reorder";
+import { errorMessage, inputClass, rowClass } from "./reorder";
 
 /**
  * The keys a TV or computer asks for in its own Metadata step, by the names the
@@ -81,15 +81,15 @@ function KeyRow({
   };
 
   return (
-    <li className={rowClass} style={rowStyle}>
+    <li className={rowClass}>
       <form onSubmit={save} className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={inputId} className={`${labelClass} mb-0 text-sm text-ink`}>
+          <label htmlFor={inputId} className="block text-sm font-medium text-ink">
             {entry.label}
           </label>
           <StatusBadge ok={set} label={set ? "Set" : "Not set"} />
         </div>
-        <p id={helpId} className="text-xs leading-relaxed" style={labelStyle}>
+        <p id={helpId} className="text-xs leading-relaxed">
           {entry.help} Get one at{" "}
           <a
             href={entry.href}
@@ -121,7 +121,6 @@ function KeyRow({
             placeholder={set ? "Paste a new key to replace it" : "Paste the key"}
             disabled={disabled}
             className={`${inputClass} min-w-0 flex-1`}
-            style={inputStyle}
           />
           <button type="submit" disabled={disabled || busy || !value.trim()} className={`btn-primary btn-sm ${saved ? "btn-saved" : ""}`}>
             {busy ? <DotSpinner size={14} /> : <Check size={14} />} {saved ? "Saved" : set ? "Replace" : "Save"}

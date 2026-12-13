@@ -27,8 +27,6 @@ export function websiteOrigin(raw: string): string | null {
   }
 }
 
-const dim = { color: "var(--text-dim)" } as const;
-const hint = { color: "var(--text-mute)" } as const;
 
 /**
  * `/shared/setup/:code`: someone's addons and TV settings, for whoever they
@@ -75,7 +73,7 @@ export function SharedSetupPage() {
   return (
     <main className="mx-auto min-h-dvh w-full max-w-3xl px-5 py-8 sm:px-8 text-ink">
       {state.status === "loading" && (
-        <p className="flex items-center gap-2 text-sm" style={dim}>
+        <p className="flex items-center gap-2 text-sm text-ink-dim">
           <DotSpinner size={16} /> Loading the shared setup…
         </p>
       )}
@@ -83,7 +81,7 @@ export function SharedSetupPage() {
       {state.status === "missing" && (
         <div className="mx-auto max-w-prose py-16 text-center">
           <h1 className={PAGE_TITLE}>This link doesn&apos;t work any more</h1>
-          <p className="mt-3 text-sm" style={dim}>
+          <p className="mt-3 text-sm text-ink-dim">
             Whoever shared it turned it off, or its week ran out. Ask them for a new link.
           </p>
         </div>
@@ -92,7 +90,7 @@ export function SharedSetupPage() {
       {state.status === "failed" && (
         <div className="mx-auto max-w-prose py-16 text-center">
           <h1 className={PAGE_TITLE}>The shared setup couldn&apos;t be loaded</h1>
-          <p className="mt-3 text-sm" style={dim}>
+          <p className="mt-3 text-sm text-ink-dim">
             Check your connection and reload the page.
           </p>
         </div>
@@ -101,11 +99,11 @@ export function SharedSetupPage() {
       {state.status === "ready" && (
         <div className="space-y-8">
           <header>
-            <p className="text-xs font-medium" style={hint}>
+            <p className="text-xs font-medium text-ink-mute">
               Shared setup
             </p>
             <h1 className={`mt-1 ${PAGE_TITLE}`}>{state.setup.label || "Someone"} shared their Fetch setup with you</h1>
-            <p className="mt-2 text-sm" style={dim}>
+            <p className="mt-2 text-sm text-ink-dim">
               The link works until {formatShareExpiry(state.setup.expiresAt)}.
             </p>
           </header>
@@ -121,12 +119,12 @@ export function SharedSetupPage() {
                     key={`${index}-${addon.name}`}
                     className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm border-line"
                   >
-                    <Puzzle size={16} aria-hidden="true" style={hint} /> {addon.name}
+                    <Puzzle size={16} aria-hidden="true" className="text-ink-mute" /> {addon.name}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm" style={dim}>
+              <p className="text-sm text-ink-dim">
                 No addons.
               </p>
             )}
@@ -137,15 +135,15 @@ export function SharedSetupPage() {
                     key={`${index}-${row.id}`}
                     className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm border-line"
                   >
-                    <FolderTree size={16} aria-hidden="true" style={hint} /> {row.title || "Untitled row"}
-                    <span className="ml-auto text-xs" style={hint}>
+                    <FolderTree size={16} aria-hidden="true" className="text-ink-mute" /> {row.title || "Untitled row"}
+                    <span className="ml-auto text-xs text-ink-mute">
                       {row.folders.length} {row.folders.length === 1 ? "folder" : "folders"}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="flex items-center gap-2 text-sm" style={dim}>
+            <p className="flex items-center gap-2 text-sm text-ink-dim">
               <SlidersHorizontal size={16} aria-hidden="true" />
               {state.setup.settings ? "Their TV settings are included." : "Their TV settings aren't included."}
             </p>
@@ -160,7 +158,7 @@ export function SharedSetupPage() {
                 <Download size={16} aria-hidden="true" /> Add it to my profiles here
               </Link>
             )}
-            <p className="max-w-prose text-sm leading-relaxed" style={dim}>
+            <p className="max-w-prose text-sm leading-relaxed text-ink-dim">
               Open your Fetch website and go to <strong>Import a setup</strong> (on the TV page), then paste this link.
             </p>
             <div className="max-w-xl">
@@ -198,7 +196,7 @@ export function SharedSetupPage() {
                   <AlertCircle size={15} aria-hidden="true" /> {addressError}
                 </p>
               )}
-              <p className="text-xs" style={hint}>
+              <p className="text-xs text-ink-mute">
                 You&apos;ll sign in there if you need to, then choose what to add.
               </p>
             </form>

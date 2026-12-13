@@ -363,7 +363,7 @@ export function TwoFactorSettings({ username, onChanged }: { username: string | 
         <ShieldCheck size={16} className="text-success" aria-hidden="true" />
         <span>
           On. Signing in asks for a code from your authenticator app.{" "}
-          <span className={status.recoveryCodesLeft <= 2 ? "text-warning" : undefined} style={status.recoveryCodesLeft <= 2 ? undefined : { color: "var(--text-mute)" }}>
+          <span className={status.recoveryCodesLeft <= 2 ? "text-warning" : "text-ink-mute"}>
             {status.recoveryCodesLeft === 1 ? "1 recovery code left." : `${status.recoveryCodesLeft} recovery codes left.`}
           </span>
         </span>

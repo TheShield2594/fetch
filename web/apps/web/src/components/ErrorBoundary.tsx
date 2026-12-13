@@ -85,10 +85,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           role="alert"
           className={
             isPage
-              ? "flex w-full flex-col items-center justify-center gap-4 rounded-2xl px-6 py-20 text-center"
+              ? "flex w-full flex-col items-center justify-center gap-4 rounded-2xl border border-line bg-page-1 px-6 py-20 text-center"
               : "flex min-h-screen w-full flex-col items-center justify-center gap-4 px-6 text-center"
           }
-          style={isPage ? { border: "1px solid var(--border)", background: "var(--bg-1)" } : undefined}
         >
           {/* .status-chip--bad rather than a raw red ramp: text, fill and
               hairline all mix out of --status-bad, so this reads the same on

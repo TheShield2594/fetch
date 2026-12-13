@@ -86,8 +86,7 @@ export function ConfirmReview({
       ref={panelRef}
       role="alertdialog"
       aria-label={label}
-      className={className}
-      style={{ borderColor: "var(--border)" }}
+      className={`border-line ${className}`}
       // Esc backs out, as it does from every other dialog. Scoped to the panel
       // rather than the page's Escape stack: this is inline, and Esc pressed
       // elsewhere belongs to whatever is around it.

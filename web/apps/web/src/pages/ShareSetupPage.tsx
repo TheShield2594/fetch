@@ -16,8 +16,6 @@ import { formatShareExpiry, isKidsProfile, readableHere } from "../utils/setupSh
 import { userMessage } from "../utils/userMessage";
 import { plural } from "../utils/plural";
 
-const hint = { color: "var(--text-mute)" } as const;
-const dim = { color: "var(--text-dim)" } as const;
 
 /**
  * `/share-setup`: a profile's addons and TV settings as a link a friend or
@@ -79,11 +77,11 @@ export function ShareSetupPage() {
   return (
     <PageFrame className="space-y-8">
       <div className="space-y-3">
-        <Link to="/tv" className="inline-flex items-center gap-1 text-sm" style={dim}>
+        <Link to="/tv" className="inline-flex items-center gap-1 text-sm text-ink-dim">
           <ChevronLeft size={14} aria-hidden="true" /> TV
         </Link>
         <PageHeader title="Share my setup" className="" />
-        <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty]" style={dim}>
+        <p className="max-w-prose text-sm leading-relaxed [text-wrap:pretty] text-ink-dim">
           Make a link that gives a friend or relative your addons, Home folders and TV settings. They add it on their
           own Fetch website, even if it isn&apos;t this one. Your watch history and lists aren&apos;t shared. The link works for 7
           days, and you can turn it off sooner.
@@ -99,18 +97,18 @@ export function ShareSetupPage() {
             <AlertCircle size={16} aria-hidden="true" /> {loadError}
           </p>
         ) : !profiles ? (
-          <p className="flex items-center gap-2 text-sm" style={dim}>
+          <p className="flex items-center gap-2 text-sm text-ink-dim">
             <DotSpinner size={16} /> Loading your profiles…
           </p>
         ) : profiles.length === 0 ? (
-          <p className="text-sm" style={dim}>
+          <p className="text-sm text-ink-dim">
             There&apos;s no grown-up&apos;s profile to share from.
           </p>
         ) : (
           <>
             {profiles.length > 1 && (
               <div className="flex max-w-xs flex-col gap-1">
-                <label htmlFor={profileSelectId} className="text-xs font-semibold" style={dim}>
+                <label htmlFor={profileSelectId} className="text-xs font-semibold text-ink-dim">
                   Share the setup of
                 </label>
                 <SelectField
@@ -132,7 +130,7 @@ export function ShareSetupPage() {
                   ))}
                 </SelectField>
                 {lockedCount > 0 && (
-                  <p className="text-xs" style={hint}>
+                  <p className="text-xs text-ink-mute">
                     To share a profile with a PIN, open that profile on this website first.
                   </p>
                 )}
@@ -162,11 +160,11 @@ export function ShareSetupPage() {
             <AlertCircle size={16} aria-hidden="true" /> {sharesError}
           </p>
         ) : !shares ? (
-          <p className="flex items-center gap-2 text-sm" style={dim}>
+          <p className="flex items-center gap-2 text-sm text-ink-dim">
             <DotSpinner size={16} /> Loading…
           </p>
         ) : shares.length === 0 ? (
-          <p className="text-sm" style={dim}>
+          <p className="text-sm text-ink-dim">
             No links are open.
           </p>
         ) : (
@@ -228,7 +226,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
   }
   if (!candidates) {
     return (
-      <p className="flex items-center gap-2 text-sm" style={dim}>
+      <p className="flex items-center gap-2 text-sm text-ink-dim">
         <DotSpinner size={16} /> Loading {profile.name}&apos;s addons…
       </p>
     );
@@ -279,12 +277,12 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           Addons to share
         </legend>
         {candidates.addonsLocked ? (
-          <p className="text-sm" style={dim}>
+          <p className="text-sm text-ink-dim">
             {profile.name} uses the main profile&apos;s addons, which has a PIN. To share them, open that profile on this
             website first.
           </p>
         ) : candidates.addons.length === 0 ? (
-          <p className="text-sm" style={dim}>
+          <p className="text-sm text-ink-dim">
             {profile.name} has no addons to share.
           </p>
         ) : (
@@ -311,7 +309,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
                         </span>
                       )}
                       {!addon.enabled && (
-                        <span className="mt-0.5 block text-xs" style={hint}>
+                        <span className="mt-0.5 block text-xs text-ink-mute">
                           Turned off on your TVs
                         </span>
                       )}
@@ -344,7 +342,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
                     <span className="block text-sm font-medium text-ink">
                       {row.title || "Untitled row"}
                     </span>
-                    <span className="mt-0.5 block text-xs" style={hint}>
+                    <span className="mt-0.5 block text-xs text-ink-mute">
                       {plural(row.folderCount, "folder")}
                     </span>
                   </span>
@@ -352,7 +350,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
               </li>
             ))}
           </ul>
-          <p className="text-xs" style={hint}>
+          <p className="text-xs text-ink-mute">
             Folders that fill from your own lists are left out, since only you can see those lists. Addon addresses are
             left out too, as they can carry your keys.
           </p>
@@ -369,7 +367,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           />
           <span>
             Include my TV settings
-            <span className="block text-xs" style={hint}>
+            <span className="block text-xs text-ink-mute">
               How the TV looks and plays: theme, subtitles, playback. Not your API keys.
             </span>
           </span>
@@ -377,7 +375,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
       )}
 
       <div className="flex max-w-xs flex-col gap-1">
-        <label htmlFor={labelId} className="text-xs font-semibold" style={dim}>
+        <label htmlFor={labelId} className="text-xs font-semibold text-ink-dim">
           Shared as
         </label>
         <input
@@ -390,7 +388,7 @@ function ShareForm({ profile, onCreated }: { profile: Profile; onCreated: (share
           aria-describedby={labelHintId}
           className="field-control w-full rounded-xl border px-4 py-2.5 text-sm border-line-field text-ink bg-page-1"
         />
-        <p id={labelHintId} className="text-xs" style={hint}>
+        <p id={labelHintId} className="text-xs text-ink-mute">
           They see &ldquo;{label.trim() || profile.name} shared their Fetch setup with you&rdquo;.
         </p>
       </div>
@@ -419,11 +417,11 @@ function CreatedLink({ share }: { share: SetupShare }) {
       </p>
       {link && <CopyLinkField label="Link to your setup" url={link} />}
       {share.code && (
-        <p className="text-sm" style={dim}>
+        <p className="text-sm text-ink-dim">
           Or read them the code: <span className="num font-mono font-semibold tracking-wider">{share.code}</span>
         </p>
       )}
-      <p className="text-xs leading-relaxed" style={hint}>
+      <p className="text-xs leading-relaxed text-ink-mute">
         It works on any Fetch website for 7 days, until {formatShareExpiry(share.expiresAt)}. Anyone with the link can
         add what you picked, so send it only to people you mean to.
       </p>
@@ -458,7 +456,7 @@ function OpenShareRow({ share, onStopped }: { share: SetupShare; onStopped: () =
           <p className="text-sm font-semibold text-ink">
             {share.label}
           </p>
-          <p className="mt-0.5 text-xs" style={hint}>
+          <p className="mt-0.5 text-xs text-ink-mute">
             {plural(share.addonCount, "addon")} ·{" "}
             {(share.homeFolderCount ?? 0) > 0 && <>{plural(share.homeFolderCount ?? 0, "folder row")} · </>}
             {share.hasSettings ? "TV settings included" : "No TV settings"} ·

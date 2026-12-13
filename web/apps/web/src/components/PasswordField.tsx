@@ -114,8 +114,7 @@ export function PasswordField({
       {newPassword && (
         <p
           id={ruleId}
-          className={`mt-1.5 flex items-center gap-1.5 text-xs ${ruleMet ? "text-success" : ruleIsComplaint ? "text-danger" : ""}`}
-          style={ruleMet || ruleIsComplaint ? undefined : { color: "var(--text-mute)" }}
+          className={`mt-1.5 flex items-center gap-1.5 text-xs ${ruleMet ? "text-success" : ruleIsComplaint ? "text-danger" : "text-ink-mute"}`}
         >
           {ruleMet ? (
             <Check size={14} aria-hidden="true" />

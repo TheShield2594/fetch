@@ -13,12 +13,9 @@ import {
   ReorderControls,
   errorMessage,
   inputClass,
-  inputStyle,
   labelClass,
-  labelStyle,
   moveItem,
-  rowClass,
-  rowStyle,
+  rowBaseClass,
   useDragReorder,
 } from "./reorder";
 
@@ -322,12 +319,8 @@ export function TvAddonsSettings() {
             <li
               key={addon.id}
               {...rowProps(index)}
-              className={rowClass}
-              style={{
-                ...rowStyle,
-                ...(dragOverIndex === index ? { borderColor: "var(--accent)" } : {}),
-                ...(addon.enabled ? {} : { opacity: 0.6 }),
-              }}
+              className={`${rowBaseClass} ${dragOverIndex === index ? "[border-color:var(--accent)]" : "border-line"}`}
+              style={addon.enabled ? undefined : { opacity: 0.6 }}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <ReorderControls
@@ -443,7 +436,7 @@ export function TvAddonsSettings() {
                   }}
                   className="mt-3 space-y-2 border-t pt-3 border-line"
                 >
-                  <label htmlFor={`tv-addon-replace-${addon.id}`} className={labelClass} style={labelStyle}>
+                  <label htmlFor={`tv-addon-replace-${addon.id}`} className={labelClass}>
                     Paste the new install link
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -460,7 +453,6 @@ export function TvAddonsSettings() {
                       }}
                       placeholder="https://addon.example/manifest.json"
                       className={inputClass}
-                      style={inputStyle}
                     />
                     <button
                       type="submit"
@@ -493,7 +485,7 @@ export function TvAddonsSettings() {
 
       <form onSubmit={add} className="space-y-3 border-t pt-4 border-line">
         <div>
-          <label htmlFor="tv-addon-url" className={labelClass} style={labelStyle}>
+          <label htmlFor="tv-addon-url" className={labelClass}>
             Manifest address
           </label>
           <input
@@ -509,7 +501,6 @@ export function TvAddonsSettings() {
             }}
             placeholder="https://addon.example/manifest.json"
             className={inputClass}
-            style={inputStyle}
           />
           <p className="mt-1 text-xs text-ink-mute">
             The address an addon's Install button gives you, ending in /manifest.json. stremio:// links work too.

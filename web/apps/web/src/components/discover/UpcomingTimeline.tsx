@@ -123,8 +123,7 @@ export function UpcomingTimeline({
                 timeline, the label the tick on it. */}
             <div className="mb-2.5 flex items-center gap-2">
               <span
-                className={`eyebrow flex-none ${day.label === "Today" ? "text-accent-text" : ""}`}
-                style={day.label === "Today" ? undefined : { color: "var(--text-mute)" }}
+                className={`eyebrow flex-none ${day.label === "Today" ? "text-accent-text" : "text-ink-mute"}`}
               >
                 {day.label}
               </span>

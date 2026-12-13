@@ -297,8 +297,7 @@ export function TvSetupPage() {
                 >
                   <span
                     aria-hidden="true"
-                    className={`h-1.5 w-full rounded-full transition-colors ${i <= index || finished ? "bg-accent-500" : ""}`}
-                    style={i <= index || finished ? undefined : { background: "var(--surface-strong)" }}
+                    className={`h-1.5 w-full rounded-full transition-colors ${i <= index || finished ? "bg-accent-500" : "bg-surface-strong"}`}
                   />
                   <span
                     className={`flex min-w-0 items-center gap-1 text-xs ${current ? "font-semibold" : "font-medium"} ${current ? "text-ink" : "text-ink-mute"}`}

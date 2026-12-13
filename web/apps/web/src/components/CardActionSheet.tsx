@@ -66,7 +66,6 @@ export function CardActionSheet({
     "flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-headline transition-colors duration-fast hover:bg-[var(--surface)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
   const icon = "h-[1.375rem] w-[1.375rem] flex-none";
   // Neutral, like the More sheet's: red is kept for go, focus and here.
-  const iconStyle = { color: "var(--text-dim)" } as const;
 
   return (
     // The scrim is the dialog's parent, as the watch dialog's is, rather than a
@@ -88,14 +87,10 @@ export function CardActionSheet({
         onAnimationEnd={onExitAnimationEnd}
         className={
           wide
-            ? `overlay-dialog absolute left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-3xl p-5 shadow-e3 ${exiting ? "overlay-exit" : ""}`
-            : `overlay-sheet absolute inset-x-3 bottom-0 rounded-3xl p-2 pt-2.5 shadow-e3 ${exiting ? "overlay-exit" : ""}`
+            ? `overlay-dialog absolute left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-3xl border-[0.5px] border-line bg-page-1 p-5 shadow-e3 ${exiting ? "overlay-exit" : ""}`
+            : `overlay-sheet absolute inset-x-3 bottom-0 rounded-3xl border-[0.5px] border-line bg-page-1 p-2 pt-2.5 shadow-e3 ${exiting ? "overlay-exit" : ""}`
         }
-        style={{
-          background: "var(--bg-1)",
-          border: "0.5px solid var(--border)",
-          ...(wide ? {} : { marginBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }),
-        }}
+        style={wide ? undefined : { marginBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
       >
         {!wide && (
           <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-9 rounded-full [background:var(--border-strong)]" />
@@ -130,13 +125,12 @@ export function CardActionSheet({
                   onClick={watchlist.onToggle}
                   disabled={watchlist.busy}
                   data-first-action=""
-                  className={row}
-                  style={{ color: "var(--text)" }}
+                  className={`${row} text-ink`}
                 >
                   {watchlist.member ? (
-                    <BookmarkCheck aria-hidden="true" className={icon} style={iconStyle} />
+                    <BookmarkCheck aria-hidden="true" className={`${icon} text-ink-dim`} />
                   ) : (
-                    <Bookmark aria-hidden="true" className={icon} style={iconStyle} />
+                    <Bookmark aria-hidden="true" className={`${icon} text-ink-dim`} />
                   )}
                   {watchlist.member ? `Remove from ${watchlist.label}` : `Add to ${watchlist.label}`}
                 </button>
@@ -149,10 +143,9 @@ export function CardActionSheet({
                   onClick={onMarkWatched}
                   disabled={watchedBusy}
                   data-first-action=""
-                  className={row}
-                  style={{ color: "var(--text)" }}
+                  className={`${row} text-ink`}
                 >
-                  <Check aria-hidden="true" className={icon} style={iconStyle} strokeWidth={2.5} />
+                  <Check aria-hidden="true" className={`${icon} text-ink-dim`} strokeWidth={2.5} />
                   {title.type === "movie" ? (watched ? "Mark watched again" : "Mark watched") : "Mark next episode watched"}
                 </button>
               </li>
@@ -160,7 +153,7 @@ export function CardActionSheet({
             {onOpen && (
               <li className="list-row" style={{ "--list-inset": "3.25rem" } as React.CSSProperties}>
                 <button type="button" onClick={onOpen} className={`${row} text-ink`}>
-                  <Info aria-hidden="true" className={icon} style={iconStyle} />
+                  <Info aria-hidden="true" className={`${icon} text-ink-dim`} />
                   Open details
                 </button>
               </li>
@@ -170,8 +163,7 @@ export function CardActionSheet({
                 <button
                   type="button"
                   onClick={remove.onRemove}
-                  className={row}
-                  style={{ color: "var(--text)" }}
+                  className={`${row} text-ink`}
                 >
                   <CircleMinus aria-hidden="true" className={`${icon} text-ink-mute`} />
                   {remove.label}

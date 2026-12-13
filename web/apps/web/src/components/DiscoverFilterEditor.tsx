@@ -7,7 +7,7 @@ import type { RegionWatchProvider, TmdbEntity, TmdbEntityKind } from "../api/col
 import { SelectField } from "./SelectField";
 import { TMDB_GENRES, TMDB_NETWORKS } from "../utils/collections";
 import { languageLabel, regionOptions } from "../utils/locales";
-import { inputClass, inputStyle, labelClass, labelStyle, rowStyle } from "./tv/reorder";
+import { inputClass, labelClass } from "./tv/reorder";
 
 /*
  * The TMDB Discover filters, shared by Home folders' Discover source and by
@@ -22,7 +22,7 @@ const iconButton = "rounded-lg p-1.5 hover:bg-[var(--surface-strong)] focus:outl
 export function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
   return (
     <label className={`block min-w-0 ${className}`}>
-      <span className={labelClass} style={labelStyle}>{label}</span>
+      <span className={labelClass}>{label}</span>
       {children}
     </label>
   );
@@ -78,7 +78,7 @@ export function EntityPicker({
 
   if (value) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border px-3 py-2" style={rowStyle}>
+      <div className="flex items-center gap-2 rounded-xl border px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-sm text-ink">{value.name}</span>
         <button type="button" onClick={() => onPick(null)} className="btn-secondary btn-sm">Change</button>
       </div>
@@ -101,7 +101,6 @@ export function EntityPicker({
           aria-label={label ?? `Search TMDB for a ${noun}`}
           aria-controls={listId}
           className={`${inputClass} pl-9`}
-          style={inputStyle}
         />
       </div>
       {error && <p role="alert" className="mt-1.5 text-xs text-danger">{error}</p>}
@@ -168,9 +167,13 @@ const numberOrNull = (value: unknown) => (typeof value === "number" && Number.is
 const withSaved = (options: { value: string; label: string }[], saved: string, label = saved) =>
   saved === "" || options.some((o) => o.value === saved) ? options : [...options, { value: saved, label }];
 
-const chipClass = (on: boolean) =>
-  `rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "bg-accent-500/15 text-accent-text" : "hover:bg-[var(--surface-strong)]"}`;
-const chipStyle = (on: boolean) => ({ borderColor: on ? "rgb(var(--accent-rgb) / 0.4)" : "var(--border)", ...(on ? {} : { color: "var(--text-dim)" }) });
+/** A filter chip: on, off, or (a genre only) left out. */
+const chipClass = (on: boolean, excluded = false) =>
+  `rounded-full border px-2.5 py-1 text-xs transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+    on
+      ? "border-accent-500/40 bg-accent-500/15 text-accent-text"
+      : `${excluded ? "border-line-strong text-ink-mute" : "border-line text-ink-dim"} hover:bg-[var(--surface-strong)]`
+  }`;
 
 type Picked = { id: number; name: string; logo?: string | null };
 
@@ -211,7 +214,7 @@ function EntityChipsPicker({
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className={labelClass} style={labelStyle}>{label}</legend>
+      <legend className={labelClass}>{label}</legend>
       <PickedChips label={label} value={value} onChange={onChange} />
       {/* Keyed on what is picked, so a pick clears the search for the next one. */}
       <EntityPicker
@@ -248,7 +251,7 @@ function ProviderPicker({
   const picked = value.map((id) => providers?.find((p) => p.id === id) ?? { id, name: `Service ${id}`, logo: null });
   return (
     <fieldset className="min-w-0">
-      <legend className={labelClass} style={labelStyle}>{label}</legend>
+      <legend className={labelClass}>{label}</legend>
       <PickedChips label={label} value={picked} onChange={(next) => onChange(next.map((p) => p.id))} />
       <SelectField
         value=""
@@ -256,7 +259,6 @@ function ProviderPicker({
         disabled={!providers}
         aria-label={`Add a service: ${label.toLowerCase()}`}
         className={inputClass}
-        style={inputStyle}
         chevronSize={16}
       >
         <option value="">{providers ? "Add a service…" : "Loading services…"}</option>
@@ -447,7 +449,7 @@ export function DiscoverFilterEditor({
   return (
     <>
       <fieldset>
-        <legend className={labelClass} style={labelStyle}>Genres</legend>
+        <legend className={labelClass}>Genres</legend>
         <p className="mb-1.5 text-xs text-ink-mute">Select a genre once to include it, again to leave it out.</p>
         <div className="flex flex-wrap gap-1.5">
           {TMDB_GENRES[mediaType].map((genre) => {
@@ -462,8 +464,7 @@ export function DiscoverFilterEditor({
                   setGenres((g) => (included ? g.filter((id) => id !== genre.id) : excluded ? g : [...g, genre.id]));
                   setWithoutGenres((g) => (excluded ? g.filter((id) => id !== genre.id) : included ? [...g, genre.id] : g));
                 }}
-                className={`${chipClass(included)} ${excluded ? "line-through" : ""}`}
-                style={excluded ? { borderColor: "var(--border-strong)", color: "var(--text-mute)" } : chipStyle(included)}
+                className={`${chipClass(included, excluded)} ${excluded ? "line-through" : ""}`}
               >
                 {genre.name}
                 {included && <span className="sr-only">, included</span>}
@@ -475,10 +476,10 @@ export function DiscoverFilterEditor({
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Year">
-          <input value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="Any" className={inputClass} style={inputStyle} />
+          <input value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="Any" className={inputClass} />
         </Field>
         <Field label="Rated at least">
-          <SelectField value={minRating} onChange={(e) => setMinRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+          <SelectField value={minRating} onChange={(e) => setMinRating(e.target.value)} className={inputClass} chevronSize={16}>
             <option value="">Any rating</option>
             {withSaved([5, 6, 7, 8].map((r) => ({ value: String(r), label: `${r}+` })), minRating, `${minRating}+`).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -486,7 +487,7 @@ export function DiscoverFilterEditor({
           </SelectField>
         </Field>
         <Field label="Sort">
-          <SelectField value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+          <SelectField value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={inputClass} chevronSize={16}>
             {withSaved(
               [
                 { value: "popularity.desc", label: "Most popular" },
@@ -509,13 +510,13 @@ export function DiscoverFilterEditor({
         <div className="mt-2 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Released from">
-              <input type="date" value={releasedFrom} onChange={(e) => setReleasedFrom(e.target.value)} className={inputClass} style={inputStyle} />
+              <input type="date" value={releasedFrom} onChange={(e) => setReleasedFrom(e.target.value)} className={inputClass} />
             </Field>
             <Field label="Released to">
-              <input type="date" value={releasedTo} onChange={(e) => setReleasedTo(e.target.value)} className={inputClass} style={inputStyle} />
+              <input type="date" value={releasedTo} onChange={(e) => setReleasedTo(e.target.value)} className={inputClass} />
             </Field>
             <Field label="Rated at most">
-              <SelectField value={maxRating} onChange={(e) => setMaxRating(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={maxRating} onChange={(e) => setMaxRating(e.target.value)} className={inputClass} chevronSize={16}>
                 <option value="">Any rating</option>
                 {withSaved([5, 6, 7, 8, 9].map((r) => ({ value: String(r), label: `Up to ${r}` })), maxRating, `Up to ${maxRating}`).map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -529,17 +530,16 @@ export function DiscoverFilterEditor({
                 inputMode="numeric"
                 placeholder={minRating ? "50" : "Any"}
                 className={inputClass}
-                style={inputStyle}
               />
             </Field>
             <Field label="Original language">
-              <SelectField value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass} chevronSize={16}>
                 <option value="">Any language</option>
                 {languageChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </SelectField>
             </Field>
             <Field label="Country of origin">
-              <SelectField value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass} style={inputStyle} chevronSize={16}>
+              <SelectField value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass} chevronSize={16}>
                 <option value="">Any country</option>
                 {countryChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </SelectField>
@@ -585,7 +585,7 @@ export function DiscoverFilterEditor({
           </div>
           {mediaType === "TV" && (
             <fieldset>
-              <legend className={labelClass} style={labelStyle}>Networks</legend>
+              <legend className={labelClass}>Networks</legend>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   ...TMDB_NETWORKS,
@@ -599,7 +599,6 @@ export function DiscoverFilterEditor({
                       aria-pressed={on}
                       onClick={() => setNetworks((n) => (on ? n.filter((id) => id !== network.id) : [...n, network.id]))}
                       className={chipClass(on)}
-                      style={chipStyle(on)}
                     >
                       {network.name}
                     </button>

@@ -12,7 +12,7 @@ import {
 import { api, type HomeRow } from "../../api";
 import { useTvProfile } from "./TvProfileContext";
 import { StatusBadge } from "../settings/StatusBadge";
-import { ReorderControls, moveItem, rowClass, rowStyle, useDragReorder } from "./reorder";
+import { ReorderControls, moveItem, rowBaseClass, useDragReorder } from "./reorder";
 import { ConflictNotice } from "./ConflictNotice";
 import { mergeHomeLayout, mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
@@ -220,12 +220,8 @@ export function HomeLayoutSettings() {
               <li
                 key={row.key}
                 {...rowProps(index)}
-                className={rowClass}
-                style={{
-                  ...rowStyle,
-                  ...(dragOverIndex === index ? { borderColor: "var(--accent)" } : {}),
-                  ...(row.hidden ? { opacity: 0.6 } : {}),
-                }}
+                className={`${rowBaseClass} ${dragOverIndex === index ? "[border-color:var(--accent)]" : "border-line"}`}
+                style={row.hidden ? { opacity: 0.6 } : undefined}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <ReorderControls index={index} count={rows.length} label={row.title} disabled={saving} onMove={move} />

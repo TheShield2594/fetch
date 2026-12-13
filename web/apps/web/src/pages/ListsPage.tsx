@@ -1796,7 +1796,6 @@ function ListView({
   const showRanks = Boolean(list.ranked) && sortBy === "manual" && !filterQuery.trim() && activeFilters === 0;
   const iconButton =
     "flex h-9 w-9 flex-none items-center justify-center rounded-full border transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]";
-  const iconButtonStyle = { borderColor: "var(--border-strong)", color: "var(--text-dim)" };
 
   return (
     <div className="flex flex-col">
@@ -1830,8 +1829,7 @@ function ListView({
                 type="button"
                 onClick={() => setEditing(true)}
                 aria-label={isSmart ? "Edit list details and rules" : "Edit list details"}
-                className={iconButton}
-                style={iconButtonStyle}
+                className={`${iconButton} border-line-strong text-ink-dim`}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
@@ -1856,8 +1854,7 @@ function ListView({
                         close();
                         setEditing(true);
                       }}
-                      className={menuItemClass}
-                      style={{ color: "var(--text-dim)" }}
+                      className={`${menuItemClass} text-ink-dim`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       Edit rules
@@ -1872,8 +1869,7 @@ function ListView({
                         close();
                         void handleFreeze();
                       }}
-                      className={menuItemClass}
-                      style={{ color: "var(--text-dim)" }}
+                      className={`${menuItemClass} text-ink-dim`}
                     >
                       <Snowflake className="h-3.5 w-3.5" />
                       Freeze as a list
@@ -1887,8 +1883,7 @@ function ListView({
                       close();
                       void handleDuplicate();
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <CopyPlus className="h-3.5 w-3.5" />
                     Duplicate
@@ -1906,8 +1901,7 @@ function ListView({
                         setMergeConfirm(null);
                         setMergeOpen(true);
                       }}
-                      className={menuItemClass}
-                      style={{ color: "var(--text-dim)" }}
+                      className={`${menuItemClass} text-ink-dim`}
                     >
                       <GitMerge className="h-3.5 w-3.5" />
                       Merge into…
@@ -1921,8 +1915,7 @@ function ListView({
                       close();
                       exportCsv(toImdbCsv);
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Export as IMDb CSV
@@ -1934,8 +1927,7 @@ function ListView({
                       close();
                       exportCsv(toLetterboxdCsv);
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Export as Letterboxd CSV
@@ -1947,8 +1939,7 @@ function ListView({
                       close();
                       void copyAsText();
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy as text
@@ -2131,14 +2122,13 @@ function ListView({
               aria-pressed={sortReversed}
               aria-label="Reverse order"
               title={sortReversed ? "Back to the usual order" : "Reverse order"}
-              className={`${iconButton} ${sortReversed ? "bg-accent-500/15 text-accent-text" : ""}`}
-              style={sortReversed ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
+              className={`${iconButton} border-line-strong ${sortReversed ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"}`}
             >
               {sortReversed ? <ArrowDownUp className="h-4 w-4" /> : <ArrowUpDown className="h-4 w-4" />}
             </button>
           )}
           {canArrange && !selecting && (
-            <button type="button" onClick={startArranging} aria-label="Reorder" title="Reorder" className={iconButton} style={iconButtonStyle}>
+            <button type="button" onClick={startArranging} aria-label="Reorder" title="Reorder" className={`${iconButton} border-line-strong text-ink-dim`}>
               <GripVertical className="h-4 w-4" />
             </button>
           )}
@@ -2149,8 +2139,7 @@ function ListView({
               aria-pressed={selecting}
               aria-label="Select"
               title="Select"
-              className={`${iconButton} ${selecting ? "bg-accent-500/15 text-accent-text" : ""}`}
-              style={selecting ? { borderColor: "var(--border-strong)" } : iconButtonStyle}
+              className={`${iconButton} border-line-strong ${selecting ? "bg-accent-500/15 text-accent-text" : "text-ink-dim"}`}
             >
               <CheckSquare className="h-4 w-4" />
             </button>
@@ -2323,8 +2312,7 @@ function ListView({
                       close();
                       void moveSelected(target);
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <span className="truncate">{target.name}</span>
                   </button>
@@ -2354,8 +2342,7 @@ function ListView({
                       close();
                       void copySelected(target);
                     }}
-                    className={menuItemClass}
-                    style={{ color: "var(--text-dim)" }}
+                    className={`${menuItemClass} text-ink-dim`}
                   >
                     <span className="truncate">{target.name}</span>
                   </button>

@@ -15,7 +15,7 @@ import { useSettingsHealth } from "../hooks/useSettingsHealth";
 import { useIsKidsProfile } from "../hooks/useProfile";
 import { prefetchRoute } from "../utils/routePrefetch";
 import { useExitAnimation } from "../hooks/useExitAnimation";
-import { RAIL_LABEL_FADE, railLabelStyle } from "../utils/railLabel";
+import { RAIL_LABEL_FADE, railLabelClass } from "../utils/railLabel";
 import { useTranslation } from "react-i18next";
 import { cacheKeys, storageKeys } from "../utils/cacheKeys";
 
@@ -104,10 +104,9 @@ const RAIL_ROW =
 function RailSectionLabel({ children, expanded }: { children: string; expanded: boolean }) {
   return (
     <p
-      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE} text-ink-mute`}
       // Quaternary rather than the secondary the rows take: a heading that
       // competes with the rows under it is a row.
-      style={{ ...railLabelStyle(expanded) }}
+      className={`px-2.5 pb-1 pt-4 text-2xs font-semibold ${RAIL_LABEL_FADE} ${railLabelClass(expanded)} text-ink-mute`}
       // A heading over a column of unlabelled icons names nothing, and a
       // screen reader should not read one out while the rail is a rail.
       aria-hidden={!expanded}
@@ -393,7 +392,10 @@ export function Sidebar({
        * `transition-[width]`, not `transition-all`, so nothing else eases with it.
        */}
       <div
-        className="glass-surface flex h-full flex-col overflow-hidden py-3 backdrop-blur-xl transition-[width] duration-base"
+        // Translucent rather than opaque: a source list on the platform is a
+        // pane the window's material shows through, and the app's own content
+        // scrolls past behind it.
+        className={`glass-surface flex h-full flex-col overflow-hidden border-r-[0.5px] border-line py-3 backdrop-blur-xl transition-[width] duration-base ease-settle [background:color-mix(in_srgb,var(--bg-1)_86%,transparent)] ${expanded && !pinned ? "[box-shadow:var(--elevation-rail)]" : "shadow-none"}`}
         style={{
           // In landscape on a notched phone the rail's left edge is under the
           // sensor housing. The material runs all the way to the physical edge
@@ -404,20 +406,12 @@ export function Sidebar({
           // reserves the same widened footprint.
           width: `calc(${expanded ? "15rem" : "4rem"} + env(safe-area-inset-left))`,
           paddingLeft: "env(safe-area-inset-left)",
-          // Translucent rather than opaque: a source list on the platform is a
-          // pane the window's material shows through, and the app's own content
-          // scrolls past behind it.
-          background: "color-mix(in srgb, var(--bg-1) 86%, transparent)",
-          borderRight: "0.5px solid var(--border)",
-          boxShadow: expanded && !pinned ? "var(--elevation-rail)" : "none",
-          transitionTimingFunction: "var(--ease-settle)",
         }}
       >
         <div className="flex items-center gap-2.5 px-4 pb-5 text-ink">
           <BrandMark className="h-8 w-8 flex-none" />
           <BrandWordmark
-            className={`vt-wordmark h-4 w-auto flex-none ${RAIL_LABEL_FADE}`}
-            style={railLabelStyle(expanded)}
+            className={`vt-wordmark h-4 w-auto flex-none ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}
           />
         </div>
 
@@ -437,8 +431,8 @@ export function Sidebar({
           {marker && (
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base"} bg-surface-strong`}
-              style={{ height: marker.height, transform: `translateY(${marker.top}px)`, transitionTimingFunction: "var(--ease-settle)" }}
+              className={`pointer-events-none absolute inset-x-2.5 top-0 rounded-lg ${marker.instant ? "" : "transition-transform duration-base ease-settle"} bg-surface-strong`}
+              style={{ height: marker.height, transform: `translateY(${marker.top}px)` }}
             />
           )}
           {SIDEBAR_NAV_ITEMS.map((item) => (
@@ -446,8 +440,7 @@ export function Sidebar({
               key={item.to}
               to={item.to}
               end={item.end}
-              className={({ isActive }) => `${RAIL_ROW} ${isActive ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-              style={({ isActive }) => ({ color: isActive ? "var(--text)" : "var(--text-dim)" })}
+              className={({ isActive }) => `${RAIL_ROW} ${isActive ? "font-medium text-ink" : "text-ink-dim hover:bg-[var(--surface)]"}`}
               // Pointer-user fallback while the label is hidden: without it the
               // collapsed rail is a column of icons with nothing to hover for a name.
               title={expanded ? undefined : t(item.labelKey)}
@@ -468,7 +461,7 @@ export function Sidebar({
                 className="h-[1.0625rem] w-[1.0625rem] flex-none [color:var(--nav-glyph)]"
                 strokeWidth={2}
               />
-              <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
+              <span className={`whitespace-nowrap ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}>
                 {t(item.labelKey)}
               </span>
             </NavLink>
@@ -545,7 +538,7 @@ export function Sidebar({
               className="h-[1.0625rem] w-[1.0625rem] flex-none [color:var(--nav-glyph)]"
               strokeWidth={2}
             />
-            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}>
               {expanded && railLists.length > 0 ? t("shell.sidebar.allLists") : t("shell.nav.lists")}
             </span>
           </Link>
@@ -560,8 +553,7 @@ export function Sidebar({
                 end={item.end}
                 // Signing in a TV (/pair) belongs to the TV row, though it has its own address.
                 aria-current={item.to === "/tv" && location.pathname === "/pair" ? "page" : undefined}
-                className={({ isActive }) => `${RAIL_ROW} ${isActive || (item.to === "/tv" && location.pathname === "/pair") ? "font-medium" : "hover:bg-[var(--surface)]"}`}
-                style={({ isActive }) => ({ color: isActive || (item.to === "/tv" && location.pathname === "/pair") ? "var(--text)" : "var(--text-dim)" })}
+                className={({ isActive }) => `${RAIL_ROW} ${isActive || (item.to === "/tv" && location.pathname === "/pair") ? "font-medium text-ink" : "text-ink-dim hover:bg-[var(--surface)]"}`}
                 title={expanded ? (dot ? t("shell.sidebar.rowWithHealth", { label: t(item.labelKey), health: worstHealthLabel(dot) }) : undefined) : t(item.labelKey)}
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onFocus={() => prefetchRoute(item.to)}
@@ -577,7 +569,7 @@ export function Sidebar({
                       message (SC 1.4.1). */}
                   {dot && <span aria-hidden="true" className={`${healthDotClass(dot)} absolute -right-1 -top-1`} />}
                 </span>
-                <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
+                <span className={`whitespace-nowrap ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}>
                   {t(item.labelKey)}
                 </span>
                 {dot && <span className="sr-only">, {worstHealthLabel(dot)}</span>}
@@ -604,7 +596,7 @@ export function Sidebar({
             ) : (
               <Pin className="h-[1.0625rem] w-[1.0625rem] flex-none" strokeWidth={2} />
             )}
-            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE}`} style={railLabelStyle(expanded)}>
+            <span className={`whitespace-nowrap ${RAIL_LABEL_FADE} ${railLabelClass(expanded)}`}>
               {pinned ? t("shell.sidebar.unpin") : t("shell.sidebar.pinOpen")}
             </span>
           </button>
@@ -632,9 +624,9 @@ export function Sidebar({
         <div
           // Moved by transform rather than `left`, on the rail's own curve, and
           // held clear of a landscape notch the way the rail is (#1094).
-          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base bg-surface-strong border border-line-strong`}
+          className={`overlay-fade ${hint.exiting ? "overlay-exit" : ""} absolute bottom-4 left-0 w-56 rounded-lg p-3 text-xs shadow-e2 transition-transform duration-base ease-settle bg-surface-strong border border-line-strong`}
           onAnimationEnd={hint.onExitAnimationEnd}
-          style={{ transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))`, transitionTimingFunction: "var(--ease-settle)" }}
+          style={{ transform: `translateX(calc(${expanded ? "15.5rem" : "4.5rem"} + env(safe-area-inset-left)))` }}
         >
           <p className="font-semibold text-ink">{t("shell.sidebar.tipTitle")}</p>
           <p className="mt-1 leading-snug text-ink-dim">

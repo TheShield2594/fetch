@@ -127,12 +127,7 @@ function ArtGroup({
             <label
               key={option.url ?? "automatic"}
               title={option.label}
-              className={`relative block cursor-pointer overflow-hidden rounded-lg ${tile} focus-within:ring-2 focus-within:ring-focus`}
-              style={{
-                background: "var(--surface)",
-                outline: checked ? "2px solid var(--accent)" : undefined,
-                outlineOffset: 1,
-              }}
+              className={`relative block cursor-pointer overflow-hidden rounded-lg bg-surface outline-offset-1 ${checked ? "outline-2 outline-[var(--accent)]" : ""} ${tile} focus-within:ring-2 focus-within:ring-focus`}
             >
               <input
                 type="radio"

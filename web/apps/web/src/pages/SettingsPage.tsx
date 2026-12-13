@@ -293,9 +293,8 @@ function SectionNav({
                     to={settingsHref(section.id, query)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                      active ? "bg-accent-500/10 font-medium text-accent-text" : "hover:bg-[var(--surface)]"
+                      active ? "bg-accent-500/10 font-medium text-accent-text" : "text-ink-dim hover:bg-[var(--surface)]"
                     }`}
-                    style={active ? undefined : { color: "var(--text-dim)" }}
                   >
                     <span className={`flex h-5 w-5 flex-none items-center justify-center [&>svg]:h-4 [&>svg]:w-4 ${active ? "" : "text-ink-mute"}`}>
                       {section.icon}
@@ -477,8 +476,8 @@ export function SettingsPage() {
         placeholder="Search settings…"
         aria-label="Search settings"
         enterKeyHint="search"
-        className="w-full rounded-full py-2.5 pl-11 pr-11 text-sm placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base"
-        style={{ borderWidth: 1, borderStyle: "solid", borderColor: "var(--border-field)", background: "var(--bg-0)", color: "var(--text)" }}
+        className="w-full rounded-full py-2.5 pl-11 pr-11 text-sm placeholder:text-[var(--text-mute)] field-control transition-[border-color,box-shadow] duration-base border-line-field bg-page-0 text-ink"
+        style={{ borderWidth: 1, borderStyle: "solid" }}
       />
       {searching && (
         <button

@@ -288,6 +288,12 @@ tasks.withType<Test>().configureEach {
     inputs.files(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
     inputs.files(rootProject.file("shared/src/main/kotlin/com/fetch/tv/core/sync/TvSyncDefaults.kt")).withPropertyName("syncDefaults")
     inputs.property("updateSyncSchema", System.getenv("UPDATE_SYNC_SCHEMA") ?: "")
+    // CI keeps no test report, so a failure's message and stack must reach the log: the short
+    // format names only the test's first line, not which assertion failed.
+    testLogging {
+        events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 androidComponents {

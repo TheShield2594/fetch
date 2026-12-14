@@ -85,7 +85,7 @@ class HomeEnrichmentRepositoryBoundaryTest {
         // in-flight set, and that focus then finishes without fetching. So refocus until the item
         // is cached, waiting out anything in flight, and assert on that rather than a call count.
         val resolved = runCatching {
-            withTimeout(15_000) {
+            withTimeout(RESOLVE_TIMEOUT_MS) {
                 while (itemId !in viewModel.prefetchedExternalMetaIds) {
                     while (itemId in viewModel.externalMetaPrefetchInFlightIds) delay(25)
                     focusAndSettle(viewModel, item(otherId))
@@ -106,14 +106,14 @@ class HomeEnrichmentRepositoryBoundaryTest {
     private suspend fun focusAndSettle(viewModel: HomeViewModel, item: MetaPreview) {
         viewModel.onItemFocusPipeline(item)
         val settled = runCatching {
-            withTimeout(5_000) { viewModel.tmdbEnrichFocusJob?.join() }
+            withTimeout(STEP_TIMEOUT_MS) { viewModel.tmdbEnrichFocusJob?.join() }
         }.isSuccess
         assertEquals("the focus on ${item.id} should finish", true, settled)
     }
 
     private suspend fun awaitAtLeast(counter: AtomicInteger, expected: Int) {
         val reached = runCatching {
-            withTimeout(5_000) { while (counter.get() < expected) delay(25) }
+            withTimeout(STEP_TIMEOUT_MS) { while (counter.get() < expected) delay(25) }
         }.isSuccess
         assertEquals("expected at least $expected meta requests", true, reached)
     }
@@ -237,5 +237,13 @@ class HomeEnrichmentRepositoryBoundaryTest {
         viewModel.currentTmdbSettings = TmdbSettings(enabled = false)
         created += viewModel
         return viewModel
+    }
+
+    private companion object {
+        // Wall-clock bounds on a pipeline that runs on Dispatchers.IO with a real debounce. A
+        // passing run takes well under a second; these only decide how long a broken one takes to
+        // fail, so they are generous enough for a loaded CI runner (one failed at 5s/15s).
+        const val STEP_TIMEOUT_MS = 30_000L
+        const val RESOLVE_TIMEOUT_MS = 60_000L
     }
 }

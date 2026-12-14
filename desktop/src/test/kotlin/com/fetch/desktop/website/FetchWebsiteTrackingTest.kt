@@ -31,6 +31,7 @@ import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.Video
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -358,6 +359,42 @@ class FetchWebsiteTrackingTest {
         tracker.refresh(force = true)
         assertEquals(1, fake.sent.count { it.request.method == "DELETE" })
         assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+        assertFalse(tracker.progress.isWatched("tt0903747", 2, 7))
+    }
+
+    @Test
+    fun `an unmark made while a kept mark is on its way goes up after it`() = runBlocking {
+        var down = true
+        val markArrived = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val fake = FakeHttp { request ->
+            val mark = request.url.encodedPath == "/watch" && request.method == "POST"
+            val write = mark || request.method == "DELETE"
+            when {
+                down && write -> 503 to """{"error":"down"}"""
+                mark -> {
+                    markArrived.countDown()
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    200 to "{}"
+                }
+                else -> routes(request)
+            }
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+        tracker.setWatched(episode, watched = true)
+        down = false
+
+        val retry = launch(kotlinx.coroutines.Dispatchers.Default) { tracker.refresh(force = true) }
+        assertTrue(markArrived.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val unmark = launch(kotlinx.coroutines.Dispatchers.Default) { tracker.setWatched(episode, watched = false) }
+        kotlinx.coroutines.delay(200)
+        assertTrue("waits for the mark already out", fake.sent.none { it.request.method == "DELETE" })
+        release.countDown()
+        retry.join()
+        unmark.join()
+        val writes = fake.sent.toList().filter { it.request.method == "DELETE" || it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertEquals("DELETE", writes.last().request.method)
         assertFalse(tracker.progress.isWatched("tt0903747", 2, 7))
     }
 

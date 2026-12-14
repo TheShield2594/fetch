@@ -454,13 +454,29 @@ class FetchWebsiteTracker(
     private suspend fun sendUnsent() {
         val waiting = synchronized(unsent) { unsent.toList() }
         waiting.forEach { write ->
-            // Replaced by something done to the title since (and maybe sent already): not this one.
-            if (synchronized(unsent) { unsent.none { it === write } }) return@forEach
             // The website can't be reached: the rest wait for the next read too.
-            val sent = deliver(write) ?: return
-            synchronized(unsent) { unsent.remove(write) }
+            val sent = deliverCurrent(write) ?: return
             if (sent) mutate { it.with(write) }
         }
+    }
+
+    /**
+     * One write goes to the website at a time, so a newer write to a title can't be overtaken by
+     * an older one already on its way.
+     */
+    private val deliverLock = Mutex()
+
+    /**
+     * [deliver]s [write] while it is still the title's waiting write, and drops it once sent or
+     * refused for good. False too when replaced by something done to the title since (and maybe
+     * sent already): it isn't sent, and the newer write shows over every read.
+     */
+    private suspend fun deliverCurrent(write: UnsentWrite): Boolean? = deliverLock.withLock {
+        if (synchronized(unsent) { unsent.none { it === write } }) return@withLock false
+        val sent = deliver(write) ?: return@withLock null
+        // Replaced while on its way: sent, but the newer write is what shows.
+        val replaced = synchronized(unsent) { !unsent.removeAll { it === write } }
+        sent && !replaced
     }
 
     /**
@@ -502,8 +518,7 @@ class FetchWebsiteTracker(
         val write = UnsentWrite(websiteProfileId(), title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true)
         keep(write)
         mutate { it.with(write) }
-        val sent = deliver(write) ?: return
-        synchronized(unsent) { unsent.removeAll { it === write } }
+        val sent = deliverCurrent(write) ?: return
         // A read that started before this landed is thrown away; one refused for good is read
         // again, so what the website holds shows instead.
         if (sent) mutationGeneration.incrementAndGet() else invalidate()

@@ -151,8 +151,8 @@ thing done to it. Every read lays the waiting writes over what the website says 
 the minute poll doesn't undo them on screen, and they are sent before the read. An answer that
 means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write, and the
 website is read again so what it holds shows; anything else keeps it. Each write carries the website
-profile it was made for, and is dropped unsent if that profile has left the slot since. One replaced
-while it was out isn't sent again.
+profile it was made for, and is dropped unsent if that profile has left the slot since. Writes go
+up one at a time, so a newer one to a title can't be overtaken by an older one already on its way.
 
 ## Known limits (accepted, not bugs)
 

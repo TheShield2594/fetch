@@ -4,20 +4,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Properties
+import com.fetch.tv.data.mdblist.MdbListPagination
+import com.fetch.tv.data.mdblist.flag
+import com.fetch.tv.data.mdblist.mdbListDateMillis
+import com.fetch.tv.data.mdblist.mdbListImageUrl
+import com.fetch.tv.data.mdblist.number
+import com.fetch.tv.data.mdblist.text
 
 /**
  * This build's MDBList OAuth client id, as the TV's `MDBLIST_CLIENT_ID`: `mdblistClientId` in
@@ -302,7 +300,7 @@ class MdbListAccountClient(private val http: MdbListHttp, private val clientId: 
             val root = response.json()
             items += decodeItems(root)
             val o = root as? JsonObject
-            val cursor = o?.let { (it["pagination"] as? JsonObject ?: it).text("next_cursor") }
+            val cursor = o?.let { MdbListPagination.of(it).cursor }
                 ?: response.header("X-Next-Cursor")?.takeIf { it.isNotBlank() }
             val offset = o?.let(::nextOffset)
             query = when {
@@ -387,8 +385,8 @@ class MdbListAccountClient(private val http: MdbListHttp, private val clientId: 
                 trakt = ids?.number("trakt", "traktid")?.takeIf { it > 0 },
                 title = row.text("title", "name"),
                 year = row.number("release_year", "year")?.toInt(),
-                poster = imageUrl(row.text("poster"), "w500"),
-                backdrop = imageUrl(row.text("backdrop", "background"), "w1280"),
+                poster = mdbListImageUrl(row.text("poster"), "w500"),
+                backdrop = mdbListImageUrl(row.text("backdrop", "background"), "w1280"),
                 description = row.text("description", "overview"),
                 genres = (row["genres"] as? JsonArray).orEmpty().mapNotNull {
                     (it as? JsonPrimitive)?.contentOrNull ?: (it as? JsonObject)?.text("name", "slug")
@@ -405,32 +403,10 @@ class MdbListAccountClient(private val http: MdbListHttp, private val clientId: 
             else -> null
         }
 
-        /** MDBList gives TMDB paths for some images; full URLs are kept. */
-        internal fun imageUrl(value: String?, size: String): String? = when {
-            value == null -> null
-            value.startsWith("https://") || value.startsWith("http://") -> value
-            value.startsWith('/') && !value.startsWith("//") -> "https://image.tmdb.org/t/p/$size$value"
-            else -> null
-        }
-
-        private val LOCAL_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
         /** MDBList's dates: ISO instants, offsets, `yyyy-MM-dd HH:mm:ss` (UTC) or a plain date. */
-        internal fun timestamp(value: String): Long? = runCatching { Instant.parse(value).toEpochMilli() }
-            .recoverCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
-            .recoverCatching { LocalDateTime.parse(value.take(19), LOCAL_TIMESTAMP).toInstant(ZoneOffset.UTC).toEpochMilli() }
-            .recoverCatching { LocalDate.parse(value.take(10)).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
-            .getOrNull()
+        internal fun timestamp(value: String): Long? = mdbListDateMillis(value)
 
-        private fun nextOffset(o: JsonObject): Int? {
-            val p = o["pagination"] as? JsonObject ?: o
-            val offset = p.number("offset")
-            val limit = p.number("limit")
-            val total = p.number("total")
-            val hasMore = p.flag("has_more") ?: (offset != null && limit != null && total != null && offset + limit < total)
-            if (!hasMore || offset == null || limit == null || limit < 1 || offset + limit > Int.MAX_VALUE) return null
-            return (offset + limit).toInt()
-        }
+        private fun nextOffset(o: JsonObject): Int? = MdbListPagination.of(o).nextOffset
 
         /** The TV's check: exactly one title added (or already there), or removed (or not found). */
         internal fun verifyMembership(body: String, bucket: String, adding: Boolean) {
@@ -466,12 +442,6 @@ class MdbListAccountClient(private val http: MdbListHttp, private val clientId: 
 
 internal fun MdbListResponse.json(): JsonElement = runCatching { Json.parseToJsonElement(body) }.getOrElse { invalid() }
 internal fun JsonElement.obj(): JsonObject = this as? JsonObject ?: invalid()
-internal fun JsonObject.text(vararg names: String): String? = names.firstNotNullOfOrNull { name ->
-    (get(name) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
-}
-internal fun JsonObject.number(vararg names: String): Long? = names.firstNotNullOfOrNull { name ->
-    (get(name) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull?.trim()?.let { it.toLongOrNull() ?: it.toDoubleOrNull()?.takeIf { d -> d % 1.0 == 0.0 }?.toLong() }
-}
-internal fun JsonObject.flag(name: String): Boolean? = (get(name) as? JsonPrimitive)?.booleanOrNull
+// text, number and flag come from :shared (com.fetch.tv.data.mdblist), as the TV reads them (#1446).
 private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
 internal fun invalid(): Nothing = throw MdbListException(code = "invalid_response", message = "MDBList returned an incomplete response")

@@ -5,6 +5,7 @@ import { connectionKvKey } from "./profile-connections.js";
 import { SIMKL_LAST_SYNCED_AT_KEY, SIMKL_PIN_KEY } from "./owner-keys.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem, type ImportSummary } from "./tracker-import.js";
 import { SIMKL_ID_SOURCES, externalIdsFor } from "./content-id.js";
+import { fetchWithPolicy } from "./http.js";
 
 // Simkl, as the TV app uses it (app/.../data/simkl): a PIN sign-in, the
 // account's library read through /sync/all-items, and plays, watchlist adds
@@ -56,13 +57,12 @@ const simklRequest = async <T>(
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
-  const response = await fetch(url, {
+  const response = await fetchWithPolicy(url, {
     method,
     headers,
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     redirect: "error",
-  });
+  }, { timeoutMs: REQUEST_TIMEOUT_MS });
   if (!response.ok) throw new SimklError(`Simkl ${method} ${path} failed (${response.status})`, response.status);
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;

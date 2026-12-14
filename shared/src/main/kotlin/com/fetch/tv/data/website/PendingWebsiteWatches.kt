@@ -19,8 +19,9 @@ data class PendingWebsiteWatch(
  * The player's stop scrobble records the watch, but a read that lands before it (the minute's
  * poll, a retry after a conflict) would take the watched mark back off screen, and with it Next
  * Up's step to the following episode, until the read after. Each read keeps these on top of what
- * it got until the website shows the watch, or [ttlMs] passes: long enough for a stop that waits
- * on a slow network, and a watch the website never took is gone from this TV's next read after.
+ * it got until the website shows the watch, or [ttlMs] passes: longer than the scrobble outbox
+ * takes to try a failed stop again (15 minutes), so a play kept there stays watched on screen
+ * until it lands; a watch the website never takes is gone from this TV's next read after that.
  */
 class PendingWebsiteWatches(
     private val ttlMs: Long = DEFAULT_TTL_MS,
@@ -70,7 +71,7 @@ class PendingWebsiteWatches(
         "$slot|${target.contentId.lowercase()}|${target.season ?: -1}|${target.episode ?: -1}"
 
     companion object {
-        const val DEFAULT_TTL_MS = 5L * 60_000L
+        const val DEFAULT_TTL_MS = 20L * 60 * 1000
 
         /** How far the website's clock may trail this TV's and still count as recording this watch. */
         const val DEFAULT_CLOCK_SKEW_MS = 10L * 60_000L

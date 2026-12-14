@@ -219,7 +219,7 @@ class FetchWebsiteTrackingRepository @Inject constructor(
                     .collectLatest {
                         while (true) {
                             refresh(TrackingRefreshIntent.AUTOMATIC)
-                            delay(POLL_INTERVAL_MS)
+                            delay(nextPollDelayMs(currentSnapshot()?.fetchedAtMs, System.currentTimeMillis()))
                         }
                     }
             }
@@ -257,6 +257,17 @@ class FetchWebsiteTrackingRepository @Inject constructor(
 
     companion object {
         const val POLL_INTERVAL_MS = 60_000L
+
+        /**
+         * Until the held read is [POLL_INTERVAL_MS] old. A fixed minute after each tick let a tick
+         * that found a read from 50 seconds before skip it, leaving the TV up to two minutes behind.
+         */
+        internal fun nextPollDelayMs(fetchedAtMs: Long?, nowMs: Long): Long {
+            if (fetchedAtMs == null || fetchedAtMs <= 0L) return POLL_INTERVAL_MS
+            return (fetchedAtMs + POLL_INTERVAL_MS - nowMs).coerceIn(MIN_POLL_DELAY_MS, POLL_INTERVAL_MS)
+        }
+
+        private const val MIN_POLL_DELAY_MS = 1_000L
         private const val ERROR_RETRY_MS = 30_000L
         private const val CONFLICT_RETRY_MS = 2_000L
     }

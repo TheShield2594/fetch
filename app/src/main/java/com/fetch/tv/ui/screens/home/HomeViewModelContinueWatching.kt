@@ -1,5 +1,6 @@
 package com.fetch.tv.ui.screens.home
 
+import com.fetch.tv.core.tracking.TrackingProviderId
 import com.fetch.tv.core.util.runSuspendCatching
 import com.fetch.tv.data.local.ContinueWatchingRemovals
 import com.fetch.tv.data.local.NextUpDismissal
@@ -2262,7 +2263,11 @@ internal fun episodesWatchedSinceSeed(
     localWatched.filterValues { watchedAt -> watchedAt + CW_WATCHED_SINCE_SEED_SLACK_MS >= seedLastWatched }.keys
 
 private suspend fun HomeViewModel.localEpisodesWatchedSinceSeed(progress: WatchProgress): Set<Pair<Int, Int>> =
-    episodesWatchedSinceSeed(
+    // The Fetch website takes this TV's marks into its snapshot the moment they're made (a pending
+    // watch, see PendingWebsiteWatches), so its seeds already carry them. A local mark there could
+    // only overrule the website: an episode unmarked on the website stayed skipped on the TV.
+    if (watchProgressRepository.activeTrackingProviderName() == TrackingProviderId.FETCH_WEBSITE.name) emptySet()
+    else episodesWatchedSinceSeed(
         localWatched = runSuspendCatching { watchProgressRepository.getLocalWatchedEpisodeTimes(progress.contentId) }
             .getOrDefault(emptyMap()),
         seedLastWatched = progress.lastWatched

@@ -6,6 +6,7 @@ import { MDBLIST_ACTIVITIES_KEY, MDBLIST_DEVICE_KEY } from "./owner-keys.js";
 import { deleteSecretKv, readSecretKv, writeSecretKv } from "./secret-store.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem, type ImportSummary } from "./tracker-import.js";
 import { MDBLIST_ID_SOURCES, externalIdsFor } from "./content-id.js";
+import { fetchWithPolicy } from "./http.js";
 
 // MDBList as a tracker, as the TV app uses it (app/.../data/mdblist): an OAuth
 // device sign-in, the account's watched history and watchlist read in, and
@@ -65,13 +66,12 @@ export const mdbRequest = async <T>(
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  const response = await fetch(url, {
+  const response = await fetchWithPolicy(url, {
     method,
     headers,
     ...(body !== undefined ? { body } : {}),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     redirect: "error",
-  });
+  }, { timeoutMs: REQUEST_TIMEOUT_MS });
   const payload = parse(await response.text());
   if (!response.ok) {
     const code = (payload as { error?: unknown } | null)?.error;

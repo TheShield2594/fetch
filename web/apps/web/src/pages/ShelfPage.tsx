@@ -18,6 +18,7 @@ import {
   type PlaybackProgress,
   type SeriesProgress,
   type WatchEvent,
+  WATCH_STATE_STALE_EVENT,
 } from "../api";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
 import { LoadErrorBanner } from "../components/LoadErrorBanner";
@@ -481,33 +482,60 @@ export function ShelfPage() {
    * at a time, and a failure leaves what is shown.
    */
   const watchStateAbort = useRef<AbortController | null>(null);
+  // Shared with `refreshProgress` below: a mark or an Undo started after this
+  // read began makes its answer stale, so it is dropped rather than put back
+  // over the newer one.
+  const refreshGeneration = useRef(0);
   useEffect(() => () => watchStateAbort.current?.abort(), []);
-  useRefreshWhileVisible(() => {
-    if (allFresh(WATCH_STATE_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
-    if (watchStateAbort.current && !watchStateAbort.current.signal.aborted) return;
-    const controller = new AbortController();
-    watchStateAbort.current = controller;
-    const { signal } = controller;
-    void Promise.all([
-      api.getSeriesProgress(signal),
-      api.getPlayback(signal),
-      api.getCheckin(signal),
-      api.getWatchHistory(1, 0, { signal }),
-    ])
-      .then(([progressRes, playbackRes, checkinRes, historyRes]) => {
-        if (signal.aborted) return;
-        setProgress(progressRes ?? []);
-        setPlayback(playbackRes.playback ?? []);
-        setCheckin(checkinRes.checkin);
-        setLastEvent(historyRes[0] ?? null);
-      })
-      .catch(() => {
-        /* keep what is shown; the next tick asks again */
-      })
-      .finally(() => {
-        if (watchStateAbort.current === controller) watchStateAbort.current = null;
-      });
-  });
+  const refreshWatchState = useCallback(
+    (force: boolean) => {
+      if (!force && allFresh(WATCH_STATE_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
+      if (!force && watchStateAbort.current && !watchStateAbort.current.signal.aborted) return;
+      watchStateAbort.current?.abort();
+      const controller = new AbortController();
+      watchStateAbort.current = controller;
+      const generation = ++refreshGeneration.current;
+      const { signal } = controller;
+      void Promise.all([
+        api.getSeriesProgress(signal),
+        api.getPlayback(signal),
+        api.getCheckin(signal),
+        api.getWatchHistory(1, 0, { signal }),
+        // The watched marks: a film finished on the TV leaves the watchlist
+        // pick, rather than coming back as the "unwatched" pick it was.
+        api.getWatchedTitles(signal).catch(() => null),
+      ])
+        .then(([progressRes, playbackRes, checkinRes, historyRes, watchedRes]) => {
+          if (signal.aborted || generation !== refreshGeneration.current) return;
+          setProgress(progressRes ?? []);
+          setPlayback(playbackRes.playback ?? []);
+          setCheckin(checkinRes.checkin);
+          setLastEvent(historyRes[0] ?? null);
+          if (watchedRes) setWatchedTitles([...watchedRes.movies, ...watchedRes.series]);
+        })
+        .catch(() => {
+          /* keep what is shown; the next tick asks again */
+        })
+        .finally(() => {
+          if (watchStateAbort.current === controller) watchStateAbort.current = null;
+        });
+    },
+    [setProgress, setPlayback, setCheckin, setLastEvent, setWatchedTitles]
+  );
+  /** A change made here: a read already in flight predates it, so it is called off. */
+  const cancelWatchStateRead = useCallback(() => {
+    watchStateAbort.current?.abort();
+    watchStateAbort.current = null;
+    ++refreshGeneration.current;
+  }, []);
+  useRefreshWhileVisible(() => refreshWatchState(false));
+  // A watch logged, unmarked or checked out from the title panel over this
+  // page (or a queued write the API refused): ask now, not at the next tick.
+  useEffect(() => {
+    const onStale = () => refreshWatchState(true);
+    window.addEventListener(WATCH_STATE_STALE_EVENT, onStale);
+    return () => window.removeEventListener(WATCH_STATE_STALE_EVENT, onStale);
+  }, [refreshWatchState]);
 
   /*
    * After a mark, only the series progress is asked again. A watched episode
@@ -518,8 +546,8 @@ export function ShelfPage() {
    * newest answer is applied, so a late one can't put back a card an Undo
    * already moved.
    */
-  const refreshGeneration = useRef(0);
   const refreshProgress = useCallback(async () => {
+    watchStateAbort.current?.abort();
     const generation = ++refreshGeneration.current;
     try {
       const progressRes = await api.getSeriesProgress();
@@ -845,6 +873,7 @@ export function ShelfPage() {
    * would leave the card standing.
    */
   const finishPlayback = async (p: PlaybackProgress, title: string, when: WatchWhen) => {
+    cancelWatchStateRead();
     setPlaybackBusyId(p.id);
     const label = p.season != null && p.episode != null ? `S${p.season} E${p.episode} of ${title}` : title;
     try {
@@ -905,6 +934,7 @@ export function ShelfPage() {
    * front of the row it left.
    */
   const dismissPlayback = async (p: PlaybackProgress, title: string) => {
+    cancelWatchStateRead();
     setPlaybackBusyId(p.id);
     try {
       await api.deletePlayback(p.id);
@@ -913,6 +943,7 @@ export function ShelfPage() {
         action: {
           label: "Undo",
           onAction: () => {
+            cancelWatchStateRead();
             void api
               .savePlayback({
                 type: p.type,

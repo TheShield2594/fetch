@@ -567,7 +567,10 @@ export function invalidatedCachePrefixes(path: string): Array<CachePrefix | AnyC
     /^\/series\/[^/]+\/(watch-next|season\/)/.test(route) ||
     /^\/show\/[^/]+\/drop$/.test(route)
   ) {
-    return [cachePrefixes.dash, cachePrefixes.history, cachePrefixes.stats, cachePrefixes.calendar];
+    // The Shelf's resume points too: logging a watch clears the title's resume
+    // point on the server, and a Shelf reopened within the freshness window
+    // would otherwise show it again.
+    return [cachePrefixes.dash, cachePrefixes.history, cachePrefixes.stats, cachePrefixes.calendar, cacheKeys.shelfPlayback];
   }
 
   // Paired devices and collections are read by nothing the client caches:

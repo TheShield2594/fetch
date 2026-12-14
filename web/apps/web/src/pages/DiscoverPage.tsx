@@ -12,6 +12,7 @@ import {
   type SeriesProgress,
   type TrendingMeta,
   type WatchEvent,
+  WATCH_STATE_STALE_EVENT,
 } from "../api";
 import { Link } from "react-router";
 import { useOnTitleClose, useTitlePanel } from "../components/media-detail/titlePanel";
@@ -404,7 +405,12 @@ export function DiscoverPage() {
   // newest refresh's answer is applied, so an older one landing late can't
   // put back a card the Undo already moved.
   const refreshGeneration = useRef(0);
+  // The refresh on return and the half-minute one (below). A mark calls off
+  // one in flight: it read the server before the mark, and landing after it
+  // would put the card back where the mark moved it from.
+  const returnLoad = useRef<AbortController | null>(null);
   const refreshProgress = useCallback(async () => {
+    returnLoad.current?.abort();
     const generation = ++refreshGeneration.current;
     try {
       const progressRes = await api.getSeriesProgress();
@@ -598,7 +604,6 @@ export function DiscoverPage() {
   // Coming back to Discover left open (another tab, the installed app in the
   // background, the connection back): every section that is no longer fresh
   // asks again, as on mount (#1104). One refresh at a time, ended with the page.
-  const returnLoad = useRef<AbortController | null>(null);
   useEffect(() => () => returnLoad.current?.abort(), []);
   // Left open on screen beside the TV: the watch state (Up next, what is
   // playing) is asked again every half minute, so an episode finished on the
@@ -611,6 +616,18 @@ export function DiscoverPage() {
     returnLoad.current = controller;
     void load(controller.signal);
   });
+  // A watch logged, unmarked or checked out from the title panel over this
+  // page (or a queued write the API refused): ask now, not at the next tick.
+  useEffect(() => {
+    const onStale = () => {
+      returnLoad.current?.abort();
+      const controller = new AbortController();
+      returnLoad.current = controller;
+      void load(controller.signal);
+    };
+    window.addEventListener(WATCH_STATE_STALE_EVENT, onStale);
+    return () => window.removeEventListener(WATCH_STATE_STALE_EVENT, onStale);
+  }, [load]);
   useRefreshOnReturn(() => {
     if (!allFresh(MAIN_LOAD_KEYS)) {
       returnLoad.current?.abort();

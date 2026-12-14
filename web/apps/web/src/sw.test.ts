@@ -29,8 +29,10 @@ type NotificationClickEvent = {
 const notificationClickListeners: ((event: NotificationClickEvent) => void)[] = [];
 
 class StrategyStub {
-  constructor(public readonly options: { cacheName?: string; plugins?: unknown[] } = {}) {}
+  constructor(public readonly options: { cacheName?: string; plugins?: unknown[]; networkTimeoutSeconds?: number } = {}) {}
 }
+class NetworkFirstStub extends StrategyStub {}
+class StaleWhileRevalidateStub extends StrategyStub {}
 
 /** Stands in for the IndexedDB-backed queue workbox-background-sync provides. */
 class QueueStub {
@@ -62,8 +64,8 @@ vi.mock("workbox-core", () => ({ clientsClaim: vi.fn() }));
 
 vi.mock("workbox-strategies", () => ({
   CacheFirst: StrategyStub,
-  NetworkFirst: StrategyStub,
-  StaleWhileRevalidate: StrategyStub,
+  NetworkFirst: NetworkFirstStub,
+  StaleWhileRevalidate: StaleWhileRevalidateStub,
 }));
 
 vi.mock("workbox-cacheable-response", () => ({ CacheableResponsePlugin: StrategyStub }));
@@ -155,13 +157,19 @@ const sendToWorker = async (data: unknown) => {
   await Promise.all(waits);
 };
 
+const apiRoutes = () =>
+  registeredRoutes.filter((r) => r.handler instanceof StrategyStub && r.handler.options.cacheName === "api-runtime-v1");
+
+/** Whether any of the API cache routes takes a request: the tiers split it, together they cover the table. */
 const apiRoute = (): MatchCallback => {
-  const route = registeredRoutes.find(
-    (r) => r.handler instanceof StrategyStub && r.handler.options.cacheName === "api-runtime-v1"
-  );
-  if (!route) throw new Error("no API cache route registered");
-  return route.match;
+  const routes = apiRoutes();
+  if (routes.length === 0) throw new Error("no API cache route registered");
+  return (args) => routes.some((route) => route.match(args));
 };
+
+/** The strategy the API cache answers a request with. */
+const apiStrategyFor = (args: Parameters<MatchCallback>[0]) =>
+  apiRoutes().find((route) => route.match(args))?.handler as StrategyStub | undefined;
 
 /** A fetch/XHR the app makes for JSON — not a page navigation, not an image. */
 const apiRequest = (href: string) => ({
@@ -381,6 +389,27 @@ describe("runtime config", () => {
     expect(handler).toBeInstanceOf(StrategyStub);
     expect(handler.options.cacheName).toBe("runtime-config-v1");
     expect(route?.match({ url: new URL("https://elsewhere.example/config.js"), request: {} })).toBeFalsy();
+  });
+});
+
+describe("API cache strategies", () => {
+  it("asks the network first for what a profile watches, and keeps title facts stale-while-revalidate", async () => {
+    // Up next and resume points change on the TV, which never drops this cache:
+    // answered stale-first, an open Shelf was always one read behind it.
+    await loadWorker("https://fetch.example/api");
+    for (const path of ["playback", "series/progress", "watch/titles", "watch/history", "continue", "calendar"]) {
+      const strategy = apiStrategyFor(apiRequest(`https://fetch.example/api/${path}`));
+      expect(strategy, path).toBeInstanceOf(NetworkFirstStub);
+      expect(strategy?.options.networkTimeoutSeconds, path).toBeGreaterThan(0);
+    }
+    expect(apiStrategyFor(apiRequest("https://fetch.example/api/meta/movie/tt1"))).toBeInstanceOf(StaleWhileRevalidateStub);
+    expect(apiStrategyFor(apiRequest("https://fetch.example/api/meta/movie/tt1/bundle"))).toBeInstanceOf(NetworkFirstStub);
+  });
+
+  it("splits the tiers the same way before the API base is known", async () => {
+    await loadWorker(null);
+    expect(apiStrategyFor(apiRequest("https://fetch.example/api/playback"))).toBeInstanceOf(NetworkFirstStub);
+    expect(apiStrategyFor(apiRequest("https://fetch.example/api/trending/movie"))).toBeInstanceOf(StaleWhileRevalidateStub);
   });
 });
 

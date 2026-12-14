@@ -1,7 +1,5 @@
 package com.fetch.tv.data.mdblist
 
-import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -136,9 +134,7 @@ private fun decodeLibraryItem(row: JsonObject, bucket: MdbListItemType? = null):
 
 // Only used to sort by recently added, so an unusual date (external lists can carry
 // date-only values) must not discard the whole list.
-private fun mdbListListedAt(value: String): Long = runCatching { mdbListTimestamp(value) }
-    .recoverCatching { LocalDate.parse(value.take(10)).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
-    .getOrDefault(0)
+private fun mdbListListedAt(value: String): Long = mdbListDateMillis(value) ?: 0
 
 internal fun mdbListLibraryType(type: String): MdbListItemType? = when (type.lowercase()) {
     "movie" -> MdbListItemType.MOVIE

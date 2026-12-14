@@ -46,7 +46,7 @@ class CertificationCache(
     }
 
     /** Writes the cache if anything changed since the last save, dropping expired entries. */
-    fun save() = synchronized(lock) {
+    fun save(): Unit = synchronized(lock) {
         if (!dirty) return
         val live = loaded().filterValues { !expired(it) }
         file.absoluteFile.parentFile?.mkdirs()

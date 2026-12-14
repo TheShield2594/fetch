@@ -59,6 +59,13 @@ updates:
           - "minor"
           - "patch"
     ignore:
+      # Kotlin stays on 2.4.x until Hilt reads Kotlin 2.5 metadata: Hilt 2.61 fails
+      # hiltJavaCompile on classes compiled by 2.5 ("maximum supported version is 2.4.0").
+      # Drop these once a Hilt release supports 2.5 and move Kotlin and Hilt together.
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">= 2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">= 2.5.0"]
       # The decoder AARs in app/libs/ (FFmpeg, AV1, IAMF, MPEG-H) are built from the Media3
       # sources of the same release and call into Media3 internals, so a Media3 bump on its
       # own builds but can crash in the decoders at run time. Media3 moves by hand, together

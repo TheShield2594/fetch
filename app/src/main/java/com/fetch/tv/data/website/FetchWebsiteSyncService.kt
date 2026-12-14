@@ -528,6 +528,20 @@ class FetchWebsiteSyncService @Inject constructor(
         return remoteProfiles.firstOrNull { it.slot == slot }
     }
 
+    /**
+     * [remoteFor] for a push. Throws when the website can't be asked, or has no profile in
+     * [slot] yet, so the caller keeps the change pending: [remoteFor] reads both as "nothing to
+     * do", and a push that returned quietly was counted as sent and lost (#1523). Null only
+     * when this TV isn't paired.
+     */
+    private suspend fun remoteForPush(slot: Int): WebsiteSlottedProfile? {
+        if (!store.isPaired) return null
+        remoteProfiles.firstOrNull { it.slot == slot }?.let { return it }
+        remoteProfiles = client.profiles()
+        return remoteProfiles.firstOrNull { it.slot == slot }
+            ?: throw IllegalStateException("The website has no profile in slot $slot yet")
+    }
+
     // ─── PINs ───
 
     fun profileToken(profileId: String): String? {
@@ -576,7 +590,7 @@ class FetchWebsiteSyncService @Inject constructor(
      * A second 412 in a row is thrown, so the change stays pending and goes up on the next pass.
      */
     suspend fun putCollections(slot: Int, collections: JsonArray): JsonArray? {
-        val remote = remoteFor(slot) ?: return null
+        val remote = remoteForPush(slot) ?: return null
         val token = profileToken(remote.id)
         val base = collectionsBase(remote.id)
         // A TV that hasn't synced since versions existed has no base: it saves over whatever
@@ -665,7 +679,7 @@ class FetchWebsiteSyncService @Inject constructor(
 
     /** Replaces the website's list for [slot] with [addons]: every addon, in order, with its state and name. */
     suspend fun putAddons(slot: Int, addons: List<SyncAddon>) {
-        val remote = remoteFor(slot) ?: return
+        val remote = remoteForPush(slot) ?: return
         val body = addons.map { addon ->
             WebsiteAddon(
                 manifestUrl = FetchWebsiteTvMappings.toManifestUrl(addon.url),
@@ -704,7 +718,7 @@ class FetchWebsiteSyncService @Inject constructor(
      * newer layout.
      */
     suspend fun pushHomeLayout(slot: Int, payload: SyncHomeCatalogPayload) {
-        val remote = remoteFor(slot) ?: return
+        val remote = remoteForPush(slot) ?: return
         val token = profileToken(remote.id)
         repeat(2) { attempt ->
             val current = client.homeLayout(remote.id, token)

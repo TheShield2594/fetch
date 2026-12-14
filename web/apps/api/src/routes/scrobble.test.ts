@@ -336,6 +336,76 @@ describe("scrobble routes", () => {
       expect(response.statusCode).toBe(404);
     });
 
+    it("records a finished stop whose start never arrived, when it says what it is", async () => {
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue(null);
+      prismaMock.scrobbleSession.create.mockResolvedValue({
+        id: "s9",
+        type: "episode",
+        imdbId: "tt1",
+        seriesImdbId: "tt1",
+        season: 2,
+        episode: 5,
+        status: "stopped",
+        progress: 96,
+      });
+      prismaMock.scrobbleSession.update.mockResolvedValue({ id: "s9", status: "stopped", progress: 96 });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/scrobble/stop",
+        payload: { type: "episode", imdbId: "tt1", seriesImdbId: "tt1", season: 2, episode: 5, progress: 96 },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().recorded).toBe(true);
+      expect(prismaMock.scrobbleSession.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ type: "episode", imdbId: "tt1", seriesImdbId: "tt1", season: 2, episode: 5, status: "stopped" }),
+      });
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "episode", imdbId: "tt1", seriesImdbId: "tt1", season: 2, episode: 5 })
+      );
+    });
+
+    it("saves a resume point for an unfinished stop whose start never arrived", async () => {
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue(null);
+      prismaMock.scrobbleSession.create.mockResolvedValue({
+        id: "s9",
+        type: "movie",
+        imdbId: "tt1",
+        seriesImdbId: null,
+        season: null,
+        episode: null,
+        status: "stopped",
+        progress: 40,
+      });
+      prismaMock.scrobbleSession.update.mockResolvedValue({ id: "s9", status: "stopped", progress: 40 });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/scrobble/stop",
+        payload: { type: "movie", imdbId: "tt1", progress: 40 },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().recorded).toBe(false);
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+      expect(prismaMock.playbackProgress.upsert).toHaveBeenCalled();
+    });
+
+    it("still 404s a sessionless stop that can't say which episode it was", async () => {
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue(null);
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/scrobble/stop",
+        payload: { type: "episode", imdbId: "tt1", progress: 95 },
+      });
+      expect(response.statusCode).toBe(404);
+      expect(prismaMock.scrobbleSession.create).not.toHaveBeenCalled();
+    });
+
     it("records a watch event when progress meets the 80% completion threshold", async () => {
       prismaMock.scrobbleSession.findFirst.mockResolvedValue({
         id: "s1",

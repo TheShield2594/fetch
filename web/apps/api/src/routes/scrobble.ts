@@ -164,6 +164,49 @@ function integerOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
+/**
+ * A stop with no session to end: its start never arrived (a dropped connection,
+ * or the player resumed a title already past the watched line and so never
+ * started one). Trakt takes such a stop as the whole play, and so does this:
+ * a finished title must not go unrecorded because the request that opened its
+ * session was lost — the TV's Next Up and the website's Up next both move on
+ * from the watch it records. Only a stop that says what it is (its `type`, and
+ * an episode's numbers) and how far it got can stand on its own; any other is
+ * still the 404 it was. The session it returns is made already stopped, so the
+ * stop reads like any other.
+ */
+const sessionlessStop = async (
+  profileId: string,
+  body: { type?: unknown; seriesImdbId?: unknown },
+  imdbId: string,
+  season: number | null,
+  episode: number | null,
+  progress: number | undefined
+) => {
+  if (progress === undefined) return null;
+  if (!Object.values(WatchEventType).includes(body.type as WatchEventType)) return null;
+  const type = body.type as WatchEventType;
+  if (type === WatchEventType.episode && (season == null || episode == null)) return null;
+  const seriesImdbId =
+    type === WatchEventType.episode
+      ? (typeof body.seriesImdbId === "string" && body.seriesImdbId.trim()
+          ? normalizeContentId(body.seriesImdbId)
+          : null) ?? imdbId
+      : null;
+  return prisma.scrobbleSession.create({
+    data: {
+      type,
+      imdbId,
+      seriesImdbId,
+      season: type === WatchEventType.episode ? season : null,
+      episode: type === WatchEventType.episode ? episode : null,
+      status: ScrobbleStatus.stopped,
+      progress,
+      profileId,
+    },
+  });
+};
+
 const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
 
@@ -423,7 +466,9 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   });
 
   type ScrobbleStopBody = {
+    type?: unknown;
     imdbId?: unknown;
+    seriesImdbId?: unknown;
     season?: unknown;
     episode?: unknown;
     progress?: unknown;
@@ -448,15 +493,17 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 
-    const session = await prisma.scrobbleSession.findFirst({
-      where: {
-        profileId: requireProfileId(request),
-        imdbId,
-        season,
-        episode,
-        status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] },
-      },
-    });
+    const profileId = requireProfileId(request);
+    const session =
+      (await prisma.scrobbleSession.findFirst({
+        where: {
+          profileId,
+          imdbId,
+          season,
+          episode,
+          status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] },
+        },
+      })) ?? (await sessionlessStop(profileId, body, imdbId, season, episode, progress));
 
     if (!session) return reply.code(404).send({ error: "No active scrobble session found" });
 

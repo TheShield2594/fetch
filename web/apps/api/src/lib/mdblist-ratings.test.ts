@@ -159,10 +159,19 @@ describe("getMdbListRatings", () => {
 
   it("doesn't cache a failure", async () => {
     withKey();
-    fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(MEDIA));
+    // A 400 is never retried (lib/http.ts), so the first call fails outright.
+    fetchMock.mockResolvedValueOnce(json({}, 400)).mockResolvedValueOnce(json(MEDIA));
 
     await expect(ratings.getMdbListRatings(PROFILE, "movie", "tt0133093", logger)).rejects.toThrow();
     expect(await ratings.getMdbListRatings(PROFILE, "movie", "tt0133093", logger)).not.toEqual([]);
+  });
+
+  it("asks again after a 503, under the shared HTTP policy (#1437)", async () => {
+    withKey();
+    fetchMock.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(MEDIA));
+
+    expect(await ratings.getMdbListRatings(PROFILE, "movie", "tt0133093", logger)).not.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

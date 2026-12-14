@@ -156,6 +156,9 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
 ) : TrackingHistoryWriter {
     override val providerId = TrackingProviderId.FETCH_WEBSITE
 
+    /** Sends as the given profile's website profile ([FetchWebsiteTrackingRepository.asProfile]). */
+    override val actsForAnyProfile = true
+
     override suspend fun addToHistory(profileId: Int, items: Collection<TrackingHistoryItem>): TrackingMutationResult {
         // A show-level mark would mean "every episode"; the caller reports those one by one.
         val bodies = items.filterNot(TrackingHistoryItem::isWholeSeriesMark).map(::fetchWebsiteWatchBody)
@@ -164,6 +167,8 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
         repository.asProfile(profileId) { websiteProfileId, token ->
             pushable.forEach { body -> client.recordWatch(websiteProfileId, token, body) }
         } ?: throw IllegalStateException("No Fetch website profile for TV profile $profileId")
+        // An unmark still waiting to be sent must not take this mark back off.
+        repository.clearPendingUnwatches(profileId, items.mapNotNull { it.media.websiteTarget() })
         // That profile's snapshot only: the active one may be another profile's by now.
         repository.mutateFor(profileId) { snapshot -> snapshot.withWatched(items) }
         return TrackingMutationResult(pushable.size, notFoundCount = bodies.size - pushable.size)
@@ -188,6 +193,15 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
         repository.clearPendingWatches(profileId, removable)
         repository.mutateFor(profileId) { snapshot -> snapshot.withoutWatched(removable) }
         return TrackingMutationResult(removable.size, notFoundCount = items.size - removable.size)
+    }
+
+    override fun holdWhileQueued(profileId: Int, media: TrackingMediaReference, removal: Boolean, atMs: Long) {
+        val target = media.websiteTarget() ?: return
+        if (removal) {
+            if (target.season.let { it == null || it > 0 }) repository.markUnwatchedPending(profileId, listOf(target), atMs)
+        } else {
+            repository.markWatchedPending(profileId, target, atMs, media.title, media.posterUrl)
+        }
     }
 }
 

@@ -767,3 +767,77 @@ describe("the add-on service's own key", () => {
     expect(await profilesOf(friend.token)).toHaveLength(1);
   });
 });
+
+// A slot is a TV's place for a profile, and the website can give it to another profile while
+// the TV is off. The TV names the profile it means, so its push can't land on another (#1521).
+describe("a TV's push names the profile it means in the slot", () => {
+  type Slotted = { slot: number; id: string; name: string };
+  const slotsOf = async (token: string) =>
+    (await call(token, { method: "GET", url: "/devices/me/profiles" })).json().profiles as Slotted[];
+  const pushSlot = (tv: { token: string }, slot: number, actingId: string, payload: Record<string, unknown>) =>
+    call(tv.token, { method: "PUT", url: `/devices/me/profiles/${slot}`, headers: { "x-profile-id": actingId }, payload });
+
+  /** An admin with a TV that knows "Kid" in slot 2, then Kid deleted and "Guest" created on the website. */
+  const kidReplacedByGuest = async () => {
+    const admin = await bootstrapAdmin();
+    await call(admin.token, { method: "POST", url: "/profiles", payload: { name: "Main" } });
+    const kid = (await call(admin.token, { method: "POST", url: "/profiles", payload: { name: "Kid" } })).json().profile as { id: string };
+    const tv = await pairTv(admin.token);
+    const before = await slotsOf(tv.token);
+    expect(before.find((p) => p.slot === 2)?.id).toBe(kid.id);
+    const main = before.find((p) => p.slot === 1)!;
+
+    expect((await call(admin.token, { method: "DELETE", url: `/profiles/${kid.id}` })).statusCode).toBe(204);
+    const guest = (await call(admin.token, { method: "POST", url: "/profiles", payload: { name: "Guest" } })).json().profile as { id: string };
+    expect((await slotsOf(tv.token)).find((p) => p.slot === 2)?.id).toBe(guest.id);
+    return { admin, tv, kid, guest, main };
+  };
+
+  it("refuses an edit of a profile that has left the slot, leaving the one there now alone", async () => {
+    const { tv, kid, guest, main } = await kidReplacedByGuest();
+
+    const stale = await pushSlot(tv, 2, main.id, { name: "Kiddo", expectedProfileId: kid.id });
+
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().code).toBe("slot_changed");
+    expect((await prisma.profile.findUniqueOrThrow({ where: { id: guest.id } })).name).toBe("Guest");
+    expect(await prisma.profile.count({ where: { id: kid.id } })).toBe(0);
+  });
+
+  it("adds a profile made on the TV beside the one the website put in its slot", async () => {
+    const { tv, guest, main } = await kidReplacedByGuest();
+
+    const made = await pushSlot(tv, 2, main.id, { name: "Grandma", expectedProfileId: null });
+
+    expect(made.statusCode).toBe(201);
+    expect(made.json().profile).toMatchObject({ slot: 2, name: "Grandma" });
+    expect((await prisma.profile.findUniqueOrThrow({ where: { id: guest.id } })).name).toBe("Guest");
+    const slots = await slotsOf(tv.token);
+    expect(slots.find((p) => p.slot === 2)?.name).toBe("Grandma");
+    expect(slots.find((p) => p.id === guest.id)?.slot).toBe(3);
+  });
+
+  it("takes a retried create whose answer was lost as the same profile", async () => {
+    const admin = await bootstrapAdmin();
+    await call(admin.token, { method: "POST", url: "/profiles", payload: { name: "Main" } });
+    const tv = await pairTv(admin.token);
+    const main = (await slotsOf(tv.token)).find((p) => p.slot === 1)!;
+
+    const first = await pushSlot(tv, 2, main.id, { name: "Grandma", expectedProfileId: null });
+    const retry = await pushSlot(tv, 2, main.id, { name: "Grandma", expectedProfileId: null });
+
+    expect(first.statusCode).toBe(201);
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json().profile.id).toBe(first.json().profile.id);
+    expect((await slotsOf(tv.token)).map((p) => p.name)).toEqual(["Main", "Grandma"]);
+  });
+
+  it("answers a TV that doesn't name the profile as it always has", async () => {
+    const { tv, guest, main } = await kidReplacedByGuest();
+
+    const renamed = await pushSlot(tv, 2, main.id, { name: "Kiddo" });
+
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json().profile.id).toBe(guest.id);
+  });
+});

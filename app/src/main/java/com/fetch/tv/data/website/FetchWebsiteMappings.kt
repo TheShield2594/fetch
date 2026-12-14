@@ -59,7 +59,7 @@ object FetchWebsiteMappings {
         put("profileBackgroundId", profile.profileBackgroundId?.takeIf { ASSET_ID.matches(it) })
         if (!profile.isPrimary) put("usesPrimaryAddons", profile.usesPrimaryAddons)
         put(
-            "parental",
+            PARENTAL,
             buildJsonObject {
                 put("isKidsProfile", restrictions.isKidsProfile)
                 put("maxRating", restrictions.maxLevel?.name)
@@ -67,6 +67,23 @@ object FetchWebsiteMappings {
                 if (kidsRules != null && !profile.isPrimary) putKidsRules(kidsRules)
             }
         )
+    }
+
+    /**
+     * The fields of a profile body ([toWebsiteBody]) that differ from [base], the body of the
+     * profile as this TV last took it from the website; the website leaves out what isn't sent
+     * (#1522). Kids rules go whenever they are in [body]: the website keeps whichever copy
+     * changed last. Empty when nothing changed here.
+     */
+    fun changedFields(body: JsonObject, base: JsonObject): JsonObject {
+        val changed = body.filter { (key, value) -> key != PARENTAL && value != base[key] }.toMutableMap()
+        val parental = body[PARENTAL] as? JsonObject
+        if (parental != null) {
+            val baseParental = base[PARENTAL] as? JsonObject
+            val changedParental = parental.filter { (key, value) -> key == KIDS_RULES || value != baseParental?.get(key) }
+            if (changedParental.isNotEmpty()) changed[PARENTAL] = JsonObject(changedParental)
+        }
+        return JsonObject(changed)
     }
 
     /** A profile's kids rules and always-allowed titles on this TV, and when they last changed. */
@@ -141,7 +158,7 @@ object FetchWebsiteMappings {
         val rules = local.rules
         val hasBedtime = rules.bedtimeStartMinute?.let { it in 0 until MINUTES_PER_DAY } == true &&
             rules.bedtimeEndMinute?.let { it in 0 until MINUTES_PER_DAY } == true
-        putJsonObject("kidsRules") {
+        putJsonObject(KIDS_RULES) {
             put("autoplayEpisodeCap", rules.autoplayEpisodeCap?.takeIf { it in 1..MAX_AUTOPLAY_CAP })
             put("approvedTitlesOnly", rules.approvedTitlesOnly)
             put("dailyMinutes", rules.dailyMinutes?.takeIf { it in 1..MINUTES_PER_DAY })
@@ -177,6 +194,8 @@ object FetchWebsiteMappings {
     private fun isWebUrl(value: String): Boolean =
         value.length <= MAX_URL_LENGTH && (value.startsWith("https://", ignoreCase = true) || value.startsWith("http://", ignoreCase = true))
 
+    private const val PARENTAL = "parental"
+    private const val KIDS_RULES = "kidsRules"
     private const val MINUTES_PER_DAY = 24 * 60
     // The website's limits (web/apps/api/src/lib/kids-rules.ts).
     private const val MAX_AUTOPLAY_CAP = 50

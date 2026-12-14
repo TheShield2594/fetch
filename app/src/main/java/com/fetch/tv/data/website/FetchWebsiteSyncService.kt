@@ -46,6 +46,9 @@ private const val TAG = "FetchWebsiteSync"
 private const val PROFILE_TOKEN_TTL_MS = 11L * 60 * 60 * 1000
 /** The parent's profile, which has no kids rules. */
 private const val PRIMARY_SLOT = 1
+/** [FetchWebsiteStore.listBase] kinds. */
+private const val ADDONS_BASE = "addons"
+private const val HOME_BASE = "home"
 
 /**
  * How often a TV on screen asks whether the active profile's settings changed on the website
@@ -259,12 +262,13 @@ class FetchWebsiteSyncService @Inject constructor(
         val remote = client.profiles()
         if (remote.isEmpty()) return false
         remoteProfiles = remote
-        val local = profileManager.profiles.value.associateBy { it.id }
-        if (!forgetProfilesDeletedOnWebsite(local.keys, remote)) {
+        if (!forgetProfilesDeletedOnWebsite(profileManager.profiles.value.mapTo(HashSet()) { it.id }, remote)) {
             // The slot stays in the list, so the next pass sees it missing again and retries.
             Log.w(TAG, "Keeping this TV's profiles until a website-deleted profile's data is removed")
             return false
         }
+        // Read after the cleanup: a slot whose profile was replaced on the website keeps nothing.
+        val local = profileManager.profiles.value.associateBy { it.id }
         profileDataStore.replaceAllProfiles(
             remote.map { FetchWebsiteMappings.toUserProfile(it, local[it.slot]) },
             keepSimple = true
@@ -281,8 +285,12 @@ class FetchWebsiteSyncService @Inject constructor(
 
         // Which profiles are locked. The PIN itself is only ever checked by the website; the
         // copy kept for offline unlocks goes when the website says a profile has no PIN.
+        // Taken as the copy this TV holds: what a profile push compares its profiles with. Not
+        // moved on by a push, whose answer can hold changes from elsewhere this TV hasn't taken.
+        store.saveProfilesBase(json.encodeToString(WebsiteSlottedProfiles.serializer(), WebsiteSlottedProfiles(remote)))
         lockStateDataStore.replaceAll(remote.associate { it.slot to it.hasPin })
         remote.filter { !it.hasPin }.forEach { lockStateDataStore.setLocalPinHash(it.slot, null) }
+        store.setSlotProfileIds(remote.associate { it.slot to it.id })
         Log.d(TAG, "Pulled ${remote.size} profiles from the website")
         return true
     }
@@ -314,8 +322,14 @@ class FetchWebsiteSyncService @Inject constructor(
             return false
         }
         if (store.profilesRevision != 0L) return true
+        // A slot whose profile was deleted on the website and given to another one since this TV
+        // last looked: still in the list, but its data here is the deleted profile's (#1521).
+        val known = store.slotProfileIds.orEmpty()
+        val replaced = remote.filter { it.slot != PRIMARY_SLOT && it.slot in localSlots }
+            .filter { known[it.slot]?.let { id -> id != it.id } == true }
+            .mapTo(HashSet()) { it.slot }
         var allRemoved = true
-        localSlots.filter { it != PRIMARY_SLOT && it !in remoteSlots }.forEach { slot ->
+        localSlots.filter { it != PRIMARY_SLOT && (it !in remoteSlots || it in replaced) }.forEach { slot ->
             runSuspendCatching { profileManager.deleteProfile(slot) }
                 .onSuccess { Log.d(TAG, "Removed profile $slot's data: it was deleted on the website") }
                 .onFailure {
@@ -323,6 +337,8 @@ class FetchWebsiteSyncService @Inject constructor(
                     Log.w(TAG, "Couldn't remove the data of profile $slot, deleted on the website", it)
                 }
         }
+        // Another profile takes a replaced slot next, so it waits until the old data is all gone.
+        if (replaced.isNotEmpty() && profileManager.retryPendingCleanups().any { it in replaced }) return false
         return allRemoved
     }
 
@@ -413,6 +429,10 @@ class FetchWebsiteSyncService @Inject constructor(
         val kidsRules = restrictionsDataStore.kidsRules.first()
         val titleLists = restrictionsDataStore.titleLists.first()
         val activeSlot = profileManager.activeProfileId.value
+        // The website profile each slot is meant to change; a slot with none here is one this TV
+        // made. Not sent before this TV has seen the website's list, which the server takes as before.
+        val expectedIds = store.slotProfileIds
+        val bases = profilesBase()
         var onWebsite = known
         val saved = mutableListOf<WebsiteSlottedProfile>()
         var refused: FetchWebsiteException? = null
@@ -430,17 +450,39 @@ class FetchWebsiteSyncService @Inject constructor(
                     changedAtMs = at
                 )
             }
-            val body = FetchWebsiteMappings.toWebsiteBody(
+            val full = FetchWebsiteMappings.toWebsiteBody(
                 profile,
                 restrictions[profile.id] ?: ProfileRestrictions.None,
                 localKidsRules
             )
+            // Only what was changed here since this TV last took the website's profiles, so a
+            // TV that hasn't pulled can't put back a limit or a name changed elsewhere (#1522).
+            // A profile the website doesn't have as it was then goes whole, as before.
+            val base = bases?.get(profile.id)?.takeIf { target != null && it.id == target.id }
+            val changed = if (base == null) full else FetchWebsiteMappings.changedFields(
+                full,
+                FetchWebsiteMappings.toWebsiteBody(
+                    FetchWebsiteMappings.toUserProfile(base, profile),
+                    FetchWebsiteMappings.toRestrictions(base.parental)
+                )
+            )
+            if (base != null && changed.isEmpty()) return@forEach
+            val body = if (expectedIds == null) changed else {
+                JsonObject(changed + ("expectedProfileId" to JsonPrimitive(expectedIds[profile.id])))
+            }
             try {
                 val put = client.putProfile(profile.id, body, acting?.id, actingToken, targetToken)
                 takeKeptKidsRules(put, kidsRulesChangedAt[profile.id])
+                store.rememberSlotProfile(put.slot, put.id)
                 saved += put
                 onWebsite = onWebsite.filter { it.slot != put.slot } + put
             } catch (error: FetchWebsiteException) {
+                if (error.isSlotChanged) {
+                    // The profile this change was for was deleted on the website, and another
+                    // has its slot: the change is dropped, and the pull clears the slot here.
+                    Log.w(TAG, "Profile ${profile.id} was replaced on the website; not sending this TV's copy")
+                    return@forEach
+                }
                 if (!error.needsParentalAuthority) throw error
                 Log.w(TAG, "The website won't add profile ${profile.id} from the profile in use here")
                 refused = refused ?: error
@@ -450,6 +492,11 @@ class FetchWebsiteSyncService @Inject constructor(
         refused?.let { throw it }
         return saved
     }
+
+    /** The website's profiles as this TV last took them, by slot; null before the first pull. */
+    private fun profilesBase(): Map<Int, WebsiteSlottedProfile>? = runCatching {
+        json.decodeFromString(WebsiteSlottedProfiles.serializer(), store.profilesBase ?: return null).profiles.associateBy { it.slot }
+    }.getOrNull()
 
     /**
      * [pushProfiles] for a change made on this TV (a profile added, renamed or deleted): waits
@@ -507,6 +554,8 @@ class FetchWebsiteSyncService @Inject constructor(
         // Recorded first, so a delete that can't reach the website is sent on the next sync
         // instead of the pull bringing the profile back (#617).
         store.addPendingProfileDelete(slot)
+        // A profile made in this slot next is a new one, not the one being deleted.
+        store.forgetSlotProfile(slot)
         // Not remoteFor, which reads an unreachable website as "no such profile" and would drop
         // the pending delete unsent: a failed lookup must fail the delete.
         val remote = remoteProfiles.firstOrNull { it.slot == slot }
@@ -526,6 +575,20 @@ class FetchWebsiteSyncService @Inject constructor(
         remoteProfiles.firstOrNull { it.slot == slot }?.let { return it }
         remoteProfiles = runSuspendCatching { client.profiles() }.getOrDefault(remoteProfiles)
         return remoteProfiles.firstOrNull { it.slot == slot }
+    }
+
+    /**
+     * [remoteFor] for a push. Throws when the website can't be asked, or has no profile in
+     * [slot] yet, so the caller keeps the change pending: [remoteFor] reads both as "nothing to
+     * do", and a push that returned quietly was counted as sent and lost (#1523). Null only
+     * when this TV isn't paired.
+     */
+    private suspend fun remoteForPush(slot: Int): WebsiteSlottedProfile? {
+        if (!store.isPaired) return null
+        remoteProfiles.firstOrNull { it.slot == slot }?.let { return it }
+        remoteProfiles = client.profiles()
+        return remoteProfiles.firstOrNull { it.slot == slot }
+            ?: throw IllegalStateException("The website has no profile in slot $slot yet")
     }
 
     // ─── PINs ───
@@ -576,7 +639,7 @@ class FetchWebsiteSyncService @Inject constructor(
      * A second 412 in a row is thrown, so the change stays pending and goes up on the next pass.
      */
     suspend fun putCollections(slot: Int, collections: JsonArray): JsonArray? {
-        val remote = remoteFor(slot) ?: return null
+        val remote = remoteForPush(slot) ?: return null
         val token = profileToken(remote.id)
         val base = collectionsBase(remote.id)
         // A TV that hasn't synced since versions existed has no base: it saves over whatever
@@ -637,7 +700,14 @@ class FetchWebsiteSyncService @Inject constructor(
         } finally {
             repository.isSyncingFromRemote = false
         }
+        // Only now does this TV hold the list it read, so only now is it the base of the next merge.
+        pendingAddonsBase?.let { (websiteProfileId, base) -> store.saveListBase(ADDONS_BASE, websiteProfileId, base) }
+        pendingAddonsBase = null
     }
+
+    /** The addon list the last [addons] read, kept until [pullAddons] has applied it (#1522). */
+    @Volatile
+    private var pendingAddonsBase: Pair<String, String>? = null
 
     /**
      * The addons of the website profile in [slot], in order, as TV base URLs. Null when the
@@ -653,6 +723,7 @@ class FetchWebsiteSyncService @Inject constructor(
             throw error
         }
         if (body.updatedAt == null && body.addons.isEmpty()) return null
+        pendingAddonsBase = remote.id to encodeAddonsBase(body.version, body.addons)
         // The website's `name` is the addon's manifest name, not one somebody chose, so it isn't
         // passed on: written into the TV's custom names it would pin every addon to it.
         return body.addons.map { addon ->
@@ -663,19 +734,64 @@ class FetchWebsiteSyncService @Inject constructor(
         }
     }
 
-    /** Replaces the website's list for [slot] with [addons]: every addon, in order, with its state and name. */
+    /**
+     * Replaces the website's list for [slot] with [addons]: every addon, in order, with its state
+     * and name, as the version after the one this TV last agreed on. When the list changed on the
+     * website since (a 412), this TV's changes are merged into the website's list
+     * ([FetchWebsiteListMerge]) and that is saved instead, so an addon added there isn't dropped
+     * by a TV that hadn't pulled yet (#1522); the pull that follows brings the merged list here.
+     * A second 412 in a row is thrown, so the change stays pending for the next pass.
+     */
     suspend fun putAddons(slot: Int, addons: List<SyncAddon>) {
-        val remote = remoteFor(slot) ?: return
-        val body = addons.map { addon ->
-            WebsiteAddon(
-                manifestUrl = FetchWebsiteTvMappings.toManifestUrl(addon.url),
-                enabled = addon.enabled,
-                name = addon.name?.takeIf { it.isNotBlank() }
-            )
+        val remote = remoteForPush(slot) ?: return
+        val token = profileToken(remote.id)
+        val base = addonsBase(remote.id)
+        try {
+            // A TV with no base (from before versions) replaces the list as it always did.
+            val saved = client.putAddons(remote.id, token, toWebsiteAddons(addons), base?.first)
+            store.saveListBase(ADDONS_BASE, remote.id, encodeAddonsBase(saved.version, saved.addons))
+            Log.d(TAG, "Pushed ${addons.size} addons to the website")
+            return
+        } catch (error: FetchWebsiteException) {
+            if (error.status != 412 || base == null) throw error
         }
-        client.putAddons(remote.id, profileToken(remote.id), body)
-        Log.d(TAG, "Pushed ${body.size} addons to the website")
+        val current = client.addons(remote.id, token)
+        val merged = FetchWebsiteListMerge.merge(
+            base = base.second.map(::toSyncAddon),
+            local = addons,
+            remote = current.addons.map(::toSyncAddon),
+            key = { addonKey(it.url) },
+            mergeEntry = { was, ours, theirs ->
+                ours.copy(enabled = FetchWebsiteListMerge.pick(was?.enabled, ours.enabled, theirs.enabled, was != null))
+            }
+        )
+        client.putAddons(remote.id, token, toWebsiteAddons(merged), current.version)
+        // The base stays the old one: this TV doesn't hold the merged list until its next pull.
+        Log.d(TAG, "Merged with a newer list and pushed ${merged.size} addons to the website")
     }
+
+    private fun toWebsiteAddons(addons: List<SyncAddon>): List<WebsiteAddon> = addons.map { addon ->
+        WebsiteAddon(
+            manifestUrl = FetchWebsiteTvMappings.toManifestUrl(addon.url),
+            enabled = addon.enabled,
+            name = addon.name?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    private fun toSyncAddon(addon: WebsiteAddon) =
+        SyncAddon(url = FetchWebsiteTvMappings.toTvAddonUrl(addon.manifestUrl), enabled = addon.enabled)
+
+    /** One addon, however its address is written on either side. */
+    private fun addonKey(tvUrl: String): String =
+        FetchWebsiteTvMappings.toTvAddonUrl(FetchWebsiteTvMappings.toManifestUrl(tvUrl))
+
+    private fun encodeAddonsBase(version: Int, addons: List<WebsiteAddon>): String =
+        json.encodeToString(WebsiteAddonsBody.serializer(), WebsiteAddonsBody(addons = addons, version = version))
+
+    private fun addonsBase(websiteProfileId: String): Pair<Int, List<WebsiteAddon>>? = runCatching {
+        val stored = json.decodeFromString(WebsiteAddonsBody.serializer(), store.listBase(ADDONS_BASE, websiteProfileId) ?: return null)
+        stored.version to stored.addons
+    }.getOrNull()
 
     // ─── Home layout ───
 
@@ -695,28 +811,55 @@ class FetchWebsiteSyncService @Inject constructor(
             if (local.items.isNotEmpty()) pushHomeLayout(slot, local)
             return null
         }
+        saveHomeBase(remote.id, layout.version, layout.rows)
         return FetchWebsiteTvMappings.fromWebsiteRows(layout.rows, local)
     }
 
     /**
-     * Saves this TV's order, keeping the rows only the website places. Read just before, so the
-     * version sent is the current one; a save that still races another is retried once on the
-     * newer layout.
+     * Saves this TV's rows as the version after the one it last agreed on with the website,
+     * keeping the rows only the website places. When the layout changed on the website since (a
+     * 412), this TV's changes are merged into it ([FetchWebsiteTvMappings.mergeWebsiteRows]) and
+     * that is saved, so a row hidden or moved there isn't undone by a TV that hadn't pulled yet
+     * (#1522). A second 412 in a row is thrown, so the change stays pending for the next pass.
      */
     suspend fun pushHomeLayout(slot: Int, payload: SyncHomeCatalogPayload) {
-        val remote = remoteFor(slot) ?: return
+        val remote = remoteForPush(slot) ?: return
         val token = profileToken(remote.id)
-        repeat(2) { attempt ->
+        val installed = installedAddonIds()
+        val base = homeBase(remote.id)
+        if (base == null) {
+            // A TV with no base (from before this) saves over the current layout, as it always
+            // did, and has one from then on.
             val current = client.homeLayout(remote.id, token)
-            try {
-                val rows = FetchWebsiteTvMappings.toWebsiteRows(payload, current.rows, installedAddonIds())
-                client.putHomeLayout(remote.id, token, rows, current.version)
-                return
-            } catch (error: FetchWebsiteException) {
-                if (error.status != 412 || attempt == 1) throw error
-            }
+            val rows = FetchWebsiteTvMappings.toWebsiteRows(payload, current.rows, installed)
+            val saved = client.putHomeLayout(remote.id, token, rows, current.version)
+            saveHomeBase(remote.id, saved.version, rows)
+            return
         }
+        try {
+            val rows = FetchWebsiteTvMappings.mergeWebsiteRows(base.second, payload, base.second, installed)
+            val saved = client.putHomeLayout(remote.id, token, rows, base.first)
+            saveHomeBase(remote.id, saved.version, rows)
+            return
+        } catch (error: FetchWebsiteException) {
+            if (error.status != 412) throw error
+        }
+        val current = client.homeLayout(remote.id, token)
+        val rows = FetchWebsiteTvMappings.mergeWebsiteRows(base.second, payload, current.rows, installed)
+        client.putHomeLayout(remote.id, token, rows, current.version)
+        // The base stays the old one: this TV doesn't hold the merged rows until its next pull.
+        Log.d(TAG, "Merged with a newer Home layout and pushed ${rows.size} rows to the website")
     }
+
+    private fun saveHomeBase(websiteProfileId: String, version: Int, rows: List<WebsiteHomeRow>) {
+        val layout = WebsiteHomeLayout(rows = FetchWebsiteTvMappings.normalizedRows(rows), version = version)
+        store.saveListBase(HOME_BASE, websiteProfileId, json.encodeToString(WebsiteHomeLayout.serializer(), layout))
+    }
+
+    private fun homeBase(websiteProfileId: String): Pair<Int, List<WebsiteHomeRow>>? = runCatching {
+        val stored = json.decodeFromString(WebsiteHomeLayout.serializer(), store.listBase(HOME_BASE, websiteProfileId) ?: return null)
+        stored.version to stored.rows
+    }.getOrNull()
 
     /** Every installed addon's manifest id, enabled or not. */
     private suspend fun installedAddonIds(): Set<String> =

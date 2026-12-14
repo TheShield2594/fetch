@@ -60,6 +60,9 @@ class FetchWebsiteTrackingRepository @Inject constructor(
     /** Watches finished on this TV that the website may not show yet; see [PendingWebsiteWatches]. */
     private val pendingWatches = PendingWebsiteWatches()
 
+    /** Titles unmarked on this TV whose unmark waits to be sent; see [PendingWebsiteUnwatches]. */
+    private val pendingUnwatches = PendingWebsiteUnwatches()
+
     val isAuthenticated: StateFlow<Boolean> = store.session
         .map { it != null }
         .stateIn(scope, SharingStarted.Eagerly, store.isPaired)
@@ -133,7 +136,10 @@ class FetchWebsiteTrackingRepository @Inject constructor(
                     }
                     return
                 }
-                _snapshot.value = read?.let { pendingWatches.applyTo(it, System.currentTimeMillis()) }
+                _snapshot.value = read?.let {
+                    val at = System.currentTimeMillis()
+                    pendingUnwatches.applyTo(pendingWatches.applyTo(it, at), at)
+                }
                 lastFailureAtMs = 0L
             } catch (error: CancellationException) {
                 throw error
@@ -177,9 +183,26 @@ class FetchWebsiteTrackingRepository @Inject constructor(
      * point goes, as on the website.
      */
     internal fun markWatchedPending(slot: Int, target: FetchWebsiteTarget, watchedAtMs: Long, name: String?, poster: String?) {
+        pendingUnwatches.clear(slot, listOf(target))
         val pending = pendingWatches.add(slot, target, watchedAtMs, name, poster, System.currentTimeMillis())
         mutateFor(slot) { snapshot -> snapshot.withPendingWatch(pending) }
     }
+
+    /**
+     * Shows [targets] as not watched on slot [slot]'s snapshot now, and keeps them so through
+     * reads until the website has them unmarked too (see [PendingWebsiteUnwatches]): their
+     * unmark failed and waits to be sent again (#1523).
+     */
+    internal fun markUnwatchedPending(slot: Int, targets: Collection<FetchWebsiteTarget>, removedAtMs: Long) {
+        pendingWatches.clear(slot, targets)
+        val now = System.currentTimeMillis()
+        targets.forEach { pendingUnwatches.add(slot, it, removedAtMs, now) }
+        mutateFor(slot) { snapshot -> snapshot.withoutWatched(targets) }
+    }
+
+    /** Forgets pending unmarks for [targets] on slot [slot]: the user marked them again. */
+    internal fun clearPendingUnwatches(slot: Int, targets: Collection<FetchWebsiteTarget>) =
+        pendingUnwatches.clear(slot, targets)
 
     /** Forgets pending watches for [targets] on slot [slot]: the user took the watch back. */
     internal fun clearPendingWatches(slot: Int, targets: Collection<FetchWebsiteTarget>) =

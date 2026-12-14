@@ -59,8 +59,10 @@ vi.mock("../lib/trakt-client.js", () => ({
   pushTraktWatchlistChange: (...args: unknown[]) => pushTraktWatchlistChange(...args),
   isTraktConnected: (...args: unknown[]) => isTraktConnected(...args),
 }));
+const pushWatchlistRemovalsToTrackers = vi.fn(async () => undefined);
 vi.mock("../lib/trackers.js", () => ({
   pushWatchlistAddToTrackers: (...args: unknown[]) => pushWatchlistAddToTrackers(...args),
+  pushWatchlistRemovalsToTrackers: (...args: unknown[]) => pushWatchlistRemovalsToTrackers(...(args as [])),
 }));
 const listLinks = {
   linkList: vi.fn(),
@@ -2102,6 +2104,12 @@ describe("lists routes", () => {
         { type: "movie", imdbId: "tt1" },
         expect.anything(),
         PROFILE_ID
+      );
+      // Noted for Simkl's and MDBList's imports, and sent to MDBList (#1524).
+      expect(pushWatchlistRemovalsToTrackers).toHaveBeenCalledWith(
+        PROFILE_ID,
+        [{ type: "movie", imdbId: "tt1" }],
+        expect.anything()
       );
     });
 

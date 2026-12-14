@@ -33,8 +33,12 @@ open class FetchWebsiteException(
     /** Adding a profile, or lifting a parental limit, from a profile that may not (a kids profile). */
     val needsParentalAuthority: Boolean get() = code == PARENTAL_AUTHORITY_REQUIRED
 
+    /** A profile push named a profile that the website no longer has in that slot (#1521). */
+    val isSlotChanged: Boolean get() = code == SLOT_CHANGED
+
     private companion object {
         const val PARENTAL_AUTHORITY_REQUIRED = "parental_authority_required"
+        const val SLOT_CHANGED = "slot_changed"
     }
 }
 
@@ -268,12 +272,21 @@ class FetchWebsiteClient internal constructor(
             json.decodeFromString(WebsiteAddonsBody.serializer(), response.body?.string().orEmpty())
         }
 
-    /** Replaces the profile's whole addon list, in order. */
-    suspend fun putAddons(profileId: String, profileToken: String?, addons: List<WebsiteAddon>) {
+    /**
+     * Replaces the profile's whole addon list, in order, and answers with what the website now
+     * holds. With [version], only if the list is still at it: a 412 means it changed since (#1522).
+     */
+    suspend fun putAddons(
+        profileId: String,
+        profileToken: String?,
+        addons: List<WebsiteAddon>,
+        version: Int? = null
+    ): WebsiteAddonsBody {
         val body = buildJsonObject {
             put("addons", json.encodeToJsonElement(ListSerializer(WebsiteAddon.serializer()), addons))
         }.toString()
-        authed(profilePath(profileId, "addons"), method = "PUT", body = body, profileToken = profileToken).close()
+        return authed(profilePath(profileId, "addons"), method = "PUT", body = body, profileToken = profileToken, ifMatch = version)
+            .use { response -> json.decodeFromString(WebsiteAddonsBody.serializer(), response.body?.string().orEmpty()) }
     }
 
     suspend fun homeLayout(profileId: String, profileToken: String?): WebsiteHomeLayout =

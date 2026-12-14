@@ -103,6 +103,7 @@ class FetchWebsiteStore internal constructor(
             if (session.webUrl.isNullOrBlank()) remove(KEY_WEB_URL) else putString(KEY_WEB_URL, session.webUrl)
             putBoolean(KEY_SIGNED_OUT, false)
             putBoolean(KEY_INITIAL_PROFILE_PUSH, true)
+            remove(KEY_SLOT_PROFILE_IDS)
         }
         _signedOutByWebsite.value = false
         _versionMismatch.value = null
@@ -153,9 +154,39 @@ class FetchWebsiteStore internal constructor(
         prefs.edit(commit = true) { putStringSet(KEY_PENDING_PROFILE_DELETES, slots.mapTo(HashSet()) { it.toString() }) }
     }
 
+    /**
+     * The website profile each slot held when this TV last saw the website's list, or null when
+     * it hasn't seen one since pairing (or since an update that added this). A profile push names
+     * the one it means, so it can't land on a profile the website put in the slot since (#1521).
+     */
+    val slotProfileIds: Map<Int, String>?
+        get() = prefs.getStringSet(KEY_SLOT_PROFILE_IDS, null)?.mapNotNull { entry ->
+            val slot = entry.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
+            entry.substringAfter('=', "").takeIf { it.isNotEmpty() }?.let { slot to it }
+        }?.toMap()
+
+    @Synchronized
+    fun setSlotProfileIds(ids: Map<Int, String>) {
+        prefs.edit(commit = true) { putStringSet(KEY_SLOT_PROFILE_IDS, ids.mapTo(HashSet()) { (slot, id) -> "$slot=$id" }) }
+    }
+
+    /** The website saved [slot] as [id]. Nothing is recorded before the first full list is. */
+    @Synchronized
+    fun rememberSlotProfile(slot: Int, id: String) {
+        val ids = slotProfileIds ?: return
+        setSlotProfileIds(ids + (slot to id))
+    }
+
+    /** The profile in [slot] was deleted on this TV: a profile made there next is a new one. */
+    @Synchronized
+    fun forgetSlotProfile(slot: Int) {
+        val ids = slotProfileIds ?: return
+        setSlotProfileIds(ids - slot)
+    }
+
     /** Signing out on the TV: forget the token, keep the address for next time. */
     fun clear() {
-        prefs.edit { remove(KEY_TOKEN).remove(KEY_DEVICE_NAME).remove(KEY_PROFILES_REVISION).remove(KEY_PENDING_PROFILE_DELETES) }
+        prefs.edit { remove(KEY_TOKEN).remove(KEY_DEVICE_NAME).remove(KEY_PROFILES_REVISION).remove(KEY_PENDING_PROFILE_DELETES).remove(KEY_SLOT_PROFILE_IDS) }
         clearSettingsBases()
         _versionMismatch.value = null
         _session.value = null
@@ -165,7 +196,7 @@ class FetchWebsiteStore internal constructor(
     fun markSignedOutByWebsite() {
         prefs.edit {
             remove(KEY_TOKEN).remove(KEY_DEVICE_NAME).remove(KEY_PROFILES_REVISION).remove(KEY_PENDING_PROFILE_DELETES)
-                .putBoolean(KEY_SIGNED_OUT, true)
+                .remove(KEY_SLOT_PROFILE_IDS).putBoolean(KEY_SIGNED_OUT, true)
         }
         clearSettingsBases()
         _signedOutByWebsite.value = true
@@ -216,9 +247,31 @@ class FetchWebsiteStore internal constructor(
      * A new pairing, or the website a TV left, starts without a merge base again: the first sync
      * then keeps the website's settings where it has them (#1032) and adds the TV's own.
      */
+    /**
+     * The addon list ([kind] "addons") or Home rows ([kind] "home") this TV and the website last
+     * agreed on for a website profile, with its version: what a push names in `If-Match`, and the
+     * base of the merge when the website has moved on since (#1522).
+     */
+    fun listBase(kind: String, websiteProfileId: String): String? = prefs.getString("$KEY_LIST_BASE_PREFIX${kind}_$websiteProfileId", null)
+
+    fun saveListBase(kind: String, websiteProfileId: String, blob: String) {
+        prefs.edit { putString("$KEY_LIST_BASE_PREFIX${kind}_$websiteProfileId", blob) }
+    }
+
+    /**
+     * The website's profiles as this TV last took them, as JSON: what a profile push compares
+     * this TV's profiles with, so it sends only what was changed here (#1522).
+     */
+    val profilesBase: String? get() = prefs.getString(KEY_PROFILES_BASE, null)
+
+    fun saveProfilesBase(blob: String) {
+        prefs.edit(commit = true) { putString(KEY_PROFILES_BASE, blob) }
+    }
+
     private fun clearSettingsBases() {
         val keys = prefs.all.keys.filter {
-            it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
+            it.startsWith(KEY_LIST_BASE_PREFIX) || it == KEY_PROFILES_BASE ||
+                it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
                 it.startsWith(KEY_PROVIDER_KEYS_BASE_PREFIX)
         }
         prefs.edit { keys.forEach { remove(it) } }
@@ -248,6 +301,9 @@ class FetchWebsiteStore internal constructor(
         const val KEY_PROVIDER_KEYS_BASE_PREFIX = "provider_keys_base_"
         const val KEY_PROFILES_REVISION = "profiles_revision"
         const val KEY_PENDING_PROFILE_DELETES = "pending_profile_deletes"
+        const val KEY_SLOT_PROFILE_IDS = "slot_profile_ids"
+        const val KEY_LIST_BASE_PREFIX = "list_base_"
+        const val KEY_PROFILES_BASE = "profiles_base"
         const val KEY_FIRST_SYNC_PROFILE = "first_sync_notice_profile"
         const val KEY_FIRST_SYNC_COUNT = "first_sync_notice_count"
     }

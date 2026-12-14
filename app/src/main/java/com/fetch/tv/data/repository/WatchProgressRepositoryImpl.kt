@@ -19,6 +19,7 @@ import com.fetch.tv.core.tracking.mergeProgressProjectionWithRetainedLocal
 import com.fetch.tv.core.tracking.mergeWatchedEpisodeProjection
 import com.fetch.tv.core.tracking.TrackingProviderId
 import com.fetch.tv.core.tracking.TrackingRefreshIntent
+import com.fetch.tv.core.tracking.TrackingScrobbleEvent
 import com.fetch.tv.core.tracking.buildTrackingMediaReference
 import com.fetch.tv.core.tracking.effectiveWatchProgressSource
 import com.fetch.tv.core.tracking.providerId
@@ -88,6 +89,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
     private val trackingProgressProviders: TrackingProgressProviderRegistry,
     private val trackingHistoryWriters: TrackingHistoryWriterRegistry,
     private val serverWatched: ServerWatched,
+    /** Where a mark or unmark a tracker failed waits to be sent again (#1523). */
+    private val outbox: com.fetch.tv.core.tracking.ScrobbleOutbox,
 ) : WatchProgressRepository {
     companion object {
         private const val TAG = "WatchProgressRepo"
@@ -702,7 +705,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
         connectedProgressProviders().forEach { provider ->
             provider.applyOptimisticRemoval(contentId, season, episode)
         }
-        val trackersTookIt = broadcastHistoryRemoval(profileId, listOf(media))
+        // A confirmed removal is put back here when a tracker refuses it, so it isn't kept to retry.
+        val trackersTookIt = broadcastHistoryRemoval(profileId, listOf(media), keepFailed = !confirm)
         val contentType = if (season != null || episode != null) "series" else "movie"
         val serversTookIt = syncServerWatched(
             listOf(ServerWatchMark(contentId, contentType, videoId, season, episode)),
@@ -806,7 +810,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
         val watchedItem = completed.toWatchedItem(watchedAt = now)
         watchedItemsPreferences.markAsWatched(watchedItem, profileId = profileId)
         if (!broadcastTrackingHistory) return true
-        val trackersTookIt = broadcastHistoryAdd(profileId, listOf(completed.toTrackingHistoryItem(now)))
+        // A confirmed mark is taken back here when a tracker refuses it, so it isn't kept to retry.
+        val trackersTookIt = broadcastHistoryAdd(profileId, listOf(completed.toTrackingHistoryItem(now)), keepFailed = !confirm)
         val serversTookIt = syncServerWatched(
             listOf(completed.toServerWatchMark()),
             played = true,
@@ -935,11 +940,14 @@ class WatchProgressRepositoryImpl @Inject constructor(
 
     /**
      * Sends [items] to every connected tracker; returns whether all of them took every item. A
-     * tracker that answers without finding some of them counts as not taking it.
+     * tracker that answers without finding some of them counts as not taking it. A tracker that
+     * fails outright has the items kept in the [outbox] to send again ([keepFailed]); one that
+     * takes them drops an unmark of theirs still waiting there, so it can't undo them (#1523).
      */
     private suspend fun broadcastHistoryAdd(
         profileId: Int,
-        items: Collection<TrackingHistoryItem>
+        items: Collection<TrackingHistoryItem>,
+        keepFailed: Boolean = true
     ): Boolean {
         val items = items.filterNot { ServerItemRef.isServerId(it.media.catalog?.contentId) }
         if (items.isEmpty()) return true
@@ -952,6 +960,20 @@ class WatchProgressRepositoryImpl @Inject constructor(
                         runSuspendCatching { writer.addToHistory(profileId, items) }
                             .onFailure { error ->
                                 Log.w(TAG, "Failed ${writer.providerId.storageId} history add", error)
+                                if (keepFailed) items.forEach { item ->
+                                    outbox.enqueue(
+                                        writer.providerId,
+                                        TrackingScrobbleEvent(item.media, 100.0, profileId),
+                                        atMs = item.watchedAtEpochMs ?: System.currentTimeMillis(),
+                                        dateUnknown = item.dateUnknown
+                                    )
+                                }
+                            }
+                            .onSuccess { result ->
+                                // Only a writer that sent it: one that skipped this profile settles nothing.
+                                if (result.attemptedCount > 0) {
+                                    items.forEach { outbox.supersede(writer.providerId, profileId, it.media, removal = false) }
+                                }
                             }
                             .getOrNull()
                             ?.also { result ->
@@ -973,10 +995,12 @@ class WatchProgressRepositoryImpl @Inject constructor(
     /**
      * Takes [items] off every connected tracker's history; returns whether all of them removed
      * every item. A tracker that answers without finding some of them counts as not removing it.
+     * Failures are kept to send again, and a waiting mark dropped, as in [broadcastHistoryAdd].
      */
     private suspend fun broadcastHistoryRemoval(
         profileId: Int,
-        items: Collection<TrackingMediaReference>
+        items: Collection<TrackingMediaReference>,
+        keepFailed: Boolean = true
     ): Boolean {
         val items = items.filterNot { ServerItemRef.isServerId(it.catalog?.contentId) }
         if (items.isEmpty()) return true
@@ -989,6 +1013,23 @@ class WatchProgressRepositoryImpl @Inject constructor(
                         runSuspendCatching { writer.removeFromHistory(profileId, items) }
                             .onFailure { error ->
                                 Log.w(TAG, "Failed ${writer.providerId.storageId} history removal", error)
+                                if (keepFailed) {
+                                    val at = System.currentTimeMillis()
+                                    items.forEach { media ->
+                                        outbox.enqueue(
+                                            writer.providerId,
+                                            TrackingScrobbleEvent(media, 100.0, profileId),
+                                            atMs = at,
+                                            removal = true
+                                        )
+                                    }
+                                }
+                            }
+                            .onSuccess { result ->
+                                // Only a writer that sent it: one that skipped this profile settles nothing.
+                                if (result.attemptedCount > 0) {
+                                    items.forEach { outbox.supersede(writer.providerId, profileId, it, removal = true) }
+                                }
                             }
                             .getOrNull()
                             ?.also { result ->

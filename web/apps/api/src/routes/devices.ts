@@ -448,9 +448,30 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
         slotted && (await prisma.profile.count({ where: { id: slotted, ...(accountId ? { accountId } : {}) } }))
           ? slotted
           : null;
-      const current = profileId
+      let current = profileId
         ? await prisma.profile.findUnique({ where: { id: profileId }, select: PROFILE_VIEW_SELECT })
         : null;
+
+      // The website profile the TV believes is in this slot (#1521): its id, or null for a
+      // profile made on the TV. A TV that doesn't send it gets the answer it always had.
+      // Slots are per device, so the slot can change hands while the TV is off: a profile
+      // deleted here and another created takes its slot.
+      const expected = parseExpectedProfileId(body);
+      if (expected !== undefined && expected !== (current?.id ?? null)) {
+        if (expected !== null) {
+          // An edit of a profile that has left this slot: applying it would rename the
+          // profile that is there now, or bring back one deleted here.
+          return reply.code(409).send(SLOT_CHANGED_RESPONSE);
+        }
+        if (current && !sameProfileName(current.name, name)) {
+          // A profile made on the TV while another came into this slot here. The other one
+          // leaves the slot, not its name: this TV has never shown it, and the next read of
+          // the TV's profiles gives it a free slot.
+          await prisma.deviceProfileSlot.deleteMany({ where: { deviceId, slot, profileId: current.id } });
+          current = null;
+        }
+        // Otherwise a retried create whose answer was lost, now in the slot: it is updated.
+      }
       if (current) {
         // A TV pushes its whole profile list, so a change it may not make
         // shouldn't fail the push: the change is left out and what is stored
@@ -529,5 +550,24 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
     }
   );
 };
+
+/**
+ * Answers a profile push for a slot whose profile isn't the one the TV meant (#1521). The TV
+ * drops that change and takes the slot's profile from its next read.
+ */
+export const SLOT_CHANGED_RESPONSE = {
+  error: "This slot holds a different profile now",
+  code: "slot_changed",
+} as const;
+
+/** `expectedProfileId` from a profile push: undefined when absent, null for a new profile. */
+const parseExpectedProfileId = (body: unknown): string | null | undefined => {
+  if (!body || typeof body !== "object" || !("expectedProfileId" in body)) return undefined;
+  const value = (body as { expectedProfileId?: unknown }).expectedProfileId;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+};
+
+const sameProfileName = (a: string, b: string | undefined) =>
+  b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default devicesRoutes;

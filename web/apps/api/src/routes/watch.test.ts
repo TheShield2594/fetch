@@ -52,6 +52,12 @@ const traktClientMock = {
 };
 vi.mock("../lib/trakt-client.js", () => traktClientMock);
 
+const unwatched = [{ type: "movie" as const, imdbId: "tt0111161" }];
+const trackerRemovalsMock = { recordHistoryRemovals: vi.fn(async () => unwatched) };
+vi.mock("../lib/tracker-removals.js", () => trackerRemovalsMock);
+const trackersMock = { pushHistoryRemovalsToTrackers: vi.fn(async () => undefined) };
+vi.mock("../lib/trackers.js", () => trackersMock);
+
 const buildApp = (): Promise<FastifyInstance> =>
   buildRouteApp(() => import("./watch.js"));
 
@@ -703,7 +709,7 @@ describe("watch routes", () => {
       expect(response.json()).toEqual({ deleted: 1 });
       expect(txMock.watchEvent.findMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
-        select: { id: true, type: true, seriesImdbId: true, traktHistoryId: true },
+        select: { id: true, type: true, imdbId: true, seriesImdbId: true, season: true, episode: true, traktHistoryId: true },
       });
       expect(txMock.watchEvent.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: [EVENT_ID, OTHER_ID] }, profileId: PROFILE_ID },
@@ -807,6 +813,11 @@ describe("watch routes", () => {
       // The Trakt removals are exactly the rows removed, queued in the same transaction.
       expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
       expect(traktClientMock.queueTraktHistoryRemovals).toHaveBeenCalledWith(txMock, PROFILE_ID, deleted);
+      // Noted in the same transaction for Simkl's and MDBList's imports, then unmarked there (#1524).
+      expect(trackerRemovalsMock.recordHistoryRemovals).toHaveBeenCalledWith(txMock, PROFILE_ID, [
+        { type: "movie", imdbId: "tt1", seriesImdbId: null, season: null, episode: null },
+      ]);
+      expect(trackersMock.pushHistoryRemovalsToTrackers).toHaveBeenCalledWith(PROFILE_ID, unwatched, expect.anything());
       await app.close();
     });
   });

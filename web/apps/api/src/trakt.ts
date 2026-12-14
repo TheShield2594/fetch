@@ -66,6 +66,7 @@ export function computeTokenExpiresAt(expiresIn: number | undefined): Date {
 
 type TraktIds = {
   imdb?: string | null;
+  tmdb?: number | null;
 };
 
 type TraktMoviePayload = {

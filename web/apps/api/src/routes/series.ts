@@ -12,6 +12,8 @@ import { droppedSeriesKey, getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
 import { removeWatchedFromWatchlist } from "../lib/watchlist-watched.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
+import { recordHistoryRemovals } from "../lib/tracker-removals.js";
+import { pushHistoryRemovalsToTrackers } from "../lib/trackers.js";
 import { getProfileDocument } from "../lib/profile-document.js";
 import { awaitingAirCheck, dismissalHides, nextUpDismissalsFromTvSettings } from "../lib/next-up-dismissals.js";
 import { getCachedShowDetails } from "../lib/upcoming-episodes.js";
@@ -102,7 +104,19 @@ async function removeEpisodePlays(
 ) {
   const doomed = await tx.watchEvent.findMany({
     where: { profileId, type: "episode", seriesImdbId: imdbId, ...where },
-    select: { id: true, episode: true, watchedAt: true, dateUnknown: true, plays: true, note: true, traktHistoryId: true },
+    select: {
+      id: true,
+      type: true,
+      imdbId: true,
+      seriesImdbId: true,
+      season: true,
+      episode: true,
+      watchedAt: true,
+      dateUnknown: true,
+      plays: true,
+      note: true,
+      traktHistoryId: true,
+    },
     orderBy: [{ episode: "asc" }, { watchedAt: "asc" }],
   });
   // Nothing went, so progress has nothing to follow.
@@ -581,11 +595,17 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       // client offers Undo, and re-creating the plays needs each one's date,
       // play count and note.
       // Off Trakt too, or the next full import would mark it watched again.
-      const { removed, traktQueued } = await prisma.$transaction(async (tx) => {
+      const { removed, traktQueued, unwatched } = await prisma.$transaction(async (tx) => {
         const removed = await removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: episodeNumber });
-        return { removed, traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed) };
+        return {
+          removed,
+          traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed),
+          // Simkl's and MDBList's imports skip it too (#1524).
+          unwatched: await recordHistoryRemovals(tx, profileId, removed),
+        };
       });
       sendTraktRemovals(profileId, traktQueued, request.log);
+      void pushHistoryRemovalsToTrackers(profileId, unwatched, request.log);
 
       return reply.send({ removed: removed.map(removedPlay) });
     }
@@ -608,11 +628,16 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const profileId = requireProfileId(request);
-      const { removed, traktQueued } = await prisma.$transaction(async (tx) => {
+      const { removed, traktQueued, unwatched } = await prisma.$transaction(async (tx) => {
         const removed = await removeEpisodePlays(tx, profileId, imdbId, { season: seasonNumber, episode: { not: null } });
-        return { removed, traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed) };
+        return {
+          removed,
+          traktQueued: await queueTraktHistoryRemovals(tx, profileId, removed),
+          unwatched: await recordHistoryRemovals(tx, profileId, removed),
+        };
       });
       sendTraktRemovals(profileId, traktQueued, request.log);
+      void pushHistoryRemovalsToTrackers(profileId, unwatched, request.log);
 
       return reply.send({
         removed: removed

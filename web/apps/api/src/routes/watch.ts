@@ -11,6 +11,8 @@ import { stringParams, stringQuery, uuidSchema, parsedFields, optionalBody } fro
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
 import { queueTraktHistoryRemovals, sendTraktRemovals } from "../lib/trakt-client.js";
+import { recordHistoryRemovals } from "../lib/tracker-removals.js";
+import { pushHistoryRemovalsToTrackers } from "../lib/trackers.js";
 import {
   DuplicateMergeError,
   listDuplicateGroups,
@@ -426,7 +428,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     const { eventId } = request.params;
     const profileId = requireProfileId(request);
     try {
-      const traktQueued = await prisma.$transaction(async (tx) => {
+      const { traktQueued, unwatched } = await prisma.$transaction(async (tx) => {
         const event = await tx.watchEvent.findFirst({ where: { id: eventId, profileId } });
         if (!event) throw Object.assign(new Error("not found"), { code: "NOT_FOUND" });
 
@@ -436,10 +438,15 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
           await recomputeSeriesProgress(tx, profileId, event.seriesImdbId);
         }
         // Off Trakt too, or the next full import would bring the play back:
-        // queued with the delete, so it is retried until Trakt has it.
-        return queueTraktHistoryRemovals(tx, profileId, [event]);
+        // queued with the delete, so it is retried until Trakt has it. Simkl's
+        // and MDBList's imports skip it by the note (#1524).
+        return {
+          traktQueued: await queueTraktHistoryRemovals(tx, profileId, [event]),
+          unwatched: await recordHistoryRemovals(tx, profileId, [event]),
+        };
       });
       sendTraktRemovals(profileId, traktQueued, request.log);
+      void pushHistoryRemovalsToTrackers(profileId, unwatched, request.log);
       return reply.code(204).send();
     } catch (err: unknown) {
       if (err instanceof Error && (err as NodeJS.ErrnoException).code === "NOT_FOUND") {
@@ -475,7 +482,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       // longer answerable.
       const rows = await tx.watchEvent.findMany({
         where: { id: { in: ids }, profileId },
-        select: { id: true, type: true, seriesImdbId: true, traktHistoryId: true },
+        select: { id: true, type: true, imdbId: true, seriesImdbId: true, season: true, episode: true, traktHistoryId: true },
       });
       const result = await tx.watchEvent.deleteMany({ where: { id: { in: ids }, profileId } });
       // The single delete's episode rewind, once per series rather than once
@@ -491,9 +498,14 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
         await recomputeSeriesProgress(tx, profileId, seriesImdbId);
       }
       // As the single delete: the picked plays leave Trakt's history as well.
-      return { count: result.count, traktQueued: await queueTraktHistoryRemovals(tx, profileId, rows) };
+      return {
+        count: result.count,
+        traktQueued: await queueTraktHistoryRemovals(tx, profileId, rows),
+        unwatched: await recordHistoryRemovals(tx, profileId, rows),
+      };
     });
     sendTraktRemovals(profileId, deleted.traktQueued, request.log);
+    void pushHistoryRemovalsToTrackers(profileId, deleted.unwatched, request.log);
     return { deleted: deleted.count };
   });
 
@@ -633,14 +645,20 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     // One statement that hands back what it removed, so the Trakt plays
     // removed are exactly the rows deleted here, even if a poll links or adds
     // a play while this runs.
-    const traktQueued = await prisma.$transaction(async (tx) => {
+    const { traktQueued, unwatched } = await prisma.$transaction(async (tx) => {
       const deleted = await tx.$queryRaw<{ id: string; traktHistoryId: bigint | null }[]>`
         DELETE FROM "WatchEvent"
         WHERE "profileId" = ${profileId}::uuid AND "type" = 'movie'::"WatchEventType" AND "imdbId" = ${imdbId}
         RETURNING "id", "traktHistoryId"`;
-      return queueTraktHistoryRemovals(tx, profileId, deleted);
+      return {
+        traktQueued: await queueTraktHistoryRemovals(tx, profileId, deleted),
+        unwatched: deleted.length
+          ? await recordHistoryRemovals(tx, profileId, [{ type: "movie", imdbId, seriesImdbId: null, season: null, episode: null }])
+          : [],
+      };
     });
     sendTraktRemovals(profileId, traktQueued, request.log);
+    void pushHistoryRemovalsToTrackers(profileId, unwatched, request.log);
     return reply.code(204).send();
   });
 

@@ -7,6 +7,7 @@ import { getDefaultWatchlist } from "./watchlist.js";
 import { backfillMissingMetadata } from "./metadata.js";
 import type { SeriesProgressCandidate } from "./types.js";
 import { isUniqueConstraintError } from "./prisma-tolerant.js";
+import type { TrackerImportSkips } from "./tracker-removals.js";
 
 // What a tracker or media server sync brings into a profile: plays it knows
 // about and titles on its watchlist. Shared by Simkl, MDBList, Plex, Jellyfin
@@ -54,12 +55,16 @@ const upsertItem = async (type: ItemType, imdbId: string, title: string | null |
  * profile already has: a play matches one on the same title (and episode) the
  * same UTC day, the rule every other import uses. Safe to run again over the
  * same items, which is what an incremental sync with an overlapping window does.
+ *
+ * [skips] leaves out what the website removed (lib/tracker-removals.ts), for
+ * the services that would otherwise put it back.
  */
 export const importTrackerItems = async (
   profileId: string,
   watches: ImportedWatch[],
   watchlist: ImportedWatchlistItem[],
-  log?: FastifyBaseLogger
+  log?: FastifyBaseLogger,
+  skips?: TrackerImportSkips
 ): Promise<ImportSummary> => {
   const summary: ImportSummary = { movies: 0, episodes: 0, watchlist: 0, skipped: 0 };
   const upserted = new Set<string>();
@@ -76,7 +81,7 @@ export const importTrackerItems = async (
 
   for (const watch of watches) {
     const imdbId = watch.type === "movie" ? watch.imdbId : watch.seriesImdbId;
-    if (!IMDB_ID.test(imdbId) || Number.isNaN(watch.watchedAt.getTime())) {
+    if (!IMDB_ID.test(imdbId) || Number.isNaN(watch.watchedAt.getTime()) || skips?.watch(watch)) {
       summary.skipped += 1;
       continue;
     }
@@ -179,7 +184,7 @@ export const importTrackerItems = async (
   if (watchlist.length > 0) {
     const list = await getDefaultWatchlist(profileId);
     for (const item of watchlist) {
-      if (!IMDB_ID.test(item.imdbId)) {
+      if (!IMDB_ID.test(item.imdbId) || skips?.watchlist(item)) {
         summary.skipped += 1;
         continue;
       }

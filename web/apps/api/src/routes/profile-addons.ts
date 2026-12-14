@@ -17,7 +17,7 @@ import {
 import { MAX_URL_LENGTH, NON_BLANK, uuidSchema } from "../lib/request-schema.js";
 import { SECRET_CONTEXT, decryptSecret, encryptSecret, secretLookupKey } from "../lib/secret-box.js";
 import { pruneHomeLayoutForAddons } from "../lib/home-layout.js";
-import { getProfileDocument, touchAddonList } from "../lib/profile-document.js";
+import { etagFor, getProfileDocument, parseIfMatch, touchAddonList } from "../lib/profile-document.js";
 import { isUniqueConstraintError } from "../lib/prisma-tolerant.js";
 import { requireProfileId } from "../lib/request-profile.js";
 
@@ -223,7 +223,12 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
     ]);
     // Null until the list is first changed from anywhere, which is how a TV
     // pairing for the first time knows to hand the website its own addons.
-    return { addons: rows.map(toAddonData), updatedAt: marker?.updatedAt.toISOString() ?? null };
+    // `version` is what a whole-list replace names in `If-Match` (#1522).
+    return {
+      addons: rows.map(toAddonData),
+      updatedAt: marker?.updatedAt.toISOString() ?? null,
+      version: marker?.version ?? 0,
+    };
   });
 
   /** Install one addon by manifest URL, at the end of the list. */
@@ -386,12 +391,36 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
    * keep their cached manifest; new ones are fetched (or read from the
    * `manifest` the TV sent), and one that can't be read is still kept, named by
    * the `name` sent or its host, so a TV's list survives the round trip intact.
+   *
+   * With `If-Match` naming the version the device last read, a list changed
+   * somewhere else since is not replaced: the answer is a 412 carrying the list
+   * as it is now, for the device to merge its own changes into and send again
+   * (#1522). Without it the list is replaced as it always was, for devices that
+   * predate versions.
    */
   app.put<{ Params: { id: string }; Body: { addons: ReplaceEntry[] } }>(
     "/profiles/:id/addons",
     { schema: { body: replaceBodySchema }, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const profileId = requireProfileId(request);
+      const ifMatch = parseIfMatch(request.headers["if-match"]);
+      if (ifMatch === null) return reply.code(400).send({ error: 'If-Match must be a version, like "3"' });
+      const sendConflict = async () => {
+        const [rows, marker] = await Promise.all([listAddons(profileId), getProfileDocument(profileId, "addon-list")]);
+        const version = marker?.version ?? 0;
+        reply.header("ETag", etagFor(version));
+        return reply.code(412).send({
+          error: "These addons were changed somewhere else since you loaded them.",
+          code: "version_conflict",
+          version,
+          addons: rows.map(toAddonData),
+          updatedAt: marker?.updatedAt.toISOString() ?? null,
+        });
+      };
+      // Checked before any manifest is fetched; the write below checks it again.
+      if (ifMatch !== undefined && ifMatch !== ((await getProfileDocument(profileId, "addon-list"))?.version ?? 0)) {
+        return sendConflict();
+      }
 
       const entries: (ReplaceEntry & { manifestUrl: string })[] = [];
       const seen = new Set<string>();
@@ -421,29 +450,65 @@ const profileAddonsRoutes: FastifyPluginAsync = async (app) => {
       );
       const manifestsByUrl = new Map(fresh);
 
-      await prisma.$transaction([
-        prisma.profileAddon.deleteMany({ where: { profileId, id: { notIn: keptIds } } }),
-        ...entries.map((entry, position) => {
+      const written = await prisma.$transaction(async (tx) => {
+        // The version is claimed first, in the same transaction as the rows, so
+        // two devices that read the same version can't both replace the list.
+        if (ifMatch !== undefined && !(await claimAddonListVersion(tx, profileId, ifMatch))) return false;
+        await tx.profileAddon.deleteMany({ where: { profileId, id: { notIn: keptIds } } });
+        for (const [position, entry] of entries.entries()) {
           const enabled = entry.enabled ?? true;
           const current = byUrl.get(entry.manifestUrl);
           if (current) {
-            return prisma.profileAddon.update({ where: { id: current.id }, data: { position, enabled } });
+            await tx.profileAddon.update({ where: { id: current.id }, data: { position, enabled } });
+            continue;
           }
           const result = manifestsByUrl.get(entry.manifestUrl);
           const columns = result?.ok
             ? manifestColumns(result.manifest, fetchedAt)
             : { name: fallbackName(entry.manifestUrl, entry.name) };
-          return prisma.profileAddon.create({
+          await tx.profileAddon.create({
             data: { profileId, ...storedUrl(entry.manifestUrl), position, enabled, ...columns },
           });
-        }),
-      ]);
+        }
+        return true;
+      });
+      if (!written) return sendConflict();
 
-      await touchAddonList(profileId);
+      if (ifMatch === undefined) await touchAddonList(profileId);
       await pruneHomeLayoutForAddons(profileId);
-      return { addons: (await listAddons(profileId)).map(toAddonData) };
+      const [rows, marker] = await Promise.all([listAddons(profileId), getProfileDocument(profileId, "addon-list")]);
+      return {
+        addons: rows.map(toAddonData),
+        updatedAt: marker?.updatedAt.toISOString() ?? null,
+        version: marker?.version ?? 0,
+      };
     }
   );
+};
+
+/**
+ * Moves the `addon-list` marker on from `expected`, the version a whole-list
+ * replace was based on; false when the list is at another version now.
+ * Version 0 is "never set", which only a first write can claim.
+ */
+const claimAddonListVersion = async (
+  tx: Prisma.TransactionClient,
+  profileId: string,
+  expected: number
+): Promise<boolean> => {
+  const updatedAt = new Date();
+  if (expected === 0) {
+    const { count } = await tx.profileDocument.createMany({
+      data: [{ profileId, kind: "addon-list", document: {}, version: 1, updatedAt }],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+  const { count } = await tx.profileDocument.updateMany({
+    where: { profileId, kind: "addon-list", version: expected },
+    data: { version: { increment: 1 }, updatedAt },
+  });
+  return count === 1;
 };
 
 export default profileAddonsRoutes;

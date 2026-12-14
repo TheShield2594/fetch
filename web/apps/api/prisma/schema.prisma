@@ -263,6 +263,7 @@ model Profile {
   documents         ProfileDocument[]
   traktToken        TraktToken?
   traktOutbox       TraktHistoryOutbox[]
+  trackerRemovals   TrackerRemoval[]
   connections       ProfileConnection[]
   listLinks         ListLink[]
   // Other profiles' lists shared with this one (#1016).
@@ -597,6 +598,24 @@ model TraktToken {
 // before still skips the play.
 //
 // Only ever sent to the connection it was queued for (`connectedAt`).
+// What the website removed that Simkl or MDBList may still hold (#1524): a
+// watchlist removal, or the plays of a title or episode unmarked here. Their
+// imports skip these, so the next sync can't put back what the user took
+// away. Kept for a while, not forever (lib/tracker-removals.ts).
+model TrackerRemoval {
+  id        String   @id @default(uuid()) @db.Uuid
+  profileId String   @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  // "watchlist" or "history"
+  kind      String
+  // watchlist: "movie:<id>" or "series:<id>"; history: "movie:<id>" or
+  // "episode:<series id>:<season>:<episode>"
+  key       String
+  removedAt DateTime @db.Timestamptz(6)
+
+  @@unique([profileId, kind, key])
+}
+
 model TraktHistoryOutbox {
   id            String    @id @default(uuid()) @db.Uuid
   profileId     String    @db.Uuid

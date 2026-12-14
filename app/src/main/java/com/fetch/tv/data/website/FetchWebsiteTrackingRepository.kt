@@ -57,6 +57,9 @@ class FetchWebsiteTrackingRepository @Inject constructor(
     @Volatile
     private var lastFailureAtMs = 0L
 
+    /** Watches finished on this TV that the website may not show yet; see [PendingWebsiteWatches]. */
+    private val pendingWatches = PendingWebsiteWatches()
+
     val isAuthenticated: StateFlow<Boolean> = store.session
         .map { it != null }
         .stateIn(scope, SharingStarted.Eagerly, store.isPaired)
@@ -130,7 +133,7 @@ class FetchWebsiteTrackingRepository @Inject constructor(
                     }
                     return
                 }
-                _snapshot.value = read
+                _snapshot.value = read?.let { pendingWatches.applyTo(it, System.currentTimeMillis()) }
                 lastFailureAtMs = 0L
             } catch (error: CancellationException) {
                 throw error
@@ -167,6 +170,20 @@ class FetchWebsiteTrackingRepository @Inject constructor(
             else transform(current).copy(fetchedAtMs = 0L)
         }
     }
+
+    /**
+     * Shows [target] as watched on slot [slot]'s snapshot now, before the website has recorded it,
+     * and keeps it there through reads until it has (see [PendingWebsiteWatches]). Its resume
+     * point goes, as on the website.
+     */
+    internal fun markWatchedPending(slot: Int, target: FetchWebsiteTarget, watchedAtMs: Long, name: String?, poster: String?) {
+        val pending = pendingWatches.add(slot, target, watchedAtMs, name, poster, System.currentTimeMillis())
+        mutateFor(slot) { snapshot -> snapshot.withPendingWatch(pending) }
+    }
+
+    /** Forgets pending watches for [targets] on slot [slot]: the user took the watch back. */
+    internal fun clearPendingWatches(slot: Int, targets: Collection<FetchWebsiteTarget>) =
+        pendingWatches.clear(slot, targets)
 
     /** Something changed on the website because of this TV; read it again now. */
     fun invalidate() {

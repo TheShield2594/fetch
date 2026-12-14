@@ -91,3 +91,53 @@ fun FetchWebsiteTrackingSnapshot.withListMembership(
     }
     return copy(listItems = updated)
 }
+
+/** A title as the website keys it: [contentId] is the film's id, or for an episode its series' id. */
+data class FetchWebsiteTarget(val contentId: String, val season: Int?, val episode: Int?)
+
+/** What the website calls this title once watched; null for one it can't key, or an episode without numbers. */
+fun WatchProgress.websiteWatchedTarget(): FetchWebsiteTarget? {
+    val websiteId = fetchWebsiteContentId(contentId) ?: return null
+    val season = season
+    val episode = episode
+    if (season != null && episode != null) return FetchWebsiteTarget(websiteId, season, episode)
+    if (!contentType.equals("movie", ignoreCase = true)) return null
+    return FetchWebsiteTarget(websiteId, null, null)
+}
+
+/** One title to show as watched at [watchedAt] (ISO-8601), with the name and poster to show it under. */
+data class WatchedTargetEdit(
+    val target: FetchWebsiteTarget,
+    val watchedAt: String,
+    val name: String?,
+    val poster: String?
+)
+
+fun FetchWebsiteTrackingSnapshot.withWatchedTargets(edits: Collection<WatchedTargetEdit>): FetchWebsiteTrackingSnapshot {
+    if (edits.isEmpty()) return this
+    var state = watchState
+    var resume = playback
+    edits.forEach { edit ->
+        val target = edit.target
+        state = if (target.season == null || target.episode == null) {
+            val previous = state.movies.firstOrNull { it.imdbId == target.contentId }
+            state.copy(movies = state.movies.filterNot { it.imdbId == target.contentId } +
+                WebsiteWatchedMovie(target.contentId, edit.watchedAt, edit.name ?: previous?.name, edit.poster ?: previous?.poster))
+        } else {
+            val previous = state.episodes.firstOrNull { it.imdbId == target.contentId }
+            state.copy(episodes = state.episodes.filterNot {
+                it.imdbId == target.contentId && it.season == target.season && it.episode == target.episode
+            } + WebsiteWatchedEpisode(
+                target.contentId,
+                target.season,
+                target.episode,
+                edit.watchedAt,
+                previous?.name ?: edit.name,
+                previous?.poster ?: edit.poster
+            ))
+        }
+        // Watching a title clears its resume point, as on the website.
+        resume = resume.filterNot { it.imdbId == target.contentId && it.season == target.season && it.episode == target.episode }
+    }
+    return copy(watchState = state, playback = resume)
+}

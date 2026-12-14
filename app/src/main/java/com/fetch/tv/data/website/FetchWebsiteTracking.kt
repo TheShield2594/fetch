@@ -156,17 +156,21 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
 
     override suspend fun removeFromHistory(profileId: Int, items: Collection<TrackingMediaReference>): TrackingMutationResult {
         // The website unmarks episodes of numbered seasons only.
-        val removable = items.mapNotNull { it.websiteTarget() }.filter { it.season == null || it.season > 0 }
+        val removable = items.mapNotNull { it.websiteTarget() }.filter { target -> target.season.let { it == null || it > 0 } }
         if (removable.isEmpty()) return TrackingMutationResult(0, notFoundCount = items.size)
         repository.asProfile(profileId) { websiteProfileId, token ->
             removable.forEach { target ->
-                if (target.season == null || target.episode == null) {
+                val season = target.season
+                val episode = target.episode
+                if (season == null || episode == null) {
                     client.unwatchMovie(websiteProfileId, token, target.contentId)
                 } else {
-                    client.unwatchEpisode(websiteProfileId, token, target.contentId, target.season, target.episode)
+                    client.unwatchEpisode(websiteProfileId, token, target.contentId, season, episode)
                 }
             }
         } ?: return TrackingMutationResult(0)
+        // A watch still waiting to show up on the website must not put the mark back.
+        repository.clearPendingWatches(profileId, removable)
         repository.mutate { snapshot -> snapshot.withoutWatched(removable) }
         return TrackingMutationResult(removable.size, notFoundCount = items.size - removable.size)
     }
@@ -258,14 +262,28 @@ class FetchWebsiteTrackingProgressProvider @Inject constructor(
      * title is left to the scrobble stop, which records the watch.
      */
     override fun applyOptimisticProgress(progress: WatchProgress, quiet: Boolean) {
+        if (progress.isCompleted()) {
+            // Watched now, not when the stop scrobble's round trip and the read after it are done:
+            // Next Up moves on to the following episode the moment the player closes. A 100%
+            // resume point in its place left the show's Next Up where it was until then.
+            val target = progress.websiteWatchedTarget() ?: return
+            repository.markWatchedPending(
+                slot = repository.activeSlot(),
+                target = target,
+                watchedAtMs = progress.lastWatched.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                name = progress.name.takeIf { it.isNotBlank() && it != progress.contentId },
+                poster = progress.poster
+            )
+            return
+        }
         val playback = progress.toWebsitePlayback() ?: return
         repository.mutate { snapshot -> snapshot.withPlayback(playback) }
-        if (quiet || progress.isCompleted()) return
+        if (quiet) return
         val body = fetchWebsitePlaybackBody(progress) ?: return
-        val key = "${progress.contentId}:${progress.season ?: -1}:${progress.episode ?: -1}"
-        if (!writeDeduplicator.shouldSend(0, key, progress, SystemClock.elapsedRealtime())) return
         // The profile that made the progress, not whichever is active when the write runs.
         val slot = repository.activeSlot()
+        val key = "${progress.contentId}:${progress.season ?: -1}:${progress.episode ?: -1}"
+        if (!writeDeduplicator.shouldSend(slot, key, progress, SystemClock.elapsedRealtime())) return
         scope.launch {
             try {
                 repository.asProfile(slot) { profileId, token -> client.putPlayback(profileId, token, body) }
@@ -425,9 +443,6 @@ internal class FetchWebsiteListManager(
 
 // ─── Request bodies ───
 
-/** A title as the website keys it: [contentId] is the film's id, or for an episode its series' id. */
-internal data class FetchWebsiteTarget(val contentId: String, val season: Int?, val episode: Int?)
-
 /**
  * What the website calls this title: its IMDb id when known, so rows already on the website keep
  * matching; otherwise the id this TV holds it under (the catalog's), so a resume point saved from
@@ -505,26 +520,18 @@ private fun WatchProgress.toWebsitePlayback(): WebsitePlayback? {
 //
 // The ones the desktop app makes too (resume points, list membership) are in :shared.
 
-internal fun FetchWebsiteTrackingSnapshot.withWatched(items: Collection<TrackingHistoryItem>): FetchWebsiteTrackingSnapshot {
-    var state = watchState
-    var resume = playback
-    items.forEach { item ->
-        val target = item.media.websiteTarget() ?: return@forEach
-        val at = Instant.ofEpochMilli(item.watchedAtEpochMs ?: System.currentTimeMillis()).toString()
-        state = if (target.season == null || target.episode == null) {
-            state.copy(movies = state.movies.filterNot { it.imdbId == target.contentId } +
-                WebsiteWatchedMovie(target.contentId, at, item.media.title, item.media.posterUrl))
-        } else {
-            val previous = state.episodes.firstOrNull { it.imdbId == target.contentId }
-            state.copy(episodes = state.episodes.filterNot {
-                it.imdbId == target.contentId && it.season == target.season && it.episode == target.episode
-            } + WebsiteWatchedEpisode(target.contentId, target.season, target.episode, at, previous?.name ?: item.media.title, previous?.poster))
+internal fun FetchWebsiteTrackingSnapshot.withWatched(items: Collection<TrackingHistoryItem>): FetchWebsiteTrackingSnapshot =
+    withWatchedTargets(
+        items.mapNotNull { item ->
+            val target = item.media.websiteTarget() ?: return@mapNotNull null
+            WatchedTargetEdit(
+                target = target,
+                watchedAt = Instant.ofEpochMilli(item.watchedAtEpochMs ?: System.currentTimeMillis()).toString(),
+                name = item.media.title,
+                poster = item.media.posterUrl
+            )
         }
-        // Watching a title clears its resume point, as on the website.
-        resume = resume.filterNot { it.imdbId == target.contentId && it.season == target.season && it.episode == target.episode }
-    }
-    return copy(watchState = state, playback = resume)
-}
+    )
 
 internal fun FetchWebsiteTrackingSnapshot.withoutWatched(targets: Collection<FetchWebsiteTarget>): FetchWebsiteTrackingSnapshot {
     var state = watchState

@@ -1,8 +1,22 @@
 package com.fetch.desktop.tracking
 
 import com.fetch.desktop.AppInfo
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import com.fetch.tv.data.remote.dto.trakt.TraktCommentDto
+import com.fetch.tv.data.remote.dto.trakt.TraktDeviceCodeResponseDto
+import com.fetch.tv.data.remote.dto.trakt.TraktIdsDto
+import com.fetch.tv.data.remote.dto.trakt.TraktImagesDto
+import com.fetch.tv.data.remote.dto.trakt.TraktListItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktListSummaryDto
+import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
+import com.fetch.tv.data.remote.dto.trakt.TraktPlaybackItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktSearchResultDto
+import com.fetch.tv.data.remote.dto.trakt.TraktShowDto
+import com.fetch.tv.data.remote.dto.trakt.TraktTokenResponseDto
+import com.fetch.tv.data.remote.dto.trakt.TraktUserSettingsResponseDto
+import com.fetch.tv.data.remote.dto.trakt.TraktWatchedMovieItemDto
+import com.fetch.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,7 +47,7 @@ class TraktClient(
     /** Starts the device flow (POST oauth/device/code). */
     suspend fun startDeviceAuth(): DeviceCode {
         val body = buildJsonObject { put("client_id", credentials.traktClientId) }
-        val dto = post(authBase + "oauth/device/code", body, null).requireOk(SERVICE, "sign-in").decode<TraktDeviceCodeDto>()
+        val dto = post(authBase + "oauth/device/code", body, null).requireOk(SERVICE, "sign-in").decodeTrakt<TraktDeviceCodeResponseDto>()
         return DeviceCode(dto.userCode, dto.verificationUrl, dto.deviceCode, dto.interval, dto.expiresIn)
     }
 
@@ -50,7 +64,7 @@ class TraktClient(
             return TokenPoll.Failed("Couldn't reach Trakt")
         }
         return when (result.code) {
-            in 200..299 -> TokenPoll.Success(result.decode<TraktTokenDto>().toTokens())
+            in 200..299 -> TokenPoll.Success(result.decodeTrakt<TraktTokenResponseDto>().toTokens())
             400 -> TokenPoll.Pending
             404 -> TokenPoll.Failed("Invalid code")
             409 -> TokenPoll.Failed("This code was already used")
@@ -76,7 +90,7 @@ class TraktClient(
         }
         val result = post(authBase + "oauth/token", body, null)
         if (result.code in setOf(400, 401, 403)) throw TrackingAuthException("Trakt refused the refresh token")
-        return result.requireOk(SERVICE, "token refresh").decode<TraktTokenDto>().toTokens()
+        return result.requireOk(SERVICE, "token refresh").decodeTrakt<TraktTokenResponseDto>().toTokens()
     }
 
     /** Older Trakt apps have a client secret and must send it; new ones have none, and the field is left out. */
@@ -96,7 +110,7 @@ class TraktClient(
 
     /** The signed-in user's username, or display name (GET users/settings). */
     suspend fun userName(tokens: TrackingTokens): String {
-        val dto = get("users/settings", tokens).requireOk(SERVICE, "account lookup").decode<TraktUserSettingsDto>()
+        val dto = get("users/settings", tokens).requireOk(SERVICE, "account lookup").decodeTrakt<TraktUserSettingsResponseDto>()
         return dto.user?.username?.takeIf { it.isNotBlank() } ?: dto.user?.name.orEmpty()
     }
 
@@ -113,7 +127,7 @@ class TraktClient(
 
     /** In-progress movies and episodes (GET sync/playback), newest first. */
     suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> =
-        get("sync/playback", tokens).requireOk(SERVICE, "playback").decode<List<TraktPlaybackDto>>()
+        get("sync/playback", tokens).requireOk(SERVICE, "playback").decodeTraktList<TraktPlaybackItemDto>()
             .mapNotNull { it.toRemote() }
             .sortedByDescending { it.pausedAtEpochMs }
 
@@ -124,13 +138,13 @@ class TraktClient(
     suspend fun watched(tokens: TrackingTokens): RemoteWatched {
         val watchedAt = mutableMapOf<String, Long>()
         val movies = get("sync/watched/movies", tokens).requireOk(SERVICE, "watched movies")
-            .decode<List<TraktWatchedMovieDto>>()
+            .decodeTraktList<TraktWatchedMovieItemDto>()
             .mapNotNullTo(mutableSetOf()) { dto ->
                 dto.movie?.ids?.imdb.imdbOrNull()?.also { imdb -> parseIsoEpochMs(dto.lastWatchedAt)?.let { watchedAt[imdb] = it } }
             }
         val showTitles = mutableMapOf<String, String>()
         val episodes = get("sync/watched/shows", tokens).requireOk(SERVICE, "watched shows")
-            .decode<List<TraktWatchedShowDto>>()
+            .decodeTraktList<TraktWatchedShowItemDto>()
             .mapNotNull { show ->
                 val imdb = show.show?.ids?.imdb.imdbOrNull() ?: return@mapNotNull null
                 show.show?.title?.takeIf { it.isNotBlank() }?.let { showTitles[imdb] = it }
@@ -201,7 +215,7 @@ class TraktClient(
     suspend fun watchlist(tokens: TrackingTokens): List<RemoteListItem> =
         listOf("movies", "shows").flatMap { type ->
             get("sync/watchlist/$type?page=1&limit=1000", tokens).requireOk(SERVICE, "watchlist")
-                .decode<List<TraktListItemDto>>()
+                .decodeTraktList<TraktListItemDto>()
         }.inRankOrder().mapNotNull { it.toRemote() }
 
     /** Adds the movie or series to the watchlist, or removes it (POST sync/watchlist[/remove]). */
@@ -218,18 +232,18 @@ class TraktClient(
 
     /** Your lists, in your order. */
     suspend fun lists(tokens: TrackingTokens): List<RemoteList> =
-        get("users/me/lists", tokens).requireOk(SERVICE, "lists").decode<List<TraktListDto>>().mapNotNull { it.toRemote() }
+        get("users/me/lists", tokens).requireOk(SERVICE, "lists").decodeTraktList<TraktListSummaryDto>().mapNotNull { it.toRemote() }
 
     /** A list's movies and shows, newest first. */
     suspend fun listItems(tokens: TrackingTokens, listId: Long): List<RemoteListItem> =
         get("users/me/lists/$listId/items/movie,show?page=1&limit=1000", tokens).requireOk(SERVICE, "list items")
-            .decode<List<TraktListItemDto>>()
+            .decodeTraktList<TraktListItemDto>()
             .inRankOrder()
             .mapNotNull { it.toRemote() }
 
     suspend fun createList(tokens: TrackingTokens, name: String, description: String?, privacy: String): RemoteList? =
         post(base + "users/me/lists", listBody(name, description, privacy), tokens).requireOk(SERVICE, "list create")
-            .decode<TraktListDto>().toRemote()
+            .decodeTrakt<TraktListSummaryDto>().toRemote()
 
     suspend fun updateList(tokens: TrackingTokens, listId: Long, name: String, description: String?, privacy: String) {
         http.send(request(base + "users/me/lists/$listId", tokens).put(listBody(name, description, privacy).toJsonBody()).build())
@@ -272,7 +286,7 @@ class TraktClient(
     ): TraktListPage {
         val url = "${base}lists/$listId/items/$type?extended=full,images&page=$page&limit=$limit&sort_by=$sortBy&sort_how=$sortHow"
         val result = http.send(request(url, tokens).get().build()).requireOk(SERVICE, "list")
-        val items = result.decode<List<TraktPublicItemDto>>().mapNotNull { it.toItem() }
+        val items = result.decodeTraktList<TraktListItemDto>().mapNotNull { (it.movie?.media() ?: it.show?.media())?.toItem() }
         return TraktListPage(items, result.headers["X-Pagination-Page-Count"]?.toIntOrNull() ?: page)
     }
 
@@ -280,7 +294,7 @@ class TraktClient(
     suspend fun publicList(tokens: TrackingTokens?, listId: String): TraktPublicList? {
         val result = http.send(request("${base}lists/$listId?extended=full,images", tokens).get().build())
         if (result.code == 404) return null
-        return result.requireOk(SERVICE, "list").decode<TraktPublicListDto>().toList()
+        return result.requireOk(SERVICE, "list").decodeTrakt<TraktListSummaryDto>().toList()
     }
 
     /** Public lists matching [query] (search/list). */
@@ -288,7 +302,7 @@ class TraktClient(
         val q = java.net.URLEncoder.encode(query.trim(), Charsets.UTF_8)
         return http.send(request("${base}search/list?query=$q&extended=full,images&limit=20", tokens).get().build())
             .requireOk(SERVICE, "list search")
-            .decode<List<TraktListSearchDto>>()
+            .decodeTraktList<TraktSearchResultDto>()
             .mapNotNull { it.list?.toList() }
     }
 
@@ -297,9 +311,9 @@ class TraktClient(
         val kind = if (isShow) "shows" else "movies"
         val result = http.send(request("$base$kind/$imdb/related?extended=full,images&limit=$limit", tokens).get().build())
         if (result.code == 404) return emptyList()
-        return result.requireOk(SERVICE, "related").decode<List<TraktFullMediaDto>>().mapNotNull { media ->
-            (if (isShow) TraktPublicItemDto(show = media) else TraktPublicItemDto(movie = media)).toItem()
-        }
+        val ok = result.requireOk(SERVICE, "related")
+        val media = if (isShow) ok.decodeTraktList<TraktShowDto>().map { it.media() } else ok.decodeTraktList<TraktMovieDto>().map { it.media() }
+        return media.mapNotNull { it.toItem() }
     }
 
     /** The most liked comments on [imdb] (GET movies|shows/{id}/comments/likes), as the TV's comments row. */
@@ -307,7 +321,7 @@ class TraktClient(
         val kind = if (isShow) "shows" else "movies"
         val result = http.send(request("$base$kind/$imdb/comments/likes?limit=$limit&extended=full", tokens).get().build())
         if (result.code == 404) return emptyList()
-        return result.requireOk(SERVICE, "comments").decode<List<TraktCommentDto>>().mapNotNull { it.toComment() }
+        return result.requireOk(SERVICE, "comments").decodeTraktList<TraktCommentDto>().mapNotNull { it.toComment() }
     }
 
     private fun listBody(name: String, description: String?, privacy: String) = buildJsonObject {
@@ -363,125 +377,53 @@ class TraktClient(
     }
 }
 
-@Serializable
-private data class TraktDeviceCodeDto(
-    @SerialName("device_code") val deviceCode: String,
-    @SerialName("user_code") val userCode: String,
-    @SerialName("verification_url") val verificationUrl: String,
-    @SerialName("expires_in") val expiresIn: Int,
-    val interval: Int = 5,
-)
+/** Trakt's JSON, read into the TV app's DTOs (:shared), so the two apps parse it once (#1446). */
+private val traktMoshi: Moshi = Moshi.Builder().build()
 
-@Serializable
-private data class TraktTokenDto(
-    @SerialName("access_token") val accessToken: String,
-    @SerialName("refresh_token") val refreshToken: String? = null,
-    @SerialName("expires_in") val expiresIn: Long? = null,
-    @SerialName("created_at") val createdAt: Long? = null,
-) {
-    fun toTokens(): TrackingTokens {
-        val createdAt = createdAt ?: (System.currentTimeMillis() / 1000)
-        return TrackingTokens(accessToken, refreshToken, expiresIn?.let { createdAt + it })
+private inline fun <reified T> HttpResult.decodeTrakt(): T =
+    traktMoshi.adapter(T::class.java).fromJson(body) ?: throw TrackingException("Trakt sent an empty answer", code)
+
+private inline fun <reified T> HttpResult.decodeTraktList(): List<T> =
+    traktMoshi.adapter<List<T>>(Types.newParameterizedType(List::class.java, T::class.java)).fromJson(body).orEmpty()
+
+private fun TraktTokenResponseDto.toTokens(): TrackingTokens = TrackingTokens(accessToken, refreshToken, createdAt + expiresIn)
+
+private fun TraktPlaybackItemDto.toRemote(): RemotePlayback? {
+    val pausedAt = parseIsoEpochMs(pausedAt) ?: 0L
+    val progress = progress ?: 0f
+    val movie = movie
+    return if (movie != null) {
+        val imdb = movie.ids?.imdb.imdbOrNull() ?: return null
+        RemotePlayback(
+            TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = movie.title, year = movie.year),
+            progress, pausedAt, showTitle = null, episodeTitle = null,
+        )
+    } else {
+        val show = show ?: return null
+        val episode = episode ?: return null
+        val imdb = show.ids?.imdb.imdbOrNull() ?: return null
+        val season = episode.season ?: return null
+        val number = episode.number ?: return null
+        RemotePlayback(
+            TrackedItem(imdb, TrackedItem.TYPE_SERIES, season, number, show.title, show.year),
+            progress, pausedAt, showTitle = show.title, episodeTitle = episode.title,
+        )
     }
 }
 
-@Serializable
-private data class TraktUserSettingsDto(val user: TraktUserDto? = null)
-
-@Serializable
-private data class TraktUserDto(val username: String? = null, val name: String? = null)
-
-@Serializable
-private data class TraktIdsDto(val imdb: String? = null)
-
-@Serializable
-private data class TraktMediaDto(val title: String? = null, val year: Int? = null, val ids: TraktIdsDto? = null)
-
-@Serializable
-private data class TraktEpisodeDto(val season: Int? = null, val number: Int? = null, val title: String? = null)
-
-@Serializable
-private data class TraktPlaybackDto(
-    val progress: Float? = null,
-    @SerialName("paused_at") val pausedAt: String? = null,
-    val type: String? = null,
-    val movie: TraktMediaDto? = null,
-    val show: TraktMediaDto? = null,
-    val episode: TraktEpisodeDto? = null,
-) {
-    fun toRemote(): RemotePlayback? {
-        val pausedAt = parseIsoEpochMs(pausedAt) ?: 0L
-        val progress = progress ?: 0f
-        return if (movie != null) {
-            val imdb = movie.ids?.imdb.imdbOrNull() ?: return null
-            RemotePlayback(
-                TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = movie.title, year = movie.year),
-                progress, pausedAt, showTitle = null, episodeTitle = null,
-            )
-        } else {
-            val show = show ?: return null
-            val episode = episode ?: return null
-            val imdb = show.ids?.imdb.imdbOrNull() ?: return null
-            val season = episode.season ?: return null
-            val number = episode.number ?: return null
-            RemotePlayback(
-                TrackedItem(imdb, TrackedItem.TYPE_SERIES, season, number, show.title, show.year),
-                progress, pausedAt, showTitle = show.title, episodeTitle = episode.title,
-            )
-        }
-    }
+private fun TraktListSummaryDto.toRemote(): RemoteList? {
+    val ids = ids
+    val id = ids?.trakt ?: return null
+    return RemoteList(id, ids.slug, name?.takeIf { it.isNotBlank() } ?: return null, description?.takeIf { it.isNotBlank() }, privacy ?: "private", itemCount)
 }
 
-@Serializable
-private data class TraktWatchedMovieDto(
-    val movie: TraktMediaDto? = null,
-    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
-)
-
-@Serializable
-private data class TraktWatchedShowDto(val show: TraktMediaDto? = null, val seasons: List<TraktWatchedSeasonDto>? = null)
-
-@Serializable
-private data class TraktWatchedSeasonDto(val number: Int? = null, val episodes: List<TraktWatchedEpisodeDto>? = null)
-
-@Serializable
-private data class TraktWatchedEpisodeDto(
-    val number: Int? = null,
-    @SerialName("last_watched_at") val lastWatchedAt: String? = null,
-)
-
-@Serializable
-private data class TraktListIdsDto(val trakt: Long? = null, val slug: String? = null)
-
-@Serializable
-private data class TraktListDto(
-    val name: String? = null,
-    val description: String? = null,
-    val privacy: String? = null,
-    @SerialName("item_count") val itemCount: Int? = null,
-    val ids: TraktListIdsDto? = null,
-) {
-    fun toRemote(): RemoteList? {
-        val id = ids?.trakt ?: return null
-        return RemoteList(id, ids.slug, name?.takeIf { it.isNotBlank() } ?: return null, description?.takeIf { it.isNotBlank() }, privacy ?: "private", itemCount)
-    }
-}
-
-@Serializable
-private data class TraktListItemDto(
-    /** The list's own order (the Library's "Provider order"). */
-    val rank: Int? = null,
-    @SerialName("listed_at") val listedAt: String? = null,
-    val type: String? = null,
-    val movie: TraktMediaDto? = null,
-    val show: TraktMediaDto? = null,
-) {
-    fun toRemote(): RemoteListItem? {
-        val media = movie ?: show ?: return null
-        val imdb = media.ids?.imdb.imdbOrNull() ?: return null
-        val type = if (movie != null) TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
-        return RemoteListItem(imdb, type, media.title.orEmpty(), media.year, parseIsoEpochMs(listedAt))
-    }
+private fun TraktListItemDto.toRemote(): RemoteListItem? {
+    val movie = movie
+    val imdb = (movie?.ids ?: show?.ids)?.imdb.imdbOrNull() ?: return null
+    val type = if (movie != null) TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
+    val title = movie?.title ?: show?.title
+    val year = movie?.year ?: show?.year
+    return RemoteListItem(imdb, type, title.orEmpty(), year, parseIsoEpochMs(listedAt))
 }
 
 /** Items in the list's own order (rank), newest first without one. */
@@ -520,81 +462,6 @@ internal fun List<String>?.traktImageUrl(): String? {
     }
 }
 
-@Serializable
-private data class TraktFullIdsDto(val trakt: Long? = null, val slug: String? = null, val imdb: String? = null, val tmdb: Int? = null)
-
-@Serializable
-private data class TraktImagesDto(
-    val poster: List<String>? = null,
-    val fanart: List<String>? = null,
-    val logo: List<String>? = null,
-    val thumb: List<String>? = null
-)
-
-@Serializable
-private data class TraktFullMediaDto(
-    val title: String? = null,
-    val year: Int? = null,
-    val ids: TraktFullIdsDto? = null,
-    val overview: String? = null,
-    val rating: Double? = null,
-    val genres: List<String>? = null,
-    val runtime: Int? = null,
-    val released: String? = null,
-    @SerialName("first_aired") val firstAired: String? = null,
-    val images: TraktImagesDto? = null
-)
-
-@Serializable
-private data class TraktPublicItemDto(val movie: TraktFullMediaDto? = null, val show: TraktFullMediaDto? = null) {
-    fun toItem(): TraktPublicItem? {
-        val media = movie ?: show ?: return null
-        val title = media.title?.takeIf { it.isNotBlank() } ?: return null
-        val ids = media.ids
-        val id = ids?.imdb.imdbOrNull()
-            ?: ids?.tmdb?.let { "tmdb:$it" }
-            ?: ids?.trakt?.let { "trakt:$it" }
-            ?: return null
-        val images = media.images
-        return TraktPublicItem(
-            id = id,
-            isShow = movie == null,
-            title = title,
-            year = media.year ?: (media.released ?: media.firstAired)?.take(4)?.toIntOrNull(),
-            overview = media.overview?.takeIf { it.isNotBlank() },
-            rating = media.rating,
-            genres = media.genres.orEmpty(),
-            runtime = media.runtime?.takeIf { it > 0 },
-            poster = images?.poster.traktImageUrl() ?: images?.fanart.traktImageUrl(),
-            fanart = images?.fanart.traktImageUrl() ?: images?.thumb.traktImageUrl(),
-            logo = images?.logo.traktImageUrl()
-        )
-    }
-}
-
-@Serializable
-private data class TraktListUserDto(val username: String? = null)
-
-@Serializable
-private data class TraktListImagesDto(val posters: List<String>? = null)
-
-@Serializable
-private data class TraktPublicListDto(
-    val name: String? = null,
-    @SerialName("item_count") val itemCount: Int? = null,
-    val ids: TraktFullIdsDto? = null,
-    val user: TraktListUserDto? = null,
-    val images: TraktListImagesDto? = null
-) {
-    fun toList(): TraktPublicList? {
-        val id = ids?.trakt ?: return null
-        return TraktPublicList(id, name?.takeIf { it.isNotBlank() } ?: "Trakt List $id", user?.username, itemCount, images?.posters.traktImageUrl())
-    }
-}
-
-@Serializable
-private data class TraktListSearchDto(val type: String? = null, val list: TraktPublicListDto? = null)
-
 /** A comment on a title, as the TV's comments row shows it. */
 data class TraktComment(
     val id: Long,
@@ -608,34 +475,61 @@ data class TraktComment(
     val createdAt: String?
 )
 
-@Serializable
-private data class TraktCommentUserDto(val username: String? = null, val name: String? = null)
+/** What a public item needs of a movie or a show, which Trakt shapes alike. */
+private class TraktMedia(
+    val isShow: Boolean,
+    val title: String?,
+    val year: Int?,
+    val ids: TraktIdsDto?,
+    val overview: String?,
+    val rating: Double?,
+    val genres: List<String>?,
+    val runtime: Int?,
+    val date: String?,
+    val images: TraktImagesDto?
+)
 
-@Serializable
-private data class TraktCommentStatsDto(val rating: Int? = null)
+private fun TraktMovieDto.media() = TraktMedia(false, title, year, ids, overview, rating, genres, runtime, released, images)
 
-@Serializable
-private data class TraktCommentDto(
-    val id: Long? = null,
-    val comment: String? = null,
-    val spoiler: Boolean = false,
-    val review: Boolean = false,
-    val likes: Int = 0,
-    @SerialName("created_at") val createdAt: String? = null,
-    val user: TraktCommentUserDto? = null,
-    @SerialName("user_stats") val userStats: TraktCommentStatsDto? = null
-) {
-    fun toComment(): TraktComment? {
-        val text = comment?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return TraktComment(
-            id = id ?: return null,
-            author = user?.name?.takeIf { it.isNotBlank() } ?: user?.username ?: "Trakt user",
-            text = text,
-            spoiler = spoiler,
-            review = review,
-            likes = likes,
-            rating = userStats?.rating,
-            createdAt = createdAt
-        )
-    }
+private fun TraktShowDto.media() = TraktMedia(true, title, year, ids, overview, rating, genres, runtime, firstAired, images)
+
+private fun TraktMedia.toItem(): TraktPublicItem? {
+    val title = title?.takeIf { it.isNotBlank() } ?: return null
+    val id = ids?.imdb.imdbOrNull()
+        ?: ids?.tmdb?.let { "tmdb:$it" }
+        ?: ids?.trakt?.let { "trakt:$it" }
+        ?: return null
+    val images = images
+    return TraktPublicItem(
+        id = id,
+        isShow = isShow,
+        title = title,
+        year = year ?: date?.take(4)?.toIntOrNull(),
+        overview = overview?.takeIf { it.isNotBlank() },
+        rating = rating,
+        genres = genres.orEmpty(),
+        runtime = runtime?.takeIf { it > 0 },
+        poster = images?.poster.traktImageUrl() ?: images?.fanart.traktImageUrl(),
+        fanart = images?.fanart.traktImageUrl() ?: images?.thumb.traktImageUrl(),
+        logo = images?.logo.traktImageUrl()
+    )
+}
+
+private fun TraktListSummaryDto.toList(): TraktPublicList? {
+    val id = ids?.trakt ?: return null
+    return TraktPublicList(id, name?.takeIf { it.isNotBlank() } ?: "Trakt List $id", user?.username, itemCount, images?.posters.traktImageUrl())
+}
+
+private fun TraktCommentDto.toComment(): TraktComment? {
+    val text = comment?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return TraktComment(
+        id = id,
+        author = user?.name?.takeIf { it.isNotBlank() } ?: user?.username ?: "Trakt user",
+        text = text,
+        spoiler = spoiler ?: false,
+        review = review ?: false,
+        likes = likes ?: 0,
+        rating = userStats?.rating,
+        createdAt = createdAt
+    )
 }

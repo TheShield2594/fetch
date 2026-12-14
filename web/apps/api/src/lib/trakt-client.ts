@@ -27,7 +27,7 @@ import { connectionKvKey } from "./profile-connections.js";
 import { watchEventDedupWhere, type WatchEventDedupKey } from "./watch-event-dedup.js";
 import type { SeriesProgressCandidate } from "./types.js";
 import type { FastifyRequest } from "fastify";
-import { TRAKT_ID_SOURCES, externalIdsFor } from "./content-id.js";
+import { TRAKT_ID_SOURCES, externalIdsFor, normalizeContentId } from "./content-id.js";
 import { sendAdminAlert, traktSignInAlert } from "./admin-alerts.js";
 import { drainTraktOutbox, loadTraktImportSkips, queueTraktHistoryAdd, queueTraktRemovals } from "./trakt-outbox.js";
 import { isUniqueConstraintError } from "./prisma-tolerant.js";
@@ -396,23 +396,32 @@ export const syncTraktWatchlist = async (
     client.fetchWatchlistShows(logger),
   ]);
 
-  const traktItems: WatchlistItemRef[] = [
-    ...watchlistMovies
-      .map((e) => e.movie?.ids?.imdb)
-      .filter((id): id is string => !!id)
-      .map((imdbId) => ({ type: "movie" as const, imdbId })),
-    ...watchlistShows
-      .map((e) => e.show?.ids?.imdb)
-      .filter((id): id is string => !!id)
-      .map((imdbId) => ({ type: "series" as const, imdbId })),
-  ];
-  const traktKeys = new Set(traktItems.map(watchlistSnapshotKey));
-
   const previousSnapshot = await readWatchlistSnapshot(owner);
 
   const watchlist = await getDefaultWatchlist(profileId);
   const localItems = await prisma.listItem.findMany({ where: { listId: watchlist.id } });
   const localByKey = new Map(localItems.map((item) => [`${item.type}:${item.imdbId}`, item]));
+
+  // Trakt names each title by its IMDb and TMDB ids, and a local row can be keyed by either
+  // (`tmdb:603` for a title added without an IMDb id). Each Trakt item takes the key of the
+  // local row it matches, else its IMDb id, else `tmdb:<id>`. Matching on the IMDb id alone
+  // pushed every `tmdb:` row back to Trakt as an unconfirmed add and inserted Trakt's copy as a
+  // second row, which no removal could clear (#1525).
+  const traktItems: WatchlistItemRef[] = [];
+  const duplicateRows: (typeof localItems)[number][] = [];
+  const takeTraktItem = (type: "movie" | "series", ids: { imdb?: string | null; tmdb?: number | null } | undefined) => {
+    const candidates = [ids?.imdb, ids?.tmdb != null ? `tmdb:${ids.tmdb}` : null]
+      .map((id) => normalizeContentId(id))
+      .filter((id): id is string => !!id);
+    if (candidates.length === 0) return;
+    const matching = candidates.filter((id) => localByKey.has(`${type}:${id}`));
+    // The same title saved under both ids by an earlier sync: keep one row.
+    for (const extra of matching.slice(1)) duplicateRows.push(localByKey.get(`${type}:${extra}`)!);
+    traktItems.push({ type, imdbId: matching[0] ?? candidates[0]! });
+  };
+  for (const entry of watchlistMovies) takeTraktItem("movie", entry.movie?.ids);
+  for (const entry of watchlistShows) takeTraktItem("series", entry.show?.ids);
+  const traktKeys = new Set(traktItems.map(watchlistSnapshotKey));
 
   // Keys that were on Trakt and locally last sync, are still on Trakt now, but
   // are no longer present locally: a local removal whose push to Trakt must
@@ -442,6 +451,14 @@ export const syncTraktWatchlist = async (
   let removedLocally = 0;
   let keptLocally = 0;
   let pushedToTrakt = 0;
+
+  for (const row of duplicateRows) {
+    await prisma.listItem.delete({
+      where: { listId_type_imdbId: { listId: row.listId, type: row.type, imdbId: row.imdbId } },
+    });
+    localByKey.delete(`${row.type}:${row.imdbId}`);
+    removedLocally += 1;
+  }
 
   for (const item of traktItems) {
     const key = watchlistSnapshotKey(item);

@@ -513,6 +513,81 @@ describe("trakt-client", () => {
       );
     });
 
+    describe("titles kept under a TMDB id (#1525)", () => {
+      const matrix = { movie: { ids: { imdb: "tt0133093", tmdb: 603 } } };
+      const stubWatchlist = (movies: unknown[]) => {
+        const fetchMock = vi.fn().mockImplementation(async (url: URL) => {
+          const href = url.toString();
+          if (href.includes("/sync/watchlist/movies")) {
+            return { ok: true, status: 200, headers: new Headers(), json: async () => movies };
+          }
+          return { ok: true, status: 200, headers: new Headers(), json: async () => [] };
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+      };
+      const pushes = (fetchMock: ReturnType<typeof vi.fn>) =>
+        fetchMock.mock.calls.filter(([url]) => /\/sync\/watchlist(\/remove)?$/.test(String(url)));
+
+      beforeEach(() => {
+        delete process.env.TRAKT_WATCHLIST_MIRROR_DELETES;
+        prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
+        watchlistMock.getDefaultWatchlist.mockResolvedValue({ id: "watchlist-1" });
+        prismaMock.item.upsert.mockResolvedValue({});
+        prismaMock.listItem.create.mockResolvedValue({});
+        prismaMock.listItem.delete.mockResolvedValue({});
+      });
+
+      it("matches a tmdb: row to Trakt's copy instead of adding a second row or pushing it again", async () => {
+        prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify(["movie:tt0133093"]) });
+        prismaMock.listItem.findMany.mockResolvedValue([{ listId: "watchlist-1", type: "movie", imdbId: "tmdb:603" }]);
+        const fetchMock = stubWatchlist([matrix]);
+
+        const { syncTraktWatchlist } = await import("./trakt-client.js");
+        const result = await syncTraktWatchlist(makeLogger(), "profile-1");
+
+        expect(result).toEqual({ addedLocally: 0, removedLocally: 0, keptLocally: 0, pushedToTrakt: 0 });
+        expect(prismaMock.listItem.create).not.toHaveBeenCalled();
+        expect(prismaMock.listItem.delete).not.toHaveBeenCalled();
+        expect(pushes(fetchMock)).toHaveLength(0);
+        const snapshotWrite = prismaMock.kV.upsert.mock.calls.at(-1)?.[0];
+        expect(JSON.parse(snapshotWrite.update.value)).toEqual(["movie:tmdb:603"]);
+      });
+
+      it("removes the duplicate an earlier sync left, keeping the IMDb row", async () => {
+        prismaMock.kV.findUnique.mockResolvedValue({ value: JSON.stringify(["movie:tt0133093"]) });
+        prismaMock.listItem.findMany.mockResolvedValue([
+          { listId: "watchlist-1", type: "movie", imdbId: "tmdb:603" },
+          { listId: "watchlist-1", type: "movie", imdbId: "tt0133093" },
+        ]);
+        const fetchMock = stubWatchlist([matrix]);
+
+        const { syncTraktWatchlist } = await import("./trakt-client.js");
+        const result = await syncTraktWatchlist(makeLogger(), "profile-1");
+
+        expect(result.removedLocally).toBe(1);
+        expect(prismaMock.listItem.delete).toHaveBeenCalledTimes(1);
+        expect(prismaMock.listItem.delete).toHaveBeenCalledWith({
+          where: { listId_type_imdbId: { listId: "watchlist-1", type: "movie", imdbId: "tmdb:603" } },
+        });
+        expect(pushes(fetchMock)).toHaveLength(0);
+      });
+
+      it("adds a Trakt item that has no IMDb id under its tmdb: id", async () => {
+        prismaMock.kV.findUnique.mockResolvedValue(null);
+        prismaMock.listItem.findMany.mockResolvedValue([]);
+        stubWatchlist([{ movie: { ids: { imdb: null, tmdb: 603 } } }]);
+
+        const { syncTraktWatchlist } = await import("./trakt-client.js");
+        const result = await syncTraktWatchlist(makeLogger(), "profile-1");
+
+        expect(result.addedLocally).toBe(1);
+        expect(prismaMock.listItem.create).toHaveBeenCalledWith({
+          data: { listId: "watchlist-1", type: "movie", imdbId: "tmdb:603" },
+        });
+      });
+    });
+
     it("adds a genuinely new Trakt item locally when there is no prior snapshot entry for it", async () => {
       prismaMock.traktToken.findUnique.mockResolvedValue({ accessToken: "at", refreshToken: "rt" });
       prismaMock.kV.findUnique.mockResolvedValue(null); // no previous snapshot at all

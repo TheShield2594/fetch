@@ -32,7 +32,13 @@ data class TrackingHistoryItem(
      * time; the Fetch website records the flag, other providers have no way to say it and get the
      * time as given.
      */
-    val dateUnknown: Boolean = false
+    val dateUnknown: Boolean = false,
+    /**
+     * Sent again because the first attempt's outcome is unknown (the scrobble outbox). The Fetch
+     * website then answers a play of the title it already has within minutes instead of counting
+     * a second one; other providers ignore it.
+     */
+    val isReplay: Boolean = false
 ) {
     /**
      * Whether this mark describes a whole series rather than something that was watched.

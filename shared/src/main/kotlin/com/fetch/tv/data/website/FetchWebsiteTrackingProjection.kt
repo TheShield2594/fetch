@@ -40,6 +40,9 @@ fun fetchWebsiteListId(key: String): String? =
 /** The website's own threshold: a scrobble stop at 80% or more records the watch. */
 const val FETCH_WEBSITE_COMPLETION_PERCENT = 80f
 
+/** A website resume point is unfinished until the website records the watch, whatever its percentage. */
+const val FETCH_WEBSITE_RESUME_POINTS_NEVER_FINISHED = 1f
+
 fun fetchWebsiteTimestamp(value: String?): Long {
     if (value.isNullOrBlank()) return 0L
     return runCatching { Instant.parse(value).toEpochMilli() }
@@ -199,7 +202,10 @@ fun WebsitePlayback.toWatchProgress(): WatchProgress? {
         source = WatchProgress.SOURCE_REMOTE_PLAYBACK,
         trackingProviderId = FETCH_WEBSITE_PROVIDER_STORAGE_ID,
         trackingProviderItemId = id,
-        completionThresholdOverride = FETCH_WEBSITE_COMPLETION_PERCENT / 100f
+        // The website keeps a resume point only while the title is unwatched (a watch clears it),
+        // and lists every one it keeps. Judged by any line short of the end, an 85% point the
+        // website shows under Up next would vanish from the TV's Continue Watching.
+        completionThresholdOverride = FETCH_WEBSITE_RESUME_POINTS_NEVER_FINISHED
     )
 }
 

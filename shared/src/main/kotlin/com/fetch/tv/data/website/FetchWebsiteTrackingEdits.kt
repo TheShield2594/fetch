@@ -21,7 +21,7 @@ private const val MAX_PLAYBACK_SECONDS = 12L * 60 * 60
  * the website to show, since it may have no other way to find them.
  */
 fun fetchWebsitePlaybackBody(progress: WatchProgress): JsonObject? {
-    val contentId = fetchWebsiteContentId(progress.contentId) ?: return null
+    val contentId = progress.websiteTitleId() ?: return null
     val isEpisode = progress.season != null && progress.episode != null
     if (!isEpisode && !progress.contentType.equals("movie", ignoreCase = true)) return null
     val durationSeconds = progress.duration / 1000L
@@ -92,12 +92,34 @@ fun FetchWebsiteTrackingSnapshot.withListMembership(
     return copy(listItems = updated)
 }
 
+/**
+ * The website's id for this title, the same one the player's scrobbles use (the IMDb id when the
+ * title or the playing video carries one, see `TrackingMediaReference.websiteTarget`), so its
+ * resume point, the watch that clears it and the TV's own marks all land on one key. A catalog
+ * that lists a show under `tmdb:1399` and plays `tt0944947:1:2` keys it as `tt0944947`.
+ * Otherwise the title's own id; null when the website can't key the title itself.
+ */
+fun WatchProgress.websiteTitleId(): String? {
+    // A title the website can't key stays on this TV (see `retainsLocalProgress`), whatever its video.
+    val own = fetchWebsiteContentId(contentId) ?: return null
+    if (isFetchWebsiteImdbId(own)) return own
+    val parts = videoId.split(':')
+    val isEpisode = season != null && episode != null
+    // An episode's video is `<series>:<season>:<episode>`; a bare id there is the episode's own.
+    val fromVideo = when {
+        isEpisode && parts.size == 3 && parts[1].toIntOrNull() != null && parts[2].toIntOrNull() != null -> parts[0]
+        !isEpisode && parts.size == 1 -> parts[0]
+        else -> null
+    }
+    return fromVideo?.let(::fetchWebsiteContentId)?.takeIf(::isFetchWebsiteImdbId) ?: own
+}
+
 /** A title as the website keys it: [contentId] is the film's id, or for an episode its series' id. */
 data class FetchWebsiteTarget(val contentId: String, val season: Int?, val episode: Int?)
 
 /** What the website calls this title once watched; null for one it can't key, or an episode without numbers. */
 fun WatchProgress.websiteWatchedTarget(): FetchWebsiteTarget? {
-    val websiteId = fetchWebsiteContentId(contentId) ?: return null
+    val websiteId = websiteTitleId() ?: return null
     val season = season
     val episode = episode
     if (season != null && episode != null) return FetchWebsiteTarget(websiteId, season, episode)

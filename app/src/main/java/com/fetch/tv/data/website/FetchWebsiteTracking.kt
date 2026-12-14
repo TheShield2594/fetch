@@ -20,6 +20,7 @@ import com.fetch.tv.core.tracking.TrackingRefreshIntent
 import com.fetch.tv.core.tracking.TrackingScrobbleAction
 import com.fetch.tv.core.tracking.TrackingScrobbleEvent
 import com.fetch.tv.core.tracking.TrackingScrobbler
+import com.fetch.tv.core.tracking.isWatchedStop
 import com.fetch.tv.core.tracking.scrobbleDiagnosticSummary
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.domain.model.LibraryEntryInput
@@ -81,6 +82,12 @@ internal class RemoteProgressWriteDeduplicator(
         recentWrites[key] = RemoteProgressWrite(normalizedProgress, nowMs)
         true
     }
+
+    /** A write [shouldSend] let through didn't reach the provider: the next identical one goes. */
+    fun forget(profileId: Int, progressKey: String) = synchronized(lock) {
+        recentWrites.remove(RemoteProgressWriteKey(profileId, progressKey))
+        Unit
+    }
 }
 
 // The Fetch website as a tracking provider, next to Trakt, Simkl and MDBList. "Connected"
@@ -130,6 +137,13 @@ class FetchWebsiteTrackingScrobbler @Inject constructor(
         // The event's own profile, so a switch since playback can't send it to another one.
         val slot = event.profileId ?: repository.activeSlot()
         repository.asProfile(slot) { profileId, token -> client.scrobble(profileId, token, action.wireValue, body) }
+            // No website profile to send it as (its list unreadable just now, or not set up for
+            // this slot): a play must fail, so the outbox keeps it, not pass as sent.
+            ?: if (isWatchedStop(action, event)) {
+                throw IllegalStateException("No Fetch website profile for TV profile $slot")
+            } else {
+                return
+            }
         // A pause or stop moved a resume point, or recorded a watch: read it back.
         if (action != TrackingScrobbleAction.START) repository.invalidate()
     }
@@ -149,8 +163,9 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
         if (pushable.isEmpty()) return TrackingMutationResult(0, notFoundCount = bodies.size)
         repository.asProfile(profileId) { websiteProfileId, token ->
             pushable.forEach { body -> client.recordWatch(websiteProfileId, token, body) }
-        } ?: return TrackingMutationResult(0)
-        repository.mutate { snapshot -> snapshot.withWatched(items) }
+        } ?: throw IllegalStateException("No Fetch website profile for TV profile $profileId")
+        // That profile's snapshot only: the active one may be another profile's by now.
+        repository.mutateFor(profileId) { snapshot -> snapshot.withWatched(items) }
         return TrackingMutationResult(pushable.size, notFoundCount = bodies.size - pushable.size)
     }
 
@@ -168,10 +183,10 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
                     client.unwatchEpisode(websiteProfileId, token, target.contentId, season, episode)
                 }
             }
-        } ?: return TrackingMutationResult(0)
+        } ?: throw IllegalStateException("No Fetch website profile for TV profile $profileId")
         // A watch still waiting to show up on the website must not put the mark back.
         repository.clearPendingWatches(profileId, removable)
-        repository.mutate { snapshot -> snapshot.withoutWatched(removable) }
+        repository.mutateFor(profileId) { snapshot -> snapshot.withoutWatched(removable) }
         return TrackingMutationResult(removable.size, notFoundCount = items.size - removable.size)
     }
 }
@@ -287,9 +302,13 @@ class FetchWebsiteTrackingProgressProvider @Inject constructor(
         scope.launch {
             try {
                 repository.asProfile(slot) { profileId, token -> client.putPlayback(profileId, token, body) }
+                    ?: writeDeduplicator.forget(slot, key)
             } catch (error: CancellationException) {
+                writeDeduplicator.forget(slot, key)
                 throw error
             } catch (error: Exception) {
+                // Not sent: the same position, saved again, has to go out rather than be skipped.
+                writeDeduplicator.forget(slot, key)
                 Log.w(TAG, "Couldn't save the resume point on the website", error)
             }
         }
@@ -454,7 +473,10 @@ internal fun TrackingMediaReference.websiteTarget(): FetchWebsiteTarget? {
         ?: fetchWebsiteContentId(catalog?.contentId)
         ?: ids.fetchWebsiteContentId()
         ?: return null
-    if (kind == TrackingMediaKind.MOVIE) return FetchWebsiteTarget(contentId, null, null)
+    // A film from an anime catalog is ANIME by its ids, but a film to the website all the same.
+    val isFilm = kind == TrackingMediaKind.MOVIE ||
+        catalog?.contentType?.trim()?.lowercase().let { it == "movie" || it == "film" }
+    if (isFilm) return FetchWebsiteTarget(contentId, null, null)
     val episode = episode ?: return null
     val season = episode.season ?: return null
     return FetchWebsiteTarget(contentId, season, episode.number)
@@ -488,6 +510,7 @@ internal fun fetchWebsiteWatchBody(item: TrackingHistoryItem): JsonObject? {
         putFetchWebsiteTitle(item.media.title, item.media.posterUrl)
         item.watchedAtEpochMs?.let { put("watchedAt", Instant.ofEpochMilli(it).toString()) }
         if (item.dateUnknown) put("dateUnknown", true)
+        if (item.isReplay) put("replay", true)
     }
 }
 
@@ -498,7 +521,7 @@ internal fun LibraryEntryInput.websiteContentId(): String? =
         ?: tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" }
 
 private fun WatchProgress.toWebsitePlayback(): WebsitePlayback? {
-    val websiteId = fetchWebsiteContentId(contentId) ?: return null
+    val websiteId = websiteTitleId() ?: return null
     val isEpisode = season != null && episode != null
     return WebsitePlayback(
         id = trackingProviderItemId?.takeIf { trackingProviderId == FETCH_WEBSITE_PROVIDER_STORAGE_ID }

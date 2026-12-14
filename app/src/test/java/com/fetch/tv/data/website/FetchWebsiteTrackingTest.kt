@@ -108,6 +108,31 @@ class FetchWebsiteTrackingTest {
     }
 
     @Test
+    fun `a film from an anime catalog reaches the website as a film`() {
+        // Kitsu ids make it ANIME; it is still a film, and has no episode to name.
+        val film = TrackingMediaReference(
+            kind = TrackingMediaKind.ANIME,
+            title = "Your Name.",
+            ids = TrackingExternalIds(kitsu = 11614),
+            catalog = TrackingCatalogReference("kitsu:11614", "movie", videoId = "kitsu:11614")
+        )
+
+        val body = fetchWebsiteScrobbleBody(TrackingScrobbleEvent(film, 95.0))!!
+
+        assertEquals("movie", body["type"]?.jsonPrimitive?.content)
+        assertEquals("kitsu:11614", body["imdbId"]?.jsonPrimitive?.content)
+        assertNull(body["season"])
+    }
+
+    @Test
+    fun `a replayed play says so, so the website counts it once`() {
+        val film = TrackingMediaReference(kind = TrackingMediaKind.MOVIE, ids = TrackingExternalIds(imdb = "tt1"))
+
+        assertEquals(JsonPrimitive(true), fetchWebsiteWatchBody(TrackingHistoryItem(film, 5L, isReplay = true))!!["replay"])
+        assertNull(fetchWebsiteWatchBody(TrackingHistoryItem(film, 5L))!!["replay"])
+    }
+
+    @Test
     fun `a library entry is listed under its IMDb id, its own prefixed id, or its TMDB id`() {
         assertEquals("tt0133093", LibraryEntryInput("tmdb:603", "movie", "The Matrix", imdbId = "tt0133093").websiteContentId())
         assertEquals("tmdb:603", LibraryEntryInput("tmdb:603", "movie", "The Matrix").websiteContentId())

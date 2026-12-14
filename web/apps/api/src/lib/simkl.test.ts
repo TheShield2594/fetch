@@ -30,6 +30,14 @@ vi.mock("./connections.js", () => connections);
 
 const importTrackerItems = vi.fn(async () => ({ movies: 0, episodes: 0, watchlist: 0, skipped: 0 }));
 vi.mock("./tracker-import.js", () => ({ importTrackerItems: (...a: unknown[]) => importTrackerItems(...(a as [])) }));
+const noSkips = { watch: () => false, watchlist: () => false, watchlistKeys: new Set<string>() };
+const trackerRemovals = {
+  loadTrackerImportSkips: vi.fn(async () => noSkips),
+  forgetWatchlistRemovals: vi.fn(async () => undefined),
+  watchlistRemovalKey: (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`,
+  withoutDate: <T extends object>(watch: T) => ({ ...watch, watchedAt: undefined }),
+};
+vi.mock("./tracker-removals.js", () => trackerRemovals);
 
 const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as FastifyBaseLogger;
 const PROFILE = "11111111-1111-4111-8111-111111111111";
@@ -194,7 +202,7 @@ describe("syncSimkl", () => {
     const second = await simkl.syncSimkl(PROFILE, logger);
     expect(second.full).toBe(false);
     expect(sent(1).url.searchParams.get("date_from")).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(importTrackerItems).toHaveBeenCalledWith(PROFILE, [], [], logger);
+    expect(importTrackerItems).toHaveBeenCalledWith(PROFILE, [], [], logger, noSkips);
   });
 
   it("adds what the library couldn't place to the import's own skipped count", async () => {
@@ -215,6 +223,18 @@ describe("syncSimkl", () => {
 
 describe("sending to Simkl", () => {
   beforeEach(() => fetchMock.mockResolvedValue(json({})));
+
+  it("takes an unmarked episode off history, whenever it was watched (#1524)", async () => {
+    await simkl.pushSimklHistoryRemove(
+      PROFILE,
+      { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 2, watchedAt: new Date("2026-01-03T20:00:00Z") },
+      logger
+    );
+    expect(sent().url.pathname).toBe("/sync/history/remove");
+    expect(sent().body).toEqual({
+      shows: [{ ids: { imdb: "tt5753856" }, seasons: [{ number: 1, episodes: [{ number: 2 }] }] }],
+    });
+  });
 
   it("adds a watched episode to history under its show and season", async () => {
     await simkl.pushSimklWatched(

@@ -5,6 +5,7 @@ import { connectionKvKey } from "./profile-connections.js";
 import { MDBLIST_ACTIVITIES_KEY, MDBLIST_DEVICE_KEY } from "./owner-keys.js";
 import { deleteSecretKv, readSecretKv, writeSecretKv } from "./secret-store.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem, type ImportSummary } from "./tracker-import.js";
+import { forgetWatchlistRemovals, loadTrackerImportSkips, watchlistRemovalKey, withoutDate } from "./tracker-removals.js";
 import { MDBLIST_ID_SOURCES, externalIdsFor } from "./content-id.js";
 import { fetchWithPolicy } from "./http.js";
 
@@ -427,12 +428,13 @@ export const syncMdbList = async (
     readPages<WatchedPage>("/sync/watched", token),
     readPages<WatchlistPage>("/watchlist/items", token),
   ]);
-  const summary = await importTrackerItems(
-    profileId,
-    projectMdbListWatched(watched),
-    projectMdbListWatchlist(watchlist),
-    logger
-  );
+  const skips = await loadTrackerImportSkips(profileId);
+  const onWatchlist = projectMdbListWatchlist(watchlist);
+  const summary = await importTrackerItems(profileId, projectMdbListWatched(watched), onWatchlist, logger, skips);
+  // The whole watchlist was read: a removal MDBList no longer holds needs no note, and keeping
+  // one would hide the title if it is added there again.
+  const held = new Set(onWatchlist.map(watchlistRemovalKey));
+  await forgetWatchlistRemovals(profileId, [...skips.watchlistKeys].filter((key) => !held.has(key)));
   const now = new Date();
   await prisma.kV.upsert({
     where: { key: activitiesKey },
@@ -456,7 +458,12 @@ type Watch =
 
 const at = (date: Date | undefined) => (date ? { watched_at: date.toISOString() } : {});
 
-export const pushMdbListWatched = async (profileId: string, watch: Watch, logger: FastifyBaseLogger): Promise<void> => {
+export const pushMdbListWatched = async (
+  profileId: string,
+  watch: Watch,
+  logger: FastifyBaseLogger,
+  path: "/sync/watched" | "/sync/watched/remove" = "/sync/watched"
+): Promise<void> => {
   if (watch.type === "episode" && (watch.season == null || watch.episode == null)) return;
   const ids = externalIdsFor(watch.type === "movie" ? watch.imdbId : watch.seriesImdbId, MDBLIST_ID_SOURCES);
   if (!ids) return;
@@ -474,16 +481,31 @@ export const pushMdbListWatched = async (profileId: string, watch: Watch, logger
               },
             ],
           };
-    await mdbRequest("POST", "/sync/watched", { token, body });
+    await mdbRequest("POST", path, { token, body });
   } catch (error) {
-    logger.warn({ error }, "MDBList watched push failed");
+    logger.warn({ error, path }, "MDBList watched push failed");
   }
+};
+
+/** Takes a play off the profile's MDBList history, after it was unmarked here. */
+export const pushMdbListWatchedRemove = async (profileId: string, watch: Watch, logger: FastifyBaseLogger): Promise<void> => {
+  await pushMdbListWatched(profileId, withoutDate(watch), logger, "/sync/watched/remove");
+};
+
+/** Takes a title off the profile's MDBList watchlist. */
+export const pushMdbListWatchlistRemove = async (
+  profileId: string,
+  item: { type: "movie" | "series"; imdbId: string },
+  logger: FastifyBaseLogger
+): Promise<void> => {
+  await pushMdbListWatchlistAdd(profileId, item, logger, "/watchlist/items/remove");
 };
 
 export const pushMdbListWatchlistAdd = async (
   profileId: string,
   item: { type: "movie" | "series"; imdbId: string },
-  logger: FastifyBaseLogger
+  logger: FastifyBaseLogger,
+  path: "/watchlist/items/add" | "/watchlist/items/remove" = "/watchlist/items/add"
 ): Promise<void> => {
   const ids = externalIdsFor(item.imdbId, MDBLIST_ID_SOURCES);
   if (!ids) return;
@@ -491,12 +513,12 @@ export const pushMdbListWatchlistAdd = async (
     const token = await accessTokenFor(profileId);
     if (!token) return;
     const entry = { ids };
-    await mdbRequest("POST", "/watchlist/items/add", {
+    await mdbRequest("POST", path, {
       token,
       body: item.type === "movie" ? { movies: [entry] } : { shows: [entry] },
     });
   } catch (error) {
-    logger.warn({ error }, "MDBList watchlist push failed");
+    logger.warn({ error, path }, "MDBList watchlist push failed");
   }
 };
 

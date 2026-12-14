@@ -3,6 +3,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { parseBool } from "@fetch/shared";
 import { prisma } from "./prisma.js";
 import { pushTraktWatchlistChange } from "./trakt-client.js";
+import { pushWatchlistRemovalsToTrackers } from "./trackers.js";
 
 /**
  * A watchlist is the things still to watch, so a title leaves it once it has
@@ -81,6 +82,8 @@ export const removeWatchedFromWatchlist = async (
       removed += 1;
       log.info({ imdbId: item.imdbId, type: item.type }, "Watched: removed from watchlist");
       await pushTraktWatchlistChange("remove", { type: item.type, imdbId: item.imdbId }, log, profileId);
+      // Otherwise Simkl's and MDBList's next import puts the watched title back (#1524).
+      await pushWatchlistRemovalsToTrackers(profileId, [{ type: item.type, imdbId: item.imdbId }], log);
     }
   } catch (error) {
     log.warn({ error }, "Removing watched titles from the watchlist failed");

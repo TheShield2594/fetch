@@ -33,6 +33,14 @@ vi.mock("./connections.js", () => connections);
 
 const importTrackerItems = vi.fn(async () => ({ movies: 0, episodes: 0, watchlist: 0, skipped: 0 }));
 vi.mock("./tracker-import.js", () => ({ importTrackerItems: (...a: unknown[]) => importTrackerItems(...(a as [])) }));
+const noSkips = { watch: () => false, watchlist: () => false, watchlistKeys: new Set<string>() };
+const trackerRemovals = {
+  loadTrackerImportSkips: vi.fn(async () => noSkips),
+  forgetWatchlistRemovals: vi.fn(async () => undefined),
+  watchlistRemovalKey: (item: { type: string; imdbId: string }) => `${item.type}:${item.imdbId}`,
+  withoutDate: <T extends object>(watch: T) => ({ ...watch, watchedAt: undefined }),
+};
+vi.mock("./tracker-removals.js", () => trackerRemovals);
 
 const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as FastifyBaseLogger;
 const PROFILE = "11111111-1111-4111-8111-111111111111";
@@ -220,6 +228,22 @@ describe("reading the account", () => {
     expect(second).toMatchObject({ unchanged: true });
     expect(importTrackerItems).toHaveBeenCalledTimes(1);
   });
+
+  it("imports past what the website removed, and forgets removals MDBList no longer holds (#1524)", async () => {
+    const skips = { ...noSkips, watchlistKeys: new Set(["movie:tt1", "movie:tt2"]) };
+    trackerRemovals.loadTrackerImportSkips.mockResolvedValueOnce(skips);
+    fetchMock.mockImplementation(async (url: URL) => {
+      const path = new URL(url).pathname;
+      if (path === "/sync/last_activities") return json({ all: "2026-02-01T00:00:00Z" });
+      if (path === "/watchlist/items") return json({ movies: [{ imdb_id: "tt1", title: "Still there" }] });
+      return json({});
+    });
+
+    await mdb.syncMdbList(PROFILE, logger, { full: true });
+
+    expect(importTrackerItems).toHaveBeenCalledWith(PROFILE, [], [{ type: "movie", imdbId: "tt1", title: "Still there" }], logger, skips);
+    expect(trackerRemovals.forgetWatchlistRemovals).toHaveBeenCalledWith(PROFILE, ["movie:tt2"]);
+  });
 });
 
 describe("sending to MDBList", () => {
@@ -229,6 +253,16 @@ describe("sending to MDBList", () => {
     await mdb.pushMdbListWatched(PROFILE, { type: "episode", seriesImdbId: "tt5753856", season: 1, episode: 2 }, logger);
     expect(call().url.pathname).toBe("/sync/watched");
     expect(call().body).toEqual({ shows: [{ ids: { imdb: "tt5753856" }, seasons: [{ number: 1, episodes: [{ number: 2 }] }] }] });
+  });
+
+  it("unmarks a play and removes from the watchlist (#1524)", async () => {
+    await mdb.pushMdbListWatchedRemove(PROFILE, { type: "movie", imdbId: "tt1", watchedAt: new Date() }, logger);
+    expect(call().url.pathname).toBe("/sync/watched/remove");
+    expect(call().body).toEqual({ movies: [{ ids: { imdb: "tt1" } }] });
+
+    await mdb.pushMdbListWatchlistRemove(PROFILE, { type: "series", imdbId: "tt2" }, logger);
+    expect(call(1).url.pathname).toBe("/watchlist/items/remove");
+    expect(call(1).body).toEqual({ shows: [{ ids: { imdb: "tt2" } }] });
   });
 
   it("adds to the watchlist", async () => {

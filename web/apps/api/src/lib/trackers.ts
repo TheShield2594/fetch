@@ -1,7 +1,14 @@
 import type { FastifyBaseLogger } from "fastify";
-import { pushSimklScrobble, pushSimklWatched, pushSimklWatchlistAdd } from "./simkl.js";
-import { pushMdbListScrobble, pushMdbListWatched, pushMdbListWatchlistAdd } from "./mdblist.js";
+import { pushSimklHistoryRemove, pushSimklScrobble, pushSimklWatched, pushSimklWatchlistAdd } from "./simkl.js";
+import {
+  pushMdbListScrobble,
+  pushMdbListWatched,
+  pushMdbListWatchedRemove,
+  pushMdbListWatchlistAdd,
+  pushMdbListWatchlistRemove,
+} from "./mdblist.js";
 import { pushPlayedToMediaServers } from "./media-servers.js";
+import { recordWatchlistRemovals } from "./tracker-removals.js";
 
 // What Fetch sends out to the tracking services a profile has connected,
 // beside Trakt (lib/trakt-client.ts, which also keeps a history id per play):
@@ -43,11 +50,28 @@ export type BestEffortTracker = {
   pushWatched: (profileId: string, watch: TrackerWatch, logger: FastifyBaseLogger) => Promise<unknown>;
   pushWatchlistAdd: (profileId: string, item: TrackerWatchlistItem, logger: FastifyBaseLogger) => Promise<unknown>;
   pushScrobble: (action: ScrobbleAction, params: TrackerScrobble, logger: FastifyBaseLogger) => Promise<unknown>;
+  /** Unmarks a title or episode that has no play left here. */
+  pushHistoryRemove: (profileId: string, watch: TrackerWatch, logger: FastifyBaseLogger) => Promise<unknown>;
+  /** Absent where removing would do more than remove (Simkl's also wipes history). */
+  pushWatchlistRemove?: (profileId: string, item: TrackerWatchlistItem, logger: FastifyBaseLogger) => Promise<unknown>;
 };
 
 export const BEST_EFFORT_TRACKERS: readonly BestEffortTracker[] = [
-  { name: "Simkl", pushWatched: pushSimklWatched, pushWatchlistAdd: pushSimklWatchlistAdd, pushScrobble: pushSimklScrobble },
-  { name: "MDBList", pushWatched: pushMdbListWatched, pushWatchlistAdd: pushMdbListWatchlistAdd, pushScrobble: pushMdbListScrobble },
+  {
+    name: "Simkl",
+    pushWatched: pushSimklWatched,
+    pushWatchlistAdd: pushSimklWatchlistAdd,
+    pushScrobble: pushSimklScrobble,
+    pushHistoryRemove: pushSimklHistoryRemove,
+  },
+  {
+    name: "MDBList",
+    pushWatched: pushMdbListWatched,
+    pushWatchlistAdd: pushMdbListWatchlistAdd,
+    pushScrobble: pushMdbListScrobble,
+    pushHistoryRemove: pushMdbListWatchedRemove,
+    pushWatchlistRemove: pushMdbListWatchlistRemove,
+  },
 ];
 
 /** A finished play, to every best-effort tracker and the profile's media servers. */
@@ -79,4 +103,43 @@ export const pushScrobbleToTrackers = async (
   trackers: readonly BestEffortTracker[] = BEST_EFFORT_TRACKERS
 ) => {
   await Promise.all(trackers.map((tracker) => tracker.pushScrobble(action, params, logger)));
+};
+
+/**
+ * Titles removed from the profile's watchlist here (#1524): noted, so Simkl's
+ * and MDBList's imports don't put them back, and removed on MDBList too. Never
+ * throws.
+ */
+export const pushWatchlistRemovalsToTrackers = async (
+  profileId: string,
+  items: TrackerWatchlistItem[],
+  logger: FastifyBaseLogger,
+  trackers: readonly BestEffortTracker[] = BEST_EFFORT_TRACKERS
+) => {
+  if (items.length === 0) return;
+  try {
+    await recordWatchlistRemovals(profileId, items);
+  } catch (error) {
+    logger.warn({ error }, "Noting watchlist removals for the trackers failed");
+  }
+  const removers = trackers.flatMap((tracker) => (tracker.pushWatchlistRemove ? [tracker.pushWatchlistRemove] : []));
+  for (const item of items) {
+    await Promise.all(removers.map((remove) => remove(profileId, item, logger)));
+  }
+};
+
+/**
+ * Unmarks, on Simkl and MDBList, the titles and episodes that have no play left
+ * here: what `recordHistoryRemovals` answered inside the transaction that
+ * deleted them. Never throws.
+ */
+export const pushHistoryRemovalsToTrackers = async (
+  profileId: string,
+  watches: TrackerWatch[],
+  logger: FastifyBaseLogger,
+  trackers: readonly BestEffortTracker[] = BEST_EFFORT_TRACKERS
+) => {
+  for (const watch of watches) {
+    await Promise.all(trackers.map((tracker) => tracker.pushHistoryRemove(profileId, watch, logger)));
+  }
 };

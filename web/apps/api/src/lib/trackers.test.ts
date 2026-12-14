@@ -2,16 +2,31 @@ import { describe, expect, it, vi } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 
 // The real pushes reach the database; only the fan-out is under test here.
-vi.mock("./simkl.js", () => ({ pushSimklWatched: vi.fn(), pushSimklWatchlistAdd: vi.fn(), pushSimklScrobble: vi.fn() }));
-vi.mock("./mdblist.js", () => ({ pushMdbListWatched: vi.fn(), pushMdbListWatchlistAdd: vi.fn(), pushMdbListScrobble: vi.fn() }));
+vi.mock("./simkl.js", () => ({
+  pushSimklWatched: vi.fn(),
+  pushSimklWatchlistAdd: vi.fn(),
+  pushSimklScrobble: vi.fn(),
+  pushSimklHistoryRemove: vi.fn(),
+}));
+vi.mock("./mdblist.js", () => ({
+  pushMdbListWatched: vi.fn(),
+  pushMdbListWatchlistAdd: vi.fn(),
+  pushMdbListScrobble: vi.fn(),
+  pushMdbListWatchedRemove: vi.fn(),
+  pushMdbListWatchlistRemove: vi.fn(),
+}));
 vi.mock("./media-servers.js", () => ({ pushPlayedToMediaServers: vi.fn(async () => undefined) }));
+vi.mock("./tracker-removals.js", () => ({ recordWatchlistRemovals: vi.fn(async () => undefined) }));
 
 import { pushPlayedToMediaServers } from "./media-servers.js";
+import { recordWatchlistRemovals } from "./tracker-removals.js";
 import {
   BEST_EFFORT_TRACKERS,
+  pushHistoryRemovalsToTrackers,
   pushScrobbleToTrackers,
   pushWatchedToTrackers,
   pushWatchlistAddToTrackers,
+  pushWatchlistRemovalsToTrackers,
   type BestEffortTracker,
 } from "./trackers.js";
 
@@ -22,6 +37,7 @@ const fakeTracker = (name: string): BestEffortTracker => ({
   pushWatched: vi.fn(async () => undefined),
   pushWatchlistAdd: vi.fn(async () => undefined),
   pushScrobble: vi.fn(async () => undefined),
+  pushHistoryRemove: vi.fn(async () => undefined),
 });
 
 describe("best-effort trackers (#1437)", () => {
@@ -47,5 +63,27 @@ describe("best-effort trackers (#1437)", () => {
       expect(tracker.pushWatchlistAdd).toHaveBeenCalledWith("p1", item, logger);
       expect(tracker.pushScrobble).toHaveBeenCalledWith("pause", scrobble, logger);
     }
+  });
+
+  it("notes watchlist removals and sends them to the trackers that can take them (#1524)", async () => {
+    const withRemove = { ...fakeTracker("a"), pushWatchlistRemove: vi.fn(async () => undefined) };
+    const withoutRemove = fakeTracker("b");
+    const items = [{ type: "movie" as const, imdbId: "tt4" }];
+    await pushWatchlistRemovalsToTrackers("p1", items, logger, [withRemove, withoutRemove]);
+    expect(recordWatchlistRemovals).toHaveBeenCalledWith("p1", items);
+    expect(withRemove.pushWatchlistRemove).toHaveBeenCalledWith("p1", items[0], logger);
+  });
+
+  it("sends unmarks to every tracker (#1524)", async () => {
+    const trackers = [fakeTracker("a"), fakeTracker("b")];
+    const watch = { type: "episode" as const, seriesImdbId: "tt5", season: 1, episode: 3 };
+    await pushHistoryRemovalsToTrackers("p1", [watch], logger, trackers);
+    for (const tracker of trackers) expect(tracker.pushHistoryRemove).toHaveBeenCalledWith("p1", watch, logger);
+  });
+
+  it("leaves Simkl's watchlist alone, whose removal also wipes history", () => {
+    const [simkl, mdbList] = BEST_EFFORT_TRACKERS;
+    expect(simkl?.pushWatchlistRemove).toBeUndefined();
+    expect(mdbList?.pushWatchlistRemove).toBeDefined();
   });
 });

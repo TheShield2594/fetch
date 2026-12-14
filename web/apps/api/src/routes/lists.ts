@@ -9,7 +9,7 @@ import { mapWithConcurrency } from "../lib/concurrency.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { markDeprecated } from "../lib/deprecation.js";
 import { isTraktConnected, pushTraktWatchlistChange } from "../lib/trakt-client.js";
-import { pushWatchlistAddToTrackers } from "../lib/trackers.js";
+import { pushWatchlistAddToTrackers, pushWatchlistRemovalsToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
   isListLinkProvider,
@@ -1052,6 +1052,8 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
             await pushTraktWatchlistChange("remove", item, request.log, list.profileId);
           }
         })();
+        // Kept out of Simkl's and MDBList's next import, and off MDBList (#1524).
+        void pushWatchlistRemovalsToTrackers(list.profileId, removed, request.log);
       } else if (list.kind === ListKind.custom) {
         for (const item of removed) void pushListLinkChange(list.id, "remove", item, request.log);
       }
@@ -1366,6 +1368,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (list.kind === ListKind.watchlist) {
         const item = { type: type as ListItemType, imdbId: request.params.imdbId };
         await pushTraktWatchlistChange("remove", item, request.log, list.profileId);
+        void pushWatchlistRemovalsToTrackers(list.profileId, [item], request.log);
       } else if (list.kind === ListKind.custom) {
         const item = { type: type as ListItemType, imdbId: request.params.imdbId };
         void pushListLinkChange(list.id, "remove", item, request.log);
@@ -1420,6 +1423,7 @@ const listsRoutes: FastifyPluginAsync = async (app) => {
       if (list.kind === ListKind.watchlist) {
         const item = { type: where.type!, imdbId: request.params.imdbId };
         await pushTraktWatchlistChange("remove", item, request.log, list.profileId);
+        void pushWatchlistRemovalsToTrackers(list.profileId, [item], request.log);
       } else if (list.kind === ListKind.custom) {
         void pushListLinkChange(list.id, "remove", { type: where.type!, imdbId: request.params.imdbId }, request.log);
       }

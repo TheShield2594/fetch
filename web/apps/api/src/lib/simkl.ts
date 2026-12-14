@@ -4,6 +4,7 @@ import { deleteConnection, getConnection, listConnections, saveConnection } from
 import { connectionKvKey } from "./profile-connections.js";
 import { SIMKL_LAST_SYNCED_AT_KEY, SIMKL_PIN_KEY } from "./owner-keys.js";
 import { importTrackerItems, type ImportedWatch, type ImportedWatchlistItem, type ImportSummary } from "./tracker-import.js";
+import { loadTrackerImportSkips, withoutDate } from "./tracker-removals.js";
 import { SIMKL_ID_SOURCES, externalIdsFor } from "./content-id.js";
 import { fetchWithPolicy } from "./http.js";
 
@@ -296,7 +297,7 @@ export const syncSimkl = async (
     },
   });
   const { watches, watchlist, skipped } = projectSimklLibrary(items, startedAt);
-  const imported = await importTrackerItems(profileId, watches, watchlist, logger);
+  const imported = await importTrackerItems(profileId, watches, watchlist, logger, await loadTrackerImportSkips(profileId));
   const summary = { ...imported, skipped: imported.skipped + skipped };
 
   // A minute back, so a change Simkl recorded while this ran is read next time.
@@ -350,6 +351,25 @@ export const pushSimklWatched = async (profileId: string, watch: SimklWatch, log
     await simklRequest("POST", "/sync/history", { token, body: historyBody(watch, ids) });
   } catch (error) {
     logger.warn({ error }, "Simkl history push failed");
+  }
+};
+
+/**
+ * Takes a title (or one episode) off the profile's Simkl history, after it was
+ * unmarked here. There is no watchlist counterpart: Simkl's removal from a
+ * list also wipes the title's history, so a watchlist removal is only noted
+ * (lib/tracker-removals.ts) and kept out of the next import.
+ */
+export const pushSimklHistoryRemove = async (profileId: string, watch: SimklWatch, logger: FastifyBaseLogger): Promise<void> => {
+  if (watch.type === "episode" && (watch.season == null || watch.episode == null)) return;
+  const ids = externalIdsFor(watch.type === "movie" ? watch.imdbId : watch.seriesImdbId, SIMKL_ID_SOURCES);
+  if (!ids) return;
+  try {
+    const token = await tokenFor(profileId);
+    if (!token) return;
+    await simklRequest("POST", "/sync/history/remove", { token, body: historyBody(withoutDate(watch), ids) });
+  } catch (error) {
+    logger.warn({ error }, "Simkl history removal failed");
   }
 };
 

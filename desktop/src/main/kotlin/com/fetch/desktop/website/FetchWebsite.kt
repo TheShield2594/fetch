@@ -729,6 +729,14 @@ class FetchWebsiteState(
 ) {
     var file: WebsiteFile by mutableStateOf(store.load())
         private set
+
+    /**
+     * Why the last save of the sync files (`website.json` or `website-bases.json`) failed, or null
+     * once one succeeds. A waiting change still holds for this run; a restart loses it.
+     */
+    var saveError: String? by mutableStateOf(null)
+        private set
+
     var pairing: WebsitePairing by mutableStateOf(WebsitePairing.EnterAddress)
         private set
 
@@ -1139,6 +1147,8 @@ class FetchWebsiteState(
     private fun save(updated: WebsiteFile) {
         file = updated
         runCatching { store.save(updated) }
+            .onSuccess { saveError = null }
+            .onFailure { saveError = it.message ?: it.javaClass.simpleName }
     }
 
     /**
@@ -1168,6 +1178,8 @@ class FetchWebsiteState(
         if (updated == bases) return
         bases = updated
         runCatching { store.saveBases(updated) }
+            .onSuccess { saveError = null }
+            .onFailure { saveError = it.message ?: it.javaClass.simpleName }
     }
 
     /** Forgets [bases]: signed out, or paired with another account. */

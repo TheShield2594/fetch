@@ -9,6 +9,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +24,43 @@ class FetchWebsiteTest {
         assertEquals("http://192.168.1.25:7000", FetchWebsiteClient.normalizeServerUrl(" 192.168.1.25:7000/ "))
         assertEquals("https://fetch.example.com/api", FetchWebsiteClient.normalizeServerUrl("https://fetch.example.com/api/"))
         assertNull(FetchWebsiteClient.normalizeServerUrl("  "))
+    }
+
+    @Test
+    fun `a waiting change reports a failed save and the next good save clears it`() {
+        val dir = Files.createTempDirectory("web").toFile()
+        val store = WebsiteStore(File(dir, "website.json"))
+        val website = FetchWebsiteState(store, FakeHttp.always(200).client) { 0L }
+
+        assertTrue(dir.setWritable(false))
+        try {
+            val revision = website.markPending("addons:2")
+            assertNotNull("the waiting mark holds for this run", website.pendingRevision("addons:2"))
+            assertNotNull(website.saveError)
+        } finally {
+            dir.setWritable(true)
+        }
+        // Writable again: the next save clears the error.
+        website.clearPending("addons:2", website.pendingRevision("addons:2")!!)
+        assertNull(website.saveError)
+        assertNull(website.pendingRevision("addons:2"))
+    }
+
+    @Test
+    fun `a failed bases save is reported and the next good one clears it`() {
+        val dir = Files.createTempDirectory("web").toFile()
+        val store = WebsiteStore(File(dir, "website.json"))
+        val website = FetchWebsiteState(store, FakeHttp.always(200).client) { 0L }
+        val basesPath = File(dir, "website-bases.json")
+        assertTrue(basesPath.mkdir())
+
+        val generation = website.sessionGeneration
+        website.updateBases(generation) { it.copy(profiles = emptyMap()) }
+        assertNotNull(website.saveError)
+
+        assertTrue(basesPath.delete())
+        website.updateBases(generation) { it.copy(profiles = mapOf(1 to WebsiteProfile(1, "p", "Me"))) }
+        assertNull(website.saveError)
     }
 
     @Test

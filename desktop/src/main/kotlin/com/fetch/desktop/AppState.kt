@@ -60,6 +60,7 @@ import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.SkipPlanner
 import com.fetch.desktop.tracking.ScrobbleAction
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.transformWhile
 import com.fetch.desktop.playback.DesktopAutoPlaySelection
 import com.fetch.desktop.playback.NextEpisodeRules
@@ -651,6 +652,14 @@ class AppState(
     init {
         // Badge packs and how badges show sync through the settings blob, as on TV.
         badges.onChanged = { before, _ -> queueBadgesPush(before) }
+        // A waiting change that couldn't be written to disk is lost on restart: say so once.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { website?.saveError }.collect { error ->
+                if (error != null) {
+                    message = "Couldn't save Fetch website sync state: $error. Changes made while offline may be lost if the app quits."
+                }
+            }
+        }
     }
 
     /**

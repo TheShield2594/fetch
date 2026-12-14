@@ -651,6 +651,14 @@ class FetchWebsiteSyncTest {
         assertNotNull(runCatching { sync.pushHomeLayout(1, SyncHomeCatalogPayload(), emptySet()) }.exceptionOrNull())
         assertNotNull(runCatching { sync.collections(1).push(JsonArray(emptyList())) }.exceptionOrNull())
         assertTrue(fake.sent.none { it.request.method == "PUT" })
+
+        // A slot the website has no profile in isn't written either: the push says so.
+        val none = FakeHttp { request ->
+            if (request.url.encodedPath == "/devices/me/profiles") 200 to profilesJson else 200 to "{}"
+        }
+        val other = paired(none).sync
+        assertFalse(other.collections(3).push(JsonArray(emptyList())))
+        assertTrue(none.sent.none { it.request.method == "PUT" })
     }
 
     @Test

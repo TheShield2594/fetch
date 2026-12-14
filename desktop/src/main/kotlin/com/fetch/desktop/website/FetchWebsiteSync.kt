@@ -502,17 +502,18 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         // Saved as the version after the one last pulled or pushed. When a TV saved in
         // between (a 412), the two lists are merged and that is saved instead, where this
         // used to replace the TV's changes (#669); the merged list comes back on the next pull.
-        override suspend fun push(collections: JsonArray) {
+        override suspend fun push(collections: JsonArray): Boolean {
             val generation = website.sessionGeneration
             // Not being able to ask the website fails the push, so the change stays pending (#1523).
-            val remote = website.profileForPush(slot) ?: return
+            // No website profile in the slot: nothing was written, so it stays pending too (#1534).
+            val remote = website.profileForPush(slot) ?: return false
             val token = website.profileToken(remote.id)
             val base = collectionsBases[remote.id]
             val version = base?.first ?: client.collections(remote.id, token).version
             try {
                 val saved = client.putCollections(remote.id, token, collections, version)
                 collectionsBases.put(remote.id, saved.version to collections, generation)
-                return
+                return true
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412) throw e
             }
@@ -520,6 +521,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             val merged = FetchWebsiteCollectionsMerge.merge(base?.second, collections, current.collections)
             val saved = client.putCollections(remote.id, token, merged, current.version)
             collectionsBases.put(remote.id, saved.version to merged, generation)
+            return true
         }
     }
 

@@ -706,7 +706,8 @@ describe("memory cache invalidation after a mutation", () => {
   });
 
   it("treats every way of recording a watch as one domain", () => {
-    const watchDomain = ["dash:", "history:", "stats:", "calendar:"];
+    // The Shelf's resume points too: a logged watch clears the title's on the server.
+    const watchDomain = ["dash:", "history:", "stats:", "calendar:", "shelf:playback"];
     for (const path of [
       "/watch",
       "/watch/evt-1",

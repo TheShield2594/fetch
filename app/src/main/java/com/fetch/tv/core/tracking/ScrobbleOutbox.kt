@@ -9,6 +9,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -62,7 +64,9 @@ class ScrobbleOutbox internal constructor(
         val provider: TrackingProviderId,
         val event: TrackingScrobbleEvent,
         val watchedAtMs: Long,
-        val attempts: Int = 0
+        val attempts: Int = 0,
+        /** When the last counted attempt failed; attempts closer together than [ATTEMPT_SPACING_MS] count once. */
+        val lastAttemptAtMs: Long = 0L
     )
 
     /** Keeps [event]'s play for [provider] until a replay gets it through. */
@@ -80,6 +84,23 @@ class ScrobbleOutbox internal constructor(
     /** Starts a replay in the background, unless one is running or nothing waits. */
     fun requestDrain() {
         scope.launch { if (entries().isNotEmpty()) drain() }
+    }
+
+    private var retryJob: Job? = null
+
+    /**
+     * While marks wait, tries again every [RETRY_INTERVAL_MS], so a play lost to an outage reaches
+     * the tracker once it is back even if the viewer neither plays anything nor reopens the app.
+     */
+    private fun scheduleRetry() {
+        synchronized(lock) {
+            if (retryJob?.isActive == true) return
+            retryJob = scope.launch {
+                delay(RETRY_INTERVAL_MS)
+                synchronized(lock) { retryJob = null }
+                if (entries().isNotEmpty()) drain()
+            }
+        }
     }
 
     /** Sends every waiting mark once; what fails again waits for the next drain, up to a limit. */
@@ -103,20 +124,33 @@ class ScrobbleOutbox internal constructor(
                     if (sent) {
                         entries.filterNot { it.matches(entry) }
                     } else {
-                        entries.map { if (it.matches(entry)) it.copy(attempts = it.attempts + 1) else it }
+                        // Drains come in bursts (every resume, every scrobble that got through);
+                        // counting each would give up on a play within minutes of an outage.
+                        entries.map {
+                            if (it.matches(entry) && now - it.lastAttemptAtMs >= ATTEMPT_SPACING_MS) {
+                                it.copy(attempts = it.attempts + 1, lastAttemptAtMs = now)
+                            } else {
+                                it
+                            }
+                        }
                     }
                 }
             }
         } finally {
             drainMutex.unlock()
         }
+        if (entries().isNotEmpty()) scheduleRetry()
     }
 
     private suspend fun replay(entry: Entry) {
         val writer = historyWriters.writer(entry.provider)
         val profileId = entry.event.profileId
         if (writer != null && profileId != null) {
-            writer.addToHistory(profileId, listOf(TrackingHistoryItem(entry.event.media, watchedAtEpochMs = entry.watchedAtMs)))
+            // A replay: the first attempt may have been recorded after all, its answer lost.
+            writer.addToHistory(
+                profileId,
+                listOf(TrackingHistoryItem(entry.event.media, watchedAtEpochMs = entry.watchedAtMs, isReplay = true))
+            )
             return
         }
         val scrobbler = providers.provider(entry.provider)?.scrobbler ?: return
@@ -148,6 +182,9 @@ class ScrobbleOutbox internal constructor(
         private const val KEY_ENTRIES = "entries"
         const val MAX_ENTRIES = 200
         const val MAX_ATTEMPTS = 20
+        /** Failures within this of the last counted one don't count again: 20 attempts span a day at least. */
+        const val ATTEMPT_SPACING_MS = 60L * 60 * 1000
+        const val RETRY_INTERVAL_MS = 15L * 60 * 1000
         const val MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
         fun encode(entries: List<Entry>): JsonArray = buildJsonArray {
@@ -156,6 +193,7 @@ class ScrobbleOutbox internal constructor(
                     put("provider", entry.provider.storageId)
                     put("watchedAt", entry.watchedAtMs)
                     put("attempts", entry.attempts)
+                    if (entry.lastAttemptAtMs > 0L) put("lastAttemptAt", entry.lastAttemptAtMs)
                     put("progress", entry.event.progressPercent)
                     entry.event.profileId?.let { put("profileId", it) }
                     put("media", encodeMedia(entry.event.media))
@@ -174,7 +212,8 @@ class ScrobbleOutbox internal constructor(
                     profileId = json["profileId"]?.jsonPrimitive?.intOrNull
                 ),
                 watchedAtMs = json["watchedAt"]?.jsonPrimitive?.longOrNull ?: return null,
-                attempts = json["attempts"]?.jsonPrimitive?.intOrNull ?: 0
+                attempts = json["attempts"]?.jsonPrimitive?.intOrNull ?: 0,
+                lastAttemptAtMs = json["lastAttemptAt"]?.jsonPrimitive?.longOrNull ?: 0L
             )
         }
 

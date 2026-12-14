@@ -57,6 +57,9 @@ class FetchWebsiteTrackingRepository @Inject constructor(
     @Volatile
     private var lastFailureAtMs = 0L
 
+    /** Watches finished on this TV that the website may not show yet; see [PendingWebsiteWatches]. */
+    private val pendingWatches = PendingWebsiteWatches()
+
     val isAuthenticated: StateFlow<Boolean> = store.session
         .map { it != null }
         .stateIn(scope, SharingStarted.Eagerly, store.isPaired)
@@ -130,7 +133,7 @@ class FetchWebsiteTrackingRepository @Inject constructor(
                     }
                     return
                 }
-                _snapshot.value = read
+                _snapshot.value = read?.let { pendingWatches.applyTo(it, System.currentTimeMillis()) }
                 lastFailureAtMs = 0L
             } catch (error: CancellationException) {
                 throw error
@@ -168,6 +171,20 @@ class FetchWebsiteTrackingRepository @Inject constructor(
         }
     }
 
+    /**
+     * Shows [target] as watched on slot [slot]'s snapshot now, before the website has recorded it,
+     * and keeps it there through reads until it has (see [PendingWebsiteWatches]). Its resume
+     * point goes, as on the website.
+     */
+    internal fun markWatchedPending(slot: Int, target: FetchWebsiteTarget, watchedAtMs: Long, name: String?, poster: String?) {
+        val pending = pendingWatches.add(slot, target, watchedAtMs, name, poster, System.currentTimeMillis())
+        mutateFor(slot) { snapshot -> snapshot.withPendingWatch(pending) }
+    }
+
+    /** Forgets pending watches for [targets] on slot [slot]: the user took the watch back. */
+    internal fun clearPendingWatches(slot: Int, targets: Collection<FetchWebsiteTarget>) =
+        pendingWatches.clear(slot, targets)
+
     /** Something changed on the website because of this TV; read it again now. */
     fun invalidate() {
         mutate { it }
@@ -202,7 +219,7 @@ class FetchWebsiteTrackingRepository @Inject constructor(
                     .collectLatest {
                         while (true) {
                             refresh(TrackingRefreshIntent.AUTOMATIC)
-                            delay(POLL_INTERVAL_MS)
+                            delay(nextPollDelayMs(currentSnapshot()?.fetchedAtMs, System.currentTimeMillis()))
                         }
                     }
             }
@@ -240,6 +257,17 @@ class FetchWebsiteTrackingRepository @Inject constructor(
 
     companion object {
         const val POLL_INTERVAL_MS = 60_000L
+
+        /**
+         * Until the held read is [POLL_INTERVAL_MS] old. A fixed minute after each tick let a tick
+         * that found a read from 50 seconds before skip it, leaving the TV up to two minutes behind.
+         */
+        internal fun nextPollDelayMs(fetchedAtMs: Long?, nowMs: Long): Long {
+            if (fetchedAtMs == null || fetchedAtMs <= 0L) return POLL_INTERVAL_MS
+            return (fetchedAtMs + POLL_INTERVAL_MS - nowMs).coerceIn(MIN_POLL_DELAY_MS, POLL_INTERVAL_MS)
+        }
+
+        private const val MIN_POLL_DELAY_MS = 1_000L
         private const val ERROR_RETRY_MS = 30_000L
         private const val CONFLICT_RETRY_MS = 2_000L
     }

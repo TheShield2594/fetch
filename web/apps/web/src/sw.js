@@ -8,6 +8,8 @@ import { clientsClaim } from "workbox-core";
 import {
   API_CACHE_PATH_ALTERNATION,
   API_CACHE_PATH_RE,
+  API_CACHE_ROUTES,
+  cacheTierForPath,
 } from "@fetch/shared/api-cache-routes";
 import { IMAGE_CDN_HOSTS } from "./image-cdn-hosts.mjs";
 import { parseSizedTmdbImage, tmdbImageAtWidth, TMDB_CACHED_WIDTHS } from "./poster-widths";
@@ -159,11 +161,12 @@ registerRoute(
 // never heard of `collection`, `tags` or `anime`, so three sets of
 // read-only routes the API declares cacheable did not work offline.
 //
-// This worker ignores the tier and caches every route in the table. The tier
-// exists to keep per-profile, mutable answers out of the *browser's* HTTP
-// cache, which nothing here can reach into to invalidate; this cache is dropped
-// whole on any mutation and on a profile switch (INVALIDATE_API_CACHE below),
-// so it is not exposed to that hazard.
+// This worker caches every route in the table, and the tier picks how it is
+// read: `metadata` stale-while-revalidate, `revalidate` network-first (see the
+// two routes below). The cache is also dropped whole on any mutation made here
+// and on a profile switch (INVALIDATE_API_CACHE below), but mutations made
+// elsewhere (the TV) never reach it, which is why the per-profile routes go to
+// the network first.
 
 // Used until the API base is known — the same endpoint names under any prefix.
 // Both documented deployments land on the right answer either way; what it
@@ -233,6 +236,20 @@ const isCacheableApiUrl = (url) => {
   return API_CACHE_PATH_RE.test(url.href.slice(apiBase.length).split(/[?#]/)[0]);
 };
 
+// The same table, one tail pattern per route, for telling the tiers apart
+// before the API base is known.
+const TIER_TAIL_RES = API_CACHE_ROUTES.map((route) => ({
+  tier: route.tier,
+  re: new RegExp("(?:^|/)(?:" + route.pattern + ")$"),
+}));
+
+/** The cache tier of a cacheable API URL ("metadata" or "revalidate"); null if it isn't one. */
+const apiCacheTier = (url) => {
+  if (!isCacheableApiUrl(url)) return null;
+  if (!apiBase) return TIER_TAIL_RES.find(({ re }) => re.test(url.pathname))?.tier ?? null;
+  return cacheTierForPath(url.href.slice(apiBase.length).split(/[?#]/)[0]);
+};
+
 // A same-origin API sits under a path on this origin, so opening one of its URLs
 // in a tab is a navigation the shell must not answer — a self-hoster checking
 // /api/health through their proxy should get the API's reply, not the app.
@@ -285,24 +302,38 @@ const scopedCacheKeyPlugin = {
   },
 };
 
+const isApiRead = (url, request) =>
+  request.method === "GET" &&
+  // Same-origin deployments can put the API under a path that collides
+  // with a frontend route (e.g. "/lists" is both an API endpoint and a
+  // React Router route) — only match actual fetch/XHR calls, never page
+  // navigations, or we'd cache HTML as if it were JSON.
+  request.mode !== "navigate" &&
+  request.destination === "";
+
+const apiCachePlugins = () => [
+  scopedCacheKeyPlugin,
+  new CacheableResponsePlugin({ statuses: [200] }),
+  new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 24 * 60 * 60 }),
+];
+
+// Facts about a title: the same for everyone and changed by no one's action,
+// so the cached copy is answered at once and refreshed behind it.
 registerRoute(
-  ({ url, request }) =>
-    request.method === "GET" &&
-    // Same-origin deployments can put the API under a path that collides
-    // with a frontend route (e.g. "/lists" is both an API endpoint and a
-    // React Router route) — only match actual fetch/XHR calls, never page
-    // navigations, or we'd cache HTML as if it were JSON.
-    request.mode !== "navigate" &&
-    request.destination === "" &&
-    isCacheableApiUrl(url),
-  new StaleWhileRevalidate({
-    cacheName: API_CACHE_NAME,
-    plugins: [
-      scopedCacheKeyPlugin,
-      new CacheableResponsePlugin({ statuses: [200] }),
-      new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 24 * 60 * 60 }),
-    ],
-  }),
+  ({ url, request }) => isApiRead(url, request) && apiCacheTier(url) === "metadata",
+  new StaleWhileRevalidate({ cacheName: API_CACHE_NAME, plugins: apiCachePlugins() }),
+  "GET"
+);
+
+// What the profile owns and watches: the network first, the cached copy only
+// when it doesn't answer in time. These change from outside this browser — an
+// episode finished on the TV moves Up next and clears a resume point — and
+// nothing here hears of that to drop the cache. Served stale-first, every read
+// was the one before: a Shelf left open showed the TV's watch a refresh late,
+// and one opened hours later showed yesterday's Up next until its next refresh.
+registerRoute(
+  ({ url, request }) => isApiRead(url, request) && apiCacheTier(url) === "revalidate",
+  new NetworkFirst({ cacheName: API_CACHE_NAME, networkTimeoutSeconds: 4, plugins: apiCachePlugins() }),
   "GET"
 );
 

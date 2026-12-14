@@ -48,6 +48,9 @@ class ScrobbleProfileBindingTest {
     fun `the website scrobble goes to the watching profile's slot`() = runTest {
         val repository = mockk<FetchWebsiteTrackingRepository>(relaxed = true) {
             every { activeSlot() } returns 1
+            // Sent: a relaxed mock's answer for the generic result isn't a Unit, and a watched stop
+            // with no answer at all (no website profile) now fails so the outbox keeps it.
+            coEvery { asProfile<Unit>(any(), any()) } returns Unit
         }
 
         FetchWebsiteTrackingScrobbler(repository, mockk<FetchWebsiteClient>(relaxed = true))

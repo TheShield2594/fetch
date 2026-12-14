@@ -105,6 +105,23 @@ class ScrobbleOutboxTest {
         assertEquals(2, profileId)
         assertEquals(episode, item.media)
         assertEquals(watchedAt, item.watchedAtEpochMs)
+        assertTrue(item.isReplay)
+    }
+
+    @Test
+    fun `a burst of drains during an outage counts as one attempt`() = runBlocking {
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched)
+
+        repeat(ScrobbleOutbox.MAX_ATTEMPTS + 5) {
+            outbox.drain()
+            now += 60_000
+        }
+        assertEquals(1, outbox.entries().single().attempts)
+
+        now += ScrobbleOutbox.ATTEMPT_SPACING_MS
+        outbox.drain()
+        assertEquals(2, outbox.entries().single().attempts)
     }
 
     @Test
@@ -159,7 +176,7 @@ class ScrobbleOutboxTest {
 
     @Test
     fun `entries round-trip through storage`() {
-        val entry = ScrobbleOutbox.Entry(TrackingProviderId.ANILIST, watched, watchedAtMs = 123L, attempts = 4)
+        val entry = ScrobbleOutbox.Entry(TrackingProviderId.ANILIST, watched, watchedAtMs = 123L, attempts = 4, lastAttemptAtMs = 456L)
         val decoded = ScrobbleOutbox.decodeEntry(ScrobbleOutbox.encode(listOf(entry)).single() as kotlinx.serialization.json.JsonObject)
         assertEquals(entry, decoded)
     }

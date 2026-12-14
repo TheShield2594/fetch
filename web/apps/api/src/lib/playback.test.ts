@@ -81,6 +81,17 @@ describe("clearPlaybackProgress", () => {
     });
   });
 
+  it("clears a pause stamped by our clock when the watch is dated by a client a few minutes behind", async () => {
+    prismaMock.playbackProgress.deleteMany.mockResolvedValue({ count: 1 });
+    const before = Date.now();
+    const watchedAt = new Date(before - 4 * 60 * 1000);
+
+    await clearPlaybackProgress(PROFILE_ID, { type: "movie", imdbId: "tt1" }, watchedAt);
+
+    const bound = prismaMock.playbackProgress.deleteMany.mock.calls[0]![0].where.pausedAt.lte as Date;
+    expect(bound.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
   it("swallows a failure so the watch it follows still records", async () => {
     prismaMock.playbackProgress.deleteMany.mockRejectedValue(new Error("db down"));
 

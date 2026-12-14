@@ -54,6 +54,24 @@ class FetchWebsiteTrackingProjectionTest {
     }
 
     @Test
+    fun `a resume point the website still lists is never finished on the TV, however far along`() {
+        // The website clears a point when it records the watch; one it keeps is unwatched there,
+        // and shows under Up next. The TV has to keep it in Continue Watching too.
+        val late = listOf(
+            pausedEpisode.copy(id = "pb-85", episode = 8, progress = 85.0, positionSeconds = 2407),
+            WebsitePlayback(id = "pb-95", type = "movie", imdbId = "tt1", progress = 95.0, pausedAt = "2026-10-20T20:15:00Z")
+        )
+
+        val progress = FetchWebsiteProgressProjection(snapshot(playback = late)).progress
+
+        assertEquals(2, progress.size)
+        progress.forEach { point ->
+            assertFalse(point.isCompleted())
+            assertTrue(point.isInProgress())
+        }
+    }
+
+    @Test
     fun `a resume point with only a percentage resumes by it`() {
         val movie = WebsitePlayback(id = "pb-2", type = "movie", imdbId = "tt1", progress = 42.0, pausedAt = "2026-10-20T20:15:00Z")
 
@@ -300,5 +318,24 @@ class FetchWebsiteTrackingProjectionTest {
         val filmBody = fetchWebsitePlaybackBody(film)!!
         assertEquals("tmdb:603", filmBody["imdbId"]?.jsonPrimitive?.content)
         assertNull(filmBody["poster"])
+    }
+
+    @Test
+    fun `a resume point and a finish land on the key the scrobbles use`() {
+        // A TMDB catalog lists the show; the video it plays carries the series' IMDb id, which the
+        // scrobble stop records the watch under. The resume point has to be on that key too.
+        val episode = WatchProgress(
+            contentId = "tmdb:1399", contentType = "series", name = "A Show", poster = null, backdrop = null, logo = null,
+            videoId = "tt0944947:1:2", season = 1, episode = 2, episodeTitle = null,
+            position = 61_500L, duration = 2_700_000L, lastWatched = 1L
+        )
+        assertEquals("tt0944947", fetchWebsitePlaybackBody(episode)!!["imdbId"]?.jsonPrimitive?.content)
+        assertEquals(FetchWebsiteTarget("tt0944947", 1, 2), episode.websiteWatchedTarget())
+
+        // A bare id on an episode's video is the episode's own, never the series'.
+        assertEquals("tmdb:1399", episode.copy(videoId = "tt1480055").websiteTitleId())
+
+        val film = episode.copy(contentId = "tmdb:603", contentType = "movie", videoId = "tt0133093", season = null, episode = null)
+        assertEquals(FetchWebsiteTarget("tt0133093", null, null), film.websiteWatchedTarget())
     }
 }

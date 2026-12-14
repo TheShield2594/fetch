@@ -7,7 +7,14 @@ import { pushScrobbleToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
-import { resolveProgressPercent, savePlaybackProgress, type PlaybackPosition } from "../lib/playback.js";
+import {
+  SAME_FINISH_WINDOW_MS,
+  WATCHED_PROGRESS_PERCENT,
+  findWatchBetween,
+  resolveProgressPercent,
+  savePlaybackProgress,
+  type PlaybackPosition,
+} from "../lib/playback.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import {
   MAX_IMDB_ID_LENGTH,
@@ -21,7 +28,7 @@ import {
 import type { CheckInData } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
 
-export const SCROBBLE_COMPLETE_THRESHOLD = 80;
+export const SCROBBLE_COMPLETE_THRESHOLD = WATCHED_PROGRESS_PERCENT;
 export const SCROBBLE_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SCROBBLE_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -163,6 +170,49 @@ const checkInBodySchema = {
 function integerOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
+
+/**
+ * A stop with no session to end: its start never arrived (a dropped connection,
+ * or the player resumed a title already past the watched line and so never
+ * started one). Trakt takes such a stop as the whole play, and so does this:
+ * a finished title must not go unrecorded because the request that opened its
+ * session was lost — the TV's Next Up and the website's Up next both move on
+ * from the watch it records. Only a stop that says what it is (its `type`, and
+ * an episode's numbers) and how far it got can stand on its own; any other is
+ * still the 404 it was. The session it returns is made already stopped, so the
+ * stop reads like any other.
+ */
+const sessionlessStop = async (
+  profileId: string,
+  body: { type?: unknown; seriesImdbId?: unknown },
+  imdbId: string,
+  season: number | null,
+  episode: number | null,
+  progress: number | undefined
+) => {
+  if (progress === undefined) return null;
+  if (!Object.values(WatchEventType).includes(body.type as WatchEventType)) return null;
+  const type = body.type as WatchEventType;
+  if (type === WatchEventType.episode && (season == null || episode == null)) return null;
+  const seriesImdbId =
+    type === WatchEventType.episode
+      ? (typeof body.seriesImdbId === "string" && body.seriesImdbId.trim()
+          ? normalizeContentId(body.seriesImdbId)
+          : null) ?? imdbId
+      : null;
+  return prisma.scrobbleSession.create({
+    data: {
+      type,
+      imdbId,
+      seriesImdbId,
+      season: type === WatchEventType.episode ? season : null,
+      episode: type === WatchEventType.episode ? episode : null,
+      status: ScrobbleStatus.stopped,
+      progress,
+      profileId,
+    },
+  });
+};
 
 const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("preHandler", resolveProfile);
@@ -423,7 +473,9 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
   });
 
   type ScrobbleStopBody = {
+    type?: unknown;
     imdbId?: unknown;
+    seriesImdbId?: unknown;
     season?: unknown;
     episode?: unknown;
     progress?: unknown;
@@ -448,9 +500,10 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     const reported = readPosition(body);
     const progress = reported.progress ?? undefined;
 
-    const session = await prisma.scrobbleSession.findFirst({
+    const profileId = requireProfileId(request);
+    const active = await prisma.scrobbleSession.findFirst({
       where: {
-        profileId: requireProfileId(request),
+        profileId,
         imdbId,
         season,
         episode,
@@ -458,16 +511,52 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
       },
     });
 
+    if (!active && progress !== undefined && progress >= SCROBBLE_COMPLETE_THRESHOLD) {
+      // A finished stop with no session open is, more often than not, the
+      // same stop again: a retry whose first answer was lost, or a replay of a
+      // play the client couldn't confirm. A watch of the title recorded within
+      // minutes is that play; recording another would count it twice.
+      const type = body.type === WatchEventType.episode || body.type === WatchEventType.movie ? body.type : null;
+      const seriesId =
+        typeof body.seriesImdbId === "string" && body.seriesImdbId.trim() ? normalizeContentId(body.seriesImdbId) : null;
+      const now = Date.now();
+      const repeated = type
+        ? await findWatchBetween(
+            profileId,
+            { type, imdbId, seriesImdbId: seriesId, season, episode },
+            new Date(now - SAME_FINISH_WINDOW_MS),
+            new Date(now + SAME_FINISH_WINDOW_MS)
+          )
+        : null;
+      if (repeated) {
+        return reply.code(200).send({ session: null, recorded: true, watchEvent: repeated });
+      }
+    }
+
+    const session = active ?? (await sessionlessStop(profileId, body, imdbId, season, episode, progress));
+
     if (!session) return reply.code(404).send({ error: "No active scrobble session found" });
 
     const finalProgress = progress ?? session.progress;
     const watchedAt = new Date();
     const seriesImdbId = session.seriesImdbId;
 
-    const stoppedSession = await prisma.scrobbleSession.update({
-      where: { id: session.id },
-      data: { status: ScrobbleStatus.stopped, progress: finalProgress },
-    });
+    if (active) {
+      // Claimed, not just updated: two stops racing for one session (a retry
+      // overlapping the first) must not both go on to record the watch.
+      const { count } = await prisma.scrobbleSession.updateMany({
+        where: { id: active.id, status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] } },
+        data: { status: ScrobbleStatus.stopped, progress: finalProgress },
+      });
+      if (count === 0) {
+        return reply.code(200).send({
+          session: { id: active.id, status: ScrobbleStatus.stopped, progress: finalProgress },
+          recorded: false,
+          watchEvent: null,
+        });
+      }
+    }
+    const stoppedSession = { id: session.id, status: ScrobbleStatus.stopped };
 
     let watchEvent = null;
     if (finalProgress >= SCROBBLE_COMPLETE_THRESHOLD) {

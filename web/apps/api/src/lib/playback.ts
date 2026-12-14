@@ -119,6 +119,38 @@ export const savePlaybackProgress = async (
 };
 
 /**
+ * How far a client's clock may be from ours, and how long after a finish a
+ * second report of it still counts as the same finish. A TV replaying a
+ * watch it couldn't confirm, a stop sent twice, a progress save that was
+ * queued behind the stop: each lands within minutes of the finish it repeats.
+ */
+/** The share of a title played that counts as watching it: a stop at or past it records a watch. */
+export const WATCHED_PROGRESS_PERCENT = 80;
+
+export const SAME_FINISH_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * A dated watch of [target] (a film, or one episode) between [from] and [to],
+ * the latest one. What tells a repeated report of a finish from a new play.
+ */
+export const findWatchBetween = async (profileId: string, target: PlaybackTarget, from: Date, to: Date) => {
+  const resolved = resolvePlaybackTarget(target);
+  if (!resolved) return null;
+  return prisma.watchEvent.findFirst({
+    where: {
+      profileId,
+      type: resolved.type,
+      // Episodes are stored against the series, as resume points are.
+      imdbId: resolved.imdbId,
+      ...(resolved.type === WatchEventType.episode ? { season: resolved.season, episode: resolved.episode } : {}),
+      dateUnknown: false,
+      watchedAt: { gte: from, lte: to },
+    },
+    orderBy: { watchedAt: "desc" },
+  });
+};
+
+/**
  * Clears the resume point for a title once it has been watched.
  *
  * `watchedAt` bounds it: a watch recorded with an older date — a Trakt history
@@ -137,8 +169,15 @@ export const clearPlaybackProgress = async (
   const resolved = resolvePlaybackTarget(target);
   if (!resolved) return;
   try {
+    // A watch dated by a client clock a few minutes behind ours still clears
+    // the pause we stamped with our own clock just before it.
+    const now = Date.now();
+    const bound =
+      Math.abs(now - watchedAt.getTime()) <= SAME_FINISH_WINDOW_MS && now > watchedAt.getTime()
+        ? new Date(now)
+        : watchedAt;
     await prisma.playbackProgress.deleteMany({
-      where: { profileId, key: resolved.key, pausedAt: { lte: watchedAt } },
+      where: { profileId, key: resolved.key, pausedAt: { lte: bound } },
     });
   } catch (error) {
     log?.warn(error, "Failed to clear playback progress after a watch");

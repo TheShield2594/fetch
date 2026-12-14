@@ -216,6 +216,23 @@ describe("ShelfPage", () => {
     }
   });
 
+  // An episode finished on the TV shows here without touching the page.
+  it("follows a watch made elsewhere while left open, and at once when told watch state changed", async () => {
+    getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
+    getPlayback.mockResolvedValueOnce({ playback: [paused()] });
+    renderShelf();
+    const section = await screen.findByRole("region", { name: "Up next" });
+    expect(within(section).getByText("72 min left")).toBeInTheDocument();
+    const playbackCalls = getPlayback.mock.calls.length;
+
+    // The TV finished it: the website no longer has the resume point.
+    getPlayback.mockResolvedValue({ playback: [] });
+    const { WATCH_STATE_STALE_EVENT } = await import("../api");
+    window.dispatchEvent(new Event(WATCH_STATE_STALE_EVENT));
+    await waitFor(() => expect(getPlayback).toHaveBeenCalledTimes(playbackCalls + 1));
+    await waitFor(() => expect(screen.queryByText("72 min left")).not.toBeInTheDocument());
+  });
+
   it("asks again on a return visit when one of its questions failed", async () => {
     getListItems.mockResolvedValue({ items: [item("tt1", "Understudy")] });
     getPlayback.mockRejectedValueOnce(new Error("down"));

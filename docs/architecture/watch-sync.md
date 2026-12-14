@@ -1,0 +1,174 @@
+# Watch sync: the contract
+
+How a play on the TV (or desktop) reaches the Fetch website and back, and the rules that keep
+every surface showing the same Continue Watching and Next Up. Read this **before changing
+anything listed under "Where it lives"**. The design was reviewed end to end in December 2026
+and every rule below exists because breaking it caused a visible bug. Change one only with a
+reason this document doesn't already answer, and update this document in the same change.
+
+## What "in sync" means
+
+- Finish an episode on the TV: the TV's Next Up moves to the next episode **at once**, and the
+  website's Up next shows it within **30 seconds** while the page is open (at once on returning
+  to the tab).
+- Pause on the TV: the website lists the resume point within 30 seconds; the TV shows it at once.
+- Mark, unmark or finish something on the website: the TV follows within **about a minute**
+  (its poll), at once after the TV's own writes.
+- A finish is counted **once**, however many times a client reports it, and is **never lost**:
+  a report that fails is kept and sent again.
+- The TV and the website show the **same** titles in Continue Watching / Up next for the website
+  source. Neither hides something the other shows.
+
+## The moving parts
+
+```
+TV player ──scrobble start/pause/stop──▶ API /scrobble/*  ──▶ WatchEvent, PlaybackProgress,
+   │        PUT /playback (resume point)  ▲                     SeriesProgress (Up next)
+   │        POST /watch (marks, replays)  │
+   │                                      │ GET /playback, /watch/state (TV poll, 60 s)
+   ▼                                      │
+TV snapshot (FetchWebsiteTrackingRepository) ◀──────────┘
+   + optimistic edits + pending watches           Website (React) reads the same API:
+                                                  Shelf / Discover, 30 s while visible,
+                                                  at once on return or on its own writes
+```
+
+### Thresholds (do not "align" them; they are deliberately different)
+
+| Rule | Value | Where |
+| --- | --- | --- |
+| Server records a watch on a scrobble stop at | **80%** | `WATCHED_PROGRESS_PERCENT` (api `lib/playback.ts`), `SCROBBLE_COMPLETE_THRESHOLD` |
+| TV treats its own playback as finished at | **90%, or about 3 min left** | `WatchProgress.isCompleted` (shared) |
+| A website resume point is finished on the TV | **never** (only a recorded watch finishes it) | `FETCH_WEBSITE_RESUME_POINTS_NEVER_FINISHED` |
+| Trackers' watched line for the outbox | 80% | `TRACKING_WATCHED_PERCENT` |
+
+Why: the website keeps a resume point only while the title is unwatched (recording a watch
+clears it) and lists every one it keeps. If the TV judged those by 80% or 90%, an 85% point
+would show on the website and not on the TV. Between 80% and 90% the TV's player keeps the
+title "in progress" locally while the stop records the watch on the website; on the website
+source the website's answer wins, so both show the next episode.
+
+### Keys: one title, one key
+
+The website keys a film by its id and an episode by its **series** id plus season/episode. The
+id is the IMDb id when one is known, otherwise a prefixed id (`tmdb:603`, `kitsu:1376`).
+Scrobbles, resume points, pending marks and history writes must all land on the **same** key,
+or a resume point is never cleared by the watch that finishes it.
+
+- Scrobbles / history: `TrackingMediaReference.websiteTarget()` (app). A film from an anime
+  catalog (kind ANIME, catalog type `movie`) is a film.
+- Resume points / pending marks / optimistic rows: `WatchProgress.websiteTitleId()` (shared):
+  the title's IMDb id, else the series IMDb id from a `<series>:<s>:<e>` video id (or a film's
+  bare IMDb video id), else the title's own id. A title the website can't key stays local.
+
+## Rules, by surface
+
+### Server (web/apps/api)
+
+1. **A finish counts once.** Same-UTC-day plays of a title increment `plays`. On top of that,
+   within `SAME_FINISH_WINDOW_MS` (15 min):
+   - a stop that loses the race for its session (`updateMany` claim) records nothing;
+   - a finished stop with no open session, when the title has a dated watch within 15 min,
+     answers that watch (a retried stop whose first answer was lost);
+   - `POST /watch` with `replay: true` answers an existing play within 15 min of `watchedAt`.
+2. **A finished stop whose start never arrived is still recorded** (`sessionlessStop`), when it
+   carries `type` (and season/episode for an episode).
+3. **A late resume point can't resurrect a finish.** `PUT /playback` at ≥80% within 15 min of a
+   watch of the same title is not saved and answers `{ playback: null }`.
+4. **Recording a watch clears the resume point** saved before it, tolerating a client clock up
+   to 15 min behind ours (`clearPlaybackProgress`). Reads also drop resume points a later watch
+   has overtaken (`withoutOvertakenPlayback`), which covers imports.
+5. `/watch/state` reports each title's latest watch. "Date unknown" plays carry the time the
+   client chose for ordering; the website's own Up next orders by the same time, so both agree.
+
+### TV (app/, shared/)
+
+1. **Finishing is instant.** When the player's progress is finished (`isCompleted`), the website
+   provider does **not** PUT a 100% resume point; it adds a **pending watch**
+   (`PendingWebsiteWatches`, 20 min TTL, 10 min clock skew) to the snapshot. Every read re-applies
+   pending watches until the website shows the watch, so a poll landing before the stop can't
+   take the mark (and Next Up's step) back off screen.
+2. **The stop records the watch.** The scrobble STOP goes to the website with the event's own
+   profile slot. If it fails, or the TV has no website profile to send it as, it **throws**, so
+   `ScrobbleOutbox` keeps it.
+3. **The outbox never silently drops a play.** Replays go through the history writer with the
+   original time and `replay: true`. Failures within an hour count as one attempt (20 attempts,
+   30 days max); a retry runs every 15 minutes while entries wait, and on resume and after any
+   scrobble that got through.
+4. **The website overrules local marks on the website source.** Next Up does not skip episodes
+   the TV marked locally (`localEpisodesWatchedSinceSeed`) when the progress source is the
+   website: the snapshot already carries this TV's marks, and an unmark on the website must win.
+5. **Website → TV within a minute.** While a screen collects website state the repository reads
+   when the held read turns 60 s old (`nextPollDelayMs`), at once on a profile switch or sign-in,
+   and 2 s after a conflicting write (`mutationGeneration`).
+6. **Writes are per profile slot.** History edits, pending marks and optimistic edits apply to
+   the slot that made them (`mutateFor`), never to whichever profile is active later.
+7. A resume-point PUT that fails is forgotten by `RemoteProgressWriteDeduplicator`, so the same
+   position saved again is sent.
+
+### Website (web/apps/web)
+
+1. **Network first for watch state.** The service worker serves per-profile watch routes
+   (tier `revalidate` in `packages/shared/src/api-cache-routes.ts`) network-first with a 4 s
+   timeout, falling back to cache only offline. Metadata stays stale-while-revalidate.
+2. **Shelf and Discover follow changes made elsewhere**: `useRefreshWhileVisible` (30 s while the
+   tab is visible and online, skipped when the data is under 15 s old), `useRefreshOnReturn`, and
+   `WATCH_STATE_STALE_EVENT` (raised by `markWatchStateStale` after the website's own writes) for
+   an immediate re-read.
+3. **No stale read overwrites a fresh write.** Marks, dismissals and their Undo cancel any
+   in-flight watch-state read (`cancelWatchStateRead`, generation counter) before applying.
+4. Watch-domain invalidation clears `shelf:playback` along with progress and history.
+
+### Desktop (desktop/)
+
+Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
+before each read as a dated watch with `replay: true` (lost if the app quits first).
+
+## Known limits (accepted, not bugs)
+
+- A Trakt play can count twice if only the TV's own Trakt call fails and the outbox replays it
+  while the website's Trakt push also succeeded.
+- Right after finishing, Next Up can show for a moment without the next episode's artwork while
+  metadata loads.
+- The TV keeps polling while a screen collects website state, including on a backgrounded app
+  that keeps the flow alive.
+- Media-server items (`srv1` ids) never reach the website; they stay on the device.
+- The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
+  profile shows nothing until the PIN is entered again.
+- The desktop's unsent-watch queue is in memory only.
+- On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
+  mark.
+
+## Where it lives
+
+- API: `web/apps/api/src/routes/{scrobble,playback,watch}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
+- Website: `web/apps/web/src/sw.js`, `src/api/runtime.ts`, `src/pages/{ShelfPage,DiscoverPage}.tsx`,
+  `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
+- Shared (TV + desktop): `shared/src/main/kotlin/com/fetch/tv/data/website/*`,
+  `shared/.../domain/model/WatchProgress.kt`
+- TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository}.kt`,
+  `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
+  `app/.../ui/screens/home/HomeViewModelContinueWatching.kt`
+- Desktop: `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`
+
+## Tests that guard it (run all of them after any change here)
+
+```bash
+cd web/apps/api && npx vitest run src/routes/scrobble.test.ts src/routes/playback.test.ts src/routes/watch.test.ts src/lib/playback.test.ts src/lib/watch-event.test.ts
+```
+
+```bash
+cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx src/hooks src/api
+```
+
+```bash
+./gradlew :shared:test --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*'
+```
+
+```bash
+./gradlew :app:testDebugUnitTest --tests '*FetchWebsite*' --tests '*ScrobbleOutbox*'
+```
+
+```bash
+./gradlew :desktop:test --tests '*FetchWebsite*'
+```

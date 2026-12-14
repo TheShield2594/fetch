@@ -21,6 +21,7 @@ import { loadErrorMessage } from "../utils/loadError";
 import { useAccount } from "../hooks/useAccount";
 import { useCachedState } from "../hooks/useCachedState";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
+import { useRefreshWhileVisible, WATCH_STATE_REFRESH_MS } from "../hooks/useRefreshWhileVisible";
 import { allFresh, getCacheScope, isFresh, readCache } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { endCheckinOrToast } from "../utils/checkout";
@@ -599,6 +600,17 @@ export function DiscoverPage() {
   // asks again, as on mount (#1104). One refresh at a time, ended with the page.
   const returnLoad = useRef<AbortController | null>(null);
   useEffect(() => () => returnLoad.current?.abort(), []);
+  // Left open on screen beside the TV: the watch state (Up next, what is
+  // playing) is asked again every half minute, so an episode finished on the
+  // TV moves its show on without a reload. Only that; the other sections
+  // follow on return as before.
+  useRefreshWhileVisible(() => {
+    if (allFresh(MAIN_LOAD_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
+    returnLoad.current?.abort();
+    const controller = new AbortController();
+    returnLoad.current = controller;
+    void load(controller.signal);
+  });
   useRefreshOnReturn(() => {
     if (!allFresh(MAIN_LOAD_KEYS)) {
       returnLoad.current?.abort();

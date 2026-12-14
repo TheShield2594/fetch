@@ -39,6 +39,7 @@ import { useCachedState } from "../hooks/useCachedState";
 import { allFresh, invalidate } from "../utils/dataCache";
 import { useToast } from "../hooks/useToast";
 import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
+import { useRefreshWhileVisible, WATCH_STATE_REFRESH_MS } from "../hooks/useRefreshWhileVisible";
 import { useMarkNextEpisode } from "../hooks/useMarkNextEpisode";
 import { WatchDateModal } from "../components/media-detail/LazyWatchDateModal";
 import type { WatchWhen } from "../components/media-detail/detailPanelUtils";
@@ -133,6 +134,9 @@ const OPENING_LOAD_KEYS = [
   CHECKIN_CACHE_KEY,
   LAST_EVENT_CACHE_KEY,
 ] as const;
+
+/** What a watch on the TV changes: Up next, the resume points, what is playing and the newest watch. */
+const WATCH_STATE_KEYS = [PROGRESS_CACHE_KEY, PLAYBACK_CACHE_KEY, CHECKIN_CACHE_KEY, LAST_EVENT_CACHE_KEY] as const;
 
 /* ─── The filter row ───────────────────────────────────────── */
 
@@ -467,6 +471,42 @@ export function ShelfPage() {
   // TV meanwhile (#1104).
   useRefreshOnReturn(() => {
     if (!allFresh(OPENING_LOAD_KEYS)) void load();
+  });
+
+  /*
+   * Left open on screen beside the TV, the Shelf asks for its watch state again
+   * every half minute: Up next, the resume points and what is playing, so an
+   * episode finished (or started) on the TV shows here without a reload. The
+   * lists and the library aren't asked; a watch doesn't change them. One read
+   * at a time, and a failure leaves what is shown.
+   */
+  const watchStateAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => watchStateAbort.current?.abort(), []);
+  useRefreshWhileVisible(() => {
+    if (allFresh(WATCH_STATE_KEYS, WATCH_STATE_REFRESH_MS / 2)) return;
+    if (watchStateAbort.current && !watchStateAbort.current.signal.aborted) return;
+    const controller = new AbortController();
+    watchStateAbort.current = controller;
+    const { signal } = controller;
+    void Promise.all([
+      api.getSeriesProgress(signal),
+      api.getPlayback(signal),
+      api.getCheckin(signal),
+      api.getWatchHistory(1, 0, { signal }),
+    ])
+      .then(([progressRes, playbackRes, checkinRes, historyRes]) => {
+        if (signal.aborted) return;
+        setProgress(progressRes ?? []);
+        setPlayback(playbackRes.playback ?? []);
+        setCheckin(checkinRes.checkin);
+        setLastEvent(historyRes[0] ?? null);
+      })
+      .catch(() => {
+        /* keep what is shown; the next tick asks again */
+      })
+      .finally(() => {
+        if (watchStateAbort.current === controller) watchStateAbort.current = null;
+      });
   });
 
   /*

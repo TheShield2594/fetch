@@ -13,6 +13,11 @@ import kotlinx.serialization.json.put
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import com.fetch.tv.data.mdblist.MdbListPagination
+import com.fetch.tv.data.mdblist.flag
+import com.fetch.tv.data.mdblist.mdbListImageUrl
+import com.fetch.tv.data.mdblist.number
+import com.fetch.tv.data.mdblist.text
 
 /**
  * A title's ids on MDBList, as the TV's `MdbListIds`. MDBList matches on any of them, so titles
@@ -282,17 +287,14 @@ class MdbListSyncClient(private val http: MdbListHttp) {
             if (!seen.add(query)) return
             val payload = http.get(path, auth, query).json().obj()
             read(payload)
-            val pagination = payload["pagination"] as? JsonObject ?: payload
-            val cursor = pagination.text("next_cursor")
-            val offset = pagination.number("offset")
-            val limit = pagination.number("limit")
-            val total = pagination.number("total")
-            val hasMore = pagination.flag("has_more") ?: (offset != null && limit != null && total != null && offset + limit < total)
+            val pagination = MdbListPagination.of(payload)
+            val cursor = pagination.cursor
+            val next = pagination.nextOffset
             query = when {
                 // As on TV, the cursor replaces `since`: it already carries where the journal resumes.
                 cursor != null -> initial.minus("since") + mapOf("limit" to "1000", "cursor" to cursor)
-                hasMore && offsets && offset != null && limit != null -> initial + mapOf("limit" to "1000", "offset" to (offset + limit).toString())
-                hasMore && !offsets -> invalid()
+                pagination.hasMore && offsets && next != null -> initial + mapOf("limit" to "1000", "offset" to next.toString())
+                pagination.hasMore && !offsets -> invalid()
                 else -> return
             }
         }
@@ -373,8 +375,8 @@ class MdbListSyncClient(private val http: MdbListHttp) {
             if (!isMovie && (season == null || season < 0 || number == null || number < 1)) return null
             return MdbListPlayback(
                 ids, isMovie, parent.text("title", "name"), season, number, episode?.text("title", "name"), progress, updated,
-                poster = imageUrl(parent.text("poster"), "w500"),
-                backdrop = imageUrl(parent.text("backdrop", "background"), "w1280")
+                poster = mdbListImageUrl(parent.text("poster"), "w500"),
+                backdrop = mdbListImageUrl(parent.text("backdrop", "background"), "w1280")
             )
         }
 
@@ -399,14 +401,6 @@ class MdbListSyncClient(private val http: MdbListHttp) {
             if (kind in setOf(MdbListJournalEntry.Kind.SEASON, MdbListJournalEntry.Kind.EPISODE) && (season == null || season < 0)) throw MdbListJournalExpired()
             if (kind == MdbListJournalEntry.Kind.EPISODE && (episode == null || episode < 1)) throw MdbListJournalExpired()
             return MdbListJournalEntry(kind, ids, removed, actionAt, season, episode)
-        }
-
-        /** The TV's `mdbListImageUrl`: a full URL, or a TMDB path. */
-        internal fun imageUrl(value: String?, size: String): String? = when {
-            value == null -> null
-            value.startsWith("https://") || value.startsWith("http://") -> value
-            value.startsWith('/') && !value.startsWith("//") -> "https://image.tmdb.org/t/p/$size$value"
-            else -> null
         }
     }
 }

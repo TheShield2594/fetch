@@ -80,8 +80,10 @@ if (!probeLocalStorage()) {
 // stand-in: there is nothing to scroll and nothing asserts that there was.
 window.scrollTo = () => {};
 
-// Likewise absent from jsdom; components read it to honour reduced motion.
-window.matchMedia ??= ((query: string) => ({
+// Components read it to honour reduced motion and the system theme. Always replaced:
+// jsdom 31.2 ships its own, which matches (prefers-color-scheme: light), and the tests
+// assume a device that matches no query (dark, motion allowed).
+window.matchMedia = ((query: string) => ({
   matches: false,
   media: query,
   onchange: null,

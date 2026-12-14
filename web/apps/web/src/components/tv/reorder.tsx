@@ -228,7 +228,14 @@ export function useDragReorder(
       if (!handle || handle.hasAttribute("disabled")) return;
       event.preventDefault();
       const row = event.currentTarget;
-      row.setPointerCapture?.(event.pointerId);
+      // Capture keeps the moves coming if the finger strays off the row; without it the drag
+      // still works. It throws NotFoundError for a pointer that is no longer active (lifted
+      // before this ran, or a synthetic one), which must not abort the pick-up.
+      try {
+        row.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Not capturing.
+      }
       pointer.current = { id: event.pointerId, from: index, over: index, row, x: event.clientX, y: event.clientY };
       setDragIndex(index);
       setDragOverIndex(index);

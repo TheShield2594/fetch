@@ -941,7 +941,7 @@ class TraktProgressService @Inject constructor(
             .filter { item ->
                 val sameContent = normalizeContentId(item.show?.ids) == target
                 val sameEpisode = if (season != null && episode != null) {
-                    item.episode?.season == season && item.episode.number == episode
+                    item.episode?.season == season && item.episode?.number == episode
                 } else {
                     true
                 }
@@ -2765,8 +2765,9 @@ class TraktProgressService @Inject constructor(
     // and often missing for anime. Resolve TMDB → IMDB before sending history requests
     // so Trakt can match the content even when the TMDB link isn't set up in its DB.
     private suspend fun enrichWithImdb(ids: TraktIdsDto, contentType: String): TraktIdsDto {
-        if (ids.tmdb == null || !ids.imdb.isNullOrBlank()) return ids
-        val imdb = tmdbService.tmdbToImdb(ids.tmdb, contentType) ?: return ids
+        val tmdb = ids.tmdb
+        if (tmdb == null || !ids.imdb.isNullOrBlank()) return ids
+        val imdb = tmdbService.tmdbToImdb(tmdb, contentType) ?: return ids
         return ids.copy(imdb = imdb)
     }
 

@@ -51,17 +51,28 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     /** The website's profiles in this computer's slots, read afresh. */
     suspend fun profiles(): List<WebsiteProfile> = client.profiles().also { website.profiles = it }
 
-    /** The website's profiles as this computer last took them ([agreeProfiles]), by slot; null before then. */
-    @Volatile
-    private var profilesBase: Map<Int, WebsiteProfile>? = null
+    /**
+     * The website's profiles as this computer last took them ([agreeProfiles]), by slot; null
+     * before then. Kept across restarts with the other bases ([FetchWebsiteState.bases], #1530).
+     */
+    private val profilesBase: Map<Int, WebsiteProfile>? get() = website.bases.profiles
 
     /**
      * This computer now has [remote], the website's whole profile list: a later push sends only
      * what changed here since (#1522), and each slot is known to hold the profile it holds now (#1521).
      */
     fun agreeProfiles(remote: List<WebsiteProfile>) {
-        profilesBase = remote.associateBy { it.slot }
-        sentSincePull.clear()
+        val ids = remote.mapTo(HashSet()) { it.id }
+        website.updateBases { bases ->
+            bases.copy(
+                profiles = remote.associateBy { it.slot },
+                sentSincePull = emptyMap(),
+                // A website profile no longer in a slot here has nothing left to merge with.
+                addons = bases.addons.filterKeys { it in ids },
+                home = bases.home.filterKeys { it in ids },
+                collections = bases.collections.filterKeys { it in ids }
+            )
+        }
         website.setSlotProfileIds(remote)
     }
 
@@ -70,7 +81,22 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * [profilesBase] when comparing, so undoing a change already sent is sent too. Only what was
      * sent: a field changed elsewhere isn't taken until the pull applies it here.
      */
-    private val sentSincePull = java.util.concurrent.ConcurrentHashMap<Int, JsonObject>()
+    private val sentSincePull = BaseMap<Int, JsonObject, JsonObject>({ it.sentSincePull }, { b, m -> b.copy(sentSincePull = m) }, { it }, { it })
+
+    /**
+     * One kind of base in [FetchWebsiteState.bases], read and changed like a map: what is set is
+     * saved at once, so it is still there after a restart (#1530).
+     */
+    private inner class BaseMap<K, V, S>(
+        private val read: (SyncBases) -> Map<K, S>,
+        private val write: (SyncBases, Map<K, S>) -> SyncBases,
+        private val toStored: (V) -> S,
+        private val fromStored: (S) -> V
+    ) {
+        operator fun get(key: K): V? = read(website.bases)[key]?.let(fromStored)
+
+        operator fun set(key: K, value: V) = website.updateBases { write(it, read(it) + (key to toStored(value))) }
+    }
 
     /**
      * The slots of [remote] whose website profile isn't the one this computer last saw there: it
@@ -237,7 +263,9 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     }
 
     /** Per website profile: the version and addon list this computer last agreed on with the website. */
-    private val addonsBases = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<RemoteAddon>>>()
+    private val addonsBases = BaseMap<String, Pair<Int, List<RemoteAddon>>, VersionedAddons>(
+        { it.addons }, { b, m -> b.copy(addons = m) }, { VersionedAddons(it.first, it.second) }, { it.version to it.addons }
+    )
 
     /** Per website profile: the list last read, until this computer holds it ([agreeAddons]). */
     private val pulledAddons = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<RemoteAddon>>>()
@@ -390,7 +418,9 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     }
 
     /** Per website profile: the version and Home rows this computer last agreed on with the website. */
-    private val homeBases = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<WebsiteHomeRow>>>()
+    private val homeBases = BaseMap<String, Pair<Int, List<WebsiteHomeRow>>, VersionedRows>(
+        { it.home }, { b, m -> b.copy(home = m) }, { VersionedRows(it.first, it.second) }, { it.version to it.rows }
+    )
 
     /** Per website profile: the layout last read, until this computer holds it ([agreeHomeLayout]). */
     private val pulledHome = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<WebsiteHomeRow>>>()
@@ -418,8 +448,15 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 throw e
             }
             if (current.updatedAt == null) return null
-            collectionsBases[remote.id] = current.version to current.collections
+            // Not the base yet: a list read but not applied (a change here was waiting) mustn't
+            // be what the next push is merged against.
+            pulledCollections[remote.id] = current.version to current.collections
             return current.collections
+        }
+
+        override suspend fun agree() {
+            val remote = website.profileFor(slot) ?: return
+            pulledCollections.remove(remote.id)?.let { collectionsBases[remote.id] = it }
         }
 
         // Saved as the version after the one last pulled or pushed. When a TV saved in
@@ -446,7 +483,12 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     }
 
     /** Per website profile: the version and collections last pulled from or pushed to the website. */
-    private val collectionsBases = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, JsonArray>>()
+    private val collectionsBases = BaseMap<String, Pair<Int, JsonArray>, VersionedCollections>(
+        { it.collections }, { b, m -> b.copy(collections = m) }, { VersionedCollections(it.first, it.second) }, { it.version to it.collections }
+    )
+
+    /** Per website profile: the collections last read, until this computer holds them ([CollectionsRemote.agree]). */
+    private val pulledCollections = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, JsonArray>>()
 
     // --- Report ---
 

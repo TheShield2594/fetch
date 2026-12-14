@@ -552,6 +552,7 @@ class FetchWebsiteSyncTest {
         }
         val remote = paired(fake).sync.collections(1)
         remote.pull()
+        remote.agree()
         stored = """[{"id":"y","title":"Y"},{"id":"x","title":"X"}]"""
         version = 2
 
@@ -810,6 +811,162 @@ class FetchWebsiteSyncTest {
         assertNotNull(website.pendingRevision(addons))
         website.clearPending(addons, next)
         assertNull(website.pendingRevision(addons))
+    }
+
+    // --- What was agreed survives a restart (#1530) ---
+
+    private fun pairedAt(file: File, fake: FakeHttp): FetchWebsiteState {
+        if (!file.exists()) WebsiteStore(file).save(WebsiteFile(WebsiteSession("http://web.test", "tok", "PC")))
+        return FetchWebsiteState(WebsiteStore(file), fake.client) { 0L }
+    }
+
+    private fun websiteFile(): File = File(Files.createTempDirectory("web").toFile(), "website.json")
+
+    @Test
+    fun `an addon change still waiting after a restart merges with what a TV added meanwhile`() = runBlocking {
+        var stored = """[{"manifestUrl":"https://a.example/manifest.json"}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/profiles/p-main/addons" -> 404 to "{}"
+                request.method == "GET" -> 200 to """{"addons":$stored,"updatedAt":"2026-01-01T00:00:00Z","version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict","addons":$stored,"version":$version}"""
+                else -> {
+                    stored = json(body(request))["addons"].toString()
+                    version += 1
+                    200 to """{"addons":$stored,"updatedAt":"2026-01-02T00:00:00Z","version":$version}"""
+                }
+            }
+        }
+        val file = websiteFile()
+        val before = pairedAt(file, fake).sync
+        before.addons(1)
+        before.agreeAddons(1)
+        // Offline, A was switched off here; meanwhile a TV added B. Then this computer restarted.
+        stored = """[{"manifestUrl":"https://a.example/manifest.json"},{"manifestUrl":"https://b.example/manifest.json"}]"""
+        version = 2
+        val after = pairedAt(file, fake).sync
+
+        val pushed = after.pushAddons(1) { agreed -> agreed.map { it.copy(enabled = false) } }
+
+        assertEquals(WebsitePush.MERGED, pushed)
+        val saved = FetchWebsiteMappings.toRemoteAddons(Json.decodeFromString<List<WebsiteAddon>>(stored))
+        assertEquals(listOf("https://a.example" to false, "https://b.example" to true), saved.map { it.url to it.enabled })
+        assertEquals(listOf("\"1\"", "\"2\""), fake.sent.filter { it.request.method == "PUT" }.map { it.request.header("If-Match") })
+    }
+
+    @Test
+    fun `a Home row change still waiting after a restart keeps the row a TV hid meanwhile`() = runBlocking {
+        var stored = """[{"key":"addon:com.a:movie:top"},{"key":"addon:com.b:movie:top"},{"key":"continue-watching","source":"builtin"}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/profiles/p-main/home-layout" -> 404 to "{}"
+                request.method == "GET" -> 200 to """{"rows":$stored,"version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict"}"""
+                else -> {
+                    stored = json(body(request))["rows"].toString()
+                    version += 1
+                    200 to """{"rows":$stored,"version":$version}"""
+                }
+            }
+        }
+        val a = SyncCatalogItem("com.a", "movie", "top", order = 0)
+        val b = SyncCatalogItem("com.b", "movie", "top", order = 1)
+        val file = websiteFile()
+        val before = pairedAt(file, fake).sync
+        before.pullHomeLayout(1, SyncHomeCatalogPayload(items = listOf(a, b)), setOf("com.a", "com.b"))
+        before.agreeHomeLayout(1)
+        stored = """[{"key":"addon:com.a:movie:top"},{"key":"addon:com.b:movie:top","hidden":true},{"key":"continue-watching","source":"builtin"}]"""
+        version = 2
+        val after = pairedAt(file, fake).sync
+
+        val pushed = after.pushHomeLayout(1, SyncHomeCatalogPayload(items = listOf(b.copy(order = 0), a.copy(order = 1))), setOf("com.a", "com.b"))
+
+        assertEquals(WebsitePush.MERGED, pushed)
+        val rows = Json.parseToJsonElement(stored).jsonArray.map { it.jsonObject }
+        assertEquals(listOf("addon:com.b:movie:top", "addon:com.a:movie:top", "continue-watching"), rows.map { it["key"]!!.jsonPrimitive.content })
+        assertEquals("true", rows[0]["hidden"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `collections still waiting after a restart merge with a TV's newer save, and a list read but not applied isn't the base`() = runBlocking {
+        var stored = """[{"id":"y","title":"Y"}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/collections" -> 404 to "{}"
+                request.method == "GET" ->
+                    200 to """{"collections":$stored,"updatedAt":"2026-01-01T00:00:00Z","version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict","version":$version}"""
+                else -> {
+                    stored = (Json.parseToJsonElement(body(request)) as JsonObject)["collections"].toString()
+                    version += 1
+                    200 to """{"collections":$stored,"updatedAt":"2026-01-02T00:00:00Z","version":$version}"""
+                }
+            }
+        }
+        val file = websiteFile()
+        val before = pairedAt(file, fake).sync.collections(1)
+        before.pull()
+        before.agree()
+        // A TV added X; a sync here read that but didn't apply it (a change here was waiting).
+        stored = """[{"id":"y","title":"Y"},{"id":"x","title":"X"}]"""
+        version = 2
+        before.pull()
+        val after = pairedAt(file, fake).sync.collections(1)
+
+        after.push(Json.parseToJsonElement("""[{"id":"y","title":"Y renamed"}]""") as JsonArray)
+
+        assertEquals("""[{"id":"y","title":"Y renamed"},{"id":"x","title":"X"}]""", stored)
+        assertEquals(listOf("\"1\"", "\"2\""), fake.sent.filter { it.request.method == "PUT" }.map { it.request.header("If-Match") })
+    }
+
+    @Test
+    fun `a profile change still waiting after a restart sends only what changed here`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/devices/me/profiles/2" -> 200 to """{"profile":{"slot":2,"id":"p-kid","name":"Kiddo","hasPin":true}}"""
+                else -> 404 to "{}"
+            }
+        }
+        val file = websiteFile()
+        val before = pairedAt(file, fake)
+        val remote = before.sync.profiles()
+        before.sync.agreeProfiles(remote)
+        val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
+        val after = pairedAt(file, fake)
+
+        after.sync.pushProfiles(pulled.map { if (it.id == 2) it.copy(name = "Kiddo") else it })
+
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/devices/me/profiles/1" })
+        val kid = json(fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/2" }.body)
+        assertEquals(setOf("name", "expectedProfileId"), kid.keys)
+    }
+
+    @Test
+    fun `signing out forgets what was agreed, on disk too`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                else -> 200 to """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"2026-01-01T00:00:00Z","version":3}"""
+            }
+        }
+        val file = websiteFile()
+        val website = pairedAt(file, fake)
+        website.sync.agreeProfiles(website.sync.profiles())
+        website.sync.addons(1)
+        website.sync.agreeAddons(1)
+        assertEquals(3, WebsiteStore(file).loadBases().addons["p-main"]?.version)
+
+        website.signOut()
+
+        assertEquals(SyncBases(), website.bases)
+        assertEquals(SyncBases(), WebsiteStore(file).loadBases())
     }
 
     @Test

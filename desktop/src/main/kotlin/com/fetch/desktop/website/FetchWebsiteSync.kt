@@ -154,6 +154,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         var known = remote
         val saved = mutableListOf<WebsiteProfile>()
         var refused: FetchWebsiteException? = null
+        var lockedForEdit: String? = null
         SyncMerge.profilesToPush(local, remote.map { FetchWebsiteMappings.toRemoteProfile(it, null) })
             .sortedByDescending { it.profileIndex == actingSlot }
             .forEach { profile ->
@@ -162,6 +163,12 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 // Who is asking, and separately the token that unlocks a PIN-protected profile.
                 val actingToken = acting?.let { website.profileToken(it.id) }
                 val targetToken = target?.takeIf { it.hasPin }?.let { website.profileToken(it.id) }
+                // A locked profile this computer hasn't unlocked would be refused by the website:
+                // skip it and say so after the others went (#1531).
+                if (target?.hasPin == true && targetToken == null && (acting == null || acting.id != target.id)) {
+                    lockedForEdit = lockedForEdit ?: profile.name
+                    return@forEach
+                }
                 val profileLimits = limits[profile.profileIndex] ?: ProfileLimits()
                 val full = FetchWebsiteMappings.toWebsiteBody(profile, profileLimits)
                 val base = bases?.get(profile.profileIndex)?.takeIf { target != null && it.id == target.id }
@@ -180,7 +187,13 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                     JsonObject(changed + ("expectedProfileId" to (expectedIds[profile.profileIndex]?.let(::JsonPrimitive) ?: JsonNull)))
                 }
                 try {
-                    val put = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    val answer = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    // The website left the edit out (an expired token): not sent, and say so (#1531).
+                    if (!answer.applied) {
+                        lockedForEdit = lockedForEdit ?: profile.name
+                        return@forEach
+                    }
+                    val put = answer.profile
                     if (base != null) sentSincePull.put(put.slot, FetchWebsiteMappings.withSent(sentSincePull[put.slot] ?: JsonObject(emptyMap()), changed), generation)
                     website.rememberSlotProfile(put.slot, put.id, generation)
                     saved += put
@@ -194,6 +207,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 }
             }
         website.profiles = (remote.filter { r -> saved.none { it.slot == r.slot } } + saved).sortedBy { it.slot }
+        lockedForEdit?.let { throw WebsiteProfileLockedForEditException(it) }
         refused?.let { throw it }
     }
 

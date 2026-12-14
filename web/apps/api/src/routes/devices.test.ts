@@ -679,8 +679,45 @@ describe("device routes", () => {
         });
 
         expect(response.statusCode).toBe(200);
-        expect(response.json().profile).toMatchObject({ slot: 2, name: "Alice", avatarId: "fetch:fox", hasPin: true });
+        expect(response.json()).toMatchObject({
+          applied: false,
+          code: "profile_verification_required",
+          profile: { slot: 2, name: "Alice", avatarId: "fetch:fox", hasPin: true },
+        });
         expect(prismaMock.profile.update).not.toHaveBeenCalled();
+      });
+
+      it("marks a left-out PIN-protected edit as not applied, and applies it with the target token", async () => {
+        vi.stubEnv("API_TOKEN", "test-api-token-0123456789abcdef0123456789abcdef");
+        prismaMock.deviceProfileSlot.findUnique.mockResolvedValue({ deviceId: DEVICE_ID, slot: 2, profileId: PROFILE_ID });
+        prismaMock.profile.findUnique.mockResolvedValue(stored({ pinHash: "scrypt$stored" }));
+        prismaMock.profile.update.mockResolvedValue(stored({ name: "Alicia", pinHash: "scrypt$stored" }));
+        const app = await buildApp(device);
+        const { mintProfileToken } = await import("../lib/profile-token.js");
+
+        const locked = await app.inject({
+          method: "PUT",
+          url: "/devices/me/profiles/2",
+          headers: asDevice,
+          payload: { name: "Alicia" },
+        });
+        expect(locked.statusCode).toBe(200);
+        expect(locked.json()).toMatchObject({ applied: false, code: "profile_verification_required" });
+        expect(locked.json().profile.name).toBe("Alice");
+        expect(prismaMock.profile.update).not.toHaveBeenCalled();
+
+        const unlocked = await app.inject({
+          method: "PUT",
+          url: "/devices/me/profiles/2",
+          headers: { ...asDevice, "x-target-profile-token": mintProfileToken(PROFILE_ID, "scrypt$stored") },
+          payload: { name: "Alicia" },
+        });
+        expect(unlocked.statusCode).toBe(200);
+        expect(unlocked.json().applied).not.toBe(false);
+        expect(unlocked.json().profile.name).toBe("Alicia");
+        expect(prismaMock.profile.update).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { id: PROFILE_ID }, data: { name: "Alicia" } })
+        );
       });
 
       it("changes a PIN-protected profile for a TV holding its profile token", async () => {

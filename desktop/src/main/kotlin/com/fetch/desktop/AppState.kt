@@ -780,8 +780,13 @@ class AppState(
         try {
             web.pushProfiles(profiles.profiles, profile.id)
         } catch (e: com.fetch.desktop.website.FetchWebsiteException) {
-            if (!e.needsParentalAuthority) throw e
-            message = e.message ?: "The Fetch website won't add that profile from this one"
+            if (e.isProfileLockedForEdit) {
+                message = "${e.lockedProfileName} is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here."
+            } else if (e.needsParentalAuthority) {
+                message = e.message ?: "The Fetch website won't add that profile from this one"
+            } else {
+                throw e
+            }
         }
         website.clearPending(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES, revision)
     }

@@ -656,6 +656,21 @@ class WebsiteStore(private val file: File = File(AppDirs.config, "website.json")
         // Owner-only (600), written then renamed so a crash never leaves half a file.
         PrivateFiles.writeText(file, json.encodeToString(WebsiteFile.serializer(), value))
     }
+
+    /**
+     * The lists this computer last agreed on with the website ([SyncBases]), in a file of their
+     * own beside this one: they change on every push, and the session file needn't be rewritten.
+     */
+    private val basesFile: File get() = File(file.parentFile, file.nameWithoutExtension + "-bases.json")
+
+    fun loadBases(): SyncBases = runCatching { compact.decodeFromString(SyncBases.serializer(), basesFile.readText()) }.getOrDefault(SyncBases())
+
+    fun saveBases(value: SyncBases) {
+        // Owner-only too: addon addresses can carry a debrid key.
+        PrivateFiles.writeText(basesFile, compact.encodeToString(SyncBases.serializer(), value))
+    }
+
+    private val compact = Json { ignoreUnknownKeys = true }
 }
 
 /** Where pairing with a website has got to (the TV's `WebsitePairingState`). */
@@ -826,6 +841,7 @@ class FetchWebsiteState(
         val name = poll.deviceName.ifBlank { deviceName }
         save(WebsiteFile(WebsiteSession(serverUrl, poll.token, name), serverUrl, signedOutByWebsite = false, initialProfilePush = true))
         pendingRevisions.clear()
+        clearBases()
         forgetProfiles()
         pairing = WebsitePairing.Paired(name)
     }
@@ -913,6 +929,7 @@ class FetchWebsiteState(
     fun signOut() {
         save(file.copy(session = null, signedOutByWebsite = false, slotProfileIds = null, pendingPushes = emptySet()))
         pendingRevisions.clear()
+        clearBases()
         forgetProfiles()
         resetPairing()
     }
@@ -992,6 +1009,7 @@ class FetchWebsiteState(
     private fun markSignedOutByWebsite() {
         save(file.copy(session = null, signedOutByWebsite = true, slotProfileIds = null, pendingPushes = emptySet()))
         pendingRevisions.clear()
+        clearBases()
         forgetProfiles()
         pairingJob?.cancel()
         resetPairing()
@@ -1094,6 +1112,27 @@ class FetchWebsiteState(
         runCatching { store.save(updated) }
     }
 
+    /**
+     * What this computer last agreed on with the website, kept across restarts, so a change still
+     * waiting to go up after one is merged with what changed elsewhere instead of written over it
+     * (#1530). Read and changed through [updateBases].
+     */
+    @Volatile
+    var bases: SyncBases = store.loadBases()
+        private set
+
+    /** Changes [bases] and saves them. */
+    @Synchronized
+    fun updateBases(change: (SyncBases) -> SyncBases) {
+        val updated = change(bases)
+        if (updated == bases) return
+        bases = updated
+        runCatching { store.saveBases(updated) }
+    }
+
+    /** Forgets [bases]: signed out, or paired with another account. */
+    private fun clearBases() = updateBases { SyncBases() }
+
     companion object {
         /** The [markPending] key of a profile's addon list, Home layout or collections, or of the profile list ([slot] null). */
         fun pendingKey(kind: String, slot: Int? = null): String = if (slot == null) kind else "$kind:$slot"
@@ -1115,3 +1154,26 @@ class FetchWebsiteState(
         }
     }
 }
+
+/**
+ * What this computer last agreed on with the website, per list, kept in `website-bases.json` so a
+ * change still waiting after a restart is merged rather than written over newer changes (#1530).
+ * [profiles] null: never agreed. The others are keyed by website profile id.
+ */
+@Serializable
+data class SyncBases(
+    val profiles: Map<Int, WebsiteProfile>? = null,
+    val sentSincePull: Map<Int, kotlinx.serialization.json.JsonObject> = emptyMap(),
+    val addons: Map<String, VersionedAddons> = emptyMap(),
+    val home: Map<String, VersionedRows> = emptyMap(),
+    val collections: Map<String, VersionedCollections> = emptyMap()
+)
+
+@Serializable
+data class VersionedAddons(val version: Int, val addons: List<com.fetch.desktop.sync.RemoteAddon>)
+
+@Serializable
+data class VersionedRows(val version: Int, val rows: List<WebsiteHomeRow>)
+
+@Serializable
+data class VersionedCollections(val version: Int, val collections: kotlinx.serialization.json.JsonArray)

@@ -58,6 +58,12 @@ interface CollectionsRemote {
 
     /** The remote took the change made at [revision]. */
     fun clearPending(revision: Long) {}
+
+    /**
+     * This computer now holds what [pull] last read: the next [push] is merged against it. Not
+     * before, so a list read but not applied (a change here was waiting) never becomes the base.
+     */
+    suspend fun agree() {}
 }
 
 /** A folder's page as it's showing. */
@@ -187,6 +193,7 @@ class CollectionsState(
             runCatching { store.save(merge.local) }
             refreshOpenFolder()
         }
+        remote.agree()
         if (merge.push) remote.push(CollectionsCodec.encodeElement(merge.local) as JsonArray)
     }
 

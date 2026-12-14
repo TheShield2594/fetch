@@ -99,6 +99,7 @@ data class RemoteParentalLimits(
 )
 
 /** An installed Stremio addon, by manifest URL. Lower [order] comes first. */
+@kotlinx.serialization.Serializable
 data class RemoteAddon(
     val url: String,
     val order: Int,

@@ -112,9 +112,14 @@ class CollectionsSyncTest {
     private class PendingRemote(var stored: JsonArray?) : CollectionsRemote {
         val pushes = mutableListOf<JsonArray>()
         var down = false
+        var agreed = 0
+        var onPull: (() -> Unit)? = null
         private var revision = 0L
         private var pending: Long? = null
-        override suspend fun pull(): JsonArray? = if (down) error("down") else stored
+        override suspend fun pull(): JsonArray? = if (down) error("down") else stored.also { onPull?.invoke() }
+        override suspend fun agree() {
+            agreed++
+        }
         override suspend fun push(collections: JsonArray) {
             if (down) error("down")
             pushes += collections
@@ -169,6 +174,25 @@ class CollectionsSyncTest {
             kotlinx.coroutines.delay(50)
             assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
             assertNull(remote.pendingRevision())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `what a sync read is agreed only once it is applied`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(CollectionsCodec.encodeElement(mine) as JsonArray)
+            val collections = state(dir, this, remote)
+            collections.sync(remote)
+            assertEquals(1, remote.agreed)
+
+            // Changed here while the list was read: it isn't applied, so it isn't agreed either.
+            remote.onPull = { remote.markPending() }
+            collections.sync(remote)
+            assertEquals(1, remote.agreed)
         } finally {
             dir.deleteRecursively()
         }

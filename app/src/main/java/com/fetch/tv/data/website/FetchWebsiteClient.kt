@@ -33,8 +33,12 @@ open class FetchWebsiteException(
     /** Adding a profile, or lifting a parental limit, from a profile that may not (a kids profile). */
     val needsParentalAuthority: Boolean get() = code == PARENTAL_AUTHORITY_REQUIRED
 
+    /** A profile push named a profile that the website no longer has in that slot (#1521). */
+    val isSlotChanged: Boolean get() = code == SLOT_CHANGED
+
     private companion object {
         const val PARENTAL_AUTHORITY_REQUIRED = "parental_authority_required"
+        const val SLOT_CHANGED = "slot_changed"
     }
 }
 

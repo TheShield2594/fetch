@@ -259,12 +259,13 @@ class FetchWebsiteSyncService @Inject constructor(
         val remote = client.profiles()
         if (remote.isEmpty()) return false
         remoteProfiles = remote
-        val local = profileManager.profiles.value.associateBy { it.id }
-        if (!forgetProfilesDeletedOnWebsite(local.keys, remote)) {
+        if (!forgetProfilesDeletedOnWebsite(profileManager.profiles.value.mapTo(HashSet()) { it.id }, remote)) {
             // The slot stays in the list, so the next pass sees it missing again and retries.
             Log.w(TAG, "Keeping this TV's profiles until a website-deleted profile's data is removed")
             return false
         }
+        // Read after the cleanup: a slot whose profile was replaced on the website keeps nothing.
+        val local = profileManager.profiles.value.associateBy { it.id }
         profileDataStore.replaceAllProfiles(
             remote.map { FetchWebsiteMappings.toUserProfile(it, local[it.slot]) },
             keepSimple = true
@@ -283,6 +284,7 @@ class FetchWebsiteSyncService @Inject constructor(
         // copy kept for offline unlocks goes when the website says a profile has no PIN.
         lockStateDataStore.replaceAll(remote.associate { it.slot to it.hasPin })
         remote.filter { !it.hasPin }.forEach { lockStateDataStore.setLocalPinHash(it.slot, null) }
+        store.setSlotProfileIds(remote.associate { it.slot to it.id })
         Log.d(TAG, "Pulled ${remote.size} profiles from the website")
         return true
     }
@@ -314,8 +316,14 @@ class FetchWebsiteSyncService @Inject constructor(
             return false
         }
         if (store.profilesRevision != 0L) return true
+        // A slot whose profile was deleted on the website and given to another one since this TV
+        // last looked: still in the list, but its data here is the deleted profile's (#1521).
+        val known = store.slotProfileIds.orEmpty()
+        val replaced = remote.filter { it.slot != PRIMARY_SLOT && it.slot in localSlots }
+            .filter { known[it.slot]?.let { id -> id != it.id } == true }
+            .mapTo(HashSet()) { it.slot }
         var allRemoved = true
-        localSlots.filter { it != PRIMARY_SLOT && it !in remoteSlots }.forEach { slot ->
+        localSlots.filter { it != PRIMARY_SLOT && (it !in remoteSlots || it in replaced) }.forEach { slot ->
             runSuspendCatching { profileManager.deleteProfile(slot) }
                 .onSuccess { Log.d(TAG, "Removed profile $slot's data: it was deleted on the website") }
                 .onFailure {
@@ -323,6 +331,8 @@ class FetchWebsiteSyncService @Inject constructor(
                     Log.w(TAG, "Couldn't remove the data of profile $slot, deleted on the website", it)
                 }
         }
+        // Another profile takes a replaced slot next, so it waits until the old data is all gone.
+        if (replaced.isNotEmpty() && profileManager.retryPendingCleanups().any { it in replaced }) return false
         return allRemoved
     }
 
@@ -413,6 +423,9 @@ class FetchWebsiteSyncService @Inject constructor(
         val kidsRules = restrictionsDataStore.kidsRules.first()
         val titleLists = restrictionsDataStore.titleLists.first()
         val activeSlot = profileManager.activeProfileId.value
+        // The website profile each slot is meant to change; a slot with none here is one this TV
+        // made. Not sent before this TV has seen the website's list, which the server takes as before.
+        val expectedIds = store.slotProfileIds
         var onWebsite = known
         val saved = mutableListOf<WebsiteSlottedProfile>()
         var refused: FetchWebsiteException? = null
@@ -434,13 +447,22 @@ class FetchWebsiteSyncService @Inject constructor(
                 profile,
                 restrictions[profile.id] ?: ProfileRestrictions.None,
                 localKidsRules
-            )
+            ).let { body ->
+                if (expectedIds == null) body else JsonObject(body + ("expectedProfileId" to JsonPrimitive(expectedIds[profile.id])))
+            }
             try {
                 val put = client.putProfile(profile.id, body, acting?.id, actingToken, targetToken)
                 takeKeptKidsRules(put, kidsRulesChangedAt[profile.id])
+                store.rememberSlotProfile(put.slot, put.id)
                 saved += put
                 onWebsite = onWebsite.filter { it.slot != put.slot } + put
             } catch (error: FetchWebsiteException) {
+                if (error.isSlotChanged) {
+                    // The profile this change was for was deleted on the website, and another
+                    // has its slot: the change is dropped, and the pull clears the slot here.
+                    Log.w(TAG, "Profile ${profile.id} was replaced on the website; not sending this TV's copy")
+                    return@forEach
+                }
                 if (!error.needsParentalAuthority) throw error
                 Log.w(TAG, "The website won't add profile ${profile.id} from the profile in use here")
                 refused = refused ?: error
@@ -507,6 +529,8 @@ class FetchWebsiteSyncService @Inject constructor(
         // Recorded first, so a delete that can't reach the website is sent on the next sync
         // instead of the pull bringing the profile back (#617).
         store.addPendingProfileDelete(slot)
+        // A profile made in this slot next is a new one, not the one being deleted.
+        store.forgetSlotProfile(slot)
         // Not remoteFor, which reads an unreachable website as "no such profile" and would drop
         // the pending delete unsent: a failed lookup must fail the delete.
         val remote = remoteProfiles.firstOrNull { it.slot == slot }

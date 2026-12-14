@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import java.util.UUID
 
@@ -146,6 +148,9 @@ class CollectionsState(
 
     private var pushJob: Job? = null
 
+    /** A delayed push and a sync don't overlap: neither sends over what the other just took in. */
+    private val pushLock = Mutex()
+
     /** Pushes the whole list shortly after the last change, as the TV's `triggerPush` does. */
     private fun queuePush() {
         val target = website() ?: return
@@ -153,11 +158,13 @@ class CollectionsState(
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(pushDelayMs)
-            // Sent by a sync meanwhile (and maybe merged with a newer list there): not again.
-            if (target.tracksPending && target.pendingRevision() == null) return@launch
-            // A push that fails leaves the change pending: the next sync sends it before pulling.
-            runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
-                .onSuccess { target.clearPending(revision) }
+            pushLock.withLock {
+                // Sent by a sync meanwhile (and maybe merged with a newer list there): not again.
+                if (target.tracksPending && target.pendingRevision() == null) return@withLock
+                // A push that fails leaves the change pending: the next sync sends it before pulling.
+                runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
+                    .onSuccess { target.clearPending(revision) }
+            }
         }
     }
 
@@ -166,14 +173,14 @@ class CollectionsState(
      * A change made here that hasn't reached the remote goes up first; while it can't, this
      * throws and the remote's older copy isn't applied over it.
      */
-    suspend fun sync(remote: CollectionsRemote) {
+    suspend fun sync(remote: CollectionsRemote): Unit = pushLock.withLock {
         remote.pendingRevision()?.let { revision ->
             remote.push(CollectionsCodec.encodeElement(collections) as JsonArray)
             remote.clearPending(revision)
         }
         val pulled = remote.pull()
         // Changed here while that was read: the change goes up, and what was read isn't applied.
-        if (remote.pendingRevision() != null) return
+        if (remote.pendingRevision() != null) return@withLock
         val merge = CollectionsSyncMerge.merge(collections, pulled?.let { CollectionsCodec.parse(it) })
         if (merge.changed) {
             collections = merge.local

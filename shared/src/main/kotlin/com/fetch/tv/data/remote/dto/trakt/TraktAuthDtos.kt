@@ -43,7 +43,8 @@ data class TraktRevokeRequestDto(
 @JsonClass(generateAdapter = true)
 data class TraktTokenResponseDto(
     @Json(name = "access_token") val accessToken: String,
-    @Json(name = "token_type") val tokenType: String,
+    // Every answer Trakt sends names it; defaulted so a reply without it still signs in (#1446).
+    @Json(name = "token_type") val tokenType: String = "bearer",
     @Json(name = "expires_in") val expiresIn: Int,
     @Json(name = "refresh_token") val refreshToken: String,
     @Json(name = "scope") val scope: String? = null,
@@ -71,5 +72,7 @@ data class TraktUserStatsCategoryDto(
 @JsonClass(generateAdapter = true)
 data class TraktUserDto(
     @Json(name = "username") val username: String? = null,
+    /** The display name, which the desktop app falls back to without a username. */
+    @Json(name = "name") val name: String? = null,
     @Json(name = "ids") val ids: TraktIdsDto? = null
 )

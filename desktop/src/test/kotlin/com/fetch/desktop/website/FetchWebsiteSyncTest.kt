@@ -970,6 +970,43 @@ class FetchWebsiteSyncTest {
     }
 
     @Test
+    fun `an answer that lands after signing out isn't kept`() = runBlocking {
+        lateinit var website: FetchWebsiteState
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.method == "GET" -> 200 to """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"2026-01-01T00:00:00Z","version":1}"""
+                else -> {
+                    // Disconnect is pressed while the push waits for its answer.
+                    website.signOut()
+                    200 to """{"addons":[{"manifestUrl":"https://b.example/manifest.json"}],"updatedAt":"2026-01-02T00:00:00Z","version":2}"""
+                }
+            }
+        }
+        val file = websiteFile()
+        website = pairedAt(file, fake)
+        website.sync.addons(1)
+
+        website.sync.pushAddons(1) { listOf(RemoteAddon("https://b.example", 0)) }
+
+        assertEquals(SyncBases(), website.bases)
+        assertEquals(SyncBases(), WebsiteStore(file).loadBases())
+    }
+
+    @Test
+    fun `a push from before signing out can't settle a change made after`() {
+        val website = pairedAt(websiteFile(), FakeHttp.always(200))
+        val key = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_ADDONS, 1)
+        val before = website.markPending(key)
+        website.signOut()
+        website.markPending(key)
+
+        website.clearPending(key, before)
+
+        assertNotNull(website.pendingRevision(key))
+    }
+
+    @Test
     fun `a three-way addon merge keeps each side's changes`() {
         fun list(vararg entries: Pair<String, Boolean>) = entries.mapIndexed { i, (url, on) -> RemoteAddon(url, i, on) }
         val merged = FetchWebsiteMappings.mergeAddons(

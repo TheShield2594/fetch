@@ -49,7 +49,17 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     // --- Profiles ---
 
     /** The website's profiles in this computer's slots, read afresh. */
-    suspend fun profiles(): List<WebsiteProfile> = client.profiles().also { website.profiles = it }
+    suspend fun profiles(): List<WebsiteProfile> {
+        val generation = website.sessionGeneration
+        return client.profiles().also {
+            website.profiles = it
+            profilesReadGeneration = generation
+        }
+    }
+
+    /** The sign-in the last [profiles] was read under, for [agreeProfiles]. */
+    @Volatile
+    private var profilesReadGeneration = -1L
 
     /**
      * The website's profiles as this computer last took them ([agreeProfiles]), by slot; null
@@ -63,7 +73,10 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      */
     fun agreeProfiles(remote: List<WebsiteProfile>) {
         val ids = remote.mapTo(HashSet()) { it.id }
-        website.updateBases { bases ->
+        // Read before a sign-out or another pairing: not this account's to keep.
+        val generation = profilesReadGeneration
+        if (generation != website.sessionGeneration) return
+        website.updateBases(generation) { bases ->
             bases.copy(
                 profiles = remote.associateBy { it.slot },
                 sentSincePull = emptyMap(),
@@ -73,7 +86,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 collections = bases.collections.filterKeys { it in ids }
             )
         }
-        website.setSlotProfileIds(remote)
+        website.setSlotProfileIds(remote, generation)
     }
 
     /**
@@ -95,8 +108,15 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     ) {
         operator fun get(key: K): V? = read(website.bases)[key]?.let(fromStored)
 
-        operator fun set(key: K, value: V) = website.updateBases { write(it, read(it) + (key to toStored(value))) }
+        /** Saves [value] for [key], unless this computer signed out or paired again since [generation]. */
+        fun put(key: K, value: V, generation: Long) = website.updateBases(generation) { write(it, read(it) + (key to toStored(value))) }
     }
+
+    /**
+     * What a pull read, with the sign-in it was read under ([FetchWebsiteState.sessionGeneration]),
+     * so an answer that lands after a sign-out isn't kept for the next account.
+     */
+    private data class Pulled<V>(val generation: Long, val value: V)
 
     /**
      * The slots of [remote] whose website profile isn't the one this computer last saw there: it
@@ -125,6 +145,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * (#1521), and the next pull clears the slot here.
      */
     suspend fun pushProfiles(local: List<DesktopProfile>, actingSlot: Int? = null) {
+        val generation = website.sessionGeneration
         val remote = website.profiles.ifEmpty { profiles() }
         val limits = local.associate { it.id to it.limits }
         val localById = local.associateBy { it.id }
@@ -160,8 +181,8 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 }
                 try {
                     val put = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
-                    if (base != null) sentSincePull[put.slot] = FetchWebsiteMappings.withSent(sentSincePull[put.slot] ?: JsonObject(emptyMap()), changed)
-                    website.rememberSlotProfile(put.slot, put.id)
+                    if (base != null) sentSincePull.put(put.slot, FetchWebsiteMappings.withSent(sentSincePull[put.slot] ?: JsonObject(emptyMap()), changed), generation)
+                    website.rememberSlotProfile(put.slot, put.id, generation)
                     saved += put
                     known = known.filter { it.slot != put.slot } + put
                 } catch (e: FetchWebsiteException) {
@@ -212,10 +233,11 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * this computer holds them, [agreeAddons] makes them what the next push is based on.
      */
     suspend fun addons(slot: Int): WebsiteAddonList? {
+        val generation = website.sessionGeneration
         val remote = website.profileFor(slot) ?: return null
         val body = unlessLocked { client.addons(remote.id, website.profileToken(remote.id)) } ?: return null
         val addons = FetchWebsiteMappings.toRemoteAddons(body.addons)
-        pulledAddons[remote.id] = body.version to addons
+        pulledAddons[remote.id] = Pulled(generation, body.version to addons)
         return WebsiteAddonList(addons, everSet = body.updatedAt != null || body.addons.isNotEmpty())
     }
 
@@ -226,7 +248,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      */
     suspend fun agreeAddons(slot: Int) {
         val remote = website.profileFor(slot) ?: return
-        pulledAddons.remove(remote.id)?.let { addonsBases[remote.id] = it }
+        pulledAddons.remove(remote.id)?.let { addonsBases.put(remote.id, it.value, it.generation) }
     }
 
     /**
@@ -241,6 +263,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * the website can't be reached, so the caller keeps the change for the next try (#1523).
      */
     suspend fun pushAddons(slot: Int, build: (agreed: List<RemoteAddon>) -> List<RemoteAddon>): WebsitePush? {
+        val generation = website.sessionGeneration
         val remote = website.profileForPush(slot) ?: return null
         val token = website.profileToken(remote.id)
         // With nothing agreed yet (before the first pull), the website's current list stands in.
@@ -250,7 +273,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         val addons = build(base.second)
         try {
             val saved = unlessLocked { client.putAddons(remote.id, token, FetchWebsiteMappings.toWebsiteAddons(addons), base.first) } ?: return null
-            addonsBases[remote.id] = saved.version to FetchWebsiteMappings.toRemoteAddons(saved.addons)
+            addonsBases.put(remote.id, saved.version to FetchWebsiteMappings.toRemoteAddons(saved.addons), generation)
             return WebsitePush.SENT
         } catch (e: FetchWebsiteException) {
             if (!e.isVersionConflict) throw e
@@ -268,7 +291,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     )
 
     /** Per website profile: the list last read, until this computer holds it ([agreeAddons]). */
-    private val pulledAddons = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<RemoteAddon>>>()
+    private val pulledAddons = java.util.concurrent.ConcurrentHashMap<String, Pulled<Pair<Int, List<RemoteAddon>>>>()
 
     // --- Settings ---
 
@@ -356,20 +379,21 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * it, in which case it is given [local].
      */
     suspend fun pullHomeLayout(slot: Int, local: SyncHomeCatalogPayload, installedAddonIds: Set<String>): SyncHomeCatalogPayload? {
+        val generation = website.sessionGeneration
         val remote = website.profileFor(slot) ?: return null
         val layout = unlessLocked { client.homeLayout(remote.id, website.profileToken(remote.id)) } ?: return null
         if (layout.version == 0) {
             if (local.items.isNotEmpty()) pushHomeLayout(slot, local, installedAddonIds)
             return null
         }
-        pulledHome[remote.id] = layout.version to layout.rows
+        pulledHome[remote.id] = Pulled(generation, layout.version to layout.rows)
         return FetchWebsiteMappings.fromWebsiteRows(layout.rows, local)
     }
 
     /** This computer now holds the layout [pullHomeLayout] last read for [slot]; see [agreeAddons]. */
     suspend fun agreeHomeLayout(slot: Int) {
         val remote = website.profileFor(slot) ?: return
-        pulledHome.remove(remote.id)?.let { homeBases[remote.id] = it }
+        pulledHome.remove(remote.id)?.let { homeBases.put(remote.id, it.value, it.generation) }
     }
 
     /**
@@ -384,6 +408,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * the website can't be reached, so the caller keeps the change for the next try (#1523).
      */
     suspend fun pushHomeLayout(slot: Int, payload: SyncHomeCatalogPayload, installedAddonIds: Set<String>): WebsitePush? {
+        val generation = website.sessionGeneration
         val remote = website.profileForPush(slot) ?: return null
         val token = website.profileToken(remote.id)
         val base = homeBases[remote.id]
@@ -393,7 +418,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 val rows = FetchWebsiteMappings.toWebsiteRows(payload, current.rows, installedAddonIds)
                 try {
                     val saved = unlessLocked { client.putHomeLayout(remote.id, token, rows, current.version) } ?: return null
-                    homeBases[remote.id] = saved.version to rows
+                    homeBases.put(remote.id, saved.version to rows, generation)
                     return WebsitePush.SENT
                 } catch (e: FetchWebsiteException) {
                     if (!e.isVersionConflict || attempt == 1) throw e
@@ -405,7 +430,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         val rows = FetchWebsiteMappings.mergeWebsiteRows(base.second, payload, base.second, installedAddonIds)
         try {
             val saved = unlessLocked { client.putHomeLayout(remote.id, token, rows, base.first) } ?: return null
-            homeBases[remote.id] = saved.version to rows
+            homeBases.put(remote.id, saved.version to rows, generation)
             return WebsitePush.SENT
         } catch (e: FetchWebsiteException) {
             if (!e.isVersionConflict) throw e
@@ -423,7 +448,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     )
 
     /** Per website profile: the layout last read, until this computer holds it ([agreeHomeLayout]). */
-    private val pulledHome = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<WebsiteHomeRow>>>()
+    private val pulledHome = java.util.concurrent.ConcurrentHashMap<String, Pulled<Pair<Int, List<WebsiteHomeRow>>>>()
 
     // --- Collections ---
 
@@ -439,6 +464,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         override fun clearPending(revision: Long) = website.clearPending(pendingKey, revision)
 
         override suspend fun pull(): JsonArray? {
+            val generation = website.sessionGeneration
             // No website profile in this slot: nothing there, and nowhere for a push to go.
             val remote = website.profileFor(slot) ?: return null
             val current = try {
@@ -450,19 +476,20 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             if (current.updatedAt == null) return null
             // Not the base yet: a list read but not applied (a change here was waiting) mustn't
             // be what the next push is merged against.
-            pulledCollections[remote.id] = current.version to current.collections
+            pulledCollections[remote.id] = Pulled(generation, current.version to current.collections)
             return current.collections
         }
 
         override suspend fun agree() {
             val remote = website.profileFor(slot) ?: return
-            pulledCollections.remove(remote.id)?.let { collectionsBases[remote.id] = it }
+            pulledCollections.remove(remote.id)?.let { collectionsBases.put(remote.id, it.value, it.generation) }
         }
 
         // Saved as the version after the one last pulled or pushed. When a TV saved in
         // between (a 412), the two lists are merged and that is saved instead, where this
         // used to replace the TV's changes (#669); the merged list comes back on the next pull.
         override suspend fun push(collections: JsonArray) {
+            val generation = website.sessionGeneration
             // Not being able to ask the website fails the push, so the change stays pending (#1523).
             val remote = website.profileForPush(slot) ?: return
             val token = website.profileToken(remote.id)
@@ -470,7 +497,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             val version = base?.first ?: client.collections(remote.id, token).version
             try {
                 val saved = client.putCollections(remote.id, token, collections, version)
-                collectionsBases[remote.id] = saved.version to collections
+                collectionsBases.put(remote.id, saved.version to collections, generation)
                 return
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412) throw e
@@ -478,7 +505,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             val current = client.collections(remote.id, token)
             val merged = FetchWebsiteCollectionsMerge.merge(base?.second, collections, current.collections)
             val saved = client.putCollections(remote.id, token, merged, current.version)
-            collectionsBases[remote.id] = saved.version to merged
+            collectionsBases.put(remote.id, saved.version to merged, generation)
         }
     }
 
@@ -488,7 +515,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     )
 
     /** Per website profile: the collections last read, until this computer holds them ([CollectionsRemote.agree]). */
-    private val pulledCollections = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, JsonArray>>()
+    private val pulledCollections = java.util.concurrent.ConcurrentHashMap<String, Pulled<Pair<Int, JsonArray>>>()
 
     // --- Report ---
 

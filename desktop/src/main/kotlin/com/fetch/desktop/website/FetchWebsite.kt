@@ -841,7 +841,7 @@ class FetchWebsiteState(
         val name = poll.deviceName.ifBlank { deviceName }
         save(WebsiteFile(WebsiteSession(serverUrl, poll.token, name), serverUrl, signedOutByWebsite = false, initialProfilePush = true))
         pendingRevisions.clear()
-        clearBases()
+        newSession()
         forgetProfiles()
         pairing = WebsitePairing.Paired(name)
     }
@@ -929,7 +929,7 @@ class FetchWebsiteState(
     fun signOut() {
         save(file.copy(session = null, signedOutByWebsite = false, slotProfileIds = null, pendingPushes = emptySet()))
         pendingRevisions.clear()
-        clearBases()
+        newSession()
         forgetProfiles()
         resetPairing()
     }
@@ -944,13 +944,21 @@ class FetchWebsiteState(
     private val pendingRevisions = ConcurrentHashMap<String, Long>()
 
     /**
+     * Revisions come from one counter that is never reset, so a push still out from before a
+     * sign-out can't clear a later change that happens to have the same number.
+     */
+    private val revisions = java.util.concurrent.atomic.AtomicLong()
+
+    private fun nextRevision(): Long = revisions.incrementAndGet()
+
+    /**
      * A change of [key] (see [pendingKey]) was made here: it stays pending until the website
      * takes it. Answers the revision to give [clearPending] once a push carrying it succeeds.
      */
     @Synchronized
     fun markPending(key: String): Long {
         if (key !in file.pendingPushes) save(file.copy(pendingPushes = file.pendingPushes + key))
-        return pendingRevisions.merge(key, 1L, Long::plus)!!
+        return nextRevision().also { pendingRevisions[key] = it }
     }
 
     /** The revision of [key]'s pending change, or null when the website has everything. */
@@ -971,7 +979,7 @@ class FetchWebsiteState(
     @Synchronized
     fun dropPending(slot: Int) {
         val keys = listOf(PENDING_ADDONS, PENDING_HOME, PENDING_COLLECTIONS).map { pendingKey(it, slot) }.toSet()
-        keys.forEach { pendingRevisions.merge(it, 1L, Long::plus) }
+        keys.forEach { pendingRevisions[it] = nextRevision() }
         if (file.pendingPushes.any { it in keys }) save(file.copy(pendingPushes = file.pendingPushes - keys))
     }
 
@@ -979,13 +987,17 @@ class FetchWebsiteState(
     val slotProfileIds: Map<Int, String>? get() = file.slotProfileIds
 
     /** This computer has seen the website's whole profile list: each slot now holds the profile in [profiles]. */
-    fun setSlotProfileIds(profiles: List<WebsiteProfile>) {
+    @Synchronized
+    fun setSlotProfileIds(profiles: List<WebsiteProfile>, generation: Long = sessionGeneration) {
+        if (generation != sessionGeneration) return
         val ids = profiles.associate { it.slot to it.id }
         if (ids != file.slotProfileIds) save(file.copy(slotProfileIds = ids))
     }
 
     /** [slot] holds website profile [id] now: this computer saved it there. */
-    fun rememberSlotProfile(slot: Int, id: String) {
+    @Synchronized
+    fun rememberSlotProfile(slot: Int, id: String, generation: Long = sessionGeneration) {
+        if (generation != sessionGeneration) return
         val known = file.slotProfileIds ?: return
         if (known[slot] != id) save(file.copy(slotProfileIds = known + (slot to id)))
     }
@@ -1009,7 +1021,7 @@ class FetchWebsiteState(
     private fun markSignedOutByWebsite() {
         save(file.copy(session = null, signedOutByWebsite = true, slotProfileIds = null, pendingPushes = emptySet()))
         pendingRevisions.clear()
-        clearBases()
+        newSession()
         forgetProfiles()
         pairingJob?.cancel()
         resetPairing()
@@ -1121,9 +1133,20 @@ class FetchWebsiteState(
     var bases: SyncBases = store.loadBases()
         private set
 
-    /** Changes [bases] and saves them. */
+    /**
+     * Which sign-in this is: one more on every sign-out, sign-out by the website, and pairing. A
+     * sync captures it before asking the website, and what it saves afterwards ([updateBases],
+     * [setSlotProfileIds], [rememberSlotProfile]) is dropped if it changed meanwhile, so an answer
+     * that lands after a sign-out isn't kept for the next account.
+     */
+    val sessionGeneration: Long get() = generation.get()
+
+    private val generation = java.util.concurrent.atomic.AtomicLong()
+
+    /** Changes [bases] and saves them, unless this computer signed out or paired again since [generation]. */
     @Synchronized
-    fun updateBases(change: (SyncBases) -> SyncBases) {
+    fun updateBases(generation: Long, change: (SyncBases) -> SyncBases) {
+        if (generation != this.generation.get()) return
         val updated = change(bases)
         if (updated == bases) return
         bases = updated
@@ -1131,7 +1154,13 @@ class FetchWebsiteState(
     }
 
     /** Forgets [bases]: signed out, or paired with another account. */
-    private fun clearBases() = updateBases { SyncBases() }
+    private fun clearBases() = updateBases(generation.get()) { SyncBases() }
+
+    /** A new sign-in: what was under way for the last one is dropped when it lands, and what it agreed is forgotten. */
+    private fun newSession() {
+        generation.incrementAndGet()
+        clearBases()
+    }
 
     companion object {
         /** The [markPending] key of a profile's addon list, Home layout or collections, or of the profile list ([slot] null). */

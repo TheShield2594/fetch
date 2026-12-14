@@ -17,7 +17,7 @@ const prismaMock = {
     update: vi.fn(),
     deleteMany: vi.fn(),
   },
-  profileDocument: { findUnique: vi.fn(), upsert: vi.fn() },
+  profileDocument: { findUnique: vi.fn(), upsert: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
   $transaction: vi.fn(),
 };
 
@@ -84,7 +84,9 @@ describe("profile addon routes", () => {
     vi.clearAllMocks();
     prismaMock.profileAddon.findMany.mockResolvedValue([]);
     prismaMock.profileDocument.findUnique.mockResolvedValue(null);
-    prismaMock.$transaction.mockImplementation(async (ops: unknown[]) => ops);
+    prismaMock.$transaction.mockImplementation(async (work: unknown) =>
+      typeof work === "function" ? (work as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock) : work
+    );
     prismaMock.profileAddon.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row(data));
     prismaMock.profileAddon.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row(data));
   });
@@ -118,6 +120,7 @@ describe("profile addon routes", () => {
     const app = await buildApp();
     const response = await app.inject({ method: "GET", url: `/profiles/${PROFILE_ID}/addons` });
     expect(response.json().updatedAt).toBe("2026-10-27T09:00:00.000Z");
+    expect(response.json().version).toBe(3);
   });
 
   describe("POST /profiles/:id/addons", () => {
@@ -259,6 +262,97 @@ describe("profile addon routes", () => {
   });
 
   describe("PUT /profiles/:id/addons (the TV's whole-list sync)", () => {
+    // A device names the version it last read, so a stale one can't drop what changed since (#1522).
+    describe("with If-Match", () => {
+      const marker = (version: number) => ({ document: {}, version, updatedAt: new Date("2026-12-14T10:00:00Z") });
+
+      it("answers a list changed since with what is there now, and writes nothing", async () => {
+        prismaMock.profileAddon.findMany.mockResolvedValue([row()]);
+        prismaMock.profileDocument.findUnique.mockResolvedValue(marker(5));
+
+        const app = await buildApp();
+        const response = await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/addons`,
+          headers: { "if-match": '"4"' },
+          payload: { addons: [{ manifestUrl: URL_B }] },
+        });
+
+        expect(response.statusCode).toBe(412);
+        expect(response.json()).toMatchObject({ code: "version_conflict", version: 5 });
+        expect(response.json().addons.map((addon: { manifestUrl: string }) => addon.manifestUrl)).toEqual([URL_A]);
+        expect(fetchManifest).not.toHaveBeenCalled();
+        expect(prismaMock.profileAddon.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it("refuses a write that loses the race for the version it read", async () => {
+        prismaMock.profileDocument.findUnique.mockResolvedValue(marker(4));
+        prismaMock.profileDocument.updateMany.mockResolvedValue({ count: 0 });
+
+        const app = await buildApp();
+        const response = await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/addons`,
+          headers: { "if-match": '"4"' },
+          payload: { addons: [] },
+        });
+
+        expect(response.statusCode).toBe(412);
+        expect(prismaMock.profileAddon.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it("replaces the list at the version it read, and moves the version on once", async () => {
+        prismaMock.profileAddon.findMany.mockResolvedValue([row()]);
+        prismaMock.profileDocument.findUnique.mockResolvedValueOnce(marker(4)).mockResolvedValue(marker(5));
+        prismaMock.profileDocument.updateMany.mockResolvedValue({ count: 1 });
+
+        const app = await buildApp();
+        const response = await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/addons`,
+          headers: { "if-match": '"4"' },
+          payload: { addons: [{ manifestUrl: URL_A, enabled: false }] },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json().version).toBe(5);
+        expect(prismaMock.profileDocument.updateMany).toHaveBeenCalledWith({
+          where: { profileId: PROFILE_ID, kind: "addon-list", version: 4 },
+          data: expect.objectContaining({ version: { increment: 1 } }),
+        });
+        expect(prismaMock.profileDocument.upsert).not.toHaveBeenCalled();
+        expect(prismaMock.profileAddon.update).toHaveBeenCalledWith({ where: { id: ADDON_ID }, data: { position: 0, enabled: false } });
+      });
+
+      it("takes version 0 as a list nobody has set yet", async () => {
+        prismaMock.profileDocument.createMany.mockResolvedValue({ count: 1 });
+
+        const app = await buildApp();
+        const response = await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/addons`,
+          headers: { "if-match": '"0"' },
+          payload: { addons: [] },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(prismaMock.profileDocument.createMany).toHaveBeenCalledWith(
+          expect.objectContaining({ skipDuplicates: true })
+        );
+      });
+
+      it("refuses an If-Match that isn't a version", async () => {
+        const app = await buildApp();
+        const response = await app.inject({
+          method: "PUT",
+          url: `/profiles/${PROFILE_ID}/addons`,
+          headers: { "if-match": "*" },
+          payload: { addons: [] },
+        });
+        expect(response.statusCode).toBe(400);
+      });
+    });
+
     it("keeps known addons, adds new ones, drops the rest, in the order sent", async () => {
       prismaMock.profileAddon.findMany.mockResolvedValue([row()]);
       fetchManifest.mockResolvedValue({ ok: false, reason: "The addon didn't answer." });

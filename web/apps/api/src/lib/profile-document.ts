@@ -28,7 +28,9 @@ export type StoredDocument = {
  * document whose `updatedAt` moves. A TV pairing for the first time reads it
  * to tell a list nobody has set up (null: give the website the TV's addons)
  * from one emptied on purpose. The addons themselves are rows, not this
- * document, and are last-writer-wins like the TV's own sync.
+ * document; its `version` moves with every change, and is what a device's
+ * whole-list replace names in `If-Match` so it can't drop what changed since
+ * (#1522).
  */
 export const touchAddonList = async (profileId: string): Promise<void> => {
   const updatedAt = new Date();

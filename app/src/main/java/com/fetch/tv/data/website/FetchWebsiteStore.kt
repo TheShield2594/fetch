@@ -247,9 +247,31 @@ class FetchWebsiteStore internal constructor(
      * A new pairing, or the website a TV left, starts without a merge base again: the first sync
      * then keeps the website's settings where it has them (#1032) and adds the TV's own.
      */
+    /**
+     * The addon list ([kind] "addons") or Home rows ([kind] "home") this TV and the website last
+     * agreed on for a website profile, with its version: what a push names in `If-Match`, and the
+     * base of the merge when the website has moved on since (#1522).
+     */
+    fun listBase(kind: String, websiteProfileId: String): String? = prefs.getString("$KEY_LIST_BASE_PREFIX${kind}_$websiteProfileId", null)
+
+    fun saveListBase(kind: String, websiteProfileId: String, blob: String) {
+        prefs.edit { putString("$KEY_LIST_BASE_PREFIX${kind}_$websiteProfileId", blob) }
+    }
+
+    /**
+     * The website's profiles as this TV last took them, as JSON: what a profile push compares
+     * this TV's profiles with, so it sends only what was changed here (#1522).
+     */
+    val profilesBase: String? get() = prefs.getString(KEY_PROFILES_BASE, null)
+
+    fun saveProfilesBase(blob: String) {
+        prefs.edit(commit = true) { putString(KEY_PROFILES_BASE, blob) }
+    }
+
     private fun clearSettingsBases() {
         val keys = prefs.all.keys.filter {
-            it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
+            it.startsWith(KEY_LIST_BASE_PREFIX) || it == KEY_PROFILES_BASE ||
+                it.startsWith(KEY_SETTINGS_BASE_PREFIX) || it.startsWith(KEY_COLLECTIONS_BASE_PREFIX) ||
                 it.startsWith(KEY_PROVIDER_KEYS_BASE_PREFIX)
         }
         prefs.edit { keys.forEach { remove(it) } }
@@ -280,6 +302,8 @@ class FetchWebsiteStore internal constructor(
         const val KEY_PROFILES_REVISION = "profiles_revision"
         const val KEY_PENDING_PROFILE_DELETES = "pending_profile_deletes"
         const val KEY_SLOT_PROFILE_IDS = "slot_profile_ids"
+        const val KEY_LIST_BASE_PREFIX = "list_base_"
+        const val KEY_PROFILES_BASE = "profiles_base"
         const val KEY_FIRST_SYNC_PROFILE = "first_sync_notice_profile"
         const val KEY_FIRST_SYNC_COUNT = "first_sync_notice_count"
     }

@@ -104,6 +104,41 @@ internal object FetchWebsiteTvMappings {
         return result
     }
 
+    /**
+     * The layout to send, merged three ways (#1522): this TV's rows ([payload]) and the website's
+     * ([remote]) against the rows both last agreed on ([base]), so a row the website hid, renamed
+     * or moved since stays that way unless this TV changed the same thing. The rows only the
+     * website places, and those of an addon installed here but turned off, are never taken for
+     * rows this TV removed. See [FetchWebsiteListMerge].
+     */
+    fun mergeWebsiteRows(
+        base: List<WebsiteHomeRow>,
+        payload: SyncHomeCatalogPayload,
+        remote: List<WebsiteHomeRow>,
+        installedAddonIds: Set<String>
+    ): List<WebsiteHomeRow> = FetchWebsiteListMerge.merge(
+        base = normalizedRows(base),
+        local = toWebsiteRows(payload, emptyList(), installedAddonIds),
+        remote = normalizedRows(remote),
+        key = { it.key },
+        mergeEntry = { was, ours, theirs ->
+            theirs.copy(
+                hidden = FetchWebsiteListMerge.pick(was?.hidden, ours.hidden, theirs.hidden, was != null),
+                title = FetchWebsiteListMerge.pick(was?.title, ours.title, theirs.title, was != null)
+            )
+        },
+        keepUnsent = { row -> !isTvRow(row.key) || addonIdOf(row.key)?.let { it in installedAddonIds } == true }
+    )
+
+    /**
+     * Rows as the website gave them, in the shape this TV sends: a title that is only the row's
+     * own name is no title, as a row this TV hasn't renamed has none.
+     */
+    fun normalizedRows(rows: List<WebsiteHomeRow>): List<WebsiteHomeRow> = rows.map { row ->
+        val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
+        row.copy(title = title, source = null, defaultTitle = null)
+    }
+
     /** The addon id an `addon:` row key names, decoded; null for any other row. */
     private fun addonIdOf(key: String): String? {
         if (!key.startsWith(ADDON_PREFIX)) return null

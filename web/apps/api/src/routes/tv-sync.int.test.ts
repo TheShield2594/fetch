@@ -195,6 +195,45 @@ describe("addons and the Home layout", () => {
   });
 });
 
+// A device's whole-list replace names the version it last read, so one that hasn't pulled can't
+// drop an addon added somewhere else since (#1522).
+describe("a whole-list addon replace at a version", () => {
+  const replace = (id: string, ifMatch: string, addons: { manifestUrl: string; manifest?: unknown }[]) =>
+    app.inject({ method: "PUT", url: `/profiles/${id}/addons`, headers: { "if-match": ifMatch }, payload: { addons } });
+
+  it("is refused once the list has moved on, and the addon added meanwhile stays", async () => {
+    const { id } = await createProfile();
+    const first = await replace(id, '"0"', [{ manifestUrl: ADDON_A, manifest: MANIFEST_A }]);
+    expect(first.statusCode).toBe(200);
+    expect(first.json().version).toBe(1);
+
+    // The website adds an addon: the version moves on.
+    const added = await app.inject({
+      method: "POST",
+      url: `/profiles/${id}/addons`,
+      payload: { manifestUrl: ADDON_B, manifest: { ...MANIFEST_A, id: "com.example.b", name: "Addon B" } },
+    });
+    expect(added.statusCode).toBeLessThan(300);
+
+    const stale = await replace(id, '"1"', []);
+    expect(stale.statusCode).toBe(412);
+    expect(stale.json().version).toBe(2);
+    expect(stale.json().addons).toHaveLength(2);
+    expect(await prisma.profileAddon.count({ where: { profileId: id } })).toBe(2);
+  });
+
+  it("lets exactly one of two devices that read the same version replace the list", async () => {
+    const { id } = await createProfile();
+    await replace(id, '"0"', [{ manifestUrl: ADDON_A, manifest: MANIFEST_A }]);
+
+    const results = await Promise.all([replace(id, '"1"', []), replace(id, '"1"', [{ manifestUrl: ADDON_A }])]);
+
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 412]);
+    const marker = await prisma.profileDocument.findUnique({ where: { profileId_kind: { profileId: id, kind: "addon-list" } } });
+    expect(marker?.version).toBe(2);
+  });
+});
+
 describe("the device sync report", () => {
   it("is stored on the device and shown in the overview", async () => {
     const device = await prisma.device.create({ data: { name: "Living room", tokenHash: "hash-for-test" } });

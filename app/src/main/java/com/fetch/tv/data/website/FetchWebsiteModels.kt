@@ -138,7 +138,9 @@ data class WebsiteAddon(
 data class WebsiteAddonsBody(
     val addons: List<WebsiteAddon> = emptyList(),
     /** Null when nobody has ever set this profile's addons on the website. */
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    /** What a whole-list replace names in `If-Match` (#1522); 0 from a server without versions. */
+    val version: Int = 0
 )
 
 /** One Home row on the website. [source] is only read, never sent back. */

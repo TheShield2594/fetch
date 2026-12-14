@@ -341,7 +341,8 @@ class FetchWebsiteTracker(
                     }
                     return@withLock false
                 }
-                held = read
+                // A mark or unmark the website hasn't taken yet stays on screen over what it says.
+                held = read?.let(::withUnsent)
                 lastFailureAtMs = 0L
                 read != null
             } catch (e: CancellationException) {
@@ -410,47 +411,93 @@ class FetchWebsiteTracker(
         val sent = quietly { asProfile { id, token -> scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent)) } }
         if (sent == null && action == ScrobbleAction.STOP && percent >= FETCH_WEBSITE_COMPLETION_PERCENT) {
             // The play didn't reach the website: kept, and sent again as a watch with its time.
-            synchronized(unsent) { unsent.removeAll { it.title == title }; unsent += UnsentWatch(title, target, now()) }
+            // `replay`: the stop may have been recorded after all, its answer lost; the website
+            // then answers that play instead of counting another.
+            keep(UnsentWrite(title, target, now(), replay = true))
         }
         if (action != ScrobbleAction.START) invalidate()
     }
 
-    private data class UnsentWatch(val title: WebsiteTitle, val target: PlaybackTarget, val atMs: Long)
+    /**
+     * A write the website hasn't taken yet: a watch ([unwatch] false: a finished play's stop, or a
+     * mark made here) or an unmark. One per title, the last thing done to it.
+     */
+    private data class UnsentWrite(
+        val title: WebsiteTitle,
+        val target: PlaybackTarget,
+        val atMs: Long,
+        val unwatch: Boolean = false,
+        val dateUnknown: Boolean = false,
+        val replay: Boolean = false
+    )
 
-    /** Finished plays whose stop didn't reach the website, sent again before each read while this runs. */
-    private val unsent = mutableListOf<UnsentWatch>()
+    /**
+     * Writes that didn't reach the website, sent again before each read while this runs and held
+     * on every read meanwhile ([withUnsent]), so the website's older state doesn't undo them on
+     * screen (#1523). In memory: lost if the app quits first.
+     */
+    private val unsent = mutableListOf<UnsentWrite>()
+
+    private fun keep(write: UnsentWrite) = synchronized(unsent) {
+        unsent.removeAll { it.title == write.title }
+        unsent += write
+    }
+
+    private fun withUnsent(snapshot: FetchWebsiteTrackingSnapshot): FetchWebsiteTrackingSnapshot =
+        synchronized(unsent) { unsent.toList() }.fold(snapshot) { held, write -> held.with(write) }
+
+    private fun FetchWebsiteTrackingSnapshot.with(write: UnsentWrite): FetchWebsiteTrackingSnapshot =
+        if (write.unwatch) withoutWatched(write.title) else withWatched(write.title, write.target.name, write.target.poster, write.atMs)
 
     private suspend fun sendUnsent() {
         val waiting = synchronized(unsent) { unsent.toList() }
-        waiting.forEach { watch ->
-            // `replay`: the stop may have been recorded after all, its answer lost; the website
-            // then answers that play instead of counting another.
-            val body = JsonObject(FetchWebsiteBodies.watch(watch.title, watch.atMs) + ("replay" to JsonPrimitive(true)))
-            quietly { asProfile { id, token -> recordWatch(id, token, body) } } ?: return
-            synchronized(unsent) { unsent.remove(watch) }
-            mutate { it.withWatched(watch.title, watch.target.name, watch.target.poster, watch.atMs) }
+        waiting.forEach { write ->
+            // The website can't be reached: the rest wait for the next read too.
+            val sent = deliver(write) ?: return
+            synchronized(unsent) { unsent.remove(write) }
+            if (sent) mutate { it.with(write) }
         }
     }
 
-    /** Marks [target] (a film or one episode) watched or unwatched on the website, watched at [time] or now. */
+    /**
+     * Sends [write]: true when the website took it, false when it refused it for good (a title it
+     * doesn't know, say), which drops it; null when it couldn't be reached, answered with a
+     * server error, or the profile is locked here, which keeps it for the next try.
+     */
+    private suspend fun deliver(write: UnsentWrite): Boolean? = try {
+        asProfile { id, token ->
+            val title = write.title
+            when {
+                !write.unwatch -> {
+                    val body = FetchWebsiteBodies.watch(title, write.atMs, write.dateUnknown)
+                    recordWatch(id, token, if (write.replay) JsonObject(body + ("replay" to JsonPrimitive(true))) else body)
+                }
+                title.season != null && title.episode != null -> unwatchEpisode(id, token, title.imdbId, title.season, title.episode)
+                else -> unwatchMovie(id, token, title.imdbId)
+            }
+            true
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FetchWebsiteException) {
+        if (e.status in 400..499 && e.status !in RETRYABLE && !e.isProfileLocked) false else null
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Marks [target] (a film or one episode) watched or unwatched on the website, watched at
+     * [time] or now. Shown at once; one the website doesn't take now is kept and sent again
+     * before each read, and shown meanwhile (#1523).
+     */
     suspend fun setWatched(target: PlaybackTarget, watched: Boolean, time: WatchTime? = null) {
         val title = WebsiteTitle.of(target) ?: return
-        if (watched) {
-            val at = time?.atMs ?: now()
-            val unknown = time?.dateUnknown == true
-            quietly { asProfile { id, token -> recordWatch(id, token, FetchWebsiteBodies.watch(title, at, unknown)) } } ?: return
-            mutate { it.withWatched(title, target.name, target.poster, at) }
-        } else {
-            // The website unmarks episodes of numbered seasons only.
-            if (title.season == 0) return
-            quietly {
-                asProfile { id, token ->
-                    if (title.season != null && title.episode != null) unwatchEpisode(id, token, title.imdbId, title.season, title.episode)
-                    else unwatchMovie(id, token, title.imdbId)
-                }
-            } ?: return
-            mutate { it.withoutWatched(title) }
-        }
+        // The website unmarks episodes of numbered seasons only.
+        if (!watched && title.season == 0) return
+        val write = UnsentWrite(title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true)
+        keep(write)
+        mutate { it.with(write) }
+        if (deliver(write) != null) synchronized(unsent) { unsent.remove(write) }
     }
 
     /**
@@ -542,6 +589,9 @@ class FetchWebsiteTracker(
         private const val CONFLICT_RETRY_MS = 2_000L
         const val POSITION_INTERVAL_MS = 30_000L
         private const val SIGN_IN_FIRST = "Sign in to the Fetch website first"
+
+        /** Answers that say "not now" rather than "never": a sign-in that will be renewed, a timeout, a rate limit. */
+        private val RETRYABLE = setOf(401, 408, 425, 429)
 
         private fun yearOf(releaseInfo: String?): Int? = releaseInfo?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() }
     }

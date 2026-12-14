@@ -41,6 +41,18 @@ interface CollectionsRemote {
 
     /** Replaces the profile's collections there. */
     suspend fun push(collections: JsonArray)
+
+    /**
+     * A change was made here that the remote hasn't taken yet; answers the revision to give
+     * [clearPending]. Kept until then, so a pull doesn't put the older copy back over it (#1523).
+     */
+    fun markPending(): Long = 0L
+
+    /** The revision of the change waiting to go up, or null when the remote has everything. */
+    fun pendingRevision(): Long? = null
+
+    /** The remote took the change made at [revision]. */
+    fun clearPending(revision: Long) {}
 }
 
 /** A folder's page as it's showing. */
@@ -134,16 +146,29 @@ class CollectionsState(
     /** Pushes the whole list shortly after the last change, as the TV's `triggerPush` does. */
     private fun queuePush() {
         val target = website() ?: return
+        val revision = target.markPending()
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(pushDelayMs)
+            // A push that fails leaves the change pending: the next sync sends it before pulling.
             runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
+                .onSuccess { target.clearPending(revision) }
         }
     }
 
-    /** Pulls [remote]'s collections for this profile and merges them (see [CollectionsSyncMerge]). */
+    /**
+     * Pulls [remote]'s collections for this profile and merges them (see [CollectionsSyncMerge]).
+     * A change made here that hasn't reached the remote goes up first; while it can't, this
+     * throws and the remote's older copy isn't applied over it.
+     */
     suspend fun sync(remote: CollectionsRemote) {
+        remote.pendingRevision()?.let { revision ->
+            remote.push(CollectionsCodec.encodeElement(collections) as JsonArray)
+            remote.clearPending(revision)
+        }
         val pulled = remote.pull()
+        // Changed here while that was read: the change goes up, and what was read isn't applied.
+        if (remote.pendingRevision() != null) return
         val merge = CollectionsSyncMerge.merge(collections, pulled?.let { CollectionsCodec.parse(it) })
         if (merge.changed) {
             collections = merge.local

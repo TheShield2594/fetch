@@ -126,13 +126,28 @@ class ProfilesState(
 
     /**
      * Replaces the profiles with the account's (names, colours, addon sharing, which are locked),
-     * as the TV app does on sync. Profiles the account no longer has leave the list, but their
-     * files stay on disk.
+     * as the TV app does on sync. Profiles the account no longer has leave the list; the sync
+     * clears their files first ([clearData]) once it knows the account deleted them.
      */
     fun applyFromServer(profiles: List<DesktopProfile>) {
         if (profiles == file.profiles) return
         save(file.copy(profiles = profiles))
         active?.let { current -> active = profiles.firstOrNull { it.id == current.id } ?: current }
+    }
+
+    /**
+     * Clears what [gone] saved here: profiles the account deleted, or whose slot it gave to
+     * another profile, so the next profile in that slot starts empty (#1521). Never the main
+     * profile's. One that is open goes back to the picker first, so its state closes.
+     */
+    fun clearData(gone: List<DesktopProfile>) {
+        val clear = gone.filter { !it.isPrimary }
+        if (clear.isEmpty()) return
+        if (clear.any { it.id == active?.id }) active = null
+        clear.forEach { profile ->
+            profileDir(profile, root).deleteRecursively()
+            titleLists.deleteProfile(profile.id)
+        }
     }
 
     /** Checks [pin] for [profile]: its PIN here, or the website's when it was only set elsewhere. */

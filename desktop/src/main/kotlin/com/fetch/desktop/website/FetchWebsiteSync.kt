@@ -14,15 +14,21 @@ import com.fetch.desktop.sync.SyncMerge
 import com.fetch.desktop.sync.SyncSettingsBlob
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.data.website.FetchWebsiteCollectionsMerge
+import com.fetch.tv.data.website.FetchWebsiteListMerge
 import com.fetch.tv.domain.model.PROFILE_AVATAR_COLORS
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** A profile's addon list on the website; [everSet] is false when nobody has set one there yet. */
 data class WebsiteAddonList(val addons: List<RemoteAddon>, val everSet: Boolean)
+
+/** How a list push went: [SENT] as it was, or [MERGED] into a newer copy, which the next pull brings here. */
+enum class WebsitePush { SENT, MERGED }
 
 /**
  * The Fetch website as the sync transport, the way the TV's `FetchWebsiteSyncService` syncs while
@@ -45,6 +51,30 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     /** The website's profiles in this computer's slots, read afresh. */
     suspend fun profiles(): List<WebsiteProfile> = client.profiles().also { website.profiles = it }
 
+    /** The website's profiles as this computer last took them ([agreeProfiles]), by slot; null before then. */
+    @Volatile
+    private var profilesBase: Map<Int, WebsiteProfile>? = null
+
+    /**
+     * This computer now has [remote], the website's whole profile list: a later push sends only
+     * what changed here since (#1522), and each slot is known to hold the profile it holds now (#1521).
+     */
+    fun agreeProfiles(remote: List<WebsiteProfile>) {
+        profilesBase = remote.associateBy { it.slot }
+        website.setSlotProfileIds(remote)
+    }
+
+    /**
+     * The slots of [remote] whose website profile isn't the one this computer last saw there: it
+     * was deleted on the website and the slot given to another, whose data here would be the
+     * deleted one's (#1521). Never the main profile's slot, whose data can't be cleared.
+     */
+    fun replacedSlots(remote: List<WebsiteProfile>): Set<Int> {
+        val known = website.slotProfileIds ?: return emptySet()
+        return remote.filter { it.slot != DesktopProfile.PRIMARY_ID && known[it.slot]?.let { id -> id != it.id } == true }
+            .mapTo(HashSet()) { it.slot }
+    }
+
     /**
      * Sends [local] to the website, creating the slots it doesn't have yet. Never a PIN.
      *
@@ -53,10 +83,19 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * goes first so the ones after it can name it even when it is new itself. A profile the website
      * won't add from here (a kids profile adding one) doesn't stop the rest going, but the push then
      * fails with that refusal, so a caller doesn't take the profile for saved and drop it.
+     *
+     * A profile the website has as this computer last took it goes as only the fields changed here
+     * since, so a computer that hasn't pulled can't put back a name or limit changed elsewhere
+     * (#1522); one with nothing changed isn't sent. Each request names the website profile the
+     * slot held ([WebsiteFile.slotProfileIds]); a change to one that has left its slot is dropped
+     * (#1521), and the next pull clears the slot here.
      */
     suspend fun pushProfiles(local: List<DesktopProfile>, actingSlot: Int? = null) {
         val remote = website.profiles.ifEmpty { profiles() }
         val limits = local.associate { it.id to it.limits }
+        val localById = local.associateBy { it.id }
+        val bases = profilesBase
+        val expectedIds = website.slotProfileIds
         var known = remote
         val saved = mutableListOf<WebsiteProfile>()
         var refused: FetchWebsiteException? = null
@@ -68,12 +107,29 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 // Who is asking, and separately the token that unlocks a PIN-protected profile.
                 val actingToken = acting?.let { website.profileToken(it.id) }
                 val targetToken = target?.takeIf { it.hasPin }?.let { website.profileToken(it.id) }
-                val body = FetchWebsiteMappings.toWebsiteBody(profile, limits[profile.profileIndex] ?: ProfileLimits())
+                val profileLimits = limits[profile.profileIndex] ?: ProfileLimits()
+                val full = FetchWebsiteMappings.toWebsiteBody(profile, profileLimits)
+                val base = bases?.get(profile.profileIndex)?.takeIf { target != null && it.id == target.id }
+                val changed = if (base == null) full else FetchWebsiteMappings.changedFields(
+                    full,
+                    FetchWebsiteMappings.toWebsiteBody(
+                        FetchWebsiteMappings.toRemoteProfile(base, localById[profile.profileIndex]),
+                        FetchWebsiteMappings.limits(profileLimits, base.parental)
+                    )
+                )
+                if (base != null && changed.isEmpty()) return@forEach
+                val body = if (expectedIds == null) changed else {
+                    JsonObject(changed + ("expectedProfileId" to (expectedIds[profile.profileIndex]?.let(::JsonPrimitive) ?: JsonNull)))
+                }
                 try {
                     val put = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    website.rememberSlotProfile(put.slot, put.id)
                     saved += put
                     known = known.filter { it.slot != put.slot } + put
                 } catch (e: FetchWebsiteException) {
+                    // The profile this change was for was deleted on the website and another has
+                    // its slot: the change is dropped, and the next pull clears the slot here.
+                    if (e.isSlotChanged) return@forEach
                     if (!e.needsParentalAuthority) throw e
                     refused = refused ?: e
                 }
@@ -92,6 +148,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         val remote = website.profileFor(slot) ?: return
         client.deleteProfile(remote.id, website.profileToken(remote.id))
         website.profiles = website.profiles.filter { it.slot != slot }
+        website.forgetSlotProfile(slot)
     }
 
     /**
@@ -112,18 +169,66 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
 
     // --- Addons ---
 
-    /** The addons of the website profile in [slot]; null when there is none, or it is locked. */
+    /**
+     * The addons of the website profile in [slot]; null when there is none, or it is locked. Once
+     * this computer holds them, [agreeAddons] makes them what the next push is based on.
+     */
     suspend fun addons(slot: Int): WebsiteAddonList? {
         val remote = website.profileFor(slot) ?: return null
         val body = unlessLocked { client.addons(remote.id, website.profileToken(remote.id)) } ?: return null
-        return WebsiteAddonList(FetchWebsiteMappings.toRemoteAddons(body.addons), everSet = body.updatedAt != null || body.addons.isNotEmpty())
+        val addons = FetchWebsiteMappings.toRemoteAddons(body.addons)
+        pulledAddons[remote.id] = body.version to addons
+        return WebsiteAddonList(addons, everSet = body.updatedAt != null || body.addons.isNotEmpty())
     }
 
-    /** Replaces the website profile's addon list with [addons], in their order. */
-    suspend fun pushAddons(slot: Int, addons: List<RemoteAddon>) {
+    /**
+     * This computer now holds the list [addons] last read for [slot]. Not before: a list read but
+     * not applied (a change here was waiting) mustn't become the base, or the next push would
+     * replace what changed on the website since the list this computer does hold (#1522).
+     */
+    suspend fun agreeAddons(slot: Int) {
         val remote = website.profileFor(slot) ?: return
-        client.putAddons(remote.id, website.profileToken(remote.id), FetchWebsiteMappings.toWebsiteAddons(addons))
+        pulledAddons.remove(remote.id)?.let { addonsBases[remote.id] = it }
     }
+
+    /**
+     * Replaces the website profile's addon list with the one [build] makes from the list this
+     * computer last agreed on with the website, in its order, saved as the version after that
+     * one (#1522). When the list changed on the website since (a TV added an addon, say), the
+     * two are merged three ways ([FetchWebsiteListMerge]) and that is saved instead: an addon
+     * added elsewhere stays, one removed here goes, and each side's switches and order keep
+     * what that side changed. A second race fails the push.
+     *
+     * Null when nothing was written: no website profile in [slot], or a locked one. Throws when
+     * the website can't be reached, so the caller keeps the change for the next try (#1523).
+     */
+    suspend fun pushAddons(slot: Int, build: (agreed: List<RemoteAddon>) -> List<RemoteAddon>): WebsitePush? {
+        val remote = website.profileForPush(slot) ?: return null
+        val token = website.profileToken(remote.id)
+        // With nothing agreed yet (before the first pull), the website's current list stands in.
+        val base = addonsBases[remote.id]
+            ?: (unlessLocked { client.addons(remote.id, token) } ?: return null)
+                .let { it.version to FetchWebsiteMappings.toRemoteAddons(it.addons) }
+        val addons = build(base.second)
+        try {
+            val saved = unlessLocked { client.putAddons(remote.id, token, FetchWebsiteMappings.toWebsiteAddons(addons), base.first) } ?: return null
+            addonsBases[remote.id] = saved.version to FetchWebsiteMappings.toRemoteAddons(saved.addons)
+            return WebsitePush.SENT
+        } catch (e: FetchWebsiteException) {
+            if (!e.isVersionConflict) throw e
+        }
+        val current = client.addons(remote.id, token)
+        val merged = FetchWebsiteMappings.mergeAddons(base.second, addons, FetchWebsiteMappings.toRemoteAddons(current.addons))
+        client.putAddons(remote.id, token, FetchWebsiteMappings.toWebsiteAddons(merged), current.version)
+        // The base stays: this computer doesn't hold the merged list until its next pull.
+        return WebsitePush.MERGED
+    }
+
+    /** Per website profile: the version and addon list this computer last agreed on with the website. */
+    private val addonsBases = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<RemoteAddon>>>()
+
+    /** Per website profile: the list last read, until this computer holds it ([agreeAddons]). */
+    private val pulledAddons = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<RemoteAddon>>>()
 
     // --- Settings ---
 
@@ -152,7 +257,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         settings: RemoteSharedSettings,
         base: (profileId: String) -> JsonObject? = { null },
     ): SharedSettingsPushResult? {
-        val remote = website.profileFor(slot) ?: return null
+        val remote = website.profileForPush(slot) ?: return null
         val token = website.profileToken(remote.id)
         val lastSynced = base(remote.id)
         repeat(2) { attempt ->
@@ -179,7 +284,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      * website profile in the slot, a locked one, or a website from before it kept keys.
      */
     suspend fun syncProviderKeys(slot: Int, local: () -> Map<String, String>, base: (profileId: String) -> Map<String, String>?): ProviderKeySyncResult? {
-        val remote = website.profileFor(slot) ?: return null
+        val remote = website.profileForPush(slot) ?: return null
         val token = website.profileToken(remote.id)
         val lastSynced = base(remote.id)
         repeat(2) { attempt ->
@@ -217,31 +322,79 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             if (local.items.isNotEmpty()) pushHomeLayout(slot, local, installedAddonIds)
             return null
         }
+        pulledHome[remote.id] = layout.version to layout.rows
         return FetchWebsiteMappings.fromWebsiteRows(layout.rows, local)
     }
 
-    /**
-     * Saves this computer's order, keeping the rows only the website places. Read just before, so
-     * the version sent is current; a save that still races another is tried once more.
-     */
-    suspend fun pushHomeLayout(slot: Int, payload: SyncHomeCatalogPayload, installedAddonIds: Set<String>) {
+    /** This computer now holds the layout [pullHomeLayout] last read for [slot]; see [agreeAddons]. */
+    suspend fun agreeHomeLayout(slot: Int) {
         val remote = website.profileFor(slot) ?: return
-        val token = website.profileToken(remote.id)
-        repeat(2) { attempt ->
-            val current = unlessLocked { client.homeLayout(remote.id, token) } ?: return
-            try {
-                client.putHomeLayout(remote.id, token, FetchWebsiteMappings.toWebsiteRows(payload, current.rows, installedAddonIds), current.version)
-                return
-            } catch (e: FetchWebsiteException) {
-                if (e.status != 412 || attempt == 1) throw e
-            }
-        }
+        pulledHome.remove(remote.id)?.let { homeBases[remote.id] = it }
     }
+
+    /**
+     * Saves this computer's order as the version after the one it last agreed on with the
+     * website, keeping the rows only the website places (#1522). When the layout changed on the
+     * website since (a TV moved or hid a row), the two are merged three ways and that is saved
+     * instead, so neither side's change is lost; a second race fails the push. With nothing
+     * agreed yet, the website's current layout is read just before and the save tried once more
+     * if it still races, as before.
+     *
+     * Null when nothing was written (no website profile in [slot], or a locked one). Throws when
+     * the website can't be reached, so the caller keeps the change for the next try (#1523).
+     */
+    suspend fun pushHomeLayout(slot: Int, payload: SyncHomeCatalogPayload, installedAddonIds: Set<String>): WebsitePush? {
+        val remote = website.profileForPush(slot) ?: return null
+        val token = website.profileToken(remote.id)
+        val base = homeBases[remote.id]
+        if (base == null) {
+            repeat(2) { attempt ->
+                val current = unlessLocked { client.homeLayout(remote.id, token) } ?: return null
+                val rows = FetchWebsiteMappings.toWebsiteRows(payload, current.rows, installedAddonIds)
+                try {
+                    val saved = client.putHomeLayout(remote.id, token, rows, current.version)
+                    homeBases[remote.id] = saved.version to rows
+                    return WebsitePush.SENT
+                } catch (e: FetchWebsiteException) {
+                    if (!e.isVersionConflict || attempt == 1) throw e
+                }
+            }
+            return null
+        }
+        // The base stands in for the website's layout: unchanged there since, it is what's there.
+        val rows = FetchWebsiteMappings.mergeWebsiteRows(base.second, payload, base.second, installedAddonIds)
+        try {
+            val saved = unlessLocked { client.putHomeLayout(remote.id, token, rows, base.first) } ?: return null
+            homeBases[remote.id] = saved.version to rows
+            return WebsitePush.SENT
+        } catch (e: FetchWebsiteException) {
+            if (!e.isVersionConflict) throw e
+        }
+        val current = client.homeLayout(remote.id, token)
+        val merged = FetchWebsiteMappings.mergeWebsiteRows(base.second, payload, current.rows, installedAddonIds)
+        client.putHomeLayout(remote.id, token, merged, current.version)
+        // The base stays: this computer doesn't hold the merged layout until its next pull.
+        return WebsitePush.MERGED
+    }
+
+    /** Per website profile: the version and Home rows this computer last agreed on with the website. */
+    private val homeBases = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<WebsiteHomeRow>>>()
+
+    /** Per website profile: the layout last read, until this computer holds it ([agreeHomeLayout]). */
+    private val pulledHome = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, List<WebsiteHomeRow>>>()
 
     // --- Collections ---
 
     /** The collections of the website profile in [slot], for [com.fetch.desktop.collections.CollectionsState]. */
     fun collections(slot: Int): CollectionsRemote = object : CollectionsRemote {
+        private val pendingKey = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_COLLECTIONS, slot)
+
+        override fun markPending(): Long = website.markPending(pendingKey)
+
+        override fun pendingRevision(): Long? = website.pendingRevision(pendingKey)
+
+        override fun clearPending(revision: Long) = website.clearPending(pendingKey, revision)
+
         override suspend fun pull(): JsonArray? {
             // No website profile in this slot: nothing there, and nowhere for a push to go.
             val remote = website.profileFor(slot) ?: return null
@@ -260,7 +413,8 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         // between (a 412), the two lists are merged and that is saved instead, where this
         // used to replace the TV's changes (#669); the merged list comes back on the next pull.
         override suspend fun push(collections: JsonArray) {
-            val remote = website.profileFor(slot) ?: return
+            // Not being able to ask the website fails the push, so the change stays pending (#1523).
+            val remote = website.profileForPush(slot) ?: return
             val token = website.profileToken(remote.id)
             val base = collectionsBases[remote.id]
             val version = base?.first ?: client.collections(remote.id, token).version
@@ -392,6 +546,24 @@ object FetchWebsiteMappings {
         )
     }
 
+    private const val PARENTAL = "parental"
+
+    /**
+     * The fields of [body] that differ from [base], the same profile as this computer last took
+     * it from the website, so a push sends only what was changed here (#1522); the parental
+     * settings field by field. Empty when nothing changed here.
+     */
+    fun changedFields(body: JsonObject, base: JsonObject): JsonObject {
+        val changed = body.filter { (key, value) -> key != PARENTAL && value != base[key] }.toMutableMap()
+        val parental = body[PARENTAL] as? JsonObject
+        if (parental != null) {
+            val baseParental = base[PARENTAL] as? JsonObject
+            val changedParental = parental.filter { (key, value) -> value != baseParental?.get(key) }
+            if (changedParental.isNotEmpty()) changed[PARENTAL] = JsonObject(changedParental)
+        }
+        return JsonObject(changed)
+    }
+
     private val COLOR = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
     private val ASSET_ID = Regex("^[A-Za-z0-9:_.-]{1,100}$")
 
@@ -403,6 +575,26 @@ object FetchWebsiteMappings {
     fun toRemoteAddons(addons: List<WebsiteAddon>): List<RemoteAddon> = addons.mapIndexed { index, addon ->
         RemoteAddon(SyncMerge.canonicalAddonUrl(addon.manifestUrl), index, addon.enabled, addon.name?.takeIf { it.isNotBlank() })
     }
+
+    /**
+     * This computer's addon list ([local]) merged three ways into the website's newer one
+     * ([remote]) against the list both last agreed on ([base]); see [FetchWebsiteListMerge]. An
+     * addon both have keeps the switch of whichever side changed it, and the website's name.
+     */
+    fun mergeAddons(base: List<RemoteAddon>, local: List<RemoteAddon>, remote: List<RemoteAddon>): List<RemoteAddon> =
+        FetchWebsiteListMerge.merge(
+            base = base.sortedBy { it.order },
+            local = local.sortedBy { it.order },
+            remote = remote.sortedBy { it.order },
+            key = { SyncMerge.addonKey(it.url) },
+            mergeEntry = { was, ours, theirs ->
+                theirs.copy(
+                    url = ours.url,
+                    enabled = FetchWebsiteListMerge.pick(was?.enabled, ours.enabled, theirs.enabled, was != null),
+                    name = theirs.name ?: ours.name
+                )
+            }
+        ).mapIndexed { index, addon -> addon.copy(order = index) }
 
     fun toWebsiteAddons(addons: List<RemoteAddon>): List<WebsiteAddon> = addons.sortedBy { it.order }.map { addon ->
         WebsiteAddon(toManifestUrl(addon.url), addon.enabled, addon.name?.takeIf { it.isNotBlank() })
@@ -468,6 +660,40 @@ object FetchWebsiteMappings {
             if (keep) result.add(index.coerceAtMost(result.size), row.copy(source = null, defaultTitle = null))
         }
         return result
+    }
+
+    /**
+     * This computer's rows merged three ways into the website's newer layout ([remote]) against
+     * the one both last agreed on ([base]), as on TV; see [FetchWebsiteListMerge]. A row this
+     * computer doesn't send (the website's own, or one of an addon switched off here) isn't taken
+     * for removed.
+     */
+    fun mergeWebsiteRows(
+        base: List<WebsiteHomeRow>,
+        payload: SyncHomeCatalogPayload,
+        remote: List<WebsiteHomeRow>,
+        installedAddonIds: Set<String>
+    ): List<WebsiteHomeRow> = FetchWebsiteListMerge.merge(
+        base = normalizedRows(base),
+        local = toWebsiteRows(payload, emptyList(), installedAddonIds),
+        remote = normalizedRows(remote),
+        key = { it.key },
+        mergeEntry = { was, ours, theirs ->
+            theirs.copy(
+                hidden = FetchWebsiteListMerge.pick(was?.hidden, ours.hidden, theirs.hidden, was != null),
+                title = FetchWebsiteListMerge.pick(was?.title, ours.title, theirs.title, was != null)
+            )
+        },
+        keepUnsent = { row -> !isAppRow(row.key) || addonIdOf(row.key)?.let { it in installedAddonIds } == true }
+    )
+
+    /**
+     * Rows as the website gave them, in the shape this computer sends: a title that is only the
+     * row's own name is no title, as a row not renamed here has none.
+     */
+    fun normalizedRows(rows: List<WebsiteHomeRow>): List<WebsiteHomeRow> = rows.map { row ->
+        val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
+        row.copy(title = title, source = null, defaultTitle = null)
     }
 
     /** The addon id an `addon:` row key names, decoded; null for any other row. */

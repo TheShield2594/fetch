@@ -12,6 +12,8 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.nio.file.Files
 
@@ -101,6 +103,53 @@ class CollectionsSyncTest {
             kotlinx.coroutines.yield()
             kotlinx.coroutines.delay(50)
             assertTrue(CollectionsCodec.parse(remote.pushes.last()).single().pinToTop)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** A remote that keeps a pending mark the way the Fetch website's does, and can be down. */
+    private class PendingRemote(var stored: JsonArray?) : CollectionsRemote {
+        val pushes = mutableListOf<JsonArray>()
+        var down = false
+        private var revision = 0L
+        private var pending: Long? = null
+        override suspend fun pull(): JsonArray? = if (down) error("down") else stored
+        override suspend fun push(collections: JsonArray) {
+            if (down) error("down")
+            pushes += collections
+            stored = collections
+        }
+        override fun markPending(): Long = (++revision).also { pending = it }
+        override fun pendingRevision(): Long? = pending
+        override fun clearPending(revision: Long) {
+            if (pending == revision) pending = null
+        }
+    }
+
+    @Test
+    fun `an edit the website didn't take isn't undone by the next pull, and goes up first`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(CollectionsCodec.encodeElement(mine) as JsonArray)
+            val collections = state(dir, this, remote)
+            remote.down = true
+            collections.setPinned("c1", true)
+            kotlinx.coroutines.yield()
+            kotlinx.coroutines.delay(50)
+            assertTrue(remote.pushes.isEmpty())
+            assertNotNull(remote.pendingRevision())
+
+            // Still down: the sync fails, and the older copy isn't applied over the edit.
+            assertTrue(runCatching { collections.sync(remote) }.isFailure)
+            assertTrue(collections.collections.single().pinToTop)
+
+            remote.down = false
+            collections.sync(remote)
+            assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
+            assertTrue(collections.collections.single().pinToTop)
+            assertNull(remote.pendingRevision())
         } finally {
             dir.deleteRecursively()
         }

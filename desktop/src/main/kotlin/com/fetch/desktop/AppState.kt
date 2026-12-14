@@ -677,7 +677,9 @@ class AppState(
         val error = try {
             if (web.checkSession()) {
                 signedIn = true
-                syncWebsiteProfiles(web)
+                // False when this profile's slot went to another profile on the website: its data
+                // here was cleared and the picker is back, so nothing more is synced for it.
+                if (!syncWebsiteProfiles(web)) return
                 syncWebsiteAddons(web)
                 pullWebsiteHomeLayout(web)
                 pullWebsiteSettings(web)
@@ -708,9 +710,12 @@ class AppState(
      * The website's profiles replace the ones here; a website with none for this computer gets
      * ours. The first sync after pairing first adds the profiles only this computer has, so
      * pairing with an account that already has a profile (every new account does) doesn't drop
-     * the rest of them.
+     * the rest of them. False when the profile open here was deleted or replaced on the website.
      */
-    private suspend fun syncWebsiteProfiles(web: com.fetch.desktop.website.FetchWebsiteSync) {
+    private suspend fun syncWebsiteProfiles(web: com.fetch.desktop.website.FetchWebsiteSync): Boolean {
+        // A change here the website hasn't taken yet goes first: until it has, the website's
+        // older list isn't applied over it (#1523). Not being able to send it fails the sync.
+        profilePushLock.withLock { sendPendingProfiles(web) }
         var remote = web.profiles()
         if (web.needsInitialProfilePush) {
             val remoteSlots = remote.mapTo(HashSet()) { it.slot }
@@ -726,26 +731,96 @@ class AppState(
                 web.pushProfiles(profiles.profiles, profile.id)
                 web.markInitialProfilePushDone()
             }
-            return
+            return true
         }
-        profiles.applyFromServer(com.fetch.desktop.website.FetchWebsiteMappings.mergeProfiles(profiles.profiles, remote))
+        // Changed here while the list was read: that goes up first, and this list isn't applied.
+        if (website?.pendingRevision(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES) != null) return true
+        val merged = com.fetch.desktop.website.FetchWebsiteMappings.mergeProfiles(profiles.profiles, remote)
+        // A profile deleted on the website, or whose slot it gave to another profile since this
+        // computer last looked, takes its data here with it, so the profile in that slot next
+        // doesn't inherit the old one's history, settings and addons (#1521).
+        val known = website?.slotProfileIds.orEmpty()
+        val replaced = web.replacedSlots(remote)
+        val gone = profiles.profiles.filter { local -> local.id in replaced || (local.id in known && merged.none { it.id == local.id }) }
+        profiles.clearData(gone)
+        profiles.applyFromServer(merged)
+        web.agreeProfiles(remote)
+        return gone.none { it.id == profile.id && !it.isPrimary }
     }
 
-    /** The website's addon list applies here; one it never had for this profile is given ours, as on TV. */
-    private suspend fun syncWebsiteAddons(web: com.fetch.desktop.website.FetchWebsiteSync) {
-        val list = web.addons(addonProfileId) ?: return
-        if (list.everSet) return applyAccountAddons(list.addons)
-        if (profile.isPrimary || !profile.usesPrimaryAddons) {
-            web.pushAddons(profile.id, SyncMerge.addonsToPush(store.load(), emptyList(), store.loadDisabled()))
+    /** Orders profile pushes, and keeps the sync's pull from landing in the middle of one. */
+    private val profilePushLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Sends this computer's profiles when a change here hasn't reached the website, and marks it
+     * taken; one made again meanwhile stays pending. A profile the website won't add from the one
+     * in use here is said so and dropped, as before, rather than kept pending for ever.
+     */
+    private suspend fun sendPendingProfiles(web: com.fetch.desktop.website.FetchWebsiteSync) {
+        val website = website ?: return
+        val revision = website.pendingRevision(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES) ?: return
+        try {
+            web.pushProfiles(profiles.profiles, profile.id)
+        } catch (e: com.fetch.desktop.website.FetchWebsiteException) {
+            if (!e.needsParentalAuthority) throw e
+            message = e.message ?: "The Fetch website won't add that profile from this one"
         }
+        website.clearPending(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES, revision)
+    }
+
+    /**
+     * The website's addon list applies here; one it never had for this profile is given ours, as
+     * on TV. A change here the website hasn't taken yet goes first, and until it has, the
+     * website's older list isn't applied over it (#1523).
+     */
+    private suspend fun syncWebsiteAddons(web: com.fetch.desktop.website.FetchWebsiteSync) = addonPushLock.withLock {
+        val ownList = profile.isPrimary || !profile.usesPrimaryAddons
+        if (ownList && !sendPendingAddons(web)) return@withLock
+        val list = web.addons(addonProfileId) ?: return@withLock
+        if (list.everSet) {
+            // Also the main profile's own change, when this profile shares its list.
+            val pending = com.fetch.desktop.website.FetchWebsiteState.pendingKey(com.fetch.desktop.website.FetchWebsiteState.PENDING_ADDONS, addonProfileId)
+            if (website?.pendingRevision(pending) == null) {
+                applyAccountAddons(list.addons)
+                web.agreeAddons(addonProfileId)
+            }
+            return@withLock
+        }
+        if (ownList) web.pushAddons(profile.id) { SyncMerge.addonsToPush(store.load(), emptyList(), store.loadDisabled()) }
+    }
+
+    private val addonsPendingKey: String get() = com.fetch.desktop.website.FetchWebsiteState.pendingKey(com.fetch.desktop.website.FetchWebsiteState.PENDING_ADDONS, profile.id)
+
+    /**
+     * Sends the addon list when a change here hasn't reached the website, under [addonPushLock].
+     * The list and switches are read as it runs, so the last push carries the latest state; it
+     * is based on the list this computer last agreed on with the website, and merged with a
+     * newer one there (#1522), which a sync then brings here. False when nothing could be
+     * written (a locked profile); throws when the website can't be reached. Either way the
+     * change stays pending.
+     */
+    private suspend fun sendPendingAddons(web: com.fetch.desktop.website.FetchWebsiteSync, removed: Set<String> = emptySet()): Boolean {
+        val website = website ?: return true
+        val revision = website.pendingRevision(addonsPendingKey) ?: return true
+        val urls = addons.map { it.baseUrl } + unreachableAddons.map { it.first }
+        val disabled = disabledAddonUrls()
+        val pushed = web.pushAddons(profile.id) { agreed -> SyncMerge.addonsToPush(urls, agreed, disabled, removed) } ?: return false
+        website.clearPending(addonsPendingKey, revision)
+        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAccount()
+        return true
     }
 
     private fun installedAddonIds(): Set<String> = addons.mapTo(HashSet()) { it.id }
 
     /** The website's Home row order and hidden rows apply here; one it never had is given ours. */
     private suspend fun pullWebsiteHomeLayout(web: com.fetch.desktop.website.FetchWebsiteSync) {
+        // A change here still waiting to go (its half-second delay) or that didn't reach the
+        // website goes first; until it has, the website's older layout isn't applied (#1523).
+        if (homeCatalogPush?.isActive == true) return
+        if (!homePushLock.withLock { sendPendingHomeLayout(web) }) return
         val local = com.fetch.desktop.addons.HomeCatalogSync.payload(syncableCatalogs, settings, websiteHome, collections.collections.map { it.id })
         val payload = web.pullHomeLayout(profile.id, local, installedAddonIds()) ?: return
+        if (website?.pendingRevision(homePendingKey) != null) return
         websiteHome = payload
         applyingFromServer = true
         try {
@@ -754,6 +829,7 @@ class AppState(
         } finally {
             applyingFromServer = false
         }
+        web.agreeHomeLayout(profile.id)
     }
 
     /** The website's settings blob applies here; one it never had is given ours. */
@@ -1276,15 +1352,10 @@ class AppState(
         val web = websiteSync ?: return
         // A profile sharing the main profile's addons doesn't push them, as on TV.
         if (!profile.isPrimary && profile.usesPrimaryAddons) return
+        // Pending until the website takes it: a failed push is sent again by the next sync.
+        website?.markPending(addonsPendingKey)
         scope.launch {
-            addonPushLock.withLock {
-                runCatching {
-                    val pulled = web.addons(profile.id)?.addons.orEmpty()
-                    val urls = addons.map { it.baseUrl } + unreachableAddons.map { it.first }
-                    val push = SyncMerge.addonsToPush(urls, pulled, disabledAddonUrls(), removed)
-                    web.pushAddons(profile.id, push)
-                }
-            }
+            addonPushLock.withLock { runCatching { sendPendingAddons(web, removed) } }
         }
     }
 
@@ -1308,10 +1379,14 @@ class AppState(
     private val profileSync = object : ProfilesState.SyncListener {
         override fun onProfilesChanged(deleted: DesktopProfile?) {
             websiteSync?.let { web ->
+                // Pending until the website takes it: a failed push is sent again by the next sync.
+                website?.markPending(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES)
                 scope.launch {
-                    runCatching {
-                        deleted?.let { web.deleteProfile(it.id) }
-                        web.pushProfiles(profiles.profiles, this@AppState.profile.id)
+                    profilePushLock.withLock {
+                        runCatching {
+                            deleted?.let { web.deleteProfile(it.id) }
+                            sendPendingProfiles(web)
+                        }
                     }
                 }
             }
@@ -1332,7 +1407,8 @@ class AppState(
         override fun onLimitsChanged(profile: DesktopProfile) {
             // The website keeps a profile's limits on the profile itself.
             websiteSync?.let { web ->
-                scope.launch { runCatching { web.pushProfiles(listOf(profile), this@AppState.profile.id) } }
+                website?.markPending(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES)
+                scope.launch { profilePushLock.withLock { runCatching { sendPendingProfiles(web) } } }
             }
         }
 
@@ -1538,18 +1614,40 @@ class AppState(
     val syncableCatalogs: List<com.fetch.desktop.addons.SyncableCatalog>
         get() = rows.filter { it.filter == null }.map { com.fetch.desktop.addons.SyncableCatalog(it.key, it.addon.id, it.catalog.apiType, it.catalog.id) }
 
-    /** A change to Home's catalogs here goes to the Fetch website's Home layout half a second later, as on TV. */
+    /**
+     * A change to Home's catalogs here goes to the Fetch website's Home layout half a second later,
+     * as on TV. It stays pending until the website takes it: a failed push is sent again by the
+     * next sync, and a pull meanwhile doesn't put the website's older layout back (#1523).
+     */
     private fun pushHomeCatalogs() {
         val web = websiteSync ?: return
+        website?.markPending(homePendingKey)
         homeCatalogPush?.cancel()
         homeCatalogPush = scope.launch {
             delay(500)
-            val payload = com.fetch.desktop.addons.HomeCatalogSync.payload(syncableCatalogs, settings, websiteHome, collections.collections.map { it.id })
-            runCatching {
-                web.pushHomeLayout(profile.id, payload, installedAddonIds())
-                websiteHome = payload
-            }
+            homePushLock.withLock { runCatching { sendPendingHomeLayout(web) } }
         }
+    }
+
+    private val homePendingKey: String get() = com.fetch.desktop.website.FetchWebsiteState.pendingKey(com.fetch.desktop.website.FetchWebsiteState.PENDING_HOME, profile.id)
+
+    /** One Home layout write at a time, and none in the middle of the sync's pull. */
+    private val homePushLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Sends Home's layout when a change here hasn't reached the website, merged with a newer one
+     * there (#1522), which a sync then brings here. False when nothing could be written (a
+     * locked profile); throws when the website can't be reached. Either way it stays pending.
+     */
+    private suspend fun sendPendingHomeLayout(web: com.fetch.desktop.website.FetchWebsiteSync): Boolean {
+        val website = website ?: return true
+        val revision = website.pendingRevision(homePendingKey) ?: return true
+        val payload = com.fetch.desktop.addons.HomeCatalogSync.payload(syncableCatalogs, settings, websiteHome, collections.collections.map { it.id })
+        val pushed = web.pushHomeLayout(profile.id, payload, installedAddonIds()) ?: return false
+        websiteHome = payload
+        website.clearPending(homePendingKey, revision)
+        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAccount()
+        return true
     }
 
     private fun reloadRows() {

@@ -15,8 +15,8 @@ reason this document doesn't already answer, and update this document in the sam
 - Mark, unmark or finish something on the website: the TV follows within **about a minute**
   (its poll), at once after the TV's own writes.
 - A finish is counted **once**, however many times a client reports it, and is **never lost**:
-  a report that fails is kept and sent again. So is a mark or unmark made by hand on the TV, and
-  the TV shows it meanwhile: the website's next read doesn't undo it on screen.
+  a report that fails is kept and sent again. So is a mark or unmark made by hand on the TV or
+  the desktop, and that device shows it meanwhile: the website's next read doesn't undo it on screen.
 - The TV and the website show the **same** titles in Continue Watching / Up next for the website
   source. Neither hides something the other shows.
 
@@ -144,6 +144,14 @@ or a resume point is never cleared by the watch that finishes it.
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first).
 
+A mark or unmark made by hand (`FetchWebsiteTracker.setWatched`) shows at once and goes into the
+same queue when the website doesn't take it (#1523): a mark with its own time and `dateUnknown`,
+not as a replay; an unmark as the matching `DELETE`. A title holds **one** waiting write, the last
+thing done to it. Every read lays the waiting writes over what the website says (`withUnsent`), so
+the minute poll doesn't undo them on screen, and they are sent before the read. An answer that
+means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write; anything
+else keeps it.
+
 ## Known limits (accepted, not bugs)
 
 - A Trakt play can count twice if only the TV's own Trakt call fails and the outbox replays it
@@ -155,8 +163,8 @@ before each read as a dated watch with `replay: true` (lost if the app quits fir
 - Media-server items (`srv1` ids) never reach the website; they stay on the device.
 - The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
   profile shows nothing until the PIN is entered again.
-- The desktop's unsent-watch queue is in memory only, and the desktop doesn't keep a manual
-  mark or unmark the website failed.
+- The desktop's queue of unsent finishes, marks and unmarks is in memory only: lost if the app
+  quits first. Its Trakt, Simkl and MDBList marks aren't kept when they fail; only the website's are.
 - Holds on the TV are in memory: after a restart, a waiting mark or unmark shows its old state
   until the outbox's first drain (at start-up) holds it again.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched

@@ -4,7 +4,11 @@ import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import {
   MAX_PLAYBACK_SECONDS,
+  SAME_FINISH_WINDOW_MS,
+  WATCHED_PROGRESS_PERCENT,
+  findWatchBetween,
   resolvePlaybackTarget,
+  resolveProgressPercent,
   savePlaybackProgress,
   withoutOvertakenPlayback,
 } from "../lib/playback.js";
@@ -236,6 +240,23 @@ const playbackRoutes: FastifyPluginAsync = async (app) => {
         type === WatchEventType.movie ? MetadataType.movie : MetadataType.series,
         { name, poster }
       );
+
+      // A save queued behind the finish it belongs to — a player's last
+      // position report landing after its stop, or a retry of one — would put
+      // the title straight back in Continue Watching. Past the watch line, a
+      // pause within minutes of a recorded watch of the same title is that
+      // save, not a rewatch, and is dropped.
+      const percent = resolveProgressPercent({ progress, positionSeconds, durationSeconds });
+      if (percent !== null && percent >= WATCHED_PROGRESS_PERCENT) {
+        const now = Date.now();
+        const finished = await findWatchBetween(
+          requireProfileId(request),
+          { type, imdbId, seriesImdbId, season, episode },
+          new Date(now - SAME_FINISH_WINDOW_MS),
+          new Date(now + SAME_FINISH_WINDOW_MS)
+        );
+        if (finished) return { playback: null };
+      }
 
       const row = await savePlaybackProgress(
         requireProfileId(request),

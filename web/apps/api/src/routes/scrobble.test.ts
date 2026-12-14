@@ -12,6 +12,7 @@ const prismaMock = {
   scrobbleSession: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   checkIn: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   playbackProgress: { upsert: vi.fn() },
+  watchEvent: { findFirst: vi.fn() },
   metadata: { findMany: vi.fn(), findUnique: vi.fn() },
   $transaction: vi.fn(async (callback: (tx: typeof txMock) => unknown) => callback(txMock)),
 };
@@ -35,6 +36,8 @@ const resetMocks = () => {
   prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof txMock) => unknown) => callback(txMock));
   watchEventMock.recordWatchEvent.mockResolvedValue({ watchEvent: { id: "we-1" }, wasCreated: true });
   traktClientMock.pushTraktScrobble.mockResolvedValue(null);
+  prismaMock.scrobbleSession.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.watchEvent.findFirst.mockResolvedValue(null);
 };
 
 const buildApp = (): Promise<FastifyInstance> =>
@@ -365,6 +368,55 @@ describe("scrobble routes", () => {
       expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(
         expect.objectContaining({ type: "episode", imdbId: "tt1", seriesImdbId: "tt1", season: 2, episode: 5 })
       );
+    });
+
+    it("answers a finished stop sent again without recording the watch twice", async () => {
+      // The first stop closed the session and recorded the play; its answer was lost.
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue(null);
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ id: "we-0", type: "episode", season: 2, episode: 5 });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/scrobble/stop",
+        payload: { type: "episode", imdbId: "tt1", seriesImdbId: "tt1", season: 2, episode: 5, progress: 96 },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ recorded: true, watchEvent: { id: "we-0" } });
+      expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ type: "episode", imdbId: "tt1", season: 2, episode: 5, dateUnknown: false }),
+        })
+      );
+      expect(prismaMock.scrobbleSession.create).not.toHaveBeenCalled();
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
+    it("records the watch once when two stops race for the same session", async () => {
+      prismaMock.scrobbleSession.findFirst.mockResolvedValue({
+        id: "s1",
+        type: "movie",
+        imdbId: "tt1",
+        seriesImdbId: null,
+        season: null,
+        episode: null,
+        status: "playing",
+        progress: 50,
+      });
+      // The other stop claimed the session first.
+      prismaMock.scrobbleSession.updateMany.mockResolvedValue({ count: 0 });
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/scrobble/stop", payload: { imdbId: "tt1", progress: 95 } });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().recorded).toBe(false);
+      expect(prismaMock.scrobbleSession.updateMany).toHaveBeenCalledWith({
+        where: { id: "s1", status: { in: ["playing", "paused"] } },
+        data: { status: "stopped", progress: 95 },
+      });
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
     });
 
     it("saves a resume point for an unfinished stop whose start never arrived", async () => {

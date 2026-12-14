@@ -4,6 +4,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { resolveProfile } from "../lib/profile.js";
 import { recordWatchEvent } from "../lib/watch-event.js";
+import { SAME_FINISH_WINDOW_MS, findWatchBetween } from "../lib/playback.js";
 import { getDroppedSeriesIds } from "../lib/dropped-shows.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
 import { stringParams, stringQuery, uuidSchema, parsedFields, optionalBody } from "../lib/request-schema.js";
@@ -214,6 +215,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     plays?: unknown;
     name?: unknown;
     poster?: unknown;
+    replay?: unknown;
   } | null;
   // No body schema: a missing body answers "type and imdbId are required",
   // where a schema would say "body must be an object", and the field checks
@@ -308,6 +310,20 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       type === WatchEventType.movie ? MetadataType.movie : MetadataType.series,
       { name: body.name, poster: body.poster }
     );
+
+    // `replay: true`: a client sending again a play it couldn't confirm (the
+    // TV's scrobble outbox). The first attempt may have been recorded after
+    // all, its answer lost; a play of the same title within minutes of this
+    // one is that attempt, and is answered without counting it twice.
+    if (body.replay === true && !dateUnknown) {
+      const repeated = await findWatchBetween(
+        requireProfileId(request),
+        { type, imdbId, seriesImdbId, season, episode },
+        new Date(watchedAt.getTime() - SAME_FINISH_WINDOW_MS),
+        new Date(watchedAt.getTime() + SAME_FINISH_WINDOW_MS)
+      );
+      if (repeated) return reply.code(200).send({ watchEvent: serializeWatchEvent(repeated) });
+    }
 
     const { watchEvent, wasCreated } = await recordWatchEvent({
       type,

@@ -206,6 +206,70 @@ describe("watch routes", () => {
       expect(response.statusCode).toBe(200);
     });
 
+    it("answers a replayed play that was recorded after all without counting it again", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, traktHistoryId: null });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: {
+          type: "episode",
+          imdbId: "tt0903747",
+          seriesImdbId: "tt0903747",
+          season: 2,
+          episode: 7,
+          watchedAt: "2026-10-20T20:15:00.000Z",
+          replay: true,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            type: "episode",
+            imdbId: "tt0903747",
+            season: 2,
+            episode: 7,
+            watchedAt: { gte: new Date("2026-10-20T20:00:00.000Z"), lte: new Date("2026-10-20T20:30:00.000Z") },
+          }),
+        })
+      );
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
+    it("records a replayed play that never arrived", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", watchedAt: "2026-10-20T20:15:00.000Z", replay: true },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts a second play of the same day when it isn't a replay", async () => {
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: false,
+      });
+
+      const app = await buildApp();
+      await app.inject({ method: "POST", url: "/watch", payload: { type: "movie", imdbId: "tt1" } });
+
+      expect(prismaMock.watchEvent.findFirst).not.toHaveBeenCalled();
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledTimes(1);
+    });
+
     it("serializes a bigint traktHistoryId to a string in the response", async () => {
       watchEventMock.recordWatchEvent.mockResolvedValue({
         watchEvent: { id: EVENT_ID, traktHistoryId: 123456789012345n },

@@ -251,7 +251,8 @@ export const watchApi = {
     positionSeconds?: number | null | undefined;
     durationSeconds?: number | null | undefined;
   }) {
-    return request<{ playback: PlaybackProgress }>("/playback", { method: "PUT", body: JSON.stringify(payload) });
+    // `null` when the title was watched within minutes: the save is the tail of that finish.
+    return request<{ playback: PlaybackProgress | null }>("/playback", { method: "PUT", body: JSON.stringify(payload) });
   },
   deletePlayback(id: string) {
     return request<void>(`/playback/${encodeURIComponent(id)}`, { method: "DELETE" });

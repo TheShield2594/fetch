@@ -8,7 +8,7 @@ const ROW_ID = "22222222-2222-4222-8222-222222222222";
 const prismaMock = {
   playbackProgress: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
   metadata: { findMany: vi.fn(), upsert: vi.fn() },
-  watchEvent: { findMany: vi.fn() },
+  watchEvent: { findMany: vi.fn(), findFirst: vi.fn() },
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -42,6 +42,7 @@ describe("playback routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.watchEvent.findMany.mockResolvedValue([]);
+    prismaMock.watchEvent.findFirst.mockResolvedValue(null);
     prismaMock.playbackProgress.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) =>
       row(create)
     );
@@ -281,6 +282,50 @@ describe("playback routes", () => {
   });
 
   describe("PUT /playback", () => {
+    it("drops a finished position that lands just after the watch it belongs to", async () => {
+      // The stop recorded the episode; the player's last save arrives behind it.
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ id: "we-1", watchedAt: new Date() });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "PUT",
+        url: "/playback",
+        payload: { type: "episode", imdbId: "tt0903747", season: 2, episode: 7, progress: 93 },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ playback: null });
+      expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ type: "episode", imdbId: "tt0903747", season: 2, episode: 7, dateUnknown: false }),
+        })
+      );
+      expect(prismaMock.playbackProgress.upsert).not.toHaveBeenCalled();
+    });
+
+    it("saves a position short of the watch line without asking about watches", async () => {
+      const app = await buildApp();
+      await app.inject({
+        method: "PUT",
+        url: "/playback",
+        payload: { type: "episode", imdbId: "tt0903747", season: 2, episode: 7, progress: 60 },
+      });
+
+      expect(prismaMock.watchEvent.findFirst).not.toHaveBeenCalled();
+      expect(prismaMock.playbackProgress.upsert).toHaveBeenCalled();
+    });
+
+    it("saves a finished position when nothing was watched just before", async () => {
+      const app = await buildApp();
+      await app.inject({
+        method: "PUT",
+        url: "/playback",
+        payload: { type: "movie", imdbId: "tt0111161", progress: 85 },
+      });
+
+      expect(prismaMock.playbackProgress.upsert).toHaveBeenCalled();
+    });
+
     it("saves a film's position and works the percentage out from seconds", async () => {
       const app = await buildApp();
       const response = await app.inject({

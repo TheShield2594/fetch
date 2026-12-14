@@ -7,7 +7,14 @@ import { pushScrobbleToTrackers } from "../lib/trackers.js";
 import { resolveProfile } from "../lib/profile.js";
 import { CONTENT_ID_ERROR, normalizeContentId } from "../lib/content-id.js";
 import { rememberClientMetadata } from "../lib/metadata.js";
-import { resolveProgressPercent, savePlaybackProgress, type PlaybackPosition } from "../lib/playback.js";
+import {
+  SAME_FINISH_WINDOW_MS,
+  WATCHED_PROGRESS_PERCENT,
+  findWatchBetween,
+  resolveProgressPercent,
+  savePlaybackProgress,
+  type PlaybackPosition,
+} from "../lib/playback.js";
 import { MAX_EPISODE, MAX_SEASON } from "../lib/import-validation.js";
 import {
   MAX_IMDB_ID_LENGTH,
@@ -21,7 +28,7 @@ import {
 import type { CheckInData } from "../lib/types.js";
 import { requireProfileId } from "../lib/request-profile.js";
 
-export const SCROBBLE_COMPLETE_THRESHOLD = 80;
+export const SCROBBLE_COMPLETE_THRESHOLD = WATCHED_PROGRESS_PERCENT;
 export const SCROBBLE_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SCROBBLE_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -494,16 +501,39 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     const progress = reported.progress ?? undefined;
 
     const profileId = requireProfileId(request);
-    const session =
-      (await prisma.scrobbleSession.findFirst({
-        where: {
-          profileId,
-          imdbId,
-          season,
-          episode,
-          status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] },
-        },
-      })) ?? (await sessionlessStop(profileId, body, imdbId, season, episode, progress));
+    const active = await prisma.scrobbleSession.findFirst({
+      where: {
+        profileId,
+        imdbId,
+        season,
+        episode,
+        status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] },
+      },
+    });
+
+    if (!active && progress !== undefined && progress >= SCROBBLE_COMPLETE_THRESHOLD) {
+      // A finished stop with no session open is, more often than not, the
+      // same stop again: a retry whose first answer was lost, or a replay of a
+      // play the client couldn't confirm. A watch of the title recorded within
+      // minutes is that play; recording another would count it twice.
+      const type = body.type === WatchEventType.episode || body.type === WatchEventType.movie ? body.type : null;
+      const seriesId =
+        typeof body.seriesImdbId === "string" && body.seriesImdbId.trim() ? normalizeContentId(body.seriesImdbId) : null;
+      const now = Date.now();
+      const repeated = type
+        ? await findWatchBetween(
+            profileId,
+            { type, imdbId, seriesImdbId: seriesId, season, episode },
+            new Date(now - SAME_FINISH_WINDOW_MS),
+            new Date(now + SAME_FINISH_WINDOW_MS)
+          )
+        : null;
+      if (repeated) {
+        return reply.code(200).send({ session: null, recorded: true, watchEvent: repeated });
+      }
+    }
+
+    const session = active ?? (await sessionlessStop(profileId, body, imdbId, season, episode, progress));
 
     if (!session) return reply.code(404).send({ error: "No active scrobble session found" });
 
@@ -511,10 +541,22 @@ const scrobbleRoutes: FastifyPluginAsync = async (app) => {
     const watchedAt = new Date();
     const seriesImdbId = session.seriesImdbId;
 
-    const stoppedSession = await prisma.scrobbleSession.update({
-      where: { id: session.id },
-      data: { status: ScrobbleStatus.stopped, progress: finalProgress },
-    });
+    if (active) {
+      // Claimed, not just updated: two stops racing for one session (a retry
+      // overlapping the first) must not both go on to record the watch.
+      const { count } = await prisma.scrobbleSession.updateMany({
+        where: { id: active.id, status: { in: [ScrobbleStatus.playing, ScrobbleStatus.paused] } },
+        data: { status: ScrobbleStatus.stopped, progress: finalProgress },
+      });
+      if (count === 0) {
+        return reply.code(200).send({
+          session: { id: active.id, status: ScrobbleStatus.stopped, progress: finalProgress },
+          recorded: false,
+          watchEvent: null,
+        });
+      }
+    }
+    const stoppedSession = { id: session.id, status: ScrobbleStatus.stopped };
 
     let watchEvent = null;
     if (finalProgress >= SCROBBLE_COMPLETE_THRESHOLD) {

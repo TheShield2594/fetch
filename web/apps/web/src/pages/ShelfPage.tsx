@@ -956,7 +956,10 @@ export function ShelfPage() {
               })
               // The PUT answers with the point alone; the title and poster the
               // list joins in come from the row that was just removed.
-              .then((res) => setPlayback((prev) => [{ ...res.playback, name: p.name, poster: p.poster }, ...prev]))
+              .then((res) => {
+                const saved = res.playback;
+                if (saved) setPlayback((prev) => [{ ...saved, name: p.name, poster: p.poster }, ...prev]);
+              })
               .catch((err: unknown) =>
                 showToast(userMessage(err, "Couldn't put it back"), "error")
               );

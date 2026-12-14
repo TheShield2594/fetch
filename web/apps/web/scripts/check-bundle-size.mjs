@@ -61,7 +61,12 @@ const BUDGET_KB = {
   // entry because the profile sheet is eager, adding 30 bytes (175,126 B,
   // 171.02 kB) for its default plural form and the module boundary. Raised
   // with room for one more shell-sized change.
-  initial: 172,
+  // 173: react-router 8.5.3 -> 8.5.4 (Dependabot's npm group, #1514) grows the
+  // vendor chunk by 193 bytes; main measured 171.84 kB (175,966 B), the bump
+  // 172.04 kB (176,166 B), 38 bytes over. The router is on the cold start by
+  // design (it renders the shell), so a patch release of it is not a leak to
+  // chase. Raised with room for one more change of that size.
+  initial: 173,
 };
 
 // Chunk names that must never be on the cold-start path. A chunk is named after

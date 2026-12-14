@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -319,6 +320,7 @@ class FetchWebsiteTracker(
             held = null
             return false
         }
+        sendUnsent()
         return refreshMutex.withLock {
             val started = now()
             if (!force) {
@@ -405,8 +407,29 @@ class FetchWebsiteTracker(
     /** Tells the website what is playing; a pause or stop moves its resume point or records the watch. */
     suspend fun scrobble(target: PlaybackTarget, action: ScrobbleAction, percent: Float) {
         val title = WebsiteTitle.of(target) ?: return
-        quietly { asProfile { id, token -> scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent)) } }
+        val sent = quietly { asProfile { id, token -> scrobble(id, token, action.name.lowercase(), FetchWebsiteBodies.scrobble(title, percent)) } }
+        if (sent == null && action == ScrobbleAction.STOP && percent >= FETCH_WEBSITE_COMPLETION_PERCENT) {
+            // The play didn't reach the website: kept, and sent again as a watch with its time.
+            synchronized(unsent) { unsent.removeAll { it.title == title }; unsent += UnsentWatch(title, target, now()) }
+        }
         if (action != ScrobbleAction.START) invalidate()
+    }
+
+    private data class UnsentWatch(val title: WebsiteTitle, val target: PlaybackTarget, val atMs: Long)
+
+    /** Finished plays whose stop didn't reach the website, sent again before each read while this runs. */
+    private val unsent = mutableListOf<UnsentWatch>()
+
+    private suspend fun sendUnsent() {
+        val waiting = synchronized(unsent) { unsent.toList() }
+        waiting.forEach { watch ->
+            // `replay`: the stop may have been recorded after all, its answer lost; the website
+            // then answers that play instead of counting another.
+            val body = JsonObject(FetchWebsiteBodies.watch(watch.title, watch.atMs) + ("replay" to JsonPrimitive(true)))
+            quietly { asProfile { id, token -> recordWatch(id, token, body) } } ?: return
+            synchronized(unsent) { unsent.remove(watch) }
+            mutate { it.withWatched(watch.title, watch.target.name, watch.target.poster, watch.atMs) }
+        }
     }
 
     /** Marks [target] (a film or one episode) watched or unwatched on the website, watched at [time] or now. */

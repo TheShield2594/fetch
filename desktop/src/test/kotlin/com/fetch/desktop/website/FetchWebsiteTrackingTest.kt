@@ -197,6 +197,31 @@ class FetchWebsiteTrackingTest {
     }
 
     @Test
+    fun `a finished stop the website didn't take is sent again as a watch, marked as a replay`() = runBlocking {
+        var down = true
+        val fake = FakeHttp { request ->
+            if (down && request.method == "POST") 503 to """{"error":"down"}""" else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.scrobble(episode, ScrobbleAction.STOP, 95f)
+        settle()
+        assertTrue(fake.sent.any { it.request.url.encodedPath == "/scrobble/stop" })
+
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+
+        val watch = fake.sent.single { it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertEquals("true", json(watch.body)["replay"]!!.jsonPrimitive.content)
+        assertEquals("7", json(watch.body)["episode"]!!.jsonPrimitive.content)
+        assertNotNull(json(watch.body)["watchedAt"])
+
+        // Sent once: the next read finds nothing waiting.
+        tracker.refresh(force = true)
+        assertEquals(1, fake.sent.count { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+    }
+
+    @Test
     fun `watched marks go to the website and land in the held snapshot`() = runBlocking {
         val fake = FakeHttp(::routes)
         val tracker = tracker(this, fake)

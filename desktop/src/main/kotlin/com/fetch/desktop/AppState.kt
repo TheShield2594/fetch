@@ -597,6 +597,17 @@ class AppState(
         private set
 
     /**
+     * A push was merged into a newer copy on the website while a sync ran past its pull: the
+     * running sync runs once more when it ends, so the merged copy reaches this computer.
+     */
+    @Volatile
+    private var followUpSync = false
+
+    private fun syncAfterMerge() {
+        if (syncJob?.isActive == true || accountSyncing) followUpSync = true else syncAccount()
+    }
+
+    /**
      * Syncs this profile with the Fetch website while this computer is paired with one: profiles,
      * addons, settings, Home layout and collections, as the TV's FetchWebsiteSyncService does.
      */
@@ -615,6 +626,10 @@ class AppState(
             accountSyncing = true
             try {
                 syncWebsite(paired)
+                if (followUpSync) {
+                    followUpSync = false
+                    syncWebsite(paired)
+                }
             } finally {
                 accountSyncing = false
             }
@@ -735,14 +750,17 @@ class AppState(
         }
         // Changed here while the list was read: that goes up first, and this list isn't applied.
         if (website?.pendingRevision(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES) != null) return true
-        val merged = com.fetch.desktop.website.FetchWebsiteMappings.mergeProfiles(profiles.profiles, remote)
         // A profile deleted on the website, or whose slot it gave to another profile since this
         // computer last looked, takes its data here with it, so the profile in that slot next
-        // doesn't inherit the old one's history, settings and addons (#1521).
+        // doesn't inherit the old one's history, settings, addons, PIN or limits (#1521).
         val known = website?.slotProfileIds.orEmpty()
         val replaced = web.replacedSlots(remote)
+        val merged = com.fetch.desktop.website.FetchWebsiteMappings.mergeProfiles(profiles.profiles.filter { it.id !in replaced }, remote)
         val gone = profiles.profiles.filter { local -> local.id in replaced || (local.id in known && merged.none { it.id == local.id }) }
-        profiles.clearData(gone)
+        // Its changes waiting to go up were made to the old profile: they mustn't reach the new one.
+        gone.forEach { old -> website?.dropPending(old.id) }
+        // Not all gone: the slot stays known as the old profile's, so the next pull tries again.
+        if (!profiles.clearData(gone)) throw IllegalStateException("Couldn't remove the files of a profile deleted on the Fetch website")
         profiles.applyFromServer(merged)
         web.agreeProfiles(remote)
         return gone.none { it.id == profile.id && !it.isPrimary }
@@ -789,6 +807,9 @@ class AppState(
         if (ownList) web.pushAddons(profile.id) { SyncMerge.addonsToPush(store.load(), emptyList(), store.loadDisabled()) }
     }
 
+    /** Addons removed here that the website hasn't been told about yet, kept out of every retry. */
+    private val removedAddons = mutableSetOf<String>()
+
     private val addonsPendingKey: String get() = com.fetch.desktop.website.FetchWebsiteState.pendingKey(com.fetch.desktop.website.FetchWebsiteState.PENDING_ADDONS, profile.id)
 
     /**
@@ -802,11 +823,15 @@ class AppState(
     private suspend fun sendPendingAddons(web: com.fetch.desktop.website.FetchWebsiteSync, removed: Set<String> = emptySet()): Boolean {
         val website = website ?: return true
         val revision = website.pendingRevision(addonsPendingKey) ?: return true
-        val urls = addons.map { it.baseUrl } + unreachableAddons.map { it.first }
-        val disabled = disabledAddonUrls()
-        val pushed = web.pushAddons(profile.id) { agreed -> SyncMerge.addonsToPush(urls, agreed, disabled, removed) } ?: return false
+        // The saved list, not the loaded one: at start-up a sync can run before the addons have
+        // loaded, and an edit here is saved before it is pushed.
+        val urls = store.load()
+        val disabled = store.loadDisabled()
+        val removedHere = synchronized(removedAddons) { removedAddons.addAll(removed); removedAddons.toSet() }
+        val pushed = web.pushAddons(profile.id) { agreed -> SyncMerge.addonsToPush(urls, agreed, disabled, removedHere) } ?: return false
         website.clearPending(addonsPendingKey, revision)
-        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAccount()
+        synchronized(removedAddons) { removedAddons.removeAll(removedHere) }
+        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAfterMerge()
         return true
     }
 
@@ -817,6 +842,9 @@ class AppState(
         // A change here still waiting to go (its half-second delay) or that didn't reach the
         // website goes first; until it has, the website's older layout isn't applied (#1523).
         if (homeCatalogPush?.isActive == true) return
+        // Before the addons have loaded, Home's catalogs aren't known yet: a push would drop
+        // their rows, and a pull couldn't place them. The next sync does both.
+        if (addonsLoading) return
         if (!homePushLock.withLock { sendPendingHomeLayout(web) }) return
         val local = com.fetch.desktop.addons.HomeCatalogSync.payload(syncableCatalogs, settings, websiteHome, collections.collections.map { it.id })
         val payload = web.pullHomeLayout(profile.id, local, installedAddonIds()) ?: return
@@ -1642,11 +1670,12 @@ class AppState(
     private suspend fun sendPendingHomeLayout(web: com.fetch.desktop.website.FetchWebsiteSync): Boolean {
         val website = website ?: return true
         val revision = website.pendingRevision(homePendingKey) ?: return true
+        if (addonsLoading) return false
         val payload = com.fetch.desktop.addons.HomeCatalogSync.payload(syncableCatalogs, settings, websiteHome, collections.collections.map { it.id })
         val pushed = web.pushHomeLayout(profile.id, payload, installedAddonIds()) ?: return false
         websiteHome = payload
         website.clearPending(homePendingKey, revision)
-        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAccount()
+        if (pushed == com.fetch.desktop.website.WebsitePush.MERGED) syncAfterMerge()
         return true
     }
 

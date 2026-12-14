@@ -120,6 +120,7 @@ class CollectionsSyncTest {
             pushes += collections
             stored = collections
         }
+        override val tracksPending: Boolean get() = true
         override fun markPending(): Long = (++revision).also { pending = it }
         override fun pendingRevision(): Long? = pending
         override fun clearPending(revision: Long) {
@@ -149,6 +150,24 @@ class CollectionsSyncTest {
             collections.sync(remote)
             assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
             assertTrue(collections.collections.single().pinToTop)
+            assertNull(remote.pendingRevision())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `an edit a sync already sent isn't sent again by the delayed push`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(CollectionsCodec.encodeElement(mine) as JsonArray)
+            val collections = state(dir, this, remote)
+            collections.setPinned("c1", true)
+            collections.sync(remote)
+            kotlinx.coroutines.yield()
+            kotlinx.coroutines.delay(50)
+            assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
             assertNull(remote.pendingRevision())
         } finally {
             dir.deleteRecursively()

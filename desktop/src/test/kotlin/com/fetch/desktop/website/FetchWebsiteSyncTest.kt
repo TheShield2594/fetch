@@ -716,6 +716,28 @@ class FetchWebsiteSyncTest {
     }
 
     @Test
+    fun `undoing a profile change already sent is sent too`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/devices/me/profiles/2" -> 200 to """{"profile":{"slot":2,"id":"p-kid","name":"Kiddo","hasPin":true}}"""
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        val remote = website.sync.profiles()
+        website.sync.agreeProfiles(remote)
+        val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
+
+        website.sync.pushProfiles(pulled.map { if (it.id == 2) it.copy(name = "Kiddo") else it })
+        fake.sent.clear()
+        // Back to the name the last pull had: still a change for the website, which holds "Kiddo".
+        website.sync.pushProfiles(pulled)
+        val kid = json(fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/2" }.body)
+        assertEquals("Kid", kid["name"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `a change to a profile the website has since replaced is dropped, and the slot reads as replaced`() = runBlocking {
         var profiles = profilesJson
         val fake = FakeHttp { request ->
@@ -762,6 +784,32 @@ class FetchWebsiteSyncTest {
         website.markPending(other)
         website.signOut()
         assertNull(website.pendingRevision(other))
+    }
+
+    @Test
+    fun `a replaced profile's changes waiting to go up are dropped, and a push already out doesn't settle a later one`() {
+        val file = File(Files.createTempDirectory("web").toFile(), "website.json")
+        val store = WebsiteStore(file)
+        store.save(WebsiteFile(WebsiteSession("http://web.test", "tok", "PC")))
+        val website = FetchWebsiteState(store, FakeHttp.always(200).client) { 0L }
+        val addons = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_ADDONS, 2)
+        val home = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_HOME, 2)
+        val mine = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_ADDONS, 1)
+        val out = website.markPending(addons)
+        website.markPending(home)
+        website.markPending(mine)
+
+        website.dropPending(2)
+        assertNull(website.pendingRevision(addons))
+        assertNull(website.pendingRevision(home))
+        assertNotNull("another profile's change stays", website.pendingRevision(mine))
+        assertNull(FetchWebsiteState(WebsiteStore(file), FakeHttp.always(200).client) { 0L }.pendingRevision(addons))
+
+        val next = website.markPending(addons)
+        website.clearPending(addons, out)
+        assertNotNull(website.pendingRevision(addons))
+        website.clearPending(addons, next)
+        assertNull(website.pendingRevision(addons))
     }
 
     @Test

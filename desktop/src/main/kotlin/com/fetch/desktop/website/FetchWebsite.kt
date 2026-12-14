@@ -950,6 +950,14 @@ class FetchWebsiteState(
         if (key in file.pendingPushes) save(file.copy(pendingPushes = file.pendingPushes - key))
     }
 
+    /** Forgets the changes waiting to go up for profile [slot]: it was replaced or deleted on the website. */
+    @Synchronized
+    fun dropPending(slot: Int) {
+        val keys = listOf(PENDING_ADDONS, PENDING_HOME, PENDING_COLLECTIONS).map { pendingKey(it, slot) }.toSet()
+        keys.forEach { pendingRevisions.merge(it, 1L, Long::plus) }
+        if (file.pendingPushes.any { it in keys }) save(file.copy(pendingPushes = file.pendingPushes - keys))
+    }
+
     /** See [WebsiteFile.slotProfileIds]. */
     val slotProfileIds: Map<Int, String>? get() = file.slotProfileIds
 

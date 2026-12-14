@@ -149,8 +149,10 @@ same queue when the website doesn't take it (#1523): a mark with its own time an
 not as a replay; an unmark as the matching `DELETE`. A title holds **one** waiting write, the last
 thing done to it. Every read lays the waiting writes over what the website says (`withUnsent`), so
 the minute poll doesn't undo them on screen, and they are sent before the read. An answer that
-means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write; anything
-else keeps it.
+means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write, and the
+website is read again so what it holds shows; anything else keeps it. Each write carries the website
+profile it was made for, and is dropped unsent if that profile has left the slot since. One replaced
+while it was out isn't sent again.
 
 ## Known limits (accepted, not bugs)
 

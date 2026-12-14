@@ -61,7 +61,7 @@ class ProfilesStateTest {
         val mainFile = File(root, "settings.json").apply { writeText("{}") }
         state.select(added)
 
-        state.clearData(listOf(state.primary, added))
+        assertTrue(state.clearData(listOf(state.primary, added)))
 
         assertFalse(history.exists())
         assertTrue(mainFile.exists())

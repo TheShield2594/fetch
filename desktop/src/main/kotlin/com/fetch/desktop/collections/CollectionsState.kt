@@ -48,6 +48,9 @@ interface CollectionsRemote {
      */
     fun markPending(): Long = 0L
 
+    /** Whether this remote keeps [markPending] changes; one that doesn't is always pushed. */
+    val tracksPending: Boolean get() = false
+
     /** The revision of the change waiting to go up, or null when the remote has everything. */
     fun pendingRevision(): Long? = null
 
@@ -150,6 +153,8 @@ class CollectionsState(
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(pushDelayMs)
+            // Sent by a sync meanwhile (and maybe merged with a newer list there): not again.
+            if (target.tracksPending && target.pendingRevision() == null) return@launch
             // A push that fails leaves the change pending: the next sync sends it before pulling.
             runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
                 .onSuccess { target.clearPending(revision) }

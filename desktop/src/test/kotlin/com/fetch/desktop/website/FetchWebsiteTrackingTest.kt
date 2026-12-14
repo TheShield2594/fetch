@@ -315,6 +315,53 @@ class FetchWebsiteTrackingTest {
     }
 
     @Test
+    fun `a kept mark goes only to the website profile it was made for`() = runBlocking {
+        var down = false
+        var profiles = profilesJson
+        val fake = FakeHttp { request ->
+            val write = request.url.encodedPath == "/watch" && request.method == "POST" || request.method == "DELETE"
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profiles
+                down && write -> 503 to """{"error":"down"}"""
+                else -> routes(request)
+            }
+        }
+        val website = paired(fake)
+        val tracker = tracker(this, fake, website = website)
+        tracker.refresh(force = true)
+
+        down = true
+        tracker.setWatched(film, watched = true)
+        // Slot 1 is given to another website profile before the mark goes up.
+        profiles = """{"profiles":[{"slot":1,"id":"p-other","name":"Other"}]}"""
+        website.sync.profiles()
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+    }
+
+    @Test
+    fun `a kept mark undone once the website is back goes up as the unmark alone`() = runBlocking {
+        var answer = 503 to """{"error":"down"}"""
+        val fake = FakeHttp { request ->
+            val write = request.url.encodedPath == "/watch" && request.method == "POST" || request.method == "DELETE"
+            if (write) answer else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+        tracker.setWatched(episode, watched = true)
+        // Unmarked once the website is back: only the unmark is sent, by the unmark itself.
+        answer = 200 to "{}"
+        fake.sent.clear()
+        tracker.setWatched(episode, watched = false)
+        tracker.refresh(force = true)
+        assertEquals(1, fake.sent.count { it.request.method == "DELETE" })
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+        assertFalse(tracker.progress.isWatched("tt0903747", 2, 7))
+    }
+
+    @Test
     fun `resume points go up by the second, at most every half minute per title`() = runBlocking {
         var clock = 1_000_000L
         val fake = FakeHttp(::routes)

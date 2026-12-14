@@ -10,6 +10,7 @@ import com.fetch.desktop.sync.RemoteProfile
 import com.fetch.desktop.sync.RemoteSharedSettings
 import com.fetch.desktop.tracking.FakeHttp
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -558,5 +559,221 @@ class FetchWebsiteSyncTest {
 
         assertEquals("""[{"id":"y","title":"Y renamed"},{"id":"x","title":"X"}]""", stored)
         assertEquals(3, version)
+    }
+
+    // --- Pushes based on what was last agreed (#1522), kept until the website takes them (#1523) ---
+
+    private fun body(request: okhttp3.Request): String = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+
+    @Test
+    fun `an addon push is based on the list last pulled, and merges into a TV's newer save`() = runBlocking {
+        var stored = """[{"manifestUrl":"https://a.example/manifest.json"},{"manifestUrl":"https://b.example/manifest.json"}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/profiles/p-main/addons" -> 404 to "{}"
+                request.method == "GET" -> 200 to """{"addons":$stored,"updatedAt":"2026-01-01T00:00:00Z","version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict","addons":$stored,"version":$version}"""
+                else -> {
+                    stored = json(body(request))["addons"].toString()
+                    version += 1
+                    200 to """{"addons":$stored,"updatedAt":"2026-01-02T00:00:00Z","version":$version}"""
+                }
+            }
+        }
+        val sync = paired(fake).sync
+        sync.addons(1)
+        sync.agreeAddons(1)
+        // Since: a TV added C and switched B off; here, A was removed and D added after B.
+        stored = """[{"manifestUrl":"https://a.example/manifest.json"},{"manifestUrl":"https://b.example/manifest.json","enabled":false},""" +
+            """{"manifestUrl":"https://c.example/manifest.json"}]"""
+        version = 2
+
+        val pushed = sync.pushAddons(1) { agreed -> com.fetch.desktop.sync.SyncMerge.addonsToPush(listOf("https://b.example", "https://d.example"), agreed) }
+
+        assertEquals(WebsitePush.MERGED, pushed)
+        val puts = fake.sent.filter { it.request.method == "PUT" }
+        assertEquals(listOf("\"1\"", "\"2\""), puts.map { it.request.header("If-Match") })
+        val saved = FetchWebsiteMappings.toRemoteAddons(Json.decodeFromString<List<WebsiteAddon>>(stored))
+        assertEquals(listOf("https://b.example", "https://d.example", "https://c.example"), saved.map { it.url })
+        // B: switched off on the TV and left alone here, so it stays off.
+        assertEquals(listOf(false, true, true), saved.map { it.enabled })
+        assertEquals(3, version)
+    }
+
+    @Test
+    fun `an addon push with nothing changed elsewhere goes as the next version`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.method == "GET" -> 200 to """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"2026-01-01T00:00:00Z","version":4}"""
+                else -> 200 to """{"addons":[{"manifestUrl":"https://b.example/manifest.json"}],"updatedAt":"2026-01-02T00:00:00Z","version":5}"""
+            }
+        }
+        val sync = paired(fake).sync
+        sync.addons(1)
+        sync.agreeAddons(1)
+        assertEquals(WebsitePush.SENT, sync.pushAddons(1) { listOf(RemoteAddon("https://b.example", 0)) })
+        assertEquals("\"4\"", fake.sent.last().request.header("If-Match"))
+        // The next one is based on what the website saved.
+        sync.pushAddons(1) { agreed -> assertEquals(listOf("https://b.example"), agreed.map { it.url }); agreed }
+        assertEquals("\"5\"", fake.sent.last().request.header("If-Match"))
+    }
+
+    @Test
+    fun `a list read but not taken here isn't what the next push is based on`() = runBlocking {
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.method == "GET" -> 200 to """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"2026-01-01T00:00:00Z","version":$version}"""
+                else -> 200 to """{"addons":[],"updatedAt":"2026-01-02T00:00:00Z","version":${version + 1}}"""
+            }
+        }
+        val sync = paired(fake).sync
+        sync.addons(1)
+        sync.agreeAddons(1)
+        // A TV saved since; a sync read that list but didn't apply it (a change here was waiting).
+        version = 2
+        sync.addons(1)
+        sync.pushAddons(1) { it }
+        assertEquals("\"1\"", fake.sent.first { it.request.method == "PUT" }.request.header("If-Match"))
+    }
+
+    @Test
+    fun `a push the website can't be asked about fails instead of passing for sent`() = runBlocking {
+        val fake = FakeHttp { 503 to """{"error":"Restarting"}""" }
+        val sync = paired(fake).sync
+        assertNotNull(runCatching { sync.pushAddons(1) { it } }.exceptionOrNull())
+        assertNotNull(runCatching { sync.pushHomeLayout(1, SyncHomeCatalogPayload(), emptySet()) }.exceptionOrNull())
+        assertNotNull(runCatching { sync.collections(1).push(JsonArray(emptyList())) }.exceptionOrNull())
+        assertTrue(fake.sent.none { it.request.method == "PUT" })
+    }
+
+    @Test
+    fun `a Home layout push merges into a TV's newer layout, keeping the row it hid and the move made here`() = runBlocking {
+        var stored = """[{"key":"addon:com.a:movie:top"},{"key":"addon:com.b:movie:top"},{"key":"continue-watching","source":"builtin"}]"""
+        var version = 1
+        val fake = FakeHttp { request ->
+            when {
+                request.url.encodedPath == "/devices/me/profiles" -> 200 to profilesJson
+                request.url.encodedPath != "/profiles/p-main/home-layout" -> 404 to "{}"
+                request.method == "GET" -> 200 to """{"rows":$stored,"version":$version}"""
+                request.header("If-Match") != "\"$version\"" -> 412 to """{"code":"version_conflict"}"""
+                else -> {
+                    stored = json(body(request))["rows"].toString()
+                    version += 1
+                    200 to """{"rows":$stored,"version":$version}"""
+                }
+            }
+        }
+        val sync = paired(fake).sync
+        val a = SyncCatalogItem("com.a", "movie", "top", order = 0)
+        val b = SyncCatalogItem("com.b", "movie", "top", order = 1)
+        sync.pullHomeLayout(1, SyncHomeCatalogPayload(items = listOf(a, b)), setOf("com.a", "com.b"))
+        sync.agreeHomeLayout(1)
+        // A TV hid B's row; here, B was moved above A.
+        stored = """[{"key":"addon:com.a:movie:top"},{"key":"addon:com.b:movie:top","hidden":true},{"key":"continue-watching","source":"builtin"}]"""
+        version = 2
+
+        val pushed = sync.pushHomeLayout(1, SyncHomeCatalogPayload(items = listOf(b.copy(order = 0), a.copy(order = 1))), setOf("com.a", "com.b"))
+
+        assertEquals(WebsitePush.MERGED, pushed)
+        val rows = Json.parseToJsonElement(stored).jsonArray.map { it.jsonObject }
+        assertEquals(listOf("addon:com.b:movie:top", "addon:com.a:movie:top", "continue-watching"), rows.map { it["key"]!!.jsonPrimitive.content })
+        assertEquals("true", rows[0]["hidden"]!!.jsonPrimitive.content)
+        assertEquals(listOf("\"1\"", "\"2\""), fake.sent.filter { it.request.method == "PUT" }.map { it.request.header("If-Match") })
+    }
+
+    @Test
+    fun `a profile push sends only what changed here, and names the website profile it is for`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/devices/me/profiles/2" -> 200 to """{"profile":{"slot":2,"id":"p-kid","name":"Kiddo","hasPin":true}}"""
+                "/devices/me/profiles/3" -> 201 to """{"profile":{"slot":3,"id":"p-new","name":"New"}}"""
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        val remote = website.sync.profiles()
+        website.sync.agreeProfiles(remote)
+        val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
+
+        website.sync.pushProfiles(pulled.map { if (it.id == 2) it.copy(name = "Kiddo") else it } + DesktopProfile(3, "New", "#E53935"))
+
+        // Unchanged: not sent, so it can't put back what another device changed since.
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/devices/me/profiles/1" })
+        val kid = json(fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/2" }.body)
+        assertEquals(setOf("name", "expectedProfileId"), kid.keys)
+        assertEquals("p-kid", kid["expectedProfileId"]!!.jsonPrimitive.content)
+        // Made here: sent whole, as a new profile.
+        val created = json(fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/3" }.body)
+        assertEquals(JsonNull, created["expectedProfileId"])
+        assertEquals("New", created["name"]!!.jsonPrimitive.content)
+        assertEquals(mapOf(1 to "p-main", 2 to "p-kid", 3 to "p-new"), website.slotProfileIds)
+    }
+
+    @Test
+    fun `a change to a profile the website has since replaced is dropped, and the slot reads as replaced`() = runBlocking {
+        var profiles = profilesJson
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profiles
+                "/devices/me/profiles/2" -> 409 to """{"error":"That profile has left this slot","code":"slot_changed"}"""
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        website.sync.agreeProfiles(website.sync.profiles())
+        val local = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), website.profiles)
+
+        // Doesn't throw: the change was for a profile that is gone.
+        website.sync.pushProfiles(local.map { if (it.id == 2) it.copy(name = "Renamed") else it })
+        assertEquals("p-kid", json(fake.sent.last().body)["expectedProfileId"]!!.jsonPrimitive.content)
+
+        profiles = """{"profiles":[{"slot":1,"id":"p-other-main","name":"Me"},{"slot":2,"id":"p-other","name":"Other"}]}"""
+        // Slot 1 is the main profile's: its data is never cleared.
+        assertEquals(setOf(2), website.sync.replacedSlots(website.sync.profiles()))
+    }
+
+    @Test
+    fun `a change waiting for the website survives a restart, and only the push that carried the last one settles it`() {
+        val file = File(Files.createTempDirectory("web").toFile(), "website.json")
+        val store = WebsiteStore(file)
+        store.save(WebsiteFile(WebsiteSession("http://web.test", "tok", "PC")))
+        val website = FetchWebsiteState(store, FakeHttp.always(200).client) { 0L }
+        val key = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_ADDONS, 2)
+        assertNull(website.pendingRevision(key))
+
+        val first = website.markPending(key)
+        val second = website.markPending(key)
+        website.clearPending(key, first)
+        assertNotNull("made again while the first push was out", website.pendingRevision(key))
+
+        val restarted = FetchWebsiteState(WebsiteStore(file), FakeHttp.always(200).client) { 0L }
+        assertNotNull(restarted.pendingRevision(key))
+        website.clearPending(key, second)
+        assertNull(website.pendingRevision(key))
+
+        website.signOut()
+        val other = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_HOME, 1)
+        website.markPending(other)
+        website.signOut()
+        assertNull(website.pendingRevision(other))
+    }
+
+    @Test
+    fun `a three-way addon merge keeps each side's changes`() {
+        fun list(vararg entries: Pair<String, Boolean>) = entries.mapIndexed { i, (url, on) -> RemoteAddon(url, i, on) }
+        val merged = FetchWebsiteMappings.mergeAddons(
+            base = list("https://a" to true, "https://b" to true, "https://c" to true),
+            local = list("https://b" to true, "https://a" to true, "https://c" to true),
+            remote = list("https://a" to true, "https://b" to false, "https://x" to true)
+        )
+        // B moved above A here; on the website C was removed, X added and B switched off.
+        assertEquals(listOf("https://b" to false, "https://a" to true, "https://x" to true), merged.map { it.url to it.enabled })
+        assertEquals(listOf(0, 1, 2), merged.map { it.order })
     }
 }

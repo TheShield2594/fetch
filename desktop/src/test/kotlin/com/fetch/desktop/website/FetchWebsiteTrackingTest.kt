@@ -4,6 +4,7 @@ import com.fetch.desktop.ListProvider
 import com.fetch.desktop.ListPrivacy
 import com.fetch.desktop.ListsState
 import com.fetch.desktop.TrackingState
+import com.fetch.desktop.WatchTime
 import com.fetch.desktop.data.PlaybackTarget
 import com.fetch.desktop.data.ProgressEntry
 import com.fetch.desktop.data.ProgressFile
@@ -247,6 +248,70 @@ class FetchWebsiteTrackingTest {
         val sent = fake.sent.size
         tracker.setWatched(episode.copy(video = episode.video!!.copy(id = "tt0903747:0:1", season = 0, episode = 1)), watched = false)
         assertEquals(sent, fake.sent.size)
+    }
+
+    @Test
+    fun `a mark or unmark the website didn't take is kept, shown over every read, and sent again`() = runBlocking {
+        var down = false
+        val fake = FakeHttp { request ->
+            val write = request.url.encodedPath == "/watch" && request.method == "POST" || request.method == "DELETE"
+            if (down && write) 503 to """{"error":"down"}""" else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+        val heat = PlaybackTarget("tt2", "movie", "Heat", null, null, null, video = null)
+        assertTrue(tracker.progress.isWatched("tt2", null, null))
+
+        // The server is rebooting: the unmark and a dated mark fail, but show at once.
+        down = true
+        tracker.setWatched(heat, watched = false)
+        tracker.setWatched(episode, watched = true, time = WatchTime(atMs = 1_000L))
+        assertFalse(tracker.progress.isWatched("tt2", null, null))
+        assertTrue(tracker.progress.isWatched("tt0903747", 2, 7))
+
+        // The website's next read, still without them, doesn't undo them on screen (#1523).
+        tracker.refresh(force = true)
+        assertFalse(tracker.progress.isWatched("tt2", null, null))
+        assertTrue(tracker.progress.isWatched("tt0903747", 2, 7))
+
+        // Back up: both go before the next read, the mark with its own time, then aren't sent again.
+        down = false
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertEquals("/watch/movie/tt2", fake.sent.single { it.request.method == "DELETE" }.request.url.encodedPath)
+        val mark = fake.sent.single { it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertEquals("1970-01-01T00:00:01Z", json(mark.body)["watchedAt"]!!.jsonPrimitive.content)
+        assertNull("a mark made by hand isn't a replay", json(mark.body)["replay"])
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertTrue(fake.sent.none { it.request.method == "DELETE" || it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+    }
+
+    @Test
+    fun `the last thing done to a title is what waits, and one the website refuses for good is dropped`() = runBlocking {
+        var answer = 503 to """{"error":"down"}"""
+        val fake = FakeHttp { request ->
+            val write = request.url.encodedPath == "/watch" && request.method == "POST" || request.method == "DELETE"
+            if (write) answer else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+
+        tracker.setWatched(episode, watched = true)
+        tracker.setWatched(episode, watched = false)
+        answer = 200 to "{}"
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        // Only the unmark: the mark it replaced is never sent.
+        assertEquals(1, fake.sent.count { it.request.method == "DELETE" })
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+
+        answer = 400 to """{"error":"Unknown title"}"""
+        tracker.setWatched(film, watched = true)
+        answer = 200 to "{}"
+        fake.sent.clear()
+        tracker.refresh(force = true)
+        assertTrue(fake.sent.none { it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
     }
 
     @Test

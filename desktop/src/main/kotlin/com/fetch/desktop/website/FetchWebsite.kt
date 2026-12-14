@@ -63,7 +63,18 @@ data class WebsiteFile(
      * so pairing adds them to the account instead of the pull replacing them. Once per pairing,
      * so a profile deleted on the website later isn't brought back.
      */
-    val initialProfilePush: Boolean = false
+    val initialProfilePush: Boolean = false,
+    /**
+     * The website profile each slot held when this computer last read or saved the website's
+     * profiles; null before it first has. A slot whose profile was deleted on the website and
+     * given to another one keeps the deleted one's data here unless this says so (#1521).
+     */
+    val slotProfileIds: Map<Int, String>? = null,
+    /**
+     * Changes made here the website hasn't taken yet ([FetchWebsiteState.markPending]): kept
+     * across restarts, so a pull doesn't put the website's older copy back over them (#1523).
+     */
+    val pendingPushes: Set<String> = emptySet()
 )
 
 /** The website's answer to `devices/pair/start`. */
@@ -167,7 +178,9 @@ data class WebsiteAddon(val manifestUrl: String, val enabled: Boolean = true, va
 data class WebsiteAddonsBody(
     val addons: List<WebsiteAddon> = emptyList(),
     /** Null when nobody has ever set this profile's addons on the website. */
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    /** For `If-Match`; 0 from a website from before addon lists had versions, or that was never given one. */
+    val version: Int = 0
 )
 
 /** One Home row on the website. [source] is only read, never sent back. */
@@ -211,9 +224,16 @@ class FetchWebsiteException(
     /** Adding a profile, or lifting a parental limit, from a profile that may not (a kids profile). */
     val needsParentalAuthority: Boolean get() = code == PARENTAL_AUTHORITY_REQUIRED
 
+    /** A profile push for a website profile that has left its slot since this computer last looked (#1521). */
+    val isSlotChanged: Boolean get() = status == 409 && code == SLOT_CHANGED
+
+    /** A save the website refused because what it holds changed since the version sent (`If-Match`). */
+    val isVersionConflict: Boolean get() = status == 412
+
     companion object {
         const val PROFILE_LOCKED = "profile_verification_required"
         const val PARENTAL_AUTHORITY_REQUIRED = "parental_authority_required"
+        const val SLOT_CHANGED = "slot_changed"
     }
 }
 
@@ -371,12 +391,20 @@ class FetchWebsiteClient(
     suspend fun addons(profileId: String, profileToken: String?): WebsiteAddonsBody =
         json.decodeFromString(WebsiteAddonsBody.serializer(), authedText("profiles/$profileId/addons", profileToken = profileToken))
 
-    /** Replaces the profile's whole addon list, in order. */
-    suspend fun putAddons(profileId: String, profileToken: String?, addons: List<WebsiteAddon>) {
+    /**
+     * Replaces the profile's whole addon list, in order, as the version after [version] when one
+     * is given; a 412 then means the list changed since (#1522). Without one it replaces whatever
+     * is there. Answers with what the website saved.
+     */
+    suspend fun putAddons(profileId: String, profileToken: String?, addons: List<WebsiteAddon>, version: Int? = null): WebsiteAddonsBody {
         val body = buildJsonObject {
             put("addons", json.encodeToJsonElement(ListSerializer(WebsiteAddon.serializer()), addons))
         }.toString()
-        authedText("profiles/$profileId/addons", "PUT", body, profileToken = profileToken)
+        val text = authedText("profiles/$profileId/addons", "PUT", body, profileToken = profileToken, ifMatch = version)
+        // A website from before versions may answer with less; what was sent is what it holds.
+        return runCatching { json.decodeFromString(WebsiteAddonsBody.serializer(), text) }.getOrNull()
+            ?.takeIf { it.version > 0 || it.addons.isNotEmpty() }
+            ?: WebsiteAddonsBody(addons = addons, version = 0)
     }
 
     suspend fun homeLayout(profileId: String, profileToken: String?): WebsiteHomeLayout =
@@ -797,6 +825,7 @@ class FetchWebsiteState(
     private fun approve(serverUrl: String, poll: WebsitePairingPoll.Approved, deviceName: String) {
         val name = poll.deviceName.ifBlank { deviceName }
         save(WebsiteFile(WebsiteSession(serverUrl, poll.token, name), serverUrl, signedOutByWebsite = false, initialProfilePush = true))
+        pendingRevisions.clear()
         forgetProfiles()
         pairing = WebsitePairing.Paired(name)
     }
@@ -882,7 +911,8 @@ class FetchWebsiteState(
 
     /** Signing out here: forget the token, keep the address for next time. */
     fun signOut() {
-        save(file.copy(session = null, signedOutByWebsite = false))
+        save(file.copy(session = null, signedOutByWebsite = false, slotProfileIds = null, pendingPushes = emptySet()))
+        pendingRevisions.clear()
         forgetProfiles()
         resetPairing()
     }
@@ -891,6 +921,54 @@ class FetchWebsiteState(
 
     fun markInitialProfilePushDone() {
         if (file.initialProfilePush) save(file.copy(initialProfilePush = false))
+    }
+
+    /** How many times each pending change was made again while its push was out. */
+    private val pendingRevisions = ConcurrentHashMap<String, Long>()
+
+    /**
+     * A change of [key] (see [pendingKey]) was made here: it stays pending until the website
+     * takes it. Answers the revision to give [clearPending] once a push carrying it succeeds.
+     */
+    @Synchronized
+    fun markPending(key: String): Long {
+        if (key !in file.pendingPushes) save(file.copy(pendingPushes = file.pendingPushes + key))
+        return pendingRevisions.merge(key, 1L, Long::plus)!!
+    }
+
+    /** The revision of [key]'s pending change, or null when the website has everything. */
+    @Synchronized
+    fun pendingRevision(key: String): Long? = if (key in file.pendingPushes) pendingRevisions[key] ?: 0L else null
+
+    /**
+     * The website took [key]'s change as it was at [revision]. One made again since stays pending,
+     * so the push that carries it isn't overtaken by a pull meanwhile.
+     */
+    @Synchronized
+    fun clearPending(key: String, revision: Long) {
+        if ((pendingRevisions[key] ?: 0L) != revision) return
+        if (key in file.pendingPushes) save(file.copy(pendingPushes = file.pendingPushes - key))
+    }
+
+    /** See [WebsiteFile.slotProfileIds]. */
+    val slotProfileIds: Map<Int, String>? get() = file.slotProfileIds
+
+    /** This computer has seen the website's whole profile list: each slot now holds the profile in [profiles]. */
+    fun setSlotProfileIds(profiles: List<WebsiteProfile>) {
+        val ids = profiles.associate { it.slot to it.id }
+        if (ids != file.slotProfileIds) save(file.copy(slotProfileIds = ids))
+    }
+
+    /** [slot] holds website profile [id] now: this computer saved it there. */
+    fun rememberSlotProfile(slot: Int, id: String) {
+        val known = file.slotProfileIds ?: return
+        if (known[slot] != id) save(file.copy(slotProfileIds = known + (slot to id)))
+    }
+
+    /** [slot]'s profile was deleted from here. */
+    fun forgetSlotProfile(slot: Int) {
+        val known = file.slotProfileIds ?: return
+        if (slot in known) save(file.copy(slotProfileIds = known - slot))
     }
 
     /** Asks the website whether this computer is still signed in (when Settings › Account opens). */
@@ -904,7 +982,8 @@ class FetchWebsiteState(
      * again with until the app restarted.
      */
     private fun markSignedOutByWebsite() {
-        save(file.copy(session = null, signedOutByWebsite = true))
+        save(file.copy(session = null, signedOutByWebsite = true, slotProfileIds = null, pendingPushes = emptySet()))
+        pendingRevisions.clear()
         forgetProfiles()
         pairingJob?.cancel()
         resetPairing()
@@ -920,6 +999,18 @@ class FetchWebsiteState(
         if (session == null) return null
         profiles.firstOrNull { it.slot == slot }?.let { return it }
         profiles = runCatching { client.profiles() }.getOrDefault(profiles)
+        return profiles.firstOrNull { it.slot == slot }
+    }
+
+    /**
+     * [profileFor] for a push: null only when the website answered and has no profile in [slot]
+     * (or this computer isn't signed in). Not being able to ask throws, so a change made while
+     * the website is unreachable isn't taken for sent (#1523).
+     */
+    suspend fun profileForPush(slot: Int): WebsiteProfile? {
+        if (session == null) return null
+        profiles.firstOrNull { it.slot == slot }?.let { return it }
+        profiles = client.profiles()
         return profiles.firstOrNull { it.slot == slot }
     }
 
@@ -996,6 +1087,14 @@ class FetchWebsiteState(
     }
 
     companion object {
+        /** The [markPending] key of a profile's addon list, Home layout or collections, or of the profile list ([slot] null). */
+        fun pendingKey(kind: String, slot: Int? = null): String = if (slot == null) kind else "$kind:$slot"
+
+        const val PENDING_PROFILES = "profiles"
+        const val PENDING_ADDONS = "addons"
+        const val PENDING_HOME = "home"
+        const val PENDING_COLLECTIONS = "collections"
+
         /** How long a profile token from the website is trusted here, as on TV; the website issues them for 12 hours. */
         const val PROFILE_TOKEN_TTL_MS = 11L * 60 * 60 * 1000
 

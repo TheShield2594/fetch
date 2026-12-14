@@ -1,20 +1,20 @@
 package com.fetch.tv.data.website
 
 /**
- * A three-way merge of an ordered list of keyed entries (addons, Home rows): this TV's copy
+ * A three-way merge of an ordered list of keyed entries (addons, Home rows): this device's copy
  * ([local]) and the website's ([remote]) against the copy both last agreed on ([base]), so a
- * change on either side survives the other's (#1522).
+ * change on either side survives the other's (#1522). Shared by the TV and desktop apps.
  *
- * - An entry this TV removed since [base] goes, unless [keepUnsent] says it only isn't sent
+ * - An entry this device removed since [base] goes, unless [keepUnsent] says it only isn't sent
  *   (a Home row of an addon that is turned off here, say).
  * - An entry the website has and [base] doesn't (added elsewhere) stays.
- * - An entry this TV added goes in after the entry before it here, or first.
- * - An entry both sides have is [mergeEntry]'d: field by field, the TV's value where it changed
+ * - An entry this device added goes in after the entry before it here, or first.
+ * - An entry both sides have is [mergeEntry]'d: field by field, this device's value where it changed
  *   since [base], the website's otherwise.
- * - The order is the website's, unless this TV reordered its entries since [base]; then the
- *   TV's entries take the TV's order, in the places they hold in the website's list.
+ * - The order is the website's, unless this device reordered its entries since [base]; then the
+ *   device's entries take its order, in the places they hold in the website's list.
  */
-internal object FetchWebsiteListMerge {
+object FetchWebsiteListMerge {
 
     fun <T> merge(
         base: List<T>,
@@ -45,7 +45,7 @@ internal object FetchWebsiteListMerge {
             result.add(at, entry)
         }
 
-        // Reordered here: the order of the entries both this TV and the base have changed.
+        // Reordered here: the order of the entries both this device and the base have changed.
         val baseOrder = base.map(key).filter { it in localByKey }
         val localOrder = local.map(key).filter { it in baseByKey }
         if (baseOrder != localOrder) {

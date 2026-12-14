@@ -53,6 +53,22 @@ class ProfilesStateTest {
     }
 
     @Test
+    fun `a profile the account deleted or replaced leaves its files, never the main one's, and an open one goes back to the picker`() {
+        val root = Files.createTempDirectory("profiles").toFile()
+        val state = ProfilesState(JsonFile(File(root, "profiles.json"), ProfilesFile.serializer()) { ProfilesFile() }, root)
+        val added = state.add("Kid")!!
+        val history = File(profileDir(added, root), "progress.json").apply { parentFile.mkdirs(); writeText("{}") }
+        val mainFile = File(root, "settings.json").apply { writeText("{}") }
+        state.select(added)
+
+        state.clearData(listOf(state.primary, added))
+
+        assertFalse(history.exists())
+        assertTrue(mainFile.exists())
+        assertNull(state.active)
+    }
+
+    @Test
     fun `six profiles at most, as the TV allows, reusing freed ids`() {
         val root = Files.createTempDirectory("profiles").toFile()
         val state = ProfilesState(JsonFile(File(root, "profiles.json"), ProfilesFile.serializer()) { ProfilesFile() }, root)

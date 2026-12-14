@@ -138,16 +138,19 @@ class ProfilesState(
     /**
      * Clears what [gone] saved here: profiles the account deleted, or whose slot it gave to
      * another profile, so the next profile in that slot starts empty (#1521). Never the main
-     * profile's. One that is open goes back to the picker first, so its state closes.
+     * profile's. One that is open goes back to the picker first, so its state closes. False
+     * when a profile's folder couldn't all be removed.
      */
-    fun clearData(gone: List<DesktopProfile>) {
+    fun clearData(gone: List<DesktopProfile>): Boolean {
         val clear = gone.filter { !it.isPrimary }
-        if (clear.isEmpty()) return
+        if (clear.isEmpty()) return true
         if (clear.any { it.id == active?.id }) active = null
+        var cleared = true
         clear.forEach { profile ->
-            profileDir(profile, root).deleteRecursively()
+            if (!profileDir(profile, root).deleteRecursively()) cleared = false
             titleLists.deleteProfile(profile.id)
         }
+        return cleared
     }
 
     /** Checks [pin] for [profile]: its PIN here, or the website's when it was only set elsewhere. */

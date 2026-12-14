@@ -61,8 +61,16 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
      */
     fun agreeProfiles(remote: List<WebsiteProfile>) {
         profilesBase = remote.associateBy { it.slot }
+        sentSincePull.clear()
         website.setSlotProfileIds(remote)
     }
+
+    /**
+     * Per slot: the fields the website took from this computer since the last pull, laid over
+     * [profilesBase] when comparing, so undoing a change already sent is sent too. Only what was
+     * sent: a field changed elsewhere isn't taken until the pull applies it here.
+     */
+    private val sentSincePull = java.util.concurrent.ConcurrentHashMap<Int, JsonObject>()
 
     /**
      * The slots of [remote] whose website profile isn't the one this computer last saw there: it
@@ -112,9 +120,12 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 val base = bases?.get(profile.profileIndex)?.takeIf { target != null && it.id == target.id }
                 val changed = if (base == null) full else FetchWebsiteMappings.changedFields(
                     full,
-                    FetchWebsiteMappings.toWebsiteBody(
-                        FetchWebsiteMappings.toRemoteProfile(base, localById[profile.profileIndex]),
-                        FetchWebsiteMappings.limits(profileLimits, base.parental)
+                    FetchWebsiteMappings.withSent(
+                        FetchWebsiteMappings.toWebsiteBody(
+                            FetchWebsiteMappings.toRemoteProfile(base, localById[profile.profileIndex]),
+                            FetchWebsiteMappings.limits(profileLimits, base.parental)
+                        ),
+                        sentSincePull[profile.profileIndex]
                     )
                 )
                 if (base != null && changed.isEmpty()) return@forEach
@@ -123,6 +134,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 }
                 try {
                     val put = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    if (base != null) sentSincePull[put.slot] = FetchWebsiteMappings.withSent(sentSincePull[put.slot] ?: JsonObject(emptyMap()), changed)
                     website.rememberSlotProfile(put.slot, put.id)
                     saved += put
                     known = known.filter { it.slot != put.slot } + put
@@ -217,9 +229,9 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         } catch (e: FetchWebsiteException) {
             if (!e.isVersionConflict) throw e
         }
-        val current = client.addons(remote.id, token)
+        val current = unlessLocked { client.addons(remote.id, token) } ?: return null
         val merged = FetchWebsiteMappings.mergeAddons(base.second, addons, FetchWebsiteMappings.toRemoteAddons(current.addons))
-        client.putAddons(remote.id, token, FetchWebsiteMappings.toWebsiteAddons(merged), current.version)
+        unlessLocked { client.putAddons(remote.id, token, FetchWebsiteMappings.toWebsiteAddons(merged), current.version) } ?: return null
         // The base stays: this computer doesn't hold the merged list until its next pull.
         return WebsitePush.MERGED
     }
@@ -352,7 +364,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 val current = unlessLocked { client.homeLayout(remote.id, token) } ?: return null
                 val rows = FetchWebsiteMappings.toWebsiteRows(payload, current.rows, installedAddonIds)
                 try {
-                    val saved = client.putHomeLayout(remote.id, token, rows, current.version)
+                    val saved = unlessLocked { client.putHomeLayout(remote.id, token, rows, current.version) } ?: return null
                     homeBases[remote.id] = saved.version to rows
                     return WebsitePush.SENT
                 } catch (e: FetchWebsiteException) {
@@ -370,9 +382,9 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         } catch (e: FetchWebsiteException) {
             if (!e.isVersionConflict) throw e
         }
-        val current = client.homeLayout(remote.id, token)
+        val current = unlessLocked { client.homeLayout(remote.id, token) } ?: return null
         val merged = FetchWebsiteMappings.mergeWebsiteRows(base.second, payload, current.rows, installedAddonIds)
-        client.putHomeLayout(remote.id, token, merged, current.version)
+        unlessLocked { client.putHomeLayout(remote.id, token, merged, current.version) } ?: return null
         // The base stays: this computer doesn't hold the merged layout until its next pull.
         return WebsitePush.MERGED
     }
@@ -389,6 +401,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
     fun collections(slot: Int): CollectionsRemote = object : CollectionsRemote {
         private val pendingKey = FetchWebsiteState.pendingKey(FetchWebsiteState.PENDING_COLLECTIONS, slot)
 
+        override val tracksPending: Boolean get() = true
         override fun markPending(): Long = website.markPending(pendingKey)
 
         override fun pendingRevision(): Long? = website.pendingRevision(pendingKey)
@@ -562,6 +575,23 @@ object FetchWebsiteMappings {
             if (changedParental.isNotEmpty()) changed[PARENTAL] = JsonObject(changedParental)
         }
         return JsonObject(changed)
+    }
+
+    /**
+     * [base] with the fields in [sent] laid over it, the parental settings field by field;
+     * `expectedProfileId` isn't a field of the profile.
+     */
+    fun withSent(base: JsonObject, sent: JsonObject?): JsonObject {
+        if (sent == null) return base
+        val result = base.toMutableMap()
+        sent.forEach { (key, value) ->
+            when {
+                key == "expectedProfileId" -> Unit
+                key == PARENTAL && value is JsonObject -> result[PARENTAL] = JsonObject(((base[PARENTAL] as? JsonObject) ?: JsonObject(emptyMap())) + value)
+                else -> result[key] = value
+            }
+        }
+        return JsonObject(result)
     }
 
     private val COLOR = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")

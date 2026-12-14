@@ -413,7 +413,7 @@ class FetchWebsiteTracker(
             // The play didn't reach the website: kept, and sent again as a watch with its time.
             // `replay`: the stop may have been recorded after all, its answer lost; the website
             // then answers that play instead of counting another.
-            keep(UnsentWrite(title, target, now(), replay = true))
+            keep(UnsentWrite(websiteProfileId(), title, target, now(), replay = true))
         }
         if (action != ScrobbleAction.START) invalidate()
     }
@@ -423,6 +423,8 @@ class FetchWebsiteTracker(
      * mark made here) or an unmark. One per title, the last thing done to it.
      */
     private data class UnsentWrite(
+        /** The website profile it was made for: a write for another one (after pairing with another account) is dropped. */
+        val websiteProfileId: String?,
         val title: WebsiteTitle,
         val target: PlaybackTarget,
         val atMs: Long,
@@ -453,10 +455,28 @@ class FetchWebsiteTracker(
         val waiting = synchronized(unsent) { unsent.toList() }
         waiting.forEach { write ->
             // The website can't be reached: the rest wait for the next read too.
-            val sent = deliver(write) ?: return
-            synchronized(unsent) { unsent.remove(write) }
+            val sent = deliverCurrent(write) ?: return
             if (sent) mutate { it.with(write) }
         }
+    }
+
+    /**
+     * One write goes to the website at a time, so a newer write to a title can't be overtaken by
+     * an older one already on its way.
+     */
+    private val deliverLock = Mutex()
+
+    /**
+     * [deliver]s [write] while it is still the title's waiting write, and drops it once sent or
+     * refused for good. False too when replaced by something done to the title since (and maybe
+     * sent already): it isn't sent, and the newer write shows over every read.
+     */
+    private suspend fun deliverCurrent(write: UnsentWrite): Boolean? = deliverLock.withLock {
+        if (synchronized(unsent) { unsent.none { it === write } }) return@withLock false
+        val sent = deliver(write) ?: return@withLock null
+        // Replaced while on its way: sent, but the newer write is what shows.
+        val replaced = synchronized(unsent) { !unsent.removeAll { it === write } }
+        sent && !replaced
     }
 
     /**
@@ -466,6 +486,7 @@ class FetchWebsiteTracker(
      */
     private suspend fun deliver(write: UnsentWrite): Boolean? = try {
         asProfile { id, token ->
+            if (write.websiteProfileId != null && write.websiteProfileId != id) return@asProfile false
             val title = write.title
             when {
                 !write.unwatch -> {
@@ -494,11 +515,17 @@ class FetchWebsiteTracker(
         val title = WebsiteTitle.of(target) ?: return
         // The website unmarks episodes of numbered seasons only.
         if (!watched && title.season == 0) return
-        val write = UnsentWrite(title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true)
+        val write = UnsentWrite(websiteProfileId(), title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true)
         keep(write)
         mutate { it.with(write) }
-        if (deliver(write) != null) synchronized(unsent) { unsent.remove(write) }
+        val sent = deliverCurrent(write) ?: return
+        // A read that started before this landed is thrown away; one refused for good is read
+        // again, so what the website holds shows instead.
+        if (sent) mutationGeneration.incrementAndGet() else invalidate()
     }
+
+    /** The website profile in this slot now, as far as this computer knows without asking. */
+    private fun websiteProfileId(): String? = website?.takeIf { it.isPaired }?.profiles?.firstOrNull { it.slot == slot }?.id
 
     /**
      * Moves the website's resume point for [target] to [positionMs], at most every

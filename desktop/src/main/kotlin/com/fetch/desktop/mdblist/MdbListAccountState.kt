@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import com.fetch.tv.data.mdblist.mdbListOldestFirst
 
 fun mdbListAccountFile(dir: File) = MdbListAccountStore(File(dir, "mdblist.json"))
 
@@ -244,8 +245,7 @@ class MdbListAccountState(
         orders[cacheKey]?.let { return it }
         val list = lists.orEmpty().firstOrNull { it.key == listKey } ?: return null
         val items = withAuth { auth -> items(list, auth, sort, "desc") } ?: return null
-        val dated = items.mapNotNull { it.year?.toString() }
-        val oldestFirst = if (sort == "released" && dated.isNotEmpty() && dated.first() > dated.last()) items.reversed() else items
+        val oldestFirst = if (sort == "released") items.mdbListOldestFirst { it.year?.toString() } else items
         return oldestFirst.mapNotNull { it.contentId }.also { orders[cacheKey] = it }
     }
 

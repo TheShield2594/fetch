@@ -1,19 +1,10 @@
 package com.fetch.tv.data.mdblist
 
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatterBuilder
-import java.time.temporal.ChronoField
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
 
 internal fun mdbListResponseElement(body: String): JsonElement =
     runCatching { Json.parseToJsonElement(body) }.getOrElse { throw MdbListDecodingException() }
@@ -30,26 +21,10 @@ internal fun JsonObject.arrayValue(name: String): JsonArray = when (val value = 
     else -> throw MdbListDecodingException()
 }
 
-internal fun JsonObject.text(vararg names: String): String? = names.firstNotNullOfOrNull { name ->
-    (get(name) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
-}
+// The value readers (text, number, integer, flag), timestamps, image URLs and pagination are
+// shared with the desktop app, in :shared's MdbListValues.kt (#1446).
 
-internal fun JsonObject.number(vararg names: String): Long? = text(*names)?.toLongOrNull()
-internal fun JsonObject.integer(vararg names: String): Int? = number(*names)
-    ?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
-internal fun JsonObject.flag(name: String): Boolean? = (get(name) as? JsonPrimitive)?.booleanOrNull
-
-private val mdbListLocalTimestamp = DateTimeFormatterBuilder()
-    .appendPattern("yyyy-MM-dd HH:mm:ss")
-    .optionalStart()
-    .appendFraction(ChronoField.NANO_OF_SECOND, 1, 9, true)
-    .optionalEnd()
-    .toFormatter()
-
-internal fun mdbListTimestamp(value: String): Long = runCatching { Instant.parse(value).toEpochMilli() }
-    .recoverCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
-    .recoverCatching { LocalDateTime.parse(value, mdbListLocalTimestamp).toInstant(ZoneOffset.UTC).toEpochMilli() }
-    .getOrElse { throw MdbListDecodingException() }
+internal fun mdbListTimestamp(value: String): Long = mdbListTimestampMillis(value) ?: throw MdbListDecodingException()
 
 internal fun JsonObject.timestamp(vararg names: String): String? = text(*names)?.also(::mdbListTimestamp)
 
@@ -73,27 +48,11 @@ internal fun decodeMdbListMedia(value: JsonObject): MdbListMedia = MdbListMedia(
     runtimeMinutes = value.number("runtime")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
 )
 
-internal fun mdbListImageUrl(value: String?, size: String): String? = when {
-    value == null -> null
-    value.startsWith("https://") || value.startsWith("http://") -> value
-    value.startsWith('/') && !value.startsWith("//") -> "https://image.tmdb.org/t/p/$size$value"
-    else -> null
-}
-
 internal fun <T> mdbListPage(value: JsonObject, items: List<T>): MdbListPage<T> {
-    val pagination = value.objectValue("pagination") ?: value
-    val cursor = pagination.text("next_cursor")
-    val offset = pagination.number("offset")
-    val limit = pagination.number("limit")
-    val total = pagination.number("total")
-    val hasMore = pagination.flag("has_more") ?: if (offset != null && limit != null && total != null) {
-        offset + limit < total
-    } else false
-    val nextOffset = if (hasMore == true && cursor == null) {
-        if (offset == null || offset < 0L || limit == null || limit < 1L || offset + limit > Int.MAX_VALUE) {
-            throw MdbListDecodingException()
-        }
-        (offset + limit).toInt()
+    value.objectValue("pagination") // A pagination that isn't an object fails the answer.
+    val pagination = MdbListPagination.of(value)
+    val nextOffset = if (pagination.hasMore && pagination.cursor == null) {
+        pagination.nextOffset ?: throw MdbListDecodingException()
     } else null
-    return MdbListPage(items, cursor, nextOffset, value.timestamp("server_time"))
+    return MdbListPage(items, pagination.cursor, nextOffset, value.timestamp("server_time"))
 }

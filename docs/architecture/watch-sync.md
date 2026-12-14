@@ -94,7 +94,11 @@ or a resume point is never cleared by the watch that finishes it.
 3. **The outbox never silently drops a play.** Replays go through the history writer with the
    original time and `replay: true`. Failures within an hour count as one attempt (20 attempts,
    30 days max); a retry runs every 15 minutes while entries wait, and on resume and after any
-   scrobble that got through.
+   scrobble that got through. A play that **can't be sent yet waits without counting an
+   attempt**: one for a profile that isn't active (the Trakt, Simkl and MDBList writers act for
+   the active profile only and skip others without an error), and one whose provider reads as
+   signed out (its sign-in hasn't loaded at start-up, or has lapsed). A profile switch or a
+   sign-in change drains at once. Only the age and attempt limits give up on a play (#1520).
 4. **The website overrules local marks on the website source.** Next Up does not skip episodes
    the TV marked locally (`localEpisodesWatchedSinceSeed`) when the progress source is the
    website: the snapshot already carries this TV's marks, and an unmark on the website must win.

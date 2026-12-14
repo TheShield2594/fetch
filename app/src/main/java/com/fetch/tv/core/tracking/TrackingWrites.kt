@@ -82,6 +82,13 @@ data class TrackingMutationResolution(
 interface TrackingHistoryWriter {
     val providerId: TrackingProviderId
 
+    /**
+     * True when [addToHistory] sends as the given profile whichever profile is active. False (most
+     * writers) when it skips, without an error, a profile that isn't the active one.
+     */
+    val actsForAnyProfile: Boolean
+        get() = false
+
     suspend fun addToHistory(
         profileId: Int,
         items: Collection<TrackingHistoryItem>

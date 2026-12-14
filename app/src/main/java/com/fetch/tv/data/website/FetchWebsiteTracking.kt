@@ -156,6 +156,9 @@ class FetchWebsiteTrackingHistoryWriter @Inject constructor(
 ) : TrackingHistoryWriter {
     override val providerId = TrackingProviderId.FETCH_WEBSITE
 
+    /** Sends as the given profile's website profile ([FetchWebsiteTrackingRepository.asProfile]). */
+    override val actsForAnyProfile = true
+
     override suspend fun addToHistory(profileId: Int, items: Collection<TrackingHistoryItem>): TrackingMutationResult {
         // A show-level mark would mean "every episode"; the caller reports those one by one.
         val bodies = items.filterNot(TrackingHistoryItem::isWholeSeriesMark).map(::fetchWebsiteWatchBody)

@@ -4,7 +4,9 @@ import android.content.Context
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -47,11 +49,21 @@ class ScrobbleOutboxTest {
         override val isAuthenticated: StateFlow<Boolean> = auth
     }
 
-    private class Writer(override val providerId: TrackingProviderId) : TrackingHistoryWriter {
+    private var activeProfile: Int? = 2
+
+    /** Like the real Trakt, Simkl and MDBList writers: another profile's mark is skipped, with no error. */
+    private inner class Writer(
+        override val providerId: TrackingProviderId,
+        override val actsForAnyProfile: Boolean = false
+    ) : TrackingHistoryWriter {
         var fail = true
         val added = mutableListOf<Pair<Int, TrackingHistoryItem>>()
+        /** Runs at the start of [addToHistory], to switch profile while a replay is under way. */
+        var onCall: () -> Unit = {}
 
         override suspend fun addToHistory(profileId: Int, items: Collection<TrackingHistoryItem>): TrackingMutationResult {
+            onCall()
+            if (!actsForAnyProfile && profileId != activeProfile) return TrackingMutationResult(0)
             if (fail) throw IOException("offline")
             items.forEach { added += profileId to it }
             return TrackingMutationResult(items.size)
@@ -69,15 +81,19 @@ class ScrobbleOutboxTest {
     }
 
     private val trakt = Provider(TrackingProviderId.TRAKT, signedIn = true)
+    private val website = Provider(TrackingProviderId.FETCH_WEBSITE, signedIn = true)
     private val aniListScrobbler = Scrobbler(TrackingProviderId.ANILIST)
     private val aniList = Provider(TrackingProviderId.ANILIST, signedIn = true, scrobbler = aniListScrobbler)
     private val traktWriter = Writer(TrackingProviderId.TRAKT)
+    private val websiteWriter = Writer(TrackingProviderId.FETCH_WEBSITE, actsForAnyProfile = true)
 
-    private fun outbox() = ScrobbleOutbox(
+    private fun outbox(drainTriggers: kotlinx.coroutines.flow.Flow<Any?>? = null) = ScrobbleOutbox(
         prefsProvider = { prefs },
-        providers = TrackingProviderRegistry(listOf(trakt, aniList)),
-        historyWriters = TrackingHistoryWriterRegistry(setOf(traktWriter)),
-        clock = { now }
+        providers = TrackingProviderRegistry(listOf(trakt, website, aniList)),
+        historyWriters = TrackingHistoryWriterRegistry(setOf(traktWriter, websiteWriter)),
+        activeProfileId = { activeProfile },
+        clock = { now },
+        drainTriggers = drainTriggers
     )
 
     @Before
@@ -136,22 +152,97 @@ class ScrobbleOutboxTest {
     }
 
     @Test
-    fun `marks for a signed-out provider, old marks and repeats of the same play are dropped`() = runBlocking {
+    fun `old marks and repeats of the same play are dropped`() = runBlocking {
         val outbox = outbox()
         outbox.enqueue(TrackingProviderId.TRAKT, watched)
         outbox.enqueue(TrackingProviderId.TRAKT, watched)
         assertEquals(1, outbox.entries().size)
 
-        trakt.auth.value = false
-        outbox.drain()
-        assertTrue(outbox.entries().isEmpty())
-
-        trakt.auth.value = true
-        outbox.enqueue(TrackingProviderId.TRAKT, watched)
         now += ScrobbleOutbox.MAX_AGE_MS + 1
         outbox.drain()
         assertTrue(outbox.entries().isEmpty())
         assertTrue(traktWriter.added.isEmpty())
+    }
+
+    @Test
+    fun `a mark waits while its provider reads as signed out, then goes (#1520)`() = runBlocking {
+        traktWriter.fail = false
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched)
+
+        // At start-up the sign-in reads as signed out until it has loaded; so does a lapsed sign-in.
+        trakt.auth.value = false
+        repeat(3) { outbox.drain(); now += ScrobbleOutbox.ATTEMPT_SPACING_MS }
+        assertEquals(0, outbox.entries().single().attempts)
+
+        trakt.auth.value = true
+        outbox.drain()
+        assertTrue(outbox.entries().isEmpty())
+        assertEquals(2, traktWriter.added.single().first)
+    }
+
+    @Test
+    fun `another profile's mark waits until that profile is active (#1520)`() = runBlocking {
+        traktWriter.fail = false
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched)
+
+        activeProfile = 1
+        repeat(3) { outbox.drain(); now += ScrobbleOutbox.ATTEMPT_SPACING_MS }
+        assertEquals(0, outbox.entries().single().attempts)
+        assertTrue(traktWriter.added.isEmpty())
+
+        activeProfile = null // not read from disk yet
+        outbox.drain()
+        assertEquals(1, outbox.entries().size)
+
+        activeProfile = 2
+        outbox.drain()
+        assertTrue(outbox.entries().isEmpty())
+        assertEquals(2, traktWriter.added.single().first)
+    }
+
+    @Test
+    fun `a profile switch during a replay keeps the mark (#1520)`() = runBlocking {
+        traktWriter.fail = false
+        traktWriter.onCall = { activeProfile = 1 }
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched)
+
+        outbox.drain()
+
+        assertEquals(0, outbox.entries().single().attempts)
+        assertTrue(traktWriter.added.isEmpty())
+    }
+
+    @Test
+    fun `a writer that sends as any profile doesn't wait for it to be active`() = runBlocking {
+        websiteWriter.fail = false
+        activeProfile = 1
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched)
+
+        outbox.drain()
+
+        assertTrue(outbox.entries().isEmpty())
+        assertEquals(2, websiteWriter.added.single().first)
+    }
+
+    @Test
+    fun `switching to the mark's profile sends it without waiting for the retry (#1520)`() = runBlocking {
+        traktWriter.fail = false
+        activeProfile = 1
+        val triggers = MutableStateFlow<Any?>(1)
+        val outbox = outbox(drainTriggers = triggers)
+        outbox.enqueue(TrackingProviderId.TRAKT, watched)
+        outbox.drain()
+        assertEquals(1, outbox.entries().size)
+
+        activeProfile = 2
+        triggers.value = 2
+
+        withTimeout(5_000) { while (outbox.entries().isNotEmpty()) delay(10) }
+        assertEquals(2, traktWriter.added.single().first)
     }
 
     @Test
@@ -163,7 +254,7 @@ class ScrobbleOutboxTest {
             }
         }
         val provider = Provider(TrackingProviderId.TRAKT, signedIn = true, scrobbler = failing)
-        val outbox = ScrobbleOutbox({ prefs }, TrackingProviderRegistry(listOf(provider)), TrackingHistoryWriterRegistry(emptySet()), { now })
+        val outbox = ScrobbleOutbox({ prefs }, TrackingProviderRegistry(listOf(provider)), TrackingHistoryWriterRegistry(emptySet()), { 2 }, { now })
         val coordinator = TrackingScrobbleCoordinator(TrackingProviderRegistry(listOf(provider)), outbox)
 
         coordinator.scrobble(TrackingScrobbleAction.STOP, watched.copy(progressPercent = 40.0))

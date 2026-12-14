@@ -20,8 +20,9 @@ data class PendingWebsiteWatch(
  * poll, a retry after a conflict) would take the watched mark back off screen, and with it Next
  * Up's step to the following episode, until the read after. Each read keeps these on top of what
  * it got until the website shows the watch, or [ttlMs] passes: longer than the scrobble outbox
- * takes to try a failed stop again (15 minutes), so a play kept there stays watched on screen
- * until it lands; a watch the website never takes is gone from this TV's next read after that.
+ * takes to try a failed stop again (15 minutes), and the TV's outbox adds the watch again on each
+ * try (#1523), so a play kept there stays watched on screen until it lands; a watch the website
+ * never takes is gone from this TV's next read once the outbox gives up on it.
  */
 class PendingWebsiteWatches(
     private val ttlMs: Long = DEFAULT_TTL_MS,

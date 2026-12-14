@@ -69,8 +69,20 @@ class ScrobbleOutboxTest {
             return TrackingMutationResult(items.size)
         }
 
-        override suspend fun removeFromHistory(profileId: Int, items: Collection<TrackingMediaReference>) =
-            TrackingMutationResult(0)
+        val removed = mutableListOf<Pair<Int, TrackingMediaReference>>()
+        /** What [holdWhileQueued] was asked to keep on screen: (profile, unmark?, time). */
+        val holds = mutableListOf<Triple<Int, Boolean, Long>>()
+
+        override suspend fun removeFromHistory(profileId: Int, items: Collection<TrackingMediaReference>): TrackingMutationResult {
+            if (!actsForAnyProfile && profileId != activeProfile) return TrackingMutationResult(0)
+            if (fail) throw IOException("offline")
+            items.forEach { removed += profileId to it }
+            return TrackingMutationResult(items.size)
+        }
+
+        override fun holdWhileQueued(profileId: Int, media: TrackingMediaReference, removal: Boolean, atMs: Long) {
+            holds += Triple(profileId, removal, atMs)
+        }
     }
 
     private class Scrobbler(override val providerId: TrackingProviderId) : TrackingScrobbler {
@@ -263,6 +275,93 @@ class ScrobbleOutboxTest {
 
         coordinator.scrobble(TrackingScrobbleAction.STOP, watched)
         assertEquals(listOf(TrackingProviderId.TRAKT), outbox.entries().map { it.provider })
+    }
+
+    // ─── Marks and unmarks made by hand (#1523) ───
+
+    @Test
+    fun `a failed unmark is kept and replayed as a removal`() = runBlocking {
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched, removal = true)
+
+        outbox.drain()
+        assertEquals(1, outbox.entries().size)
+
+        websiteWriter.fail = false
+        outbox.drain()
+
+        assertTrue(outbox.entries().isEmpty())
+        assertEquals(listOf(2 to episode), websiteWriter.removed)
+        assertTrue(websiteWriter.added.isEmpty())
+    }
+
+    @Test
+    fun `the last of a mark and an unmark of a title is what waits`() = runBlocking {
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched)
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched, removal = true)
+        assertEquals(listOf(true), outbox.entries().map { it.removal })
+
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched)
+        assertEquals(listOf(false), outbox.entries().map { it.removal })
+    }
+
+    @Test
+    fun `a mark or unmark that got through directly drops the opposite one still waiting`() = runBlocking {
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched)
+
+        // The same kind going through leaves the waiting play alone: it is another play.
+        outbox.supersede(TrackingProviderId.FETCH_WEBSITE, profileId = 2, media = episode, removal = false)
+        assertEquals(1, outbox.entries().size)
+        // Another profile's unmark leaves it alone too.
+        outbox.supersede(TrackingProviderId.FETCH_WEBSITE, profileId = 3, media = episode, removal = true)
+        assertEquals(1, outbox.entries().size)
+
+        outbox.supersede(TrackingProviderId.FETCH_WEBSITE, profileId = 2, media = episode, removal = true)
+        assertTrue(outbox.entries().isEmpty())
+    }
+
+    @Test
+    fun `a waiting mark is held on screen when kept and again on each retry`() = runBlocking {
+        val outbox = outbox()
+        val markedAt = now - 5_000
+        outbox.enqueue(TrackingProviderId.FETCH_WEBSITE, watched, atMs = markedAt, removal = true)
+        assertEquals(listOf(Triple(2, true, markedAt)), websiteWriter.holds)
+
+        outbox.drain()
+        assertEquals(2, websiteWriter.holds.size)
+
+        websiteWriter.fail = false
+        outbox.drain()
+        // Sent: not held again.
+        assertEquals(2, websiteWriter.holds.size)
+    }
+
+    @Test
+    fun `a mark dated long ago is kept for as long as any other`() = runBlocking {
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched, atMs = now - 2 * ScrobbleOutbox.MAX_AGE_MS)
+
+        outbox().drain()
+        assertEquals(1, outbox.entries().size)
+
+        now += ScrobbleOutbox.MAX_AGE_MS + 1
+        outbox().drain()
+        assertTrue(outbox.entries().isEmpty())
+    }
+
+    @Test
+    fun `a mark with no known date keeps its time and says so on the replay`() = runBlocking {
+        traktWriter.fail = false
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched, atMs = 1_600_000_000_000L, dateUnknown = true)
+
+        outbox().drain()
+
+        val item = traktWriter.added.single().second
+        assertEquals(1_600_000_000_000L, item.watchedAtEpochMs)
+        assertTrue(item.dateUnknown)
     }
 
     @Test

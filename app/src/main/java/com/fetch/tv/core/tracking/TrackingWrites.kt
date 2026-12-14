@@ -98,6 +98,14 @@ interface TrackingHistoryWriter {
         profileId: Int,
         items: Collection<TrackingMediaReference>
     ): TrackingMutationResult
+
+    /**
+     * A mark ([removal] false) or unmark of [media] for [profileId] failed and waits in the
+     * [ScrobbleOutbox]: a writer whose provider this TV shows (the Fetch website) keeps it on
+     * screen meanwhile, so a read of the provider doesn't bring the old state back (#1523).
+     * Called again on each retry while it waits. [atMs] is when it was watched or unmarked.
+     */
+    fun holdWhileQueued(profileId: Int, media: TrackingMediaReference, removal: Boolean, atMs: Long) = Unit
 }
 
 interface TrackingScrobbler {

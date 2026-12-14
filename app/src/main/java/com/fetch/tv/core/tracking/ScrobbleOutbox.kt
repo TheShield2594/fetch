@@ -45,6 +45,12 @@ import kotlinx.serialization.json.put
  * the Fetch website), which keeps the time the title was watched; otherwise (AniList,
  * MyAnimeList) the stop is sent again, which those providers apply as "at least this episode".
  *
+ * Marks and unmarks made by hand go through here too when a history writer fails them (#1523):
+ * an unmark is replayed as a removal, and a mark or unmark of a title replaces whatever is
+ * waiting for it, so the last thing the viewer did is what is sent. While one waits, its writer
+ * is asked to show it on this TV ([TrackingHistoryWriter.holdWhileQueued]), so a read from the
+ * provider doesn't put the old state back before it lands.
+ *
  * A mark is never dropped because it can't be sent right now (#1520). Most history writers act
  * for the active profile only, and a provider's sign-in reads as signed out until it has loaded
  * from disk, so a mark for another profile, or one found before sign-in has loaded, waits without
@@ -93,20 +99,58 @@ class ScrobbleOutbox internal constructor(
     data class Entry(
         val provider: TrackingProviderId,
         val event: TrackingScrobbleEvent,
+        /** When it was watched, or for a [removal], when it was unmarked. */
         val watchedAtMs: Long,
         val attempts: Int = 0,
         /** When the last counted attempt failed; attempts closer together than [ATTEMPT_SPACING_MS] count once. */
-        val lastAttemptAtMs: Long = 0L
+        val lastAttemptAtMs: Long = 0L,
+        /** An unmark made by hand, replayed as a history removal (#1523). */
+        val removal: Boolean = false,
+        /** A mark whose time the viewer doesn't know; [watchedAtMs] only orders it. */
+        val dateUnknown: Boolean = false,
+        /** When it was kept here, which [MAX_AGE_MS] counts from: a mark made by hand can be dated long before. */
+        val keptAtMs: Long = watchedAtMs
     )
 
-    /** Keeps [event]'s play for [provider] until a replay gets it through. */
-    fun enqueue(provider: TrackingProviderId, event: TrackingScrobbleEvent) {
-        val entry = Entry(provider, event, watchedAtMs = clock())
+    /**
+     * Keeps [event]'s play for [provider] until a replay gets it through; with [removal], the
+     * title's unmark. [atMs] is when it was watched (or unmarked), now by default.
+     */
+    fun enqueue(
+        provider: TrackingProviderId,
+        event: TrackingScrobbleEvent,
+        atMs: Long = clock(),
+        removal: Boolean = false,
+        dateUnknown: Boolean = false
+    ) {
+        val entry = Entry(provider, event, watchedAtMs = atMs, removal = removal, dateUnknown = dateUnknown, keptAtMs = clock())
         update { entries ->
-            // One mark per title and provider: a second failure for the same play replaces the first.
+            // One per title and provider: a second failure for the same play replaces the first,
+            // and an unmark replaces a mark waiting for the title (and the other way round).
             (entries.filterNot { it.provider == provider && it.event.sameTitleAs(event) } + entry).takeLast(MAX_ENTRIES)
         }
-        Log.i(TAG, "Kept a ${provider.storageId} watched mark to send again: ${event.media.stableKey}")
+        hold(entry)
+        // Tried again in a while even if nothing else drains first, and held on screen until then.
+        scheduleRetry()
+        val what = if (removal) "unmark" else "watched mark"
+        Log.i(TAG, "Kept a ${provider.storageId} $what to send again: ${event.media.stableKey}")
+    }
+
+    /**
+     * [provider] has just taken a mark ([removal] false) or an unmark of [media] for [profileId]
+     * directly: an opposite one still waiting here is out of date, and must not undo it.
+     */
+    fun supersede(provider: TrackingProviderId, profileId: Int, media: TrackingMediaReference, removal: Boolean) {
+        val event = TrackingScrobbleEvent(media, 100.0, profileId)
+        if (entries().none { it.provider == provider && it.removal != removal && it.event.sameTitleAs(event) }) return
+        update { entries -> entries.filterNot { it.provider == provider && it.removal != removal && it.event.sameTitleAs(event) } }
+    }
+
+    /** Asks [entry]'s writer to keep showing it on this TV while it waits. */
+    private fun hold(entry: Entry) {
+        val profileId = entry.event.profileId ?: return
+        runCatching { historyWriterFor(entry)?.holdWhileQueued(profileId, entry.event.media, entry.removal, entry.watchedAtMs) }
+            .onFailure { Log.w(TAG, "Couldn't keep a waiting ${entry.provider.storageId} mark on screen", it) }
     }
 
     fun entries(): List<Entry> = synchronized(lock) { read() }
@@ -140,7 +184,7 @@ class ScrobbleOutbox internal constructor(
             val now = clock()
             entries().forEach { entry ->
                 val outcome = when {
-                    now - entry.watchedAtMs > MAX_AGE_MS || entry.attempts >= MAX_ATTEMPTS -> {
+                    now - entry.keptAtMs > MAX_AGE_MS || entry.attempts >= MAX_ATTEMPTS -> {
                         Log.w(TAG, "Gave up on a ${entry.provider.storageId} watched mark after ${entry.attempts} attempts")
                         Outcome.SENT
                     }
@@ -149,6 +193,8 @@ class ScrobbleOutbox internal constructor(
                         .onFailure { Log.w(TAG, "Replaying a ${entry.provider.storageId} watched mark failed", it) }
                         .getOrDefault(Outcome.FAILED)
                 }
+                // Still waiting: kept on screen for another while (a hold expires on its own).
+                if (outcome != Outcome.SENT) hold(entry)
                 if (outcome == Outcome.WAITING) return@forEach
                 update { entries ->
                     if (outcome == Outcome.SENT) {
@@ -193,23 +239,37 @@ class ScrobbleOutbox internal constructor(
         val profileId = entry.event.profileId
         if (writer != null && profileId != null) {
             // A replay: the first attempt may have been recorded after all, its answer lost.
-            val result = writer.addToHistory(
-                profileId,
-                listOf(TrackingHistoryItem(entry.event.media, watchedAtEpochMs = entry.watchedAtMs, isReplay = true))
-            )
+            val result = if (entry.removal) {
+                writer.removeFromHistory(profileId, listOf(entry.event.media))
+            } else {
+                writer.addToHistory(
+                    profileId,
+                    listOf(
+                        TrackingHistoryItem(
+                            entry.event.media,
+                            watchedAtEpochMs = entry.watchedAtMs,
+                            dateUnknown = entry.dateUnknown,
+                            isReplay = true
+                        )
+                    )
+                )
+            }
             // The profile switched while this ran, and the writer skipped the mark: it waits.
             if (result.attemptedCount == 0 && !writer.actsForAnyProfile && activeProfileId() != profileId) {
                 return Outcome.WAITING
             }
             return Outcome.SENT
         }
+        // An unmark has nothing to send without a history writer.
+        if (entry.removal) return Outcome.SENT
         val scrobbler = providers.provider(entry.provider)?.scrobbler ?: return Outcome.SENT
         scrobbler.scrobble(TrackingScrobbleAction.STOP, entry.event)
         return Outcome.SENT
     }
 
     private fun Entry.matches(other: Entry) =
-        provider == other.provider && watchedAtMs == other.watchedAtMs && event.sameTitleAs(other.event)
+        provider == other.provider && watchedAtMs == other.watchedAtMs && removal == other.removal &&
+            event.sameTitleAs(other.event)
 
     private fun TrackingScrobbleEvent.sameTitleAs(other: TrackingScrobbleEvent) =
         profileId == other.profileId && media.stableKey == other.media.stableKey && media.episode == other.media.episode
@@ -245,6 +305,9 @@ class ScrobbleOutbox internal constructor(
                     put("watchedAt", entry.watchedAtMs)
                     put("attempts", entry.attempts)
                     if (entry.lastAttemptAtMs > 0L) put("lastAttemptAt", entry.lastAttemptAtMs)
+                    if (entry.removal) put("removal", true)
+                    if (entry.dateUnknown) put("dateUnknown", true)
+                    if (entry.keptAtMs != entry.watchedAtMs) put("keptAt", entry.keptAtMs)
                     put("progress", entry.event.progressPercent)
                     entry.event.profileId?.let { put("profileId", it) }
                     put("media", encodeMedia(entry.event.media))
@@ -255,6 +318,7 @@ class ScrobbleOutbox internal constructor(
         fun decodeEntry(json: JsonObject): Entry? {
             val provider = TrackingProviderId.fromStorage(json.string("provider")) ?: return null
             val media = (json["media"] as? JsonObject)?.let(::decodeMedia) ?: return null
+            val watchedAtMs = json["watchedAt"]?.jsonPrimitive?.longOrNull ?: return null
             return Entry(
                 provider = provider,
                 event = TrackingScrobbleEvent(
@@ -262,9 +326,12 @@ class ScrobbleOutbox internal constructor(
                     progressPercent = json["progress"]?.jsonPrimitive?.doubleOrNull ?: 100.0,
                     profileId = json["profileId"]?.jsonPrimitive?.intOrNull
                 ),
-                watchedAtMs = json["watchedAt"]?.jsonPrimitive?.longOrNull ?: return null,
+                watchedAtMs = watchedAtMs,
                 attempts = json["attempts"]?.jsonPrimitive?.intOrNull ?: 0,
-                lastAttemptAtMs = json["lastAttemptAt"]?.jsonPrimitive?.longOrNull ?: 0L
+                lastAttemptAtMs = json["lastAttemptAt"]?.jsonPrimitive?.longOrNull ?: 0L,
+                removal = json["removal"]?.jsonPrimitive?.booleanOrNull ?: false,
+                dateUnknown = json["dateUnknown"]?.jsonPrimitive?.booleanOrNull ?: false,
+                keptAtMs = json["keptAt"]?.jsonPrimitive?.longOrNull ?: watchedAtMs
             )
         }
 

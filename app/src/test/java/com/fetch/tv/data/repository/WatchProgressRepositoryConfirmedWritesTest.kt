@@ -2,6 +2,7 @@ package com.fetch.tv.data.repository
 
 import com.fetch.tv.core.profile.ProfileManager
 import com.fetch.tv.core.tmdb.TmdbService
+import com.fetch.tv.core.tracking.ScrobbleOutbox
 import com.fetch.tv.core.tracking.TrackingHistoryWriter
 import com.fetch.tv.core.tracking.TrackingHistoryWriterRegistry
 import com.fetch.tv.core.tracking.TrackingMutationResult
@@ -129,6 +130,65 @@ class WatchProgressRepositoryConfirmedWritesTest {
         coVerify(exactly = 1) { harness.watchedPreferences.markAsWatched(any(), profileId = 1) }
     }
 
+    // ─── Unconfirmed marks and unmarks a tracker fails wait to be sent again (#1523) ───
+
+    @Test
+    fun `an unmark a tracker fails is kept to send again`() = runTest {
+        val harness = harness(writerFails = true)
+
+        harness.repository.removeFromHistory("tt1", "tt1:2:5", 2, 5)
+
+        coVerify(exactly = 1) {
+            harness.outbox.enqueue(
+                TrackingProviderId.entries.first(),
+                match { it.profileId == 1 && it.media.episode?.season == 2 && it.media.episode?.number == 5 },
+                any(),
+                removal = true,
+                dateUnknown = any()
+            )
+        }
+    }
+
+    @Test
+    fun `each episode of a batch unmark a tracker fails is kept`() = runTest {
+        val harness = harness(writerFails = true)
+
+        harness.repository.removeFromHistoryBatch("tt1", null, listOf(Triple(1, 1, null), Triple(1, 2, null)))
+
+        coVerify(exactly = 2) { harness.outbox.enqueue(any(), any(), any(), removal = true, dateUnknown = any()) }
+    }
+
+    @Test
+    fun `a mark a tracker fails is kept with the time it was marked`() = runTest {
+        val harness = harness(writerFails = true)
+
+        harness.repository.markAsCompletedAt(listOf(episode()), watchedAt = { 1_600_000_000_000L }, dateUnknown = true)
+
+        coVerify(exactly = 1) {
+            harness.outbox.enqueue(TrackingProviderId.entries.first(), any(), 1_600_000_000_000L, removal = false, dateUnknown = true)
+        }
+    }
+
+    @Test
+    fun `a confirmed mark or unmark a tracker fails is reported, not kept`() = runTest {
+        val harness = harness(writerFails = true)
+
+        harness.repository.markAsCompletedConfirmed(episode())
+        harness.repository.removeFromHistoryConfirmed("tt1", "tt1:2:5", 2, 5)
+
+        coVerify(exactly = 0) { harness.outbox.enqueue(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an unmark that goes through drops a mark still waiting for the title`() = runTest {
+        val harness = harness(writerFails = false)
+
+        harness.repository.removeFromHistory("tt1", "tt1:2:5", 2, 5)
+
+        coVerify(exactly = 1) { harness.outbox.supersede(TrackingProviderId.entries.first(), 1, any(), removal = true) }
+        coVerify(exactly = 0) { harness.outbox.enqueue(any(), any(), any(), any(), any()) }
+    }
+
     @OptIn(DelicateCoroutinesApi::class)
     private fun harness(
         writerFails: Boolean,
@@ -150,6 +210,7 @@ class WatchProgressRepositoryConfirmedWritesTest {
             coEvery { writer.addToHistory(any(), any()) } returns result
             coEvery { writer.removeFromHistory(any(), any()) } returns result
         }
+        val outbox = mockk<ScrobbleOutbox>(relaxed = true)
         val serverWatched = mockk<ServerWatched>(relaxed = true)
         every { serverWatched.apply(any(), any(), any()) } returns null
         every { serverWatched.mirror(any(), any(), any()) } answers {
@@ -176,9 +237,10 @@ class WatchProgressRepositoryConfirmedWritesTest {
             profileManager = profileManager,
             trackingProgressProviders = TrackingProgressProviderRegistry(setOf(provider)),
             trackingHistoryWriters = TrackingHistoryWriterRegistry(setOf(writer)),
-            serverWatched = serverWatched
+            serverWatched = serverWatched,
+            outbox = outbox
         )
-        return Harness(repository, writer, progressPreferences, watchedPreferences)
+        return Harness(repository, writer, progressPreferences, watchedPreferences, outbox)
     }
 
     private fun episode() = WatchProgress(
@@ -201,6 +263,7 @@ class WatchProgressRepositoryConfirmedWritesTest {
         val repository: WatchProgressRepositoryImpl,
         val writer: TrackingHistoryWriter,
         val progressPreferences: WatchProgressPreferences,
-        val watchedPreferences: WatchedItemsPreferences
+        val watchedPreferences: WatchedItemsPreferences,
+        val outbox: ScrobbleOutbox
     )
 }

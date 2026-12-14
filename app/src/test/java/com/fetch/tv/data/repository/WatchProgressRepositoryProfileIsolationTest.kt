@@ -145,7 +145,8 @@ class WatchProgressRepositoryProfileIsolationTest {
             profileManager = profileManager,
             trackingProgressProviders = TrackingProgressProviderRegistry(providers),
             trackingHistoryWriters = TrackingHistoryWriterRegistry(emptySet()),
-            serverWatched = mockk(relaxed = true)
+            serverWatched = mockk(relaxed = true),
+            outbox = mockk(relaxed = true)
         )
         return Harness(
             repository = repository,

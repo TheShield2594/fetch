@@ -15,7 +15,8 @@ reason this document doesn't already answer, and update this document in the sam
 - Mark, unmark or finish something on the website: the TV follows within **about a minute**
   (its poll), at once after the TV's own writes.
 - A finish is counted **once**, however many times a client reports it, and is **never lost**:
-  a report that fails is kept and sent again.
+  a report that fails is kept and sent again. So is a mark or unmark made by hand on the TV, and
+  the TV shows it meanwhile: the website's next read doesn't undo it on screen.
 - The TV and the website show the **same** titles in Continue Watching / Up next for the website
   source. Neither hides something the other shows.
 
@@ -87,7 +88,8 @@ or a resume point is never cleared by the watch that finishes it.
    provider does **not** PUT a 100% resume point; it adds a **pending watch**
    (`PendingWebsiteWatches`, 20 min TTL, 10 min clock skew) to the snapshot. Every read re-applies
    pending watches until the website shows the watch, so a poll landing before the stop can't
-   take the mark (and Next Up's step) back off screen.
+   take the mark (and Next Up's step) back off screen. A watch waiting in the outbox (rule 3) is
+   held again on every retry, so it stays on screen for as long as it waits, not just 20 min.
 2. **The stop records the watch.** The scrobble STOP goes to the website with the event's own
    profile slot. If it fails, or the TV has no website profile to send it as, it **throws**, so
    `ScrobbleOutbox` keeps it.
@@ -98,16 +100,30 @@ or a resume point is never cleared by the watch that finishes it.
    attempt**: one for a profile that isn't active (the Trakt, Simkl and MDBList writers act for
    the active profile only and skip others without an error), and one whose provider reads as
    signed out (its sign-in hasn't loaded at start-up, or has lapsed). A profile switch or a
-   sign-in change drains at once. Only the age and attempt limits give up on a play (#1520).
-4. **The website overrules local marks on the website source.** Next Up does not skip episodes
+   sign-in change drains at once. Only the age and attempt limits give up on a play (#1520). The
+   age counts from when the play was kept, not when it was watched.
+4. **A mark or unmark made by hand is never lost either** (#1523). When a history writer fails a
+   manual mark, unmark, season or batch mark (`WatchProgressRepositoryImpl.broadcastHistory*`),
+   each title goes to the outbox: a mark with its own time (and `dateUnknown`), an unmark as a
+   removal. A title holds **one** waiting write per provider, so the last thing the viewer did is
+   what is sent, and a mark or unmark that later gets through directly drops an opposite one
+   still waiting (`supersede`; only when the writer actually sent it, not when it skipped another
+   profile). While one waits, the website writer **holds** it on that slot's snapshot
+   (`holdWhileQueued`): a mark as a pending watch, an unmark as a **pending unwatch**
+   (`PendingWebsiteUnwatches`), which every read keeps off the snapshot until the website no
+   longer shows the title, shows a watch made after the unmark (more than the 10 min clock skew
+   later), or 20 min pass without the outbox holding it again. The confirmed writes
+   (`markAsCompletedConfirmed`, `removeFromHistoryConfirmed`) are **not** kept: they report the
+   failure and put this TV's record back, so a retry would undo what the viewer was shown.
+5. **The website overrules local marks on the website source.** Next Up does not skip episodes
    the TV marked locally (`localEpisodesWatchedSinceSeed`) when the progress source is the
    website: the snapshot already carries this TV's marks, and an unmark on the website must win.
-5. **Website → TV within a minute.** While a screen collects website state the repository reads
+6. **Website → TV within a minute.** While a screen collects website state the repository reads
    when the held read turns 60 s old (`nextPollDelayMs`), at once on a profile switch or sign-in,
    and 2 s after a conflicting write (`mutationGeneration`).
-6. **Writes are per profile slot.** History edits, pending marks and optimistic edits apply to
+7. **Writes are per profile slot.** History edits, pending marks and optimistic edits apply to
    the slot that made them (`mutateFor`), never to whichever profile is active later.
-7. A resume-point PUT that fails is forgotten by `RemoteProgressWriteDeduplicator`, so the same
+8. A resume-point PUT that fails is forgotten by `RemoteProgressWriteDeduplicator`, so the same
    position saved again is sent.
 
 ### Website (web/apps/web)
@@ -139,7 +155,10 @@ before each read as a dated watch with `replay: true` (lost if the app quits fir
 - Media-server items (`srv1` ids) never reach the website; they stay on the device.
 - The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
   profile shows nothing until the PIN is entered again.
-- The desktop's unsent-watch queue is in memory only.
+- The desktop's unsent-watch queue is in memory only, and the desktop doesn't keep a manual
+  mark or unmark the website failed.
+- Holds on the TV are in memory: after a restart, a waiting mark or unmark shows its old state
+  until the outbox's first drain (at start-up) holds it again.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
   mark.
 
@@ -150,8 +169,9 @@ before each read as a dated watch with `replay: true` (lost if the app quits fir
   `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
 - Shared (TV + desktop): `shared/src/main/kotlin/com/fetch/tv/data/website/*`,
   `shared/.../domain/model/WatchProgress.kt`
-- TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository}.kt`,
+- TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository,PendingWebsiteUnwatches}.kt`,
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
+  `app/.../data/repository/WatchProgressRepositoryImpl.kt` (manual marks and unmarks),
   `app/.../ui/screens/home/HomeViewModelContinueWatching.kt`
 - Desktop: `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`
 
@@ -170,7 +190,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :app:testDebugUnitTest --tests '*FetchWebsite*' --tests '*ScrobbleOutbox*'
+./gradlew :app:testDebugUnitTest --tests '*FetchWebsite*' --tests '*ScrobbleOutbox*' --tests '*WatchProgressRepository*'
 ```
 
 ```bash

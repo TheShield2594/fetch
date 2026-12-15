@@ -17,6 +17,14 @@ struct MPVPlayer: View {
     @StateObject private var state = MPVState()
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
+    /// The audio and subtitle panel is open, with the tracks as they were when it opened.
+    @State private var tracks: [MPVTrack]?
+    @FocusState private var focus: Focus?
+
+    private enum Focus: Hashable {
+        case player
+        case track(String)
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -28,31 +36,128 @@ struct MPVPlayer: View {
             if state.buffering {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if controlsVisible || state.paused {
+            if tracks == nil && (controlsVisible || state.paused) {
                 controls
                     .transition(.opacity)
             }
+            if let tracks {
+                trackPanel(tracks)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .background(Color.black)
-        .focusable()
+        .focusable(tracks == nil)
+        .focused($focus, equals: .player)
         .onPlayPauseCommand {
             state.togglePause()
             poke()
         }
         .onMoveCommand { direction in
+            guard tracks == nil else { return }
             switch direction {
             case .left: state.seek(by: -10)
             case .right: state.seek(by: 30)
+            case .down, .up: openTracks()
             default: break
             }
             poke()
         }
         .onTapGesture {
+            guard tracks == nil else { return }
             state.togglePause()
             poke()
         }
-        .onExitCommand { dismiss() }
-        .onAppear { poke() }
+        .onExitCommand {
+            if tracks != nil {
+                closeTracks()
+            } else {
+                dismiss()
+            }
+        }
+        .onAppear {
+            focus = .player
+            poke()
+        }
+    }
+
+    // MARK: - Audio and subtitles
+
+    private func openTracks() {
+        let all = state.controller?.tracks() ?? []
+        withAnimation { tracks = all }
+        let selected = all.first { $0.kind == .audio && $0.selected } ?? all.first
+        DispatchQueue.main.async { focus = .track(selected?.key ?? MPVTrack.subtitlesOffKey) }
+    }
+
+    private func closeTracks() {
+        withAnimation { tracks = nil }
+        DispatchQueue.main.async { focus = .player }
+    }
+
+    private func trackPanel(_ tracks: [MPVTrack]) -> some View {
+        let audio = tracks.filter { $0.kind == .audio }
+        let subtitles = tracks.filter { $0.kind == .subtitle }
+        return HStack(alignment: .top, spacing: 60) {
+            trackColumn("Audio", tracks: audio, empty: "No audio tracks")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Subtitles").font(.headline).foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        trackButton(label: "Off", selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
+                            state.controller?.selectSubtitles(nil)
+                        }
+                        ForEach(subtitles, id: \.key) { track in
+                            trackButton(label: track.label, selected: track.selected, key: track.key) {
+                                state.controller?.selectSubtitles(track.id)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 520)
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(.ultraThinMaterial)
+    }
+
+    private func trackColumn(_ heading: String, tracks: [MPVTrack], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(heading).font(.headline).foregroundStyle(.secondary)
+            if tracks.isEmpty {
+                Text(empty).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(tracks, id: \.key) { track in
+                        trackButton(label: track.label, selected: track.selected, key: track.key) {
+                            state.controller?.selectAudio(track.id)
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func trackButton(label: String, selected: Bool, key: String, select: @escaping () -> Void) -> some View {
+        Button {
+            select()
+            // Show the choice at once; mpv's own list follows a moment later.
+            if let current = self.tracks {
+                self.tracks = current.map { $0.choosing(key: key) }
+            }
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                Text(label).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track(key))
     }
 
     private var controls: some View {
@@ -62,7 +167,7 @@ struct MPVPlayer: View {
             HStack {
                 Text(Self.clock(state.position))
                 Spacer()
-                Text(state.paused ? "Paused · ◀︎ 10 s  ▶︎ 30 s" : "◀︎ 10 s  ▶︎ 30 s")
+                Text((state.paused ? "Paused · " : "") + "◀︎ 10 s  ▶︎ 30 s  ▼ Audio & subtitles")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("-" + Self.clock(max(state.duration - state.position, 0)))
@@ -104,6 +209,85 @@ final class MPVState: ObservableObject {
 
     func togglePause() { controller?.setPaused(!paused) }
     func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
+}
+
+/// An audio or subtitle track in the playing file, as mpv lists it.
+struct MPVTrack {
+    enum Kind {
+        case audio, subtitle
+    }
+
+    static let subtitlesOffKey = "sub:off"
+
+    let kind: Kind
+    /// mpv's id for it, for `aid` or `sid`.
+    let id: Int
+    let title: String?
+    let language: String?
+    let codec: String?
+    let channels: Int?
+    let isDefault: Bool
+    let isForced: Bool
+    let isExternal: Bool
+    var selected: Bool
+
+    var key: String { "\(kind == .audio ? "audio" : "sub"):\(id)" }
+
+    /// "English · E-AC3 5.1 · Director's commentary", from what the file says about it.
+    var label: String {
+        var parts: [String] = []
+        if let language, !language.isEmpty {
+            parts.append(Locale.current.localizedString(forLanguageCode: language) ?? language.uppercased())
+        }
+        if let title, !title.isEmpty, !parts.contains(title) {
+            parts.append(title)
+        }
+        if let codec, !codec.isEmpty {
+            var format = Self.codecName(codec)
+            if let channels, channels > 0 { format += " " + Self.layout(channels) }
+            parts.append(format)
+        }
+        if isForced { parts.append("Forced") }
+        if isExternal { parts.append("External") }
+        return parts.isEmpty ? "Track \(id)" : parts.joined(separator: " · ")
+    }
+
+    /// The same track with [key]'s choice applied in its own column.
+    func choosing(key: String) -> MPVTrack {
+        var copy = self
+        let column = kind == .audio ? "audio:" : "sub:"
+        if key.hasPrefix(column) { copy.selected = key == self.key }
+        return copy
+    }
+
+    private static func codecName(_ codec: String) -> String {
+        switch codec.lowercased() {
+        case "eac3": return "E-AC3"
+        case "ac3": return "AC3"
+        case "truehd": return "TrueHD"
+        case "dts": return "DTS"
+        case "aac": return "AAC"
+        case "flac": return "FLAC"
+        case "opus": return "Opus"
+        case "subrip": return "SRT"
+        case "ass", "ssa": return "ASS"
+        case "hdmv_pgs_subtitle": return "PGS"
+        case "dvd_subtitle": return "VobSub"
+        case "mov_text": return "Text"
+        case "webvtt": return "WebVTT"
+        default: return codec.uppercased()
+        }
+    }
+
+    private static func layout(_ channels: Int) -> String {
+        switch channels {
+        case 1: return "Mono"
+        case 2: return "Stereo"
+        case 6: return "5.1"
+        case 8: return "7.1"
+        default: return "\(channels) ch"
+        }
+    }
 }
 
 private struct MPVSurface: UIViewControllerRepresentable {
@@ -212,6 +396,40 @@ final class MPVEngine {
     func set(_ name: String, _ value: String) {
         guard let handle else { return }
         mpv_set_property_string(handle, name, value)
+    }
+
+    /// A property as text; nil when mpv doesn't have it.
+    func get(_ name: String) -> String? {
+        guard let handle, let value = mpv_get_property_string(handle, name) else { return nil }
+        defer { mpv_free(value) }
+        return String(cString: value)
+    }
+
+    /// The file's audio and subtitle tracks, in mpv's order.
+    func tracks() -> [MPVTrack] {
+        let count = Int(get("track-list/count") ?? "") ?? 0
+        return (0..<count).compactMap { index in
+            let prefix = "track-list/\(index)/"
+            let kind: MPVTrack.Kind
+            switch get(prefix + "type") {
+            case "audio": kind = .audio
+            case "sub": kind = .subtitle
+            default: return nil
+            }
+            guard let id = Int(get(prefix + "id") ?? "") else { return nil }
+            return MPVTrack(
+                kind: kind,
+                id: id,
+                title: get(prefix + "title"),
+                language: get(prefix + "lang"),
+                codec: get(prefix + "codec"),
+                channels: Int(get(prefix + "demux-channel-count") ?? ""),
+                isDefault: get(prefix + "default") == "yes",
+                isForced: get(prefix + "forced") == "yes",
+                isExternal: get(prefix + "external") == "yes",
+                selected: get(prefix + "selected") == "yes"
+            )
+        }
     }
 
     private func command(_ args: [String]) {
@@ -355,6 +573,13 @@ final class MPVViewController: UIViewController {
     func command(_ text: String) { engine?.command(text) }
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    func tracks() -> [MPVTrack] { engine?.tracks() ?? [] }
+
+    func selectAudio(_ id: Int) { engine?.set("aid", String(id)) }
+
+    /// Shows subtitle track [id], or none.
+    func selectSubtitles(_ id: Int?) { engine?.set("sid", id.map(String.init) ?? "no") }
 
     /// The player is going away: report where it stopped, then shut mpv down.
     func close() {

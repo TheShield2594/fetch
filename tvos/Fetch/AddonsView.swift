@@ -25,6 +25,8 @@ struct AddonsView: View {
                     ForEach(Array(store.addons.enumerated()), id: \.element.id) { index, addon in
                         addonSection(addon, index: index)
                     }
+                case .welcome, .choosingProfile:
+                    EmptyView()
                 }
                 Section {
                     Picker("Play sources in", selection: $sourcePlayer) {

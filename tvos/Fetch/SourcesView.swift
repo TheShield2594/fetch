@@ -90,6 +90,16 @@ struct SourcesView: View {
                 resumeSeconds: Double(store.kit.resumeSeconds(videoId: videoId)),
                 onProgress: { position, duration in
                     store.kit.recordProgress(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
+                },
+                onPlayback: { event, position, duration in
+                    switch event {
+                    case .started:
+                        store.kit.playbackStarted(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
+                    case .paused:
+                        store.kit.playbackPaused(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
+                    case .stopped:
+                        store.kit.playbackStopped(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
+                    }
                 }
             )
         }

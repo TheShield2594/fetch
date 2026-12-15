@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the real player (#1543), source ranking (2e) and profiles; phase 7 tracked in #1544
+- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the real player (#1543) and source ranking (2e); phase 7 tracked in #1544 (profiles and Fetch website sync done)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -451,8 +451,9 @@ exists there.
 
 ### Progress
 
-- [x] Add, remove and reorder addons (Addons tab). Addresses are kept in UserDefaults and
-  installed again at launch; Cinemeta is the default. The phone-config QR is #1544.
+- [x] Add, remove and reorder addons (Addons tab). Each profile's list is kept by the kit
+  (`DeviceAccount`) and synced with the website; Cinemeta is the default. Lists kept in
+  UserDefaults by earlier builds are adopted once. The phone-config QR is #1544.
 - [x] **Home:** Continue Watching (progress bars, Next Up labels), then the first page of each
   catalog that can be browsed without picking a filter, in addon order.
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
@@ -475,7 +476,15 @@ exists there.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.
-- [ ] Profiles and the parental PIN: phase 7 (#1544, item 4).
+- [x] **Profiles, the PIN and Fetch website sync** (#1544, items 4 and 5).
+  - Pairing through the hub (code and QR) or a website's address; the sign-in and profile
+    tokens in the Keychain.
+  - The website's profiles by slot, PINs checked online and kept as a hash for offline use.
+  - Each profile's addons (the TV's sync rules, in shared `DeviceAccount`), Home layout, and
+    watch state through the desktop's tracker, now shared (`WebsiteWatchTracker`);
+    `docs/architecture/watch-sync.md` covers the Apple TV.
+  - Not yet: kids-profile rating filters, collections, website lists on Home, editing synced
+    settings.
 
 ### Player
 

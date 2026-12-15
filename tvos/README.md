@@ -1,9 +1,9 @@
 # Fetch for Apple TV
 
 The Apple TV 4K app (plan: [`plans/026-apple-tv-build.md`](../plans/026-apple-tv-build.md)).
-It's a SwiftUI app over the same Kotlin code as the Android TV and desktop apps. For now it is a
-shell: it lists your addons and opens their catalogs, which proves the shared code runs on the
-device. Playback and the rest come in phase 6.
+It's a SwiftUI app over the same Kotlin code as the Android TV and desktop apps: Home, Search,
+detail pages, sources and playback (MP4 and HLS for now), with profiles and sync from your Fetch
+website.
 
 It isn't on the App Store. You install it yourself, signed with your own Apple ID.
 
@@ -27,7 +27,28 @@ It isn't on the App Store. You install it yourself, signed with your own Apple I
   can also only have a few apps signed at a time.
 - **Paid Apple Developer account:** the signature lasts a year.
 
-Your addons are kept when you install again over the old app. Deleting the app deletes them.
+Your profiles, addons, progress and sign-in are kept when you install again over the old app.
+Deleting the app deletes them (sign in again and the website brings them back).
+
+## Sign in to your Fetch website
+
+On first start Fetch offers to sign in. It shows a code and a QR code: confirm it at
+[watchfetch.tv/link](https://watchfetch.tv/link) (or by scanning) while signed in to your Fetch
+website, or choose **Enter the website's address** to pair with it directly. Later, sign in or
+out in **Settings**.
+
+Once signed in, as on the Android TV app:
+
+- **Profiles** are your website's, with their PINs. The PIN is checked by the website, then
+  trusted on this Apple TV for 11 hours; offline, the last PIN entered here still works.
+- **Addons** are each profile's list on the website (a profile set to use the main profile's
+  addons uses those). Adding, removing or reordering them here goes back to the website.
+- **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
+- **Watch progress:** what you play is sent as it plays, and finishing something records the
+  watch. Continue Watching and Next Up take the website's state on start and every minute.
+
+Not yet on Apple TV: kids-profile rating filters, collections, the website's lists as Home rows,
+and changing the synced settings here.
 
 ## Playing MKV sources
 
@@ -73,5 +94,8 @@ After that, building in Xcode rebuilds the framework too.
   `2.0.0-beta.4`); the full name is in `FetchVersionName`.
 - **`scripts/make_icons.py`** draws the layered app icon and the Top Shelf images from
   `assets/brand/`. Run it again when those change.
+- **Storage:** the kit keeps each profile's addons and `progress.json` in Application Support
+  (the primary profile at the top, others under `profiles/<slot>/`, as on the desktop), and
+  the website sign-in and profile tokens in the Keychain (`Keychain.swift`).
 - **CI:** `.github/workflows/tvos.yml` runs the shared tests on the tvOS simulator and builds
   the IPA. `release.yml` attaches the IPA to each release.

@@ -6,19 +6,36 @@ import SwiftUI
 @main
 struct FetchApp: App {
     @StateObject private var store = AddonStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                HomeView()
-                    .tabItem { Label("Home", systemImage: "house") }
-                SearchView()
-                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                AddonsView()
-                    .tabItem { Label("Addons", systemImage: "puzzlepiece.extension") }
+            Group {
+                switch store.phase {
+                case .welcome:
+                    WelcomeView()
+                case .choosingProfile:
+                    ProfilePickerView()
+                case .loading where store.addons.isEmpty:
+                    ProgressView("Loading…")
+                case .loading, .ready:
+                    TabView {
+                        HomeView()
+                            .tabItem { Label("Home", systemImage: "house") }
+                        SearchView()
+                            .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                        AddonsView()
+                            .tabItem { Label("Addons", systemImage: "puzzlepiece.extension") }
+                        SettingsView()
+                            .tabItem { Label("Settings", systemImage: "gear") }
+                    }
+                }
             }
             .environmentObject(store)
-            .task { await store.load() }
+            .task { await store.start() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await store.resumed() } }
+            }
         }
     }
 }

@@ -1,13 +1,19 @@
 import FetchShared
 import SwiftUI
+import UIKit
 
-/// The installed addons and the shared kit. Addon addresses are kept in UserDefaults and
-/// installed again at launch (Cinemeta when there are none); watch progress lives in the kit,
-/// in Application Support.
+/// The app's state over the shared kit: the sign-in to a Fetch website, the profiles, the open
+/// profile's addons and Continue Watching. Profiles, addons and watch progress are kept by the
+/// kit in Application Support (one folder per profile); the sign-in in the Keychain.
 @MainActor
 final class AddonStore: ObservableObject {
     enum Phase: Equatable {
+        /// Starting up: syncing with the website and loading addons.
         case loading
+        /// First run: offer to sign in to a Fetch website.
+        case welcome
+        /// Pick a profile (or enter its PIN).
+        case choosingProfile
         case ready
     }
 
@@ -15,39 +21,237 @@ final class AddonStore: ObservableObject {
     @Published private(set) var phase: Phase = .loading
     /// The last install that failed, and why; shown until the next install.
     @Published var installError: String?
-    /// Continue Watching, refreshed after playback.
+    /// Continue Watching, refreshed after playback and from the website every minute.
     @Published private(set) var continueWatching: [ProgressSummary] = []
-    /// Bumped when the addons change, so Home reloads its rows.
+    /// Bumped when the addons or Home layout change, so Home reloads its rows.
     @Published private(set) var addonsVersion = 0
+    @Published private(set) var profiles: [ProfileSummary] = []
+    @Published private(set) var currentSlot: Int32 = 1
+    @Published private(set) var isPaired = false
+    /// The last sync with the website failed; Settings shows why.
+    @Published private(set) var syncError: String?
+    /// The website signed this Apple TV out; shown once.
+    @Published var signedOutNotice = false
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
-    private let key = "installedAddonManifests"
+    private let legacyAddonsKey = "installedAddonManifests"
+    private let welcomedKey = "welcomed"
+    private var pollTask: Task<Void, Never>?
+    /// Bumped each time a profile opens or the picker shows: work started for an earlier one
+    /// publishes nothing.
+    private var openCount = 0
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        kit = FetchKit(storageDirectory: support?.appendingPathComponent("Fetch").path ?? NSTemporaryDirectory())
-        continueWatching = kit.continueWatching()
+        kit = FetchKit(
+            storageDirectory: support?.appendingPathComponent("Fetch").path ?? NSTemporaryDirectory(),
+            secrets: Keychain(),
+            deviceName: UIDevice.current.name
+        )
+        // Earlier builds kept the addon links here; the kit keeps them per profile now.
+        if let links = defaults.stringArray(forKey: legacyAddonsKey) {
+            // The old links go only once the kit has them on disk; until then they're tried again.
+            if kit.adoptAddonLinks(links: links) {
+                defaults.removeObject(forKey: legacyAddonsKey)
+            }
+            defaults.set(true, forKey: welcomedKey)
+        }
+        refreshAccount()
     }
 
-    private var savedLinks: [String] {
-        get { defaults.stringArray(forKey: key) ?? [FetchDefaults.shared.cinemetaManifest] }
-        set { defaults.set(newValue, forKey: key) }
+    var currentProfile: ProfileSummary? { profiles.first { $0.slot == currentSlot } }
+
+    var serverAddress: String? { kit.serverAddress }
+    var pairedDeviceName: String? { kit.pairedDeviceName }
+
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "FetchVersionName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "tvOS"
     }
 
-    func load() async {
+    // MARK: - Start-up
+
+    /// At launch: the welcome screen on a first run; otherwise sync with the website, then the
+    /// profile picker when there is a choice (or a PIN) to make, else straight to Home.
+    func start() async {
+        if !kit.isPaired && !defaults.bool(forKey: welcomedKey) {
+            phase = .welcome
+            return
+        }
         phase = .loading
-        var loaded: [AddonSummary] = []
-        for link in savedLinks {
-            // An addon that is down at launch stays saved and is tried again next time.
-            if let addon = try? await kit.installAddon(link: link) {
-                loaded.append(addon)
+        await syncAccount()
+        if signedOutNotice || profiles.count > 1 || !kit.canOpenProfile(slot: currentSlot) {
+            phase = .choosingProfile
+        } else {
+            await open(slot: currentSlot)
+        }
+    }
+
+    /// The welcome screen's "Not now": the app on its own, without a website.
+    func skipWelcome() async {
+        defaults.set(true, forKey: welcomedKey)
+        await start()
+    }
+
+    /// Paired from the welcome screen or Settings: take the website's profiles and choose one.
+    func didPair() async {
+        defaults.set(true, forKey: welcomedKey)
+        phase = .loading
+        await syncAccount()
+        if profiles.count == 1 && kit.canOpenProfile(slot: profiles[0].slot) {
+            await open(slot: profiles[0].slot)
+        } else {
+            phase = .choosingProfile
+        }
+    }
+
+    // MARK: - Profiles
+
+    func canOpen(_ profile: ProfileSummary) -> Bool { kit.canOpenProfile(slot: profile.slot) }
+
+    /// Opens [slot] (its PIN already entered when it has one): its addons, Home and Continue Watching.
+    func open(slot: Int32) async {
+        pollTask?.cancel()
+        openCount += 1
+        let opening = openCount
+        guard kit.openProfile(slot: slot) else {
+            phase = .choosingProfile
+            return
+        }
+        // Nothing of the last profile shows while this one loads.
+        addons = []
+        continueWatching = []
+        phase = .loading
+        refreshAccount()
+        continueWatching = kit.continueWatching()
+        if kit.isPaired {
+            // The open profile's addons and layout, now that it is the one in use. Offline it
+            // opens with what is kept here; gone or locked on the website, back to the picker.
+            do {
+                let result = try await kit.syncWithWebsite(appVersion: Self.appVersion)
+                guard opening == openCount else { return }
+                syncError = result.error
+                // The website may have added or renamed profiles: Settings shows them.
+                refreshAccount()
+                if result.profileGone {
+                    phase = .choosingProfile
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard opening == openCount else { return }
+                syncError = error.localizedDescription
             }
         }
+        let loaded: [AddonSummary]
+        do {
+            loaded = try await kit.loadAddons()
+        } catch {
+            loaded = []
+        }
+        // Another profile was opened meanwhile: its own open finishes the job.
+        guard opening == openCount, kit.currentSlot == slot else { return }
         addons = loaded
         phase = .ready
         addonsVersion += 1
+        await refreshWatchState(force: true)
+        startPolling()
     }
+
+    func switchProfile() {
+        pollTask?.cancel()
+        openCount += 1
+        refreshAccount()
+        phase = .choosingProfile
+    }
+
+    func signOut() {
+        kit.signOut()
+        refreshAccount()
+    }
+
+    func dismissSignedOutNotice() {
+        kit.dismissSignedOutNotice()
+        signedOutNotice = false
+    }
+
+    // MARK: - Sync
+
+    /// Profiles, then the open profile's addons, Home layout and settings, from the website.
+    func syncAccount() async {
+        guard kit.isPaired else {
+            refreshAccount()
+            return
+        }
+        let opened = openCount
+        do {
+            let result = try await kit.syncWithWebsite(appVersion: Self.appVersion)
+            // Set when the sync stopped after the addon list changed: the list below still loads.
+            syncError = result.error
+            refreshAccount()
+            // The picker showed, or another profile opened, while it ran: it was about that one.
+            guard opened == openCount else { return }
+            if result.profileGone && phase == .ready {
+                switchProfile()
+                return
+            }
+            if result.addonsChanged && phase == .ready {
+                let loaded = try? await kit.loadAddons()
+                guard opened == openCount, phase == .ready else { return }
+                addons = loaded ?? addons
+            }
+            if (result.addonsChanged || result.homeChanged) && phase == .ready {
+                addonsVersion += 1
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            syncError = error.localizedDescription
+            refreshAccount()
+        }
+    }
+
+    /// The website's watch state into Continue Watching (at most once a minute unless [force]).
+    func refreshWatchState(force: Bool) async {
+        if (try? await kit.refreshWatchState(force: force)) == true {
+            continueWatching = kit.continueWatching()
+        }
+    }
+
+    /// Every minute while the app is open: watch state from the website, as on TV.
+    private func startPolling() {
+        pollTask?.cancel()
+        guard kit.isPaired else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                await self?.refreshWatchState(force: false)
+            }
+        }
+    }
+
+    /// Back in the foreground: the website may have changed meanwhile.
+    func resumed() async {
+        guard phase == .ready, kit.isPaired else { return }
+        await syncAccount()
+        // The sync may have sent the profile back to the picker.
+        guard phase == .ready else { return }
+        await refreshWatchState(force: true)
+        startPolling()
+    }
+
+    private func refreshAccount() {
+        isPaired = kit.isPaired
+        profiles = kit.profiles()
+        currentSlot = kit.currentSlot
+        if kit.wasSignedOutByWebsite { signedOutNotice = true }
+    }
+
+    // MARK: - Addons
 
     func install(_ link: String) async {
         installError = nil
@@ -57,8 +261,8 @@ final class AddonStore: ObservableObject {
             let addon = try await kit.installAddon(link: trimmed)
             addons.removeAll { $0.id == addon.id }
             addons.append(addon)
-            savedLinks = savedLinks.filter { $0 != addon.manifestUrl } + [addon.manifestUrl]
             addonsVersion += 1
+            await syncAccount()
         } catch is CancellationError {
             return
         } catch {
@@ -69,8 +273,8 @@ final class AddonStore: ObservableObject {
     func remove(_ addon: AddonSummary) {
         kit.uninstall(addonId: addon.id)
         addons.removeAll { $0.id == addon.id }
-        savedLinks = savedLinks.filter { $0 != addon.manifestUrl }
         addonsVersion += 1
+        Task { await syncAccount() }
     }
 
     /// Moves [addon] one place up (-1) or down (+1). The order is the one detail pages and
@@ -81,9 +285,11 @@ final class AddonStore: ObservableObject {
         guard addons.indices.contains(to) else { return }
         addons.swapAt(from, to)
         kit.reorder(addonIds: addons.map(\.id))
-        savedLinks = addons.map(\.manifestUrl) + savedLinks.filter { link in !addons.contains { $0.manifestUrl == link } }
         addonsVersion += 1
+        Task { await syncAccount() }
     }
+
+    // MARK: - Watch progress
 
     func refreshProgress() {
         continueWatching = kit.continueWatching()

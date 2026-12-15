@@ -1,5 +1,8 @@
 package com.fetch.tv.data.website
 
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import com.fetch.tv.core.util.formUrlEncode
 import com.fetch.tv.core.util.toWebUrlOrNull
 import kotlinx.serialization.json.Json
@@ -74,14 +77,18 @@ object FetchServerAddress {
      * or null for anything else (including no answer at all). Null when nothing answers as a
      * Fetch API.
      */
-    fun resolve(raw: String, get: (String) -> String?): ResolvedFetchServer? {
+    fun resolve(raw: String, get: (String) -> String?): ResolvedFetchServer? =
+        runWithoutSuspending { resolveSuspending(raw) { url -> get(url) } }
+
+    /** [resolve] for a [get] that suspends, as the shared website client's does. */
+    suspend fun resolveSuspending(raw: String, get: suspend (String) -> String?): ResolvedFetchServer? {
         for (base in baseCandidates(raw)) {
             resolveBase(base, get)?.let { return it }
         }
         return null
     }
 
-    private fun resolveBase(base: String, get: (String) -> String?): ResolvedFetchServer? {
+    private suspend fun resolveBase(base: String, get: suspend (String) -> String?): ResolvedFetchServer? {
         // The API itself. A website answers /health too (its single-page fallback serves
         // index.html for every path), which is why the body is checked, not the status.
         if (isApiHealth(get(endpoint(base, "health")))) return ResolvedFetchServer(base, null)
@@ -99,6 +106,13 @@ object FetchServerAddress {
             if (isApiHealth(get(endpoint(api, "health")))) return ResolvedFetchServer(api, base)
         }
         return null
+    }
+
+    /** Runs [block], which never actually suspends (its [get] blocks), to its end on this thread. */
+    private fun <T> runWithoutSuspending(block: suspend () -> T): T {
+        var outcome: Result<T>? = null
+        block.startCoroutine(Continuation(EmptyCoroutineContext) { outcome = it })
+        return checkNotNull(outcome) { "resolve's get suspended" }.getOrThrow()
     }
 
     /**

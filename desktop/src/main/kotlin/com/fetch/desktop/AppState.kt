@@ -1,5 +1,8 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.website.api.FetchWebsiteProgress
+import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import kotlinx.datetime.toKotlinLocalDate
 import androidx.compose.foundation.lazy.LazyListState
 import com.fetch.desktop.i18n.tr
@@ -715,7 +718,7 @@ class AppState(
                 syncWebsiteKeys(web)
                 try {
                     collections.sync(web.collections(profile.id))
-                } catch (_: com.fetch.desktop.website.WebsiteProfileLockedException) {
+                } catch (_: WebsiteProfileLockedException) {
                     // A locked profile's collections can't be read until its PIN is entered here.
                 }
             }
@@ -796,7 +799,7 @@ class AppState(
         val revision = website.pendingRevision(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES) ?: return
         try {
             web.pushProfiles(profiles.profiles, profile.id)
-        } catch (e: com.fetch.desktop.website.FetchWebsiteException) {
+        } catch (e: FetchWebsiteException) {
             if (e.isProfileLockedForEdit) {
                 message = "${e.lockedProfileName} is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here."
             } else if (e.needsParentalAuthority) {
@@ -1129,12 +1132,12 @@ class AppState(
         dropProgressOfFormerSource()
         val projection = websiteTracking.progress
         val playback = com.fetch.desktop.tracking.playbackForSource(
-            com.fetch.desktop.website.FetchWebsiteProgress.entries(projection),
+            FetchWebsiteProgress.entries(projection),
             watchProgressSource,
             com.fetch.desktop.ui.availableProgressSources(this)
         )
-        val nextUp = if (websiteKeepsProgress) com.fetch.desktop.website.FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
-        val merged = com.fetch.desktop.website.FetchWebsiteProgress.merge(progress, playback, com.fetch.desktop.website.FetchWebsiteProgress.watchedIds(projection), nextUp)
+        val nextUp = if (websiteKeepsProgress) FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
+        val merged = FetchWebsiteProgress.merge(progress, playback, FetchWebsiteProgress.watchedIds(projection), nextUp)
         if (merged == progress) return
         val moved = WatchHistory.changedCaughtUp(progress, merged)
         saveImportedProgress(merged)

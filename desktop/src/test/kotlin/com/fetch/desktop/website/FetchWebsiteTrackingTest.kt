@@ -1,5 +1,7 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.website.api.FetchWebsiteProgress
+import com.fetch.tv.data.website.api.WebsiteSession
 import com.fetch.desktop.ListProvider
 import com.fetch.desktop.ListPrivacy
 import com.fetch.desktop.ListsState

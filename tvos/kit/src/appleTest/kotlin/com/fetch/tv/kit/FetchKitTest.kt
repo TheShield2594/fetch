@@ -3,9 +3,13 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -15,7 +19,7 @@ class FetchKitTest {
         "catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private fun kit(scope: TestScope, answer: (String) -> AddonHttpResponse) =
-        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope, ProgressStore(null))
+        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope, MemoryFiles(), MemorySecrets(), HttpTransport { error("offline") }, "Apple TV")
 
     @Test
     fun `an installed addon lists its catalogs and loads a page`() {
@@ -143,5 +147,177 @@ class FetchKitTest {
         kit.recordProgress("tt1", "tt1", positionMs = 600_000, durationMs = 2_400_000)
         assertTrue(kit.continueWatching().isEmpty())
         assertEquals(0L, kit.resumeSeconds("tt1"))
+    }
+
+    @Test
+    fun `a paired Apple TV takes each profile's addons and Home layout from the website`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val website = HttpTransport { request ->
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                "/profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://addon.example/manifest.json"}],"updatedAt":"x","version":2}""")
+                "/profiles/p2/addons" -> HttpResponse(200, """{"addons":[],"version":0}""")
+                "/profiles/p1/home-layout" -> HttpResponse(200, """{"rows":[{"key":"addon:org.example:movie:top","title":"Our picks"}],"version":1}""")
+                "/profiles/p1/settings/tv", "/profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
+                "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/devices/me/report" -> HttpResponse(200, "{}")
+                else -> HttpResponse(404, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                if (url.endsWith("manifest.json")) AddonHttpResponse(200, manifest)
+                else AddonHttpResponse(200, """{"metas":[{"id":"tt1","type":"movie","name":"One"}]}""")
+            }),
+            scope, files, secrets, website, "Apple TV"
+        )
+        assertTrue(kit.isPaired)
+
+        var synced: SyncSummary? = null
+        kit.sync("1.0") { result, error -> assertNull(error); synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(synced!!.addonsChanged)
+        assertEquals(listOf("Sam", "Alex"), kit.profiles().map { it.name })
+
+        var loaded: List<AddonSummary>? = null
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("https://addon.example/manifest.json"), loaded!!.map { it.manifestUrl })
+
+        var home: List<CatalogRow>? = null
+        kit.home { result, _ -> home = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Our picks"), home!!.map { it.title })
+
+        // Alex has no list on the website and none here: the starter list, which isn't sent up.
+        assertTrue(kit.openProfile(2))
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(2, kit.currentSlot)
+        assertTrue(files.values.containsKey("profiles/2/addons.json"))
+    }
+
+    @Test
+    fun `a profile that reads a locked primary's addons opens with the list held here`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        files.values["addons.json"] = """{"addons":[{"manifestUrl":"https://addon.example/manifest.json"}],"agreedVersion":2,"agreedWith":"p1"}"""
+        val website = HttpTransport { request ->
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam","hasPin":true},{"slot":2,"id":"p2","name":"Alex","usesPrimaryAddons":true}]}""")
+                "/profiles/p1/addons" -> HttpResponse(401, """{"error":"Profile locked","code":"PROFILE_LOCKED"}""", mapOf("WWW-Authenticate" to "Profile"))
+                "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
+                "/devices/me/report" -> HttpResponse(200, "{}")
+                else -> HttpResponse(404, "{}")
+            }
+        }
+        val kit = FetchKit(AddonClient(AddonTransport { AddonHttpResponse(200, manifest) }), scope, files, secrets, website, "Apple TV")
+        var synced: SyncSummary? = null
+        kit.sync("1.0") { result, _ -> synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertFalse(kit.canOpenProfile(1))
+        assertTrue(kit.openProfile(2))
+
+        kit.sync("1.0") { result, error -> assertNull(error); synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertFalse(synced!!.profileGone)
+        assertNull(synced!!.error)
+        var loaded: List<AddonSummary>? = null
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("https://addon.example/manifest.json"), loaded!!.map { it.manifestUrl })
+    }
+
+    @Test
+    fun `playback reaches the website and its resume points come back into Continue Watching`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val sent = mutableListOf<HttpRequest>()
+        val website = HttpTransport { request ->
+            sent += request
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"}]}""")
+                "/playback" -> HttpResponse(
+                    200,
+                    """{"playback":[{"id":"pb-1","type":"movie","imdbId":"tt5","progress":40.0,"positionSeconds":1200,"durationSeconds":3000,"pausedAt":"2026-12-14T20:00:00Z","name":"A Film"}]}"""
+                )
+                "/watch/state" -> HttpResponse(200, """{"movies":[],"episodes":[],"dropped":[]}""")
+                // The Apple TV shows no lists: one that fails can't hold its watch state back.
+                "/lists" -> HttpResponse(503, """{"error":"Unavailable"}""")
+                else -> HttpResponse(200, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                when {
+                    url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+                    "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
+                    else -> AddonHttpResponse(200, """{"metas":[]}""")
+                }
+            }),
+            scope, MemoryFiles(), secrets, website, "Apple TV"
+        )
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.playbackStarted("tt9", "tt9:1:1", positionMs = 0, durationMs = 2_400_000)
+        kit.playbackStopped("tt9", "tt9:1:1", positionMs = 2_390_000, durationMs = 2_400_000)
+        scope.testScheduler.advanceUntilIdle()
+        val stop = sent.single { it.url.endsWith("/scrobble/stop") }
+        assertEquals("p1", stop.headers["x-profile-id"])
+        assertTrue(stop.body!!.contains("\"progress\":100"), stop.body)
+        assertTrue(sent.any { it.url.endsWith("/scrobble/start") })
+        // The finish shows here at once.
+        assertEquals("tt9:1:2", kit.continueWatching().single { it.contentId == "tt9" }.videoId)
+
+        var changed: Boolean? = null
+        kit.refreshWatchState(force = true) { result, error -> assertNull(error); changed = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(true, changed)
+        val film = kit.continueWatching().single { it.contentId == "tt5" }
+        assertEquals(0.4, film.fraction, 0.001)
+        assertEquals(1200L, kit.resumeSeconds("tt5"))
+    }
+
+    @Test
+    fun `a stop goes to the profile that played even when another opens before it is sent`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val sent = mutableListOf<HttpRequest>()
+        val website = HttpTransport { request ->
+            sent += request
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                else -> HttpResponse(200, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                when {
+                    url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+                    "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
+                    else -> AddonHttpResponse(200, """{"metas":[]}""")
+                }
+            }),
+            scope, MemoryFiles(), secrets, website, "Apple TV"
+        )
+        kit.sync("1.0") { _, _ -> }
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.playbackStopped("tt9", "tt9:1:1", positionMs = 2_390_000, durationMs = 2_400_000)
+        assertTrue(kit.openProfile(2))
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("p1", sent.single { it.url.endsWith("/scrobble/stop") }.headers["x-profile-id"])
     }
 }

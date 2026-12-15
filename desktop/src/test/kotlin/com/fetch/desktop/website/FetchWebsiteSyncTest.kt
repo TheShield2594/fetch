@@ -1,5 +1,12 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.api.WebsiteAddon
+import com.fetch.tv.data.website.api.WebsiteHomeRow
+import com.fetch.tv.data.website.api.WebsiteParental
+import com.fetch.tv.data.website.api.WebsiteProfile
+import com.fetch.tv.data.website.api.WebsiteProfileLockedException
+import com.fetch.tv.data.website.api.WebsiteSession
 import com.fetch.desktop.addons.SyncCatalogItem
 import com.fetch.desktop.addons.SyncHomeCatalogPayload
 import com.fetch.desktop.data.DesktopProfile

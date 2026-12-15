@@ -1,0 +1,189 @@
+import FetchShared
+import SwiftUI
+
+/// Who's watching: the device's profiles (the website's, once paired). A profile with a PIN
+/// asks for it unless it was entered here lately.
+struct ProfilePickerView: View {
+    @EnvironmentObject private var store: AddonStore
+    @State private var asking: PinRequest?
+
+    var body: some View {
+        VStack(spacing: 60) {
+            Text("Who's watching?").font(.largeTitle.bold())
+            if store.signedOutNotice {
+                VStack(spacing: 16) {
+                    Text("This Apple TV was signed out on your Fetch website. Your profiles stay here; sign in again in Settings to sync them.")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                    Button("OK") { store.dismissSignedOutNotice() }
+                }
+            }
+            HStack(spacing: 50) {
+                ForEach(store.profiles, id: \.slot) { profile in
+                    Button {
+                        if store.canOpen(profile) {
+                            Task { await store.open(slot: profile.slot) }
+                        } else {
+                            asking = PinRequest(profile: profile)
+                        }
+                    } label: {
+                        VStack(spacing: 20) {
+                            ProfileAvatar(profile: profile, size: 200)
+                            Text(profile.name).font(.title3)
+                            if profile.hasPin {
+                                Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(20)
+                    }
+                    .buttonStyle(.card)
+                }
+            }
+        }
+        .padding(80)
+        .fullScreenCover(item: $asking) { request in
+            PinEntryView(profile: request.profile) {
+                asking = nil
+                Task { await store.open(slot: request.profile.slot) }
+            }
+        }
+    }
+}
+
+/// A profile waiting for its PIN.
+struct PinRequest: Identifiable {
+    let profile: ProfileSummary
+    var id: Int32 { profile.slot }
+}
+
+struct ProfileAvatar: View {
+    let profile: ProfileSummary
+    var size: CGFloat = 120
+
+    var body: some View {
+        // The first character as shown (an emoji or accented letter whole), else the kit's.
+        Text(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? profile.initial)
+            .font(.system(size: size * 0.45, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Color(hex: profile.avatarColorHex) ?? .accentColor)
+            .clipShape(Circle())
+    }
+}
+
+/// A profile's PIN, on a number pad (the remote has no digits), or on the keyboard for a PIN set
+/// on the website before PINs were digits only (4 to 128 characters, still accepted there).
+struct PinEntryView: View {
+    let profile: ProfileSummary
+    let onOpened: () -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var pin = ""
+    @State private var message: String?
+    @State private var checking = false
+    @State private var check: Task<Void, Never>?
+    @State private var useKeyboard = false
+
+    /// The longest PIN the website accepts.
+    private static let maxLength = 128
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]
+
+    var body: some View {
+        VStack(spacing: 40) {
+            ProfileAvatar(profile: profile, size: 140)
+            Text("Enter \(profile.name)'s PIN").font(.title2.bold())
+            if useKeyboard {
+                SecureField("PIN", text: $pin)
+                    .frame(maxWidth: 700)
+                    .onSubmit { press("OK") }
+                    .disabled(checking)
+            } else {
+                Text(String(repeating: "●", count: min(pin.count, 12)).padding(toLength: max(4, min(pin.count, 12)), withPad: "○", startingAt: 0))
+                    .font(.system(size: 50, design: .monospaced))
+                    .tracking(16)
+            }
+            if let message {
+                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            if useKeyboard {
+                Button("OK") { press("OK") }
+                    .disabled(checking || pin.count < 4)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(160), spacing: 30), count: 3), spacing: 30) {
+                    ForEach(keys, id: \.self) { key in
+                        Button {
+                            press(key)
+                        } label: {
+                            Text(key).font(.title2).frame(width: 120, height: 70)
+                        }
+                        .disabled(checking || (key == "OK" && pin.count < 4))
+                    }
+                }
+            }
+            HStack(spacing: 40) {
+                Button(useKeyboard ? "Use the number pad" : "PIN has letters? Use the keyboard") {
+                    pin = ""
+                    useKeyboard.toggle()
+                }
+                Button("Cancel") {
+                    check?.cancel()
+                    dismiss()
+                }
+            }
+        }
+        .padding(60)
+        .onDisappear { check?.cancel() }
+    }
+
+    private func press(_ key: String) {
+        switch key {
+        case "⌫":
+            if !pin.isEmpty { pin.removeLast() }
+        case "OK":
+            guard pin.count >= 4, pin.count <= Self.maxLength else { return }
+            check?.cancel()
+            check = Task { await verify() }
+        default:
+            if pin.count < Self.maxLength { pin.append(key) }
+        }
+    }
+
+    private func verify() async {
+        checking = true
+        defer { checking = false }
+        do {
+            let result = try await store.kit.unlockProfile(slot: profile.slot, pin: pin)
+            // Left the screen meanwhile: the answer opens nothing.
+            guard !Task.isCancelled else { return }
+            pin = ""
+            if result.opened {
+                onOpened()
+            } else if result.retryAfterSeconds > 0 {
+                message = "Too many wrong PINs. Try again in \(result.retryAfterSeconds) seconds."
+            } else if result.cantCheck {
+                message = "The Fetch website can't be reached to check the PIN. Try again when it's back."
+            } else {
+                message = "That PIN isn't right."
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            pin = ""
+            message = error.localizedDescription
+        }
+    }
+}
+
+extension Color {
+    /// `#RRGGBB`; nil for anything else.
+    init?(hex: String?) {
+        guard var text = hex?.trimmingCharacters(in: .whitespaces) else { return nil }
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255
+        )
+    }
+}

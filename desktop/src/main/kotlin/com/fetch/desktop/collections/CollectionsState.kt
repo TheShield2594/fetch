@@ -1,5 +1,6 @@
 package com.fetch.desktop.collections
 
+import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -289,7 +290,7 @@ class CollectionsState(
                             loading = false,
                             error = it.message ?: "Couldn't load",
                             hasMore = false,
-                            lockedSlot = (it as? com.fetch.desktop.website.WebsiteProfileLockedException)?.slot
+                            lockedSlot = (it as? WebsiteProfileLockedException)?.slot
                         )
                     }
                 )

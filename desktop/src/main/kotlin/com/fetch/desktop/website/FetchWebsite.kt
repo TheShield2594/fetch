@@ -1,5 +1,14 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.website.api.FetchWebsiteClient
+import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.api.WebsiteHomeRow
+import com.fetch.tv.data.website.api.WebsitePairingPoll
+import com.fetch.tv.data.website.api.WebsiteProfile
+import com.fetch.tv.data.website.api.WebsiteProfileLockedException
+import com.fetch.tv.data.website.api.WebsiteSession
+import com.fetch.tv.data.website.api.WebsiteProfileAccess
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,12 +55,6 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** This computer signed in to a Fetch website: where its API is and the token it was issued. */
-@Serializable
-data class WebsiteSession(val serverUrl: String, val deviceToken: String, val deviceName: String) {
-    override fun toString(): String = "WebsiteSession(serverUrl=$serverUrl, deviceName=$deviceName)"
-}
-
 /** What `website.json` keeps: the session, the last address used, and whether the website signed us out. */
 @Serializable
 data class WebsiteFile(
@@ -78,590 +81,6 @@ data class WebsiteFile(
 )
 
 /** The website's answer to `devices/pair/start`. */
-@Serializable
-data class WebsitePairingStart(
-    val code: String,
-    val pollSecret: String,
-    val expiresAt: String,
-    val intervalSec: Int = 3,
-    /** The website's confirm page with the code filled in; null when it doesn't know its own address. */
-    val confirmUrl: String? = null
-)
-
-@Serializable
-internal data class WebsiteDevice(val id: String = "", val name: String = "")
-
-@Serializable
-internal data class WebsitePairingPollBody(val status: String = "", val token: String? = null, val device: WebsiteDevice? = null)
-
-sealed interface WebsitePairingPoll {
-    data object Pending : WebsitePairingPoll
-    data object Expired : WebsitePairingPoll
-    data class Approved(val token: String, val deviceName: String) : WebsitePairingPoll
-}
-
-/** A website profile's parental settings, which are set on the website while this computer is paired. */
-@Serializable
-data class WebsiteParental(
-    val isKidsProfile: Boolean = false,
-    val maxRating: String? = null,
-    val allowUnrated: Boolean = true
-)
-
-/** A website profile in the slot it fills on this device (`devices/me/profiles`). */
-@Serializable
-data class WebsiteProfile(
-    val slot: Int,
-    val id: String,
-    val name: String,
-    val hasPin: Boolean = false,
-    val avatarColorHex: String? = null,
-    val avatarId: String? = null,
-    val profileBackgroundId: String? = null,
-    val usesPrimaryAddons: Boolean = false,
-    val parental: WebsiteParental = WebsiteParental()
-)
-
-@Serializable
-internal data class WebsiteProfiles(val profiles: List<WebsiteProfile> = emptyList())
-
-@Serializable
-internal data class WebsiteListsBody(val lists: List<WebsiteList> = emptyList())
-
-@Serializable
-internal data class WebsiteCreatedListBody(val list: WebsiteList)
-
-@Serializable
-internal data class WebsiteListItemsBody(val items: List<WebsiteListItem> = emptyList(), val nextCursor: String? = null)
-
-@Serializable
-internal data class WebsitePlaybackBody(val playback: List<WebsitePlayback> = emptyList())
-
-/** One title of a website list, in the Stremio meta-preview shape the API answers with. */
-@Serializable
-internal data class WebsiteMeta(
-    val id: String,
-    val type: String = "movie",
-    val name: String,
-    val poster: String? = null,
-    val year: Int? = null,
-    val description: String? = null,
-    val genres: List<String> = emptyList(),
-    val rating: Double? = null
-)
-
-@Serializable
-internal data class WebsiteMetasBody(val metas: List<WebsiteMeta> = emptyList())
-
-@Serializable
-internal data class WebsiteErrorBody(val error: String? = null, val code: String? = null, val retryAfterSec: Int? = null)
-
-@Serializable
-internal data class WebsiteVerifyBody(val profileToken: String? = null)
-
-@Serializable
-data class WebsiteSavedProfile(
-    val profile: WebsiteProfile,
-    /** False when the website answered 200 but left the edit out (a PIN-protected profile this computer hasn't unlocked). Missing on older websites means applied. */
-    val applied: Boolean = true
-)
-
-@Serializable
-internal data class WebsiteCollectionsBody(
-    val collections: JsonArray = JsonArray(emptyList()),
-    val updatedAt: String? = null,
-    /** 0 when the website has none stored, and from a website older than collection versions. */
-    val version: Int = 0
-)
-
-/** An addon in a profile's list on the website, as much of it as the apps read. */
-@Serializable
-data class WebsiteAddon(val manifestUrl: String, val enabled: Boolean = true, val name: String? = null)
-
-@Serializable
-data class WebsiteAddonsBody(
-    val addons: List<WebsiteAddon> = emptyList(),
-    /** Null when nobody has ever set this profile's addons on the website. */
-    val updatedAt: String? = null,
-    /** For `If-Match`; 0 from a website from before addon lists had versions, or that was never given one. */
-    val version: Int = 0
-)
-
-/** One Home row on the website. [source] is only read, never sent back. */
-@Serializable
-data class WebsiteHomeRow(
-    val key: String,
-    val hidden: Boolean = false,
-    /** The name shown for the row: a name given on a device or the website, else [defaultTitle]. */
-    val title: String? = null,
-    val source: String? = null,
-    /** The name the row's catalog, list or folder gives it; only read, never sent. */
-    val defaultTitle: String? = null
-)
-
-/** A profile's Home layout; [version] 0 means the website was never given one. */
-@Serializable
-data class WebsiteHomeLayout(val rows: List<WebsiteHomeRow> = emptyList(), val version: Int = 0)
-
-/** The TV's settings blob as the website keeps it, with its version for `If-Match`. */
-@Serializable
-data class WebsiteTvSettings(val settings: JsonObject = JsonObject(emptyMap()), val version: Int = 0)
-
-/**
- * A profile's API keys as the website keeps them, by name, with their version for `If-Match`.
- * [readable] is false when the website couldn't decrypt what it holds.
- */
-@Serializable
-data class WebsiteProviderKeys(val keys: Map<String, String> = emptyMap(), val readable: Boolean = true, val version: Int = 0)
-
-/** The website answered with an error; [code] is its machine-readable reason when it gave one. */
-open class FetchWebsiteException(
-    message: String,
-    val status: Int,
-    val code: String? = null,
-    /** For a lockout (429): how long until the website takes another PIN. */
-    val retryAfterSec: Int? = null,
-    /** The profile whose PIN-protected edit the website left out (#1531), when that is why. */
-    val lockedProfileName: String? = null
-) : Exception(message) {
-    /** A PIN-protected profile this computer hasn't unlocked, or whose profile token ran out. */
-    val isProfileLocked: Boolean get() = code == PROFILE_LOCKED
-
-    /** Adding a profile, or lifting a parental limit, from a profile that may not (a kids profile). */
-    val needsParentalAuthority: Boolean get() = code == PARENTAL_AUTHORITY_REQUIRED
-
-    /** A profile edit the website left out because that profile's PIN wasn't entered here (#1531). */
-    val isProfileLockedForEdit: Boolean get() = lockedProfileName != null
-
-    /** A profile push for a website profile that has left its slot since this computer last looked (#1521). */
-    val isSlotChanged: Boolean get() = status == 409 && code == SLOT_CHANGED
-
-    /** A save the website refused because what it holds changed since the version sent (`If-Match`). */
-    val isVersionConflict: Boolean get() = status == 412
-
-    companion object {
-        const val PROFILE_LOCKED = "profile_verification_required"
-        const val PARENTAL_AUTHORITY_REQUIRED = "parental_authority_required"
-        const val SLOT_CHANGED = "slot_changed"
-    }
-}
-
-/** A list of a PIN-protected website profile, asked for before its PIN was entered here. */
-class WebsiteProfileLockedException(val slot: Int, val profileName: String) :
-    Exception("$profileName is locked on the Fetch website. Enter its PIN to show this list.")
-
-/** A profile edit the website left out because the profile's PIN wasn't entered here (#1531). */
-class WebsiteProfileLockedForEditException(val profileName: String) : FetchWebsiteException(
-    "$profileName is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here.",
-    status = 200,
-    code = FetchWebsiteException.PROFILE_LOCKED,
-    lockedProfileName = profileName
-)
-
-/** The website no longer takes this computer's token: it was revoked there. */
-class FetchWebsiteSignedOutException : Exception("This computer was signed out from the Fetch website")
-
-/**
- * A Fetch website's API, as the TV's `FetchWebsiteClient` calls it: pairing by a code confirmed
- * on the website, then the device token as a bearer. A bearer 401 on any call means the website
- * revoked this computer, and [onSignedOut] ends the session.
- */
-class FetchWebsiteClient(
-    private val http: OkHttpClient,
-    private val session: () -> WebsiteSession?,
-    private val onSignedOut: () -> Unit = {}
-) {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-
-    suspend fun startPairing(serverUrl: String, deviceName: String): WebsitePairingStart = io {
-        val body = buildJsonObject { put("name", deviceName) }.toString()
-        val request = Request.Builder().url(endpoint(serverUrl, "devices/pair/start")).post(body.toRequestBody(JSON)).build()
-        http.newCall(request).execute().use { response ->
-            ensureOk(response, session = false)
-            json.decodeFromString(WebsitePairingStart.serializer(), response.body?.string().orEmpty())
-        }
-    }
-
-    suspend fun pollPairing(serverUrl: String, pollSecret: String): WebsitePairingPoll = io {
-        val request = Request.Builder().url(endpoint(serverUrl, "devices/pair/poll")).header("x-pairing-secret", pollSecret).get().build()
-        http.newCall(request).execute().use { response ->
-            when (response.code) {
-                202 -> WebsitePairingPoll.Pending
-                404 -> WebsitePairingPoll.Expired
-                else -> {
-                    ensureOk(response, session = false)
-                    val body = json.decodeFromString(WebsitePairingPollBody.serializer(), response.body?.string().orEmpty())
-                    val token = body.token
-                    if (body.status == "approved" && token != null) WebsitePairingPoll.Approved(token, body.device?.name.orEmpty())
-                    else WebsitePairingPoll.Pending
-                }
-            }
-        }
-    }
-
-    /**
-     * The API behind whatever someone typed: the API's own address, or the address they open
-     * the website at (see [FetchServerAddress]). Null when nothing there answers as a Fetch API.
-     */
-    suspend fun resolveServer(address: String): ResolvedFetchServer? = io {
-        val probe = http.newBuilder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
-        FetchServerAddress.resolve(address) { url ->
-            runCatching {
-                probe.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-                    if (response.isSuccessful) response.body?.string() else null
-                }
-            }.getOrNull()
-        }
-    }
-
-    /** Whether this computer is still signed in; a revoked token ends the session. */
-    suspend fun checkSession(): Boolean = try {
-        authedText("devices/me")
-        true
-    } catch (_: FetchWebsiteSignedOutException) {
-        false
-    }
-
-    suspend fun profiles(): List<WebsiteProfile> =
-        json.decodeFromString(WebsiteProfiles.serializer(), authedText("devices/me/profiles")).profiles
-
-    /**
-     * Creates or updates the website profile in [slot] (`PUT devices/me/profiles/:slot`). Never a PIN.
-     *
-     * [actingProfileId] is the website profile in use on this computer, with [actingToken] if it
-     * has a PIN: the website asks who is adding a profile or lifting a limit, as it does of its own
-     * pages. [targetToken] is the token of the profile being changed, when that one has a PIN.
-     */
-    suspend fun putProfile(
-        slot: Int,
-        body: JsonObject,
-        actingProfileId: String? = null,
-        actingToken: String? = null,
-        targetToken: String? = null
-    ): WebsiteSavedProfile =
-        json.decodeFromString(
-            WebsiteSavedProfile.serializer(),
-            authedText(
-                "devices/me/profiles/$slot", "PUT", body.toString(),
-                profileId = actingProfileId, profileToken = actingToken, targetProfileToken = targetToken
-            )
-        )
-
-    suspend fun deleteProfile(profileId: String, profileToken: String?) {
-        authedText("profiles/$profileId", "DELETE", profileId = profileId, profileToken = profileToken)
-    }
-
-    /** Checks a PIN with the website: the profile token on success, null for a wrong PIN. */
-    suspend fun verifyPin(profileId: String, pin: String): String? = try {
-        val body = buildJsonObject { put("pin", pin) }.toString()
-        json.decodeFromString(WebsiteVerifyBody.serializer(), authedText("profiles/$profileId/verify", "POST", body)).profileToken
-    } catch (e: FetchWebsiteException) {
-        if (e.status == 401) null else throw e
-    }
-
-    /** Sets (or with null, removes) a profile's PIN; a 401 means the website wants [currentPin]. */
-    suspend fun setPin(profileId: String, pin: String?, currentPin: String?, profileToken: String?) {
-        val body = buildJsonObject {
-            if (pin == null) put("pin", JsonNull) else put("pin", pin)
-            if (!currentPin.isNullOrBlank()) put("currentPin", currentPin)
-        }.toString()
-        authedText("profiles/$profileId", "PATCH", body, profileId = profileId, profileToken = profileToken)
-    }
-
-    suspend fun lists(profileId: String, profileToken: String? = null): List<WebsiteList> =
-        json.decodeFromString(WebsiteListsBody.serializer(), authedText("lists", profileId = profileId, profileToken = profileToken)).lists
-
-    /** One of the profile's website lists of [type] (`movie` or `series`), for a collection source. */
-    suspend fun listMetas(profileId: String, listId: String, type: String, profileToken: String? = null): List<MetaPreview> =
-        json.decodeFromString(
-            WebsiteMetasBody.serializer(),
-            authedText(
-                "stremio/list/${encode(listId)}?type=$type&limit=100&profileId=${encode(profileId)}",
-                profileId = profileId,
-                profileToken = profileToken
-            )
-        ).metas.map { it.toPreview() }
-
-    /** The profile's collections in the TV's format, when they were last saved (null: never) and their version. */
-    internal suspend fun collections(profileId: String, profileToken: String?): WebsiteCollectionsBody =
-        json.decodeFromString(
-            WebsiteCollectionsBody.serializer(),
-            authedText("collections", profileId = profileId, profileToken = profileToken)
-        )
-
-    /** Saves the collections as the next version after [version]; a 412 means they changed since (#669). */
-    internal suspend fun putCollections(
-        profileId: String,
-        profileToken: String?,
-        collections: JsonArray,
-        version: Int
-    ): WebsiteCollectionsBody {
-        val body = buildJsonObject { put("collections", collections) }.toString()
-        return json.decodeFromString(
-            WebsiteCollectionsBody.serializer(),
-            authedText("collections", "PUT", body, profileId = profileId, profileToken = profileToken, ifMatch = version)
-        )
-    }
-
-    // --- What the apps run, per profile (the TV's FetchWebsiteClient) ---
-
-    suspend fun addons(profileId: String, profileToken: String?): WebsiteAddonsBody =
-        json.decodeFromString(WebsiteAddonsBody.serializer(), authedText("profiles/$profileId/addons", profileToken = profileToken))
-
-    /**
-     * Replaces the profile's whole addon list, in order, as the version after [version] when one
-     * is given; a 412 then means the list changed since (#1522). Without one it replaces whatever
-     * is there. Answers with what the website saved.
-     */
-    suspend fun putAddons(profileId: String, profileToken: String?, addons: List<WebsiteAddon>, version: Int? = null): WebsiteAddonsBody {
-        val body = buildJsonObject {
-            put("addons", json.encodeToJsonElement(ListSerializer(WebsiteAddon.serializer()), addons))
-        }.toString()
-        val text = authedText("profiles/$profileId/addons", "PUT", body, profileToken = profileToken, ifMatch = version)
-        // A website from before versions may answer with less; what was sent is what it holds.
-        return runCatching { json.decodeFromString(WebsiteAddonsBody.serializer(), text) }.getOrNull()
-            ?.takeIf { it.version > 0 || it.addons.isNotEmpty() }
-            ?: WebsiteAddonsBody(addons = addons, version = 0)
-    }
-
-    suspend fun homeLayout(profileId: String, profileToken: String?): WebsiteHomeLayout =
-        json.decodeFromString(WebsiteHomeLayout.serializer(), authedText("profiles/$profileId/home-layout", profileToken = profileToken))
-
-    /** Saves the layout as the next version after [version]; a 412 means it changed since. */
-    suspend fun putHomeLayout(profileId: String, profileToken: String?, rows: List<WebsiteHomeRow>, version: Int): WebsiteHomeLayout {
-        val body = buildJsonObject {
-            put("rows", json.encodeToJsonElement(ListSerializer(WebsiteHomeRow.serializer()), rows))
-        }.toString()
-        return json.decodeFromString(
-            WebsiteHomeLayout.serializer(),
-            authedText("profiles/$profileId/home-layout", "PUT", body, profileToken = profileToken, ifMatch = version)
-        )
-    }
-
-    suspend fun tvSettings(profileId: String, profileToken: String?): WebsiteTvSettings =
-        json.decodeFromString(WebsiteTvSettings.serializer(), authedText("profiles/$profileId/settings/tv", profileToken = profileToken))
-
-    /** Saves the settings blob as the next version after [version]; a 412 means it changed since. */
-    suspend fun putTvSettings(profileId: String, profileToken: String?, settings: JsonObject, version: Int): WebsiteTvSettings {
-        val body = buildJsonObject { put("settings", settings) }.toString()
-        return json.decodeFromString(
-            WebsiteTvSettings.serializer(),
-            authedText("profiles/$profileId/settings/tv", "PUT", body, profileToken = profileToken, ifMatch = version)
-        )
-    }
-
-    /** The profile's API keys (`/profiles/:id/provider-keys`), which only a paired device can read. */
-    suspend fun providerKeys(profileId: String, profileToken: String?): WebsiteProviderKeys =
-        json.decodeFromString(WebsiteProviderKeys.serializer(), authedText("profiles/$profileId/provider-keys", profileToken = profileToken))
-
-    /** Saves the profile's API keys as the next version after [version]; a 412 means they changed since. */
-    suspend fun putProviderKeys(profileId: String, profileToken: String?, keys: Map<String, String>, version: Int): WebsiteProviderKeys {
-        val body = buildJsonObject { put("keys", JsonObject(keys.mapValues { JsonPrimitive(it.value) })) }.toString()
-        return json.decodeFromString(
-            WebsiteProviderKeys.serializer(),
-            authedText("profiles/$profileId/provider-keys", "PUT", body, profileToken = profileToken, ifMatch = version)
-        )
-    }
-
-    /**
-     * Tells the website which build this is and how the last sync went, for its overview.
-     * [profileId] is the website profile the sync was for, as on TV.
-     */
-    suspend fun reportSync(appVersion: String, flavor: String, ok: Boolean, error: String?, profileId: String? = null) {
-        val body = buildJsonObject {
-            put("appVersion", appVersion)
-            put("flavor", flavor)
-            put("ok", ok)
-            if (!ok && !error.isNullOrBlank()) put("error", error.take(MAX_REPORTED_ERROR_LENGTH))
-        }.toString()
-        authedText("devices/me/report", "PUT", body, profileId = profileId)
-    }
-
-    // --- Watch state and lists (the website as a tracking provider, as the TV calls it) ---
-    //
-    // Every call names the website profile by `x-profile-id`, as its watch and list routes expect.
-
-    /** The profile's resume points, newest first. */
-    suspend fun playback(profileId: String, profileToken: String?): List<WebsitePlayback> =
-        json.decodeFromString(WebsitePlaybackBody.serializer(), authedText("playback?limit=200", profileId = profileId, profileToken = profileToken)).playback
-
-    /** Saves where playback is now; a resume point, never a watch. */
-    suspend fun putPlayback(profileId: String, profileToken: String?, body: JsonObject) {
-        authedText("playback", "PUT", body.toString(), profileId = profileId, profileToken = profileToken)
-    }
-
-    /** Drops a resume point; one that is already gone (404) counts as dropped. */
-    suspend fun deletePlayback(profileId: String, profileToken: String?, playbackId: String) {
-        try {
-            authedText("playback/${encode(playbackId)}", "DELETE", profileId = profileId, profileToken = profileToken)
-        } catch (e: FetchWebsiteException) {
-            if (e.status != 404) throw e
-        }
-    }
-
-    /** [action] is `start`, `pause` or `stop`; a stop at 80% or more records the watch on the website. */
-    suspend fun scrobble(profileId: String, profileToken: String?, action: String, body: JsonObject) {
-        authedText("scrobble/$action", "POST", body.toString(), profileId = profileId, profileToken = profileToken)
-    }
-
-    suspend fun watchState(profileId: String, profileToken: String?): WebsiteWatchState =
-        json.decodeFromString(WebsiteWatchState.serializer(), authedText("watch/state", profileId = profileId, profileToken = profileToken))
-
-    suspend fun recordWatch(profileId: String, profileToken: String?, body: JsonObject) {
-        authedText("watch", "POST", body.toString(), profileId = profileId, profileToken = profileToken)
-    }
-
-    suspend fun unwatchMovie(profileId: String, profileToken: String?, imdbId: String) {
-        authedText("watch/movie/${encode(imdbId)}", "DELETE", profileId = profileId, profileToken = profileToken)
-    }
-
-    suspend fun unwatchEpisode(profileId: String, profileToken: String?, imdbId: String, season: Int, episode: Int) {
-        authedText("series/${encode(imdbId)}/season/$season/episode/$episode/watch", "DELETE", profileId = profileId, profileToken = profileToken)
-    }
-
-    /** Every item of one list, a page at a time, in the website's own order. */
-    suspend fun listItems(profileId: String, profileToken: String?, listId: String): List<WebsiteListItem> {
-        val items = mutableListOf<WebsiteListItem>()
-        var cursor: String? = null
-        repeat(MAX_LIST_PAGES) {
-            val path = "lists/${encode(listId)}/items?limit=$LIST_PAGE_SIZE" + (cursor?.let { "&cursor=${encode(it)}" } ?: "")
-            val page = json.decodeFromString(WebsiteListItemsBody.serializer(), authedText(path, profileId = profileId, profileToken = profileToken))
-            items += page.items
-            cursor = page.nextCursor ?: return items
-        }
-        return items
-    }
-
-    suspend fun createList(profileId: String, profileToken: String?, name: String, description: String? = null): WebsiteList {
-        val body = buildJsonObject {
-            put("name", name)
-            put("kind", "custom")
-            websiteListDescription(description)?.takeIf { it.isNotEmpty() }?.let { put("description", it) }
-        }.toString()
-        return json.decodeFromString(
-            WebsiteCreatedListBody.serializer(),
-            authedText("lists", "POST", body, profileId = profileId, profileToken = profileToken)
-        ).list
-    }
-
-    /** Renames a list and sets its description; a null or blank [description] clears it. */
-    suspend fun updateList(profileId: String, profileToken: String?, listId: String, name: String, description: String?) {
-        val body = buildJsonObject {
-            put("name", name)
-            put("description", websiteListDescription(description).orEmpty())
-        }.toString()
-        authedText("lists/${encode(listId)}", "PATCH", body, profileId = profileId, profileToken = profileToken)
-    }
-
-    suspend fun deleteList(profileId: String, profileToken: String?, listId: String) {
-        authedText("lists/${encode(listId)}", "DELETE", profileId = profileId, profileToken = profileToken)
-    }
-
-    /** Adds a title to a list; one that is already there (409) counts as added. */
-    suspend fun addListItem(profileId: String, profileToken: String?, listId: String, type: String, imdbId: String, title: String?) {
-        val body = buildJsonObject {
-            put("type", type)
-            put("imdbId", imdbId)
-            if (!title.isNullOrBlank()) put("title", title)
-        }.toString()
-        try {
-            authedText("lists/${encode(listId)}/items", "POST", body, profileId = profileId, profileToken = profileToken)
-        } catch (e: FetchWebsiteException) {
-            if (e.status != 409) throw e
-        }
-    }
-
-    /** Removes a title from a list; one that is already gone (404) counts as removed. */
-    suspend fun removeListItem(profileId: String, profileToken: String?, listId: String, type: String, imdbId: String) {
-        try {
-            authedText("lists/${encode(listId)}/items/$type/${encode(imdbId)}", "DELETE", profileId = profileId, profileToken = profileToken)
-        } catch (e: FetchWebsiteException) {
-            if (e.status != 404) throw e
-        }
-    }
-
-    private suspend fun authedText(
-        path: String,
-        method: String = "GET",
-        body: String? = null,
-        profileId: String? = null,
-        profileToken: String? = null,
-        ifMatch: Int? = null,
-        targetProfileToken: String? = null
-    ): String = io {
-        val current = session() ?: throw FetchWebsiteSignedOutException()
-        val builder = Request.Builder()
-            .url(endpoint(current.serverUrl, path))
-            .header("Authorization", "Bearer ${current.deviceToken}")
-            .method(method, body?.toRequestBody(JSON))
-        if (profileId != null) builder.header("x-profile-id", profileId)
-        if (!profileToken.isNullOrBlank()) builder.header("x-profile-token", profileToken)
-        if (!targetProfileToken.isNullOrBlank()) builder.header("x-target-profile-token", targetProfileToken)
-        if (ifMatch != null) builder.header("If-Match", "\"$ifMatch\"")
-        http.newCall(builder.build()).execute().use { response ->
-            ensureOk(response, session = true)
-            response.body?.string().orEmpty()
-        }
-    }
-
-    /** Throws for anything but a 2xx; a bearer 401 ends the session, as on TV. */
-    private fun ensureOk(response: Response, session: Boolean) {
-        if (response.isSuccessful) return
-        if (session && response.code == 401 && response.header("WWW-Authenticate")?.startsWith("Bearer") == true) {
-            onSignedOut()
-            throw FetchWebsiteSignedOutException()
-        }
-        val parsed = runCatching { json.decodeFromString(WebsiteErrorBody.serializer(), response.body?.string().orEmpty()) }.getOrNull()
-        throw FetchWebsiteException(
-            parsed?.error ?: "The Fetch website answered ${response.code}",
-            response.code,
-            parsed?.code,
-            parsed?.retryAfterSec
-        )
-    }
-
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
-
-    private fun WebsiteMeta.toPreview(): MetaPreview {
-        val rawType = if (type == "series") "series" else "movie"
-        return MetaPreview(
-            id = id,
-            type = ContentType.fromString(rawType),
-            rawType = rawType,
-            name = name,
-            poster = poster,
-            posterShape = PosterShape.POSTER,
-            background = null,
-            logo = null,
-            description = description,
-            releaseInfo = year?.toString(),
-            imdbRating = rating?.toFloat(),
-            genres = genres,
-            imdbId = id.takeIf { it.startsWith("tt") }
-        )
-    }
-
-    companion object {
-        private val JSON = "application/json".toMediaType()
-
-        private fun encode(value: String): String = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
-
-        /** The website keeps 500 characters of a sync error; this only bounds the request. */
-        private const val MAX_REPORTED_ERROR_LENGTH = 2_000
-
-        /** The website's largest list page; a list longer than [MAX_LIST_PAGES] of them is cut off, as on TV. */
-        private const val LIST_PAGE_SIZE = 500
-        private const val MAX_LIST_PAGES = 20
-
-        /**
-         * An address someone typed, tidied: a scheme added when missing (`http://` for a host
-         * on the local network, `https://` for any other, as on TV), trailing slashes dropped.
-         */
-        fun normalizeServerUrl(raw: String): String? = FetchServerAddress.normalize(raw)
-
-        internal fun endpoint(serverUrl: String, path: String): String = "${serverUrl.trimEnd('/')}/$path"
-    }
-}
 
 /** `website.json` in the config folder, readable by its owner only (it holds the device token). */
 class WebsiteStore(private val file: File = File(AppDirs.config, "website.json")) {
@@ -726,7 +145,7 @@ class FetchWebsiteState(
     http: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .followSslRedirects(false).build(),
     private val now: () -> Long = System::currentTimeMillis
-) {
+) : WebsiteProfileAccess {
     var file: WebsiteFile by mutableStateOf(store.load())
         private set
 
@@ -743,9 +162,15 @@ class FetchWebsiteState(
     val session: WebsiteSession? get() = file.session
 
     /** Signed in to a website: profiles, addons, settings, Home layout and collections sync with it, as on TV. */
-    val isPaired: Boolean get() = file.session != null
+    override val isPaired: Boolean get() = file.session != null
 
-    val client = FetchWebsiteClient(http, session = { file.session }, onSignedOut = ::markSignedOutByWebsite)
+    override val client = FetchWebsiteClient(
+        OkHttpTransport(http),
+        session = { file.session },
+        onSignedOut = ::markSignedOutByWebsite,
+        // As before the shared client: 4 s to connect, then up to 5 s for the answer.
+        probeTimeoutMs = 9_000L
+    )
 
     /** Profiles, addons, settings, Home layout and collections with the website; see [FetchWebsiteSync]. */
     val sync: FetchWebsiteSync by lazy { FetchWebsiteSync(this) }
@@ -1058,7 +483,7 @@ class FetchWebsiteState(
     }
 
     /** The website profile in [slot] (this computer's profile id), or null when not signed in. */
-    suspend fun profileFor(slot: Int): WebsiteProfile? {
+    override suspend fun profileFor(slot: Int): WebsiteProfile? {
         if (session == null) return null
         profiles.firstOrNull { it.slot == slot }?.let { return it }
         profiles = runCatching { client.profiles() }.getOrDefault(profiles)
@@ -1070,6 +495,8 @@ class FetchWebsiteState(
      * (or this computer isn't signed in). Not being able to ask throws, so a change made while
      * the website is unreachable isn't taken for sent (#1523).
      */
+    override fun knownProfileId(slot: Int): String? = profiles.firstOrNull { it.slot == slot }?.id
+
     suspend fun profileForPush(slot: Int): WebsiteProfile? {
         if (session == null) return null
         profiles.firstOrNull { it.slot == slot }?.let { return it }
@@ -1102,7 +529,7 @@ class FetchWebsiteState(
     // gets back yes or no, plus a profile token that opens that profile's data for a few hours.
 
     /** The profile token for website profile [profileId], while it is still trusted. */
-    fun profileToken(profileId: String): String? {
+    override fun profileToken(profileId: String): String? {
         val (token, expiresAt) = profileTokens[profileId] ?: return null
         return token.takeIf { now() < expiresAt }
     }

@@ -29,6 +29,32 @@ extension FetchKit {
         try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
     }
 
+    func loadAddons() async throws -> [AddonSummary] {
+        try await bridge { completion in self.loadAddons(completion: completion) }
+    }
+
+    func pairThroughHub(onCode: @escaping (PairingCode) -> Void) async throws -> PairingResult {
+        try await bridge { completion in self.pairViaHub(onCode: onCode, completion: completion) }
+    }
+
+    func pair(address: String, onCode: @escaping (PairingCode) -> Void) async throws -> PairingResult {
+        try await bridge { completion in self.pairWithAddress(address: address, onCode: onCode, completion: completion) }
+    }
+
+    func unlockProfile(slot: Int32, pin: String) async throws -> UnlockResultSummary {
+        try await bridge { completion in self.unlock(slot: slot, pin: pin, completion: completion) }
+    }
+
+    func syncWithWebsite(appVersion: String) async throws -> SyncSummary {
+        try await bridge { completion in self.sync(appVersion: appVersion, completion: completion) }
+    }
+
+    /// Reads the website's watch state into Continue Watching; true when it changed.
+    func refreshWatchState(force: Bool) async throws -> Bool {
+        let changed: KotlinBoolean = try await bridge { completion in self.refreshWatchState(force: force, completion: completion) }
+        return changed.boolValue
+    }
+
     /// Each addon's sources as it answers; the sequence ends when all have answered or timed out.
     func sources(type: String, videoId: String) -> AsyncStream<AddonStreams> {
         AsyncStream { continuation in

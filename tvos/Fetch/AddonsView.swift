@@ -97,7 +97,7 @@ struct AddonsView: View {
     private var playbackFooter: String {
         let installed = ExternalPlayer.installed.map(\.name)
         let found = installed.isEmpty ? "Neither Infuse nor VLC is installed." : "Installed: \(installed.joined(separator: ", "))."
-        return "Fetch's player opens MP4 and HLS sources; Infuse and VLC also open MKV. Progress in another player isn't saved to Continue Watching. " + found
+        return "Fetch plays MKV, MP4 and HLS sources itself. Progress in another player isn't saved to Continue Watching. " + found
     }
 
     private var versionLine: String {

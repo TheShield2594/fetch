@@ -1,11 +1,13 @@
 import AVKit
 import SwiftUI
 
-/// Plays one source in the system player, resuming where it was left, and saves the position
-/// every few seconds and on the way out.
+/// Plays one source, resuming where it was left, saving the position every few seconds and on
+/// the way out, and reporting start, pause and stop for watch sync.
 ///
-/// AVPlayer opens HLS, MP4 and MOV only. Most debrid links are MKV, which it can't open; the
-/// FFmpeg-based player that will (plans/026, phase 6; the trial is #1543) replaces this.
+/// Two engines (plans/026, phase 6): Apple's AVPlayer for HLS and MP4/MOV, where it does Dolby
+/// Vision and Atmos best, and mpv (MPVKit, `MPVPlayer.swift`) for everything else, MKV
+/// included. A source AVPlayer can't open is tried in mpv before giving up. Which engine stays
+/// for which format is decided on a real Apple TV in #1543.
 struct PlayerView: View {
     let link: String
     let title: String
@@ -15,8 +17,13 @@ struct PlayerView: View {
     /// Playback started or carried on, paused, or ended (the player closed); with position and duration.
     var onPlayback: (PlaybackEvent, Int64, Int64) -> Void = { _, _, _ in }
 
+    enum Engine {
+        case apple, mpv
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var failure: String?
+    @State private var engine: Engine?
 
     var body: some View {
         ZStack {
@@ -25,8 +32,6 @@ struct PlayerView: View {
                 VStack(spacing: 24) {
                     Text("This source can't be played").font(.title2.bold())
                     Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Text("The Apple TV app plays MP4 and HLS sources for now. MKV support comes with the new player.")
-                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     HStack(spacing: 30) {
                         ForEach(ExternalPlayer.installed) { player in
                             Button("Open in \(player.name)") {
@@ -39,13 +44,27 @@ struct PlayerView: View {
                     }
                 }
                 .padding(80)
-            } else {
-                SystemPlayer(url: URL(string: link)!, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { message in
-                    failure = message
+            } else if let url = URL(string: link) {
+                switch engine ?? Self.engine(for: link) {
+                case .apple:
+                    SystemPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { _ in
+                        // Not something AVPlayer opens after all (a debrid link without an extension).
+                        engine = .mpv
+                    }
+                    .ignoresSafeArea()
+                case .mpv:
+                    MPVPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { message in
+                        failure = message
+                    }
                 }
-                .ignoresSafeArea()
             }
         }
+    }
+
+    /// AVPlayer for HLS and MP4/MOV, judged from the address; mpv for the rest.
+    static func engine(for link: String) -> Engine {
+        let path = (URL(string: link)?.path ?? link).lowercased()
+        return [".m3u8", ".mp4", ".m4v", ".mov"].contains { path.hasSuffix($0) } ? .apple : .mpv
     }
 }
 

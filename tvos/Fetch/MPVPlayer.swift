@@ -1,0 +1,413 @@
+import Libmpv
+import SwiftUI
+import UIKit
+
+/// Fetch's player for what Apple's can't open (MKV, AVI, WebM, most debrid links): libmpv
+/// through MPVKit, drawing with Vulkan over MoltenVK into a Metal layer, decoding with
+/// VideoToolbox where it can. The trial in #1543 decides whether it stays.
+struct MPVPlayer: View {
+    let url: URL
+    let title: String
+    let resumeSeconds: Double
+    let onProgress: (Int64, Int64) -> Void
+    let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    let onFailure: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var state = MPVState()
+    @State private var controlsVisible = true
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            MPVSurface(state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+                       onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
+                dismiss()
+            }
+            .ignoresSafeArea()
+            if state.buffering {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if controlsVisible || state.paused {
+                controls
+                    .transition(.opacity)
+            }
+        }
+        .background(Color.black)
+        .focusable()
+        .onPlayPauseCommand {
+            state.togglePause()
+            poke()
+        }
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: state.seek(by: -10)
+            case .right: state.seek(by: 30)
+            default: break
+            }
+            poke()
+        }
+        .onTapGesture {
+            state.togglePause()
+            poke()
+        }
+        .onExitCommand { dismiss() }
+        .onAppear { poke() }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).font(.title3.bold()).lineLimit(1)
+            ProgressView(value: state.duration > 0 ? min(state.position / state.duration, 1) : 0)
+            HStack {
+                Text(Self.clock(state.position))
+                Spacer()
+                Text(state.paused ? "Paused · ◀︎ 10 s  ▶︎ 30 s" : "◀︎ 10 s  ▶︎ 30 s")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("-" + Self.clock(max(state.duration - state.position, 0)))
+            }
+            .font(.callout.monospacedDigit())
+        }
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+    }
+
+    /// Shows the controls, and hides them again after a few seconds of nothing.
+    private func poke() {
+        withAnimation { controlsVisible = true }
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation { controlsVisible = false }
+        }
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "0:00" }
+        let total = Int(seconds)
+        let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
+/// What the player shows: where it is, and whether it is paused or waiting on the network.
+@MainActor
+final class MPVState: ObservableObject {
+    @Published var position: Double = 0
+    @Published var duration: Double = 0
+    @Published var paused = false
+    @Published var buffering = true
+    weak var controller: MPVViewController?
+
+    func togglePause() { controller?.setPaused(!paused) }
+    func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
+}
+
+private struct MPVSurface: UIViewControllerRepresentable {
+    let state: MPVState
+    let url: URL
+    let title: String
+    let resumeSeconds: Double
+    let onProgress: (Int64, Int64) -> Void
+    let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    let onFailure: (String) -> Void
+    let onFinished: () -> Void
+
+    func makeUIViewController(context: Context) -> MPVViewController {
+        let controller = MPVViewController(
+            state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+            onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
+        )
+        state.controller = controller
+        return controller
+    }
+
+    func updateUIViewController(_ controller: MPVViewController, context: Context) {}
+
+    static func dismantleUIViewController(_ controller: MPVViewController, coordinator: ()) {
+        controller.close()
+    }
+}
+
+/// A Metal layer that ignores the 1×1 sizes MoltenVK sometimes asks for while laying out.
+final class MPVMetalLayer: CAMetalLayer {
+    override var drawableSize: CGSize {
+        get { super.drawableSize }
+        set {
+            if Int(newValue.width) > 1 && Int(newValue.height) > 1 {
+                super.drawableSize = newValue
+            }
+        }
+    }
+}
+
+/// One mpv instance playing one file. Not tied to the main actor: mpv wakes it on any thread,
+/// and it reads mpv's events on its own queue, then hands them to [onEvent] on the main actor.
+final class MPVEngine {
+    enum Event {
+        case position(Double)
+        case duration(Double)
+        case paused(Bool)
+        case buffering(Bool)
+        case ended
+        case failed(String)
+    }
+
+    private var handle: OpaquePointer?
+    private let queue = DispatchQueue(label: "mpv", qos: .userInitiated)
+    private let onEvent: @MainActor (Event) -> Void
+
+    init(onEvent: @escaping @MainActor (Event) -> Void) {
+        self.onEvent = onEvent
+    }
+
+    /// Starts mpv drawing into [layer] and loads [url], from [startSeconds] when above 0.
+    func start(layer: CAMetalLayer, url: URL, title: String, startSeconds: Double) -> Bool {
+        guard let mpv = mpv_create() else { return false }
+        handle = mpv
+        var target = layer
+        mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &target)
+        mpv_set_option_string(mpv, "vo", "gpu-next")
+        mpv_set_option_string(mpv, "gpu-api", "vulkan")
+        mpv_set_option_string(mpv, "gpu-context", "moltenvk")
+        mpv_set_option_string(mpv, "hwdec", "videotoolbox")
+        mpv_set_option_string(mpv, "video-rotate", "no")
+        // Stay on the last frame at the end, so the end is seen and reported, not a closed file.
+        mpv_set_option_string(mpv, "keep-open", "yes")
+        mpv_set_option_string(mpv, "force-media-title", title)
+        mpv_set_option_string(mpv, "subs-match-os-language", "yes")
+        mpv_set_option_string(mpv, "subs-fallback", "yes")
+        mpv_set_option_string(mpv, "cache", "yes")
+        mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB")
+        mpv_set_option_string(mpv, "demuxer-readahead-secs", "20")
+        if startSeconds > 0 {
+            mpv_set_option_string(mpv, "start", String(format: "%.1f", startSeconds))
+        }
+        guard mpv_initialize(mpv) >= 0 else {
+            mpv_terminate_destroy(mpv)
+            handle = nil
+            return false
+        }
+        mpv_observe_property(mpv, 0, "time-pos", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(mpv, 0, "duration", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
+        mpv_set_wakeup_callback(mpv, { context in
+            guard let context else { return }
+            Unmanaged<MPVEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
+        }, Unmanaged.passUnretained(self).toOpaque())
+        command(["loadfile", url.absoluteString, "replace"])
+        return true
+    }
+
+    func command(_ text: String) {
+        guard let handle else { return }
+        mpv_command_string(handle, text)
+    }
+
+    func set(_ name: String, _ value: String) {
+        guard let handle else { return }
+        mpv_set_property_string(handle, name, value)
+    }
+
+    private func command(_ args: [String]) {
+        guard let handle else { return }
+        var cArgs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
+        cArgs.append(nil)
+        defer { cArgs.forEach { free($0) } }
+        cArgs.withUnsafeMutableBufferPointer { buffer in
+            buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
+                _ = mpv_command(handle, $0)
+            }
+        }
+    }
+
+    /// Shuts mpv down. The engine stays alive until its queue has finished with it.
+    func stop() {
+        guard let mpv = handle else { return }
+        handle = nil
+        queue.async {
+            mpv_set_wakeup_callback(mpv, nil, nil)
+            mpv_terminate_destroy(mpv)
+            _ = self
+        }
+    }
+
+    private func readEvents() {
+        queue.async { [self] in
+            guard let mpv = handle else { return }
+            while let event = mpv_wait_event(mpv, 0) {
+                let id = event.pointee.event_id
+                if id == MPV_EVENT_NONE || id == MPV_EVENT_SHUTDOWN { break }
+                if let converted = convert(event.pointee, id: id) {
+                    let deliver = onEvent
+                    DispatchQueue.main.async { MainActor.assumeIsolated { deliver(converted) } }
+                }
+            }
+        }
+    }
+
+    private func convert(_ event: mpv_event, id: mpv_event_id) -> Event? {
+        if id == MPV_EVENT_END_FILE {
+            guard let data = event.data else { return nil }
+            let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
+            guard end.reason == MPV_END_FILE_REASON_ERROR else { return nil }
+            return .failed(String(cString: mpv_error_string(end.error)))
+        }
+        guard id == MPV_EVENT_PROPERTY_CHANGE, let data = event.data else { return nil }
+        let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
+        guard let value = property.data else { return nil }
+        let name = String(cString: property.name)
+        if property.format == MPV_FORMAT_DOUBLE {
+            let number = value.assumingMemoryBound(to: Double.self).pointee
+            switch name {
+            case "time-pos": return .position(number)
+            case "duration": return .duration(number)
+            default: return nil
+            }
+        }
+        guard property.format == MPV_FORMAT_FLAG else { return nil }
+        let flag = value.assumingMemoryBound(to: Int32.self).pointee != 0
+        switch name {
+        case "pause": return .paused(flag)
+        case "paused-for-cache": return .buffering(flag)
+        case "eof-reached": return flag ? .ended : nil
+        default: return nil
+        }
+    }
+}
+
+/// Shows one [MPVEngine], and turns its events into the app's progress and playback reports.
+final class MPVViewController: UIViewController {
+    private let state: MPVState
+    private let url: URL
+    private let titleText: String
+    private let resumeSeconds: Double
+    private let onProgress: (Int64, Int64) -> Void
+    private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    private let onFailure: (String) -> Void
+    private let onFinished: () -> Void
+
+    private var engine: MPVEngine?
+    private let metalLayer = MPVMetalLayer()
+    private var progressTimer: Timer?
+    private var lastEvent: PlaybackEvent?
+    private var observers: [NSObjectProtocol] = []
+
+    init(
+        state: MPVState, url: URL, title: String, resumeSeconds: Double,
+        onProgress: @escaping (Int64, Int64) -> Void,
+        onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
+        onFailure: @escaping (String) -> Void,
+        onFinished: @escaping () -> Void
+    ) {
+        self.state = state
+        self.url = url
+        self.titleText = title
+        self.resumeSeconds = resumeSeconds
+        self.onProgress = onProgress
+        self.onPlayback = onPlayback
+        self.onFailure = onFailure
+        self.onFinished = onFinished
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        metalLayer.frame = view.bounds
+        metalLayer.contentsScale = UIScreen.main.nativeScale
+        metalLayer.framebufferOnly = true
+        metalLayer.backgroundColor = UIColor.black.cgColor
+        view.layer.addSublayer(metalLayer)
+
+        let engine = MPVEngine { [weak self] event in self?.handle(event) }
+        self.engine = engine
+        guard engine.start(layer: metalLayer, url: url, title: titleText, startSeconds: resumeSeconds) else {
+            onFailure("The player couldn't start.")
+            return
+        }
+        progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveProgress() }
+        }
+        // Coming back from the background with video on leaves a frozen picture.
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak engine] _ in
+            engine?.set("pause", "yes")
+            engine?.set("vid", "no")
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak engine] _ in
+            engine?.set("vid", "auto")
+        })
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        metalLayer.frame = view.bounds
+    }
+
+    func command(_ text: String) { engine?.command(text) }
+
+    func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    /// The player is going away: report where it stopped, then shut mpv down.
+    func close() {
+        saveProgress()
+        if lastEvent != nil { report(.stopped) }
+        progressTimer?.invalidate()
+        progressTimer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        engine?.stop()
+        engine = nil
+    }
+
+    private func handle(_ event: MPVEngine.Event) {
+        switch event {
+        case .position(let seconds):
+            state.position = seconds
+            if !state.paused && seconds > 0 { report(.started) }
+        case .duration(let seconds):
+            state.duration = seconds
+        case .paused(let paused):
+            state.paused = paused
+            report(paused ? .paused : .started)
+        case .buffering(let buffering):
+            state.buffering = buffering
+        case .ended:
+            // The end: recorded as finished, and the player closes.
+            saveProgress()
+            report(.stopped)
+            onFinished()
+        case .failed(let message):
+            onFailure("The player couldn't open it (\(message)).")
+        }
+    }
+
+    /// Tells the app once per change: started (or carried on), paused, stopped.
+    private func report(_ event: PlaybackEvent) {
+        guard event != lastEvent, lastEvent != .stopped, let now = times() else { return }
+        if event == .paused && lastEvent == nil { return }
+        if event == .started { state.buffering = false }
+        lastEvent = event
+        onPlayback(event, now.position, now.duration)
+    }
+
+    private func saveProgress() {
+        guard let now = times() else { return }
+        onProgress(now.position, now.duration)
+    }
+
+    private func times() -> (position: Int64, duration: Int64)? {
+        let duration = state.duration
+        let position = state.position
+        guard duration.isFinite, duration > 0, position.isFinite else { return nil }
+        return (position: Int64(position * 1000), duration: Int64(duration * 1000))
+    }
+}

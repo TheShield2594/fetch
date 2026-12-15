@@ -50,14 +50,17 @@ Once signed in, as on the Android TV app:
 Not yet on Apple TV: kids-profile rating filters, collections, the website's lists as Home rows,
 and changing the synced settings here.
 
-## Playing MKV sources
+## Playing sources
 
-Fetch's own player is Apple's for now, and it plays only MP4 and HLS sources. Most debrid
-sources are MKV. Install [Infuse](https://firecore.com/infuse) or VLC from the App Store, and
-Fetch offers to open a source in it. Choose the default in **Addons › Playback › Play sources
-in**: Ask each time, Fetch, Infuse or VLC.
+Fetch has two players. MP4 and HLS sources play in Apple's player, which does Dolby Vision and
+Atmos best. MKV and everything else (most debrid sources) play in mpv
+([MPVKit](https://github.com/mpvkit/MPVKit)). A source Apple's player can't open is tried in mpv.
+In mpv: play/pause on the remote's play button or a click, left and right skip back 10 s and
+forward 30 s, Menu closes.
 
-Fetch can't tell how far you got in another player, so those don't update Continue Watching.
+If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
+Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch
+can't tell how far you got in another player, so those don't update Continue Watching.
 
 ## Build it
 

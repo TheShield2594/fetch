@@ -38,11 +38,4 @@ enum SourcePlayerChoice: Hashable {
     static var all: [SourcePlayerChoice] {
         [.ask, .fetch] + ExternalPlayer.allCases.map { .external($0) }
     }
-
-    /// Whether [link] looks like something AVPlayer can't open: an MKV, AVI or WebM file. A
-    /// guess from the address; a debrid link without an extension still gets tried.
-    static func looksUnplayable(_ link: String) -> Bool {
-        let path = (URL(string: link)?.path ?? link).lowercased()
-        return [".mkv", ".avi", ".webm"].contains { path.hasSuffix($0) }
-    }
 }

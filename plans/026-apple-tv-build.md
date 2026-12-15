@@ -165,7 +165,52 @@ no code; replacing an API is a separate step from the move.
     clients. They move the same way if phase 3 gives tvOS Trakt.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
   `StreamAutoPlaySelection` wait on this.
-- [ ] **2f. The rest** of the table below (hashing, Base64, `Normalizer`, URLs, UUID, I/O).
+- [x] **2f. The rest.** Each JVM call is now an `expect` in `core/util` (or `core/inject`). As
+  before, the JVM `actual` is the exact call it replaced, and the Apple one either uses a
+  portable copy in `commonMain`, which a jvmTest checks against the JDK or OkHttp, or calls
+  Foundation directly.
+  - Hashing (`Crypto.kt`): SHA-256, PBKDF2-HMAC-SHA256 and secure random. The portable
+    SHA-256, HMAC and PBKDF2 match the JDK byte for byte (`CryptoParityTest`), including the
+    JDK's quirks: the key length is `keyBits / 8` rounded down, an empty salt is refused, and
+    an unpaired surrogate is hashed as `?`. One test verifies a real `ProfilePinHasher` hash
+    with the portable code, so PIN hashes stay valid. Apple's random bytes come from
+    `SecRandomCopyBytes`.
+  - Text codecs (`TextCodecs.kt`), checked by `TextCodecsParityTest`: Base64, `URLEncoder` and
+    `URLDecoder`, and `String.format("%.Nf")`. The decoder keeps the JDK's quirks (`%+4` is
+    byte 4, `%-0` is byte 0). The formatter rounds half-up on the shortest decimal, as the JDK
+    does (0.15 gives 0.2). NFD normalization uses Foundation on Apple, untested here.
+  - `java.net.URI` (`UriParts.kt`): a port of the JDK's RFC 2396 parser, reduced to the
+    scheme, host, raw path and raw query that the deep-link parser and `SourceHostFailures`
+    read. `UriPartsParityTest` runs it against the JDK over about 700,000 inputs: fixed edge
+    cases plus seeded random ones covering registry authorities, IPv4/IPv6 and escapes.
+  - OkHttp's `HttpUrl` (`WebUrl.kt`): a small interface (parse, resolve, rebuild with a new
+    path, port, query or fragment). On the JVM it wraps OkHttp. On Apple it's a port of OkHttp
+    4.12's parser and printer. `WebUrlParityTest` compares them on about 400,000 inputs,
+    resolves and rebuilds. The one allowed difference: OkHttp turns a non-ASCII host into
+    Punycode with `java.net.IDN`, and the port refuses such a host. Typed server addresses
+    don't need that.
+  - `ConcurrentHashMap` became `ConcurrentMap` (`Concurrency.kt`): the real thing on the JVM,
+    and a locked map on Apple whose `forEach` walks a snapshot. `PendingWebsiteWatches`
+    (watch-sync) and the poster pattern cache use it. `watch-sync.md` says so, and a new
+    `PendingWebsiteWatchesTest` case removes entries during a read.
+  - `EpisodeShuffle`:
+    - `@Inject`/`@Singleton` are `expect` annotations whose JVM `actual`s are typealiases of
+      `javax.inject`'s, so Hilt sees the same annotations.
+    - `@Synchronized` became a `SyncLock`, because Kotlin/Native ignores `@Synchronized`.
+    - The JVM-only access-ordered `LinkedHashMap` became a move-to-end on each use.
+  - Also: `lowercase(Locale.ROOT)` became `lowercase()`, `toByteArray(UTF_8)` became
+    `encodeToByteArray()`, and `"%02x".format` became `toLowerHex()`. Each gives the same output.
+  - Moved to `commonMain`:
+    - `ProfilePinHasher`, `FetchProviderKeys`, `AddonUrls`, `DeepLinkParser`
+    - `SourceHostFailures`, `MpvAudioDynamicsFilter`, `CustomPosterUrlResolver`
+    - `ServerAddress`, `FetchServerAddress`, `PendingWebsiteWatches`
+    - `YouTubeDetails`, `YouTubeResponseParser`, `SettingsSearchMatcher`, `EpisodeShuffle`
+  - What stays in `jvmMain`, on purpose:
+    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
+      and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
+    - The Trakt DTOs (Moshi).
+    - The java.time wrappers.
+    - `RegexGuard` and the eight stream files that use it (2e).
 - [ ] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`), so they also run on tvOS once
   CI has a Mac. Until then they stay in `jvmTest`, which still exercises the `commonMain` code.
 

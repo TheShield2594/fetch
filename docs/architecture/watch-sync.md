@@ -199,6 +199,8 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
   and the timestamps they read and write: `shared/src/*/kotlin/com/fetch/tv/core/util/IsoTime*.kt`
   (`fetchWebsiteTimestamp`, `addedAt`, a pending watch's `watchedAt`). On Android and desktop
   these are the java.time calls they always were; `IsoTimeParityTest` holds the tvOS versions to them.
+  `PendingWebsiteWatches` keeps its watches in `core/util/Concurrency.kt`'s `ConcurrentMap`, a
+  `ConcurrentHashMap` on Android and desktop as before; `applyTo` removes entries while it walks them.
 - TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository,PendingWebsiteUnwatches}.kt`,
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
   `app/.../data/repository/WatchProgressRepositoryImpl.kt` (manual marks and unmarks),

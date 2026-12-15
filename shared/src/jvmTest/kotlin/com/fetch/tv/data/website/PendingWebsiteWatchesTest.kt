@@ -48,6 +48,20 @@ class PendingWebsiteWatchesTest {
     }
 
     @Test
+    fun `one read drops the shown and expired watches and keeps the rest`() {
+        // applyTo removes entries while it walks them, so the map must allow that (ConcurrentMap).
+        val pending = PendingWebsiteWatches(ttlMs = 10 * 60_000L)
+        pending.add(1, episode2, now, "Show", null, now)
+        pending.add(1, FetchWebsiteTarget("tt0100100", 1, 3), now - 3_600_000L, "Show", null, now - 3_600_000L)
+        pending.add(1, FetchWebsiteTarget("tt0100100", 1, 4), now, "Show", null, now)
+
+        pending.applyTo(read(watched(2, now + 1_000L)), now)
+
+        val episodes = pending.applyTo(read(), now + 1_000L).watchState.episodes.map { it.episode }.sorted()
+        assertEquals(listOf(4), episodes)
+    }
+
+    @Test
     fun `a read that shows the watch ends the wait`() {
         val pending = PendingWebsiteWatches()
         pending.add(1, episode2, now, "Show", null, now)

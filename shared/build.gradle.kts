@@ -14,6 +14,10 @@ plugins {
 }
 
 kotlin {
+    // expect/actual classes (SyncLock, ConcurrentMap, the inject annotations) are Beta in Kotlin.
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     jvm {
         // :app targets Java 11, so this module must too.
         compilerOptions {

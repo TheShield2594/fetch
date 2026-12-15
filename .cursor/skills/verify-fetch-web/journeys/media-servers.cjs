@@ -120,9 +120,13 @@ module.exports = async ({ page, must, tidy, proof, step, expect }) => {
     await expect(libs.getByRole("checkbox", { name: /Films/ })).toBeChecked();
     await expect(libs.getByRole("checkbox", { name: /Shows/ })).toBeChecked();
     const music = await libs.getByRole("checkbox", { name: /Music/ }).count();
+    // The sidebar's status for the section follows the sign-in without a reload.
+    const railLink = page.getByRole("link", { name: /^Media servers ,/ });
+    await expect(railLink).toHaveAccessibleName(/1 server/, { timeout: 15000 });
+    const rail = await railLink.getAttribute("aria-label") ?? (await railLink.innerText());
     const s1 = (await servers())[0];
     const leaks = JSON.stringify(s1 ?? {}).includes(TOKEN);
-    step(`the right password → "Sign in to Jellyfin": the list "Signed-in servers" shows "${LABEL}", "Signed in as ${USER} · Not synced yet", "Libraries to read" Films and Shows ticked, Music offered: ${music > 0}; the stand-in got ${JSON.stringify(got.slice(n0).map(brief))}; API GET /media-servers → ${JSON.stringify({ provider: s1?.provider, serverName: s1?.serverName, userName: s1?.userName, libraries: s1?.libraries })}, holds the server's token: ${leaks}`);
+    step(`the right password → "Sign in to Jellyfin": the list "Signed-in servers" shows "${LABEL}", "Signed in as ${USER} · Not synced yet", "Libraries to read" Films and Shows ticked, Music offered: ${music > 0}, sidebar link (no reload) "${rail.replace(/\s+/g, " ").trim()}"; the stand-in got ${JSON.stringify(got.slice(n0).map(brief))}; API GET /media-servers → ${JSON.stringify({ provider: s1?.provider, serverName: s1?.serverName, userName: s1?.userName, libraries: s1?.libraries })}, holds the server's token: ${leaks}`);
     if (music > 0) throw new Error("a music library was offered");
     if (!s1 || s1.provider !== "jellyfin" || s1.userName !== USER) throw new Error("the sign-in wasn't saved");
     if (leaks) throw new Error("GET /media-servers sends the server's token back");

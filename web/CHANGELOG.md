@@ -23,6 +23,8 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 - **Removals stay removed on Simkl, MDBList and Trakt.** A title removed from history or the watchlist here is no longer brought back by the next Simkl or MDBList import, and the removal is sent there; Trakt watchlist titles saved by TMDB id are no longer removed and re-added on every sync ([#1524](https://github.com/TheShield2594/fetch/issues/1524), [#1525](https://github.com/TheShield2594/fetch/issues/1525)).
 - **Desktop: a PIN-protected profile's edit isn't marked as sent when the website left it out.** The app now says the profile needs its PIN; `PUT /devices/me/profiles/:slot` answers `applied: false` in that case. A profile deleted on the website can no longer have its folder recreated by a write already under way ([#1531](https://github.com/TheShield2594/fetch/issues/1531), [#1535](https://github.com/TheShield2594/fetch/issues/1535)).
 
+- **Settings › Media servers shows a new sign-in straight away.** The section's status in the page header and the sidebar now follows a media-server sign-in, sync or removal, or a webhook link made or removed, instead of saying "Not set up" until the page was reloaded.
+
 ### Changed
 
 - **Simkl and MDBList requests ride out rate limits.** They now retry reads on 429 and 5xx with backoff, honour `Retry-After` and cap requests per host, as Trakt's already did; pushes are still sent once ([#1517](https://github.com/TheShield2594/fetch/issues/1517)).

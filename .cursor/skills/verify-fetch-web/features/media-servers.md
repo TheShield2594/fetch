@@ -49,7 +49,8 @@ episode, with IMDb ids and the user's play data), `/UserPlayedItems/<id>` and
 never a real Jellyfin's. As the admin, the journey:
 
 - signs in with a wrong password (refused, nothing saved), then the right one:
-  the server, the user and Films and Shows ticked (Music not offered); the
+  the server, the user and Films and Shows ticked (Music not offered), and the
+  sidebar's "Media servers" status reads "1 server" without a reload; the
   server's token is not in `GET /media-servers`;
 - syncs: one dated film and one dated episode in `/watch/history`, one resume
   point in `/playback`, and the films and episodes read with the token; a second
@@ -75,6 +76,6 @@ Cleanup removes any sign-in left, the watches and the resume point.
 - The library checkboxes follow the saved list, so `uncheck()` fails ("did not
   change its state"). Click and wait for `not.toBeChecked`.
 - The wrong-password step leaves one expected `401` in `console.log`.
-- The section's state in the sidebar and header is read when the page loads:
-  it still says "Not set up" after a sign-in until the page is reloaded (then
-  "1 server · synced just now").
+- The section's state in the sidebar and header ("1 server · …") follows a
+  sign-in, sync or removal without a reload; before 2.0.0-beta.4 it kept saying
+  "Not set up" until the page was reloaded.

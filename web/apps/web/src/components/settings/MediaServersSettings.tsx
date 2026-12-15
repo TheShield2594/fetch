@@ -4,6 +4,7 @@ import { DotSpinner } from "../DotSpinner";
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import { api, type MediaServer, type MediaServerLibrary, type MediaServerSyncSummary, type PlexLink } from "../../api";
 import { ConfirmReview } from "../ConfirmReview";
+import { useSettingsHealth } from "../../hooks/useSettingsHealth";
 
 const PROVIDER_NAMES: Record<MediaServer["provider"], string> = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
 const LIBRARY_KINDS: Record<MediaServerLibrary["kind"], string> = { movies: "Films", shows: "Shows", mixed: "Mixed" };
@@ -251,6 +252,9 @@ export function MediaServersSettings() {
   const [plexLink, setPlexLink] = useState<PlexLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  // The page header's pill and the sidebar's dot read the shared report, so a
+  // sign-in, sync or removal here is told to it rather than left for a reload.
+  const { refresh: refreshHealth } = useSettingsHealth();
 
   const reload = async () => {
     try {
@@ -261,6 +265,7 @@ export function MediaServersSettings() {
     } catch (err) {
       setError(userMessage(err, "Couldn't load your media servers."));
     }
+    refreshHealth();
   };
 
   useEffect(() => {
@@ -294,6 +299,7 @@ export function MediaServersSettings() {
           }
           setServers(answer.servers);
           setPlexLink(null);
+          refreshHealth();
           if (answer.result === "expired") setError("The Plex code expired before it was entered. Start again.");
         } catch (err) {
           setPlexLink(null);
@@ -302,7 +308,7 @@ export function MediaServersSettings() {
       })();
     }, plexLink.interval * 1000);
     return () => window.clearTimeout(timer);
-  }, [plexLink]);
+  }, [plexLink, refreshHealth]);
 
   const startPlex = async () => {
     setStarting(true);

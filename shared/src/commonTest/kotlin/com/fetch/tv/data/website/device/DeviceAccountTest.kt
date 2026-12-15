@@ -1,0 +1,351 @@
+package com.fetch.tv.data.website.device
+
+import com.fetch.tv.core.parental.ProfilePinHasher
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DeviceAccountTest {
+
+    private class MemoryFiles : DeviceFiles {
+        val files = HashMap<String, String>()
+        override fun read(path: String) = files[path]
+        override fun write(path: String, text: String?) {
+            if (text == null) files.remove(path) else files[path] = text
+        }
+    }
+
+    private class MemorySecrets : DeviceSecrets {
+        val values = HashMap<String, String>()
+        override fun read(key: String) = values[key]
+        override fun write(key: String, value: String?) {
+            if (value == null) values.remove(key) else values[key] = value
+        }
+    }
+
+    /** A Fetch website at https://fetch.example.com/api, answering by "METHOD path". */
+    private class Website(var route: (method: String, path: String, request: HttpRequest) -> HttpResponse?) : HttpTransport {
+        val sent = mutableListOf<HttpRequest>()
+        override suspend fun execute(request: HttpRequest): HttpResponse {
+            sent += request
+            val path = request.url.removePrefix(API).substringBefore('?')
+            return route(request.method, path, request) ?: HttpResponse(404, """{"error":"Not found"}""")
+        }
+
+        fun sent(method: String, path: String) = sent.filter { it.method == method && it.url.removePrefix(API).substringBefore('?') == path }
+    }
+
+    private val files = MemoryFiles()
+    private val secrets = MemorySecrets()
+
+    private fun TestScope.account(website: Website) =
+        DeviceAccount(files, secrets, website, "Apple TV", now = { BASE_TIME + testScheduler.currentTime }, hubUrl = HUB)
+
+    private fun paired() {
+        secrets.values["website.session"] = """{"serverUrl":"$API","deviceToken":"dt","deviceName":"Apple TV"}"""
+    }
+
+    private fun HttpRequest.header(name: String) = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    @Test
+    fun aNewDevicePairsByAddressThenTakesTheWebsitesProfilesAndAddons() = runTest {
+        var approved = false
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /health" -> HttpResponse(200, """{"service":"api"}""")
+                "POST /devices/pair/start" -> HttpResponse(200, """{"code":"ABCD","pollSecret":"ps","expiresAt":"2030-01-01T00:00:00Z","intervalSec":2}""")
+                "GET /devices/pair/poll" -> if (approved) {
+                    HttpResponse(200, """{"status":"approved","token":"dt","device":{"id":"d1","name":"Living Room"}}""")
+                } else {
+                    approved = true
+                    HttpResponse(202, "")
+                }
+                "GET /devices/me/profiles" -> HttpResponse(
+                    200,
+                    """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":3,"id":"p3","name":"Kids","hasPin":true,"usesPrimaryAddons":true,"parental":{"isKidsProfile":true,"maxRating":"PG"}}]}"""
+                )
+                "GET /profiles/p1/addons" -> HttpResponse(
+                    200,
+                    """{"addons":[{"manifestUrl":"https://a.example/manifest.json","enabled":true,"name":"A"},{"manifestUrl":"https://b.example/manifest.json","enabled":false}],"updatedAt":"2026-12-01T00:00:00Z","version":4}"""
+                )
+                else -> null
+            }
+        }
+        val account = account(website)
+        // What a fresh install has before it is paired: the starter profile and Cinemeta.
+        account.seedAddons(1, listOf(DeviceAddon(CINEMETA)))
+        assertFalse(account.isPaired)
+
+        val steps = mutableListOf<PairingStep>()
+        val outcome = account.pairWithAddress("https://fetch.example.com/api", steps::add)
+
+        assertEquals(PairingOutcome.Paired("Living Room"), outcome)
+        assertEquals("ABCD", assertIs<PairingStep.ShowCode>(steps.single()).code)
+        assertTrue(account.isPaired)
+        assertEquals("dt", account.session?.deviceToken)
+
+        val profiles = account.refreshProfiles()
+        assertEquals(listOf(1, 3), profiles.map { it.slot })
+        assertEquals("Sam", profiles[0].name)
+        val kids = profiles[1]
+        assertTrue(kids.hasPin && kids.isKidsProfile && kids.usesPrimaryAddons)
+        assertEquals("PG", kids.maxRating)
+        assertEquals("p3", account.knownProfileId(3))
+
+        // The website's list replaces the starter list; the kids profile reads the primary's.
+        assertTrue(account.syncAddons(1))
+        val expected = listOf(DeviceAddon("https://a.example/manifest.json", true, "A"), DeviceAddon("https://b.example/manifest.json", false))
+        assertEquals(expected, account.addons(1))
+        assertEquals(expected, account.addons(3))
+        assertTrue(website.sent("PUT", "/profiles/p1/addons").isEmpty())
+    }
+
+    @Test
+    fun pairingThroughTheHubCollectsTheSignInFromTheWebsite() = runTest {
+        var hubPolls = 0
+        val website = Website { method, path, request ->
+            when {
+                request.url == "$HUB/hub/pair/start" -> HttpResponse(200, """{"code":"WXYZ","pollSecret":"hs","expiresAt":"2030-01-01T00:00:00Z","intervalSec":1,"linkUrl":"https://watchfetch.tv/link?code=WXYZ"}""")
+                request.url == "$HUB/hub/pair/poll" -> if (++hubPolls < 2) HttpResponse(200, """{"status":"pending"}""") else HttpResponse(200, """{"status":"linked","api":"$API","web":"https://fetch.example.com"}""")
+                "$method $path" == "GET /devices/pair/poll" -> HttpResponse(200, """{"status":"approved","token":"dt2","device":{"name":"Den"}}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        val steps = mutableListOf<PairingStep>()
+        assertEquals(PairingOutcome.Paired("Den"), account.pairViaHub(steps::add))
+        assertEquals("https://watchfetch.tv/link?code=WXYZ", assertIs<PairingStep.ShowCode>(steps[0]).link)
+        assertEquals(PairingStep.Connecting(API), steps[1])
+        assertEquals("dt2", account.session?.deviceToken)
+        // The website was asked with the handoff secret, whose hash went to the hub.
+        val secret = website.sent("GET", "/devices/pair/poll").single().header("x-pairing-secret")
+        assertNotNull(secret)
+        assertTrue(website.sent.first().body!!.contains(com.fetch.tv.data.website.PairingHubClient.hash(secret)))
+    }
+
+    @Test
+    fun anUnreachableHubSaysSoSoTheAddressCanBeUsed() = runTest {
+        val account = account(Website { _, _, _ -> throw IllegalStateException("offline") })
+        val outcome = assertIs<PairingOutcome.Failed>(account.pairViaHub {})
+        assertTrue(outcome.hubUnavailable)
+        assertFalse(account.isPaired)
+    }
+
+    @Test
+    fun aWebsiteWithoutProfilesIsGivenThisDevicesAndItsAddons() = runTest {
+        paired()
+        var created = false
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, if (created) """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""" else """{"profiles":[]}""")
+                "PUT /devices/me/profiles/1" -> {
+                    created = true
+                    HttpResponse(200, """{"profile":{"slot":1,"id":"p1","name":"Me"}}""")
+                }
+                "GET /profiles/p1/addons" -> HttpResponse(200, """{"addons":[],"version":0}""")
+                "PUT /profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"$CINEMETA"}],"updatedAt":"2026-12-15T00:00:00Z","version":1}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.seedAddons(1, listOf(DeviceAddon(CINEMETA)))
+        assertEquals(listOf("p1"), account.refreshProfiles().map { it.websiteId })
+        assertEquals(1, website.sent("PUT", "/devices/me/profiles/1").size)
+
+        assertFalse(account.syncAddons(1))
+        val put = website.sent("PUT", "/profiles/p1/addons").single()
+        assertTrue(put.body!!.contains(CINEMETA))
+        assertEquals(listOf(DeviceAddon(CINEMETA)), account.addons(1))
+    }
+
+    @Test
+    fun anAddonAddedBeforePairingJoinsTheWebsitesList() = runTest {
+        paired()
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"x","version":5}""")
+                "PUT /profiles/p1/addons" -> HttpResponse(200, """{"addons":[],"updatedAt":"x","version":6}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.seedAddons(1, listOf(DeviceAddon(CINEMETA)))
+        account.setAddons(1, listOf(DeviceAddon(CINEMETA), DeviceAddon("https://mine.example/manifest.json")))
+        account.syncAddons(1)
+        val put = website.sent("PUT", "/profiles/p1/addons").single()
+        assertEquals("\"5\"", put.header("If-Match"))
+        assertEquals(
+            setOf("https://a.example/manifest.json", CINEMETA, "https://mine.example/manifest.json"),
+            account.addons(1).map { it.manifestUrl }.toSet()
+        )
+    }
+
+    @Test
+    fun anEmptyListSetOnTheWebsiteNeverWipesTheOneHere() = runTest {
+        paired()
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/addons" -> HttpResponse(200, """{"addons":[],"updatedAt":"2026-12-01T00:00:00Z","version":3}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        files.files["addons.json"] = """{"addons":[{"manifestUrl":"$CINEMETA"}]}"""
+        assertFalse(account.syncAddons(1))
+        assertEquals(listOf(DeviceAddon(CINEMETA)), account.addons(1))
+        assertTrue(website.sent("PUT", "/profiles/p1/addons").isEmpty())
+    }
+
+    @Test
+    fun aChangeHereGoesUpAsTheNextVersionAndMergesOnAConflict() = runTest {
+        paired()
+        var conflict = true
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                // Since this device last agreed version 2 ([A]), the website added B.
+                "GET /profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://a.example/manifest.json"},{"manifestUrl":"https://b.example/manifest.json"}],"updatedAt":"x","version":3}""")
+                "PUT /profiles/p1/addons" -> if (conflict && request.header("If-Match") == "\"2\"") {
+                    conflict = false
+                    HttpResponse(412, """{"error":"Changed","code":"version_conflict"}""")
+                } else {
+                    HttpResponse(200, """{"addons":[],"updatedAt":"x","version":4}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        val a = DeviceAddon("https://a.example/manifest.json")
+        files.files["addons.json"] = """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedVersion":2,"agreed":[{"manifestUrl":"https://a.example/manifest.json"}]}"""
+        // Here, C was added.
+        account.setAddons(1, listOf(a, DeviceAddon("https://c.example/manifest.json")))
+
+        account.syncAddons(1)
+
+        val puts = website.sent("PUT", "/profiles/p1/addons")
+        assertEquals(listOf("\"2\"", "\"3\""), puts.map { it.header("If-Match") })
+        val merged = account.addons(1).map { it.manifestUrl }
+        assertEquals(setOf("https://a.example/manifest.json", "https://b.example/manifest.json", "https://c.example/manifest.json"), merged.toSet())
+        // Settled: the next sync takes the website's list rather than sending again.
+        assertFalse(account.addonsFileForTest().pending)
+    }
+
+    @Test
+    fun aPinIsCheckedOnlineAndThenTrustedAndKeptForOfflineUse() = runTest {
+        paired()
+        var online = true
+        val website = Website { method, path, request ->
+            if (!online) throw IllegalStateException("offline")
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex","hasPin":true}]}""")
+                "POST /profiles/p2/verify" -> if (request.body!!.contains("1234")) {
+                    HttpResponse(200, """{"profileToken":"pt2"}""")
+                } else {
+                    HttpResponse(401, """{"error":"Wrong PIN"}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+        assertFalse(account.canOpenWithoutPin(2))
+        assertTrue(account.canOpenWithoutPin(1))
+
+        assertEquals(UnlockResult.WrongPin, account.unlock(2, "0000"))
+        assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
+        assertEquals("pt2", account.profileToken("p2"))
+        assertTrue(account.canOpenWithoutPin(2))
+        assertTrue(ProfilePinHasher.verify("1234", account.profile(2)!!.pinHash!!))
+
+        // Eleven hours on the token is no longer trusted; offline the kept hash checks the PIN.
+        testScheduler.advanceTimeBy(DeviceAccount.TOKEN_TRUST_MS + 1)
+        assertNull(account.profileToken("p2"))
+        online = false
+        assertEquals(UnlockResult.WrongPin, account.unlock(2, "9999"))
+        assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
+    }
+
+    @Test
+    fun aPinNeverEnteredHereCantBeCheckedOffline() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2","hasPin":true}]}"""
+        val account = account(Website { _, _, _ -> throw IllegalStateException("offline") })
+        assertEquals(UnlockResult.CantCheck, account.unlock(2, "1234"))
+    }
+
+    @Test
+    fun wrongPinsLockTheProfileForAWhile() = runTest {
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","hasPin":true,"pinHash":"${ProfilePinHasher.hash("1234")}"}]}"""
+        val account = account(Website { _, _, _ -> null })
+        val results = (1..8).map { account.unlock(1, "0000") }
+        val locked = results.filterIsInstance<UnlockResult.LockedOut>()
+        assertTrue(locked.isNotEmpty())
+        // While locked even the right PIN waits.
+        assertIs<UnlockResult.LockedOut>(account.unlock(1, "1234"))
+    }
+
+    @Test
+    fun aSlotNowHoldingAnotherWebsiteProfileStartsAfresh() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Old","websiteId":"old"},{"slot":4,"name":"Gone","websiteId":"p4"}]}"""
+        files.files["profiles/2/addons.json"] = """{"addons":[{"manifestUrl":"$CINEMETA"}]}"""
+        files.files["profiles/2/progress.json"] = "{}"
+        files.files["profiles/4/progress.json"] = "{}"
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"new","name":"New"}]}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        assertEquals(listOf("Me", "New"), account.refreshProfiles().map { it.name })
+        assertNull(files.files["profiles/2/addons.json"])
+        assertNull(files.files["profiles/2/progress.json"])
+        assertNull(files.files["profiles/4/progress.json"])
+    }
+
+    @Test
+    fun theWebsiteRevokingTheDeviceSignsItOutAndKeepsItsProfiles() = runTest {
+        paired()
+        secrets.values["website.profile-token.p2"] = "${BASE_TIME + 1_000_000}|pt2"
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2","hasPin":true,"pinHash":"h"}]}"""
+        val website = Website { _, _, _ -> HttpResponse(401, "{}", mapOf("WWW-Authenticate" to "Bearer error=\"invalid_token\"")) }
+        val account = account(website)
+        runCatching { account.refreshProfiles() }
+        assertFalse(account.isPaired)
+        assertNull(secrets.values["website.session"])
+        assertNull(secrets.values["website.profile-token.p2"])
+        assertTrue(account.profilesFile.signedOutByWebsite)
+        val alex = account.profile(2)!!
+        assertEquals("Alex", alex.name)
+        assertNull(alex.websiteId)
+        assertFalse(alex.hasPin)
+    }
+
+    @Test
+    fun addonAddressesCompareWithoutTheManifestPath() {
+        assertEquals(DeviceAccount.addonKey("https://A.example/x/manifest.json"), DeviceAccount.addonKey("https://a.example/x/"))
+        assertEquals("https://a.example/x?k=1", DeviceAccount.addonKey("https://a.example/x/manifest.json?k=1"))
+    }
+
+    private fun DeviceAccount.addonsFileForTest(): DeviceAddonsFile =
+        kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(DeviceAddonsFile.serializer(), files.files["addons.json"]!!)
+
+    private companion object {
+        const val API = "https://fetch.example.com/api"
+        const val HUB = "https://hub.example/api"
+        const val CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
+        const val BASE_TIME = 1_800_000_000_000L
+    }
+}

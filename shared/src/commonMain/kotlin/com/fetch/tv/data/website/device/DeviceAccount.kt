@@ -1,0 +1,633 @@
+package com.fetch.tv.data.website.device
+
+import com.fetch.tv.core.parental.PinAttemptPolicy
+import com.fetch.tv.core.parental.ProfilePinHasher
+import com.fetch.tv.core.util.currentTimeMillis
+import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.website.FetchServerAddress
+import com.fetch.tv.data.website.FetchWebsiteListMerge
+import com.fetch.tv.data.website.HubPairingPoll
+import com.fetch.tv.data.website.PairingHubClient
+import com.fetch.tv.data.website.api.FetchWebsiteClient
+import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.api.FetchWebsiteSignedOutException
+import com.fetch.tv.data.website.api.WebsiteAddon
+import com.fetch.tv.data.website.api.WebsiteHomeRow
+import com.fetch.tv.data.website.api.WebsitePairingPoll
+import com.fetch.tv.data.website.api.WebsiteProfile
+import com.fetch.tv.data.website.api.WebsiteProfileAccess
+import com.fetch.tv.data.website.api.WebsiteSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+// A device's own profiles and their data, and its sign-in to a Fetch website, as the Apple TV
+// keeps them: profiles from the website by slot, each profile's addons (with the TV's sync rules:
+// the website's list wins on a pull, a change made here goes up as the next version and is
+// merged three ways if the website's list moved meanwhile), its Home layout and its synced
+// settings. Watch state is WebsiteWatchTracker's. The layout on disk follows the desktop's: the
+// primary profile (slot 1) at the top, the others under profiles/<slot>/.
+
+/** Files under the device's storage folder, by relative path ("profiles/2/addons.json"). */
+interface DeviceFiles {
+    fun read(path: String): String?
+
+    /** Writes [text] at [path], making folders as needed; null deletes the file. */
+    fun write(path: String, text: String?)
+}
+
+/** Secrets (the device token, profile tokens): the Keychain on Apple TV. */
+interface DeviceSecrets {
+    fun read(key: String): String?
+
+    /** Stores [value] under [key]; null deletes it. */
+    fun write(key: String, value: String?)
+}
+
+/** One of the device's profiles. [slot] is its place on the website (1 is the primary). */
+@Serializable
+data class DeviceProfile(
+    val slot: Int,
+    val name: String,
+    /** The website profile in this slot; null while the device isn't paired, or before it is read. */
+    val websiteId: String? = null,
+    /** The website has a PIN on it; it must be entered before the profile opens. */
+    val hasPin: Boolean = false,
+    /** A hash of the PIN as last entered here, so it can be checked while the website is out of reach. */
+    val pinHash: String? = null,
+    val avatarColorHex: String? = null,
+    val avatarId: String? = null,
+    /** Reads (and changes) the primary profile's addons rather than its own. */
+    val usesPrimaryAddons: Boolean = false,
+    val isKidsProfile: Boolean = false,
+    val maxRating: String? = null,
+    val allowUnrated: Boolean = true
+) {
+    val isPrimary: Boolean get() = slot == PRIMARY_SLOT
+
+    /** Where this profile's files are: the top of the storage folder for the primary. */
+    val folder: String get() = folderOf(slot)
+
+    companion object {
+        const val PRIMARY_SLOT = 1
+        const val MAX_PROFILES = 6
+
+        fun folderOf(slot: Int): String = if (slot == PRIMARY_SLOT) "" else "profiles/$slot/"
+    }
+}
+
+@Serializable
+data class DeviceProfilesFile(
+    val profiles: List<DeviceProfile> = listOf(DeviceProfile(DeviceProfile.PRIMARY_SLOT, "Me")),
+    /** The profile opened last, which opens again when it needs no PIN. */
+    val lastSlot: Int? = null,
+    /** The website signed this device out (revoked it there); shown once. */
+    val signedOutByWebsite: Boolean = false,
+    /** Wrong PINs in a row per slot, and until when the slot takes no more ([PinAttemptPolicy]). */
+    val pinFailures: Map<Int, Int> = emptyMap(),
+    val pinLockedUntil: Map<Int, Long> = emptyMap()
+)
+
+/** An addon in a profile's list, in order. [manifestUrl] is the manifest's address, as the website keeps it. */
+@Serializable
+data class DeviceAddon(val manifestUrl: String, val enabled: Boolean = true, val name: String? = null)
+
+/**
+ * A profile's addon list, and what was last agreed with the website: [agreedVersion] and [agreed]
+ * (null before the first pull). [pending] is a change made here the website hasn't taken yet.
+ */
+@Serializable
+data class DeviceAddonsFile(
+    val addons: List<DeviceAddon> = emptyList(),
+    val agreedVersion: Int? = null,
+    val agreed: List<DeviceAddon>? = null,
+    val pending: Boolean = false
+)
+
+/** A profile's Home layout as the website keeps it; empty before the first pull or when it has none. */
+@Serializable
+data class DeviceHomeLayout(val rows: List<WebsiteHomeRow> = emptyList(), val version: Int = 0)
+
+/** The profile's synced settings blob (the TV's format), as last read. */
+@Serializable
+data class DeviceSettings(val settings: JsonObject = JsonObject(emptyMap()), val version: Int = 0)
+
+/** Where pairing has got to, for the screen showing it. */
+sealed interface PairingStep {
+    /** Show [code], and a QR code for [link]. [viaHub]: confirmed on any Fetch website through watchfetch.tv. */
+    data class ShowCode(val code: String, val link: String?, val expiresAtMs: Long, val viaHub: Boolean) : PairingStep
+
+    /** A website confirmed the code; collecting the sign-in from it. */
+    data class Connecting(val apiUrl: String) : PairingStep
+}
+
+sealed interface PairingOutcome {
+    data class Paired(val deviceName: String) : PairingOutcome
+    data object Expired : PairingOutcome
+
+    /** [hubUnavailable]: watchfetch.tv couldn't be reached; pairing by address still works. */
+    data class Failed(val message: String, val hubUnavailable: Boolean = false) : PairingOutcome
+}
+
+sealed interface UnlockResult {
+    data object Opened : UnlockResult
+    data object WrongPin : UnlockResult
+    data class LockedOut(val retryAfterSeconds: Int) : UnlockResult
+
+    /** The website couldn't be reached and the PIN was never entered here, so it can't be checked. */
+    data object CantCheck : UnlockResult
+}
+
+/**
+ * The device's profiles, their addons and settings, and its sign-in to a Fetch website. Not
+ * thread-safe: use it from one thread (the main one on Apple TV); its suspend calls resume there.
+ */
+class DeviceAccount(
+    private val files: DeviceFiles,
+    private val secrets: DeviceSecrets,
+    http: HttpTransport,
+    private val deviceName: String,
+    private val now: () -> Long = ::currentTimeMillis,
+    hubUrl: String = PairingHubClient.DEFAULT_URL
+) : WebsiteProfileAccess {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+
+    private var sessionCache: WebsiteSession? = readSecret(SESSION_KEY, WebsiteSession.serializer())
+
+    val session: WebsiteSession? get() = sessionCache
+
+    override val isPaired: Boolean get() = sessionCache != null
+
+    override val client = FetchWebsiteClient(http, session = { sessionCache }, onSignedOut = { signOut(byWebsite = true) })
+
+    private val hub = PairingHubClient(http, hubUrl)
+
+    var profilesFile: DeviceProfilesFile = load(PROFILES, DeviceProfilesFile.serializer()) ?: DeviceProfilesFile()
+        private set
+
+    val profiles: List<DeviceProfile> get() = profilesFile.profiles.sortedBy { it.slot }
+
+    /** The website's profiles as last read, by slot. */
+    private var remote: List<WebsiteProfile> = emptyList()
+
+    /** Profile tokens by website profile id, with when each stops being trusted here. */
+    private val tokens = HashMap<String, Pair<String, Long>>()
+
+    // --- Pairing ---
+
+    /**
+     * Pairs through the pairing hub: shows its code, waits for a website to confirm it, then
+     * collects the sign-in from that website with the handoff secret only this device knows.
+     */
+    suspend fun pairViaHub(onStep: (PairingStep) -> Unit): PairingOutcome {
+        val secret = PairingHubClient.newHandoffSecret()
+        val start = try {
+            hub.start(deviceName, PairingHubClient.hash(secret))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return PairingOutcome.Failed(e.message ?: "watchfetch.tv couldn't be reached", hubUnavailable = true)
+        }
+        val expiresAt = start.expiresAt.let(::parseIsoInstantMillis) ?: (now() + 10 * 60_000L)
+        onStep(PairingStep.ShowCode(start.code, start.linkUrl ?: PairingHubClient.linkUrl(start.code), expiresAt, viaHub = true))
+        val interval = start.intervalSec.coerceIn(1, 30) * 1000L
+        var failures = 0
+        while (true) {
+            delay(interval)
+            val poll = try {
+                hub.poll(start.pollSecret).also { failures = 0 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (++failures >= 10) return PairingOutcome.Failed(e.message ?: "watchfetch.tv stopped answering")
+                continue
+            }
+            when (poll) {
+                HubPairingPoll.Pending -> if (now() > expiresAt) return PairingOutcome.Expired
+                HubPairingPoll.Expired -> return PairingOutcome.Expired
+                is HubPairingPoll.Linked -> {
+                    onStep(PairingStep.Connecting(poll.apiUrl))
+                    // The website stores the pairing a moment after it tells the hub.
+                    val deadline = now() + 30_000L
+                    while (now() < deadline) {
+                        val answer = try {
+                            client.pollPairing(poll.apiUrl, secret)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (answer is WebsitePairingPoll.Approved) return approve(poll.apiUrl, answer)
+                        delay(1_500L)
+                    }
+                    return PairingOutcome.Failed("${poll.apiUrl} confirmed the code but didn't hand over the sign-in. Try again.")
+                }
+            }
+        }
+    }
+
+    /** Pairs with the website at [address] (its own address, or its API's) by a code confirmed there. */
+    suspend fun pairWithAddress(address: String, onStep: (PairingStep) -> Unit): PairingOutcome {
+        if (FetchServerAddress.normalize(address) == null) return PairingOutcome.Failed("That doesn’t look like a web address.")
+        try {
+            val server = client.resolveServer(address)
+                ?: return PairingOutcome.Failed("No Fetch website answered at that address. Check it opens in a browser.")
+            val start = client.startPairing(server.apiUrl, deviceName)
+            val expiresAt = start.expiresAt.let(::parseIsoInstantMillis) ?: (now() + 5 * 60_000L)
+            // The website address that just worked beats the server's own idea of it.
+            val link = server.webUrl?.let { FetchServerAddress.confirmUrl(it, start.code) } ?: start.confirmUrl
+            onStep(PairingStep.ShowCode(start.code, link, expiresAt, viaHub = false))
+            val interval = start.intervalSec.coerceIn(1, 30) * 1000L
+            while (true) {
+                delay(interval)
+                when (val poll = client.pollPairing(server.apiUrl, start.pollSecret)) {
+                    WebsitePairingPoll.Pending -> if (now() > expiresAt) return PairingOutcome.Expired
+                    WebsitePairingPoll.Expired -> return PairingOutcome.Expired
+                    is WebsitePairingPoll.Approved -> return approve(server.apiUrl, poll)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return PairingOutcome.Failed(e.message ?: "Pairing failed")
+        }
+    }
+
+    private fun approve(serverUrl: String, poll: WebsitePairingPoll.Approved): PairingOutcome {
+        val name = poll.deviceName.ifBlank { deviceName }
+        val session = WebsiteSession(serverUrl, poll.token, name)
+        writeSecret(SESSION_KEY, session, WebsiteSession.serializer())
+        sessionCache = session
+        remote = emptyList()
+        tokens.clear()
+        saveProfiles(profilesFile.copy(signedOutByWebsite = false))
+        return PairingOutcome.Paired(name)
+    }
+
+    /**
+     * Signs this device out. Its profiles stay, without their website links, PIN hashes or the
+     * website's lock; their addons and progress stay too.
+     */
+    fun signOut(byWebsite: Boolean = false) {
+        secrets.write(SESSION_KEY, null)
+        sessionCache = null
+        remote = emptyList()
+        (tokens.keys + profilesFile.profiles.mapNotNull { it.websiteId }).forEach { secrets.write(TOKEN_PREFIX + it, null) }
+        tokens.clear()
+        saveProfiles(
+            profilesFile.copy(
+                profiles = profilesFile.profiles.map { it.copy(websiteId = null, hasPin = false, pinHash = null) },
+                signedOutByWebsite = byWebsite,
+                pinFailures = emptyMap(),
+                pinLockedUntil = emptyMap()
+            )
+        )
+    }
+
+    fun dismissSignedOutNotice() = saveProfiles(profilesFile.copy(signedOutByWebsite = false))
+
+    // --- Profiles ---
+
+    /**
+     * Reads the website's profiles and makes them this device's, slot for slot. A website with
+     * none yet is given this device's. A profile the website deleted goes, with its files; one
+     * whose slot now holds a different website profile starts afresh (#1521). Without a
+     * website, or when it can't be reached, the profiles stay as they are.
+     */
+    suspend fun refreshProfiles(): List<DeviceProfile> {
+        if (!isPaired) return profiles
+        var websites = client.profiles()
+        if (websites.isEmpty()) {
+            profiles.forEach { local ->
+                client.putProfile(local.slot, profileBody(local))
+            }
+            websites = client.profiles()
+        }
+        remote = websites
+        val old = profilesFile.profiles.associateBy { it.slot }
+        val merged = websites.sortedBy { it.slot }.map { site ->
+            val held = old[site.slot]?.takeIf { it.websiteId == null || it.websiteId == site.id }
+            if (held == null && old[site.slot] != null) clearProfileFiles(site.slot)
+            DeviceProfile(
+                slot = site.slot,
+                name = site.name,
+                websiteId = site.id,
+                hasPin = site.hasPin,
+                pinHash = held?.pinHash?.takeIf { site.hasPin },
+                avatarColorHex = site.avatarColorHex,
+                avatarId = site.avatarId,
+                usesPrimaryAddons = site.usesPrimaryAddons && site.slot != DeviceProfile.PRIMARY_SLOT,
+                isKidsProfile = site.parental.isKidsProfile,
+                maxRating = site.parental.maxRating,
+                allowUnrated = site.parental.allowUnrated
+            )
+        }
+        val kept = merged.map { it.slot }.toSet()
+        old.keys.filter { it !in kept }.forEach(::clearProfileFiles)
+        saveProfiles(profilesFile.copy(profiles = merged.ifEmpty { profilesFile.profiles }, lastSlot = profilesFile.lastSlot?.takeIf { it in kept }))
+        return profiles
+    }
+
+    private fun profileBody(profile: DeviceProfile): JsonObject = buildJsonObject {
+        put("name", profile.name)
+        profile.avatarColorHex?.let { put("avatarColorHex", it) }
+        if (!profile.isPrimary) put("usesPrimaryAddons", profile.usesPrimaryAddons)
+    }
+
+    fun profile(slot: Int): DeviceProfile? = profilesFile.profiles.firstOrNull { it.slot == slot }
+
+    /** Whether [slot] can open without a PIN now: it has none, or its PIN was entered and is still trusted. */
+    fun canOpenWithoutPin(slot: Int): Boolean {
+        val profile = profile(slot) ?: return false
+        if (!profile.hasPin) return true
+        val id = profile.websiteId ?: return true
+        return profileToken(id) != null
+    }
+
+    /**
+     * Checks [pin] for [slot]: with the website when it can be reached (and keeps its profile
+     * token), else against the hash kept from the last time it was entered here. Wrong PINs lock
+     * the profile for a while ([PinAttemptPolicy]).
+     */
+    suspend fun unlock(slot: Int, pin: String): UnlockResult {
+        val profile = profile(slot) ?: return UnlockResult.WrongPin
+        if (!profile.hasPin) return UnlockResult.Opened
+        val lockedUntil = profilesFile.pinLockedUntil[slot] ?: 0L
+        if (lockedUntil > now()) return UnlockResult.LockedOut(PinAttemptPolicy.retryAfterSeconds(lockedUntil, now()))
+        val id = profile.websiteId
+        if (id != null && isPaired) {
+            val token = try {
+                client.verifyPin(id, pin)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FetchWebsiteException) {
+                if (e.status == 429) return UnlockResult.LockedOut(e.retryAfterSec ?: 60)
+                return checkLocally(profile, pin)
+            } catch (_: Exception) {
+                return checkLocally(profile, pin)
+            }
+            if (token == null) return wrongPin(slot)
+            rememberToken(id, token)
+            return opened(profile, pin)
+        }
+        return checkLocally(profile, pin)
+    }
+
+    private fun checkLocally(profile: DeviceProfile, pin: String): UnlockResult = when {
+        profile.pinHash == null -> UnlockResult.CantCheck
+        ProfilePinHasher.verify(pin, profile.pinHash) -> opened(profile, pin)
+        else -> wrongPin(profile.slot)
+    }
+
+    private fun opened(profile: DeviceProfile, pin: String): UnlockResult {
+        val hash = if (profile.pinHash != null && ProfilePinHasher.verify(pin, profile.pinHash)) profile.pinHash else ProfilePinHasher.hash(pin)
+        saveProfiles(
+            profilesFile.copy(
+                profiles = profilesFile.profiles.map { if (it.slot == profile.slot) it.copy(pinHash = hash) else it },
+                pinFailures = profilesFile.pinFailures - profile.slot,
+                pinLockedUntil = profilesFile.pinLockedUntil - profile.slot
+            )
+        )
+        return UnlockResult.Opened
+    }
+
+    private fun wrongPin(slot: Int): UnlockResult {
+        val failures = (profilesFile.pinFailures[slot] ?: 0) + 1
+        val lockMs = PinAttemptPolicy.lockoutAfterFailures(failures)
+        saveProfiles(
+            profilesFile.copy(
+                pinFailures = profilesFile.pinFailures + (slot to failures),
+                pinLockedUntil = if (lockMs > 0) profilesFile.pinLockedUntil + (slot to now() + lockMs) else profilesFile.pinLockedUntil
+            )
+        )
+        return if (lockMs > 0) UnlockResult.LockedOut(PinAttemptPolicy.retryAfterSeconds(now() + lockMs, now())) else UnlockResult.WrongPin
+    }
+
+    /** Remembers [slot] as the profile to open next time. */
+    fun rememberOpened(slot: Int) = saveProfiles(profilesFile.copy(lastSlot = slot))
+
+    // --- WebsiteProfileAccess ---
+
+    override suspend fun profileFor(slot: Int): WebsiteProfile? {
+        if (!isPaired) return null
+        if (remote.isEmpty()) {
+            try {
+                refreshProfiles()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FetchWebsiteSignedOutException) {
+                return null
+            } catch (_: Exception) {
+                // Unreachable: what is held here names the website profile well enough to try.
+                val held = profile(slot) ?: return null
+                val id = held.websiteId ?: return null
+                return WebsiteProfile(slot, id, held.name, hasPin = held.hasPin, usesPrimaryAddons = held.usesPrimaryAddons)
+            }
+        }
+        return remote.firstOrNull { it.slot == slot }
+    }
+
+    override fun knownProfileId(slot: Int): String? = if (isPaired) profile(slot)?.websiteId else null
+
+    override fun profileToken(profileId: String): String? {
+        val held = tokens[profileId] ?: readToken(profileId)?.also { tokens[profileId] = it } ?: return null
+        if (held.second <= now()) {
+            tokens.remove(profileId)
+            secrets.write(TOKEN_PREFIX + profileId, null)
+            return null
+        }
+        return held.first
+    }
+
+    private fun rememberToken(profileId: String, token: String) {
+        val until = now() + TOKEN_TRUST_MS
+        tokens[profileId] = token to until
+        secrets.write(TOKEN_PREFIX + profileId, "$until|$token")
+    }
+
+    private fun readToken(profileId: String): Pair<String, Long>? {
+        val raw = secrets.read(TOKEN_PREFIX + profileId) ?: return null
+        val until = raw.substringBefore('|').toLongOrNull() ?: return null
+        return raw.substringAfter('|') to until
+    }
+
+    // --- Addons ---
+
+    /** The slot whose addon list [slot] reads: the primary's for a profile that uses the primary's addons. */
+    fun addonsSlot(slot: Int): Int = if (profile(slot)?.usesPrimaryAddons == true) DeviceProfile.PRIMARY_SLOT else slot
+
+    fun addons(slot: Int): List<DeviceAddon> = addonsFile(addonsSlot(slot)).addons
+
+    /**
+     * Gives [slot] [addons] when it has no list yet: a fresh install's starter list. It is not a
+     * change made here, so a website with its own list replaces it rather than receiving it.
+     */
+    fun seedAddons(slot: Int, addons: List<DeviceAddon>) {
+        val path = DeviceProfile.folderOf(addonsSlot(slot)) + ADDONS
+        if (files.read(path) == null) save(path, DeviceAddonsFile(addons = addons), DeviceAddonsFile.serializer())
+    }
+
+    /** Replaces [slot]'s addon list with [addons], a change made here: it goes up on the next [syncAddons]. */
+    fun setAddons(slot: Int, addons: List<DeviceAddon>) {
+        val owner = addonsSlot(slot)
+        val file = addonsFile(owner)
+        if (file.addons == addons) return
+        save(DeviceProfile.folderOf(owner) + ADDONS, file.copy(addons = addons, pending = true), DeviceAddonsFile.serializer())
+    }
+
+    /**
+     * Brings [slot]'s addons in step with the website, as the TV does: a change made here goes up
+     * first, as the version after the one last agreed (merged three ways if the website's list
+     * moved meanwhile); otherwise the website's list replaces this one, unless nobody ever set
+     * one there, when this one goes up. An empty website list never wipes the one here. True
+     * when the list here changed.
+     */
+    suspend fun syncAddons(slot: Int): Boolean {
+        val owner = addonsSlot(slot)
+        val profile = profileFor(owner) ?: return false
+        val token = profileToken(profile.id)
+        val path = DeviceProfile.folderOf(owner) + ADDONS
+        val file = addonsFile(owner)
+        if (file.pending) {
+            // Never agreed with this website: what it holds is the version to follow, merged with
+            // what was added here (nothing here is a removal from its list).
+            val sent = pushAddons(profile.id, token, file)
+            save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false), DeviceAddonsFile.serializer())
+            return sent.second != file.addons
+        }
+        val body = client.addons(profile.id, token)
+        val theirs = body.addons.map { DeviceAddon(it.manifestUrl, it.enabled, it.name?.takeIf(String::isNotBlank)) }
+        val everSet = body.updatedAt != null || body.addons.isNotEmpty()
+        if (!everSet || theirs.isEmpty()) {
+            if (file.addons.isNotEmpty() && !everSet) {
+                val sent = pushAddons(profile.id, token, file.copy(agreedVersion = body.version))
+                save(path, file.copy(agreed = sent.second, agreedVersion = sent.first, pending = false), DeviceAddonsFile.serializer())
+            }
+            return false
+        }
+        save(path, DeviceAddonsFile(addons = theirs, agreedVersion = body.version, agreed = theirs), DeviceAddonsFile.serializer())
+        return theirs != file.addons
+    }
+
+    /**
+     * Sends [file]'s list as the version after the one agreed; on a conflict, or when this device
+     * never agreed a version with the website, merges with the website's list first.
+     */
+    private suspend fun pushAddons(profileId: String, token: String?, file: DeviceAddonsFile): Pair<Int, List<DeviceAddon>> {
+        if (file.agreedVersion != null) {
+            try {
+                val saved = client.putAddons(profileId, token, file.addons.map { WebsiteAddon(it.manifestUrl, it.enabled, it.name) }, file.agreedVersion)
+                return saved.version to file.addons
+            } catch (e: FetchWebsiteException) {
+                if (!e.isVersionConflict) throw e
+            }
+        }
+        val current = client.addons(profileId, token)
+        val theirs = current.addons.map { DeviceAddon(it.manifestUrl, it.enabled, it.name?.takeIf(String::isNotBlank)) }
+        val merged = FetchWebsiteListMerge.merge(
+            base = file.agreed.orEmpty(),
+            local = file.addons,
+            remote = theirs,
+            key = { addonKey(it.manifestUrl) },
+            mergeEntry = { was, ours, theirs2 ->
+                theirs2.copy(
+                    manifestUrl = ours.manifestUrl,
+                    enabled = FetchWebsiteListMerge.pick(was?.enabled, ours.enabled, theirs2.enabled, was != null),
+                    name = theirs2.name ?: ours.name
+                )
+            }
+        )
+        val saved = client.putAddons(profileId, token, merged.map { WebsiteAddon(it.manifestUrl, it.enabled, it.name) }, current.version)
+        return saved.version to merged
+    }
+
+    private fun addonsFile(slot: Int): DeviceAddonsFile =
+        load(DeviceProfile.folderOf(slot) + ADDONS, DeviceAddonsFile.serializer()) ?: DeviceAddonsFile()
+
+    // --- Home layout and settings ---
+
+    fun homeLayout(slot: Int): DeviceHomeLayout = load(DeviceProfile.folderOf(slot) + HOME_LAYOUT, DeviceHomeLayout.serializer()) ?: DeviceHomeLayout()
+
+    fun settings(slot: Int): DeviceSettings = load(DeviceProfile.folderOf(slot) + SETTINGS, DeviceSettings.serializer()) ?: DeviceSettings()
+
+    /** Reads [slot]'s Home layout and synced settings from the website; true when either changed here. */
+    suspend fun pullLayoutAndSettings(slot: Int): Boolean {
+        val profile = profileFor(slot) ?: return false
+        val token = profileToken(profile.id)
+        val layout = client.homeLayout(profile.id, token).let { DeviceHomeLayout(it.rows, it.version) }
+        val settings = client.tvSettings(profile.id, token).let { DeviceSettings(it.settings, it.version) }
+        val changed = layout != homeLayout(slot) || settings != settings(slot)
+        save(DeviceProfile.folderOf(slot) + HOME_LAYOUT, layout, DeviceHomeLayout.serializer())
+        save(DeviceProfile.folderOf(slot) + SETTINGS, settings, DeviceSettings.serializer())
+        return changed
+    }
+
+    /** Tells the website which build this is and how the last sync went, for its overview. */
+    suspend fun report(appVersion: String, slot: Int, error: Throwable?) {
+        if (!isPaired) return
+        try {
+            client.reportSync(appVersion, "tvos", error == null, error?.message, knownProfileId(slot))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Only an overview; never worth failing a sync for.
+        }
+    }
+
+    // --- Storage ---
+
+    private fun clearProfileFiles(slot: Int) {
+        if (slot == DeviceProfile.PRIMARY_SLOT) {
+            listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).forEach { files.write(it, null) }
+        } else {
+            listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).forEach { files.write(DeviceProfile.folderOf(slot) + it, null) }
+        }
+    }
+
+    private fun saveProfiles(file: DeviceProfilesFile) {
+        profilesFile = file
+        save(PROFILES, file, DeviceProfilesFile.serializer())
+    }
+
+    private fun <T> load(path: String, serializer: KSerializer<T>): T? =
+        files.read(path)?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() }
+
+    private fun <T> save(path: String, value: T, serializer: KSerializer<T>) = files.write(path, json.encodeToString(serializer, value))
+
+    private fun <T> readSecret(key: String, serializer: KSerializer<T>): T? =
+        secrets.read(key)?.let { text -> runCatching { json.decodeFromString(serializer, text) }.getOrNull() }
+
+    private fun <T> writeSecret(key: String, value: T, serializer: KSerializer<T>) = secrets.write(key, json.encodeToString(serializer, value))
+
+    companion object {
+        const val PROFILES = "profiles.json"
+        const val ADDONS = "addons.json"
+        const val HOME_LAYOUT = "home-layout.json"
+        const val SETTINGS = "synced-settings.json"
+
+        /** Each profile's watch progress, the desktop's progress.json. */
+        const val PROGRESS = "progress.json"
+
+        private const val SESSION_KEY = "website.session"
+        private const val TOKEN_PREFIX = "website.profile-token."
+
+        /** The website's profile tokens last 12 h; this device trusts one for 11, as the TV does. */
+        const val TOKEN_TRUST_MS = 11 * 60 * 60 * 1000L
+
+        /** What two addon addresses are compared by: without the manifest path or a trailing slash, lowercased. */
+        fun addonKey(url: String): String {
+            val trimmed = url.trim().trimEnd('/')
+            val queryStart = trimmed.indexOf('?')
+            val path = if (queryStart >= 0) trimmed.substring(0, queryStart) else trimmed
+            val query = if (queryStart >= 0) trimmed.substring(queryStart) else ""
+            val clean = if (path.endsWith("/manifest.json", ignoreCase = true)) path.dropLast("/manifest.json".length).trimEnd('/') else path
+            return (clean + query).lowercase()
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package com.fetch.tv.core.streams.ranking
 
+import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.domain.model.Stream
 import kotlin.math.ceil
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,7 @@ object PreferNextTime {
         streams: List<Stream>,
         rules: StreamRankingRules,
         device: DeviceDecodeCapabilities,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = currentTimeMillis()
     ) {
         val best = StreamRanker.best(streams, rules, device) ?: return
         if (best.stream.stableKey() == picked.stableKey()) return
@@ -68,7 +69,7 @@ object PreferNextTime {
     }
 
     /** Hands the waiting suggestions to the caller once, if they are recent enough to still make sense. */
-    fun take(maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()): PendingPreference? {
+    fun take(maxAgeMs: Long, nowMs: Long = currentTimeMillis()): PendingPreference? {
         val pending = mutablePending.value ?: return null
         mutablePending.value = null
         return pending.takeIf { nowMs - it.recordedAtMs <= maxAgeMs }

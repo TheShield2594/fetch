@@ -1,6 +1,8 @@
 package com.fetch.tv.core.streams.ranking
 
 import androidx.compose.runtime.Immutable
+import com.fetch.tv.core.util.formatOneDecimal
+import com.fetch.tv.core.util.formatWhole
 
 enum class StreamResolution(val height: Int, val label: String) {
     UHD_2160(2160, "4K"),
@@ -111,7 +113,7 @@ data class StreamDescriptor(
 
         fun formatSize(bytes: Long): String {
             val gb = bytes / 1_073_741_824.0
-            return if (gb >= 1.0) "%.1f GB".format(gb) else "%d MB".format(bytes / 1_048_576)
+            return if (gb >= 1.0) "${formatOneDecimal(gb)} GB" else "${formatWhole(bytes / 1_048_576)} MB"
         }
     }
 }

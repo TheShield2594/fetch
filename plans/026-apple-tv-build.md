@@ -106,10 +106,16 @@ no code; replacing an API is a separate step from the move.
   moving back whatever failed to compile for tvOS until it settled (four rounds). Includes
   watch-sync files (`data/website/FetchWebsite{CollectionsMerge,ContentIds,ListMerge,TrackingModels}.kt`,
   `WatchProgress.kt`), with no code changes; `docs/architecture/watch-sync.md` names both source sets.
-- [ ] **2b. Small replacements**, which unblock most of what's left by cascade:
-  `"%.1f".format` (`StreamDescriptor`), `System.currentTimeMillis()` (`PreferNextTime`),
-  `@Volatile` (`YouTubeModels`, use `kotlin.concurrent.Volatile`), `Locale` case folding
-  (`StreamTitleParser`), then retry the move loop.
+- [x] **2b. Small replacements.** `core/util/Platform.kt` adds `expect` `currentTimeMillis()`,
+  `formatOneDecimal()` and `formatWhole()`. The JVM actuals are the exact calls they replace
+  (`System.currentTimeMillis()`, `"%.1f".format`, `"%d".format`), so Android and desktop output
+  is unchanged, including the locale's decimal comma. The Apple actuals (`appleMain`, using
+  `NSNumberFormatter` with half-up rounding and no grouping) compile but are untested until
+  CI has a Mac. Also: `kotlin.concurrent.Volatile` in `YouTubeModels`, `lowercase()` for
+  `lowercase(Locale.ROOT)` (identical), and `YouTubeSignInId` moved out of `YouTubeApiClient.kt`
+  into its own file. The move loop then moved `StreamDescriptor`, `PlainSpecLine`,
+  `YouTubeModels` and `YouTubeFeedFilter`. Not, as hoped, `StreamTitleParser`, `PreferNextTime`
+  or the models: they cascade from 2d and 2e, so those two unblock the core.
 - [ ] **2c. `java.time` → kotlinx-datetime** (`EpisodeReleaseDateParser`, which `Meta` needs, and the rest).
 - [ ] **2d. DTOs: Moshi → kotlinx.serialization**. Every mapper, and through them `Meta`,
   `Stream`, `CatalogRow`, `Subtitle`, waits on this.

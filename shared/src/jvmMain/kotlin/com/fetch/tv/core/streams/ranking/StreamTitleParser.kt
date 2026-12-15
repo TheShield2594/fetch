@@ -1,7 +1,6 @@
 package com.fetch.tv.core.streams.ranking
 
 import com.fetch.tv.domain.model.Stream
-import java.util.Locale
 
 /**
  * Turns the free-form strings addons put in `name`, `title` and `description`
@@ -239,7 +238,7 @@ object StreamTitleParser {
         // Addons that list both a file and a pack size put the file size first.
         return SIZE.findAll(text).mapNotNull { match ->
             val value = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
-            val multiplier = when (match.groupValues[2].lowercase(Locale.ROOT)) {
+            val multiplier = when (match.groupValues[2].lowercase()) {
                 "tb" -> 1_099_511_627_776.0
                 "gb", "gib" -> 1_073_741_824.0
                 else -> 1_048_576.0

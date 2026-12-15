@@ -64,9 +64,6 @@ data class YouTubeStoredAuth(
     val identity: YouTubeSignInId get() = YouTubeSignInId(location, refreshToken, pageId)
 }
 
-/** A sign-in and the channel it acts as; two reads with the same identity are the same account. */
-data class YouTubeSignInId(val location: Any?, val refreshToken: String?, val pageId: String?)
-
 /**
  * Where [YouTubeApiClient] keeps the sign-in. Each write names the sign-in it was worked out from
  * and is dropped if that place no longer holds it (same [YouTubeStoredAuth.location], same

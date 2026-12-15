@@ -1,6 +1,7 @@
 package com.fetch.tv.data.youtube
 
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 
 /** One video tile from a YouTube feed, search result or shelf. */
 data class YouTubeVideo(

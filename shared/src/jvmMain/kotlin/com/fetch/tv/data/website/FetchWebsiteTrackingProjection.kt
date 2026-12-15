@@ -1,13 +1,12 @@
 package com.fetch.tv.data.website
 
 import com.fetch.tv.core.tracking.selectPreferredTrackingNextUpSeeds
+import com.fetch.tv.core.util.parseIsoInstantMillis
 import com.fetch.tv.domain.model.LibraryEntry
 import com.fetch.tv.domain.model.LibraryListPrivacy
 import com.fetch.tv.domain.model.LibraryListTab
 import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.domain.model.WatchedItem
-import java.time.Instant
-import java.time.OffsetDateTime
 
 /**
  * What the website holds for one of its profiles, as last read by this device. Shared by the TV
@@ -45,9 +44,7 @@ const val FETCH_WEBSITE_RESUME_POINTS_NEVER_FINISHED = 1f
 
 fun fetchWebsiteTimestamp(value: String?): Long {
     if (value.isNullOrBlank()) return 0L
-    return runCatching { Instant.parse(value).toEpochMilli() }
-        .recoverCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
-        .getOrDefault(0L)
+    return parseIsoInstantMillis(value) ?: 0L
 }
 
 /**

@@ -1,12 +1,9 @@
 package com.fetch.tv.data.mdblist
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatterBuilder
-import java.time.temporal.ChronoField
+import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.core.util.parseIsoLocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -35,21 +32,18 @@ fun JsonObject.integer(vararg names: String): Int? = number(*names)
 
 fun JsonObject.flag(name: String): Boolean? = (get(name) as? JsonPrimitive)?.booleanOrNull
 
-private val mdbListLocalTimestamp = DateTimeFormatterBuilder()
-    .appendPattern("yyyy-MM-dd HH:mm:ss")
-    .optionalStart()
-    .appendFraction(ChronoField.NANO_OF_SECOND, 1, 9, true)
-    .optionalEnd()
-    .toFormatter()
-
 /**
  * An MDBList time in epoch milliseconds: ISO-8601 with a zone or offset, or `yyyy-MM-dd HH:mm:ss[.f]`
  * in UTC; null for anything else.
  */
-fun mdbListTimestampMillis(value: String): Long? = runCatching { Instant.parse(value).toEpochMilli() }
-    .recoverCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }
-    .recoverCatching { LocalDateTime.parse(value, mdbListLocalTimestamp).toInstant(ZoneOffset.UTC).toEpochMilli() }
-    .getOrNull()
+fun mdbListTimestampMillis(value: String): Long? = parseIsoInstantMillis(value) ?: parseMdbListLocalTimestampUtcMillis(value)
+
+/**
+ * `yyyy-MM-dd HH:mm:ss[.f]` (one to nine fraction digits) read as UTC, in epoch milliseconds; null
+ * for anything else. On the JVM, the java.time formatter it always was; IsoTimeParityTest holds
+ * the portable version to it.
+ */
+internal expect fun parseMdbListLocalTimestampUtcMillis(value: String): Long?
 
 /**
  * As [mdbListTimestampMillis], else the date its first ten characters name, at midnight UTC. For
@@ -57,7 +51,7 @@ fun mdbListTimestampMillis(value: String): Long? = runCatching { Instant.parse(v
  * dates, so one odd value doesn't fail a whole answer.
  */
 fun mdbListDateMillis(value: String): Long? = mdbListTimestampMillis(value)
-    ?: runCatching { LocalDate.parse(value.take(10)).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull()
+    ?: parseIsoLocalDate(value.take(10))?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds()
 
 /** A poster or backdrop: a full URL as given, a TMDB path at [size], or null. */
 fun mdbListImageUrl(value: String?, size: String): String? = when {

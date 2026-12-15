@@ -1,6 +1,6 @@
 package com.fetch.tv.data.website
 
-import java.time.Instant
+import com.fetch.tv.core.util.epochMillisToIsoInstant
 import java.util.concurrent.ConcurrentHashMap
 
 /** A title finished on this TV, shown as watched on slot [slot] until the website shows it too. */
@@ -84,7 +84,7 @@ fun FetchWebsiteTrackingSnapshot.withPendingWatch(watch: PendingWebsiteWatch): F
         listOf(
             WatchedTargetEdit(
                 target = watch.target,
-                watchedAt = Instant.ofEpochMilli(watch.watchedAtMs).toString(),
+                watchedAt = epochMillisToIsoInstant(watch.watchedAtMs),
                 name = watch.name,
                 poster = watch.poster
             )

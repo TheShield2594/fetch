@@ -196,6 +196,9 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
   `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
 - Shared (TV + desktop): `shared/src/{commonMain,jvmMain}/kotlin/com/fetch/tv/data/website/*`,
   `shared/.../domain/model/WatchProgress.kt`
+  and the timestamps they read and write: `shared/src/*/kotlin/com/fetch/tv/core/util/IsoTime*.kt`
+  (`fetchWebsiteTimestamp`, `addedAt`, a pending watch's `watchedAt`). On Android and desktop
+  these are the java.time calls they always were; `IsoTimeParityTest` holds the tvOS versions to them.
 - TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository,PendingWebsiteUnwatches}.kt`,
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
   `app/.../data/repository/WatchProgressRepositoryImpl.kt` (manual marks and unmarks),
@@ -213,7 +216,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*' --tests '*IsoTimeParity*'
 ```
 
 ```bash

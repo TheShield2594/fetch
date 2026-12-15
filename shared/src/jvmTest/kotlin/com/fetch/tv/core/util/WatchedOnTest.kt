@@ -3,6 +3,8 @@ package com.fetch.tv.core.util
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.toKotlinTimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -43,9 +45,9 @@ class WatchedOnTest {
         val zone = ZoneId.of("America/Chicago")
         assertEquals(
             Instant.parse("2024-03-09T18:00:00Z").toEpochMilli(),
-            watchedAtFor(WatchedWhen.On(LocalDate.of(2024, 3, 9)), null, now, zone)
+            watchedAtFor(WatchedWhen.On(LocalDate.of(2024, 3, 9).toKotlinLocalDate()), null, now, zone.toKotlinTimeZone())
         )
-        assertEquals(now, watchedAtFor(WatchedWhen.On(LocalDate.of(2026, 11, 14)), null, now, zone))
+        assertEquals(now, watchedAtFor(WatchedWhen.On(LocalDate.of(2026, 11, 14).toKotlinLocalDate()), null, now, zone.toKotlinTimeZone()))
     }
 
     @Test

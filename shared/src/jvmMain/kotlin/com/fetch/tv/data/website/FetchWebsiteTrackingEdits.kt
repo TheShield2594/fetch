@@ -1,8 +1,8 @@
 package com.fetch.tv.data.website
 
+import com.fetch.tv.core.util.nowIsoInstant
 import com.fetch.tv.domain.model.LibraryEntryInput
 import com.fetch.tv.domain.model.WatchProgress
-import java.time.Instant
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -77,7 +77,7 @@ fun FetchWebsiteTrackingSnapshot.withListMembership(
     val added = WebsiteListItem(
         type = type,
         imdbId = imdbId,
-        addedAt = Instant.now().toString(),
+        addedAt = nowIsoInstant(),
         title = input.title,
         metadata = WebsiteListItemMetadata(name = input.title, poster = input.poster, year = input.year)
     )

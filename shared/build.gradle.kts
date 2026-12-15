@@ -33,6 +33,7 @@ kotlin {
             api(libs.androidx.compose.runtime.annotation)
             api(libs.coroutines.core)
             api(libs.kotlinx.serialization.json)
+            api(libs.kotlinx.datetime)
         }
         jvmMain.dependencies {
             api(libs.javax.inject)

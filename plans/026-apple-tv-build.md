@@ -116,7 +116,25 @@ no code; replacing an API is a separate step from the move.
   into its own file. The move loop then moved `StreamDescriptor`, `PlainSpecLine`,
   `YouTubeModels` and `YouTubeFeedFilter`. Not, as hoped, `StreamTitleParser`, `PreferNextTime`
   or the models: they cascade from 2d and 2e, so those two unblock the core.
-- [ ] **2c. `java.time` → kotlinx-datetime** (`EpisodeReleaseDateParser`, which `Meta` needs, and the rest).
+- [x] **2c. `java.time` → kotlinx-datetime (0.8.0).** The parsing and printing primitives
+  are `expect` functions in `core/util/IsoTime.kt` (plus MDBList's local timestamp). On the
+  JVM each is the java.time call it replaced, so what Android and desktop accept and write is
+  unchanged, the watch-sync timestamps included. The tvOS versions are plain kotlinx-datetime in
+  `commonMain` (`IsoTimePortable.kt`, `MdbListTimestampPortable.kt`), so `IsoTimeParityTest`
+  runs them on the JVM against java.time over 70-odd inputs; they match on every one. It found
+  two gaps that the portable code now covers: java.time reads a `+01` offset, and its SMART
+  resolver clamps a day past the month's end, reads `24:00:00` as the next midnight, and
+  rejects year 0.
+  - The rules moved to `commonMain` on kotlinx types: `releaseLocalDate`, `releaseInstant`,
+    `isReleaseAired` (`EpisodeReleaseDates.kt`), `WatchedOn.kt`, `MdbListValues.kt`.
+  - The java.time functions the apps call (`parseEpisodeReleaseLocalDate`,
+    `isEpisodeReleaseAired`, `parseEpisodeReleaseInstant`) stay in `jvmMain` as one-line
+    wrappers, so no TV or desktop call site changed. The exception is `WatchedWhen.On`, now
+    holding a kotlinx `LocalDate`, which `MarkWatchedOnDialog` converts.
+  - `ReleaseInfoUtils.kt` is still java.time. It extends `MetaPreview`, which waits on 2d;
+    move it and give it kotlinx types then.
+  - One edge is now more lenient: `releaseWatchedAt` with a date whose epoch milliseconds
+    overflow a Long clamps (kotlinx) where java.time threw. No real release date is that far out.
 - [ ] **2d. DTOs: Moshi → kotlinx.serialization**. Every mapper, and through them `Meta`,
   `Stream`, `CatalogRow`, `Subtitle`, waits on this.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and

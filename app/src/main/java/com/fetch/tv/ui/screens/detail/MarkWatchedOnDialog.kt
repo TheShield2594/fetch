@@ -30,6 +30,7 @@ import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.theme.FetchTheme
 import java.time.LocalDate
 import java.time.format.TextStyle
+import kotlinx.datetime.toKotlinLocalDate
 
 /** How far back the date picker goes. */
 private const val PICKER_YEARS_BACK = 80L
@@ -113,7 +114,7 @@ internal fun MarkWatchedOnDialog(
                 onStep = { step -> set(picked.plusYears(step.toLong())) }
             )
             DetailButton(
-                onClick = { onConfirm(WatchedWhen.On(picked)) },
+                onClick = { onConfirm(WatchedWhen.On(picked.toKotlinLocalDate())) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.watched_on_confirm))

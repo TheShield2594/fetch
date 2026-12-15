@@ -1,9 +1,10 @@
 package com.fetch.tv.core.util
 
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZoneOffset
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 /**
  * "Mark watched on…" — logging a watch at a time other than now, for something watched before it
@@ -35,18 +36,20 @@ fun watchedAtFor(
     whenWatched: WatchedWhen,
     released: String?,
     now: Long,
-    zone: ZoneId = ZoneId.systemDefault()
+    zone: TimeZone = TimeZone.currentSystemDefault()
 ): Long = when (whenWatched) {
     WatchedWhen.Unknown -> now
     is WatchedWhen.At -> whenWatched.epochMs.coerceAtMost(now)
-    is WatchedWhen.On -> whenWatched.date.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli().coerceAtMost(now)
+    is WatchedWhen.On -> LocalDateTime(whenWatched.date, NOON).toInstant(zone).toEpochMilliseconds().coerceAtMost(now)
     WatchedWhen.ReleaseDate -> releaseWatchedAt(released, now) ?: now
 }
 
 /** Noon UTC on the day [released] names, or null when it names none or hasn't come yet. */
 fun releaseWatchedAt(released: String?, now: Long): Long? {
-    val releasedAt = parseEpisodeReleaseInstant(released)?.toEpochMilli() ?: return null
+    val releasedAt = releaseInstant(released)?.toEpochMilliseconds() ?: return null
     if (releasedAt > now) return null
-    val day = parseEpisodeReleaseLocalDate(released) ?: return null
-    return day.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC).toEpochMilli().coerceAtMost(now)
+    val day = releaseLocalDate(released) ?: return null
+    return LocalDateTime(day, NOON).toInstant(TimeZone.UTC).toEpochMilliseconds().coerceAtMost(now)
 }
+
+private val NOON = LocalTime(12, 0)

@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phase 1 done (Android unit tests not run locally; see the phase 1 note)
+- **Status**: IN PROGRESS: phase 1 done, phase 2 under way (see its progress list)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -93,6 +93,32 @@ before; KSP still generates the 98 Moshi adapters; `shared-jvm.jar` is Java 11 b
 Move files from `jvmMain` to `commonMain` one package at a time, replacing JVM-only APIs. Tests
 move to `commonTest` with them where they use no JVM APIs, so they also run on tvOS later.
 
+### Progress
+
+Each step is its own commit, with `:shared:compileKotlinTvosArm64`, `:shared:jvmTest`,
+`:desktop:test` and `:app:compileDebugKotlin` green. Moving a file between source sets changes
+no code; replacing an API is a separate step from the move.
+
+- [x] **2a. Move what needs no change.** `tvosArm64()`/`tvosSimulatorArm64()` added (see
+  phase 4), the three multiplatform dependencies (Compose runtime annotations, coroutines,
+  kotlinx.serialization) moved to `commonMain`, and the 66 files that compile for tvOS as they
+  are moved there; 67 stay in `jvmMain`. Found by moving every file without a JVM import, then
+  moving back whatever failed to compile for tvOS until it settled (four rounds). Includes
+  watch-sync files (`data/website/FetchWebsite{CollectionsMerge,ContentIds,ListMerge,TrackingModels}.kt`,
+  `WatchProgress.kt`), with no code changes; `docs/architecture/watch-sync.md` names both source sets.
+- [ ] **2b. Small replacements**, which unblock most of what's left by cascade:
+  `"%.1f".format` (`StreamDescriptor`), `System.currentTimeMillis()` (`PreferNextTime`),
+  `@Volatile` (`YouTubeModels`, use `kotlin.concurrent.Volatile`), `Locale` case folding
+  (`StreamTitleParser`), then retry the move loop.
+- [ ] **2c. `java.time` → kotlinx-datetime** (`EpisodeReleaseDateParser`, which `Meta` needs, and the rest).
+- [ ] **2d. DTOs: Moshi → kotlinx.serialization**. Every mapper, and through them `Meta`,
+  `Stream`, `CatalogRow`, `Subtitle`, waits on this.
+- [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
+  `StreamAutoPlaySelection` wait on this.
+- [ ] **2f. The rest** of the table below (hashing, Base64, `Normalizer`, URLs, UUID, I/O).
+- [ ] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`), so they also run on tvOS once
+  CI has a Mac. Until then they stay in `jvmTest`, which still exercises the `commonMain` code.
+
 Moving a file to `commonMain` must not hide it from tests that read sources by path.
 `SyncedSettingsSchemaTest.codeFiles()` already scans both `commonMain` and `jvmMain`; if
 `TvSyncDefaults.kt` moves, update its `DEFAULTS_PATH` and the matching input in
@@ -162,9 +188,11 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 
 ## Phase 4 — tvOS targets and the XCFramework
 
-1. Add `tvosArm64()` (device) and `tvosSimulatorArm64()` to `:shared`, only when
-   `HostManager.hostIsMac` (or a `-Pfetch.appleTargets=true` property), so Linux and Windows
-   builds don't see them.
+1. ~~Add `tvosArm64()` and `tvosSimulatorArm64()` to `:shared`, Mac only.~~ Done in phase 2,
+   on every host: Kotlin compiles Apple libraries on Linux, and only linking and the tvOS tests
+   need a Mac. Phase 2 needed them early. With the JVM target alone, `commonMain` is compiled
+   only for the JVM, so nothing stops a JVM-only API landing there. Only the framework and
+   link tasks below should be Mac-only.
 2. Produce `FetchShared.xcframework` with the Kotlin `XCFramework` DSL. Export only a narrow
    façade (addon client, ranking, parsing, models), not every class, to keep Swift's view and
    the binary small.

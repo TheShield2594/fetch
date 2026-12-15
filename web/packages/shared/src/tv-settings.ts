@@ -1382,7 +1382,7 @@ export type TvThemePreview = {
 
 /**
  * Each built-in theme's colours as the TV draws them, for the Appearance
- * preview. Copied from `BrandPalette.kt` (shared/src/jvmMain/kotlin/com/fetch/tv/
+ * preview. Copied from `BrandPalette.kt` (shared/src/commonMain/kotlin/com/fetch/tv/
  * ui/brand: `Fetch`, `Ocean`, `Emerald`, `Amber`, `White`: background,
  * backgroundCard, accent, onAccent, focusBackground), which `ThemeColors.kt`
  * reads; keep them in step. `CUSTOM` is the Custom theme's untinted ground

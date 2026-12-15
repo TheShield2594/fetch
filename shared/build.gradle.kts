@@ -4,9 +4,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Stremio addon protocol (DTOs, mappers, Retrofit API), the domain models, and stream parsing
 // and ranking. Nothing here may depend on the Android SDK.
 //
-// A Kotlin Multiplatform module with only a JVM target for now: everything lives in jvmMain.
-// Code moves to commonMain as it sheds JVM-only APIs, so the Apple TV app can use it too
-// (plans/026-apple-tv-build.md). Android and desktop consume the JVM target as before.
+// A Kotlin Multiplatform module (plans/026-apple-tv-build.md). Android and desktop consume the
+// JVM target as before. commonMain holds what the Apple TV app can use too; jvmMain holds what
+// still needs a JVM-only API, and code moves out of it as those are replaced.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
@@ -21,13 +21,21 @@ kotlin {
         }
     }
 
+    // Compiling these needs no Mac: Kotlin builds Apple libraries on Linux too, and only
+    // linking an app or running the tvOS tests needs one. Compiling them is also what stops
+    // JVM-only APIs reaching commonMain: with the JVM target alone, nothing checks it.
+    tvosArm64()
+    tvosSimulatorArm64()
+
     sourceSets {
-        jvmMain.dependencies {
+        commonMain.dependencies {
             // @Immutable / @Stable only; the full Compose runtime stays out of this module.
             api(libs.androidx.compose.runtime.annotation)
-            api(libs.javax.inject)
             api(libs.coroutines.core)
             api(libs.kotlinx.serialization.json)
+        }
+        jvmMain.dependencies {
+            api(libs.javax.inject)
             api(libs.okhttp)
             api(libs.retrofit)
             api(libs.retrofit.moshi)

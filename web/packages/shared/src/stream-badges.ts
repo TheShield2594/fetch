@@ -10,7 +10,7 @@
  *
  * This is a port of the TV's `StreamBadgeRules`, `StreamBadgeRulesParser` and
  * the parts of `RegexGuard` that decide what the TV keeps
- * (shared/src/jvmMain/kotlin/com/fetch/tv/core/streams/), so a pack imported here
+ * (shared/src/{commonMain,jvmMain}/kotlin/com/fetch/tv/core/streams/), so a pack imported here
  * is stored exactly as the TV would store it.
  */
 

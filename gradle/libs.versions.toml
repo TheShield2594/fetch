@@ -61,8 +61,12 @@ mockk = "1.14.13"
 robolectric = "4.18.1"
 # Linear-time regex for user- and third-party-authored patterns (badges, auto-play): #1025.
 re2j = "1.9"
+# tvOS only: the Apple TV app's HTTP client (Darwin engine). Not on the JVM: its OkHttp engine needs OkHttp 5.
+ktor = "3.6.2"
 
 [libraries]
+ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", version.ref = "ktor" }
 re2j = { group = "com.google.re2j", name = "re2j", version.ref = "re2j" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }

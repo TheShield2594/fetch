@@ -23,7 +23,7 @@ import com.fetch.desktop.AppState
 import com.fetch.desktop.CatalogRow
 import com.fetch.desktop.Screen
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.data.toPreview
 import com.fetch.desktop.home.ReadyTonight
 import com.fetch.desktop.home.ReadyTonight.bestMatchKey

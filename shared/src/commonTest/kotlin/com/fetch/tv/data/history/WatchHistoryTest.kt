@@ -1,10 +1,10 @@
-package com.fetch.desktop.data
+package com.fetch.tv.data.history
 
 import com.fetch.tv.domain.model.Video
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WatchHistoryTest {
 
@@ -39,7 +39,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `a finished episode becomes Next Up for the following one, across seasons`() {
+    fun `a finished episode becomes Next Up for the following one - across seasons`() {
         var file = WatchHistory.record(ProgressFile(), show(ep(1, 2)), 2_850_000, 3_000_000, now = 1)
         val next = WatchHistory.continueWatching(file).single()
         assertTrue(next.upNext)
@@ -47,7 +47,7 @@ class WatchHistoryTest {
         assertNull(WatchHistory.resumeSeconds(file, "tt1:2:1"))
 
         file = WatchHistory.record(file, show(ep(2, 1)), 2_900_000, 3_000_000, now = 2)
-        assertTrue("the last episode leaves nothing next", WatchHistory.continueWatching(file).isEmpty())
+        assertTrue(WatchHistory.continueWatching(file).isEmpty(), "the last episode leaves nothing next")
     }
 
     @Test
@@ -59,7 +59,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `one entry per show, the latest episode wins`() {
+    fun `one entry per show - the latest episode wins`() {
         var file = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 600_000, 3_000_000, now = 1)
         file = WatchHistory.record(file, show(ep(1, 2)), 900_000, 3_000_000, now = 2)
         assertEquals(listOf("tt1:1:2"), file.entries.map { it.videoId })
@@ -96,7 +96,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `marking a movie watched removes it from Continue Watching, unwatching keeps the rest`() {
+    fun `marking a movie watched removes it from Continue Watching - unwatching keeps the rest`() {
         var file = WatchHistory.record(ProgressFile(), movie, 1_800_000, 6_000_000, now = 1)
         file = WatchHistory.setWatched(file, movie, listOf("tt9"), watched = true, now = 2)
         assertTrue(WatchHistory.continueWatching(file).isEmpty())
@@ -117,7 +117,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `finished titles are remembered newest first, one per show`() {
+    fun `finished titles are remembered newest first - one per show`() {
         var file = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_900_000, 3_000_000, now = 1)
         file = WatchHistory.record(file, movie, 5_900_000, 6_000_000, now = 2)
         file = WatchHistory.record(file, show(ep(1, 2)), 2_900_000, 3_000_000, now = 3)
@@ -126,7 +126,7 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `reaching the credits finishes an episode before 90 percent (#758)`() {
+    fun `reaching the credits finishes an episode before 90 percent - issue 758`() {
         // 85% of 50 minutes, 7.5 minutes left: unfinished by the plain rule.
         val plain = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_550_000, 3_000_000, now = 1)
         assertTrue("tt1:1:1" !in plain.watched)
@@ -136,9 +136,22 @@ class WatchHistoryTest {
     }
 
     @Test
-    fun `Up Next moving on finishes an episode wherever it stopped (#758)`() {
+    fun `Up Next moving on finishes an episode wherever it stopped - issue 758`() {
         val file = WatchHistory.record(ProgressFile(), show(ep(1, 1)), 2_400_000, 3_000_000, now = 1, movedOn = true)
         assertTrue("tt1:1:1" in file.watched)
         assertTrue(file.entries.single().upNext)
+    }
+
+    @Test
+    fun `a remote percentage resumes at one decimal - rounded half up as on the JVM`() {
+        fun start(percent: Float) = WatchHistory.resumeStart(
+            ProgressFile(entries = listOf(ProgressEntry("tt9", "movie", "Film", videoId = "tt9", positionMs = 0, durationMs = 0, lastWatched = 1, remotePercent = percent))),
+            "tt9"
+        )
+        assertEquals("42.3%", start(42.25f))
+        assertEquals("37.0%", start(37.05f))
+        assertEquals("50.0%", start(50f))
+        assertNull(start(1f))
+        assertNull(start(95f))
     }
 }

@@ -1,17 +1,17 @@
-package com.fetch.desktop.data
+package com.fetch.tv.data.history
 
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Video
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class AiringRulesTest {
 
-    private val today = LocalDate.of(2026, 11, 3)
+    private val today = LocalDate(2026, 11, 3)
 
     private fun ep(season: Int, episode: Int, released: String? = "2026-01-01") =
         Video(id = "tt1:$season:$episode", title = "E$episode", released = released, thumbnail = null, season = season, episode = episode, overview = null)
@@ -22,7 +22,7 @@ class AiringRulesTest {
         WatchHistory.record(file, show(episodes, video), 2_900_000, 3_000_000, now, fromFurthest)
 
     @Test
-    fun `finishing the last listed episode makes the show caught up, and a new episode brings it back`() {
+    fun `finishing the last listed episode makes the show caught up - and a new episode brings it back`() {
         val season1 = listOf(ep(1, 1), ep(1, 2))
         var file = finish(ProgressFile(), season1, ep(1, 1))
         file = finish(file, season1, ep(1, 2), now = 2)
@@ -35,7 +35,7 @@ class AiringRulesTest {
         assertTrue(back.upNext)
         assertEquals("tt1:2:1", back.videoId)
         assertEquals("2026-11-01", back.airDate)
-        assertEquals("keeps its place by when it was finished", 2L, back.lastWatched)
+        assertEquals(2L, back.lastWatched, "keeps its place by when it was finished")
         assertTrue(file.caughtUp.isEmpty())
     }
 
@@ -45,7 +45,7 @@ class AiringRulesTest {
         val file = finish(ProgressFile(), episodes, ep(1, 1))
         val entry = WatchHistory.continueWatching(file).single()
         assertTrue(WatchHistory.isUpcoming(entry, today))
-        assertFalse("aired once the day comes", WatchHistory.isUpcoming(entry, LocalDate.of(2026, 11, 14)))
+        assertFalse(WatchHistory.isUpcoming(entry, LocalDate(2026, 11, 14)), "aired once the day comes")
     }
 
     @Test
@@ -63,7 +63,7 @@ class AiringRulesTest {
     }
 
     @Test
-    fun `Next Up follows the furthest episode, or the latest for rewatches`() {
+    fun `Next Up follows the furthest episode - or the latest for rewatches`() {
         val episodes = listOf(ep(1, 1), ep(1, 2), ep(1, 3), ep(1, 4))
         val watched = ProgressFile(watched = listOf("tt1:1:1", "tt1:1:2", "tt1:1:3"))
         // Rewatching episode 1 from the start.
@@ -72,7 +72,7 @@ class AiringRulesTest {
     }
 
     @Test
-    fun `a show part-way through an episode isn't touched, and unknown shows are ignored`() {
+    fun `a show part-way through an episode isn't touched - and unknown shows are ignored`() {
         val episodes = listOf(ep(1, 1), ep(1, 2))
         val inProgress = WatchHistory.record(ProgressFile(), show(episodes, ep(1, 1)), 600_000, 3_000_000, 1)
         assertEquals(inProgress, WatchHistory.refreshShow(inProgress, show(episodes + ep(1, 3)), 5))

@@ -1,5 +1,8 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.SourcedSubtitle
+import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonResource
 import com.fetch.tv.domain.model.ContentType

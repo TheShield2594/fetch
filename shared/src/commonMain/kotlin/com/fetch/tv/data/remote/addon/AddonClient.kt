@@ -1,60 +1,65 @@
-package com.fetch.desktop.data
+package com.fetch.tv.data.remote.addon
 
 import com.fetch.tv.core.addon.AddonUrls
 import com.fetch.tv.core.addon.normalizeAddonInstallUrl
 import com.fetch.tv.core.streams.supportsResource
+import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.data.mapper.toDomain
 import com.fetch.tv.data.mapper.toDomainOrNull
-import com.fetch.tv.data.remote.api.AddonApi
-import com.fetch.tv.data.remote.api.addonConverterFactory
+import com.fetch.tv.data.remote.dto.AddonManifestDto
+import com.fetch.tv.data.remote.dto.CatalogResponseDto
+import com.fetch.tv.data.remote.dto.MetaResponseDto
+import com.fetch.tv.data.remote.dto.StreamResponseDto
+import com.fetch.tv.data.remote.dto.SubtitleResponseDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Stream
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
-import retrofit2.Response
-import retrofit2.Retrofit
-import java.util.concurrent.TimeUnit
+import kotlinx.serialization.DeserializationStrategy
 
 /** One addon's answer to a stream request: its streams, or why it gave none. */
 data class AddonStreamResult(val addon: Addon, val streams: List<Stream>, val error: String? = null)
 
-/**
- * Talks to Stremio addons with the same API, DTOs and mappers as the TV app (from :shared).
- */
-class AddonClient(private val api: AddonApi) {
+/** One addon subtitle: its language, link and the addon that offered it. */
+data class SourcedSubtitle(val language: String, val url: String, val addon: String)
 
-    /** Where each request's time and outcome is recorded (Addons › Addon health), as on TV. */
-    var health: com.fetch.desktop.addons.AddonHealthTracker? = null
+/**
+ * Talks to Stremio addons with the DTOs and mappers the TV app uses. The desktop app and the
+ * Apple TV app use it; the Android app keeps its own repositories.
+ */
+class AddonClient(private val transport: AddonTransport) {
+
+    /** Told how each request went (Addons › Addon health), as on TV. */
+    var health: AddonRequestObserver? = null
 
     /** Runs [block] for [addon], recording how it went; an empty answer counts as [AddonRequestOutcome.EMPTY]. */
     private suspend fun <T> tracked(
         addon: Addon,
-        kind: com.fetch.desktop.addons.AddonRequestKind,
+        kind: AddonRequestKind,
         isEmpty: (T) -> Boolean = { false },
         block: suspend () -> T
     ): T {
-        val tracker = health ?: return block()
-        val start = System.currentTimeMillis()
+        val observer = health ?: return block()
+        val start = currentTimeMillis()
         try {
             val result = block()
-            val outcome = if (isEmpty(result)) com.fetch.desktop.addons.AddonRequestOutcome.EMPTY else com.fetch.desktop.addons.AddonRequestOutcome.SUCCESS
-            tracker.record(addon.displayName, outcome, System.currentTimeMillis() - start, kind = kind)
+            val outcome = if (isEmpty(result)) AddonRequestOutcome.EMPTY else AddonRequestOutcome.SUCCESS
+            observer.onRequest(addon.displayName, kind, outcome, currentTimeMillis() - start, null)
             return result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            tracker.record(addon.displayName, com.fetch.desktop.addons.AddonRequestOutcome.ERROR, System.currentTimeMillis() - start, e.message ?: e.javaClass.simpleName, kind)
+            observer.onRequest(addon.displayName, kind, AddonRequestOutcome.ERROR, currentTimeMillis() - start, e.message ?: e::class.simpleName)
             throw e
         }
     }
@@ -63,7 +68,7 @@ class AddonClient(private val api: AddonApi) {
     suspend fun fetchAddon(input: String): Addon {
         val baseUrl = normalizeAddonInstallUrl(input)
             ?: throw IllegalArgumentException("That isn't an addon link. It should start with https:// or stremio://")
-        val manifest = call { api.getManifest(AddonUrls.manifest(baseUrl)) }
+        val manifest = get(AddonUrls.manifest(baseUrl), AddonManifestDto.serializer())
         return manifest.toDomain(baseUrl)
     }
 
@@ -75,14 +80,14 @@ class AddonClient(private val api: AddonApi) {
         extra: Map<String, String> = emptyMap()
     ): List<MetaPreview> {
         val url = AddonUrls.catalog(addon.baseUrl, catalog.apiType, catalog.id, skip = skip, extraArgs = extra)
-        val response = tracked(addon, com.fetch.desktop.addons.AddonRequestKind.CATALOG) { call { api.getCatalog(url) } }
+        val response = tracked(addon, AddonRequestKind.CATALOG) { get(url, CatalogResponseDto.serializer()) }
         return response.metas.mapNotNull { it?.toDomainOrNull(catalog.apiType, addon.baseUrl) }
     }
 
     /** Runs [query] against a catalog that takes the "search" extra. */
     suspend fun search(addon: Addon, catalog: CatalogDescriptor, query: String): List<MetaPreview> {
         val url = AddonUrls.catalog(addon.baseUrl, catalog.apiType, catalog.id, extraArgs = mapOf("search" to query))
-        val response = tracked(addon, com.fetch.desktop.addons.AddonRequestKind.CATALOG) { call { api.getCatalog(url) } }
+        val response = tracked(addon, AddonRequestKind.CATALOG) { get(url, CatalogResponseDto.serializer()) }
         return response.metas.mapNotNull { it?.toDomainOrNull(catalog.apiType, addon.baseUrl) }
     }
 
@@ -101,7 +106,7 @@ class AddonClient(private val api: AddonApi) {
                     try {
                         val (path, query) = AddonUrls.split(addon.baseUrl)
                         val url = "$path/subtitles/${AddonUrls.encode(type)}/${AddonUrls.encode(videoId)}.json$query"
-                        withTimeoutOrNull(timeoutMs) { call { api.getSubtitles(url) } }?.subtitles.orEmpty()
+                        withTimeoutOrNull(timeoutMs) { get(url, SubtitleResponseDto.serializer()) }?.subtitles.orEmpty()
                             .mapNotNull { s ->
                                 val link = s.url?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
                                 SourcedSubtitle((s.lang ?: s.language ?: "").lowercase(), link, addon.displayName)
@@ -119,7 +124,7 @@ class AddonClient(private val api: AddonApi) {
     suspend fun meta(addons: List<Addon>, type: String, id: String): Meta? {
         for (addon in addons.filter { it.enabled && it.supportsResource("meta", type, id) }) {
             try {
-                val meta = tracked(addon, com.fetch.desktop.addons.AddonRequestKind.META) { call { api.getMeta(AddonUrls.meta(addon.baseUrl, type, id)) } }.meta
+                val meta = tracked(addon, AddonRequestKind.META) { get(AddonUrls.meta(addon.baseUrl, type, id), MetaResponseDto.serializer()) }.meta
                 if (meta != null) return meta.toDomain()
             } catch (e: CancellationException) {
                 throw e
@@ -137,26 +142,25 @@ class AddonClient(private val api: AddonApi) {
         videoId: String,
         timeoutMs: Long = STREAM_TIMEOUT_MS
     ): List<AddonStreamResult> = coroutineScope {
-        addons
-            .filter { it.enabled && it.supportsResource("stream", type, videoId) }
+        streamAddons(addons, type, videoId)
             .map { addon ->
                 async {
-                    val start = System.currentTimeMillis()
-                    fun note(outcome: com.fetch.desktop.addons.AddonRequestOutcome, error: String? = null) =
-                        health?.record(addon.displayName, outcome, System.currentTimeMillis() - start, error, com.fetch.desktop.addons.AddonRequestKind.STREAM)
+                    val start = currentTimeMillis()
+                    fun note(outcome: AddonRequestOutcome, error: String? = null) =
+                        health?.onRequest(addon.displayName, AddonRequestKind.STREAM, outcome, currentTimeMillis() - start, error)
                     try {
                         val response = withTimeoutOrNull(timeoutMs) {
-                            call { api.getStreams(AddonUrls.stream(addon.baseUrl, type, videoId)) }
+                            get(AddonUrls.stream(addon.baseUrl, type, videoId), StreamResponseDto.serializer())
                         } ?: return@async AddonStreamResult(addon, emptyList(), "Timed out").also {
-                            note(com.fetch.desktop.addons.AddonRequestOutcome.TIMEOUT, "Timed out")
+                            note(AddonRequestOutcome.TIMEOUT, "Timed out")
                         }
                         val streams = response.streams.orEmpty().map { it.toDomain(addon.displayName, addon.logo) }
-                        note(if (streams.isEmpty()) com.fetch.desktop.addons.AddonRequestOutcome.EMPTY else com.fetch.desktop.addons.AddonRequestOutcome.SUCCESS)
+                        note(if (streams.isEmpty()) AddonRequestOutcome.EMPTY else AddonRequestOutcome.SUCCESS)
                         AddonStreamResult(addon, streams)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        note(com.fetch.desktop.addons.AddonRequestOutcome.ERROR, e.message ?: "Request failed")
+                        note(AddonRequestOutcome.ERROR, e.message ?: "Request failed")
                         AddonStreamResult(addon, emptyList(), e.message ?: "Request failed")
                     }
                 }
@@ -179,10 +183,10 @@ class AddonClient(private val api: AddonApi) {
         timeoutMs: Long = STREAM_TIMEOUT_MS
     ): Flow<AddonStreamResult> = channelFlow {
         streamAddons(addons, type, videoId).forEach { addon ->
-            launch(Dispatchers.IO) {
+            launch {
                 val result = try {
                     val response = withTimeoutOrNull(timeoutMs) {
-                        call { api.getStreams(AddonUrls.stream(addon.baseUrl, type, videoId)) }
+                        get(AddonUrls.stream(addon.baseUrl, type, videoId), StreamResponseDto.serializer())
                     }
                     if (response == null) AddonStreamResult(addon, emptyList(), "Timed out")
                     else AddonStreamResult(addon, response.streams.orEmpty().map { it.toDomain(addon.displayName, addon.logo) })
@@ -196,31 +200,18 @@ class AddonClient(private val api: AddonApi) {
         }
     }
 
-    private suspend fun <T> call(block: suspend () -> Response<T>): T {
-        val response = block()
-        if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code()}")
-        return response.body() ?: throw IllegalStateException("Empty response")
+    /**
+     * GETs [url] and reads it with [addonJson], as Retrofit's converter did: a non-2xx status
+     * throws "HTTP <code>", and so does a 204 or 205, which has no body to read.
+     */
+    private suspend fun <T> get(url: String, deserializer: DeserializationStrategy<T>): T {
+        val response = transport.get(url)
+        if (response.code !in 200..299) throw IllegalStateException("HTTP ${response.code}")
+        if (response.code == 204 || response.code == 205) throw IllegalStateException("Empty response")
+        return addonJson.decodeFromString(deserializer, response.body)
     }
 
     companion object {
         const val STREAM_TIMEOUT_MS = 20_000L
-
-        fun create(httpClient: OkHttpClient = defaultHttpClient()): AddonClient {
-            val retrofit = Retrofit.Builder()
-                // Every AddonApi call passes a full @Url, so this is never used.
-                .baseUrl("https://placeholder.invalid/")
-                .client(httpClient)
-                .addConverterFactory(addonConverterFactory())
-                .build()
-            return AddonClient(retrofit.create(AddonApi::class.java))
-        }
-
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
     }
 }
-
-/** One addon subtitle: its language, link and the addon that offered it. */
-data class SourcedSubtitle(val language: String, val url: String, val addon: String)

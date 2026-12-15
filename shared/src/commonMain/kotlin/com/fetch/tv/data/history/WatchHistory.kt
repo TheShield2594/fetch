@@ -1,9 +1,12 @@
-package com.fetch.desktop.data
+package com.fetch.tv.data.history
 
+import com.fetch.tv.core.util.formatFixed
+import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.domain.model.WatchProgress
+import kotlinx.datetime.LocalDate
 
-/** What Fetch knows it is playing, so a position from mpv can be saved against it. */
+/** What Fetch knows it is playing, so a position from the player can be saved against it. */
 data class PlaybackTarget(
     val contentId: String,
     val contentType: String,
@@ -129,11 +132,11 @@ object WatchHistory {
     }
 
     /** Whether [entry] is a Next Up whose episode hasn't aired by [today]. */
-    fun isUpcoming(entry: ProgressEntry, today: java.time.LocalDate): Boolean =
-        entry.upNext && airDateOf(entry)?.isAfter(today) == true
+    fun isUpcoming(entry: ProgressEntry, today: LocalDate): Boolean =
+        entry.upNext && airDateOf(entry)?.let { it > today } == true
 
-    fun airDateOf(entry: ProgressEntry): java.time.LocalDate? =
-        entry.airDate?.take(10)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+    fun airDateOf(entry: ProgressEntry): LocalDate? =
+        entry.airDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     /**
      * Continue Watching and the Upcoming row, by Layout's settings, as the TV splits them
@@ -143,15 +146,15 @@ object WatchHistory {
      */
     fun continueWatchingRows(
         file: ProgressFile,
-        today: java.time.LocalDate,
+        today: LocalDate,
         showUnaired: Boolean,
-        sort: com.fetch.tv.domain.model.ContinueWatchingSortMode
+        sort: ContinueWatchingSortMode
     ): Pair<List<ProgressEntry>, List<ProgressEntry>> {
         val all = continueWatching(file).filter { showUnaired || !isUpcoming(it, today) }
-        if (sort == com.fetch.tv.domain.model.ContinueWatchingSortMode.DEFAULT) return all to emptyList()
+        if (sort == ContinueWatchingSortMode.DEFAULT) return all to emptyList()
         val (upcoming, aired) = all.partition { isUpcoming(it, today) }
         val soonest = upcoming.sortedBy { airDateOf(it) }
-        return if (sort == com.fetch.tv.domain.model.ContinueWatchingSortMode.SPLIT_UPCOMING) aired to soonest else (aired + soonest) to emptyList()
+        return if (sort == ContinueWatchingSortMode.SPLIT_UPCOMING) aired to soonest else (aired + soonest) to emptyList()
     }
 
     private fun entryFor(target: PlaybackTarget, video: Video?, positionMs: Long, durationMs: Long, now: Long) = ProgressEntry(
@@ -245,7 +248,7 @@ object WatchHistory {
         val entry = file.entries.firstOrNull { it.videoId == videoId && !it.upNext } ?: return null
         val percent = entry.remotePercent?.takeIf { entry.durationMs <= 0 } ?: return null
         if (percent < WatchProgress.STARTED_THRESHOLD * 100 || percent >= WatchProgress.COMPLETED_THRESHOLD * 100) return null
-        return "%.1f%%".format(java.util.Locale.ROOT, percent)
+        return formatFixed(percent.toDouble(), 1) + "%"
     }
 
     /**

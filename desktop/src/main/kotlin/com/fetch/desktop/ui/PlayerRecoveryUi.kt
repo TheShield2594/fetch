@@ -38,7 +38,7 @@ import coil3.compose.AsyncImage
 import com.fetch.desktop.AppState
 import com.fetch.desktop.PlayerPanel
 import com.fetch.desktop.PlayerSession
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.player.PlaybackFailure
 import com.fetch.desktop.playback.SleepTimer

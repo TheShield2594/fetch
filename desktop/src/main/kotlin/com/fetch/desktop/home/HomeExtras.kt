@@ -4,11 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fetch.desktop.data.AddonClient
+import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.tmdb.MetaPreviewEnricher
 import com.fetch.tv.core.streams.ranking.RankedStream
 import com.fetch.tv.domain.model.Addon

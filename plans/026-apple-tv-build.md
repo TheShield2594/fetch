@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phase 1 done; phase 2 done except 2e (RE2, which needs a Mac)
+- **Status**: IN PROGRESS: phases 1 and 3 done; phase 2 done except 2e (RE2, which needs a Mac: #1541)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -45,7 +45,7 @@ install. No App Store submission.
 | Layer | Where | Reusable on tvOS? |
 |---|---|---|
 | Addon protocol DTOs, domain models, stream title parsing and ranking, badge rules, auto-play selection, parental rules | `:shared` (~12.4k lines, Kotlin/JVM, 17 test files) | Yes, after phase 2 |
-| Addon fetching, catalogs, meta, streams, subtitles, watch progress (repositories) | `:app` `data/repository/*Impl.kt` (Hilt, `Context`, `Log`, SharedPreferences) and, separately, `desktop/.../data/` (`AddonClient.kt` 227 lines, pure JVM) | Desktop's version can be lifted (phase 3); Android's can't as is |
+| Addon fetching, catalogs, meta, streams, subtitles, watch progress (repositories) | `:app` `data/repository/*Impl.kt` (Hilt, `Context`, `Log`, SharedPreferences) and, separately, `desktop/.../data/` (`AddonClient.kt` 227 lines, pure JVM) | Desktop's version is in `:shared` since phase 3; Android's can't be as is |
 | UI, navigation, focus | `:app` (Compose for TV), `:desktop` (JVM Compose) | No |
 | Player | `:app` (Media3/ExoPlayer, FFmpeg audio, libass, mpv), `:desktop` (libmpv over JNA) | No |
 
@@ -164,7 +164,7 @@ no code; replacing an API is a separate step from the move.
   - The Trakt DTOs still use Moshi, and stay in `jvmMain` with the TV and desktop Trakt
     clients. They move the same way if phase 3 gives tvOS Trakt.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
-  `StreamAutoPlaySelection` wait on this.
+  `StreamAutoPlaySelection` wait on this. Needs a Mac or a macOS runner: #1541.
 - [x] **2f. The rest.** Each JVM call is now an `expect` in `core/util` (or `core/inject`). As
   before, the JVM `actual` is the exact call it replaced, and the Apple one either uses a
   portable copy in `commonMain`, which a jvmTest checks against the JDK or OkHttp, or calls
@@ -301,6 +301,41 @@ stop and ask rather than ship Kotlin `Regex` for these patterns.
 **Verify:** `./gradlew :shared:jvmTest :desktop:test -Pfetch.desktopOnly=true`, and a manual
 check of the desktop app against a few real addons (Cinemeta, a debrid stream addon).
 
+### Progress
+
+- [x] **1. The client.** `shared/src/commonMain/kotlin/com/fetch/tv/data/remote/addon/AddonClient.kt`,
+  the desktop's client with the same rules: per-addon timeouts, answers streamed as they come,
+  subtitles and meta falling through broken addons, "HTTP <code>" for a non-2xx answer.
+  It decodes with `addonJson`, as Retrofit's converter did.
+  - **Changed from the plan.** It makes requests through `AddonTransport`, a one-method interface,
+    not Ktor in `commonMain`. Every Ktor OkHttp engine since 3.3 needs OkHttp 5. Putting Ktor
+    on the JVM would have moved the Android app and the desktop from OkHttp 4.12 to 5 as a side
+    effect.
+  - **On the JVM** the transport is OkHttp (`OkHttpAddonTransport`, as Retrofit's suspend calls:
+    enqueued, cancelled with the coroutine, body in its charset).
+  - **On tvOS** it is Ktor 3.6.2's Darwin engine (`KtorAddonTransport`, `appleMain` only; 15 s to
+    connect, 30 s between reads, as the desktop).
+  - The health callback is `AddonRequestObserver`. Its outcome and kind enums moved to
+    `:shared`, and the desktop keeps their old names as type aliases.
+  - Tests: `AddonClientTest` (`commonTest`, 8, fake transport) and `OkHttpAddonTransportTest`
+    (`jvmTest`, 3).
+- [x] **2. The desktop on it.** `desktop/.../data/AddonClient.kt` is deleted. `AddonHealthTracker`
+  is the client's observer. The desktop's own tests of the client, which go through OkHttp,
+  pass unchanged. The check against real addons is #1540.
+- [x] **3. What tvOS's first version needs.**
+  - **Moved:** `WatchHistory` (local progress, Continue Watching, Next Up, caught-up shows) and
+    its stored types (`ProgressFile`, `ProgressEntry`, `CaughtUpShow`, `FinishedTitle`,
+    `PlaybackTarget`) are now in `com.fetch.tv.data.history`, with `WatchHistoryTest` and
+    `AiringRulesTest` in `commonTest`.
+    - Dates are kotlinx-datetime `LocalDate`, so desktop callers convert with
+      `toKotlinLocalDate()`.
+    - `resumeStart`'s "42.5%" uses `formatFixed`, Java's HALF_UP; there is a new test for it.
+  - **Not moved:**
+    - `AutoPlayPicker` needs `StreamAutoPlaySelection` and the ranker (2e).
+    - `NextEpisodeRules`, `UpNextCardRules` and `PostPlayRecommendation` belong to phase 7's
+      next-episode and up-next work, and read desktop settings and skip segments.
+    They move with that work.
+
 ## Phase 4 — tvOS targets and the XCFramework
 
 1. ~~Add `tvosArm64()` and `tvosSimulatorArm64()` to `:shared`, Mac only.~~ Done in phase 2,
@@ -350,7 +385,7 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 5. `tvos/README.md`: how to install with Sideloadly and ATVLoadly, the 7-day re-sign with a
    free Apple ID (ATVLoadly refreshes automatically), and the one-year signature with a paid one.
 
-**Verify:** sideload the CI artifact onto a real Apple TV 4K with Sideloadly and a free Apple ID.
+**Verify:** sideload the CI artifact onto a real Apple TV 4K with Sideloadly and a free Apple ID (#1542).
 
 ## Phase 6 — The first usable version
 
@@ -370,12 +405,22 @@ exists there.
 ### Player
 
 AVPlayer plays only HLS, MP4 and MOV. Most debrid links are MKV, so the main engine is an
-FFmpeg-based one. Pick in a short spike at the start of this phase:
+FFmpeg-based one. Pick in a short spike at the start of this phase, on a real Apple TV 4K (#1543):
 
 - **MPVKit** (libmpv for Apple platforms): closest to the existing mpv engines on Android and
   desktop, libass for ASS/SSA built in.
 - **VLCKit for tvOS**: mature, broad format support.
 - **KSPlayer**: FFmpeg plus AVFoundation rendering; HDR handling is its strength.
+- **AetherEngine**: what MPVKit's README now recommends for production use.
+
+On MPVKit (checked December 2026):
+- It ships through SwiftPM as prebuilt xcframeworks, LGPL (`MPVKit`) or GPL (`MPVKit-GPL`).
+- Its README says Metal is "only a patch version" and that it "will not be maintained too
+  frequently".
+- [NuvioMedia/MPVKit](https://github.com/NuvioMedia/MPVKit) is a fork. Its README badges show
+  older mpv and FFmpeg than upstream (mpv 0.41 / FFmpeg 8.1 against 0.42 / 9.1), it lists no
+  changes of its own, and Nuvio publishes no Apple app.
+- Start from upstream; Nuvio's fork adds nothing we need.
 
 Choose on: MKV with HEVC Main10 HDR10 and Dolby Vision profile 8 (does it fall back to the
 HDR10 base layer?), E-AC3 with Atmos, TrueHD and DTS output, ASS subtitles, seeking speed on a

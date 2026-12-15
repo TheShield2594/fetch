@@ -71,8 +71,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.fetch.desktop.AppState
 import com.fetch.desktop.SourcesState
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.remainingLabel
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.remainingLabel
 import com.fetch.desktop.player.ExternalPlayer
 import com.fetch.tv.core.streams.SpecLine
 import com.fetch.tv.core.streams.ranking.RankedStream
@@ -229,7 +229,7 @@ fun DetailScreen(state: AppState, preview: MetaPreview) {
                                                 ) { choice -> state.setWatched(preview, listOf(video), true, whenWatched = choice) }
                                             })
                                         }
-                                        val before = com.fetch.desktop.data.WatchHistory.episodesBefore(videos, video)
+                                        val before = com.fetch.tv.data.history.WatchHistory.episodesBefore(videos, video)
                                         if (before.any { !state.isWatched(it.id) }) {
                                             add(ContextMenuItem(tr("Mark previous episodes as watched")) { state.setWatched(preview, before, true) })
                                         }

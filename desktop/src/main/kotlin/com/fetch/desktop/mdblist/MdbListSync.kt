@@ -1,7 +1,7 @@
 package com.fetch.desktop.mdblist
 
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.tracking.ScrobbleAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable

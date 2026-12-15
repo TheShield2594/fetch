@@ -1,7 +1,7 @@
 package com.fetch.desktop.home
 
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

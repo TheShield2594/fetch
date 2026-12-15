@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.PlayerPanel
 import com.fetch.desktop.PlayerSession
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.player.embedded.MpvTrack
 import com.fetch.desktop.playback.PlayerPanelRules
 import com.fetch.tv.core.streams.SpecLine

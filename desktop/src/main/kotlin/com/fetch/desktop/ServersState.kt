@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.data.AppDirs
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.servers.MediaBrowserServerClient
 import com.fetch.desktop.servers.MediaServerClient
 import com.fetch.desktop.servers.PlexLink

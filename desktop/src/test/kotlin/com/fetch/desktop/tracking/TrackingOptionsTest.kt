@@ -1,8 +1,8 @@
 package com.fetch.desktop.tracking
 
 import com.fetch.desktop.data.DesktopSettings
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.sync.SyncSettingsBlob
 import com.fetch.desktop.sync.applyTo
 import com.fetch.desktop.sync.changedFrom

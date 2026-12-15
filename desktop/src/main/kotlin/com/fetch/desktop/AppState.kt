@@ -1,12 +1,14 @@
 package com.fetch.desktop
 
+import kotlinx.datetime.toKotlinLocalDate
 import androidx.compose.foundation.lazy.LazyListState
 import com.fetch.desktop.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fetch.desktop.data.AddonClient
+import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.AddonStore
 import com.fetch.desktop.data.DesktopProfile
 import com.fetch.desktop.data.DesktopSettings
@@ -15,12 +17,12 @@ import com.fetch.desktop.data.profileDir
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.data.LibraryFile
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.data.ProfileWriteGate
-import com.fetch.desktop.data.WatchHistory
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.data.libraryFile
 import com.fetch.desktop.data.progressFile
 import com.fetch.desktop.data.settingsFile
@@ -1834,7 +1836,7 @@ class AppState(
                 com.fetch.desktop.parental.visibleProgress(progress, titleLists),
                 settings.tracking.continueWatchingDays, System.currentTimeMillis()
             ),
-            LocalDate.now(), settings.showUnairedNextUp, settings.continueWatchingSort
+            LocalDate.now().toKotlinLocalDate(), settings.showUnairedNextUp, settings.continueWatchingSort
         )
 
     /** Continue Watching, by Layout › Continue Watching's settings. */
@@ -1843,7 +1845,7 @@ class AppState(
     /** Unaired Next Up episodes, soonest first, with "Separate Upcoming row". */
     val upcoming: List<ProgressEntry> get() = continueWatchingRows.second
 
-    fun isUpcoming(entry: ProgressEntry): Boolean = WatchHistory.isUpcoming(entry, LocalDate.now())
+    fun isUpcoming(entry: ProgressEntry): Boolean = WatchHistory.isUpcoming(entry, LocalDate.now().toKotlinLocalDate())
 
     // --- New episodes for caught-up shows ---
 
@@ -1969,7 +1971,7 @@ class AppState(
                 WatchTime(
                     atMs = com.fetch.tv.core.util.watchedAtFor(
                         choice,
-                        if (target.video != null) target.video.released else movieReleased,
+                        target.video.let { video -> if (video != null) video.released else movieReleased },
                         now
                     ),
                     dateUnknown = choice == com.fetch.tv.core.util.WatchedWhen.Unknown
@@ -2222,7 +2224,7 @@ class AppState(
             // Addons and your own servers are asked at once; each answer is ranked in as it comes
             // (the TV's fetching panel), and the ranker puts your copies first.
             var own = emptyList<Stream>()
-            val results = mutableListOf<com.fetch.desktop.data.AddonStreamResult>()
+            val results = mutableListOf<com.fetch.tv.data.remote.addon.AddonStreamResult>()
             suspend fun publish(done: Boolean) {
                 val streams = own + results.flatMap { it.streams }
                 val ranked = rank(streams)

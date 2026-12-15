@@ -5,9 +5,9 @@ import com.fetch.desktop.ListPrivacy
 import com.fetch.desktop.ListsState
 import com.fetch.desktop.TrackingState
 import com.fetch.desktop.WatchTime
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.localListsFile
 import com.fetch.desktop.tracking.FakeHttp
 import com.fetch.desktop.tracking.ScrobbleAction

@@ -50,10 +50,16 @@ kotlin {
             // Badge and auto-play patterns are matched in linear time; see RegexGuard.
             implementation(libs.re2j)
         }
+        appleMain.dependencies {
+            // AddonClient's transport on tvOS (KtorAddonTransport); the JVM uses OkHttp.
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.darwin)
+        }
         // Tests of commonMain code that need no JVM API, in kotlin.test, so they also run on tvOS.
         // On the JVM, kotlin-test runs them on JUnit 4 with the rest of jvmTest.
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
         }
         jvmTest.dependencies {
             implementation("junit:junit:4.13.2")

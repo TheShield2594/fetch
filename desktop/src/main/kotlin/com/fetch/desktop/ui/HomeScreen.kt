@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import kotlinx.datetime.toKotlinLocalDate
 import com.fetch.desktop.i18n.tr
 import com.fetch.desktop.SettingsPage
 import com.fetch.desktop.data.givesStreams
@@ -46,9 +47,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.fetch.desktop.AppState
 import com.fetch.desktop.Screen
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.episodeTag
-import com.fetch.desktop.data.remainingLabel
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.episodeTag
+import com.fetch.tv.data.history.remainingLabel
 import com.fetch.desktop.poster.posterPatternFor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -387,7 +388,7 @@ private fun ResumeHero(
             val line = listOfNotNull(episodeTag(entry.season, entry.episode), entry.episodeTitle).joinToString(" · ")
             if (line.isNotEmpty()) FactsLine(facts = listOf(line), imdbRating = null)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp).arrowKeyRow()) {
-                val upcoming = com.fetch.desktop.data.WatchHistory.isUpcoming(entry, java.time.LocalDate.now())
+                val upcoming = com.fetch.tv.data.history.WatchHistory.isUpcoming(entry, java.time.LocalDate.now().toKotlinLocalDate())
                 if (upcoming) {
                     PrimaryButton("Details", onClick = onDetails, icon = FetchIcons.Info, detail = entry.nextUpBadge(), modifier = first)
                 } else if (blocked != null) {

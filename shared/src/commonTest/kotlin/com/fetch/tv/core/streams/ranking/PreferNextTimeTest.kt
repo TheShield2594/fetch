@@ -1,19 +1,19 @@
 package com.fetch.tv.core.streams.ranking
 
 import com.fetch.tv.domain.model.Stream
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.AfterTest
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 
 class PreferNextTimeTest {
     private val device = DeviceDecodeCapabilities.Permissive
 
-    @After
+    @AfterTest
     fun clear() = PreferNextTime.clear()
 
     @Test
-    fun `offers the group, language, resolution and smaller size that set a pick apart`() {
+    fun `offers the group language resolution and smaller size that set a pick apart`() {
         val best = StreamTitleParser.parse("Movie.2024.2160p.WEB-DL.DDP5.1.HEVC-AAA\n💾 40 GB")
         val picked = StreamTitleParser.parse("Movie.2024.1080p.WEB-DL.ITA.DDP5.1.x264-FLUX\n💾 8 GB")
         assertEquals(

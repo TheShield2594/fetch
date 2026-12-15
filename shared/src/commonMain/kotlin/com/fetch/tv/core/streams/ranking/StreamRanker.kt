@@ -3,6 +3,7 @@ package com.fetch.tv.core.streams.ranking
 import androidx.compose.runtime.Immutable
 import com.fetch.tv.domain.model.Stream
 import kotlinx.serialization.Serializable
+import kotlin.concurrent.Volatile
 
 /**
  * What the current device can actually decode and output. Built once per session by

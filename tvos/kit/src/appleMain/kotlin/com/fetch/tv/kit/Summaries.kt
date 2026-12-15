@@ -3,6 +3,7 @@ package com.fetch.tv.kit
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.Stream
 
 /** An installed addon as the Apple TV app shows it. */
 class AddonSummary(
@@ -105,7 +106,26 @@ class StreamSummary(
     /** A direct link the player can open; null for torrents and external links. */
     val url: String?,
     /** Why [url] is null, to show on the row. */
-    val unplayableReason: String?
+    val unplayableReason: String?,
+    /** What the release name says, most important first: "4K", "DV P8", "HEVC", "DD+ Atmos", "WEB-DL", "18.2 GB", "Cached". */
+    val chips: List<String> = emptyList(),
+    /** The addon's stream, kept for [FetchKit.rankSources]. */
+    internal val stream: Stream? = null
+)
+
+/** One source in [RankedSources.sources]. */
+class RankedSource(
+    val source: StreamSummary,
+    /** Why auto-play would skip it (Stream Selection rules, or what this Apple TV can't play); null when it wouldn't. It still plays when picked. */
+    val ruledOut: String?
+)
+
+/** Every addon's sources so far, best first by the profile's Stream Selection rules, as on the other apps. */
+class RankedSources(
+    /** The source "Play best match" plays: the best one nothing rules out. */
+    val best: StreamSummary?,
+    /** Playable sources first, best first; then the ruled-out ones; then the ones Fetch can't open. */
+    val sources: List<RankedSource>
 )
 
 /** A Continue Watching card. */

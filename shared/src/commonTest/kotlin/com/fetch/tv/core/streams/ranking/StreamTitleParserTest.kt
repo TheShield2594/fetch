@@ -1,10 +1,10 @@
 package com.fetch.tv.core.streams.ranking
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class StreamTitleParserTest {
 
@@ -99,8 +99,8 @@ class StreamTitleParserTest {
             "Uncached 2160p"
         ).forEach { text ->
             val d = StreamTitleParser.parse(text)
-            assertTrue(text, d.isDebridUncached)
-            assertFalse("$text is not cached", d.isDebridCached)
+            assertTrue(d.isDebridUncached, text)
+            assertFalse(d.isDebridCached, "$text is not cached")
         }
         assertFalse(StreamTitleParser.parse("[RD+] Torrentio 1080p").isDebridUncached)
         assertFalse(StreamTitleParser.parse("Movie 2024 1080p WEB-DL").isDebridUncached)
@@ -196,7 +196,7 @@ class StreamTitleParserTest {
     }
 
     @Test
-    fun `reads audio languages from names, tags and flags`() {
+    fun `reads audio languages from names tags and flags`() {
         assertEquals(
             setOf(StreamLanguage.ITALIAN, StreamLanguage.ENGLISH),
             StreamTitleParser.parse("Movie.2024.1080p.WEB-DL.ITA.ENG.DDP5.1-GRP").languages
@@ -265,7 +265,7 @@ class StreamTitleParserTest {
     }
 
     @Test
-    fun `reads dotted, hyphenated and ampersand release groups`() {
+    fun `reads dotted hyphenated and ampersand release groups`() {
         fun group(name: String) = StreamTitleParser.parse(name).releaseGroup
         assertEquals("BEN.THE.MEN", group("Dune.Part.Two.2024.2160p.BluRay.REMUX.DV.HDR.DDP5.1.H265.MP4-BEN.THE.MEN.mp4"))
         assertEquals("MeM.GP", group("The.Last.of.Us.S01E01.ITA.ENG.2160p.UHD.BluRay.x265-MeM.GP.mkv"))

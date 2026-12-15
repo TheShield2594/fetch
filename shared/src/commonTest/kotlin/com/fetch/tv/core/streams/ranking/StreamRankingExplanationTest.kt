@@ -1,10 +1,11 @@
 package com.fetch.tv.core.streams.ranking
 
 import com.fetch.tv.domain.model.Stream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class StreamRankingExplanationTest {
 
@@ -35,7 +36,7 @@ class StreamRankingExplanationTest {
     }
 
     @Test
-    fun `a debrid link not cached yet is ordered by the cache, not the picture`() {
+    fun `a debrid link not cached yet is ordered by the cache not the picture`() {
         val (ahead, behind) = rankTwo("[RD download] 2160p WEB-DL HEVC", "1080p WEB-DL HEVC")
         val comparison = StreamRanker.compare(ahead, behind)!!
         assertEquals("1080p WEB-DL HEVC", comparison.ahead.stream.name)
@@ -124,12 +125,12 @@ class StreamRankingExplanationTest {
     }
 
     @Test
-    fun `the biggest lead decides, even when the other file wins on something else`() {
+    fun `the biggest lead decides even when the other file wins on something else`() {
         // The other file has HDR, but the user's preferred language outweighs it.
         val rules = StreamRankingRules(preferredLanguages = listOf(StreamLanguage.ITALIAN))
         val (ahead, behind) = rankTwo("1080p WEB-DL HDR10 HEVC", "1080p WEB-DL x264 ITA", rules)
         assertEquals("1080p WEB-DL x264 ITA", ahead.stream.name)
-        assert((behind.factors[RankFactor.HDR] ?: 0) > 0)
+        assertTrue((behind.factors[RankFactor.HDR] ?: 0) > 0)
         assertEquals(RankFactor.LANGUAGE, StreamRanker.decidingFactor(ahead, behind))
     }
 
@@ -160,7 +161,7 @@ class StreamRankingExplanationTest {
             if (comparison.factor == RankFactor.ADDON_ORDER) {
                 assertEquals(ranked[i].score, ranked[j].score)
             } else {
-                assert(lead > 0) { "${comparison.factor} doesn't favour ${ranked[i].stream.name}" }
+                assertTrue(lead > 0, "${comparison.factor} doesn't favour ${ranked[i].stream.name}")
             }
         }
     }
@@ -222,7 +223,7 @@ class StreamRankingExplanationTest {
     }
 
     @Test
-    fun `best first lists carry each stream's score, addon order lists don't`() {
+    fun `best first lists carry each stream's score addon order lists don't`() {
         val streams = listOf(stream("1080p WEB-DL x264"), stream("2160p WEB-DL x264"))
         val bestFirst = StreamRanker.rankedList(streams, StreamRankingRules(), dvTv, bestFirst = true)
         assertEquals(streams.map { it.stableKey() }.toSet(), bestFirst.ranked.keys)

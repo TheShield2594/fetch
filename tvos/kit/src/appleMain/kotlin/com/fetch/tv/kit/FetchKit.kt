@@ -1,6 +1,9 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.streams.ranking.StreamRankingRules
+import com.fetch.tv.core.streams.ranking.StreamTitleParser
+import com.fetch.tv.core.streams.ranking.SyncedRankingRules
 import com.fetch.tv.core.streams.supportsResource
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.data.history.PlaybackTarget
@@ -468,6 +471,15 @@ class FetchKit internal constructor(
             onDone()
         })
 
+    /**
+     * [answers] (what [streams] has passed on so far) in one list, best first by the profile's
+     * Stream Selection rules, synced from the Fetch website (defaults while unpaired), and by
+     * what this Apple TV plays. Call it again as each answer comes in.
+     */
+    fun rankSources(answers: List<AddonStreams>): RankedSources =
+        // Signing out keeps the settings file, so its rules must not outlive the pairing.
+        rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+
     // --- Watch progress ---
 
     /** Continue Watching, newest first: titles in progress and Next Up episodes that have aired. */
@@ -740,8 +752,11 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
     )
 }
 
+/** The link Fetch's player opens for this stream: a plain http(s) URL; null for anything else. */
+internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+
 internal fun Stream.toSummary(): StreamSummary {
-    val playable = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    val playable = playableUrl()
     val reason = when {
         playable != null -> null
         infoHash != null -> "Torrent: needs a debrid addon"
@@ -754,7 +769,9 @@ internal fun Stream.toSummary(): StreamSummary {
         name = name?.trim().orEmpty().ifEmpty { addonName },
         detail = listOfNotNull(title, description).joinToString("\n").trim(),
         url = playable,
-        unplayableReason = reason
+        unplayableReason = reason,
+        chips = chipsFor(StreamTitleParser.parse(this)),
+        stream = this
     )
 }
 

@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the real player (#1543) and source ranking (2e); phase 7 tracked in #1544 (profiles and Fetch website sync done)
+- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the player's device trial (#1543) and stream badges (2e); phase 7 tracked in #1544 (profiles and Fetch website sync done)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -165,6 +165,11 @@ no code; replacing an API is a separate step from the move.
     clients. They move the same way if phase 3 gives tvOS Trakt.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
   `StreamAutoPlaySelection` wait on this. Needs a Mac or a macOS runner: #1541.
+  - Done ahead of it: `StreamTitleParser`, `StreamRanker`, `RankingExplanation` and
+    `PreferNextTime` are in `commonMain`. They use only our own built-in patterns, never a
+    user's or an addon's, so Kotlin `Regex` is safe for them. The parser's LRU cache uses
+    `SyncLock`. `SyncedRankingRules` reads `player_settings.stream_ranking_rules` from a synced
+    settings document the way Android reads its copy.
 - [x] **2f. The rest.** Each JVM call is now an `expect` in `core/util` (or `core/inject`). As
   before, the JVM `actual` is the exact call it replaced, and the Apple one either uses a
   portable copy in `commonMain`, which a jvmTest checks against the JDK or OkHttp, or calls
@@ -225,8 +230,9 @@ no code; replacing an API is a separate step from the move.
     it used before. The test commands in `watch-sync.md` match by class name, so they're
     unchanged.
   - What stays in `jvmTest`, each for a reason:
-    - Tests of code still in `jvmMain`: the stream parser, ranker and badge rules (2e), and
-      the YouTube captions and community clients (phase 3).
+    - Tests of code still in `jvmMain`: the badge rules and auto-play patterns (2e), and the
+      YouTube captions and community clients (phase 3). The parser and ranker tests are in
+      `commonTest`, except `StreamTitleParserFixturesTest`, which reads JVM resources.
     - The parity tests and the frozen Moshi DTOs, which compare against JDK or OkHttp code.
     - Tests that read fixture files or mock OkHttp.
     - Tests of the java.time wrappers (`EpisodeReleaseDateParserTest`,
@@ -459,9 +465,18 @@ exists there.
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
 - [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
   (specials last) and episodes with watched ticks.
-- [~] **Sources.** Each addon's answer is listed as it arrives, with why an addon gave none
-  and why a source can't play (torrent, external, YouTube).
-  - Not yet: chips, Best match and ranking. `StreamRanker` and `StreamTitleParser` wait on 2e.
+- [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
+  shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
+  defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,
+  DV P8, HEVC, DD+ Atmos, size, Cached), why auto-play would skip it, and why it can't play
+  (torrent, external, YouTube). Addons that failed are listed with why.
+  - The Apple TV's capabilities (`AppleTv4K` in the kit): every codec FFmpeg decodes, 4K,
+    HDR10, HDR10+, HLG, Dolby Vision 5 and 8; no audio passthrough (tvOS sends PCM), FFmpeg
+    decodes TrueHD and DTS-HD. AV1 4K is software-decoded: #1543 checks it keeps up.
+  - Not yet: the user's stream badges (`StreamBadgeRules`), which run user- and
+    addon-authored patterns and so wait on RE2 (2e, #1541); the source menu's "Prefer this
+    addon" and "Never this group"; and the rules can be read but not edited on the Apple TV
+    (edit them on the website).
 - [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a

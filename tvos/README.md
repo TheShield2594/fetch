@@ -55,9 +55,17 @@ and changing the synced settings here.
 Fetch has two players. MP4 and HLS sources play in Apple's player, which does Dolby Vision and
 Atmos best. MKV and everything else (most debrid sources) play in mpv
 ([MPVKit](https://github.com/mpvkit/MPVKit)). A source Apple's player can't open is tried in mpv.
-In mpv: play/pause on the remote's play button or a click, left and right skip back 10 s and
-forward 30 s, down (or up) opens **Audio & subtitles** to switch the audio track or pick
-subtitles (or turn them off), Menu closes that panel, then the player.
+In mpv:
+
+- Play/pause on the remote's play button or a click.
+- Playing, left and right skip back 10 s and forward 30 s. Paused, they **scrub**: each press
+  or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
+  Menu stays put.
+- Down (or up) opens **Audio & subtitles**: the audio track, subtitles (or off), and the
+  subtitle style (size, colour, outline or a dark box, position; kept for every video) and
+  timing (earlier or later by a quarter second, for this video). ASS subtitles keep their own
+  styling; only their size follows.
+- Menu closes the panel, then the player.
 
 If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch

@@ -462,9 +462,15 @@ exists there.
 - [~] **Sources.** Each addon's answer is listed as it arrives, with why an addon gave none
   and why a source can't play (torrent, external, YouTube).
   - Not yet: chips, Best match and ranking. `StreamRanker` and `StreamTitleParser` wait on 2e.
-- [~] **The player.** AVPlayer, as a stand-in until #1543 picks the engine.
-  - It resumes, and saves the position every 10 s and on exit.
-  - It plays MP4 and HLS only; MKV links say so.
+- [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
+  - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
+  - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a
+    `CAMetalLayer`, `hwdec=videotoolbox`, as MPVKit's tvOS demo does (`MPVPlayer.swift`).
+    Controls: play/pause, skip back 10 s and forward 30 s, Menu to close.
+  - Both resume, save the position every 10 s and on exit, and report start, pause and stop
+    for watch sync. The end of a file in mpv records the finish and closes.
+  - Not yet in mpv: audio and subtitle track menus, scrubbing, frame-rate and dynamic-range
+    matching (`AVDisplayCriteria`), skip intro, next-episode autoplay.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.

@@ -11,6 +11,12 @@ options:
     # 17 for AVDisplayCriteria's public initializer (frame-rate matching, phase 6).
     tvOS: "17.0"
   createIntermediateGroups: true
+packages:
+  # libmpv for MKV and everything AVPlayer can't open (MPVPlayer.swift). The LGPL product
+  # (`MPVKit`, not `MPVKit-GPL`). Pinned, so a new release can't change the player under a build.
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit.git
+    exactVersion: 1.1.1
 settings:
   base:
     # Swift 5 language mode until the shared framework's callbacks are audited for Swift 6's
@@ -28,6 +34,8 @@ targets:
       # Static, so it is linked into the app binary and needs no embedding or signing.
       - framework: kit/build/XCFrameworks/release/FetchShared.xcframework
         embed: false
+      - package: MPVKit
+        product: MPVKit
     preBuildScripts:
       - name: Build FetchShared.xcframework
         basedOnDependencyAnalysis: false

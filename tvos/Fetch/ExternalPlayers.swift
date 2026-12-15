@@ -1,7 +1,7 @@
 import UIKit
 
-/// Players Fetch can hand a source to, through their URL schemes (#1544, item 1). They play
-/// what AVPlayer can't, such as MKV, until Fetch has its own player for those (#1543).
+/// Players Fetch can hand a source to, through their URL schemes (#1544, item 1), for anyone
+/// who prefers them, or for a source Fetch's own players can't open.
 ///
 /// Each scheme must be listed in Info.plist's LSApplicationQueriesSchemes (project.yml), or
 /// `canOpenURL` reports the app as missing.

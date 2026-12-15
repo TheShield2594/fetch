@@ -68,9 +68,7 @@ struct SourcesView: View {
                 Button(player.name) { openExternally(stream, in: player) }
             }
         } message: { stream in
-            Text(SourcePlayerChoice.looksUnplayable(stream.url ?? "")
-                ? "This looks like an MKV file, which Fetch's player can't open yet. Another player won't update Continue Watching."
-                : "Another player won't update Continue Watching.")
+            Text("Another player won't update Continue Watching.")
         }
         .alert("Couldn't open the player", isPresented: Binding(get: { openFailed != nil }, set: { if !$0 { openFailed = nil } })) {
             Button("OK", role: .cancel) {}

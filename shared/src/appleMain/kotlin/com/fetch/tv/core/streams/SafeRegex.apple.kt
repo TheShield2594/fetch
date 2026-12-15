@@ -1,6 +1,7 @@
 package com.fetch.tv.core.streams
 
-import com.fetch.tv.core.streams.re2.fetch_re2
+// cinterop puts a C struct it only sees declared (fetch_re2 is opaque) in cnames.structs.
+import cnames.structs.fetch_re2
 import com.fetch.tv.core.streams.re2.fetch_re2_delete
 import com.fetch.tv.core.streams.re2.fetch_re2_new
 import com.fetch.tv.core.streams.re2.fetch_re2_partial_match

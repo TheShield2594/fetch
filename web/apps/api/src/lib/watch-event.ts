@@ -44,6 +44,11 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
   const playCount = params.plays ?? 1;
   // Left off a row of one, which is the column's default.
   const extraPlays = playCount > 1 ? { plays: playCount } : {};
+  // A client's key for one manual write (#1532); absent when the caller had none.
+  const clientWriteId = params.clientWriteId ?? undefined;
+  // What a transaction below answers: the row, whether it was new, and whether
+  // this call only found a write already recorded under this client's id.
+  type TxOutcome = { watchEvent: Prisma.WatchEventGetPayload<object>; wasCreated: boolean; traktQueued: boolean; duplicate: boolean };
 
   const { gte: dayStart, lte: dayEnd } = watchEventDayWindow(watchedAt);
 
@@ -58,8 +63,17 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
       profileId,
     };
 
-    const { watchEvent, wasCreated, traktQueued } = await withDedupRetry(() =>
-      prisma.$transaction(async (tx) => {
+    const { watchEvent, wasCreated, traktQueued, duplicate } = await withDedupRetry<TxOutcome>(() =>
+      prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // A retry of a manual write whose first attempt may have been recorded
+        // after all, its answer lost (#1532). The route answers these before
+        // reaching here; this catches the race the unique index settles, when
+        // the route's lookup missed a concurrent attempt that then won.
+        if (clientWriteId !== undefined) {
+          const seen = await tx.watchEvent.findFirst({ where: { profileId, clientWriteId } });
+          if (seen) return { watchEvent: seen, wasCreated: false, traktQueued: false, duplicate: true };
+        }
+
         const existing = await tx.watchEvent.findFirst({
           where: {
             profileId,
@@ -79,13 +93,14 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
               watchedAt,
               dateUnknown: dateUnknown ?? false,
               ...(note !== undefined ? { note } : {}),
+              ...(clientWriteId !== undefined ? { clientWriteId } : {}),
             },
           });
           log.info(
             { imdbId: resolvedSeriesImdbId, season, episode, plays: updated.plays },
             `${source} scrobble: episode play incremented`
           );
-          return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams) };
+          return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams), duplicate: false };
         }
 
         const created = await tx.watchEvent.create({
@@ -99,13 +114,18 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
             dateUnknown: dateUnknown ?? false,
             note: note ?? null,
             ...extraPlays,
+            ...(clientWriteId !== undefined ? { clientWriteId } : {}),
             profileId,
           },
         });
         log.info({ imdbId: resolvedSeriesImdbId, season, episode }, `${source} scrobble: episode recorded`);
-        return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams) };
+        return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams), duplicate: false };
       })
     );
+
+    // A write this client already made (#1532): answered, not counted again,
+    // and without redoing the side effects its first attempt already did.
+    if (duplicate) return { status: "recorded" as const, watchEvent, wasCreated };
 
     await clearPlaybackProgress(
       profileId,
@@ -148,8 +168,14 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
   }
 
   const traktParams = { type: "movie" as const, imdbId, profileId };
-  const { watchEvent, wasCreated, traktQueued } = await withDedupRetry(() =>
-    prisma.$transaction(async (tx) => {
+  const { watchEvent, wasCreated, traktQueued, duplicate } = await withDedupRetry<TxOutcome>(() =>
+    prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // As the episode branch above (#1532): the race the route's lookup lost.
+      if (clientWriteId !== undefined) {
+        const seen = await tx.watchEvent.findFirst({ where: { profileId, clientWriteId } });
+        if (seen) return { watchEvent: seen, wasCreated: false, traktQueued: false, duplicate: true };
+      }
+
       const existing = await tx.watchEvent.findFirst({
         where: { profileId, imdbId, type: "movie", watchedAt: { gte: dayStart, lte: dayEnd } },
       });
@@ -162,19 +188,32 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
             watchedAt,
             dateUnknown: dateUnknown ?? false,
             ...(note !== undefined ? { note } : {}),
+            ...(clientWriteId !== undefined ? { clientWriteId } : {}),
           },
         });
         log.info({ imdbId, plays: updated.plays }, `${source} scrobble: movie play incremented`);
-        return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams) };
+        return { watchEvent: updated, wasCreated: false, traktQueued: await queueBackdatedTraktAdd(tx, updated, traktParams), duplicate: false };
       }
 
       const created = await tx.watchEvent.create({
-        data: { type: "movie", imdbId, watchedAt, dateUnknown: dateUnknown ?? false, note: note ?? null, ...extraPlays, profileId },
+        data: {
+          type: "movie",
+          imdbId,
+          watchedAt,
+          dateUnknown: dateUnknown ?? false,
+          note: note ?? null,
+          ...extraPlays,
+          ...(clientWriteId !== undefined ? { clientWriteId } : {}),
+          profileId,
+        },
       });
       log.info({ imdbId }, `${source} scrobble: movie recorded`);
-      return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams) };
+      return { watchEvent: created, wasCreated: true, traktQueued: await queueBackdatedTraktAdd(tx, created, traktParams), duplicate: false };
     })
   );
+
+  // A write this client already made (#1532): answered, not counted again.
+  if (duplicate) return { status: "recorded" as const, watchEvent, wasCreated };
 
   await clearPlaybackProgress(profileId, { type: "movie", imdbId }, watchedAt, log);
 

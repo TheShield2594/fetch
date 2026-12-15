@@ -263,6 +263,105 @@ describe("watch routes", () => {
       expect(watchEventMock.recordWatchEvent).toHaveBeenCalledTimes(1);
     });
 
+    it("answers a retry of a manual write with the row it already took, without counting again", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, traktHistoryId: null });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", clientWriteId: "abcdefgh1234" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().watchEvent.id).toBe(EVENT_ID);
+      expect(prismaMock.watchEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ profileId: PROFILE_ID, clientWriteId: "abcdefgh1234" }),
+        })
+      );
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
+    it("answers a retry the same way when the date is unknown", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue({ id: EVENT_ID, traktHistoryId: null });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", dateUnknown: true, clientWriteId: "abcdefgh1234" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
+    it("counts a second, different write of the same title (a deliberate rewatch)", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const first = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", clientWriteId: "abcdefgh1234" },
+      });
+      const second = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", clientWriteId: "zzzzzzzz9999" },
+      });
+
+      expect(first.statusCode).toBe(201);
+      expect(second.statusCode).toBe(201);
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledTimes(2);
+    });
+
+    it("records a keyed write that never arrived, keeping its key", async () => {
+      prismaMock.watchEvent.findFirst.mockResolvedValue(null);
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({
+        method: "POST",
+        url: "/watch",
+        payload: { type: "movie", imdbId: "tt1", clientWriteId: "abcdefgh1234" },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ clientWriteId: "abcdefgh1234" })
+      );
+    });
+
+    it("leaves a request without a clientWriteId exactly as before", async () => {
+      watchEventMock.recordWatchEvent.mockResolvedValue({
+        watchEvent: { id: EVENT_ID, traktHistoryId: null },
+        wasCreated: true,
+      });
+
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/watch", payload: { type: "movie", imdbId: "tt1" } });
+
+      expect(response.statusCode).toBe(201);
+      expect(prismaMock.watchEvent.findFirst).not.toHaveBeenCalled();
+      expect(watchEventMock.recordWatchEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["short", "x".repeat(65), "has space!", "ünïcôde1"])("rejects a clientWriteId of %s", async (clientWriteId) => {
+      const app = await buildApp();
+      const response = await app.inject({ method: "POST", url: "/watch", payload: { type: "movie", imdbId: "tt1", clientWriteId } });
+      expect(response.statusCode).toBe(400);
+      expect(watchEventMock.recordWatchEvent).not.toHaveBeenCalled();
+    });
+
     it("counts a second play of the same day when it isn't a replay", async () => {
       watchEventMock.recordWatchEvent.mockResolvedValue({
         watchEvent: { id: EVENT_ID, traktHistoryId: null },

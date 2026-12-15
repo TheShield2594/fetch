@@ -443,6 +443,10 @@ model WatchEvent {
   plays          Int            @default(1)
   note           String?        @db.Text
   traktHistoryId BigInt?        @unique
+  // The id a client gave a manual "mark watched" write (#1532), so a retry of
+  // the same write after its answer was lost can be answered instead of
+  // counted again. Null on everything a client didn't key.
+  clientWriteId  String?
 
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -450,6 +454,9 @@ model WatchEvent {
   @@index([profileId, watchedAt])
   @@index([profileId, type, imdbId, season, episode], name: "idx_watchevent_dedup")
   @@index([profileId, type, seriesImdbId], name: "idx_watchevent_series")
+  // One write per client id, per profile: two profiles may mark the same title
+  // with the same id (each client numbers its own writes).
+  @@unique([profileId, clientWriteId])
 }
 
 model SeriesProgress {

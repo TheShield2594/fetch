@@ -38,7 +38,15 @@ data class TrackingHistoryItem(
      * website then answers a play of the title it already has within minutes instead of counting
      * a second one; other providers ignore it.
      */
-    val isReplay: Boolean = false
+    val isReplay: Boolean = false,
+    /**
+     * This write's own key, sent on every attempt of it (#1532). A manual mark kept in the
+     * scrobble outbox after a failure is sent again without [isReplay], so the website answers
+     * the row it already took under this key instead of counting a second play; a new mark gets
+     * a new one, so a deliberate rewatch still counts. Other providers ignore it. Null on
+     * finishes, which keep [isReplay].
+     */
+    val clientWriteId: String? = null
 ) {
     /**
      * Whether this mark describes a whole series rather than something that was watched.

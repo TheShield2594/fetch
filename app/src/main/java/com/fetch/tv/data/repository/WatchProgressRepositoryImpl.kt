@@ -54,6 +54,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.async
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.fetch.tv.core.util.runSuspendCatching
@@ -935,7 +936,10 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 episodeTitle = episodeTitle
             ),
             watchedAtEpochMs = watchedAt,
-            dateUnknown = dateUnknown
+            dateUnknown = dateUnknown,
+            // A manual mark's own key (#1532): kept through the scrobble outbox, so a retry
+            // after a lost answer is answered rather than counted again.
+            clientWriteId = UUID.randomUUID().toString()
         )
 
     /**
@@ -965,7 +969,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
                                         writer.providerId,
                                         TrackingScrobbleEvent(item.media, 100.0, profileId),
                                         atMs = item.watchedAtEpochMs ?: System.currentTimeMillis(),
-                                        dateUnknown = item.dateUnknown
+                                        dateUnknown = item.dateUnknown,
+                                        clientWriteId = item.clientWriteId
                                     )
                                 }
                             }

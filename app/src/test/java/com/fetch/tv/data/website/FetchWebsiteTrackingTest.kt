@@ -133,6 +133,14 @@ class FetchWebsiteTrackingTest {
     }
 
     @Test
+    fun `a manual mark's own key is sent, and only when there is one`() {
+        val film = TrackingMediaReference(kind = TrackingMediaKind.MOVIE, ids = TrackingExternalIds(imdb = "tt1"))
+
+        assertEquals(JsonPrimitive("abcdefgh1234"), fetchWebsiteWatchBody(TrackingHistoryItem(film, 5L, clientWriteId = "abcdefgh1234"))!!["clientWriteId"])
+        assertNull(fetchWebsiteWatchBody(TrackingHistoryItem(film, 5L))!!["clientWriteId"])
+    }
+
+    @Test
     fun `a library entry is listed under its IMDb id, its own prefixed id, or its TMDB id`() {
         assertEquals("tt0133093", LibraryEntryInput("tmdb:603", "movie", "The Matrix", imdbId = "tt0133093").websiteContentId())
         assertEquals("tmdb:603", LibraryEntryInput("tmdb:603", "movie", "The Matrix").websiteContentId())

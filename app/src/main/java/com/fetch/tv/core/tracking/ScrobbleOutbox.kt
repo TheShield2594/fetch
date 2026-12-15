@@ -108,6 +108,12 @@ class ScrobbleOutbox internal constructor(
         val removal: Boolean = false,
         /** A mark whose time the viewer doesn't know; [watchedAtMs] only orders it. */
         val dateUnknown: Boolean = false,
+        /**
+         * The key of the manual write that landed here (#1532), kept through storage and sent on
+         * every replay, so a retry after a lost answer is answered rather than counted again.
+         * Null on finishes and unmarks.
+         */
+        val clientWriteId: String? = null,
         /** When it was kept here, which [MAX_AGE_MS] counts from: a mark made by hand can be dated long before. */
         val keptAtMs: Long = watchedAtMs
     )
@@ -121,9 +127,10 @@ class ScrobbleOutbox internal constructor(
         event: TrackingScrobbleEvent,
         atMs: Long = clock(),
         removal: Boolean = false,
-        dateUnknown: Boolean = false
+        dateUnknown: Boolean = false,
+        clientWriteId: String? = null
     ) {
-        val entry = Entry(provider, event, watchedAtMs = atMs, removal = removal, dateUnknown = dateUnknown, keptAtMs = clock())
+        val entry = Entry(provider, event, watchedAtMs = atMs, removal = removal, dateUnknown = dateUnknown, clientWriteId = clientWriteId, keptAtMs = clock())
         update { entries ->
             // One per title and provider: a second failure for the same play replaces the first,
             // and an unmark replaces a mark waiting for the title (and the other way round).
@@ -249,7 +256,8 @@ class ScrobbleOutbox internal constructor(
                             entry.event.media,
                             watchedAtEpochMs = entry.watchedAtMs,
                             dateUnknown = entry.dateUnknown,
-                            isReplay = true
+                            isReplay = true,
+                            clientWriteId = entry.clientWriteId
                         )
                     )
                 )
@@ -307,6 +315,7 @@ class ScrobbleOutbox internal constructor(
                     if (entry.lastAttemptAtMs > 0L) put("lastAttemptAt", entry.lastAttemptAtMs)
                     if (entry.removal) put("removal", true)
                     if (entry.dateUnknown) put("dateUnknown", true)
+                    entry.clientWriteId?.let { put("clientWriteId", it) }
                     if (entry.keptAtMs != entry.watchedAtMs) put("keptAt", entry.keptAtMs)
                     put("progress", entry.event.progressPercent)
                     entry.event.profileId?.let { put("profileId", it) }
@@ -331,6 +340,8 @@ class ScrobbleOutbox internal constructor(
                 lastAttemptAtMs = json["lastAttemptAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                 removal = json["removal"]?.jsonPrimitive?.booleanOrNull ?: false,
                 dateUnknown = json["dateUnknown"]?.jsonPrimitive?.booleanOrNull ?: false,
+                // Absent on entries kept before #1532, which had no key to keep.
+                clientWriteId = json.string("clientWriteId")?.takeIf { it.isNotEmpty() },
                 keptAtMs = json["keptAt"]?.jsonPrimitive?.longOrNull ?: watchedAtMs
             )
         }

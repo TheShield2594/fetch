@@ -72,14 +72,22 @@ or a resume point is never cleared by the watch that finishes it.
    - a finished stop with no open session, when the title has a dated watch within 15 min,
      answers that watch (a retried stop whose first answer was lost);
    - `POST /watch` with `replay: true` answers an existing play within 15 min of `watchedAt`.
-2. **A finished stop whose start never arrived is still recorded** (`sessionlessStop`), when it
+2. **A manual mark sent again is answered, not counted again (#1532).** `POST /watch` takes an
+   optional `clientWriteId` (8–64 characters of `[A-Za-z0-9_-]`): a retry of the same manual mark
+   after its answer was lost answers the row this profile already recorded under that id (200,
+   no second play), whether or not `dateUnknown` is set, and independently of `replay` — whose
+   15-minute window can't cover a mark dated long ago. A request without the id behaves exactly
+   as before, and a new mark (a new id) still counts. The row stores the id
+   (`WatchEvent.clientWriteId`, unique per profile), so two attempts that race are settled by the
+   unique index: the loser's create fails and its retry finds the winner's row.
+3. **A finished stop whose start never arrived is still recorded** (`sessionlessStop`), when it
    carries `type` (and season/episode for an episode).
-3. **A late resume point can't resurrect a finish.** `PUT /playback` at ≥80% within 15 min of a
+4. **A late resume point can't resurrect a finish.** `PUT /playback` at ≥80% within 15 min of a
    watch of the same title is not saved and answers `{ playback: null }`.
-4. **Recording a watch clears the resume point** saved before it, tolerating a client clock up
+5. **Recording a watch clears the resume point** saved before it, tolerating a client clock up
    to 15 min behind ours (`clearPlaybackProgress`). Reads also drop resume points a later watch
    has overtaken (`withoutOvertakenPlayback`), which covers imports.
-5. `/watch/state` reports each title's latest watch. "Date unknown" plays carry the time the
+6. `/watch/state` reports each title's latest watch. "Date unknown" plays carry the time the
    client chose for ordering; the website's own Up next orders by the same time, so both agree.
 
 ### TV (app/, shared/)
@@ -114,7 +122,12 @@ or a resume point is never cleared by the watch that finishes it.
    longer shows the title, shows a watch made after the unmark (more than the 10 min clock skew
    later), or 20 min pass without the outbox holding it again. The confirmed writes
    (`markAsCompletedConfirmed`, `removeFromHistoryConfirmed`) are **not** kept: they report the
-   failure and put this TV's record back, so a retry would undo what the viewer was shown.
+   failure and put this TV's record back, so a retry would undo what the viewer was shown. A manual
+   mark carried a `clientWriteId` from the moment it was made (`toTrackingHistoryItem`), which the
+   outbox keeps with it and the website writer sends on every replay: the retried mark reaches the
+   server as the same write (server rule 2), so a lost answer doesn't count a second play. A new
+   mark makes a new id, so a deliberate rewatch still counts. Finishes are unchanged: they keep
+   `replay: true` and carry no id.
 5. **The website overrules local marks on the website source.** Next Up does not skip episodes
    the TV marked locally (`localEpisodesWatchedSinceSeed`) when the progress source is the
    website: the snapshot already carries this TV's marks, and an unmark on the website must win.
@@ -146,7 +159,9 @@ before each read as a dated watch with `replay: true` (lost if the app quits fir
 
 A mark or unmark made by hand (`FetchWebsiteTracker.setWatched`) shows at once and goes into the
 same queue when the website doesn't take it (#1523): a mark with its own time and `dateUnknown`,
-not as a replay; an unmark as the matching `DELETE`. A title holds **one** waiting write, the last
+not as a replay, and with a `clientWriteId` made when the write was created and sent on every
+attempt of it (#1532), so a retry after a lost answer is answered by the server rather than
+counted again; an unmark as the matching `DELETE`. A title holds **one** waiting write, the last
 thing done to it. Every read lays the waiting writes over what the website says (`withUnsent`), so
 the minute poll doesn't undo them on screen, and they are sent before the read. An answer that
 means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops the write, and the

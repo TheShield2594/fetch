@@ -365,9 +365,30 @@ class ScrobbleOutboxTest {
     }
 
     @Test
+    fun `a manual mark kept for a retry keeps the write's key, through storage too`() = runBlocking {
+        traktWriter.fail = false
+        val outbox = outbox()
+        outbox.enqueue(TrackingProviderId.TRAKT, watched, clientWriteId = "abcdefgh1234")
+
+        // Through storage, as a restart would read it back.
+        now += 60_000
+        val afterRestart = outbox()
+        assertEquals("abcdefgh1234", afterRestart.entries().single().clientWriteId)
+
+        afterRestart.drain()
+
+        val item = traktWriter.added.single().second
+        assertEquals("abcdefgh1234", item.clientWriteId)
+    }
+
+    @Test
     fun `entries round-trip through storage`() {
         val entry = ScrobbleOutbox.Entry(TrackingProviderId.ANILIST, watched, watchedAtMs = 123L, attempts = 4, lastAttemptAtMs = 456L)
         val decoded = ScrobbleOutbox.decodeEntry(ScrobbleOutbox.encode(listOf(entry)).single() as kotlinx.serialization.json.JsonObject)
         assertEquals(entry, decoded)
+
+        // An entry kept before #1532 stored no key, and reads back without one.
+        val keyed = ScrobbleOutbox.Entry(TrackingProviderId.ANILIST, watched, watchedAtMs = 123L, attempts = 4, lastAttemptAtMs = 456L, clientWriteId = "abcdefgh1234")
+        assertEquals(keyed, ScrobbleOutbox.decodeEntry(ScrobbleOutbox.encode(listOf(keyed)).single() as kotlinx.serialization.json.JsonObject))
     }
 }

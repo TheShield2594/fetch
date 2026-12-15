@@ -1,3 +1,4 @@
+import FetchShared
 import SwiftUI
 
 /// The Apple TV app (plans/026-apple-tv-build.md): Home, Search and Addons, over the same Kotlin

@@ -23,23 +23,7 @@ struct AddonsView: View {
                         .foregroundStyle(.secondary)
                 case .ready:
                     ForEach(Array(store.addons.enumerated()), id: \.element.id) { index, addon in
-                        Section(addon.name) {
-                            if addon.catalogs.isEmpty {
-                                Text("No catalogs").foregroundStyle(.secondary)
-                            }
-                            ForEach(addon.catalogs, id: \.self) { catalog in
-                                NavigationLink(value: Route.catalog(catalog)) {
-                                    Label(catalog.name, systemImage: catalog.type == "series" ? "tv" : "film")
-                                }
-                            }
-                            HStack(spacing: 30) {
-                                Button("Move up") { store.move(addon, by: -1) }
-                                    .disabled(index == 0)
-                                Button("Move down") { store.move(addon, by: 1) }
-                                    .disabled(index == store.addons.count - 1)
-                                Button("Remove", role: .destructive) { store.remove(addon) }
-                            }
-                        }
+                        addonSection(addon, index: index)
                     }
                 }
                 Section {
@@ -72,6 +56,26 @@ struct AddonsView: View {
                 }
             }
             .fetchRoutes()
+        }
+    }
+
+    private func addonSection(_ addon: AddonSummary, index: Int) -> some View {
+        Section(addon.name) {
+            if addon.catalogs.isEmpty {
+                Text("No catalogs").foregroundStyle(.secondary)
+            }
+            ForEach(addon.catalogs, id: \.self) { (catalog: CatalogSummary) in
+                NavigationLink(value: Route.catalog(catalog)) {
+                    Label(catalog.name, systemImage: catalog.type == "series" ? "tv" : "film")
+                }
+            }
+            HStack(spacing: 30) {
+                Button("Move up") { store.move(addon, by: -1) }
+                    .disabled(index == 0)
+                Button("Move down") { store.move(addon, by: 1) }
+                    .disabled(index == store.addons.count - 1)
+                Button("Remove", role: .destructive) { store.remove(addon) }
+            }
         }
     }
 

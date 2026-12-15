@@ -154,7 +154,15 @@ or a resume point is never cleared by the watch that finishes it.
    in-flight watch-state read (`cancelWatchStateRead`, generation counter) before applying.
 4. Watch-domain invalidation clears `shelf:playback` along with progress and history.
 
-### Desktop (desktop/)
+### Desktop (desktop/) and Apple TV (tvos/)
+
+Both use `WebsiteWatchTracker` (shared, `data/website/api`), so every rule in this section holds
+for both; the desktop's `FetchWebsiteTracker` only wraps it for Compose. The Apple TV's
+`FetchKit` drives it from its player (scrobble start, pause and stop; a resume point at most every
+30 s between started and 80%) and merges its reads into Continue Watching with
+`FetchWebsiteProgress.merge`, as the desktop does, on start, on a profile switch and every minute
+while Home is shown. A finish is shown at once from the local record (Next Up included); the
+merge only adds the website's state to it, so a read landing before the stop can't take it back.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first).
@@ -182,8 +190,8 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
 - Media-server items (`srv1` ids) never reach the website; they stay on the device.
 - The website's profile PIN token lives 11 h in memory on the TV; after it expires a locked
   profile shows nothing until the PIN is entered again.
-- The desktop's queue of unsent finishes, marks and unmarks is in memory only: lost if the app
-  quits first. Its Trakt, Simkl and MDBList marks aren't kept when they fail; only the website's are.
+- The desktop's and the Apple TV's queue of unsent finishes, marks and unmarks is in memory
+  only: lost if the app quits first. Its Trakt, Simkl and MDBList marks aren't kept when they fail; only the website's are.
 - Holds on the TV are in memory: after a restart, a waiting mark or unmark shows its old state
   until the outbox's first drain (at start-up) holds it again.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
@@ -205,7 +213,10 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
   `app/.../data/repository/WatchProgressRepositoryImpl.kt` (manual marks and unmarks),
   `app/.../ui/screens/home/HomeViewModelContinueWatching.kt`
-- Desktop: `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`
+- Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
+  (the tracker, its bodies and the progress merge), the desktop's wrapper
+  `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
+  `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`)
 
 ## Tests that guard it (run all of them after any change here)
 
@@ -227,4 +238,8 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 
 ```bash
 ./gradlew :desktop:test --tests '*FetchWebsite*'
+```
+
+```bash
+./gradlew :tvos-kit:tvosSimulatorArm64Test   # macOS only; CI runs it in .github/workflows/tvos.yml
 ```

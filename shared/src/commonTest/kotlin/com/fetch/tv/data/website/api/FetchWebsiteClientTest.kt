@@ -66,6 +66,20 @@ class FetchWebsiteClientTest {
     }
 
     @Test
+    fun aBearerChallengeAnywhereInTheHeaderSignsOutButBasicAloneDoesNot() = runTest {
+        suspend fun signsOut(challenge: String): Boolean {
+            var signedOut = 0
+            val client = FetchWebsiteClient(Fake { HttpResponse(401, "{}", mapOf("WWW-Authenticate" to challenge)) }, { session }) { signedOut++ }
+            runCatching { client.profiles() }
+            return signedOut == 1
+        }
+        assertEquals(true, signsOut("Basic realm=\"fetch\", Bearer error=\"invalid_token\""))
+        assertEquals(true, signsOut("bearer"))
+        assertEquals(false, signsOut("Basic realm=\"fetch\""))
+        assertEquals(false, signsOut("Basic realm=\"fetch\", charset=\"Bearer\""))
+    }
+
+    @Test
     fun anAnswerToASessionThatEndedMeanwhileIsDropped() = runTest {
         var current: WebsiteSession? = session
         var signedOut = 0

@@ -566,10 +566,21 @@ class FetchWebsiteClient(
         return response.body
     }
 
+    /**
+     * Whether a `WWW-Authenticate` value lists a Bearer challenge, wherever it sits among the
+     * others (`Basic realm="x", Bearer error="invalid_token"`). A parameter (`error="..."`) is not
+     * a scheme, so only words without `=` count.
+     */
+    private fun offersBearer(header: String?): Boolean =
+        header?.split(',')?.any { part ->
+            val scheme = part.trim().substringBefore(' ')
+            !scheme.contains('=') && scheme.equals("Bearer", ignoreCase = true)
+        } == true
+
     /** Throws for anything but a 2xx; a bearer 401 ends the session, as on TV. */
     private fun ensureOk(response: HttpResponse, session: Boolean) {
         if (response.isSuccessful) return
-        if (session && response.code == 401 && response.header("WWW-Authenticate")?.startsWith("Bearer") == true) {
+        if (session && response.code == 401 && offersBearer(response.header("WWW-Authenticate"))) {
             onSignedOut()
             throw FetchWebsiteSignedOutException()
         }

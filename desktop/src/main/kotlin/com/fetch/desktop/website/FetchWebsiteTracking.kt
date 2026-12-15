@@ -6,12 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.LibraryList
 import com.fetch.desktop.ListProvider
-import com.fetch.desktop.data.CaughtUpShow
+import com.fetch.tv.data.history.CaughtUpShow
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
-import com.fetch.desktop.data.WatchHistory
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
+import com.fetch.tv.data.history.WatchHistory
 import com.fetch.desktop.tracking.ScrobbleAction
 import com.fetch.tv.data.website.FETCH_WEBSITE_COMPLETION_PERCENT
 import com.fetch.tv.data.website.FETCH_WEBSITE_PROVIDER_STORAGE_ID

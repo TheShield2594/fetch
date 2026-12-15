@@ -1,6 +1,6 @@
 package com.fetch.desktop.playback
 
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.episodeTag
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json

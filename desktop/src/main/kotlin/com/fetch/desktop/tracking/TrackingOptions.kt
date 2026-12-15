@@ -1,8 +1,8 @@
 package com.fetch.desktop.tracking
 
 import com.fetch.tv.core.sync.TvSyncDefaults
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
 import kotlinx.serialization.Serializable
 
 /** Where the Library opens (the TV's `LibrarySourceMode`, by the same names). */

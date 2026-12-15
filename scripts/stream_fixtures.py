@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fetch real addon stream responses and save them, trimmed and scrubbed, as parser test fixtures.
 
-StreamTitleParserFixturesTest (shared/src/test) reads these to check what the parser makes of
+StreamTitleParserFixturesTest (shared/src/jvmTest) reads these to check what the parser makes of
 real addon text: multi-line titles, emoji badges, sizes and seeders in odd places, and each
 addon's own way of marking cached results.
 
-    scripts/stream_fixtures.py                      # write to shared/src/test/resources/streams
+    scripts/stream_fixtures.py                      # write to shared/src/jvmTest/resources/streams
     scripts/stream_fixtures.py --out /tmp/streams   # write elsewhere
     scripts/stream_fixtures.py --only comet         # one addon
 
@@ -152,7 +152,7 @@ def capture(addon, manifest_url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    parser.add_argument("--out", default=os.path.join(root, "shared/src/test/resources/streams"))
+    parser.add_argument("--out", default=os.path.join(root, "shared/src/jvmTest/resources/streams"))
     parser.add_argument("--only", choices=sorted(ADDONS), action="append")
     args = parser.parse_args()
     written = 0

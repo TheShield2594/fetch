@@ -1,7 +1,7 @@
 package com.fetch.desktop.parental
 
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.ProgressFile
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

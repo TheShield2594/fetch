@@ -2,7 +2,7 @@ package com.fetch.desktop.player.mpris
 
 import androidx.compose.runtime.snapshotFlow
 import com.fetch.desktop.PlayerSession
-import com.fetch.desktop.data.PlaybackTarget
+import com.fetch.tv.data.history.PlaybackTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale

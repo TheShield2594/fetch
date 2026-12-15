@@ -1,6 +1,6 @@
 package com.fetch.desktop.mdblist
 
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File

@@ -3,7 +3,7 @@ package com.fetch.desktop.tmdb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fetch.desktop.data.FinishedTitle
+import com.fetch.tv.data.history.FinishedTitle
 import com.fetch.desktop.data.TmdbSettings
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview

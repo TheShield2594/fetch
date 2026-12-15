@@ -1,9 +1,10 @@
 package com.fetch.desktop.home
 
+import kotlinx.datetime.toKotlinLocalDate
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.WatchHistory
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.WatchHistory
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.LocalDate
@@ -62,7 +63,7 @@ object ReadyTonight {
 
     /** The key of the video this Continue Watching card plays; null for an episode that hasn't aired. */
     fun ProgressEntry.bestMatchKey(today: LocalDate = LocalDate.now()): String? {
-        if (WatchHistory.isUpcoming(this, today)) return null
+        if (WatchHistory.isUpcoming(this, today.toKotlinLocalDate())) return null
         return contentKey(contentType, videoId)
     }
 

@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.fetch.desktop.AppState
 import com.fetch.desktop.data.LayoutPrefs
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.detail.CommentsTarget
 import com.fetch.desktop.detail.episodeRatingColor
 import com.fetch.desktop.detail.episodeRatingTextColor

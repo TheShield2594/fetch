@@ -4,7 +4,7 @@
  * rules and stream badge packs — which would otherwise go whole to one side.
  *
  * A port of the TV's `JsonThreeWayMerge`
- * (shared/src/main/kotlin/com/fetch/tv/core/util/JsonThreeWayMerge.kt), so a
+ * (shared/src/commonMain/kotlin/com/fetch/tv/core/util/JsonThreeWayMerge.kt), so a
  * conflict is settled the same way wherever it is met, with one addition: a
  * field both sides changed to different values goes to `prefer` (the TV always
  * keeps its own) and its path is reported, so the website can say so.

@@ -1,6 +1,6 @@
 package com.fetch.desktop.playback
 
-import com.fetch.desktop.data.AddonStreamResult
+import com.fetch.tv.data.remote.addon.AddonStreamResult
 
 /** Where one addon is with its answer (the TV's `SourceChipStatus`). */
 enum class AddonFetchStatus { LOADING, SUCCESS, ERROR, TIMED_OUT }
@@ -30,9 +30,10 @@ object FetchProgress {
     /** [progress] with [result] in: its status and count, numbered in the order answers came. */
     fun answered(progress: List<AddonProgress>, result: AddonStreamResult): List<AddonProgress> {
         val name = result.addon.displayName
+        val error = result.error
         val status = when {
-            result.error == null -> AddonFetchStatus.SUCCESS
-            result.error.contains("timed out", ignoreCase = true) -> AddonFetchStatus.TIMED_OUT
+            error == null -> AddonFetchStatus.SUCCESS
+            error.contains("timed out", ignoreCase = true) -> AddonFetchStatus.TIMED_OUT
             else -> AddonFetchStatus.ERROR
         }
         val order = progress.count { it.status != AddonFetchStatus.LOADING }

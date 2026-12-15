@@ -3,7 +3,7 @@ package com.fetch.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fetch.desktop.data.PlaybackTarget
+import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.desktop.data.VideoFit
 import com.fetch.desktop.player.embedded.EmbeddedMpv
 import com.fetch.desktop.skip.Segment

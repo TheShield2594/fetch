@@ -1,6 +1,7 @@
 package com.fetch.desktop.collections
 
-import com.fetch.desktop.data.AddonClient
+import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.tmdb.TmdbClient
 import com.fetch.desktop.tmdb.TmdbCollectionSources
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource

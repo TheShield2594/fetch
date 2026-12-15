@@ -3,10 +3,10 @@ package com.fetch.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fetch.desktop.data.CaughtUpShow
+import com.fetch.tv.data.history.CaughtUpShow
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.tracking.DeviceCode
 import com.fetch.desktop.tracking.RemoteListItem
 import com.fetch.desktop.tracking.RemotePlayback

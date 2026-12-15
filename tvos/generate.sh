@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Generates tvos/Fetch.xcodeproj from project.yml, with the version from app/build.gradle.kts.
+# Needs XcodeGen (brew install xcodegen). Build FetchShared.xcframework first, once, so Xcode
+# finds it when it plans the build:
+#   ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework
+set -euo pipefail
+cd "$(dirname "$0")"
+eval "$(./scripts/version.sh)"
+export FETCH_VERSION_NAME FETCH_MARKETING_VERSION FETCH_VERSION_CODE
+xcodegen generate --spec project.yml

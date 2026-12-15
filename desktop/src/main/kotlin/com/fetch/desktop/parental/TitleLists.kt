@@ -161,7 +161,7 @@ class TitleListsState(private val store: JsonFile<Map<String, ProfileTitleLists>
 }
 
 /** [file] without the Continue Watching entries of titles hidden from the profile, as on TV. */
-fun visibleProgress(file: com.fetch.desktop.data.ProgressFile, lists: ProfileTitleLists): com.fetch.desktop.data.ProgressFile {
+fun visibleProgress(file: com.fetch.tv.data.history.ProgressFile, lists: ProfileTitleLists): com.fetch.tv.data.history.ProgressFile {
     if (lists.hidden.isEmpty()) return file
     val kept = file.entries.filterNot { lists.isHidden(it.contentId, null, it.contentType) }
     return if (kept.size == file.entries.size) file else file.copy(entries = kept)

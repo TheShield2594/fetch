@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import com.fetch.desktop.AppState
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.episodeTag
-import com.fetch.desktop.data.remainingLabel
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.episodeTag
+import com.fetch.tv.data.history.remainingLabel
 import com.fetch.tv.domain.model.AmbientFace
 import com.fetch.tv.domain.model.MetaPreview
 import kotlinx.coroutines.delay

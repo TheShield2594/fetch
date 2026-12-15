@@ -1,5 +1,10 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
+import com.fetch.tv.data.history.FinishedTitle
+import com.fetch.tv.data.history.WatchHistory
+import com.fetch.tv.data.history.remainingLabel
 import com.fetch.desktop.TrackingService
 import com.fetch.desktop.TrackingState.Companion.nextUp
 import com.fetch.desktop.TrackingState.Companion.toProgressEntry

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.data.AppDirs
+import com.fetch.tv.data.remote.addon.AddonRequestObserver
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -12,9 +13,10 @@ import java.nio.file.StandardCopyOption
 import java.util.Timer
 import kotlin.concurrent.schedule
 
-enum class AddonRequestOutcome { SUCCESS, EMPTY, ERROR, TIMEOUT }
+// Defined in :shared, where the addon client that reports them lives; named here as before.
+typealias AddonRequestOutcome = com.fetch.tv.data.remote.addon.AddonRequestOutcome
 
-enum class AddonRequestKind { STREAM, CATALOG, META }
+typealias AddonRequestKind = com.fetch.tv.data.remote.addon.AddonRequestKind
 
 enum class AddonHealthStatus { HEALTHY, SLOW, FAILING, UNKNOWN }
 
@@ -102,7 +104,7 @@ fun <T> sortByHealth(rows: List<T>, name: (T) -> String, health: (T) -> AddonHea
  * Addon health. Kept in `addon-health.json` across restarts, for the whole app; nothing leaves the
  * computer. Saving waits a few seconds after the last request, as on TV.
  */
-class AddonHealthTracker(private val file: File?, private val saveDelayMs: Long = 3_000L) {
+class AddonHealthTracker(private val file: File?, private val saveDelayMs: Long = 3_000L) : AddonRequestObserver {
     var health: Map<String, AddonHealth> by mutableStateOf(load())
         private set
 
@@ -116,6 +118,9 @@ class AddonHealthTracker(private val file: File?, private val saveDelayMs: Long 
         }
         scheduleSave()
     }
+
+    override fun onRequest(addonName: String, kind: AddonRequestKind, outcome: AddonRequestOutcome, latencyMs: Long, error: String?) =
+        record(addonName, outcome, latencyMs, error, kind)
 
     fun clear() {
         synchronized(lock) { health = emptyMap() }

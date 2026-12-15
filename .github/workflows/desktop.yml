@@ -64,7 +64,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y rpm
 
       - name: Tests
-        run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:test :desktop:test
+        run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:jvmTest :desktop:test
 
       - name: Packages
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable

@@ -1,5 +1,7 @@
 package com.fetch.desktop.ui
 
+import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.toJavaLocalDate
 import com.fetch.desktop.i18n.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,9 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.fetch.desktop.data.ProgressEntry
-import com.fetch.desktop.data.episodeTag
-import com.fetch.desktop.data.remainingLabel
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.episodeTag
+import com.fetch.tv.data.history.remainingLabel
 
 /** What a Continue Watching card does when picked. */
 class ContinueWatchingActions(
@@ -78,7 +80,7 @@ fun ProgressEntry.fraction(): Float = when {
  * airs, "New episode" for one that aired in the last week, else "Next Up".
  */
 fun ProgressEntry.nextUpBadge(today: java.time.LocalDate = java.time.LocalDate.now()): String {
-    val date = com.fetch.desktop.data.WatchHistory.airDateOf(this) ?: return "Next Up"
+    val date = com.fetch.tv.data.history.WatchHistory.airDateOf(this)?.toJavaLocalDate() ?: return "Next Up"
     return when {
         date.isAfter(today.plusDays(1)) -> "Airs " + date.format(
             java.time.format.DateTimeFormatter.ofPattern(if (date.year == today.year) "EEE, MMM d" else "MMM d, yyyy")
@@ -158,7 +160,7 @@ internal fun ContinueCard(
 
     ContextMenuArea(items = {
         buildList {
-            val upcoming = com.fetch.desktop.data.WatchHistory.isUpcoming(entry, java.time.LocalDate.now())
+            val upcoming = com.fetch.tv.data.history.WatchHistory.isUpcoming(entry, java.time.LocalDate.now().toKotlinLocalDate())
             if (!upcoming) add(ContextMenuItem(entry.playLabel()) { actions.onPlay(entry) })
             add(ContextMenuItem(tr("Go to details")) { actions.onDetails(entry) })
             if (!entry.upNext) add(ContextMenuItem(tr("Start from beginning")) { actions.onStartOver(entry) })

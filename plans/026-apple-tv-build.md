@@ -1,0 +1,545 @@
+# 026 — Apple TV 4K build, shipped as a sideloadable IPA
+
+- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the real player (#1543), source ranking (2e) and profiles; phase 7 tracked in #1544
+- **Commit**: d14239e
+- **Category**: New platform
+- **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
+  desktop. Phases 4–6 (a first sideloadable build) are a few months part-time. Phase 7 (parity)
+  is open-ended, mostly player work.
+
+Each phase ends at a point where the repo builds, every existing test passes, and Android and
+desktop behave exactly as before. If the code has drifted from what this plan quotes (file
+names, line counts, dependencies), stop and report rather than improvise.
+
+## Goal
+
+A native tvOS app for Apple TV 4K that behaves like the Android TV app, built in CI into an
+**unsigned `.ipa`** that Sideloadly or ATVLoadly can re-sign with the user's Apple ID and
+install. No App Store submission.
+
+## Decisions already made
+
+- **Same repo.** The app lives in `tvos/` next to `app/`, `desktop/` and `web/`. It consumes
+  `:shared` built from source, so a change to stream parsing or ranking reaches Android,
+  desktop and tvOS in one commit, and CI catches tvOS breakage on the same PR.
+- **Shared logic in Kotlin, UI in Swift.** `:shared` becomes Kotlin Multiplatform and is
+  exported to Swift as an XCFramework. The UI is SwiftUI, using tvOS's own focus engine.
+  Compose Multiplatform has no tvOS UI target, and the Android UI (Compose for TV, ~277k lines
+  in `:app`) and the desktop UI (JVM Compose) are not reusable.
+- **Same version and release.** The tvOS app uses `versionName` from `app/build.gradle.kts`,
+  like the desktop app, and the release workflow attaches `Fetch-<version>-tvos.ipa` next to
+  the APK and the Linux packages.
+- **Android and desktop stay untouched by the tvOS work.** Contributors without a Mac keep
+  building with `./gradlew` as today: Apple targets are only switched on when building on
+  macOS.
+
+## Out of scope
+
+- The App Store, TestFlight, and anything that needs a paid developer account to build.
+- iPhone/iPad builds. The KMP work would make them cheaper later, but they're not planned.
+- Rewriting the Android app or the desktop app on the new shared layer beyond what each phase
+  says. Only the desktop's addon client moves (phase 3), as proof that the common code works.
+
+## What carries over today
+
+| Layer | Where | Reusable on tvOS? |
+|---|---|---|
+| Addon protocol DTOs, domain models, stream title parsing and ranking, badge rules, auto-play selection, parental rules | `:shared` (~12.4k lines, Kotlin/JVM, 17 test files) | Yes, after phase 2 |
+| Addon fetching, catalogs, meta, streams, subtitles, watch progress (repositories) | `:app` `data/repository/*Impl.kt` (Hilt, `Context`, `Log`, SharedPreferences) and, separately, `desktop/.../data/` (`AddonClient.kt` 227 lines, pure JVM) | Desktop's version is in `:shared` since phase 3; Android's can't be as is |
+| UI, navigation, focus | `:app` (Compose for TV), `:desktop` (JVM Compose) | No |
+| Player | `:app` (Media3/ExoPlayer, FFmpeg audio, libass, mpv), `:desktop` (libmpv over JNA) | No |
+
+## Phase 1 — Make `:shared` a Kotlin Multiplatform module, JVM only
+
+No code changes; only the build and the source-set layout.
+
+1. In `shared/build.gradle.kts`, swap `kotlin.jvm` for `kotlin("multiplatform")` with a single
+   `jvm()` target, JVM 11 bytecode as today (`:app` targets Java 11).
+   - KSP for Moshi codegen becomes `add("kspJvm", libs.moshi.codegen)`.
+   - Keep the `fetch.updateStreamFixtures` system property on the `jvmTest` task.
+2. Move `shared/src/main/kotlin` → `shared/src/jvmMain/kotlin` and `shared/src/test/{kotlin,resources}` →
+   `shared/src/jvmTest/...` with `git mv`, so history follows.
+3. Update the places that point at the old paths. At aa1f88b these were:
+   - Build and tests: `desktop/build.gradle.kts` (test resources),
+     `app/build.gradle.kts:289` (`TvSyncDefaults.kt` as a test input) and
+     `SyncedSettingsSchemaTest.kt` (`codeFiles()`, `DEFAULTS_PATH`).
+   - Scripts: `scripts/stream_fixtures.py` and `scripts/youtube_fixtures.py` (`--out` defaults).
+   - CI and docs that run `:shared:test`, which a KMP module doesn't have (it's `:shared:jvmTest`):
+     `.github/workflows/desktop.yml`, `.github/workflows/youtube-responses.yml`,
+     `CONTRIBUTING.md`, `docs/desktop.md`, `docs/architecture/watch-sync.md` and the comment in
+     `StreamTitleParserFixturesTest.kt`.
+   - Comments naming the paths: `YouTubeFakeHttp.kt`, `web/apps/web/.../jsonMerge.ts`,
+     `web/packages/shared/src/{stream-badges,tv-settings}.ts`, `docs/ROADMAP.md`,
+     `docs/FETCH_PRODUCT_AUDIT.md`, `docs/architecture/watch-sync.md`.
+   - The workflows' `shared/**` path filters need no change.
+4. **Gate:** `:app` (Android) still resolves `:shared`. Android consumers accept a KMP `jvm`
+   variant; confirm with `./gradlew :app:compileDebugKotlin`. If attribute matching fails, add
+   an `androidTarget()` instead of reworking the consumer.
+   - The KMP `jvm` variant publishes no `org.gradle.jvm.version` attribute, so a `java {
+     targetCompatibility }` block does nothing here. The bytecode level comes from the `jvm`
+     target's `jvmTarget`; check it with `javap -v` on a class from `shared-jvm.jar` (major
+     version 55 is Java 11).
+
+**Verify:** `./gradlew :shared:jvmTest :desktop:test -Pfetch.desktopOnly=true`,
+`./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`.
+
+**Done.** `:shared:jvmTest` 598 tests and `:desktop:test` 876 tests pass, the same counts as
+before; KSP still generates the 98 Moshi adapters; `shared-jvm.jar` is Java 11 bytecode; and
+`:app:compileDebugKotlin` succeeds. `:app:testDebugUnitTest` couldn't run in the session
+(Maven Central rate-limited a Robolectric jar), so CI's run on the pull request is its check.
+
+## Phase 2 — Lift the platform-free code into `commonMain`
+
+Move files from `jvmMain` to `commonMain` one package at a time, replacing JVM-only APIs. Tests
+move to `commonTest` with them where they use no JVM APIs, so they also run on tvOS later.
+
+### Progress
+
+Each step is its own commit, with `:shared:compileKotlinTvosArm64`, `:shared:jvmTest`,
+`:desktop:test` and `:app:compileDebugKotlin` green. Moving a file between source sets changes
+no code; replacing an API is a separate step from the move.
+
+- [x] **2a. Move what needs no change.** `tvosArm64()`/`tvosSimulatorArm64()` added (see
+  phase 4), the three multiplatform dependencies (Compose runtime annotations, coroutines,
+  kotlinx.serialization) moved to `commonMain`, and the 66 files that compile for tvOS as they
+  are moved there; 67 stay in `jvmMain`. Found by moving every file without a JVM import, then
+  moving back whatever failed to compile for tvOS until it settled (four rounds). Includes
+  watch-sync files (`data/website/FetchWebsite{CollectionsMerge,ContentIds,ListMerge,TrackingModels}.kt`,
+  `WatchProgress.kt`), with no code changes; `docs/architecture/watch-sync.md` names both source sets.
+- [x] **2b. Small replacements.** `core/util/Platform.kt` adds `expect` `currentTimeMillis()`,
+  `formatOneDecimal()` and `formatWhole()`. The JVM actuals are the exact calls they replace
+  (`System.currentTimeMillis()`, `"%.1f".format`, `"%d".format`), so Android and desktop output
+  is unchanged, including the locale's decimal comma. The Apple actuals (`appleMain`, using
+  `NSNumberFormatter` with half-up rounding and no grouping) compile but are untested until
+  CI has a Mac. Also: `kotlin.concurrent.Volatile` in `YouTubeModels`, `lowercase()` for
+  `lowercase(Locale.ROOT)` (identical), and `YouTubeSignInId` moved out of `YouTubeApiClient.kt`
+  into its own file. The move loop then moved `StreamDescriptor`, `PlainSpecLine`,
+  `YouTubeModels` and `YouTubeFeedFilter`. Not, as hoped, `StreamTitleParser`, `PreferNextTime`
+  or the models: they cascade from 2d and 2e, so those two unblock the core.
+- [x] **2c. `java.time` → kotlinx-datetime (0.8.0).** The parsing and printing primitives
+  are `expect` functions in `core/util/IsoTime.kt` (plus MDBList's local timestamp). On the
+  JVM each is the java.time call it replaced, so what Android and desktop accept and write is
+  unchanged, the watch-sync timestamps included. The tvOS versions are plain kotlinx-datetime in
+  `commonMain` (`IsoTimePortable.kt`, `MdbListTimestampPortable.kt`), so `IsoTimeParityTest`
+  runs them on the JVM against java.time over 70-odd inputs; they match on every one. It found
+  two gaps that the portable code now covers: java.time reads a `+01` offset, and its SMART
+  resolver clamps a day past the month's end, reads `24:00:00` as the next midnight, and
+  rejects year 0.
+  - The rules moved to `commonMain` on kotlinx types: `releaseLocalDate`, `releaseInstant`,
+    `isReleaseAired` (`EpisodeReleaseDates.kt`), `WatchedOn.kt`, `MdbListValues.kt`.
+  - The java.time functions the apps call (`parseEpisodeReleaseLocalDate`,
+    `isEpisodeReleaseAired`, `parseEpisodeReleaseInstant`) stay in `jvmMain` as one-line
+    wrappers, so no TV or desktop call site changed. The exception is `WatchedWhen.On`, now
+    holding a kotlinx `LocalDate`, which `MarkWatchedOnDialog` converts.
+  - `ReleaseInfoUtils.kt` followed in 2d, the same way: the rules are in `commonMain`
+    (`ReleaseInfo.kt`, kotlinx types) and the java.time signatures the apps call are wrappers.
+  - One edge is now more lenient: `releaseWatchedAt` with a date whose epoch milliseconds
+    overflow a Long clamps (kotlinx) where java.time threw. No real release date is that far out.
+- [x] **2d. DTOs: Moshi → kotlinx.serialization**. The five addon DTO files (manifest,
+  catalog, meta, stream, subtitles) are `@Serializable` and in `commonMain`, read with
+  `addonJson` (`AddonJson.kt`).
+  - Its serializers reproduce what Moshi's codegen accepted and refused: a number where a
+    string is expected gives its text, a whole-valued double fills an Int or a Long, a boolean
+    is only `true`/`false`, NaN and infinities are refused, and an untyped field (`Any?`) gives
+    the same String, Double, Boolean, map and list values.
+  - One deliberate difference: a JSON `null` inside a list or map whose elements can't be null
+    is dropped. Moshi let the null through, and it broke the first time a mapper touched it.
+  - `AddonDtoParityTest` (jvmTest) decodes every case with both readers and compares the
+    results. Moshi's side is a frozen copy of the old DTOs in `dto/legacy`. Its inputs are
+    hand-written edge cases plus real responses from public addons (Cinemeta, Kitsu,
+    OpenSubtitles, Torrentio and Comet manifests) in `jvmTest/resources/addons`, and the 18
+    stream fixtures. The only differences it allows are the null-dropping cases and a bare
+    `null` document, which kotlinx refuses and Moshi read as no response.
+  - Retrofit reads `AddonApi` through `addonConverterFactory()`, in the TV app
+    (`NetworkModule.provideRetrofit`; that Retrofit serves only `AddonApi`) and on desktop
+    (`AddonClient`). Every addon call site catches `Exception`, so a `SerializationException`
+    in place of Moshi's `JsonDataException` changes nothing.
+  - With the DTOs moved, the mappers and the domain models followed: `Meta`, `MetaPreview`,
+    `Stream`, `Subtitle`, `CatalogRow` and the library models. `ServerModels` and the two
+    website-tracking files that use them (`FetchWebsiteTrackingEdits`, `...Projection`) went
+    too, unchanged.
+  - Two small JVM uses moved with them. `HashMap.getOrDefault` became `map[key] ?: 0`.
+    `LanguageNames` now has an `expect` `localeDisplayName`: the JVM actual is the old
+    `java.util.Locale` code, and the Apple one asks `NSLocale`, whose wording can differ.
+  - The Trakt DTOs still use Moshi, and stay in `jvmMain` with the TV and desktop Trakt
+    clients. They move the same way if phase 3 gives tvOS Trakt.
+- [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
+  `StreamAutoPlaySelection` wait on this. Needs a Mac or a macOS runner: #1541.
+- [x] **2f. The rest.** Each JVM call is now an `expect` in `core/util` (or `core/inject`). As
+  before, the JVM `actual` is the exact call it replaced, and the Apple one either uses a
+  portable copy in `commonMain`, which a jvmTest checks against the JDK or OkHttp, or calls
+  Foundation directly.
+  - Hashing (`Crypto.kt`): SHA-256, PBKDF2-HMAC-SHA256 and secure random. The portable
+    SHA-256, HMAC and PBKDF2 match the JDK byte for byte (`CryptoParityTest`), including the
+    JDK's quirks: the key length is `keyBits / 8` rounded down, an empty salt is refused, and
+    an unpaired surrogate is hashed as `?`. One test verifies a real `ProfilePinHasher` hash
+    with the portable code, so PIN hashes stay valid. Apple's random bytes come from
+    `SecRandomCopyBytes`.
+  - Text codecs (`TextCodecs.kt`), checked by `TextCodecsParityTest`: Base64, `URLEncoder` and
+    `URLDecoder`, and `String.format("%.Nf")`. The decoder keeps the JDK's quirks (`%+4` is
+    byte 4, `%-0` is byte 0). The formatter rounds half-up on the shortest decimal, as the JDK
+    does (0.15 gives 0.2). NFD normalization uses Foundation on Apple, untested here.
+  - `java.net.URI` (`UriParts.kt`): a port of the JDK's RFC 2396 parser, reduced to the
+    scheme, host, raw path and raw query that the deep-link parser and `SourceHostFailures`
+    read. `UriPartsParityTest` runs it against the JDK over about 700,000 inputs: fixed edge
+    cases plus seeded random ones covering registry authorities, IPv4/IPv6 and escapes.
+  - OkHttp's `HttpUrl` (`WebUrl.kt`): a small interface (parse, resolve, rebuild with a new
+    path, port, query or fragment). On the JVM it wraps OkHttp. On Apple it's a port of OkHttp
+    4.12's parser and printer. `WebUrlParityTest` compares them on about 400,000 inputs,
+    resolves and rebuilds. The one allowed difference: OkHttp turns a non-ASCII host into
+    Punycode with `java.net.IDN`, and the port refuses such a host. Typed server addresses
+    don't need that.
+  - `ConcurrentHashMap` became `ConcurrentMap` (`Concurrency.kt`): the real thing on the JVM,
+    and a locked map on Apple whose `forEach` walks a snapshot. `PendingWebsiteWatches`
+    (watch-sync) and the poster pattern cache use it. `watch-sync.md` says so, and a new
+    `PendingWebsiteWatchesTest` case removes entries during a read.
+  - `EpisodeShuffle`:
+    - `@Inject`/`@Singleton` are `expect` annotations whose JVM `actual`s are typealiases of
+      `javax.inject`'s, so Hilt sees the same annotations.
+    - `@Synchronized` became a `SyncLock`, because Kotlin/Native ignores `@Synchronized`.
+    - The JVM-only access-ordered `LinkedHashMap` became a move-to-end on each use.
+  - Also: `lowercase(Locale.ROOT)` became `lowercase()`, `toByteArray(UTF_8)` became
+    `encodeToByteArray()`, and `"%02x".format` became `toLowerHex()`. Each gives the same output.
+  - Moved to `commonMain`:
+    - `ProfilePinHasher`, `FetchProviderKeys`, `AddonUrls`, `DeepLinkParser`
+    - `SourceHostFailures`, `MpvAudioDynamicsFilter`, `CustomPosterUrlResolver`
+    - `ServerAddress`, `FetchServerAddress`, `PendingWebsiteWatches`
+    - `YouTubeDetails`, `YouTubeResponseParser`, `SettingsSearchMatcher`, `EpisodeShuffle`
+  - What stays in `jvmMain`, on purpose:
+    - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
+      and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
+    - The Trakt DTOs (Moshi).
+    - The java.time wrappers.
+    - `RegexGuard` and the eight stream files that use it (2e).
+- [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
+  `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
+  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. On Linux,
+  `:shared:compileTestKotlinTvosSimulatorArm64` already checks they compile for it.
+  - The conversion was scripted. JUnit puts an assertion's message first and kotlin.test puts
+    it last, so the script split each call's arguments properly (strings, templates, lambdas,
+    generics). `@Test(expected)` became `assertFailsWith`.
+  - Kotlin/Native refuses `,`, `(`, `)` and `#` in a function name, so those test names now
+    use ` - ` (`(#1276)` became `- issue 1276`).
+  - `PendingWebsiteWatchesTest` (watch-sync) builds its timestamps with
+    `epochMillisToIsoInstant`, which on the JVM is the `Instant.ofEpochMilli(ms).toString()`
+    it used before. The test commands in `watch-sync.md` match by class name, so they're
+    unchanged.
+  - What stays in `jvmTest`, each for a reason:
+    - Tests of code still in `jvmMain`: the stream parser, ranker and badge rules (2e), and
+      the YouTube captions and community clients (phase 3).
+    - The parity tests and the frozen Moshi DTOs, which compare against JDK or OkHttp code.
+    - Tests that read fixture files or mock OkHttp.
+    - Tests of the java.time wrappers (`EpisodeReleaseDateParserTest`,
+      `ReleaseInfoUtilsTest`, `WatchedOnTest`).
+    - `MpvAudioDynamicsFilterTest`, which sets the JVM's default locale.
+  - `CONTRIBUTING.md` now says new shared tests go in `commonTest`, and gives the rules.
+
+Moving a file to `commonMain` must not hide it from tests that read sources by path.
+`SyncedSettingsSchemaTest.codeFiles()` already scans both `commonMain` and `jvmMain`; if
+`TvSyncDefaults.kt` moves, update its `DEFAULTS_PATH` and the matching input in
+`app/build.gradle.kts`. Grep for `shared/src/jvmMain` before each move.
+
+### API replacements
+
+| JVM API | Files (at d14239e) | Replacement |
+|---|---|---|
+| `androidx.compose.runtime.Immutable` | 14 | Keep if `runtime-annotation` publishes tvOS artifacts (check); otherwise an `expect annotation class Immutable` with a JVM `actual typealias`, so the Compose stability config still sees the real one |
+| `javax.inject.Inject` | 1 | `expect annotation` + JVM `actual typealias` |
+| `java.time.*` | 5 (`EpisodeReleaseDateParser`, `ReleaseInfoUtils`, `WatchedOn`, `FetchWebsiteTracking*`) | `kotlinx-datetime` (`Instant`, `LocalDate`, `TimeZone`, `Clock`) |
+| `java.util.Base64` | 3 | `kotlin.io.encoding.Base64` |
+| `java.security.MessageDigest`, `SecureRandom` | `ProfilePinHasher`, `FetchPairingHub`, `YouTube*` | `expect`/`actual` (JVM: as now; tvOS: CommonCrypto `CC_SHA256`, `SecRandomCopyBytes`). **`ProfilePinHasher` output must stay byte-identical**: PIN hashes are synced and backed up. `ProfilePinHasherTest` must pass unchanged on both targets |
+| `java.text.Normalizer` | `SettingsSearchMatcher` | `expect fun normalizeNfd(String)` (tvOS: `NSString.decomposedStringWithCanonicalMapping`) |
+| `java.util.Locale` | `LanguageNames`, `StreamTitleParser`, others | `lowercase()`/`uppercase()` without a locale where it's only case folding; `expect` for display names in `LanguageNames` |
+| `java.net.URI`, `URLEncoder` | `AddonUrls`, `FetchServerAddress`, YouTube | Ktor `Url` / `encodeURLParameter`, or a small common helper. `AddonUrlsTest` is the guard |
+| `java.util.UUID`, `java.util.concurrent`, `java.io` | `EpisodeShuffle`, `FetchPairingHub`, YouTube | `kotlin.uuid.Uuid`, coroutine primitives / `kotlinx.atomicfu`, `kotlinx-io` |
+| `String.format` | grep at execution time | `padStart` / manual formatting |
+
+### Networking and JSON
+
+- **DTOs** (`data/remote/dto/*`, 5 files on Moshi): move them to kotlinx.serialization in
+  `commonMain`. Configure `Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false; isLenient = true }`
+  to match Moshi's leniency. Addons send loose JSON (numbers as strings, missing fields), so this
+  is the riskiest step in the phase:
+  - Run every saved response in `jvmTest/resources/streams/**` and `youtube/**` through the new
+    decoders and compare the mapped domain objects with the Moshi output **before** deleting
+    the Moshi adapters. Keep that comparison as a test until phase 3 lands.
+  - `:app` keeps Retrofit for now, with `retrofit2:converter-kotlinx-serialization` replacing
+    `converter-moshi` for these DTOs only. Other Moshi use in `:app` is untouched.
+- **`AddonApi` (Retrofit)** stays in `jvmMain`. Its common replacement comes in phase 3.
+
+### Regular expressions (`RegexGuard`, `StreamBadgeRules`, `AutoPlayPattern`)
+
+RE2/J is Java, and Kotlin `Regex` on Native backtracks. That would reopen #1025: a published
+badge pattern like `(a+)+$` could hang the app. `SafeRegex` becomes an `expect class`:
+
+- JVM `actual`: RE2/J, exactly as today.
+- tvOS `actual`: Google's RE2 (C++) through cinterop with a small C shim (the `cre2` approach),
+  compiled into the XCFramework.
+- `RegexGuardTest` moves to `commonTest`, including its pathological-pattern cases, so both
+  engines are held to the same syntax (no lookaround, no backreferences) and the same
+  linear-time behaviour.
+
+If the RE2 build in cinterop proves too costly, the fallback is to refuse user-authored badge
+and auto-play patterns on tvOS and keep only the built-in ones. That's a product decision:
+stop and ask rather than ship Kotlin `Regex` for these patterns.
+
+**Verify:** as phase 1, plus `./gradlew :shared:allTests` once there's more than one target.
+
+## Phase 3 — A common addon client
+
+1. Add a `commonMain` addon client on Ktor (`ktor-client-core` in common; OkHttp engine on JVM,
+   Darwin engine on tvOS) with kotlinx.serialization content negotiation. Start from
+   `desktop/src/main/kotlin/com/fetch/desktop/data/AddonClient.kt`: it's already free of
+   Android, uses `channelFlow` to stream results per addon, and has per-addon timeouts.
+2. Switch the desktop app to it and delete its `AddonClient.kt`. The desktop app is the proof
+   that the common client handles real addons. `:app` keeps its own repositories.
+3. Consider lifting more of the desktop's platform-free logic the same way, each with its
+   tests: `playback/AutoPlayPicker.kt`, `NextEpisodeRules.kt`, `UpNextCardRules.kt`,
+   `PostPlayRecommendation.kt`, `data/WatchHistory.kt`. Only what tvOS's first version needs
+   (see phase 6); the rest can wait.
+
+**Verify:** `./gradlew :shared:jvmTest :desktop:test -Pfetch.desktopOnly=true`, and a manual
+check of the desktop app against a few real addons (Cinemeta, a debrid stream addon).
+
+### Progress
+
+- [x] **1. The client.** `shared/src/commonMain/kotlin/com/fetch/tv/data/remote/addon/AddonClient.kt`,
+  the desktop's client with the same rules: per-addon timeouts, answers streamed as they come,
+  subtitles and meta falling through broken addons, "HTTP <code>" for a non-2xx answer.
+  It decodes with `addonJson`, as Retrofit's converter did.
+  - **Changed from the plan.** It makes requests through `AddonTransport`, a one-method interface,
+    not Ktor in `commonMain`. Every Ktor OkHttp engine since 3.3 needs OkHttp 5. Putting Ktor
+    on the JVM would have moved the Android app and the desktop from OkHttp 4.12 to 5 as a side
+    effect.
+  - **On the JVM** the transport is OkHttp (`OkHttpAddonTransport`, as Retrofit's suspend calls:
+    enqueued, cancelled with the coroutine, body in its charset).
+  - **On tvOS** it is Ktor 3.6.2's Darwin engine (`KtorAddonTransport`, `appleMain` only; 15 s to
+    connect, 30 s between reads, as the desktop).
+  - The health callback is `AddonRequestObserver`. Its outcome and kind enums moved to
+    `:shared`, and the desktop keeps their old names as type aliases.
+  - Tests: `AddonClientTest` (`commonTest`, 8, fake transport) and `OkHttpAddonTransportTest`
+    (`jvmTest`, 3).
+- [x] **2. The desktop on it.** `desktop/.../data/AddonClient.kt` is deleted. `AddonHealthTracker`
+  is the client's observer. The desktop's own tests of the client, which go through OkHttp,
+  pass unchanged. The check against real addons is #1540.
+- [x] **3. What tvOS's first version needs.**
+  - **Moved:** `WatchHistory` (local progress, Continue Watching, Next Up, caught-up shows) and
+    its stored types (`ProgressFile`, `ProgressEntry`, `CaughtUpShow`, `FinishedTitle`,
+    `PlaybackTarget`) are now in `com.fetch.tv.data.history`, with `WatchHistoryTest` and
+    `AiringRulesTest` in `commonTest`.
+    - Dates are kotlinx-datetime `LocalDate`, so desktop callers convert with
+      `toKotlinLocalDate()`.
+    - `resumeStart`'s "42.5%" uses `formatFixed`, Java's HALF_UP; there is a new test for it.
+  - **Not moved:**
+    - `AutoPlayPicker` needs `StreamAutoPlaySelection` and the ranker (2e).
+    - `NextEpisodeRules`, `UpNextCardRules` and `PostPlayRecommendation` belong to phase 7's
+      next-episode and up-next work, and read desktop settings and skip segments.
+    They move with that work.
+
+## Phase 4 — tvOS targets and the XCFramework
+
+1. ~~Add `tvosArm64()` and `tvosSimulatorArm64()` to `:shared`, Mac only.~~ Done in phase 2,
+   on every host: Kotlin compiles Apple libraries on Linux, and only linking and the tvOS tests
+   need a Mac. Phase 2 needed them early. With the JVM target alone, `commonMain` is compiled
+   only for the JVM, so nothing stops a JVM-only API landing there. Only the framework and
+   link tasks below should be Mac-only.
+2. Produce `FetchShared.xcframework` with the Kotlin `XCFramework` DSL. Export only a narrow
+   façade (addon client, ranking, parsing, models), not every class, to keep Swift's view and
+   the binary small.
+3. Evaluate SKIE for Swift-friendly `Flow`s (as `AsyncSequence`), sealed classes and suspend
+   functions. Check its tvOS support at the time. Without it, write thin Kotlin wrappers that
+   take callbacks.
+4. Add a `tvosSimulatorArm64Test` run to CI so `commonTest` (including `RegexGuardTest` and
+   `ProfilePinHasherTest`) runs on Native.
+
+### Progress
+
+All done. The first macOS run passed (Xcode 26.6).
+- [x] **The framework module.** `:tvos-kit` (`tvos/kit`) builds the static `FetchShared.xcframework`
+  for `tvosArm64` and `tvosSimulatorArm64`.
+  - It is a module of its own, not `:shared`: Kotlin/Native puts the whole public API of the
+    module it builds into the header.
+  - So the Swift API is the kit's alone: `FetchKit`, `FetchRequest`, `FetchDefaults`, and the
+    summary types (`AddonSummary`, `MetaDetail`, `ProgressSummary`, …).
+  - `:shared` is an `implementation` dependency, never exported.
+  - Linking runs only on a Mac; compiling runs anywhere.
+- [x] **SKIE: not used.** It is a compiler plugin pinned to Kotlin versions, and it lags new
+  releases.
+  - `FetchKit` takes completions instead, called on the main queue with a result or a message.
+    `tvos/Fetch/FetchKit+Async.swift` wraps them as `async`, and cancelling the task cancels
+    the Kotlin call.
+  - Sources arrive as an `AsyncStream`.
+  - Two names avoid clashes in Swift: `FetchRequest`, because Combine has a `Cancellable`;
+    and `MetaDetail.overview`, because `description` would collide with NSObject's.
+- [x] **Tests on the simulator.** `tvos.yml` runs `:shared:tvosSimulatorArm64Test` (all of
+  `commonTest`) and `:tvos-kit:tvosSimulatorArm64Test` (`FetchKitTest`). `RegexGuardTest`
+  joins them with 2e.
+
+## Phase 5 — The `tvos/` app shell and an IPA in CI
+
+1. `tvos/project.yml` (XcodeGen) generating `Fetch.xcodeproj`, which isn't checked in. One
+   app target, no extensions yet. Settings:
+   - Bundle id `com.fetch.tv` (as Android), deployment target tvOS 17 (needed for the public
+     `AVDisplayCriteria` initializer used for frame-rate matching).
+   - A "Run Script" build phase calls `./gradlew :shared:assembleFetchSharedXCFramework` (the
+     task the XCFramework DSL generates).
+   - `Info.plist`:
+     - `NSAppTransportSecurity` → `NSAllowsArbitraryLoads` (addons and media servers are often
+       plain HTTP on the LAN).
+     - `NSLocalNetworkUsageDescription` and `NSBonjourServices` (phone config server, Jellyfin
+       discovery).
+     - `CFBundleShortVersionString` from `versionName`; a pre-release such as `1.3.0-beta.2`
+       becomes `1.3.0`, with the full string in a custom key for About. `CFBundleVersion` from
+       `versionCode`.
+   - Asset catalog: the layered tvOS app icon (Brand Assets with App Icon – Small/Large and
+     Top Shelf images) made from `assets/brand/`. `actool` fails without it.
+2. A SwiftUI shell that calls into `FetchShared`: list the user's addons, show one catalog.
+   Enough to prove the framework links and runs on a device.
+3. `.github/workflows/tvos.yml` on `macos-latest`, path-filtered to `shared/**`, `tvos/**`,
+   `gradle/**`, `*.gradle.kts`, the workflow file and `app/build.gradle.kts` (version):
+
+   ```bash
+   xcodebuild archive -project tvos/Fetch.xcodeproj -scheme Fetch -sdk appletvos -configuration Release -archivePath build/Fetch.xcarchive CODE_SIGNING_ALLOWED=NO
+   ```
+
+   then zip `Products/Applications/Fetch.app` into `Payload/` as `Fetch-<version>-tvos.ipa` and
+   upload it as an artifact.
+4. `release.yml`: build the IPA in a macOS job and attach it to the GitHub release.
+5. `tvos/README.md`: how to install with Sideloadly and ATVLoadly, the 7-day re-sign with a
+   free Apple ID (ATVLoadly refreshes automatically), and the one-year signature with a paid one.
+
+**Verify:** sideload the CI artifact onto a real Apple TV 4K with Sideloadly and a free Apple ID (#1542).
+
+### Progress
+
+All done except the check on a device (#1542). CI builds `Fetch-<versionName>-tvos.ipa`
+(1.7 MB) with no Swift or asset-catalog warnings.
+- [x] **The Xcode project.** `tvos/project.yml`, generated with XcodeGen.
+  - Differences from the list above:
+    - The build script runs `:tvos-kit:assembleFetchSharedReleaseXCFramework`, with
+      `-Pfetch.desktopOnly=true` so a Mac without the Android SDK can configure Gradle.
+    - `ENABLE_USER_SCRIPT_SANDBOXING` is off for it.
+    - `-lc++` is passed for Kotlin/Native's runtime.
+    - `NSBonjourServices` is left out until something browses for services. Jellyfin and Plex
+      discovery would also need the multicast entitlement, which free Apple IDs can't use.
+  - The version comes from `tvos/scripts/version.sh`: 2.0.0 (2004), with `FetchVersionName`
+    = `2.0.0-beta.4`.
+- [x] **Icon and Top Shelf.** The layered icon (red gradient behind, the white glyph in front)
+  and the Top Shelf images, from `assets/brand/` by `tvos/scripts/make_icons.py`.
+- [x] **The SwiftUI shell**, grown into phase 6's app.
+- [x] **CI.** `tvos/build-ipa.sh` does the whole build (Gradle, XcodeGen, an unsigned
+  `xcodebuild archive`, then zipping `Payload/`).
+  - `tvos.yml` runs it on every branch that changes the app's inputs and uploads
+    `fetch-tvos-ipa`.
+  - `release.yml`'s `tvos` job attaches the IPA to the release without gating it.
+- [x] **`tvos/README.md`.**
+
+## Phase 6 — The first usable version
+
+Scope it to the core loop. Every item reads or writes through `FetchShared` where the logic
+exists there.
+
+- Add, remove and reorder addons; the phone-config QR flow can wait (see phase 7).
+- Home: catalogs from addons, with Continue Watching first.
+- Search across addon catalogs.
+- Detail page for movies and series, with seasons and episodes.
+- Sources: parsed chips and Best match, ranked by the shared `StreamRanker` with the same rules
+  as Android, against what the Apple TV can decode.
+- The player (below).
+- Local watch progress and Continue Watching, stored on the device.
+- Profiles and parental PIN, if the shared rules are ready; otherwise phase 7.
+
+### Progress
+
+- [x] Add, remove and reorder addons (Addons tab). Addresses are kept in UserDefaults and
+  installed again at launch; Cinemeta is the default. The phone-config QR is #1544.
+- [x] **Home:** Continue Watching (progress bars, Next Up labels), then the first page of each
+  catalog that can be browsed without picking a filter, in addon order.
+- [x] **Search** across every catalog that takes "search", waiting for typing to pause.
+- [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
+  (specials last) and episodes with watched ticks.
+- [~] **Sources.** Each addon's answer is listed as it arrives, with why an addon gave none
+  and why a source can't play (torrent, external, YouTube).
+  - Not yet: chips, Best match and ranking. `StreamRanker` and `StreamTitleParser` wait on 2e.
+- [~] **The player.** AVPlayer, as a stand-in until #1543 picks the engine.
+  - It resumes, and saves the position every 10 s and on exit.
+  - It plays MP4 and HLS only; MKV links say so.
+  - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
+    - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
+      and `vlc-x-callback://x-callback-url/stream`.
+    - When a player is installed, picking a source asks where to play it. A link that looks
+      like MKV, AVI or WebM gets a warning.
+    - Addons › Playback sets a default.
+    - The player's error screen offers the installed players.
+    - Progress in another player isn't recorded.
+- [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
+  writes the desktop's `progress.json` in Application Support, so Next Up follows the same
+  rules as the other apps.
+- [ ] Profiles and the parental PIN: phase 7 (#1544, item 4).
+
+### Player
+
+AVPlayer plays only HLS, MP4 and MOV. Most debrid links are MKV, so the main engine is an
+FFmpeg-based one. Pick in a short spike at the start of this phase, on a real Apple TV 4K (#1543):
+
+- **MPVKit** (libmpv for Apple platforms): closest to the existing mpv engines on Android and
+  desktop, libass for ASS/SSA built in.
+- **VLCKit for tvOS**: mature, broad format support.
+- **KSPlayer**: FFmpeg plus AVFoundation rendering; HDR handling is its strength.
+- **AetherEngine**: what MPVKit's README now recommends for production use.
+
+On MPVKit (checked December 2026):
+- It ships through SwiftPM as prebuilt xcframeworks, LGPL (`MPVKit`) or GPL (`MPVKit-GPL`).
+- Its README says Metal is "only a patch version" and that it "will not be maintained too
+  frequently".
+- [NuvioMedia/MPVKit](https://github.com/NuvioMedia/MPVKit) is a fork. Its README badges show
+  older mpv and FFmpeg than upstream (mpv 0.41 / FFmpeg 8.1 against 0.42 / 9.1), it lists no
+  changes of its own, and Nuvio publishes no Apple app.
+- Start from upstream; Nuvio's fork adds nothing we need.
+
+Choose on: MKV with HEVC Main10 HDR10 and Dolby Vision profile 8 (does it fall back to the
+HDR10 base layer?), E-AC3 with Atmos, TrueHD and DTS output, ASS subtitles, seeking speed on a
+remote debrid link, licence (LGPL/GPL implications for distributing the IPA), and binary size.
+
+Keep AVPlayer as a second engine for HLS/MP4, where it does Dolby Vision and Atmos best.
+Expect these differences from Android, and say them in Settings:
+
+| Android | tvOS |
+|---|---|
+| AC3/E-AC3/TrueHD/DTS passthrough | No general bitstream passthrough. Decode to multichannel LPCM; Atmos only through AVPlayer with E-AC3 |
+| Refresh-rate matching | `AVDisplayManager.preferredDisplayCriteria` with `AVDisplayCriteria(refreshRate:formatDescription:)`; only works when the user has Match Content on |
+| External player hand-off | URL schemes only (Infuse, VLC) |
+
+## Phase 7 — Parity backlog
+
+Unordered; each becomes its own plan when picked up. #1544 tracks them all. For each item it
+gives what Android and the desktop have today, what's shared, what tvOS needs, what blocks
+it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
+
+- Phone-config QR server and backup/restore (a small embedded HTTP server; Ktor server CIO
+  runs on Native, or a Swift server). Needs the local-network permission from phase 5.
+- Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
+- Jellyfin, Emby and Plex libraries.
+- Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card.
+- Subtitle timing, style and size; sleep timer.
+- Trailers (YouTube).
+- Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
+  ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
+  optional in `project.yml` so the default IPA stays one target.
+- Translations from `app/src/main/res/values-*/strings.xml`, converted to a String Catalog at
+  build time, as the desktop build copies them.
+- Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
+  search).
+
+## Risks
+
+- **Moshi → kotlinx.serialization differences** on loose addon JSON (phase 2). Guarded by the
+  saved-response comparison test; keep it until the desktop has run on the common client for a
+  release.
+- **RE2 on Native** (phase 2). If it doesn't build cleanly, it's a product decision, not a
+  silent switch to a backtracking engine.
+- **Player quality** decides whether the app is worth using. The phase 6 spike should be done
+  before investing in the rest of the UI.
+- **macOS CI cost.** Path filters on `tvos.yml`; full builds only on release.
+- **Sideloading limits.** Free Apple IDs re-sign every 7 days and limit App IDs and
+  entitlements. Keep the default IPA to one target with no special entitlements.

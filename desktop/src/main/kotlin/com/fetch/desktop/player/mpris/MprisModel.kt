@@ -1,7 +1,7 @@
 package com.fetch.desktop.player.mpris
 
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.episodeTag
 
 /**
  * What the desktop's "now playing" entry shows for the playback Fetch is running (#762), in the

@@ -1,6 +1,6 @@
 package com.fetch.desktop.player.mpris
 
-import com.fetch.desktop.data.PlaybackTarget
+import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.domain.model.Video
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

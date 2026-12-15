@@ -3,7 +3,7 @@ package com.fetch.desktop.ui
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fetch.desktop.data.ProgressEntry
+import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.desktop.home.ContinueWatchingArt
 import com.fetch.desktop.poster.customPosterFor
 import com.fetch.tv.domain.model.ContinueWatchingCardStyle

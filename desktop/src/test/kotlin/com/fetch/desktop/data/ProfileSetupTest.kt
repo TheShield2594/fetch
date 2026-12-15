@@ -1,5 +1,8 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.history.ProgressFile
+import com.fetch.tv.data.history.FinishedTitle
 import com.fetch.desktop.mdblist.MdbListSettings
 import com.fetch.desktop.sync.SyncMerge
 import com.fetch.desktop.sync.RemoteProfile

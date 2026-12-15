@@ -10,7 +10,7 @@ token it also saves the home, subscriptions and history feeds.
 A failing kids request is printed and skipped; the other fixtures are still written. The script
 exits non-zero only if nothing was written.
 
-    scripts/youtube_fixtures.py                        # write to shared/src/test/resources/youtube
+    scripts/youtube_fixtures.py                        # write to shared/src/jvmTest/resources/youtube
     scripts/youtube_fixtures.py --out /tmp/youtube     # write elsewhere (the scheduled check does)
 
 The trim keeps every key YouTubeResponseParser reads. It drops tracking, logging, styling and
@@ -244,7 +244,7 @@ def fetch_all(token=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    parser.add_argument("--out", default=os.path.join(root, "shared/src/test/resources/youtube"))
+    parser.add_argument("--out", default=os.path.join(root, "shared/src/jvmTest/resources/youtube"))
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
     responses = fetch_all(os.environ.get("YT_ACCESS_TOKEN"))

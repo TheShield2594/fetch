@@ -1,5 +1,6 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.core.parental.CertificationLevel
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -177,8 +178,7 @@ fun viewingActivity(file: ProgressFile, limit: Int = VIEWING_ACTIVITY_LIMIT): Li
     file.entries.filter { !it.upNext }.forEach { e ->
         val percent = when {
             e.durationMs > 0 -> (e.positionMs * 100 / e.durationMs).toInt()
-            e.remotePercent != null -> e.remotePercent.toInt()
-            else -> null
+            else -> e.remotePercent?.toInt()
         }
         offer(ViewingActivityEntry(e.contentId, e.contentType, e.name, e.season, e.episode, e.episodeTitle, e.lastWatched, percent?.coerceIn(0, 100)))
     }

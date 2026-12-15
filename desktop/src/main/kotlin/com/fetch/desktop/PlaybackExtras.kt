@@ -4,8 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.data.DesktopSettings
-import com.fetch.desktop.data.PlaybackTarget
-import com.fetch.desktop.data.episodeTag
+import com.fetch.tv.data.history.PlaybackTarget
+import com.fetch.tv.data.history.episodeTag
 import com.fetch.desktop.playback.ParentalGuideClient
 import com.fetch.desktop.playback.ParentalWarning
 import com.fetch.desktop.playback.PlaybackQueue

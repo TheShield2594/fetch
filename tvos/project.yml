@@ -1,0 +1,68 @@
+# The Apple TV app's Xcode project (plans/026-apple-tv-build.md, phase 5). Fetch.xcodeproj is
+# generated from this by XcodeGen and isn't checked in: run tvos/build-ipa.sh, or
+# tvos/generate.sh to open it in Xcode.
+#
+# ${FETCH_*} values come from the environment; generate.sh reads them from
+# app/build.gradle.kts, so the app carries the Android app's version.
+name: Fetch
+options:
+  bundleIdPrefix: com.fetch
+  deploymentTarget:
+    # 17 for AVDisplayCriteria's public initializer (frame-rate matching, phase 6).
+    tvOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # Swift 5 language mode until the shared framework's callbacks are audited for Swift 6's
+    # strict concurrency checks.
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "${FETCH_MARKETING_VERSION}"
+    CURRENT_PROJECT_VERSION: "${FETCH_VERSION_CODE}"
+targets:
+  Fetch:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Fetch
+    dependencies:
+      # Static, so it is linked into the app binary and needs no embedding or signing.
+      - framework: kit/build/XCFrameworks/release/FetchShared.xcframework
+        embed: false
+    preBuildScripts:
+      - name: Build FetchShared.xcframework
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${FETCH_SKIP_GRADLE:-}" = "1" ]; then
+            echo "FETCH_SKIP_GRADLE=1: using the FetchShared.xcframework already built"
+            exit 0
+          fi
+          cd "$SRCROOT/.."
+          ./gradlew --no-daemon -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework
+    info:
+      path: Fetch/Info.plist
+      properties:
+        CFBundleDisplayName: Fetch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The full versionName (a pre-release such as 2.0.0-beta.4), for About.
+        FetchVersionName: "${FETCH_VERSION_NAME}"
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIRequiredDeviceCapabilities: [arm64]
+        # Addons and media servers are often plain HTTP, many of them on the local network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: Fetch connects to addons and media servers on your local network.
+        # Players a source can be opened in (ExternalPlayer.swift); canOpenURL needs them listed.
+        LSApplicationQueriesSchemes: [infuse, vlc-x-callback]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fetch.tv
+        PRODUCT_NAME: Fetch
+        TARGETED_DEVICE_FAMILY: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        # The build script runs Gradle, which reads and writes outside the sandbox.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # Kotlin/Native's runtime is C++.
+        OTHER_LDFLAGS: ["$(inherited)", "-lc++"]
+        CODE_SIGN_STYLE: Automatic

@@ -1,7 +1,8 @@
 package com.fetch.desktop.playback
 
-import com.fetch.desktop.data.AddonClient
-import com.fetch.desktop.data.AddonStreamResult
+import com.fetch.tv.data.remote.addon.AddonClient
+import com.fetch.tv.data.remote.addon.create
+import com.fetch.tv.data.remote.addon.AddonStreamResult
 import com.fetch.desktop.data.AutoPlaySettings
 import com.fetch.tv.domain.model.Addon
 import kotlinx.coroutines.flow.toList

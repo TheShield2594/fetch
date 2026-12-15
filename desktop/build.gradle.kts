@@ -96,10 +96,10 @@ dependencies {
     testImplementation(compose.uiTest)
 }
 
-// The saved YouTube responses live with the shared parser (shared/src/test/resources/youtube);
+// The saved YouTube responses live with the shared parser (shared/src/jvmTest/resources/youtube);
 // the desktop client's tests replay them too.
 sourceSets.test {
-    resources.srcDir(rootProject.file("shared/src/test/resources"))
+    resources.srcDir(rootProject.file("shared/src/jvmTest/resources"))
 }
 
 // SyncSchemaDriftTest checks the desktop's blob writes against the TV's generated schema (#1049).

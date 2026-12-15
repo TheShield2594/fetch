@@ -153,11 +153,23 @@ You need JDK 17 and the Android SDK (platform 36). Copy `local.example.propertie
 
 ```bash
 ./gradlew :app:assembleDebug                         # TV app debug APK
-./gradlew :shared:test :app:testDebugUnitTest        # shared and TV unit tests (what CI runs)
+./gradlew :shared:jvmTest :app:testDebugUnitTest        # shared and TV unit tests (what CI runs)
 ./gradlew -Pfetch.desktopOnly=true :desktop:test     # desktop tests, no Android SDK needed
 ./gradlew -Pfetch.desktopOnly=true :desktop:run      # run the desktop app
 (cd scripts && python3 -m unittest discover -s tests -t .)   # release and profile scripts
 ```
+
+Tests of `:shared` code go in `shared/src/commonTest`, written with `kotlin.test`, so they
+also run on tvOS (plan 026). Two Kotlin/Native rules apply: no JVM API, and no `,`, `(`, `)` or
+`#` in a backticked test name. `:shared:jvmTest` runs them along with the JVM-only tests in
+`shared/src/jvmTest`: tests that read fixture files, mock OkHttp, compare against a JDK API,
+or test code that is still JVM-only. `:shared:compileTestKotlinTvosSimulatorArm64` checks
+that `commonTest` compiles for tvOS, and works on Linux.
+
+The Apple TV app lives in `tvos/`; see [`tvos/README.md`](tvos/README.md). It needs a Mac
+to build. CI's **Apple TV** workflow builds its IPA and runs the shared tests on the tvOS
+simulator for any branch that changes `shared/` or `tvos/`. When you change `:shared`, that
+workflow's run is how you know tvOS still works.
 
 The website lives in `web/` and has its own instructions in
 [web/CONTRIBUTING.md](web/CONTRIBUTING.md).

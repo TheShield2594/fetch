@@ -28,6 +28,9 @@ rootProject.name = "Fetch"
 include(":shared")
 // The Linux (and later Windows/macOS) desktop app.
 include(":desktop")
+// The Apple TV app's framework (FetchShared.xcframework); the app itself is the Xcode project in tvos/.
+include(":tvos-kit")
+project(":tvos-kit").projectDir = file("tvos/kit")
 
 // `-Pfetch.desktopOnly=true` skips the Android modules so the desktop app builds on a
 // machine without the Android SDK.

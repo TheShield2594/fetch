@@ -14,8 +14,10 @@ import com.fetch.tv.data.remote.api.TmdbApi
 import com.fetch.tv.data.remote.api.TraktApi
 import com.fetch.tv.data.remote.api.TrailerApi
 import com.fetch.tv.data.remote.dto.mdblist.MDBListMediaRequestDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.data.remote.dto.mdblist.MDBListMediaResponseDto
 import com.squareup.moshi.Types
+import kotlinx.serialization.serializer
 import okhttp3.ResponseBody
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,13 +33,15 @@ import kotlin.coroutines.Continuation
  * The app's Moshi has no reflection fallback, so every Kotlin type it reads or writes needs a
  * generated adapter (`@JsonClass(generateAdapter = true)`). Building an adapter builds the
  * adapters of every property type too, so asking for each API type covers the whole tree.
+ *
+ * [AddonApi] is the exception: its DTOs are kotlinx.serialization classes shared with tvOS
+ * (plan 026), read through `addonConverterFactory()`, so it is checked against [addonJson].
  */
 class MoshiCodegenCoverageTest {
 
     private val moshi = NetworkModule.provideMoshi()
 
     private val apis = listOf(
-        AddonApi::class.java,
         AniSkipApi::class.java,
         AnimeSkipApi::class.java,
         GitHubReleaseApi::class.java,
@@ -60,12 +64,29 @@ class MoshiCodegenCoverageTest {
 
     @Test
     fun everyJsonTypeHasAnAdapterWithoutReflection() {
-        val types = apis.flatMap { api -> api.declaredMethods.flatMap(::jsonTypes) } + directTypes
+        val types = apis.flatMap { api -> endpoints(api).flatMap(::jsonTypes) } + directTypes
         val failures = types.distinct().mapNotNull { type ->
             runCatching { moshi.adapter<Any>(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
+
+    @Test
+    fun everyAddonJsonTypeHasASerializer() {
+        val types = endpoints(AddonApi::class.java).flatMap(::jsonTypes).distinct()
+        assertTrue("AddonApi declares no JSON types", types.isNotEmpty())
+        val failures = types.mapNotNull { type ->
+            runCatching { addonJson.serializersModule.serializer(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /**
+     * The interface's Retrofit calls. Default arguments add static `name$default` helpers,
+     * whose return type is Object; Retrofit never serves those.
+     */
+    private fun endpoints(api: Class<*>) =
+        api.declaredMethods.filter { java.lang.reflect.Modifier.isAbstract(it.modifiers) }
 
     private fun jsonTypes(method: java.lang.reflect.Method): List<Type> {
         val params = method.genericParameterTypes

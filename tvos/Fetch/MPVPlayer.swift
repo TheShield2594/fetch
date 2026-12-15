@@ -1,0 +1,853 @@
+import Libmpv
+import SwiftUI
+import UIKit
+
+/// Fetch's player for what Apple's can't open (MKV, AVI, WebM, most debrid links): libmpv
+/// through MPVKit, drawing with Vulkan over MoltenVK into a Metal layer, decoding with
+/// VideoToolbox where it can. The trial in #1543 decides whether it stays.
+struct MPVPlayer: View {
+    let url: URL
+    let title: String
+    let resumeSeconds: Double
+    let onProgress: (Int64, Int64) -> Void
+    let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    let onFailure: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var state = MPVState()
+    @State private var controlsVisible = true
+    @State private var hideTask: Task<Void, Never>?
+    /// The audio and subtitle panel is open, with mpv's tracks (and a choice just made, until mpv's list shows it).
+    @State private var tracks: [MPVTrack]?
+    @FocusState private var focus: Focus?
+    /// Scrubbing while paused: where playback will go on, until it is confirmed or cancelled.
+    @State private var scrubTarget: Double?
+    @State private var lastScrubAt = Date.distantPast
+    @State private var scrubStreak = 0
+    @State private var subtitleStyle = SubtitleStyle.load()
+    @State private var subtitleDelay = 0.0
+
+    private enum Focus: Hashable {
+        case player
+        case track(String)
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            MPVSurface(state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+                       onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
+                dismiss()
+            }
+            .ignoresSafeArea()
+            if state.buffering {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if tracks == nil && (controlsVisible || state.paused) {
+                controls
+                    .transition(.opacity)
+            }
+            if let tracks {
+                trackPanel(tracks)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .background(Color.black)
+        .focusable(tracks == nil)
+        .focused($focus, equals: .player)
+        .onPlayPauseCommand {
+            playOrConfirm()
+        }
+        .onMoveCommand { direction in
+            guard tracks == nil else { return }
+            switch direction {
+            // Paused, left and right scrub (further the faster they come); playing, they skip.
+            case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
+            case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
+            case .down, .up:
+                scrubTarget = nil
+                openTracks()
+            default: break
+            }
+            poke()
+        }
+        .onTapGesture {
+            guard tracks == nil else { return }
+            playOrConfirm()
+        }
+        .onExitCommand {
+            if tracks != nil {
+                closeTracks()
+            } else if scrubTarget != nil {
+                scrubTarget = nil
+            } else {
+                dismiss()
+            }
+        }
+        .onAppear {
+            focus = .player
+            poke()
+        }
+        // The list arrives once the file is open, and changes as tracks are picked: the open panel follows.
+        .onChange(of: state.tracks) { _, latest in
+            if tracks != nil { tracks = latest }
+        }
+    }
+
+    // MARK: - Audio and subtitles
+
+    private func openTracks() {
+        let all = state.tracks
+        withAnimation { tracks = all }
+        let selected = all.first { $0.kind == .audio && $0.selected } ?? all.first
+        DispatchQueue.main.async { focus = .track(selected?.key ?? MPVTrack.subtitlesOffKey) }
+    }
+
+    private func closeTracks() {
+        withAnimation { tracks = nil }
+        DispatchQueue.main.async { focus = .player }
+    }
+
+    private func trackPanel(_ tracks: [MPVTrack]) -> some View {
+        let audio = tracks.filter { $0.kind == .audio }
+        let subtitles = tracks.filter { $0.kind == .subtitle }
+        return HStack(alignment: .top, spacing: 60) {
+            trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Subtitles").font(.headline).foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        trackButton(label: "Off", selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
+                            state.controller?.selectSubtitles(nil)
+                        }
+                        ForEach(subtitles, id: \.key) { track in
+                            trackButton(label: track.label, selected: track.selected, key: track.key) {
+                                state.controller?.selectSubtitles(track.id)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            styleColumn
+        }
+        .frame(maxHeight: 520)
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(.ultraThinMaterial)
+    }
+
+    /// How text subtitles look, kept for every video; and their timing, for this one.
+    private var styleColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Subtitle style").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    styleButton("Size", subtitleStyle.size.label, key: "size") { $0.size = $0.size.next }
+                    styleButton("Colour", subtitleStyle.colour.label, key: "colour") { $0.colour = $0.colour.next }
+                    styleButton("Background", subtitleStyle.background.label, key: "background") { $0.background = $0.background.next }
+                    styleButton("Position", subtitleStyle.position.label, key: "position") { $0.position = $0.position.next }
+                    HStack(spacing: 12) {
+                        Button("Earlier") { shiftSubtitles(by: -0.25) }
+                            .focused($focus, equals: .track("style:earlier"))
+                        Button("Later") { shiftSubtitles(by: 0.25) }
+                            .focused($focus, equals: .track("style:later"))
+                    }
+                    Text(subtitleDelay == 0 ? "In time with the video" : String(format: "%+.2f s", subtitleDelay))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func styleButton(_ name: String, _ value: String, key: String, change: @escaping (inout SubtitleStyle) -> Void) -> some View {
+        Button {
+            change(&subtitleStyle)
+            subtitleStyle.save()
+            state.controller?.apply(subtitleStyle)
+        } label: {
+            HStack {
+                Text(name)
+                Spacer()
+                Text(value).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .focused($focus, equals: .track("style:" + key))
+    }
+
+    private func shiftSubtitles(by seconds: Double) {
+        subtitleDelay = (subtitleDelay + seconds).rounded(toPlaces: 2)
+        state.controller?.setSubtitleDelay(subtitleDelay)
+    }
+
+    private func trackColumn(_ heading: String, tracks: [MPVTrack], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(heading).font(.headline).foregroundStyle(.secondary)
+            if tracks.isEmpty {
+                Text(empty).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(tracks, id: \.key) { track in
+                        trackButton(label: track.label, selected: track.selected, key: track.key) {
+                            state.controller?.selectAudio(track.id)
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func trackButton(label: String, selected: Bool, key: String, select: @escaping () -> Void) -> some View {
+        Button {
+            select()
+            // Show the choice at once; mpv's own list follows a moment later.
+            if let current = self.tracks {
+                self.tracks = current.map { $0.choosing(key: key) }
+            }
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                Text(label).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track(key))
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).font(.title3.bold()).lineLimit(1)
+            ProgressView(value: state.duration > 0 ? min((scrubTarget ?? state.position) / state.duration, 1) : 0)
+            HStack {
+                if let scrubTarget {
+                    Text(Self.clock(scrubTarget)).bold()
+                    Text(Self.offset(scrubTarget - state.position)).foregroundStyle(.secondary)
+                } else {
+                    Text(Self.clock(state.position))
+                }
+                Spacer()
+                Text(hint).foregroundStyle(.secondary)
+                Spacer()
+                Text("-" + Self.clock(max(state.duration - (scrubTarget ?? state.position), 0)))
+            }
+            .font(.callout.monospacedDigit())
+        }
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+    }
+
+    private var hint: String {
+        if scrubTarget != nil { return "Play to go there · Menu to stay" }
+        if state.paused { return "Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles" }
+        return "◀︎ 10 s  ▶︎ 30 s  ▼ Audio & subtitles"
+    }
+
+    // MARK: - Scrubbing
+
+    /// Moves the scrub point; presses (or swipes) in quick succession move it further each time.
+    private func scrub(forward: Bool) {
+        guard state.duration > 0 else { return }
+        let now = Date()
+        scrubStreak = now.timeIntervalSince(lastScrubAt) < 0.7 ? scrubStreak + 1 : 0
+        lastScrubAt = now
+        let steps: [Double] = [10, 10, 30, 30, 60, 60, 120, 300]
+        let step = steps[min(scrubStreak, steps.count - 1)]
+        let from = scrubTarget ?? state.position
+        scrubTarget = min(max(from + (forward ? step : -step), 0), max(state.duration - 1, 0))
+    }
+
+    /// Play/pause, or, while scrubbing, go to the scrub point and play from there.
+    private func playOrConfirm() {
+        if let target = scrubTarget {
+            state.seek(to: target)
+            scrubTarget = nil
+            state.controller?.setPaused(false)
+        } else {
+            state.togglePause()
+        }
+        poke()
+    }
+
+    static func offset(_ seconds: Double) -> String {
+        (seconds < 0 ? "−" : "+") + clock(abs(seconds))
+    }
+
+    /// Shows the controls, and hides them again after a few seconds of nothing.
+    private func poke() {
+        withAnimation { controlsVisible = true }
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation { controlsVisible = false }
+        }
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "0:00" }
+        let total = Int(seconds)
+        let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
+/// What the player shows: where it is, and whether it is paused or waiting on the network.
+@MainActor
+final class MPVState: ObservableObject {
+    @Published var position: Double = 0
+    @Published var duration: Double = 0
+    @Published var paused = false
+    @Published var buffering = true
+    /// The file's audio and subtitle tracks, as mpv last listed them.
+    @Published var tracks: [MPVTrack] = []
+    /// mpv has listed the tracks at least once (the file is open).
+    @Published var tracksLoaded = false
+    weak var controller: MPVViewController?
+
+    func togglePause() { controller?.setPaused(!paused) }
+    func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
+    func seek(to seconds: Double) { controller?.command(String(format: "seek %.1f absolute", seconds)) }
+}
+
+/// How text subtitles look in mpv (SRT and the like; ASS keeps its own styling, only its size
+/// follows). Kept in UserDefaults for every video.
+struct SubtitleStyle: Equatable {
+    enum Size: String, CaseIterable {
+        case small, medium, large, extraLarge
+        var label: String { ["Small", "Medium", "Large", "Extra large"][Self.allCases.firstIndex(of: self)!] }
+        var scale: Double { [0.8, 1.0, 1.25, 1.5][Self.allCases.firstIndex(of: self)!] }
+    }
+
+    enum Colour: String, CaseIterable {
+        case white, yellow
+        var label: String { self == .white ? "White" : "Yellow" }
+        var mpv: String { self == .white ? "#FFFFFF" : "#FFE14D" }
+    }
+
+    enum Background: String, CaseIterable {
+        case outline, box
+        var label: String { self == .outline ? "Outline" : "Dark box" }
+    }
+
+    enum Position: String, CaseIterable {
+        case bottom, raised
+        var label: String { self == .bottom ? "Bottom" : "Raised" }
+        var mpv: String { self == .bottom ? "100" : "88" }
+    }
+
+    var size = Size.medium
+    var colour = Colour.white
+    var background = Background.outline
+    var position = Position.bottom
+
+    private static let key = "mpvSubtitleStyle"
+
+    static func load() -> SubtitleStyle {
+        let parts = (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").map(String.init)
+        var style = SubtitleStyle()
+        guard parts.count == 4 else { return style }
+        style.size = Size(rawValue: parts[0]) ?? style.size
+        style.colour = Colour(rawValue: parts[1]) ?? style.colour
+        style.background = Background(rawValue: parts[2]) ?? style.background
+        style.position = Position(rawValue: parts[3]) ?? style.position
+        return style
+    }
+
+    func save() {
+        UserDefaults.standard.set([size.rawValue, colour.rawValue, background.rawValue, position.rawValue].joined(separator: ","), forKey: Self.key)
+    }
+
+    /// mpv's properties for this style.
+    var properties: [(String, String)] {
+        var list: [(String, String)] = [
+            ("sub-scale", String(size.scale)),
+            ("sub-color", colour.mpv),
+            ("sub-pos", position.mpv),
+        ]
+        switch background {
+        case .outline:
+            list += [("sub-border-style", "outline-and-shadow"), ("sub-outline-size", "2.5"), ("sub-shadow-offset", "1")]
+        case .box:
+            list += [("sub-border-style", "background-box"), ("sub-back-color", "#B3000000"), ("sub-shadow-offset", "0")]
+        }
+        return list
+    }
+}
+
+extension CaseIterable where Self: Equatable, AllCases: BidirectionalCollection, AllCases.Index == Int {
+    /// The next choice, round to the first after the last.
+    var next: Self {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self)!
+        return all[(index + 1) % all.count]
+    }
+}
+
+extension Double {
+    func rounded(toPlaces places: Int) -> Double {
+        let factor = pow(10, Double(places))
+        return (self * factor).rounded() / factor
+    }
+}
+
+/// An audio or subtitle track in the playing file, as mpv lists it.
+struct MPVTrack: Equatable {
+    enum Kind {
+        case audio, subtitle
+    }
+
+    static let subtitlesOffKey = "sub:off"
+
+    let kind: Kind
+    /// mpv's id for it, for `aid` or `sid`.
+    let id: Int
+    let title: String?
+    let language: String?
+    let codec: String?
+    let channels: Int?
+    let isDefault: Bool
+    let isForced: Bool
+    let isExternal: Bool
+    var selected: Bool
+
+    var key: String { "\(kind == .audio ? "audio" : "sub"):\(id)" }
+
+    /// "English · E-AC3 5.1 · Director's commentary", from what the file says about it.
+    var label: String {
+        var parts: [String] = []
+        if let language, !language.isEmpty {
+            parts.append(Locale.current.localizedString(forLanguageCode: language) ?? language.uppercased())
+        }
+        if let title, !title.isEmpty, !parts.contains(title) {
+            parts.append(title)
+        }
+        if let codec, !codec.isEmpty {
+            var format = Self.codecName(codec)
+            if let channels, channels > 0 { format += " " + Self.layout(channels) }
+            parts.append(format)
+        }
+        if isForced { parts.append("Forced") }
+        if isExternal { parts.append("External") }
+        return parts.isEmpty ? "Track \(id)" : parts.joined(separator: " · ")
+    }
+
+    /// The same track with [key]'s choice applied in its own column.
+    func choosing(key: String) -> MPVTrack {
+        var copy = self
+        let column = kind == .audio ? "audio:" : "sub:"
+        if key.hasPrefix(column) { copy.selected = key == self.key }
+        return copy
+    }
+
+    private static func codecName(_ codec: String) -> String {
+        switch codec.lowercased() {
+        case "eac3": return "E-AC3"
+        case "ac3": return "AC3"
+        case "truehd": return "TrueHD"
+        case "dts": return "DTS"
+        case "aac": return "AAC"
+        case "flac": return "FLAC"
+        case "opus": return "Opus"
+        case "subrip": return "SRT"
+        case "ass", "ssa": return "ASS"
+        case "hdmv_pgs_subtitle": return "PGS"
+        case "dvd_subtitle": return "VobSub"
+        case "mov_text": return "Text"
+        case "webvtt": return "WebVTT"
+        default: return codec.uppercased()
+        }
+    }
+
+    private static func layout(_ channels: Int) -> String {
+        switch channels {
+        case 1: return "Mono"
+        case 2: return "Stereo"
+        case 6: return "5.1"
+        case 8: return "7.1"
+        default: return "\(channels) ch"
+        }
+    }
+}
+
+private struct MPVSurface: UIViewControllerRepresentable {
+    let state: MPVState
+    let url: URL
+    let title: String
+    let resumeSeconds: Double
+    let onProgress: (Int64, Int64) -> Void
+    let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    let onFailure: (String) -> Void
+    let onFinished: () -> Void
+
+    func makeUIViewController(context: Context) -> MPVViewController {
+        let controller = MPVViewController(
+            state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+            onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
+        )
+        state.controller = controller
+        return controller
+    }
+
+    func updateUIViewController(_ controller: MPVViewController, context: Context) {}
+
+    static func dismantleUIViewController(_ controller: MPVViewController, coordinator: ()) {
+        controller.close()
+    }
+}
+
+/// A Metal layer that ignores the 1×1 sizes MoltenVK sometimes asks for while laying out.
+final class MPVMetalLayer: CAMetalLayer {
+    override var drawableSize: CGSize {
+        get { super.drawableSize }
+        set {
+            if Int(newValue.width) > 1 && Int(newValue.height) > 1 {
+                super.drawableSize = newValue
+            }
+        }
+    }
+}
+
+/// One mpv instance playing one file. Not tied to the main actor: mpv wakes it on any thread,
+/// and it reads mpv's events on its own queue, then hands them to [onEvent] on the main actor.
+final class MPVEngine {
+    enum Event {
+        case position(Double)
+        case duration(Double)
+        case paused(Bool)
+        case buffering(Bool)
+        case tracks([MPVTrack])
+        case ended
+        case failed(String)
+    }
+
+    /// Read on mpv's queue and written on main, so behind [handleLock], which is only ever held
+    /// for the pointer itself, never across an mpv call: main never waits on mpv's queue.
+    private var storedHandle: OpaquePointer?
+    private let handleLock = NSLock()
+    private var handle: OpaquePointer? {
+        get { handleLock.withLock { storedHandle } }
+        set { handleLock.withLock { storedHandle = newValue } }
+    }
+    private let queue = DispatchQueue(label: "mpv", qos: .userInitiated)
+    private let onEvent: @MainActor (Event) -> Void
+
+    init(onEvent: @escaping @MainActor (Event) -> Void) {
+        self.onEvent = onEvent
+    }
+
+    /// Starts mpv drawing into [layer] and loads [url], from [startSeconds] when above 0.
+    func start(layer: CAMetalLayer, url: URL, title: String, startSeconds: Double, style: SubtitleStyle) -> Bool {
+        guard let mpv = mpv_create() else { return false }
+        handle = mpv
+        var target = layer
+        mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &target)
+        mpv_set_option_string(mpv, "vo", "gpu-next")
+        mpv_set_option_string(mpv, "gpu-api", "vulkan")
+        mpv_set_option_string(mpv, "gpu-context", "moltenvk")
+        mpv_set_option_string(mpv, "hwdec", "videotoolbox")
+        // Stay on the last frame at the end, so the end is seen and reported, not a closed file.
+        mpv_set_option_string(mpv, "keep-open", "yes")
+        mpv_set_option_string(mpv, "force-media-title", title)
+        mpv_set_option_string(mpv, "subs-match-os-language", "yes")
+        mpv_set_option_string(mpv, "subs-fallback", "yes")
+        for (name, value) in style.properties {
+            mpv_set_option_string(mpv, name, value)
+        }
+        mpv_set_option_string(mpv, "cache", "yes")
+        mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB")
+        mpv_set_option_string(mpv, "demuxer-readahead-secs", "20")
+        if startSeconds > 0 {
+            mpv_set_option_string(mpv, "start", String(format: "%.1f", startSeconds))
+        }
+        guard mpv_initialize(mpv) >= 0 else {
+            mpv_terminate_destroy(mpv)
+            handle = nil
+            return false
+        }
+        mpv_observe_property(mpv, 0, "time-pos", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(mpv, 0, "duration", MPV_FORMAT_DOUBLE)
+        mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
+        // A change notice only: the list is read on mpv's queue when it comes ([convert]).
+        mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
+        mpv_set_wakeup_callback(mpv, { context in
+            guard let context else { return }
+            Unmanaged<MPVEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
+        }, Unmanaged.passUnretained(self).toOpaque())
+        command(["loadfile", url.absoluteString, "replace"])
+        return true
+    }
+
+    // Commands and property changes from the main thread are asynchronous: mpv copies them and
+    // carries them out in its own time, so a core busy with a slow source never blocks the UI.
+
+    func command(_ text: String) {
+        command(text.split(separator: " ").map(String.init))
+    }
+
+    func set(_ name: String, _ value: String) {
+        guard let handle else { return }
+        var text: UnsafePointer<CChar>? = nil
+        value.withCString { pointer in
+            text = pointer
+            _ = mpv_set_property_async(handle, 0, name, MPV_FORMAT_STRING, &text)
+        }
+    }
+
+    /// A property as text; nil when mpv doesn't have it. Blocks until mpv answers: only on [queue].
+    private func get(_ name: String) -> String? {
+        guard let handle, let value = mpv_get_property_string(handle, name) else { return nil }
+        defer { mpv_free(value) }
+        return String(cString: value)
+    }
+
+    /// The file's audio and subtitle tracks, in mpv's order. Only on [queue].
+    private func tracks() -> [MPVTrack] {
+        let count = Int(get("track-list/count") ?? "") ?? 0
+        return (0..<count).compactMap { index in
+            let prefix = "track-list/\(index)/"
+            let kind: MPVTrack.Kind
+            switch get(prefix + "type") {
+            case "audio": kind = .audio
+            case "sub": kind = .subtitle
+            default: return nil
+            }
+            guard let id = Int(get(prefix + "id") ?? "") else { return nil }
+            return MPVTrack(
+                kind: kind,
+                id: id,
+                title: get(prefix + "title"),
+                language: get(prefix + "lang"),
+                codec: get(prefix + "codec"),
+                channels: Int(get(prefix + "demux-channel-count") ?? ""),
+                isDefault: get(prefix + "default") == "yes",
+                isForced: get(prefix + "forced") == "yes",
+                isExternal: get(prefix + "external") == "yes",
+                selected: get(prefix + "selected") == "yes"
+            )
+        }
+    }
+
+    private func command(_ args: [String]) {
+        guard let handle else { return }
+        var cArgs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
+        cArgs.append(nil)
+        defer { cArgs.forEach { free($0) } }
+        cArgs.withUnsafeMutableBufferPointer { buffer in
+            buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
+                _ = mpv_command_async(handle, 0, $0)
+            }
+        }
+    }
+
+    /// Shuts mpv down. The engine stays alive until its queue has finished with it.
+    func stop() {
+        guard let mpv = handle else { return }
+        handle = nil
+        queue.async {
+            mpv_set_wakeup_callback(mpv, nil, nil)
+            mpv_terminate_destroy(mpv)
+            _ = self
+        }
+    }
+
+    private func readEvents() {
+        queue.async { [self] in
+            guard let mpv = handle else { return }
+            while let event = mpv_wait_event(mpv, 0) {
+                let id = event.pointee.event_id
+                if id == MPV_EVENT_NONE || id == MPV_EVENT_SHUTDOWN { break }
+                if let converted = convert(event.pointee, id: id) {
+                    let deliver = onEvent
+                    DispatchQueue.main.async { MainActor.assumeIsolated { deliver(converted) } }
+                }
+            }
+        }
+    }
+
+    private func convert(_ event: mpv_event, id: mpv_event_id) -> Event? {
+        if id == MPV_EVENT_END_FILE {
+            guard let data = event.data else { return nil }
+            let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
+            guard end.reason == MPV_END_FILE_REASON_ERROR else { return nil }
+            return .failed(String(cString: mpv_error_string(end.error)))
+        }
+        guard id == MPV_EVENT_PROPERTY_CHANGE, let data = event.data else { return nil }
+        let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
+        let name = String(cString: property.name)
+        if name == "track-list" { return .tracks(tracks()) }
+        guard let value = property.data else { return nil }
+        if property.format == MPV_FORMAT_DOUBLE {
+            let number = value.assumingMemoryBound(to: Double.self).pointee
+            switch name {
+            case "time-pos": return .position(number)
+            case "duration": return .duration(number)
+            default: return nil
+            }
+        }
+        guard property.format == MPV_FORMAT_FLAG else { return nil }
+        let flag = value.assumingMemoryBound(to: Int32.self).pointee != 0
+        switch name {
+        case "pause": return .paused(flag)
+        case "paused-for-cache": return .buffering(flag)
+        case "eof-reached": return flag ? .ended : nil
+        default: return nil
+        }
+    }
+}
+
+/// Shows one [MPVEngine], and turns its events into the app's progress and playback reports.
+final class MPVViewController: UIViewController {
+    private let state: MPVState
+    private let url: URL
+    private let titleText: String
+    private let resumeSeconds: Double
+    private let onProgress: (Int64, Int64) -> Void
+    private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    private let onFailure: (String) -> Void
+    private let onFinished: () -> Void
+
+    private var engine: MPVEngine?
+    private let metalLayer = MPVMetalLayer()
+    private var progressTimer: Timer?
+    private var lastEvent: PlaybackEvent?
+    /// mpv has said where playback is: until then a save would write 0 over the resume point.
+    private var hasPosition = false
+    private var observers: [NSObjectProtocol] = []
+
+    init(
+        state: MPVState, url: URL, title: String, resumeSeconds: Double,
+        onProgress: @escaping (Int64, Int64) -> Void,
+        onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
+        onFailure: @escaping (String) -> Void,
+        onFinished: @escaping () -> Void
+    ) {
+        self.state = state
+        self.url = url
+        self.titleText = title
+        self.resumeSeconds = resumeSeconds
+        self.onProgress = onProgress
+        self.onPlayback = onPlayback
+        self.onFailure = onFailure
+        self.onFinished = onFinished
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        metalLayer.frame = view.bounds
+        metalLayer.contentsScale = UIScreen.main.nativeScale
+        metalLayer.framebufferOnly = true
+        metalLayer.backgroundColor = UIColor.black.cgColor
+        view.layer.addSublayer(metalLayer)
+
+        let engine = MPVEngine { [weak self] event in self?.handle(event) }
+        self.engine = engine
+        guard engine.start(layer: metalLayer, url: url, title: titleText, startSeconds: resumeSeconds, style: SubtitleStyle.load()) else {
+            onFailure("The player couldn't start.")
+            return
+        }
+        progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveProgress() }
+        }
+        // Coming back from the background with video on leaves a frozen picture.
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak engine] _ in
+            engine?.set("pause", "yes")
+            engine?.set("vid", "no")
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak engine] _ in
+            engine?.set("vid", "auto")
+        })
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        metalLayer.frame = view.bounds
+    }
+
+    func command(_ text: String) { engine?.command(text) }
+
+    func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
+
+    func selectAudio(_ id: Int) { engine?.set("aid", String(id)) }
+
+    /// Shows subtitle track [id], or none.
+    func selectSubtitles(_ id: Int?) { engine?.set("sid", id.map(String.init) ?? "no") }
+
+    func apply(_ style: SubtitleStyle) {
+        style.properties.forEach { engine?.set($0.0, $0.1) }
+    }
+
+    func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
+
+    /// The player is going away: report where it stopped, then shut mpv down.
+    func close() {
+        saveProgress()
+        if lastEvent != nil { report(.stopped) }
+        progressTimer?.invalidate()
+        progressTimer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        engine?.stop()
+        engine = nil
+    }
+
+    private func handle(_ event: MPVEngine.Event) {
+        switch event {
+        case .position(let seconds):
+            state.position = seconds
+            hasPosition = true
+            if !state.paused && seconds > 0 { report(.started) }
+        case .duration(let seconds):
+            state.duration = seconds
+        case .paused(let paused):
+            state.paused = paused
+            report(paused ? .paused : .started)
+        case .buffering(let buffering):
+            state.buffering = buffering
+        case .tracks(let tracks):
+            state.tracks = tracks
+            state.tracksLoaded = true
+        case .ended:
+            // The end: recorded as finished, and the player closes.
+            saveProgress()
+            report(.stopped)
+            onFinished()
+        case .failed(let message):
+            onFailure("The player couldn't open it (\(message)).")
+        }
+    }
+
+    /// Tells the app once per change: started (or carried on), paused, stopped.
+    private func report(_ event: PlaybackEvent) {
+        guard event != lastEvent, lastEvent != .stopped, let now = times() else { return }
+        if event == .paused && lastEvent == nil { return }
+        if event == .started { state.buffering = false }
+        lastEvent = event
+        onPlayback(event, now.position, now.duration)
+    }
+
+    private func saveProgress() {
+        guard hasPosition, let now = times() else { return }
+        onProgress(now.position, now.duration)
+    }
+
+    private func times() -> (position: Int64, duration: Int64)? {
+        let duration = state.duration
+        let position = state.position
+        guard duration.isFinite, duration > 0, position.isFinite else { return nil }
+        return (position: Int64(position * 1000), duration: Int64(duration * 1000))
+    }
+}

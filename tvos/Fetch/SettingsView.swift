@@ -53,6 +53,7 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     LabeledContent("Version", value: AddonStore.appVersion)
+                    NavigationLink("Open-source licenses") { LicensesView() }
                 }
             }
             .alert("Sign out of your Fetch website?", isPresented: $confirmSignOut) {

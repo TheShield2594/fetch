@@ -18,6 +18,19 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.supportsExtra
+import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.remote.http.KtorTransport
+import com.fetch.tv.data.website.PairingHubClient
+import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.device.DeviceAccount
+import com.fetch.tv.data.website.device.DeviceAddon
+import com.fetch.tv.data.website.device.DeviceFiles
+import com.fetch.tv.data.website.device.DeviceHomeRows
+import com.fetch.tv.data.website.device.DeviceProfile
+import com.fetch.tv.data.website.device.DeviceSecrets
+import com.fetch.tv.data.website.device.PairingOutcome
+import com.fetch.tv.data.website.device.PairingStep
+import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -49,42 +62,246 @@ class FetchRequest internal constructor(private val job: Job) {
 class FetchKit internal constructor(
     private val addons: AddonClient,
     private val scope: CoroutineScope,
-    private val progressStore: ProgressStore
+    private val files: DeviceFiles,
+    secrets: DeviceSecrets,
+    http: HttpTransport,
+    deviceName: String,
+    private val now: () -> Long = ::currentTimeMillis,
+    hubUrl: String = PairingHubClient.DEFAULT_URL
 ) {
-    /** Keeps nothing on disk (watch progress is forgotten when the app quits). */
-    constructor() : this(AddonClient.create(), MainScope(), ProgressStore(null))
+    /** Keeps nothing on disk and no sign-in: everything is forgotten when the app quits. */
+    constructor() : this(AddonClient.create(), MainScope(), MemoryFiles(), MemorySecrets(), KtorTransport(), "Apple TV")
 
-    /** Keeps watch progress in [storageDirectory] (the app's Application Support folder). */
-    constructor(storageDirectory: String) : this(AddonClient.create(), MainScope(), ProgressStore(storageDirectory))
+    /**
+     * Keeps profiles, their addons and watch progress in [storageDirectory] (the app's
+     * Application Support folder), and the sign-in to a Fetch website in [secrets] (the
+     * Keychain). [deviceName] is what the website calls this Apple TV until renamed there.
+     */
+    constructor(storageDirectory: String, secrets: SecretStore, deviceName: String) :
+        this(AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName)
 
-    /** Installed addons, in the order they were installed. */
+    private val account = DeviceAccount(files, secrets, http, deviceName, now, hubUrl)
+
+    /** The profile in use; its addons and watch progress are the ones loaded. */
+    var currentSlot: Int = account.profilesFile.lastSlot?.takeIf { account.profile(it) != null } ?: DeviceProfile.PRIMARY_SLOT
+        private set
+
+    /** The current profile's addons that loaded, in its order, by addon id. */
     private val installed = LinkedHashMap<String, Addon>()
+
+    /** The address each loaded addon is kept under in the profile's list, by addon id. */
+    private val installedUrls = HashMap<String, String>()
 
     /** Detail pages opened, by id, so playback progress can be saved against their episodes. */
     private val metas = HashMap<String, Meta>()
 
+    private var progressStore = progressStoreFor(currentSlot)
+
     private var progress: ProgressFile = progressStore.load()
+
+    // --- The Fetch website and profiles ---
+
+    /** Paired with a Fetch website: profiles, addons and watch state follow it. */
+    val isPaired: Boolean get() = account.isPaired
+
+    /** The website's API address while paired. */
+    val serverAddress: String? get() = account.session?.serverUrl
+
+    /** The name the website knows this Apple TV by while paired. */
+    val pairedDeviceName: String? get() = account.session?.deviceName
+
+    /** The website signed this Apple TV out since it was last opened; say so once. */
+    val wasSignedOutByWebsite: Boolean get() = account.profilesFile.signedOutByWebsite
+
+    fun dismissSignedOutNotice() = account.dismissSignedOutNotice()
+
+    /**
+     * Pairs through watchfetch.tv: [onCode] gets the code to show (and again once a website
+     * confirmed it), then [completion] how it ended.
+     */
+    fun pairViaHub(onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
+        run(completion) { pairingResult(account.pairViaHub(steps(onCode))) }
+
+    /** Pairs with the Fetch website at [address] directly, by a code confirmed on it. */
+    fun pairWithAddress(address: String, onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
+        run(completion) { pairingResult(account.pairWithAddress(address, steps(onCode))) }
+
+    /** Signs out of the website. Profiles, their addons and progress stay on this Apple TV. */
+    fun signOut() = account.signOut()
+
+    /** The device's profiles, by slot. Without a website, the single profile this device starts with. */
+    fun profiles(): List<ProfileSummary> = account.profiles.map { it.toSummary() }
+
+    /** Whether [slot] opens now, without its PIN. */
+    fun canOpenProfile(slot: Int): Boolean = account.canOpenWithoutPin(slot)
+
+    /** Checks [pin] for [slot]; once it opens, [openProfile] it. */
+    fun unlock(slot: Int, pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        when (val result = account.unlock(slot, pin)) {
+            UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
+            UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
+            is UnlockResult.LockedOut -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = result.retryAfterSeconds, cantCheck = false)
+            UnlockResult.CantCheck -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = 0, cantCheck = true)
+        }
+    }
+
+    /**
+     * Switches to [slot]: its watch progress loads now, its addons on the next [loadAddons].
+     * False, and nothing changes, when it needs its PIN first.
+     */
+    fun openProfile(slot: Int): Boolean {
+        if (account.profile(slot) == null || !account.canOpenWithoutPin(slot)) return false
+        account.rememberOpened(slot)
+        if (slot == currentSlot) return true
+        currentSlot = slot
+        installed.clear()
+        installedUrls.clear()
+        metas.clear()
+        progressStore = progressStoreFor(slot)
+        progress = progressStore.load()
+        return true
+    }
+
+    /**
+     * Brings the device in step with the website: profiles, then the open profile's addons, Home
+     * layout and synced settings, then tells the website how it went. Does nothing while unpaired.
+     * [appVersion] is shown on the website's device list.
+     */
+    fun sync(appVersion: String, completion: (SyncSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run SyncSummary(profilesChanged = false, addonsChanged = false, homeChanged = false, profileGone = false)
+        val slot = currentSlot
+        try {
+            val before = account.profiles
+            val after = account.refreshProfiles()
+            if (account.profile(slot) == null || !account.canOpenWithoutPin(slot)) {
+                return@run SyncSummary(profilesChanged = true, addonsChanged = false, homeChanged = false, profileGone = true)
+            }
+            val addonsChanged = account.syncAddons(slot)
+            val homeChanged = account.pullLayoutAndSettings(slot)
+            account.report(appVersion, slot, null)
+            SyncSummary(profilesChanged = before != after, addonsChanged = addonsChanged, homeChanged = homeChanged, profileGone = false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FetchWebsiteException) {
+            if (e.isProfileLocked) {
+                // The profile's PIN was changed or its token lapsed: back to the picker for it.
+                return@run SyncSummary(profilesChanged = false, addonsChanged = false, homeChanged = false, profileGone = true)
+            }
+            account.report(appVersion, slot, e)
+            throw e
+        } catch (e: Exception) {
+            account.report(appVersion, slot, e)
+            throw e
+        }
+    }
+
+    /**
+     * Takes the addon addresses an earlier build kept in the app's settings, once: they become
+     * the primary profile's list, unless it has one already. Just Cinemeta, the starter list, is
+     * not a choice made here, so a website's list replaces it.
+     */
+    fun adoptAddonLinks(links: List<String>) {
+        if (links.isEmpty() || files.read(DeviceAccount.ADDONS) != null) return
+        val list = links.map { DeviceAddon(it) }
+        if (list.map { it.manifestUrl } == listOf(FetchDefaults.cinemetaManifest)) {
+            account.seedAddons(DeviceProfile.PRIMARY_SLOT, list)
+        } else {
+            account.setAddons(DeviceProfile.PRIMARY_SLOT, list)
+        }
+    }
+
+    private fun steps(onCode: (PairingCode) -> Unit): (PairingStep) -> Unit {
+        var last: PairingCode? = null
+        return { step -> step.toCode(now(), last).also { last = it }.let(onCode) }
+    }
+
+    private fun pairingResult(outcome: PairingOutcome): PairingResult = when (outcome) {
+        is PairingOutcome.Paired -> PairingResult(paired = true, deviceName = outcome.deviceName, expired = false, hubUnavailable = false, message = null)
+        PairingOutcome.Expired -> PairingResult(paired = false, deviceName = null, expired = true, hubUnavailable = false, message = "The code expired.")
+        is PairingOutcome.Failed -> PairingResult(paired = false, deviceName = null, expired = false, hubUnavailable = outcome.hubUnavailable, message = outcome.message)
+    }
+
+    private fun progressStoreFor(slot: Int) = ProgressStore(files, DeviceProfile.folderOf(slot) + DeviceAccount.PROGRESS)
 
     // --- Addons ---
 
-    /** Fetches the manifest at [link] (`https://…` or `stremio://…`) and keeps the addon. */
+    /**
+     * Loads the current profile's addons (Cinemeta on a fresh install), each manifest fetched
+     * at once. An addon that is down or switched off on the website stays in the list but isn't
+     * loaded; it is tried again next time.
+     */
+    fun loadAddons(completion: (List<AddonSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        account.seedAddons(slot, listOf(DeviceAddon(FetchDefaults.cinemetaManifest)))
+        val list = account.addons(slot).filter { it.enabled }
+        val loaded = coroutineScope {
+            list.map { entry ->
+                async {
+                    try {
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) { addons.fetchAddon(entry.manifestUrl) }?.let { entry to it }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (slot != currentSlot) throw CancellationException("The profile changed")
+        installed.clear()
+        installedUrls.clear()
+        loaded.forEach { (entry, addon) ->
+            if (addon.id !in installed) {
+                installed[addon.id] = addon
+                installedUrls[addon.id] = entry.manifestUrl
+            }
+        }
+        installed.values.map { it.toSummary(manifestUrl = installedUrls.getValue(it.id)) }
+    }
+
+    /** Fetches the manifest at [link] (`https://…` or `stremio://…`) and adds the addon to the profile's list. */
     fun install(link: String, completion: (AddonSummary?, String?) -> Unit): FetchRequest = run(completion) {
         val addon = addons.fetchAddon(link)
+        val url = AddonUrls.manifest(addon.baseUrl)
         installed[addon.id] = addon
-        addon.toSummary(manifestUrl = AddonUrls.manifest(addon.baseUrl))
+        installedUrls[addon.id] = url
+        val key = DeviceAccount.addonKey(url)
+        val list = account.addons(currentSlot)
+        if (list.none { DeviceAccount.addonKey(it.manifestUrl) == key }) {
+            account.setAddons(currentSlot, list + DeviceAddon(url, enabled = true, name = addon.displayName))
+        }
+        addon.toSummary(manifestUrl = url)
     }
 
-    /** Forgets an installed addon. */
+    /** Takes an addon off the profile's list. */
     fun uninstall(addonId: String) {
         installed.remove(addonId)
+        val url = installedUrls.remove(addonId) ?: return
+        val key = DeviceAccount.addonKey(url)
+        account.setAddons(currentSlot, account.addons(currentSlot).filter { DeviceAccount.addonKey(it.manifestUrl) != key })
     }
 
-    /** Puts the installed addons in the order of [addonIds]; the order meta and sources use. */
+    /**
+     * Puts the loaded addons in the order of [addonIds]; the order meta and sources use. Addons
+     * in the list that didn't load keep their places.
+     */
     fun reorder(addonIds: List<String>) {
         val ordered = addonIds.mapNotNull { id -> installed[id]?.let { id to it } } +
             installed.filterKeys { it !in addonIds }.toList()
         installed.clear()
         ordered.forEach { (id, addon) -> installed[id] = addon }
+
+        val orderedKeys = ordered.mapNotNull { (id, _) -> installedUrls[id]?.let(DeviceAccount::addonKey) }
+        val keySet = orderedKeys.toSet()
+        val current = account.addons(currentSlot)
+        val byKey = current.associateBy { DeviceAccount.addonKey(it.manifestUrl) }
+        var next = 0
+        account.setAddons(
+            currentSlot,
+            current.map { entry ->
+                if (DeviceAccount.addonKey(entry.manifestUrl) in keySet && next < orderedKeys.size) byKey[orderedKeys[next++]] ?: entry else entry
+            }
+        )
     }
 
     // --- Browsing ---
@@ -98,10 +315,17 @@ class FetchKit internal constructor(
 
     /**
      * Home's rows: the first page of every catalog that can be browsed without picking a
-     * filter, in addon order. A catalog that fails or is slow is left out, not an error.
+     * filter, in addon order, or as the profile's Home layout on the website orders, names and
+     * hides them. A catalog that fails or is slow is left out, not an error.
      */
     fun home(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        rows(browsable()) { addon, descriptor ->
+        val arranged = DeviceHomeRows.arrange(
+            browsable(),
+            key = { (addon, descriptor) -> DeviceHomeRows.addonRowKey(addon.id, descriptor.apiType, descriptor.id) },
+            layout = account.homeLayout(currentSlot)
+        )
+        val titles = arranged.associate { (row, title) -> row to title }
+        rows(arranged.map { it.first }, titles) { addon, descriptor ->
             addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap())
         }
     }
@@ -201,6 +425,7 @@ class FetchKit internal constructor(
     /** Loads [catalogs] at once, each cut off after [ROW_TIMEOUT_MS]; rows that came back empty are dropped. */
     private suspend fun rows(
         catalogs: List<Pair<Addon, CatalogDescriptor>>,
+        titles: Map<Pair<Addon, CatalogDescriptor>, String?> = emptyMap(),
         load: suspend (Addon, CatalogDescriptor) -> List<com.fetch.tv.domain.model.MetaPreview>
     ): List<CatalogRow> = coroutineScope {
         catalogs.map { (addon, descriptor) ->
@@ -213,7 +438,11 @@ class FetchKit internal constructor(
                     emptyList()
                 }
                 if (items.isEmpty()) null
-                else CatalogRow(descriptor.toSummary(addon.id), "${descriptor.name} · ${addon.displayName}", items.map { it.toSummary() })
+                else CatalogRow(
+                    descriptor.toSummary(addon.id),
+                    titles[addon to descriptor] ?: "${descriptor.name} · ${addon.displayName}",
+                    items.map { it.toSummary() }
+                )
             }
         }.awaitAll().filterNotNull()
     }

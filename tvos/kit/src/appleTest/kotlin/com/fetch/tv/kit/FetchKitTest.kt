@@ -3,6 +3,8 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +17,7 @@ class FetchKitTest {
         "catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private fun kit(scope: TestScope, answer: (String) -> AddonHttpResponse) =
-        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope, ProgressStore(null))
+        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope, MemoryFiles(), MemorySecrets(), HttpTransport { error("offline") }, "Apple TV")
 
     @Test
     fun `an installed addon lists its catalogs and loads a page`() {
@@ -143,5 +145,56 @@ class FetchKitTest {
         kit.recordProgress("tt1", "tt1", positionMs = 600_000, durationMs = 2_400_000)
         assertTrue(kit.continueWatching().isEmpty())
         assertEquals(0L, kit.resumeSeconds("tt1"))
+    }
+
+    @Test
+    fun `a paired Apple TV takes each profile's addons and Home layout from the website`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val website = HttpTransport { request ->
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                "/profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://addon.example/manifest.json"}],"updatedAt":"x","version":2}""")
+                "/profiles/p2/addons" -> HttpResponse(200, """{"addons":[],"version":0}""")
+                "/profiles/p1/home-layout" -> HttpResponse(200, """{"rows":[{"key":"addon:org.example:movie:top","title":"Our picks"}],"version":1}""")
+                "/profiles/p1/settings/tv", "/profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
+                "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/devices/me/report" -> HttpResponse(200, "{}")
+                else -> HttpResponse(404, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                if (url.endsWith("manifest.json")) AddonHttpResponse(200, manifest)
+                else AddonHttpResponse(200, """{"metas":[{"id":"tt1","type":"movie","name":"One"}]}""")
+            }),
+            scope, files, secrets, website, "Apple TV"
+        )
+        assertTrue(kit.isPaired)
+
+        var synced: SyncSummary? = null
+        kit.sync("1.0") { result, error -> assertNull(error); synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(synced!!.addonsChanged)
+        assertEquals(listOf("Sam", "Alex"), kit.profiles().map { it.name })
+
+        var loaded: List<AddonSummary>? = null
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("https://addon.example/manifest.json"), loaded!!.map { it.manifestUrl })
+
+        var home: List<CatalogRow>? = null
+        kit.home { result, _ -> home = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Our picks"), home!!.map { it.title })
+
+        // Alex has no list on the website and none here: the starter list, which isn't sent up.
+        assertTrue(kit.openProfile(2))
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(2, kit.currentSlot)
+        assertTrue(files.values.containsKey("profiles/2/addons.json"))
     }
 }

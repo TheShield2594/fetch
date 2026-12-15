@@ -29,18 +29,20 @@ class FetchWebsiteTest {
     @Test
     fun `a waiting change reports a failed save and the next good save clears it`() {
         val dir = Files.createTempDirectory("web").toFile()
-        val store = WebsiteStore(File(dir, "website.json"))
+        val path = File(dir, "website.json")
+        val store = WebsiteStore(path)
         val website = FetchWebsiteState(store, FakeHttp.always(200).client) { 0L }
 
-        assertTrue(dir.setWritable(false))
-        try {
-            val revision = website.markPending("addons:2")
-            assertNotNull("the waiting mark holds for this run", website.pendingRevision("addons:2"))
-            assertNotNull(website.saveError)
-        } finally {
-            dir.setWritable(true)
-        }
+        // A folder (not empty) where the file goes can't be written over, even by root, where a
+        // read-only folder would be.
+        assertTrue(path.mkdir())
+        assertTrue(File(path, "keep").createNewFile())
+        website.markPending("addons:2")
+        assertNotNull("the waiting mark holds for this run", website.pendingRevision("addons:2"))
+        assertNotNull(website.saveError)
+
         // Writable again: the next save clears the error.
+        assertTrue(path.deleteRecursively())
         website.clearPending("addons:2", website.pendingRevision("addons:2")!!)
         assertNull(website.saveError)
         assertNull(website.pendingRevision("addons:2"))

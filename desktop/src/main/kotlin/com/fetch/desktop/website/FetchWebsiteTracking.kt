@@ -1,5 +1,7 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.website.api.FetchWebsiteClient
+import com.fetch.tv.data.website.api.FetchWebsiteException
 import com.fetch.desktop.WatchTime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

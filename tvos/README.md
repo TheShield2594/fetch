@@ -2,8 +2,8 @@
 
 The Apple TV 4K app (plan: [`plans/026-apple-tv-build.md`](../plans/026-apple-tv-build.md)).
 It's a SwiftUI app over the same Kotlin code as the Android TV and desktop apps: Home, Search,
-detail pages, sources and playback (MP4 and HLS for now), with profiles and sync from your Fetch
-website.
+detail pages, sources ranked by your Stream Selection rules, and playback (MP4, HLS, MKV and
+more), with profiles and sync from your Fetch website.
 
 It isn't on the App Store. You install it yourself, signed with your own Apple ID.
 
@@ -49,6 +49,13 @@ Once signed in, as on the Android TV app:
 
 Not yet on Apple TV: kids-profile rating filters, collections, the website's lists as Home rows,
 and changing the synced settings here.
+
+## Sources
+
+Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
+on your Fetch website; the defaults until you sign in), with **Play best match** on top. Each
+source shows what its release name says (4K, DV P8, HEVC, DD+ Atmos, size, Cached) and why
+auto-play would skip it. Your custom stream badges don't show on Apple TV yet (#1541).
 
 ## Playing sources
 

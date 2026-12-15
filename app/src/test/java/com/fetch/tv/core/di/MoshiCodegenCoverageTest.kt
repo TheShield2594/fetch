@@ -64,7 +64,7 @@ class MoshiCodegenCoverageTest {
 
     @Test
     fun everyJsonTypeHasAnAdapterWithoutReflection() {
-        val types = apis.flatMap { api -> api.declaredMethods.flatMap(::jsonTypes) } + directTypes
+        val types = apis.flatMap { api -> endpoints(api).flatMap(::jsonTypes) } + directTypes
         val failures = types.distinct().mapNotNull { type ->
             runCatching { moshi.adapter<Any>(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
         }
@@ -73,13 +73,20 @@ class MoshiCodegenCoverageTest {
 
     @Test
     fun everyAddonJsonTypeHasASerializer() {
-        val types = AddonApi::class.java.declaredMethods.flatMap(::jsonTypes).distinct()
+        val types = endpoints(AddonApi::class.java).flatMap(::jsonTypes).distinct()
         assertTrue("AddonApi declares no JSON types", types.isNotEmpty())
         val failures = types.mapNotNull { type ->
             runCatching { addonJson.serializersModule.serializer(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
+
+    /**
+     * The interface's Retrofit calls. Default arguments add static `name$default` helpers,
+     * whose return type is Object; Retrofit never serves those.
+     */
+    private fun endpoints(api: Class<*>) =
+        api.declaredMethods.filter { java.lang.reflect.Modifier.isAbstract(it.modifiers) }
 
     private fun jsonTypes(method: java.lang.reflect.Method): List<Type> {
         val params = method.genericParameterTypes

@@ -221,7 +221,7 @@ object StreamBadgeRulesParser {
         // Measured as the settings document holds it: the import's JSON escaped once more into a
         // string value, which can double a pattern dense in quotes and backslashes (#1030).
         val encoded = json.encodeToString(StreamBadgeImport.serializer(), import)
-        val storedBytes = JsonPrimitive(encoded).toString().toByteArray(Charsets.UTF_8).size
+        val storedBytes = JsonPrimitive(encoded).toString().encodeToByteArray().size
         if (storedBytes > STREAM_BADGE_IMPORT_MAX_STORED_BYTES) {
             throw IllegalArgumentException(
                 "This badge pack is too large to sync (${storedBytes / 1024} KB; " +
@@ -339,7 +339,8 @@ object StreamBadgeMatcher {
                         }
                     }
                     else -> {
-                        matched!!.putIfAbsent(key, pooled)
+                        val badges = matched!!
+                        if (key !in badges) badges[key] = pooled
                     }
                 }
             }

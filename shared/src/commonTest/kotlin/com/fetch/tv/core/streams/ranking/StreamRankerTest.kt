@@ -4,10 +4,10 @@ import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBehaviorHints
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class StreamRankerTest {
 
@@ -43,7 +43,7 @@ class StreamRankerTest {
     }
 
     @Test
-    fun `a preferred addon wins between otherwise equal streams, ignoring case`() {
+    fun `a preferred addon wins between otherwise equal streams ignoring case`() {
         val rules = StreamRankingRules(preferredAddons = listOf("comet"))
         val streams = listOf(
             stream("1080p HEVC WEB-DL 6 GB").copy(addonName = "Torrentio"),
@@ -361,7 +361,7 @@ class StreamRankerTest {
     }
 
     @Test
-    fun `size, source, codec, audio and group exclusions`() {
+    fun `size source codec audio and group exclusions`() {
         val rules = StreamRankingRules(
             minSizeGb = 2.0,
             excludedSources = setOf(ReleaseSource.HDTV),

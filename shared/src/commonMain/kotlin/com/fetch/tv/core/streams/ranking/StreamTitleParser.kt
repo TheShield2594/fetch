@@ -1,5 +1,6 @@
 package com.fetch.tv.core.streams.ranking
 
+import com.fetch.tv.core.util.SyncLock
 import com.fetch.tv.domain.model.Stream
 
 /**
@@ -14,9 +15,18 @@ object StreamTitleParser {
 
     // Long lists are re-ranked on every addon emission and every card parses its stream again;
     // the text rarely changes, so parsing it once is enough.
-    private val cache = object : LinkedHashMap<String, StreamDescriptor>(CACHE_SIZE, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StreamDescriptor>?): Boolean =
-            size > CACHE_SIZE
+    // Least recently used first: a hit moves to the end, and past CACHE_SIZE the first goes.
+    private val cache = LinkedHashMap<String, StreamDescriptor>()
+    private val cacheLock = SyncLock()
+
+    private fun cached(text: String): StreamDescriptor? = cacheLock.withLock {
+        cache.remove(text)?.also { cache[text] = it }
+    }
+
+    private fun remember(text: String, descriptor: StreamDescriptor) = cacheLock.withLock {
+        cache.remove(text)
+        cache[text] = descriptor
+        if (cache.size > CACHE_SIZE) cache.remove(cache.keys.first())
     }
 
     fun parse(stream: Stream): StreamDescriptor {
@@ -26,8 +36,7 @@ object StreamTitleParser {
             stream.description,
             stream.behaviorHints?.filename
         ).joinToString("\n")
-        val parsed = synchronized(cache) { cache[text] }
-            ?: parse(text).also { descriptor -> synchronized(cache) { cache[text] = descriptor } }
+        val parsed = cached(text) ?: parse(text).also { descriptor -> remember(text, descriptor) }
         val structured = stream.clientResolve?.stream?.raw?.parsed
         return parsed.copy(
             sizeBytes = stream.behaviorHints?.videoSize?.takeIf { it > 0 } ?: parsed.sizeBytes,

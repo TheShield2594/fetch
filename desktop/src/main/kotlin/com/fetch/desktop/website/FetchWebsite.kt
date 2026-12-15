@@ -8,6 +8,7 @@ import com.fetch.tv.data.website.api.WebsitePairingPoll
 import com.fetch.tv.data.website.api.WebsiteProfile
 import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import com.fetch.tv.data.website.api.WebsiteSession
+import com.fetch.tv.data.website.api.WebsiteProfileAccess
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -144,7 +145,7 @@ class FetchWebsiteState(
     http: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .followSslRedirects(false).build(),
     private val now: () -> Long = System::currentTimeMillis
-) {
+) : WebsiteProfileAccess {
     var file: WebsiteFile by mutableStateOf(store.load())
         private set
 
@@ -161,9 +162,9 @@ class FetchWebsiteState(
     val session: WebsiteSession? get() = file.session
 
     /** Signed in to a website: profiles, addons, settings, Home layout and collections sync with it, as on TV. */
-    val isPaired: Boolean get() = file.session != null
+    override val isPaired: Boolean get() = file.session != null
 
-    val client = FetchWebsiteClient(OkHttpTransport(http), session = { file.session }, onSignedOut = ::markSignedOutByWebsite)
+    override val client = FetchWebsiteClient(OkHttpTransport(http), session = { file.session }, onSignedOut = ::markSignedOutByWebsite)
 
     /** Profiles, addons, settings, Home layout and collections with the website; see [FetchWebsiteSync]. */
     val sync: FetchWebsiteSync by lazy { FetchWebsiteSync(this) }
@@ -476,7 +477,7 @@ class FetchWebsiteState(
     }
 
     /** The website profile in [slot] (this computer's profile id), or null when not signed in. */
-    suspend fun profileFor(slot: Int): WebsiteProfile? {
+    override suspend fun profileFor(slot: Int): WebsiteProfile? {
         if (session == null) return null
         profiles.firstOrNull { it.slot == slot }?.let { return it }
         profiles = runCatching { client.profiles() }.getOrDefault(profiles)
@@ -488,6 +489,8 @@ class FetchWebsiteState(
      * (or this computer isn't signed in). Not being able to ask throws, so a change made while
      * the website is unreachable isn't taken for sent (#1523).
      */
+    override fun knownProfileId(slot: Int): String? = profiles.firstOrNull { it.slot == slot }?.id
+
     suspend fun profileForPush(slot: Int): WebsiteProfile? {
         if (session == null) return null
         profiles.firstOrNull { it.slot == slot }?.let { return it }
@@ -520,7 +523,7 @@ class FetchWebsiteState(
     // gets back yes or no, plus a profile token that opens that profile's data for a few hours.
 
     /** The profile token for website profile [profileId], while it is still trusted. */
-    fun profileToken(profileId: String): String? {
+    override fun profileToken(profileId: String): String? {
         val (token, expiresAt) = profileTokens[profileId] ?: return null
         return token.takeIf { now() < expiresAt }
     }

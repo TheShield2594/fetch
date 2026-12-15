@@ -1,5 +1,6 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.website.api.FetchWebsiteProgress
 import com.fetch.tv.data.website.api.FetchWebsiteException
 import com.fetch.tv.data.website.api.WebsiteProfileLockedException
 import kotlinx.datetime.toKotlinLocalDate
@@ -1131,12 +1132,12 @@ class AppState(
         dropProgressOfFormerSource()
         val projection = websiteTracking.progress
         val playback = com.fetch.desktop.tracking.playbackForSource(
-            com.fetch.desktop.website.FetchWebsiteProgress.entries(projection),
+            FetchWebsiteProgress.entries(projection),
             watchProgressSource,
             com.fetch.desktop.ui.availableProgressSources(this)
         )
-        val nextUp = if (websiteKeepsProgress) com.fetch.desktop.website.FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
-        val merged = com.fetch.desktop.website.FetchWebsiteProgress.merge(progress, playback, com.fetch.desktop.website.FetchWebsiteProgress.watchedIds(projection), nextUp)
+        val nextUp = if (websiteKeepsProgress) FetchWebsiteProgress.nextUp(projection, settings.nextUpFromFurthest) else emptyList()
+        val merged = FetchWebsiteProgress.merge(progress, playback, FetchWebsiteProgress.watchedIds(projection), nextUp)
         if (merged == progress) return
         val moved = WatchHistory.changedCaughtUp(progress, merged)
         saveImportedProgress(merged)

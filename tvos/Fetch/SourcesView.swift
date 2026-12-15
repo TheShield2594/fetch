@@ -1,7 +1,8 @@
 import FetchShared
 import SwiftUI
 
-/// Every addon's sources for one movie or episode, listed as they answer.
+/// Every addon's sources for one movie or episode, ranked best first as they answer, with
+/// "Play best match" on top: the same Stream Selection rules and chips as the other apps.
 struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
@@ -9,6 +10,7 @@ struct SourcesView: View {
 
     @EnvironmentObject private var store: AddonStore
     @State private var answers: [AddonStreams] = []
+    @State private var ranked: RankedSources?
     @State private var finished = false
     @State private var playing: StreamSummary?
     /// The source waiting for "where to play it?".
@@ -26,29 +28,30 @@ struct SourcesView: View {
                         Text("Asking your addons… \(answers.count) answered").foregroundStyle(.secondary)
                     }
                 }
-            }
-            ForEach(Array(answers.enumerated()), id: \.offset) { _, answer in
-                Section(answer.addonName) {
-                    if let error = answer.error {
-                        Text(error).foregroundStyle(.secondary)
-                    } else if answer.streams.isEmpty {
-                        Text("No sources").foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(answer.streams.enumerated()), id: \.offset) { _, stream in
-                        Button {
-                            select(stream)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(stream.name).font(.headline)
-                                if !stream.detail.isEmpty {
-                                    Text(stream.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                                }
-                                if let reason = stream.unplayableReason {
-                                    Text(reason).font(.caption2).foregroundStyle(.orange)
-                                }
-                            }
+                if let best = ranked?.best {
+                    Button {
+                        select(best)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Play best match").font(.headline)
+                            Text(best.addonName).font(.caption).foregroundStyle(.secondary)
+                            SourceChips(chips: best.chips)
                         }
-                        .disabled(stream.url == nil)
+                    }
+                }
+            }
+            if let ranked, !ranked.sources.isEmpty {
+                Section("All sources, best first") {
+                    ForEach(Array(ranked.sources.enumerated()), id: \.offset) { _, item in
+                        sourceRow(item)
+                    }
+                }
+            }
+            let failed = answers.filter { $0.error != nil }
+            if !failed.isEmpty {
+                Section("Didn't answer") {
+                    ForEach(Array(failed.enumerated()), id: \.offset) { _, answer in
+                        LabeledContent(answer.addonName, value: answer.error ?? "")
                     }
                 }
             }
@@ -78,6 +81,8 @@ struct SourcesView: View {
         .task {
             for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
                 answers.append(answer)
+                // Ranked by the profile's Stream Selection rules, synced from the website.
+                ranked = store.kit.rankSources(answers: answers)
             }
             finished = true
         }
@@ -123,6 +128,52 @@ extension SourcesView {
         Task {
             if !(await player.open(link)) {
                 openFailed = "\(player.name) didn't open this source."
+            }
+        }
+    }
+}
+
+extension SourcesView {
+    private func sourceRow(_ item: RankedSource) -> some View {
+        let stream = item.source
+        return Button {
+            select(stream)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    Text(stream.name).font(.headline)
+                    Text(stream.addonName).font(.caption).foregroundStyle(.secondary)
+                }
+                SourceChips(chips: stream.chips)
+                if !stream.detail.isEmpty {
+                    Text(stream.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                }
+                if let ruledOut = item.ruledOut {
+                    Text("Not auto-played: \(ruledOut)").font(.caption2).foregroundStyle(.secondary)
+                }
+                if let reason = stream.unplayableReason {
+                    Text(reason).font(.caption2).foregroundStyle(.orange)
+                }
+            }
+        }
+        .disabled(stream.url == nil)
+    }
+}
+
+/// What a source's release name says ("4K", "DV P8", "HEVC", "DD+ Atmos", "18.2 GB", "Cached"), as on the other apps.
+private struct SourceChips: View {
+    let chips: [String]
+
+    var body: some View {
+        if !chips.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                    Text(chip)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(chip == "Cached" ? Color.green.opacity(0.35) : Color.white.opacity(0.15), in: Capsule())
+                }
             }
         }
     }

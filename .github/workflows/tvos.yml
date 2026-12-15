@@ -1,0 +1,69 @@
+name: Apple TV
+
+# The Apple TV app (plans/026-apple-tv-build.md):
+#   - runs the shared Kotlin tests on the tvOS simulator;
+#   - builds an unsigned Fetch-<versionName>-tvos.ipa for Sideloadly or ATVLoadly to sign, and
+#     uploads it as an artifact.
+# macOS runners are slow and scarce, so this only runs when the Apple TV app's inputs change.
+on:
+  # Every branch, so a branch's IPA can be sideloaded before it merges.
+  push:
+    paths:
+      - "shared/**"
+      - "tvos/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/tvos.yml"
+      # The app's version comes from versionName and versionCode there.
+      - "app/build.gradle.kts"
+  pull_request:
+    paths:
+      - "shared/**"
+      - "tvos/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/tvos.yml"
+      - "app/build.gradle.kts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tvos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tvos:
+    name: Tests and IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+
+      # commonTest and the framework's own tests, on Kotlin/Native in the tvOS simulator.
+      - name: Tests on the tvOS simulator
+        run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:tvosSimulatorArm64Test :tvos-kit:tvosSimulatorArm64Test
+
+      - name: Build the IPA
+        run: tvos/build-ipa.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fetch-tvos-ipa
+          path: tvos/build/*.ipa
+          if-no-files-found: error

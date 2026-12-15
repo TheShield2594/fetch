@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Builds an unsigned Fetch-<version>-tvos.ipa for Sideloadly or ATVLoadly to sign.
+# Needs macOS with Xcode, JDK 17 and XcodeGen. Writes to tvos/build/.
+set -euo pipefail
+cd "$(dirname "$0")"
+eval "$(./scripts/version.sh)"
+export FETCH_VERSION_NAME FETCH_MARKETING_VERSION FETCH_VERSION_CODE
+
+(cd .. && ./gradlew --no-daemon -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework)
+xcodegen generate --spec project.yml
+
+rm -rf build/Fetch.xcarchive build/Payload
+# The framework is already built; the project's build script would only run Gradle again.
+FETCH_SKIP_GRADLE=1 xcodebuild archive \
+  -project Fetch.xcodeproj \
+  -scheme Fetch \
+  -sdk appletvos \
+  -configuration Release \
+  -archivePath build/Fetch.xcarchive \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY=""
+
+mkdir -p build/Payload
+cp -R build/Fetch.xcarchive/Products/Applications/Fetch.app build/Payload/
+ipa="Fetch-${FETCH_VERSION_NAME}-tvos.ipa"
+(cd build && rm -f "$ipa" && zip -qry "$ipa" Payload)
+echo "Built tvos/build/$ipa"

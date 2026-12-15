@@ -305,7 +305,7 @@ class SyncedSettingsSchemaTest {
             .distinct().singleOrNull()
     }
 
-    private fun codeFiles(): List<File> = cachedCodeFiles ?: listOf("app/src/main/java", "shared/src/jvmMain/kotlin")
+    private fun codeFiles(): List<File> = cachedCodeFiles ?: listOf("app/src/main/java", "shared/src/commonMain/kotlin", "shared/src/jvmMain/kotlin")
         .flatMap { File(repoRoot(), it).walkTopDown().filter { f -> f.isFile && f.extension == "kt" }.toList() }
         .also { cachedCodeFiles = it }
 

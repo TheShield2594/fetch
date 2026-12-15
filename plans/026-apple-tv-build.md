@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: PLANNED
+- **Status**: IN PROGRESS: phase 1 done (Android unit tests not run locally; see the phase 1 note)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -83,10 +83,20 @@ No code changes; only the build and the source-set layout.
 **Verify:** `./gradlew :shared:jvmTest :desktop:test -Pfetch.desktopOnly=true`,
 `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`.
 
+**Done.** `:shared:jvmTest` 598 tests and `:desktop:test` 876 tests pass, the same counts as
+before; KSP still generates the 98 Moshi adapters; `shared-jvm.jar` is Java 11 bytecode; and
+`:app:compileDebugKotlin` succeeds. `:app:testDebugUnitTest` couldn't run in the session
+(Maven Central rate-limited a Robolectric jar), so CI's run on the pull request is its check.
+
 ## Phase 2 — Lift the platform-free code into `commonMain`
 
 Move files from `jvmMain` to `commonMain` one package at a time, replacing JVM-only APIs. Tests
 move to `commonTest` with them where they use no JVM APIs, so they also run on tvOS later.
+
+Moving a file to `commonMain` must not hide it from tests that read sources by path.
+`SyncedSettingsSchemaTest.codeFiles()` already scans both `commonMain` and `jvmMain`; if
+`TvSyncDefaults.kt` moves, update its `DEFAULTS_PATH` and the matching input in
+`app/build.gradle.kts`. Grep for `shared/src/jvmMain` before each move.
 
 ### API replacements
 

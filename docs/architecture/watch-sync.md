@@ -161,7 +161,9 @@ for both; the desktop's `FetchWebsiteTracker` only wraps it for Compose. The App
 `FetchKit` drives it from its player (scrobble start, pause and stop; a resume point at most every
 30 s between started and 80%) and merges its reads into Continue Watching with
 `FetchWebsiteProgress.merge`, as the desktop does, on start, on a profile switch and every minute
-while Home is shown. A finish is shown at once from the local record (Next Up included); the
+while Home is shown. The Apple TV's tracker reads playback and watch state but not lists (it
+shows none), so a list the website fails to load can't hold back its watch state. A finish is
+shown at once from the local record (Next Up included); the
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent

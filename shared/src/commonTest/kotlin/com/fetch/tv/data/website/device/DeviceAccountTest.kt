@@ -33,7 +33,7 @@ class DeviceAccountTest {
     }
 
     /** A Fetch website at https://fetch.example.com/api, answering by "METHOD path". */
-    private class Website(var route: (method: String, path: String, request: HttpRequest) -> HttpResponse?) : HttpTransport {
+    private class Website(var route: suspend (method: String, path: String, request: HttpRequest) -> HttpResponse?) : HttpTransport {
         val sent = mutableListOf<HttpRequest>()
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
@@ -469,6 +469,65 @@ class DeviceAccountTest {
         assertFalse(account.isPaired)
         assertNull(account.profile(2)!!.pinHash)
         assertTrue(account.profilesFile.pinFailures.isEmpty())
+    }
+
+    @Test
+    fun aPinAnswerForAProfileThatLeftTheSlotChangesNothing() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2","hasPin":true}]}"""
+        lateinit var account: DeviceAccount
+        var profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex","hasPin":true}]}"""
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, profiles)
+                "POST /profiles/p2/verify" -> {
+                    // Sam takes the slot while Alex's PIN is checked.
+                    profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p9","name":"Sam","hasPin":true}]}"""
+                    account.refreshProfiles()
+                    HttpResponse(401, """{"error":"Wrong PIN"}""")
+                }
+                else -> null
+            }
+        }
+        account = account(website)
+        assertEquals(UnlockResult.CantCheck, account.unlock(2, "1234"))
+        assertEquals("Sam", account.profile(2)!!.name)
+        assertNull(account.profilesFile.pinFailures[2])
+        assertNull(account.profile(2)!!.pinHash)
+    }
+
+    @Test
+    fun anAnswerForAProfileThatLeftTheSlotWritesNoneOfItsFiles() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""
+        lateinit var account: DeviceAccount
+        var profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex"}]}"""
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, profiles)
+                "GET /profiles/p2/addons" -> {
+                    profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p9","name":"Sam"}]}"""
+                    account.refreshProfiles()
+                    HttpResponse(200, """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"x","version":4}""")
+                }
+                "GET /profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":1}""")
+                "GET /profiles/p2/settings/tv" -> {
+                    profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p8","name":"Kim"}]}"""
+                    account.refreshProfiles()
+                    HttpResponse(200, """{"settings":{},"version":1}""")
+                }
+                else -> null
+            }
+        }
+        account = account(website)
+        account.refreshProfiles()
+        assertFalse(account.syncAddons(2))
+        assertNull(files.files["profiles/2/addons.json"])
+        profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex"}]}"""
+        account.refreshProfiles()
+        assertFalse(account.pullLayoutAndSettings(2))
+        assertNull(files.files["profiles/2/home-layout.json"])
+        assertNull(files.files["profiles/2/synced-settings.json"])
     }
 
     @Test

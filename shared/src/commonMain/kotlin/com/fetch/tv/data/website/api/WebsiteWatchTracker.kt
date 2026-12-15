@@ -250,6 +250,11 @@ class WebsiteWatchTracker(
     private val scope: CoroutineScope,
     private val now: () -> Long = ::currentTimeMillis,
     private val conflictRetryMs: Long = CONFLICT_RETRY_MS,
+    /**
+     * Whether a refresh reads the profile's lists too. The Apple TV shows none, so it doesn't,
+     * and a list that fails to load can't hold its watch state back.
+     */
+    private val readLists: Boolean = true,
     private val onChange: () -> Unit = {}
 ) {
     private var held: FetchWebsiteTrackingSnapshot? = null
@@ -351,7 +356,7 @@ class WebsiteWatchTracker(
             coroutineScope {
                 val playback = async { client.playback(profile.id, token) }
                 val watchState = async { client.watchState(profile.id, token) }
-                val lists = client.lists(profile.id, token)
+                val lists = if (readLists) client.lists(profile.id, token) else emptyList()
                 val items = lists.map { list -> async { list.id to client.listItems(profile.id, token, list.id) } }
                 FetchWebsiteTrackingSnapshot(
                     slot = slot,

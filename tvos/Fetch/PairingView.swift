@@ -45,6 +45,8 @@ struct PairingView: View {
     @State private var attempt = 0
     /// Pairing by address, while it runs.
     @State private var addressTask: Task<Void, Never>?
+    /// The hub attempt ended without pairing: nothing runs until the viewer tries again.
+    @State private var hubStopped = false
 
     var body: some View {
         VStack(spacing: 40) {
@@ -53,6 +55,8 @@ struct PairingView: View {
                 addressForm
             } else if let code {
                 codePanel(code)
+            } else if hubStopped {
+                Button("Try again", action: restart)
             } else {
                 ProgressView()
             }
@@ -138,6 +142,7 @@ struct PairingView: View {
         addressTask = nil
         code = nil
         message = nil
+        hubStopped = false
         attempt += 1
     }
 
@@ -151,6 +156,7 @@ struct PairingView: View {
         } catch {
             guard attempt == mine else { return }
             message = error.localizedDescription
+            hubStopped = true
         }
     }
 
@@ -189,6 +195,7 @@ struct PairingView: View {
             if !byAddress { attempt += 1 }
         } else {
             message = result.message ?? "Pairing didn't work. Try again."
+            if !byAddress { hubStopped = true }
         }
     }
 }

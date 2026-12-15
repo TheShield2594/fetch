@@ -38,6 +38,9 @@ final class AddonStore: ObservableObject {
     private let legacyAddonsKey = "installedAddonManifests"
     private let welcomedKey = "welcomed"
     private var pollTask: Task<Void, Never>?
+    /// Bumped each time a profile opens or the picker shows: work started for an earlier one
+    /// publishes nothing.
+    private var openCount = 0
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -111,6 +114,8 @@ final class AddonStore: ObservableObject {
     /// Opens [slot] (its PIN already entered when it has one): its addons, Home and Continue Watching.
     func open(slot: Int32) async {
         pollTask?.cancel()
+        openCount += 1
+        let opening = openCount
         guard kit.openProfile(slot: slot) else {
             phase = .choosingProfile
             return
@@ -124,12 +129,22 @@ final class AddonStore: ObservableObject {
         if kit.isPaired {
             // The open profile's addons and layout, now that it is the one in use. Offline it
             // opens with what is kept here; gone or locked on the website, back to the picker.
-            if let result = try? await kit.syncWithWebsite(appVersion: Self.appVersion), result.profileGone {
+            do {
+                let result = try await kit.syncWithWebsite(appVersion: Self.appVersion)
+                guard opening == openCount else { return }
+                syncError = result.error
+                // The website may have added or renamed profiles: Settings shows them.
                 refreshAccount()
-                phase = .choosingProfile
+                if result.profileGone {
+                    phase = .choosingProfile
+                    return
+                }
+            } catch is CancellationError {
                 return
+            } catch {
+                guard opening == openCount else { return }
+                syncError = error.localizedDescription
             }
-            guard kit.currentSlot == slot else { return }
         }
         let loaded: [AddonSummary]
         do {
@@ -138,7 +153,7 @@ final class AddonStore: ObservableObject {
             loaded = []
         }
         // Another profile was opened meanwhile: its own open finishes the job.
-        guard kit.currentSlot == slot else { return }
+        guard opening == openCount, kit.currentSlot == slot else { return }
         addons = loaded
         phase = .ready
         addonsVersion += 1
@@ -148,6 +163,7 @@ final class AddonStore: ObservableObject {
 
     func switchProfile() {
         pollTask?.cancel()
+        openCount += 1
         refreshAccount()
         phase = .choosingProfile
     }
@@ -170,17 +186,22 @@ final class AddonStore: ObservableObject {
             refreshAccount()
             return
         }
+        let opened = openCount
         do {
             let result = try await kit.syncWithWebsite(appVersion: Self.appVersion)
             // Set when the sync stopped after the addon list changed: the list below still loads.
             syncError = result.error
             refreshAccount()
+            // The picker showed, or another profile opened, while it ran: it was about that one.
+            guard opened == openCount else { return }
             if result.profileGone && phase == .ready {
                 switchProfile()
                 return
             }
             if result.addonsChanged && phase == .ready {
-                addons = (try? await kit.loadAddons()) ?? addons
+                let loaded = try? await kit.loadAddons()
+                guard opened == openCount, phase == .ready else { return }
+                addons = loaded ?? addons
             }
             if (result.addonsChanged || result.homeChanged) && phase == .ready {
                 addonsVersion += 1

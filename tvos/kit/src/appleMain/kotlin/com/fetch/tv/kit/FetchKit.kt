@@ -218,10 +218,14 @@ class FetchKit internal constructor(
         val slot = currentSlot
         val generation = profileGeneration
         var addonsChanged = false
+        // Another profile opened while this sync was out: what it found is about the one that
+        // left, so it neither sends the open one to the picker nor reloads its addons.
+        val overtaken = { profilesChanged: Boolean -> SyncSummary(profilesChanged = profilesChanged, addonsChanged = false, homeChanged = false, profileGone = false) }
         try {
             val before = account.profiles
+            val ownerBefore = account.addonsSlot(slot)
             val after = account.refreshProfiles()
-            if (generation != profileGeneration) return@run SyncSummary(profilesChanged = before != after, addonsChanged = false, homeChanged = false, profileGone = false)
+            if (generation != profileGeneration) return@run overtaken(before != after)
             val profile = account.profile(slot)
             if (profile == null || !account.canOpenWithoutPin(slot) || (loadedProfileId != null && profile.websiteId != loadedProfileId)) {
                 // Gone, locked, or another website profile has its slot now: nothing of the
@@ -230,13 +234,21 @@ class FetchKit internal constructor(
                 return@run SyncSummary(profilesChanged = true, addonsChanged = false, homeChanged = false, profileGone = true)
             }
             loadedProfileId = profile.websiteId
-            addonsChanged = account.syncAddons(slot)
+            val owner = account.addonsSlot(slot)
+            // Now reading another profile's list (or its own again): the list shown changes
+            // even when neither file did.
+            addonsChanged = owner != ownerBefore
+            // A profile that reads the primary's addons while the primary is locked keeps the
+            // list held here: the website shows it only with the primary's PIN.
+            if (owner == slot || account.canOpenWithoutPin(owner)) addonsChanged = account.syncAddons(slot) || addonsChanged
             val homeChanged = account.pullLayoutAndSettings(slot)
+            if (generation != profileGeneration) return@run overtaken(before != after)
             account.report(appVersion, slot, null)
             SyncSummary(profilesChanged = before != after, addonsChanged = addonsChanged, homeChanged = homeChanged, profileGone = false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: FetchWebsiteException) {
+            if (generation != profileGeneration) return@run overtaken(false)
             if (e.isProfileLocked) {
                 // The profile's PIN was changed or its token revoked: it needs the PIN again.
                 account.forgetProfileAccess(slot)
@@ -288,7 +300,7 @@ class FetchKit internal constructor(
     private fun progressStoreFor(slot: Int) = ProgressStore(files, DeviceProfile.folderOf(slot) + DeviceAccount.PROGRESS)
 
     private fun trackerFor(slot: Int): WebsiteWatchTracker =
-        trackers.getOrPut(slot to account.profile(slot)?.websiteId) { WebsiteWatchTracker(account, slot, scope, now) }
+        trackers.getOrPut(slot to account.profile(slot)?.websiteId) { WebsiteWatchTracker(account, slot, scope, now, readLists = false) }
 
     // --- Addons ---
 

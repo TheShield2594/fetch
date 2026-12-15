@@ -453,11 +453,16 @@ class DeviceAccount(
                 // The website signed this device out meanwhile; the PIN state went with it.
                 return UnlockResult.CantCheck
             } catch (e: FetchWebsiteException) {
+                if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
                 if (e.status == 429) return UnlockResult.LockedOut(e.retryAfterSec ?: 60)
                 return checkLocally(profile, pin)
             } catch (_: Exception) {
+                if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
                 return checkLocally(profile, pin)
             }
+            // Another website profile took the slot while the PIN was on its way: the answer
+            // was about the one that left, so it changes nothing here.
+            if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
             if (token == null) return wrongPin(slot)
             rememberToken(id, token)
             return opened(profile, pin)
@@ -594,19 +599,19 @@ class DeviceAccount(
             // Never agreed with this website: what it holds is the version to follow, merged with
             // what was added here (nothing here is a removal from its list).
             val sent = pushAddons(profile.id, token, file)
-            if (keepEditMadeMeanwhile(path, started, profile.id)) return false
+            if (!holds(owner, profile.id) || keepEditMadeMeanwhile(path, started, profile.id)) return false
             save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false, agreedWith = profile.id), DeviceAddonsFile.serializer())
             return sent.second != file.addons
         }
         val body = client.addons(profile.id, token)
         // A change made here while the list was on its way wins; it goes up next time.
-        if (addonsFile(owner) != started) return false
+        if (!holds(owner, profile.id) || addonsFile(owner) != started) return false
         val theirs = body.addons.map { DeviceAddon(it.manifestUrl, it.enabled, it.name?.takeIf(String::isNotBlank)) }
         val everSet = body.updatedAt != null || body.addons.isNotEmpty()
         if (!everSet || theirs.isEmpty()) {
             if (file.addons.isNotEmpty() && !everSet) {
                 val sent = pushAddons(profile.id, token, file.copy(agreedVersion = body.version))
-                if (keepEditMadeMeanwhile(path, started, profile.id)) return false
+                if (!holds(owner, profile.id) || keepEditMadeMeanwhile(path, started, profile.id)) return false
                 // The website may have taken a list of its own meanwhile: the merge is the list now.
                 save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false, agreedWith = profile.id), DeviceAddonsFile.serializer())
                 return sent.second != file.addons
@@ -661,6 +666,13 @@ class DeviceAccount(
         return saved.version to merged
     }
 
+    /**
+     * Whether [slot] still holds website profile [profileId]: a refresh that ran while its
+     * request was out may have given the slot to another profile, whose files an answer about
+     * the old one must not touch.
+     */
+    private fun holds(slot: Int, profileId: String): Boolean = isPaired && profile(slot)?.websiteId == profileId
+
     private fun addonsFile(slot: Int): DeviceAddonsFile =
         load(DeviceProfile.folderOf(slot) + ADDONS, DeviceAddonsFile.serializer()) ?: DeviceAddonsFile()
 
@@ -676,6 +688,7 @@ class DeviceAccount(
         val token = profileToken(profile.id)
         val layout = client.homeLayout(profile.id, token).let { DeviceHomeLayout(it.rows, it.version) }
         val settings = client.tvSettings(profile.id, token).let { DeviceSettings(it.settings, it.version) }
+        if (!holds(slot, profile.id)) return false
         val changed = layout != homeLayout(slot) || settings != settings(slot)
         save(DeviceProfile.folderOf(slot) + HOME_LAYOUT, layout, DeviceHomeLayout.serializer())
         save(DeviceProfile.folderOf(slot) + SETTINGS, settings, DeviceSettings.serializer())

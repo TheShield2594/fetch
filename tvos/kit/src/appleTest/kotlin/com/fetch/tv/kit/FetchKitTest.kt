@@ -9,6 +9,7 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -200,6 +201,40 @@ class FetchKitTest {
     }
 
     @Test
+    fun `a profile that reads a locked primary's addons opens with the list held here`() {
+        val scope = TestScope()
+        val files = MemoryFiles()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        files.values["addons.json"] = """{"addons":[{"manifestUrl":"https://addon.example/manifest.json"}],"agreedVersion":2,"agreedWith":"p1"}"""
+        val website = HttpTransport { request ->
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam","hasPin":true},{"slot":2,"id":"p2","name":"Alex","usesPrimaryAddons":true}]}""")
+                "/profiles/p1/addons" -> HttpResponse(401, """{"error":"Profile locked","code":"PROFILE_LOCKED"}""", mapOf("WWW-Authenticate" to "Profile"))
+                "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
+                "/devices/me/report" -> HttpResponse(200, "{}")
+                else -> HttpResponse(404, "{}")
+            }
+        }
+        val kit = FetchKit(AddonClient(AddonTransport { AddonHttpResponse(200, manifest) }), scope, files, secrets, website, "Apple TV")
+        var synced: SyncSummary? = null
+        kit.sync("1.0") { result, _ -> synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertFalse(kit.canOpenProfile(1))
+        assertTrue(kit.openProfile(2))
+
+        kit.sync("1.0") { result, error -> assertNull(error); synced = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertFalse(synced!!.profileGone)
+        assertNull(synced!!.error)
+        var loaded: List<AddonSummary>? = null
+        kit.loadAddons { result, _ -> loaded = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("https://addon.example/manifest.json"), loaded!!.map { it.manifestUrl })
+    }
+
+    @Test
     fun `playback reaches the website and its resume points come back into Continue Watching`() {
         val scope = TestScope()
         val secrets = MemorySecrets()
@@ -214,7 +249,8 @@ class FetchKitTest {
                     """{"playback":[{"id":"pb-1","type":"movie","imdbId":"tt5","progress":40.0,"positionSeconds":1200,"durationSeconds":3000,"pausedAt":"2026-12-14T20:00:00Z","name":"A Film"}]}"""
                 )
                 "/watch/state" -> HttpResponse(200, """{"movies":[],"episodes":[],"dropped":[]}""")
-                "/lists" -> HttpResponse(200, """{"lists":[]}""")
+                // The Apple TV shows no lists: one that fails can't hold its watch state back.
+                "/lists" -> HttpResponse(503, """{"error":"Unavailable"}""")
                 else -> HttpResponse(200, "{}")
             }
         }

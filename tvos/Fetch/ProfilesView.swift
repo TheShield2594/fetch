@@ -70,7 +70,8 @@ struct ProfileAvatar: View {
     }
 }
 
-/// A profile's PIN, on a number pad (the remote has no digits).
+/// A profile's PIN, on a number pad (the remote has no digits), or on the keyboard for a PIN set
+/// on the website before PINs were digits only (4 to 128 characters, still accepted there).
 struct PinEntryView: View {
     let profile: ProfileSummary
     let onOpened: () -> Void
@@ -81,32 +82,53 @@ struct PinEntryView: View {
     @State private var message: String?
     @State private var checking = false
     @State private var check: Task<Void, Never>?
+    @State private var useKeyboard = false
 
+    /// The longest PIN the website accepts.
+    private static let maxLength = 128
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]
 
     var body: some View {
         VStack(spacing: 40) {
             ProfileAvatar(profile: profile, size: 140)
             Text("Enter \(profile.name)'s PIN").font(.title2.bold())
-            Text(String(repeating: "●", count: pin.count).padding(toLength: max(4, pin.count), withPad: "○", startingAt: 0))
-                .font(.system(size: 50, design: .monospaced))
-                .tracking(16)
+            if useKeyboard {
+                SecureField("PIN", text: $pin)
+                    .frame(maxWidth: 700)
+                    .onSubmit { press("OK") }
+                    .disabled(checking)
+            } else {
+                Text(String(repeating: "●", count: min(pin.count, 12)).padding(toLength: max(4, min(pin.count, 12)), withPad: "○", startingAt: 0))
+                    .font(.system(size: 50, design: .monospaced))
+                    .tracking(16)
+            }
             if let message {
                 Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(160), spacing: 30), count: 3), spacing: 30) {
-                ForEach(keys, id: \.self) { key in
-                    Button {
-                        press(key)
-                    } label: {
-                        Text(key).font(.title2).frame(width: 120, height: 70)
+            if useKeyboard {
+                Button("OK") { press("OK") }
+                    .disabled(checking || pin.count < 4)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(160), spacing: 30), count: 3), spacing: 30) {
+                    ForEach(keys, id: \.self) { key in
+                        Button {
+                            press(key)
+                        } label: {
+                            Text(key).font(.title2).frame(width: 120, height: 70)
+                        }
+                        .disabled(checking || (key == "OK" && pin.count < 4))
                     }
-                    .disabled(checking || (key == "OK" && pin.count < 4))
                 }
             }
-            Button("Cancel") {
-                check?.cancel()
-                dismiss()
+            HStack(spacing: 40) {
+                Button(useKeyboard ? "Use the number pad" : "PIN has letters? Use the keyboard") {
+                    pin = ""
+                    useKeyboard.toggle()
+                }
+                Button("Cancel") {
+                    check?.cancel()
+                    dismiss()
+                }
             }
         }
         .padding(60)
@@ -118,10 +140,11 @@ struct PinEntryView: View {
         case "⌫":
             if !pin.isEmpty { pin.removeLast() }
         case "OK":
+            guard pin.count >= 4, pin.count <= Self.maxLength else { return }
             check?.cancel()
             check = Task { await verify() }
         default:
-            if pin.count < 8 { pin.append(key) }
+            if pin.count < Self.maxLength { pin.append(key) }
         }
     }
 

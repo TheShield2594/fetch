@@ -14,7 +14,8 @@ struct LicensesView: View {
 
     private static let fetchSource = "https://github.com/TheShield2594/fetch"
 
-    // Keep in step with tvos/project.yml (packages) and tvos/kit (Kotlin libraries).
+    // Keep in step with tvos/project.yml (packages), tvos/kit (Kotlin libraries) and
+    // shared/src/nativeInterop/re2 (RE2).
     private static let notices = [
         Notice(name: "MPVKit 1.1.1", license: "GNU LGPL 3.0 (its LGPL build, as its README states)", source: "https://github.com/mpvkit/MPVKit/tree/1.1.1"),
         Notice(name: "mpv", license: "GNU LGPL 2.1 or later", source: "https://github.com/mpv-player/mpv"),
@@ -24,6 +25,7 @@ struct LicensesView: View {
         Notice(name: "MoltenVK", license: "Apache License 2.0", source: "https://github.com/KhronosGroup/MoltenVK"),
         Notice(name: "Kotlin, kotlinx.coroutines, kotlinx.serialization, kotlinx-datetime", license: "Apache License 2.0", source: "https://github.com/JetBrains/kotlin"),
         Notice(name: "Ktor", license: "Apache License 2.0", source: "https://github.com/ktorio/ktor"),
+        Notice(name: "RE2 (Google), for badge and auto-play patterns", license: "BSD 3-Clause License", source: "https://github.com/google/re2"),
     ]
 
     var body: some View {
@@ -49,6 +51,7 @@ struct LicensesView: View {
                 NavigationLink("GNU Lesser General Public License 3.0") { LicenseText(file: "LGPL-3.0") }
                 NavigationLink("GNU General Public License 3.0") { LicenseText(file: "GPL-3.0") }
                 NavigationLink("GNU Lesser General Public License 2.1") { LicenseText(file: "LGPL-2.1") }
+                NavigationLink("RE2 (BSD 3-Clause)") { LicenseText(file: "RE2-LICENSE") }
             }
         }
         .navigationTitle("Open-source licenses")

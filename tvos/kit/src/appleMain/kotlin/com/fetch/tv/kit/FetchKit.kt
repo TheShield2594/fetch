@@ -1,6 +1,10 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
+import com.fetch.tv.core.streams.StreamBadgeSettings
+import com.fetch.tv.core.streams.SyncedStreamBadges
+import com.fetch.tv.core.streams.streamSizeBadgeLabel
 import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
@@ -98,6 +102,9 @@ class FetchKit internal constructor(
 
     /** The address each loaded addon is kept under in the profile's list, by addon id. */
     private val installedUrls = HashMap<String, String>()
+
+    /** The profile's badge packs, compiled once until they change. */
+    private val badgeMatcher = BadgeMatcher()
 
     /** Detail pages opened, by id, so playback progress can be saved against their episodes. */
     private val metas = HashMap<String, Meta>()
@@ -465,8 +472,9 @@ class FetchKit internal constructor(
     fun streams(type: String, videoId: String, onAnswer: (AddonStreams) -> Unit, onDone: () -> Unit): FetchRequest =
         FetchRequest(scope.launch {
             val askable = installed.values.filter { it.supportsResource("stream", type, videoId) }
+            val filters = badgeMatcher.filtersFor(badgeSettings().rules)
             addons.streamsAsAnswered(askable, type, videoId).collect { result ->
-                onAnswer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary() }, result.error))
+                onAnswer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
             }
             onDone()
         })
@@ -479,6 +487,13 @@ class FetchKit internal constructor(
     fun rankSources(answers: List<AddonStreams>): RankedSources =
         // Signing out keeps the settings file, so its rules must not outlive the pairing.
         rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+
+    /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
+    fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()
+
+    /** Signing out keeps the settings file, so, as with ranking, its badges must not outlive the pairing. */
+    private fun badgeSettings(): StreamBadgeSettings =
+        if (account.isPaired) SyncedStreamBadges.from(account.settings(currentSlot).settings) else StreamBadgeSettings()
 
     // --- Watch progress ---
 
@@ -755,7 +770,7 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
 /** The link Fetch's player opens for this stream: a plain http(s) URL; null for anything else. */
 internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 
-internal fun Stream.toSummary(): StreamSummary {
+internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = emptyList()): StreamSummary {
     val playable = playableUrl()
     val reason = when {
         playable != null -> null
@@ -771,6 +786,9 @@ internal fun Stream.toSummary(): StreamSummary {
         url = playable,
         unplayableReason = reason,
         chips = chipsFor(StreamTitleParser.parse(this)),
+        badges = badgesFor(this, badgeFilters),
+        sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
+        addonLogo = addonLogo?.takeIf { it.isNotBlank() },
         stream = this
     )
 }

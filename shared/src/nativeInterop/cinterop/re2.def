@@ -1,0 +1,10 @@
+# Google's RE2 through fetch_re2.h, for the Apple targets (RegexGuard's linear-time matching).
+# The static library is built by shared/src/nativeInterop/re2/build-re2.sh (Gradle runs it before
+# cinterop) and carried inside the klib, so the app links it with nothing more to do.
+package = com.fetch.tv.core.streams.re2
+headers = fetch_re2.h
+headerFilter = fetch_re2.h
+staticLibraries = libfetch_re2.a
+linkerOpts = -lc++
+# Raw bytes with a length, not Kotlin strings, so a NUL inside a pattern or a text stays in it.
+noStringConversion = fetch_re2_new fetch_re2_partial_match

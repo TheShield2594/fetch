@@ -166,6 +166,11 @@ also run on tvOS (plan 026). Two Kotlin/Native rules apply: no JVM API, and no `
 or test code that is still JVM-only. `:shared:compileTestKotlinTvosSimulatorArm64` checks
 that `commonTest` compiles for tvOS, and works on Linux.
 
+The Apple TV app lives in `tvos/`; see [`tvos/README.md`](tvos/README.md). It needs a Mac
+to build. CI's **Apple TV** workflow builds its IPA and runs the shared tests on the tvOS
+simulator for any branch that changes `shared/` or `tvos/`. When you change `:shared`, that
+workflow's run is how you know tvOS still works.
+
 The website lives in `web/` and has its own instructions in
 [web/CONTRIBUTING.md](web/CONTRIBUTING.md).
 

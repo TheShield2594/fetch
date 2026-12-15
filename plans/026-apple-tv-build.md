@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phases 1 and 3 done; phase 2 done except 2e (RE2, which needs a Mac: #1541)
+- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the real player (#1543), source ranking (2e) and profiles; phase 7 tracked in #1544
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -352,6 +352,29 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 4. Add a `tvosSimulatorArm64Test` run to CI so `commonTest` (including `RegexGuardTest` and
    `ProfilePinHasherTest`) runs on Native.
 
+### Progress
+
+All done. The first macOS run passed (Xcode 26.6).
+- [x] **The framework module.** `:tvos-kit` (`tvos/kit`) builds the static `FetchShared.xcframework`
+  for `tvosArm64` and `tvosSimulatorArm64`.
+  - It is a module of its own, not `:shared`: Kotlin/Native puts the whole public API of the
+    module it builds into the header.
+  - So the Swift API is the kit's alone: `FetchKit`, `FetchRequest`, `FetchDefaults`, and the
+    summary types (`AddonSummary`, `MetaDetail`, `ProgressSummary`, …).
+  - `:shared` is an `implementation` dependency, never exported.
+  - Linking runs only on a Mac; compiling runs anywhere.
+- [x] **SKIE: not used.** It is a compiler plugin pinned to Kotlin versions, and it lags new
+  releases.
+  - `FetchKit` takes completions instead, called on the main queue with a result or a message.
+    `tvos/Fetch/FetchKit+Async.swift` wraps them as `async`, and cancelling the task cancels
+    the Kotlin call.
+  - Sources arrive as an `AsyncStream`.
+  - Two names avoid clashes in Swift: `FetchRequest`, because Combine has a `Cancellable`;
+    and `MetaDetail.overview`, because `description` would collide with NSObject's.
+- [x] **Tests on the simulator.** `tvos.yml` runs `:shared:tvosSimulatorArm64Test` (all of
+  `commonTest`) and `:tvos-kit:tvosSimulatorArm64Test` (`FetchKitTest`). `RegexGuardTest`
+  joins them with 2e.
+
 ## Phase 5 — The `tvos/` app shell and an IPA in CI
 
 1. `tvos/project.yml` (XcodeGen) generating `Fetch.xcodeproj`, which isn't checked in. One
@@ -387,6 +410,30 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 
 **Verify:** sideload the CI artifact onto a real Apple TV 4K with Sideloadly and a free Apple ID (#1542).
 
+### Progress
+
+All done except the check on a device (#1542). CI builds `Fetch-<versionName>-tvos.ipa`
+(1.7 MB) with no Swift or asset-catalog warnings.
+- [x] **The Xcode project.** `tvos/project.yml`, generated with XcodeGen.
+  - Differences from the list above:
+    - The build script runs `:tvos-kit:assembleFetchSharedReleaseXCFramework`, with
+      `-Pfetch.desktopOnly=true` so a Mac without the Android SDK can configure Gradle.
+    - `ENABLE_USER_SCRIPT_SANDBOXING` is off for it.
+    - `-lc++` is passed for Kotlin/Native's runtime.
+    - `NSBonjourServices` is left out until something browses for services. Jellyfin and Plex
+      discovery would also need the multicast entitlement, which free Apple IDs can't use.
+  - The version comes from `tvos/scripts/version.sh`: 2.0.0 (2004), with `FetchVersionName`
+    = `2.0.0-beta.4`.
+- [x] **Icon and Top Shelf.** The layered icon (red gradient behind, the white glyph in front)
+  and the Top Shelf images, from `assets/brand/` by `tvos/scripts/make_icons.py`.
+- [x] **The SwiftUI shell**, grown into phase 6's app.
+- [x] **CI.** `tvos/build-ipa.sh` does the whole build (Gradle, XcodeGen, an unsigned
+  `xcodebuild archive`, then zipping `Payload/`).
+  - `tvos.yml` runs it on every branch that changes the app's inputs and uploads
+    `fetch-tvos-ipa`.
+  - `release.yml`'s `tvos` job attaches the IPA to the release without gating it.
+- [x] **`tvos/README.md`.**
+
 ## Phase 6 — The first usable version
 
 Scope it to the core loop. Every item reads or writes through `FetchShared` where the logic
@@ -401,6 +448,27 @@ exists there.
 - The player (below).
 - Local watch progress and Continue Watching, stored on the device.
 - Profiles and parental PIN, if the shared rules are ready; otherwise phase 7.
+
+### Progress
+
+- [x] Add, remove and reorder addons (Addons tab). Addresses are kept in UserDefaults and
+  installed again at launch; Cinemeta is the default. The phone-config QR is #1544.
+- [x] **Home:** Continue Watching (progress bars, Next Up labels), then the first page of each
+  catalog that can be browsed without picking a filter, in addon order.
+- [x] **Search** across every catalog that takes "search", waiting for typing to pause.
+- [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
+  (specials last) and episodes with watched ticks.
+- [~] **Sources.** Each addon's answer is listed as it arrives, with why an addon gave none
+  and why a source can't play (torrent, external, YouTube).
+  - Not yet: chips, Best match and ranking. `StreamRanker` and `StreamTitleParser` wait on 2e.
+- [~] **The player.** AVPlayer, as a stand-in until #1543 picks the engine.
+  - It resumes, and saves the position every 10 s and on exit.
+  - It plays MP4 and HLS only; MKV links say so.
+  - "Open in Infuse/VLC" (#1544, item 1) is the stopgap for MKV.
+- [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
+  writes the desktop's `progress.json` in Application Support, so Next Up follows the same
+  rules as the other apps.
+- [ ] Profiles and the parental PIN: phase 7 (#1544, item 4).
 
 ### Player
 
@@ -437,7 +505,9 @@ Expect these differences from Android, and say them in Settings:
 
 ## Phase 7 — Parity backlog
 
-Unordered; each becomes its own plan when picked up.
+Unordered; each becomes its own plan when picked up. #1544 tracks them all. For each item it
+gives what Android and the desktop have today, what's shared, what tvOS needs, what blocks
+it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 
 - Phone-config QR server and backup/restore (a small embedded HTTP server; Ktor server CIO
   runs on Native, or a Swift server). Needs the local-network permission from phase 5.

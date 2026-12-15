@@ -44,7 +44,7 @@ These aren't part of the motion audit.
 
 | # | Plan | Area | Status |
 |---|---|---|---|
-| 026 | [Apple TV 4K build (sideloadable IPA)](026-apple-tv-build.md) | New platform: `:shared` to Kotlin Multiplatform, `tvos/` SwiftUI app | IN PROGRESS (phases 1–3 done but 2e) |
+| 026 | [Apple TV 4K build (sideloadable IPA)](026-apple-tv-build.md) | New platform: `:shared` to Kotlin Multiplatform, `tvos/` SwiftUI app | IN PROGRESS (phases 1–5 done but 2e; phase 6 first version; phase 7: #1544) |
 
 ## Recommended execution order
 

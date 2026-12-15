@@ -22,6 +22,10 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.website.PairingHubClient
 import com.fetch.tv.data.website.api.FetchWebsiteException
+import com.fetch.tv.data.website.api.FetchWebsiteProgress
+import com.fetch.tv.data.website.api.WebsiteScrobbleAction
+import com.fetch.tv.data.website.api.WebsiteWatchTracker
+import com.fetch.tv.domain.model.WatchProgress
 import com.fetch.tv.data.website.device.DeviceAccount
 import com.fetch.tv.data.website.device.DeviceAddon
 import com.fetch.tv.data.website.device.DeviceFiles
@@ -99,6 +103,12 @@ class FetchKit internal constructor(
 
     private var progress: ProgressFile = progressStore.load()
 
+    /** The current profile's watch state on the website: read, merged in, and written by playback. */
+    private var tracker = newTracker()
+
+    /** When each show's episode list was last looked up for Next Up, by content id. */
+    private val airingChecked = HashMap<String, Long>()
+
     // --- The Fetch website and profiles ---
 
     /** Paired with a Fetch website: profiles, addons and watch state follow it. */
@@ -120,14 +130,17 @@ class FetchKit internal constructor(
      * confirmed it), then [completion] how it ended.
      */
     fun pairViaHub(onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
-        run(completion) { pairingResult(account.pairViaHub(steps(onCode))) }
+        run(completion) { pairingResult(account.pairViaHub(steps(onCode))).also { tracker = newTracker() } }
 
     /** Pairs with the Fetch website at [address] directly, by a code confirmed on it. */
     fun pairWithAddress(address: String, onCode: (PairingCode) -> Unit, completion: (PairingResult?, String?) -> Unit): FetchRequest =
-        run(completion) { pairingResult(account.pairWithAddress(address, steps(onCode))) }
+        run(completion) { pairingResult(account.pairWithAddress(address, steps(onCode))).also { tracker = newTracker() } }
 
     /** Signs out of the website. Profiles, their addons and progress stay on this Apple TV. */
-    fun signOut() = account.signOut()
+    fun signOut() {
+        account.signOut()
+        tracker = newTracker()
+    }
 
     /** The device's profiles, by slot. Without a website, the single profile this device starts with. */
     fun profiles(): List<ProfileSummary> = account.profiles.map { it.toSummary() }
@@ -159,6 +172,8 @@ class FetchKit internal constructor(
         metas.clear()
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
+        airingChecked.clear()
+        tracker = newTracker()
         return true
     }
 
@@ -222,6 +237,8 @@ class FetchKit internal constructor(
     }
 
     private fun progressStoreFor(slot: Int) = ProgressStore(files, DeviceProfile.folderOf(slot) + DeviceAccount.PROGRESS)
+
+    private fun newTracker() = WebsiteWatchTracker(account, currentSlot, scope, now)
 
     // --- Addons ---
 
@@ -374,9 +391,73 @@ class FetchKit internal constructor(
      * Next Up, as on the other apps.
      */
     fun recordProgress(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
-        val meta = metas[contentId] ?: return
+        val target = targetFor(contentId, videoId) ?: return
+        update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
+        // The website's resume point follows, at most every 30 s, between started and 80%.
+        tracker.savePosition(target, positionMs, durationMs)
+    }
+
+    /**
+     * Playback of [videoId] began, or carried on after a pause: the website (when paired) hears
+     * it is playing. Like [recordProgress], needs the title's page opened through [meta].
+     */
+    fun playbackStarted(contentId: String, videoId: String, positionMs: Long, durationMs: Long) =
+        scrobble(contentId, videoId, WebsiteScrobbleAction.START, positionMs, durationMs)
+
+    /** Playback paused: the website moves its resume point here. */
+    fun playbackPaused(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
+        recordProgress(contentId, videoId, positionMs, durationMs)
+        scrobble(contentId, videoId, WebsiteScrobbleAction.PAUSE, positionMs, durationMs)
+    }
+
+    /**
+     * Playback ended at [positionMs] (the viewer left, or it reached the end): saved here, and
+     * the website records the watch when it got to 80%. A finish shows here at once, Next Up
+     * included; a stop the website doesn't take is kept and sent again before each read.
+     */
+    fun playbackStopped(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
+        recordProgress(contentId, videoId, positionMs, durationMs)
+        scrobble(contentId, videoId, WebsiteScrobbleAction.STOP, positionMs, durationMs)
+    }
+
+    /**
+     * Reads the website's watch state for the current profile (at most once a minute unless
+     * [force]) and merges it into Continue Watching, watched marks and Next Up, as the desktop
+     * does. Completes with whether Continue Watching changed; false while unpaired.
+     */
+    fun refreshWatchState(force: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val before = progress
+        tracker.refresh(force)
+        if (slot != currentSlot) return@run false
+        val snapshot = tracker.snapshot
+        if (snapshot != null) {
+            val projection = tracker.progress
+            update(
+                FetchWebsiteProgress.merge(
+                    progress,
+                    FetchWebsiteProgress.entries(projection),
+                    FetchWebsiteProgress.watchedIds(projection),
+                    FetchWebsiteProgress.nextUp(projection, preferFurthest = false)
+                )
+            )
+        }
+        refreshAiring(force = WatchHistory.changedCaughtUp(before, progress))
+        progress != before
+    }
+
+    private fun scrobble(contentId: String, videoId: String, action: WebsiteScrobbleAction, positionMs: Long, durationMs: Long) {
+        if (!tracker.paired || durationMs <= 0L) return
+        val target = targetFor(contentId, videoId) ?: return
+        val percent = if (WatchProgress.isFinishedAt(positionMs, durationMs, null)) 100f
+        else (positionMs.toFloat() / durationMs * 100f).coerceIn(0f, 100f)
+        scope.launch { tracker.scrobble(target, action, percent) }
+    }
+
+    private fun targetFor(contentId: String, videoId: String): PlaybackTarget? {
+        val meta = metas[contentId] ?: return null
         val episodes = meta.videos.filter { it.season != null && it.episode != null }
-        val target = PlaybackTarget(
+        return PlaybackTarget(
             contentId = meta.id,
             contentType = meta.rawType,
             name = meta.name,
@@ -386,7 +467,43 @@ class FetchKit internal constructor(
             video = episodes.firstOrNull { it.id == videoId },
             episodes = episodes
         )
-        update(WatchHistory.record(progress, target, positionMs, durationMs, now = currentTimeMillis()))
+    }
+
+    /**
+     * Turns caught-up shows (a finished episode, here or on the website) into Next Up for the
+     * episode after, looking each show's episode list up at most every [AIRING_RECHECK_MS]
+     * unless it is in [force]. A lookup that fails is tried again next time.
+     */
+    private suspend fun refreshAiring(force: Set<String>) {
+        val at = now()
+        val shows = (progress.caughtUp.map { Triple(it.contentId, it.contentType, it.name) } +
+            progress.entries.filter { it.upNext && it.contentType != "movie" }.map { Triple(it.contentId, it.contentType, it.name) })
+            .distinctBy { it.first }
+            .filter { (id, _, _) -> id in force || at - (airingChecked[id] ?: 0L) >= AIRING_RECHECK_MS }
+        for ((id, type, name) in shows) {
+            val meta = try {
+                addons.meta(installed.values.toList(), type, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            airingChecked[id] = at
+            if (meta.videos.isEmpty()) continue
+            val known = progress.entries.firstOrNull { it.contentId == id }
+            val caught = progress.caughtUp.firstOrNull { it.contentId == id }
+            val target = PlaybackTarget(
+                contentId = id,
+                contentType = type,
+                name = meta.name.ifBlank { name },
+                poster = known?.poster ?: caught?.poster ?: meta.poster,
+                backdrop = known?.backdrop ?: caught?.backdrop ?: meta.background,
+                logo = known?.logo ?: caught?.logo ?: meta.logo,
+                video = null,
+                episodes = meta.videos.filter { it.season != null && it.episode != null }
+            )
+            update(WatchHistory.refreshShow(progress, target, now(), fromFurthest = false))
+        }
     }
 
     /** Where to resume [videoId], in seconds; 0 to start from the beginning. */
@@ -394,7 +511,7 @@ class FetchKit internal constructor(
 
     /** Takes [contentId] off Continue Watching until it is watched again. */
     fun hideFromContinueWatching(contentId: String) {
-        update(WatchHistory.hide(progress, contentId, now = currentTimeMillis()))
+        update(WatchHistory.hide(progress, contentId, now = now()))
     }
 
     /** Cancels everything in flight; the kit can't be used afterwards. */
@@ -462,6 +579,9 @@ class FetchKit internal constructor(
 
     private companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
+        const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
     }
 }
 

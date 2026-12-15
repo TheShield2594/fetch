@@ -3,6 +3,7 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
+import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
@@ -196,5 +197,57 @@ class FetchKitTest {
         scope.testScheduler.advanceUntilIdle()
         assertEquals(2, kit.currentSlot)
         assertTrue(files.values.containsKey("profiles/2/addons.json"))
+    }
+
+    @Test
+    fun `playback reaches the website and its resume points come back into Continue Watching`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val sent = mutableListOf<HttpRequest>()
+        val website = HttpTransport { request ->
+            sent += request
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"}]}""")
+                "/playback" -> HttpResponse(
+                    200,
+                    """{"playback":[{"id":"pb-1","type":"movie","imdbId":"tt5","progress":40.0,"positionSeconds":1200,"durationSeconds":3000,"pausedAt":"2026-12-14T20:00:00Z","name":"A Film"}]}"""
+                )
+                "/watch/state" -> HttpResponse(200, """{"movies":[],"episodes":[],"dropped":[]}""")
+                "/lists" -> HttpResponse(200, """{"lists":[]}""")
+                else -> HttpResponse(200, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                when {
+                    url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+                    "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
+                    else -> AddonHttpResponse(200, """{"metas":[]}""")
+                }
+            }),
+            scope, MemoryFiles(), secrets, website, "Apple TV"
+        )
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.playbackStarted("tt9", "tt9:1:1", positionMs = 0, durationMs = 2_400_000)
+        kit.playbackStopped("tt9", "tt9:1:1", positionMs = 2_390_000, durationMs = 2_400_000)
+        scope.testScheduler.advanceUntilIdle()
+        val stop = sent.single { it.url.endsWith("/scrobble/stop") }
+        assertEquals("p1", stop.headers["x-profile-id"])
+        assertTrue(stop.body!!.contains("\"progress\":100"), stop.body)
+        assertTrue(sent.any { it.url.endsWith("/scrobble/start") })
+        // The finish shows here at once.
+        assertEquals("tt9:1:2", kit.continueWatching().single { it.contentId == "tt9" }.videoId)
+
+        var changed: Boolean? = null
+        kit.refreshWatchState(force = true) { result, error -> assertNull(error); changed = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(true, changed)
+        val film = kit.continueWatching().single { it.contentId == "tt5" }
+        assertEquals(0.4, film.fraction, 0.001)
+        assertEquals(1200L, kit.resumeSeconds("tt5"))
     }
 }

@@ -1,6 +1,8 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.streams.ranking.StreamTitleParser
+import com.fetch.tv.core.streams.ranking.SyncedRankingRules
 import com.fetch.tv.core.streams.supportsResource
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.data.history.PlaybackTarget
@@ -468,6 +470,14 @@ class FetchKit internal constructor(
             onDone()
         })
 
+    /**
+     * [answers] (what [streams] has passed on so far) in one list, best first by the profile's
+     * Stream Selection rules, synced from the Fetch website (defaults while unpaired), and by
+     * what this Apple TV plays. Call it again as each answer comes in.
+     */
+    fun rankSources(answers: List<AddonStreams>): RankedSources =
+        rankSources(answers, SyncedRankingRules.from(account.settings(currentSlot).settings))
+
     // --- Watch progress ---
 
     /** Continue Watching, newest first: titles in progress and Next Up episodes that have aired. */
@@ -754,7 +764,9 @@ internal fun Stream.toSummary(): StreamSummary {
         name = name?.trim().orEmpty().ifEmpty { addonName },
         detail = listOfNotNull(title, description).joinToString("\n").trim(),
         url = playable,
-        unplayableReason = reason
+        unplayableReason = reason,
+        chips = chipsFor(StreamTitleParser.parse(this)),
+        stream = this
     )
 }
 

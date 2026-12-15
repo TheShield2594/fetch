@@ -38,6 +38,33 @@ const withDedupRetry = async <T>(run: () => Promise<T>): Promise<T> => {
   }
 };
 
+/**
+ * Claims a same-day row for a keyed manual write before its play is added (#1532).
+ *
+ * Two attempts of one write that race both miss the other's id (neither has
+ * committed) and both reach the same-day row. A create is settled by the unique
+ * index, but an increment of an existing row is not: both would add a play. The
+ * claim writes the id only where the row doesn't already carry it, which takes
+ * the row's lock; the second attempt waits for the first to commit, finds the id
+ * there and adds nothing. Answers the row when this write is already on it.
+ */
+const rowAlreadyHoldsWrite = async (
+  tx: Prisma.TransactionClient,
+  rowId: string,
+  clientWriteId: string | undefined
+): Promise<Prisma.WatchEventGetPayload<object> | null> => {
+  if (clientWriteId === undefined) return null;
+  const { count } = await tx.watchEvent.updateMany({
+    where: { id: rowId, OR: [{ clientWriteId: null }, { clientWriteId: { not: clientWriteId } }] },
+    data: { clientWriteId },
+  });
+  if (count === 1) return null;
+  // Not claimed: the row holds this id already, or is gone (the update below
+  // then fails with P2025 and the whole read-then-write runs again).
+  const row = await tx.watchEvent.findUnique({ where: { id: rowId } });
+  return row?.clientWriteId === clientWriteId ? row : null;
+};
+
 export const recordWatchEvent = async (params: RecordWatchParams) => {
   const { type, imdbId, seriesImdbId, season, episode, watchedAt, dateUnknown, note, source, profileId, log } = params;
   // More than one only when a removed row is being put back with its count.
@@ -86,6 +113,8 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
         });
 
         if (existing) {
+          const held = await rowAlreadyHoldsWrite(tx, existing.id, clientWriteId);
+          if (held) return { watchEvent: held, wasCreated: false, traktQueued: false, duplicate: true };
           const updated = await tx.watchEvent.update({
             where: { id: existing.id },
             data: {
@@ -181,6 +210,8 @@ export const recordWatchEvent = async (params: RecordWatchParams) => {
       });
 
       if (existing) {
+        const held = await rowAlreadyHoldsWrite(tx, existing.id, clientWriteId);
+        if (held) return { watchEvent: held, wasCreated: false, traktQueued: false, duplicate: true };
         const updated = await tx.watchEvent.update({
           where: { id: existing.id },
           data: {

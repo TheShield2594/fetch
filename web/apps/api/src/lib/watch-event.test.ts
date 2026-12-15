@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import type { FastifyBaseLogger } from "fastify";
 
 const txMock = {
-  watchEvent: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+  watchEvent: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
 };
 
 const prismaMock = {
@@ -98,6 +98,63 @@ describe("recordWatchEvent", () => {
       expect(result.watchEvent.id).toBe("we-existing");
       expect(txMock.watchEvent.update).not.toHaveBeenCalled();
       expect(txMock.watchEvent.create).not.toHaveBeenCalled();
+    });
+
+    it("adds no play to a same-day row a racing attempt of the same write already claimed", async () => {
+      // Both attempts missed each other's id and reached the same-day row; the
+      // first committed its increment, so the claim finds the id there (#1532).
+      txMock.watchEvent.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "we-existing", plays: 2, clientWriteId: "abcdefgh1234" });
+      txMock.watchEvent.updateMany.mockResolvedValue({ count: 0 });
+      txMock.watchEvent.findUnique.mockResolvedValue({ id: "we-existing", plays: 2, clientWriteId: "abcdefgh1234" });
+
+      const { recordWatchEvent } = await import("./watch-event.js");
+      const result = await recordWatchEvent({
+        type: "episode",
+        imdbId: "tt-series",
+        seriesImdbId: "tt-series",
+        season: 1,
+        episode: 2,
+        watchedAt: new Date("2024-01-01T12:00:00Z"),
+        clientWriteId: "abcdefgh1234",
+        source: "test",
+        profileId: "profile-1",
+        log: makeLog(),
+      });
+
+      expect(result.watchEvent.id).toBe("we-existing");
+      expect(txMock.watchEvent.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "we-existing", OR: [{ clientWriteId: null }, { clientWriteId: { not: "abcdefgh1234" } }] },
+        })
+      );
+      expect(txMock.watchEvent.update).not.toHaveBeenCalled();
+      expect(playbackMock.clearPlaybackProgress).not.toHaveBeenCalled();
+    });
+
+    it("claims a same-day movie row for a new keyed write and adds its play", async () => {
+      txMock.watchEvent.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "we-movie", plays: 1, clientWriteId: null });
+      txMock.watchEvent.updateMany.mockResolvedValue({ count: 1 });
+      txMock.watchEvent.update.mockResolvedValue({ id: "we-movie", plays: 2, traktHistoryId: null });
+
+      const { recordWatchEvent } = await import("./watch-event.js");
+      const result = await recordWatchEvent({
+        type: "movie",
+        imdbId: "tt-movie",
+        watchedAt: new Date("2024-01-01T12:00:00Z"),
+        clientWriteId: "abcdefgh1234",
+        source: "test",
+        profileId: "profile-1",
+        log: makeLog(),
+      });
+
+      expect(result.watchEvent.plays).toBe(2);
+      expect(txMock.watchEvent.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ plays: { increment: 1 } }) })
+      );
     });
 
     it("keeps the client's key on the row it records", async () => {

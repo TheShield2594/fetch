@@ -12,6 +12,9 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+const { refreshHealth } = vi.hoisted(() => ({ refreshHealth: vi.fn() }));
+vi.mock("../../hooks/useSettingsHealth", () => ({ useSettingsHealth: () => ({ sections: {}, refresh: refreshHealth }) }));
+
 const { api, runtimeConfig } = await import("../../api");
 const getWebhookKey = vi.mocked(api.getWebhookKey);
 const createWebhookKey = vi.mocked(api.createWebhookKey);
@@ -42,6 +45,8 @@ describe("WebhookSettings", () => {
     render(<WebhookSettings />);
 
     await user.click(await screen.findByRole("button", { name: /make a webhook link/i }));
+    // The section's pill and sidebar dot hear of it, rather than waiting for a reload.
+    expect(refreshHealth).toHaveBeenCalledTimes(1);
 
     for (const server of ["Plex", "Jellyfin", "Emby"]) {
       expect(screen.getByLabelText(`${server} webhook URL`)).toHaveValue(
@@ -65,6 +70,7 @@ describe("WebhookSettings", () => {
 
     expect(removeWebhookKey).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /make a webhook link/i })).toBeInTheDocument();
+    expect(refreshHealth).toHaveBeenCalledTimes(1);
   });
 
   it("offers Retry, not a new link, when the current one couldn't be loaded", async () => {

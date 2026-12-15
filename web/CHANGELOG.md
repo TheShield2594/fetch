@@ -12,6 +12,23 @@ onward: one to three sentences per entry, with the reasoning in the PR.
 
 ## [Unreleased]
 
+## [2.0.0-beta.4] - 2026-12-15
+
+### Fixed
+
+- **A finished episode moves Next Up straight away, everywhere.** A finish on the TV updates its own Next Up at once and reaches the website within 30 seconds, and the TV, the desktop app and the website now show the same titles in Continue Watching and Up next. The rules are written down in `docs/architecture/watch-sync.md` ([#1519](https://github.com/TheShield2594/fetch/issues/1519)).
+- **A watch counts once and isn't lost.** A finish or a manual "mark watched" whose answer was lost is sent again until it lands, and the server answers the play it already has instead of counting a second one (`POST /watch` takes `replay` and an optional `clientWriteId`). A late resume point no longer brings back a title just finished ([#1519](https://github.com/TheShield2594/fetch/issues/1519), [#1520](https://github.com/TheShield2594/fetch/issues/1520), [#1532](https://github.com/TheShield2594/fetch/issues/1532)).
+- **Changes made on one device are no longer overwritten by another's sync.** Addons, Home rows, collections and profiles go up as the version after the one the device last agreed with the website, and are merged with changes made elsewhere instead of replacing them; a profile slot the website gave to another profile is cleared on the TV and desktop rather than inherited ([#1521](https://github.com/TheShield2594/fetch/issues/1521), [#1522](https://github.com/TheShield2594/fetch/issues/1522), [#1528](https://github.com/TheShield2594/fetch/issues/1528), [#1530](https://github.com/TheShield2594/fetch/issues/1530)).
+- **Edits made while the website was unreachable wait instead of being dropped.** On the TV and the desktop app, a change that couldn't be sent stays queued and is shown meanwhile; the desktop app keeps what it needs for this across restarts and says so when it can't save it ([#1523](https://github.com/TheShield2594/fetch/issues/1523), [#1529](https://github.com/TheShield2594/fetch/issues/1529), [#1533](https://github.com/TheShield2594/fetch/issues/1533), [#1534](https://github.com/TheShield2594/fetch/issues/1534), [#1536](https://github.com/TheShield2594/fetch/issues/1536)).
+- **Removals stay removed on Simkl, MDBList and Trakt.** A title removed from history or the watchlist here is no longer brought back by the next Simkl or MDBList import, and the removal is sent there; Trakt watchlist titles saved by TMDB id are no longer removed and re-added on every sync ([#1524](https://github.com/TheShield2594/fetch/issues/1524), [#1525](https://github.com/TheShield2594/fetch/issues/1525)).
+- **Desktop: a PIN-protected profile's edit isn't marked as sent when the website left it out.** The app now says the profile needs its PIN; `PUT /devices/me/profiles/:slot` answers `applied: false` in that case. A profile deleted on the website can no longer have its folder recreated by a write already under way ([#1531](https://github.com/TheShield2594/fetch/issues/1531), [#1535](https://github.com/TheShield2594/fetch/issues/1535)).
+
+- **Settings › Media servers shows a new sign-in straight away.** The section's status in the page header and the sidebar now follows a media-server sign-in, sync or removal, or a webhook link made or removed, instead of saying "Not set up" until the page was reloaded.
+
+### Changed
+
+- **Simkl and MDBList requests ride out rate limits.** They now retry reads on 429 and 5xx with backoff, honour `Retry-After` and cap requests per host, as Trakt's already did; pushes are still sent once ([#1517](https://github.com/TheShield2594/fetch/issues/1517)).
+
 ## [2.0.0-beta.3] - 2026-12-10
 
 ### Fixed
@@ -747,7 +764,8 @@ name.
 - The addon's mutation-token check no longer assumes the incoming token is a string — a repeated query param (`?token=a&token=b`) would have thrown instead of being rejected cleanly.
 - `dockerpublish.yml` reads the git ref type/name from the runner's `GITHUB_REF_TYPE`/`GITHUB_REF_NAME` environment variables instead of interpolating `github.ref_type`/`github.ref_name` into a shell script.
 
-[Unreleased]: https://github.com/TheShield2594/fetch/compare/v1.9.9...HEAD
+[Unreleased]: https://github.com/TheShield2594/fetch/compare/v2.0.0-beta.4...HEAD
+[2.0.0-beta.4]: https://github.com/TheShield2594/fetch/compare/v2.0.0-beta.3...v2.0.0-beta.4
 [1.9.9]: https://github.com/TheShield2594/fetch/compare/v1.9.8...v1.9.9
 [1.9.8]: https://github.com/TheShield2594/fetch/compare/v1.9.7...v1.9.8
 [1.9.7]: https://github.com/TheShield2594/fetch/compare/web-v0.6.1...v1.9.7

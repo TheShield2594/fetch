@@ -79,7 +79,9 @@ or a resume point is never cleared by the watch that finishes it.
    15-minute window can't cover a mark dated long ago. A request without the id behaves exactly
    as before, and a new mark (a new id) still counts. The row stores the id
    (`WatchEvent.clientWriteId`, unique per profile), so two attempts that race are settled by the
-   unique index: the loser's create fails and its retry finds the winner's row.
+   unique index: the loser's create fails and its retry finds the winner's row. When both reach
+   a play already recorded that day, the first claims that row for its id before adding its play
+   (`rowAlreadyHoldsWrite`), so the second waits on the row, finds the id there and adds nothing.
 3. **A finished stop whose start never arrived is still recorded** (`sessionlessStop`), when it
    carries `type` (and season/episode for an episode).
 4. **A late resume point can't resurrect a finish.** `PUT /playback` at ≥80% within 15 min of a

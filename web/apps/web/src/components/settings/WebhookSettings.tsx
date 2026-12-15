@@ -5,6 +5,7 @@ import { AlertCircle, Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-re
 import { api, runtimeConfig } from "../../api";
 import { timeAgo } from "../../utils/timeAgo";
 import { useTransientFlag } from "../../hooks/useTransientFlag";
+import { useSettingsHealth } from "../../hooks/useSettingsHealth";
 import { copyText } from "../../utils/copyText";
 import { loadErrorMessage } from "../../utils/loadError";
 import { LoadErrorBanner } from "../LoadErrorBanner";
@@ -71,6 +72,9 @@ export function WebhookSettings() {
   const loaded = useResource(api.getWebhookKey, webhookLoadMessage);
   // What a check, a new link or a removal left, over what the load said.
   const [changed, setChanged] = useState<WebhookStatus | null>(null);
+  // The webhook shares the Media servers section's pill and sidebar dot with
+  // the sign-ins: a link made or removed here is told to the shared report.
+  const { refresh: refreshHealth } = useSettingsHealth();
   const status = changed ?? loaded.data;
   const setStatus = setChanged;
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -123,6 +127,7 @@ export function WebhookSettings() {
       const made = await api.createWebhookKey();
       setNewKey(made.key);
       setStatus({ configured: true, createdAt: made.createdAt, lastUsedAt: null });
+      refreshHealth();
     } catch (err) {
       setError(userMessage(err, "Couldn't make a webhook link."));
     } finally {
@@ -139,6 +144,7 @@ export function WebhookSettings() {
       await api.removeWebhookKey();
       setNewKey(null);
       setStatus({ configured: false, createdAt: null });
+      refreshHealth();
     } catch (err) {
       setError(userMessage(err, "Couldn't remove the webhook link."));
     } finally {

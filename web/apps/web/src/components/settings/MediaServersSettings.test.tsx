@@ -21,6 +21,9 @@ vi.mock("../../api", async (importOriginal) => {
   };
 });
 
+const { refreshHealth } = vi.hoisted(() => ({ refreshHealth: vi.fn() }));
+vi.mock("../../hooks/useSettingsHealth", () => ({ useSettingsHealth: () => ({ sections: {}, refresh: refreshHealth }) }));
+
 const { api } = await import("../../api");
 const ALL_PROVIDERS = [
   { id: "plex" as const, name: "Plex", signIn: "link" as const },
@@ -95,6 +98,22 @@ describe("MediaServersSettings", () => {
 
     expect(api.signInMediaServer).toHaveBeenCalledWith("jellyfin", "https://jf.example.com", "sam", "hunter2");
     expect(await screen.findByText("Den (Jellyfin)")).toBeInTheDocument();
+  });
+
+  it("tells the section's status pill and sidebar dot about a sign-in, not only after a reload", async () => {
+    vi.mocked(api.signInMediaServer).mockResolvedValue({ serverName: "Den", userName: "sam" });
+    const user = userEvent.setup();
+    render(<MediaServersSettings />);
+
+    await user.type(await screen.findByLabelText("Jellyfin server address"), "https://jf.example.com");
+    await user.type(screen.getByLabelText("Jellyfin user name"), "sam");
+    await user.type(screen.getByLabelText("Jellyfin password"), "hunter2");
+    expect(refreshHealth).not.toHaveBeenCalled();
+    vi.mocked(api.getMediaServers).mockResolvedValue({ providers: ALL_PROVIDERS, servers: [SERVER], plexLink: null });
+    await user.click(screen.getByRole("button", { name: "Sign in to Jellyfin" }));
+
+    await screen.findByText("Den (Jellyfin)");
+    await waitFor(() => expect(refreshHealth).toHaveBeenCalledTimes(1));
   });
 
   it("syncs, toggles importing and removes a server", async () => {

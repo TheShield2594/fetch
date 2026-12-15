@@ -1,7 +1,5 @@
 package com.fetch.tv.ui.util
 
-import java.util.Locale
-
 // Platform-free language-name helpers, shared with the desktop app. The Android-only
 // helpers stay in :app's LanguageUtils.kt in the same package.
 
@@ -252,24 +250,13 @@ fun languageCodeToName(code: String): String {
         ?: resolveLanguageNameAlias(tokenized)
         ?: lowerCode.replace('_', '-')
     LANGUAGE_DISPLAY_OVERRIDES[bcp47]?.let { return it }
-    return try {
-        val locale = Locale.forLanguageTag(bcp47)
-        val name = if (locale.country.isNotEmpty()) {
-            val displayName = locale.getDisplayName(Locale.getDefault())
-            // Locale.forLanguageTag("es-419") returns country="419" which Android may not resolve
-            if (displayName.contains("419")) {
-                val langName = locale.getDisplayLanguage(Locale.getDefault())
-                    .replaceFirstChar { it.uppercase() }
-                "$langName (Latinoamérica)"
-            } else {
-                displayName
-            }
-        } else {
-            locale.getDisplayLanguage(Locale.getDefault())
-        }
-        if (name.isNotBlank() && name != bcp47) name.replaceFirstChar { it.uppercase() }
-        else code.uppercase()
-    } catch (_: Exception) {
-        code.uppercase()
-    }
+    val name = localeDisplayName(bcp47) ?: return code.uppercase()
+    return if (name.isNotBlank() && name != bcp47) name.replaceFirstChar { it.uppercase() }
+    else code.uppercase()
 }
+
+/**
+ * The display name of a BCP 47 tag in the device's language, or null when the platform can't
+ * build one. A result equal to [bcp47] also means "no name" to the caller.
+ */
+internal expect fun localeDisplayName(bcp47: String): String?

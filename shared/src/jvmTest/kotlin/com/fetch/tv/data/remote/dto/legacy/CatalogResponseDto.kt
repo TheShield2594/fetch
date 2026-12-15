@@ -1,4 +1,6 @@
-package com.fetch.tv.data.remote.dto
+// A verbatim copy of the Moshi DTO before plan 026 (2d) moved the addon DTOs to kotlinx.serialization;
+// AddonDtoParityTest holds the new ones to it. Delete with that test.
+package com.fetch.tv.data.remote.dto.legacy
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass

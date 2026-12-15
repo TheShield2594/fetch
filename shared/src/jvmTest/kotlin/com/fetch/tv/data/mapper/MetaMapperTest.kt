@@ -1,13 +1,12 @@
 package com.fetch.tv.data.mapper
 
 import com.fetch.tv.data.remote.dto.MetaResponseDto
-import com.squareup.moshi.Moshi
+import com.fetch.tv.data.remote.dto.addonJson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MetaMapperTest {
 
-    private val adapter = Moshi.Builder().build().adapter(MetaResponseDto::class.java)
 
     @Test
     fun `localized addon certification takes priority`() {
@@ -51,5 +50,5 @@ class MetaMapperTest {
         assertEquals("PG-13", result.ageRating)
     }
 
-    private fun parse(json: String) = requireNotNull(adapter.fromJson(json)?.meta).toDomain()
+    private fun parse(json: String) = requireNotNull(addonJson.decodeFromString<MetaResponseDto>(json).meta).toDomain()
 }

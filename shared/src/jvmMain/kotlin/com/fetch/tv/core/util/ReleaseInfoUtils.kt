@@ -2,42 +2,25 @@ package com.fetch.tv.core.util
 
 import com.fetch.tv.domain.model.CatalogRow
 import com.fetch.tv.domain.model.MetaPreview
+import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.toKotlinTimeZone
 import java.time.Clock
 import java.time.LocalDate
+import kotlin.time.toKotlinInstant
 
-private val YEAR_REGEX = Regex("""\b(19|20)\d{2}\b""")
+/*
+ * The java.time face of ReleaseInfo.kt, for the TV and desktop apps. The rules live there.
+ */
 
+/** [isUnreleased] at [clock]'s instant, reading a zoneless timestamp in [clock]'s zone. */
 fun MetaPreview.isUnreleased(
     today: LocalDate,
     clock: Clock = Clock.systemDefaultZone()
-): Boolean {
-    released?.trim()?.takeIf { it.isNotEmpty() }?.let { rawReleased ->
-        isEpisodeReleaseAired(rawReleased, clock)?.let { hasAired ->
-            return !hasAired
-        }
-    }
+): Boolean = isUnreleased(today.toKotlinLocalDate(), clock.instant().toKotlinInstant(), clock.zone.toKotlinTimeZone())
 
-    val info = releaseInfo ?: return false
-    isEpisodeReleaseAired(info.trim(), clock)?.let { hasAired ->
-        return !hasAired
-    }
-    val yearStr = YEAR_REGEX.find(info)?.value ?: return false
-    val year = yearStr.toIntOrNull() ?: return false
-    return year > today.year
-}
-
+/** [filterReleasedItems] at [clock]'s instant (read once for the row), in [clock]'s zone. */
 fun CatalogRow.filterReleasedItems(
     today: LocalDate,
     clock: Clock = Clock.systemDefaultZone()
-): CatalogRow {
-    val filtered = items.filterNot { it.isUnreleased(today, clock) }
-    return if (filtered.size == items.size) this else copy(items = filtered)
-}
-
-/**
- * True when the item carries no release information at all. Only meaningful for
- * sources where dates are authoritative (e.g. TMDB, where a movie without a
- * release_date is unannounced); addon metadata often legitimately omits dates.
- */
-fun MetaPreview.hasNoReleaseInfo(): Boolean =
-    released.isNullOrBlank() && releaseInfo.isNullOrBlank()
+): CatalogRow =
+    filterReleasedItems(today.toKotlinLocalDate(), clock.instant().toKotlinInstant(), clock.zone.toKotlinTimeZone())

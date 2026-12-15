@@ -5,7 +5,7 @@ import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.data.remote.api.AddonApi
 import com.fetch.tv.data.remote.dto.CatalogResponseDto
-import com.squareup.moshi.Moshi
+import com.fetch.tv.data.remote.dto.addonJson
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -31,9 +31,7 @@ class CatalogRepositoryMalformedEntryTest {
               ]
             }
             """.trimIndent()
-        val moshi = Moshi.Builder()
-            .build()
-        val response = moshi.adapter(CatalogResponseDto::class.java).fromJson(payload)!!
+        val response = addonJson.decodeFromString<CatalogResponseDto>(payload)
         val api = mockk<AddonApi>()
         coEvery { api.getCatalog(any()) } returns Response.success(response)
         val layoutPrefs = mockk<LayoutPreferenceDataStore> {

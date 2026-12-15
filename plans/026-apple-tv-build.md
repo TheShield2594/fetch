@@ -131,12 +131,38 @@ no code; replacing an API is a separate step from the move.
     `isEpisodeReleaseAired`, `parseEpisodeReleaseInstant`) stay in `jvmMain` as one-line
     wrappers, so no TV or desktop call site changed. The exception is `WatchedWhen.On`, now
     holding a kotlinx `LocalDate`, which `MarkWatchedOnDialog` converts.
-  - `ReleaseInfoUtils.kt` is still java.time. It extends `MetaPreview`, which waits on 2d;
-    move it and give it kotlinx types then.
+  - `ReleaseInfoUtils.kt` followed in 2d, the same way: the rules are in `commonMain`
+    (`ReleaseInfo.kt`, kotlinx types) and the java.time signatures the apps call are wrappers.
   - One edge is now more lenient: `releaseWatchedAt` with a date whose epoch milliseconds
     overflow a Long clamps (kotlinx) where java.time threw. No real release date is that far out.
-- [ ] **2d. DTOs: Moshi → kotlinx.serialization**. Every mapper, and through them `Meta`,
-  `Stream`, `CatalogRow`, `Subtitle`, waits on this.
+- [x] **2d. DTOs: Moshi → kotlinx.serialization**. The five addon DTO files (manifest,
+  catalog, meta, stream, subtitles) are `@Serializable` and in `commonMain`, read with
+  `addonJson` (`AddonJson.kt`).
+  - Its serializers reproduce what Moshi's codegen accepted and refused: a number where a
+    string is expected gives its text, a whole-valued double fills an Int or a Long, a boolean
+    is only `true`/`false`, NaN and infinities are refused, and an untyped field (`Any?`) gives
+    the same String, Double, Boolean, map and list values.
+  - One deliberate difference: a JSON `null` inside a list or map whose elements can't be null
+    is dropped. Moshi let the null through, and it broke the first time a mapper touched it.
+  - `AddonDtoParityTest` (jvmTest) decodes every case with both readers and compares the
+    results. Moshi's side is a frozen copy of the old DTOs in `dto/legacy`. Its inputs are
+    hand-written edge cases plus real responses from public addons (Cinemeta, Kitsu,
+    OpenSubtitles, Torrentio and Comet manifests) in `jvmTest/resources/addons`, and the 18
+    stream fixtures. The only differences it allows are the null-dropping cases and a bare
+    `null` document, which kotlinx refuses and Moshi read as no response.
+  - Retrofit reads `AddonApi` through `addonConverterFactory()`, in the TV app
+    (`NetworkModule.provideRetrofit`; that Retrofit serves only `AddonApi`) and on desktop
+    (`AddonClient`). Every addon call site catches `Exception`, so a `SerializationException`
+    in place of Moshi's `JsonDataException` changes nothing.
+  - With the DTOs moved, the mappers and the domain models followed: `Meta`, `MetaPreview`,
+    `Stream`, `Subtitle`, `CatalogRow` and the library models. `ServerModels` and the two
+    website-tracking files that use them (`FetchWebsiteTrackingEdits`, `...Projection`) went
+    too, unchanged.
+  - Two small JVM uses moved with them. `HashMap.getOrDefault` became `map[key] ?: 0`.
+    `LanguageNames` now has an `expect` `localeDisplayName`: the JVM actual is the old
+    `java.util.Locale` code, and the Apple one asks `NSLocale`, whose wording can differ.
+  - The Trakt DTOs still use Moshi, and stay in `jvmMain` with the TV and desktop Trakt
+    clients. They move the same way if phase 3 gives tvOS Trakt.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
   `StreamAutoPlaySelection` wait on this.
 - [ ] **2f. The rest** of the table below (hashing, Base64, `Normalizer`, URLs, UUID, I/O).

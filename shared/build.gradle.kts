@@ -40,6 +40,8 @@ kotlin {
             api(libs.okhttp)
             api(libs.retrofit)
             api(libs.retrofit.moshi)
+            // The addon DTOs are read with addonJson (commonMain) through this; see AddonApi.
+            api(libs.retrofit.kotlinx.serialization)
             api(libs.moshi)
             // Badge and auto-play patterns are matched in linear time; see RegexGuard.
             implementation(libs.re2j)
@@ -53,6 +55,8 @@ kotlin {
 dependencies {
     // Moshi adapters for the addon DTOs.
     add("kspJvm", libs.moshi.codegen)
+    // And for the old addon DTOs AddonDtoParityTest compares the kotlinx.serialization ones with.
+    add("kspJvmTest", libs.moshi.codegen)
 }
 
 tasks.named<Test>("jvmTest") {

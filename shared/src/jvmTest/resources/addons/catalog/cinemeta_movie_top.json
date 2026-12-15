@@ -1,0 +1,2594 @@
+{
+ "metas": [
+  {
+   "imdb_id": "tt45368240",
+   "name": "You Can See Everything",
+   "popularities": {
+    "trakt": 570,
+    "moviedb": 91.0473,
+    "stremio": 3.0349100000000004,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Billy Evans",
+    "Nathan Fielder",
+    "Elizabeth Holmes"
+   ],
+   "country": "United States",
+   "description": "Thirty-four days before she's sent to prison, notorious Theranos founder Elizabeth Holmes invites a skeptical film crew to document her every move. What begins as an intimate portrait becomes a mind-bending three-year journey.",
+   "director": [
+    "Nathan Fielder",
+    "Lance Oppenheim"
+   ],
+   "genre": [
+    "Documentary",
+    "Biography"
+   ],
+   "imdbRating": "7.9",
+   "released": "2026-10-16T00:00:00.000Z",
+   "slug": "movie/you-can-see-everything-45368240",
+   "year": "2026",
+   "moviedb_id": 1765072,
+   "poster": "https://images.metahub.space/poster/small/tt45368240/img",
+   "runtime": "175 min",
+   "trailers": [
+    {
+     "source": "IEx8D1Wb__U",
+     "type": "Trailer"
+    },
+    {
+     "source": "HvW_N5p1q44",
+     "type": "Trailer"
+    }
+   ],
+   "writer": [],
+   "background": "https://images.metahub.space/background/medium/tt45368240/img",
+   "logo": "https://images.metahub.space/logo/medium/tt45368240/img",
+   "popularity": 3.0349100000000004,
+   "id": "tt45368240",
+   "genres": [
+    "Documentary",
+    "Biography"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "You Can See Everything",
+     "ytId": "IEx8D1Wb__U"
+    },
+    {
+     "title": "You Can See Everything",
+     "ytId": "HvW_N5p1q44"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.9",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt45368240"
+    },
+    {
+     "name": "You Can See Everything",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/you-can-see-everything-45368240"
+    },
+    {
+     "name": "Documentary",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Documentary"
+    },
+    {
+     "name": "Biography",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Biography"
+    },
+    {
+     "name": "Billy Evans",
+     "category": "Cast",
+     "url": "stremio:///search?search=Billy%20Evans"
+    },
+    {
+     "name": "Nathan Fielder",
+     "category": "Cast",
+     "url": "stremio:///search?search=Nathan%20Fielder"
+    },
+    {
+     "name": "Elizabeth Holmes",
+     "category": "Cast",
+     "url": "stremio:///search?search=Elizabeth%20Holmes"
+    },
+    {
+     "name": "Nathan Fielder",
+     "category": "Directors",
+     "url": "stremio:///search?search=Nathan%20Fielder"
+    },
+    {
+     "name": "Lance Oppenheim",
+     "category": "Directors",
+     "url": "stremio:///search?search=Lance%20Oppenheim"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt45368240",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt38973703",
+   "name": "En nombre de otro",
+   "popularities": {
+    "trakt": 675,
+    "moviedb": 2.8539,
+    "stremio": 0.09512999999999999,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Josep Maria Alejandre",
+    "Mario Casas",
+    "Eduard Fernández"
+   ],
+   "country": "Spain",
+   "director": [
+    "Oriol Paulo"
+   ],
+   "genre": [
+    "Thriller"
+   ],
+   "imdbRating": "",
+   "released": null,
+   "slug": "movie/en-nombre-de-otro-38973703",
+   "year": "2026",
+   "moviedb_id": 1623160,
+   "poster": "https://images.metahub.space/poster/small/tt38973703/img",
+   "runtime": "126 min",
+   "trailers": [
+    {
+     "source": "drVqSxPSa6w",
+     "type": "Trailer"
+    }
+   ],
+   "writer": [],
+   "popularity": 0.09512999999999999,
+   "logo": "https://images.metahub.space/logo/medium/tt38973703/img",
+   "background": "https://images.metahub.space/background/medium/tt38973703/img",
+   "id": "tt38973703",
+   "genres": [
+    "Thriller"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "En nombre de otro",
+     "ytId": "drVqSxPSa6w"
+    }
+   ],
+   "links": [
+    {
+     "name": "En nombre de otro",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/en-nombre-de-otro-38973703"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Thriller"
+    },
+    {
+     "name": "Josep Maria Alejandre",
+     "category": "Cast",
+     "url": "stremio:///search?search=Josep%20Maria%20Alejandre"
+    },
+    {
+     "name": "Mario Casas",
+     "category": "Cast",
+     "url": "stremio:///search?search=Mario%20Casas"
+    },
+    {
+     "name": "Eduard Fernández",
+     "category": "Cast",
+     "url": "stremio:///search?search=Eduard%20Fern%C3%A1ndez"
+    },
+    {
+     "name": "Oriol Paulo",
+     "category": "Directors",
+     "url": "stremio:///search?search=Oriol%20Paulo"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt38973703",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt33764258",
+   "name": "The Odyssey",
+   "type": "movie",
+   "cast": [
+    "Matt Damon",
+    "Tom Holland",
+    "Anne Hathaway"
+   ],
+   "country": "United Kingdom, United States, Canada, New Zealand, Iceland",
+   "description": "After the Trojan War, Odysseus faces a dangerous voyage back to Ithaca, meeting creatures like the Cyclops Polyphemus, Sirens, and Calypso along the way.",
+   "director": [
+    "Christopher Nolan"
+   ],
+   "imdbRating": "8.4",
+   "released": "2026-07-17T00:00:00.000Z",
+   "slug": "movie/the-odyssey-33764258",
+   "writer": [
+    "Christopher Nolan",
+    "Homer"
+   ],
+   "year": "2026",
+   "moviedb_id": 1368337,
+   "popularities": {
+    "moviedb": 204.5979,
+    "stremio": 6.81993,
+    "stremio_lib": 0,
+    "trakt": 706
+   },
+   "poster": "https://images.metahub.space/poster/small/tt33764258/img",
+   "genre": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "trailers": [
+    {
+     "source": "AyIZ9tiiN8I",
+     "type": "Trailer"
+    },
+    {
+     "source": "f_bKjZeJBBI",
+     "type": "Trailer"
+    },
+    {
+     "source": "Mzw2ttJD2qQ",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt33764258/img",
+   "logo": "https://images.metahub.space/logo/medium/tt33764258/img",
+   "runtime": "173 min",
+   "awards": "4 wins total",
+   "popularity": 6.81993,
+   "id": "tt33764258",
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "The Odyssey",
+     "ytId": "AyIZ9tiiN8I"
+    },
+    {
+     "title": "The Odyssey",
+     "ytId": "f_bKjZeJBBI"
+    },
+    {
+     "title": "The Odyssey",
+     "ytId": "Mzw2ttJD2qQ"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.4",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt33764258"
+    },
+    {
+     "name": "The Odyssey",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/the-odyssey-33764258"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "Matt Damon",
+     "category": "Cast",
+     "url": "stremio:///search?search=Matt%20Damon"
+    },
+    {
+     "name": "Tom Holland",
+     "category": "Cast",
+     "url": "stremio:///search?search=Tom%20Holland"
+    },
+    {
+     "name": "Anne Hathaway",
+     "category": "Cast",
+     "url": "stremio:///search?search=Anne%20Hathaway"
+    },
+    {
+     "name": "Christopher Nolan",
+     "category": "Writers",
+     "url": "stremio:///search?search=Christopher%20Nolan"
+    },
+    {
+     "name": "Homer",
+     "category": "Writers",
+     "url": "stremio:///search?search=Homer"
+    },
+    {
+     "name": "Christopher Nolan",
+     "category": "Directors",
+     "url": "stremio:///search?search=Christopher%20Nolan"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt33764258",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt34890576",
+   "name": "Clayface",
+   "popularities": {
+    "trakt": 1112,
+    "moviedb": 228.0572,
+    "stremio": 7.601906666666666,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Tom Rhys Harries",
+    "Tim Faraday",
+    "Naomi Todd"
+   ],
+   "country": "United Kingdom, United States",
+   "description": "Rising Hollywood star Matt Hagen descends into a horrifying revenge-filled monster when scientific ambition strips him of his identity and humanity.",
+   "director": [
+    "James Watkins"
+   ],
+   "genre": [
+    "Horror",
+    "Sci-Fi",
+    "Thriller"
+   ],
+   "imdbRating": "7.4",
+   "released": "2026-10-23T00:00:00.000Z",
+   "slug": "movie/clayface-34890576",
+   "writer": [
+    "Mike Flanagan",
+    "Hossein Amini"
+   ],
+   "year": "2026",
+   "moviedb_id": 1400940,
+   "poster": "https://images.metahub.space/poster/small/tt34890576/img",
+   "runtime": "109 min",
+   "trailers": [
+    {
+     "source": "f7jlCqdtwdM",
+     "type": "Trailer"
+    },
+    {
+     "source": "KCR-rz0YfD4",
+     "type": "Trailer"
+    },
+    {
+     "source": "OGO4Mqvo3jI",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt34890576/img",
+   "logo": "https://images.metahub.space/logo/medium/tt34890576/img",
+   "awards": "1 nomination total",
+   "popularity": 7.601906666666666,
+   "id": "tt34890576",
+   "genres": [
+    "Horror",
+    "Sci-Fi",
+    "Thriller"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Clayface",
+     "ytId": "f7jlCqdtwdM"
+    },
+    {
+     "title": "Clayface",
+     "ytId": "KCR-rz0YfD4"
+    },
+    {
+     "title": "Clayface",
+     "ytId": "OGO4Mqvo3jI"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.4",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt34890576"
+    },
+    {
+     "name": "Clayface",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/clayface-34890576"
+    },
+    {
+     "name": "Horror",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Horror"
+    },
+    {
+     "name": "Sci-Fi",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Sci-Fi"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Thriller"
+    },
+    {
+     "name": "Tom Rhys Harries",
+     "category": "Cast",
+     "url": "stremio:///search?search=Tom%20Rhys%20Harries"
+    },
+    {
+     "name": "Tim Faraday",
+     "category": "Cast",
+     "url": "stremio:///search?search=Tim%20Faraday"
+    },
+    {
+     "name": "Naomi Todd",
+     "category": "Cast",
+     "url": "stremio:///search?search=Naomi%20Todd"
+    },
+    {
+     "name": "Mike Flanagan",
+     "category": "Writers",
+     "url": "stremio:///search?search=Mike%20Flanagan"
+    },
+    {
+     "name": "Hossein Amini",
+     "category": "Writers",
+     "url": "stremio:///search?search=Hossein%20Amini"
+    },
+    {
+     "name": "James Watkins",
+     "category": "Directors",
+     "url": "stremio:///search?search=James%20Watkins"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt34890576",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt2056785",
+   "name": "Wildwood",
+   "popularities": {
+    "trakt": 447,
+    "moviedb": 112.4248,
+    "stremio": 3.7474933333333333,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Peyton Elizabeth Lee",
+    "Jacob Tremblay",
+    "Carey Mulligan"
+   ],
+   "country": "United States, United Kingdom, Canada",
+   "description": "The adventures of Prue McKeel as she sets off to the forests outside Portland to find her kidnapped brother.",
+   "director": [
+    "Travis Knight"
+   ],
+   "genre": [
+    "Animation",
+    "Adventure",
+    "Fantasy"
+   ],
+   "imdbRating": "8.7",
+   "released": "2026-10-23T00:00:00.000Z",
+   "slug": "movie/wildwood-2056785",
+   "writer": [
+    "Chris Butler",
+    "Colin Meloy",
+    "Carson Ellis"
+   ],
+   "year": "2026",
+   "moviedb_id": 791523,
+   "poster": "https://images.metahub.space/poster/small/tt2056785/img",
+   "runtime": "132 min",
+   "trailers": [
+    {
+     "source": "bJQGtSeLPII",
+     "type": "Trailer"
+    },
+    {
+     "source": "dtr5JL1zkiM",
+     "type": "Trailer"
+    },
+    {
+     "source": "POneS8h1jyU",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt2056785/img",
+   "logo": "https://images.metahub.space/logo/medium/tt2056785/img",
+   "awards": "1 win total",
+   "popularity": 3.7474933333333333,
+   "id": "tt2056785",
+   "genres": [
+    "Animation",
+    "Adventure",
+    "Fantasy"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Wildwood",
+     "ytId": "bJQGtSeLPII"
+    },
+    {
+     "title": "Wildwood",
+     "ytId": "dtr5JL1zkiM"
+    },
+    {
+     "title": "Wildwood",
+     "ytId": "POneS8h1jyU"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.7",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt2056785"
+    },
+    {
+     "name": "Wildwood",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/wildwood-2056785"
+    },
+    {
+     "name": "Animation",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Animation"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Fantasy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Fantasy"
+    },
+    {
+     "name": "Peyton Elizabeth Lee",
+     "category": "Cast",
+     "url": "stremio:///search?search=Peyton%20Elizabeth%20Lee"
+    },
+    {
+     "name": "Jacob Tremblay",
+     "category": "Cast",
+     "url": "stremio:///search?search=Jacob%20Tremblay"
+    },
+    {
+     "name": "Carey Mulligan",
+     "category": "Cast",
+     "url": "stremio:///search?search=Carey%20Mulligan"
+    },
+    {
+     "name": "Chris Butler",
+     "category": "Writers",
+     "url": "stremio:///search?search=Chris%20Butler"
+    },
+    {
+     "name": "Colin Meloy",
+     "category": "Writers",
+     "url": "stremio:///search?search=Colin%20Meloy"
+    },
+    {
+     "name": "Carson Ellis",
+     "category": "Writers",
+     "url": "stremio:///search?search=Carson%20Ellis"
+    },
+    {
+     "name": "Travis Knight",
+     "category": "Directors",
+     "url": "stremio:///search?search=Travis%20Knight"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt2056785",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "awards": "Nominated for 2 Oscars. 13 wins & 8 nominations total",
+   "cast": [
+    "Macaulay Culkin",
+    "Joe Pesci",
+    "Daniel Stern"
+   ],
+   "country": "United States",
+   "description": "An eight-year-old troublemaker, mistakenly left home alone, must defend his home against a pair of burglars on Christmas Eve.",
+   "director": [
+    "Chris Columbus"
+   ],
+   "dvdRelease": "2013-03-01T00:00:00.000Z",
+   "genre": [
+    "Comedy",
+    "Family"
+   ],
+   "imdbRating": "7.8",
+   "imdb_id": "tt0099785",
+   "moviedb_id": 771,
+   "name": "Home Alone",
+   "popularity": 3.9275733333333336,
+   "poster": "https://images.metahub.space/poster/small/tt0099785/img",
+   "released": "1990-11-16T00:00:00.000Z",
+   "runtime": "103 min",
+   "trailers": [
+    {
+     "source": "sptc2IcHnc4",
+     "type": "Trailer"
+    },
+    {
+     "source": "dzdpqRGA1qc",
+     "type": "Trailer"
+    },
+    {
+     "source": "1iZBw5Qybuo",
+     "type": "Trailer"
+    }
+   ],
+   "type": "movie",
+   "writer": [
+    "John Hughes"
+   ],
+   "year": "1990",
+   "background": "https://images.metahub.space/background/medium/tt0099785/img",
+   "logo": "https://images.metahub.space/logo/medium/tt0099785/img",
+   "popularities": {
+    "moviedb": 117.8272,
+    "stremio": 3.9275733333333336,
+    "trakt": 423,
+    "stremio_lib": 0
+   },
+   "slug": "movie/home-alone-0099785",
+   "id": "tt0099785",
+   "genres": [
+    "Comedy",
+    "Family"
+   ],
+   "releaseInfo": "1990",
+   "videos": [],
+   "trailerStreams": [
+    {
+     "title": "Home Alone",
+     "ytId": "sptc2IcHnc4"
+    },
+    {
+     "title": "Home Alone",
+     "ytId": "dzdpqRGA1qc"
+    },
+    {
+     "title": "Home Alone",
+     "ytId": "1iZBw5Qybuo"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.8",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt0099785"
+    },
+    {
+     "name": "Home Alone",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/home-alone-0099785"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Family",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Family"
+    },
+    {
+     "name": "Macaulay Culkin",
+     "category": "Cast",
+     "url": "stremio:///search?search=Macaulay%20Culkin"
+    },
+    {
+     "name": "Joe Pesci",
+     "category": "Cast",
+     "url": "stremio:///search?search=Joe%20Pesci"
+    },
+    {
+     "name": "Daniel Stern",
+     "category": "Cast",
+     "url": "stremio:///search?search=Daniel%20Stern"
+    },
+    {
+     "name": "John Hughes",
+     "category": "Writers",
+     "url": "stremio:///search?search=John%20Hughes"
+    },
+    {
+     "name": "Chris Columbus",
+     "category": "Directors",
+     "url": "stremio:///search?search=Chris%20Columbus"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt0099785",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt1160419",
+   "type": "movie",
+   "name": "Dune",
+   "cast": [
+    "Timothée Chalamet",
+    "Rebecca Ferguson",
+    "Zendaya"
+   ],
+   "country": "Canada, United States",
+   "description": "Paul Atreides arrives on Arrakis after his father accepts the stewardship of the dangerous planet. However, chaos ensues after a betrayal as forces clash to control melange, a precious resource.",
+   "director": [
+    "Denis Villeneuve"
+   ],
+   "genre": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "imdbRating": "8.0",
+   "released": "2021-10-22T00:00:00.000Z",
+   "slug": "movie/dune-1160419",
+   "writer": [
+    "Jon Spaihts",
+    "Denis Villeneuve",
+    "Eric Roth"
+   ],
+   "year": "2021",
+   "moviedb_id": 438631,
+   "popularities": {
+    "moviedb": 71.127,
+    "stremio": 2.3709,
+    "stremio_lib": 0,
+    "trakt": 573
+   },
+   "trailers": [
+    {
+     "source": "w0HgHet0sxg",
+     "type": "Trailer"
+    },
+    {
+     "source": "8g18jFHCLXk",
+     "type": "Trailer"
+    },
+    {
+     "source": "n9xhJrPXop4",
+     "type": "Trailer"
+    }
+   ],
+   "poster": "https://images.metahub.space/poster/small/tt1160419/img",
+   "background": "https://images.metahub.space/background/medium/tt1160419/img",
+   "logo": "https://images.metahub.space/logo/medium/tt1160419/img",
+   "runtime": "155 min",
+   "awards": "Won 6 Oscars. 177 wins & 299 nominations total",
+   "dvdRelease": "2021-10-22T00:00:00.000Z",
+   "popularity": 2.3709,
+   "id": "tt1160419",
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "releaseInfo": "2021",
+   "trailerStreams": [
+    {
+     "title": "Dune",
+     "ytId": "w0HgHet0sxg"
+    },
+    {
+     "title": "Dune",
+     "ytId": "8g18jFHCLXk"
+    },
+    {
+     "title": "Dune",
+     "ytId": "n9xhJrPXop4"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.0",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt1160419"
+    },
+    {
+     "name": "Dune",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/dune-1160419"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "Timothée Chalamet",
+     "category": "Cast",
+     "url": "stremio:///search?search=Timoth%C3%A9e%20Chalamet"
+    },
+    {
+     "name": "Rebecca Ferguson",
+     "category": "Cast",
+     "url": "stremio:///search?search=Rebecca%20Ferguson"
+    },
+    {
+     "name": "Zendaya",
+     "category": "Cast",
+     "url": "stremio:///search?search=Zendaya"
+    },
+    {
+     "name": "Jon Spaihts",
+     "category": "Writers",
+     "url": "stremio:///search?search=Jon%20Spaihts"
+    },
+    {
+     "name": "Denis Villeneuve",
+     "category": "Writers",
+     "url": "stremio:///search?search=Denis%20Villeneuve"
+    },
+    {
+     "name": "Eric Roth",
+     "category": "Writers",
+     "url": "stremio:///search?search=Eric%20Roth"
+    },
+    {
+     "name": "Denis Villeneuve",
+     "category": "Directors",
+     "url": "stremio:///search?search=Denis%20Villeneuve"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt1160419",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt35866986",
+   "name": "How to Rob a Bank",
+   "popularities": {
+    "trakt": 645,
+    "moviedb": 117.6414,
+    "stremio": 3.92138,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Nicholas Hoult",
+    "Tati Gabrielle",
+    "John C. Reilly"
+   ],
+   "country": "United States",
+   "description": "Bank robbers are posting their heists on social media, causing police to chase them.",
+   "director": [
+    "David Leitch"
+   ],
+   "genre": [
+    "Action",
+    "Crime",
+    "Thriller"
+   ],
+   "imdbRating": "",
+   "released": "2026-09-04T00:00:00.000Z",
+   "slug": "movie/how-to-rob-a-bank-35866986",
+   "writer": [
+    "Mark Bianculli"
+   ],
+   "year": "2026",
+   "moviedb_id": 1437511,
+   "poster": "https://images.metahub.space/poster/small/tt35866986/img",
+   "runtime": "126 min",
+   "trailers": [
+    {
+     "source": "MVvWKh336m4",
+     "type": "Trailer"
+    },
+    {
+     "source": "B9XOzCUvFB8",
+     "type": "Trailer"
+    },
+    {
+     "source": "hoXld2b0TCs",
+     "type": "Trailer"
+    },
+    {
+     "source": "ORxw68y3lyw",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt35866986/img",
+   "logo": "https://images.metahub.space/logo/medium/tt35866986/img",
+   "popularity": 3.92138,
+   "id": "tt35866986",
+   "genres": [
+    "Action",
+    "Crime",
+    "Thriller"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "How to Rob a Bank",
+     "ytId": "MVvWKh336m4"
+    },
+    {
+     "title": "How to Rob a Bank",
+     "ytId": "B9XOzCUvFB8"
+    },
+    {
+     "title": "How to Rob a Bank",
+     "ytId": "hoXld2b0TCs"
+    },
+    {
+     "title": "How to Rob a Bank",
+     "ytId": "ORxw68y3lyw"
+    }
+   ],
+   "links": [
+    {
+     "name": "How to Rob a Bank",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/how-to-rob-a-bank-35866986"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Crime",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Crime"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Thriller"
+    },
+    {
+     "name": "Nicholas Hoult",
+     "category": "Cast",
+     "url": "stremio:///search?search=Nicholas%20Hoult"
+    },
+    {
+     "name": "Tati Gabrielle",
+     "category": "Cast",
+     "url": "stremio:///search?search=Tati%20Gabrielle"
+    },
+    {
+     "name": "John C. Reilly",
+     "category": "Cast",
+     "url": "stremio:///search?search=John%20C.%20Reilly"
+    },
+    {
+     "name": "Mark Bianculli",
+     "category": "Writers",
+     "url": "stremio:///search?search=Mark%20Bianculli"
+    },
+    {
+     "name": "David Leitch",
+     "category": "Directors",
+     "url": "stremio:///search?search=David%20Leitch"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt35866986",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "awards": "Won 1 BAFTA Award. 11 wins & 30 nominations total",
+   "cast": [
+    "Hugh Grant",
+    "Martine McCutcheon",
+    "Liam Neeson"
+   ],
+   "country": "United Kingdom, France, United States",
+   "description": "Follows the lives of eight very different couples in dealing with their love lives in various loosely interrelated tales all set during a frantic month before Christmas in London, England.",
+   "director": [
+    "Richard Curtis"
+   ],
+   "dvdRelease": "2015-12-01T00:00:00.000Z",
+   "genre": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "imdbRating": "7.5",
+   "imdb_id": "tt0314331",
+   "moviedb_id": 508,
+   "name": "Love Actually",
+   "popularity": 0.9588599999999999,
+   "poster": "https://images.metahub.space/poster/small/tt0314331/img",
+   "released": "2003-11-14T00:00:00.000Z",
+   "runtime": "135 min",
+   "trailers": [
+    {
+     "source": "r3mJrSA1x5s",
+     "type": "Trailer"
+    },
+    {
+     "source": "H9Z3_ifFheQ",
+     "type": "Trailer"
+    },
+    {
+     "source": "PP3g0WzGdQY",
+     "type": "Trailer"
+    }
+   ],
+   "type": "movie",
+   "writer": [
+    "Richard Curtis"
+   ],
+   "year": "2003",
+   "background": "https://images.metahub.space/background/medium/tt0314331/img",
+   "logo": "https://images.metahub.space/logo/medium/tt0314331/img",
+   "popularities": {
+    "moviedb": 28.7658,
+    "stremio": 0.9588599999999999,
+    "trakt": 106,
+    "stremio_lib": 0
+   },
+   "slug": "movie/love-actually-0314331",
+   "id": "tt0314331",
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "releaseInfo": "2003",
+   "videos": [],
+   "trailerStreams": [
+    {
+     "title": "Love Actually",
+     "ytId": "r3mJrSA1x5s"
+    },
+    {
+     "title": "Love Actually",
+     "ytId": "H9Z3_ifFheQ"
+    },
+    {
+     "title": "Love Actually",
+     "ytId": "PP3g0WzGdQY"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.5",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt0314331"
+    },
+    {
+     "name": "Love Actually",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/love-actually-0314331"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "Romance",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Romance"
+    },
+    {
+     "name": "Hugh Grant",
+     "category": "Cast",
+     "url": "stremio:///search?search=Hugh%20Grant"
+    },
+    {
+     "name": "Martine McCutcheon",
+     "category": "Cast",
+     "url": "stremio:///search?search=Martine%20McCutcheon"
+    },
+    {
+     "name": "Liam Neeson",
+     "category": "Cast",
+     "url": "stremio:///search?search=Liam%20Neeson"
+    },
+    {
+     "name": "Richard Curtis",
+     "category": "Writers",
+     "url": "stremio:///search?search=Richard%20Curtis"
+    },
+    {
+     "name": "Richard Curtis",
+     "category": "Directors",
+     "url": "stremio:///search?search=Richard%20Curtis"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt0314331",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt22084616",
+   "name": "Spider-Man: Brand New Day",
+   "type": "movie",
+   "cast": [
+    "Tom Holland",
+    "Zendaya",
+    "Mark Ruffalo"
+   ],
+   "country": "United States, Canada, United Kingdom, Germany",
+   "description": "A forgotten Peter Parker lives alone as a full-time Spider-Man until mounting pressure triggers a dangerous change and a powerful new enemy emerges.",
+   "director": [
+    "Destin Daniel Cretton"
+   ],
+   "genre": [
+    "Action",
+    "Adventure"
+   ],
+   "imdbRating": "8.0",
+   "released": "2026-07-31T00:00:00.000Z",
+   "slug": "movie/spider-man-brand-new-day-22084616",
+   "writer": [
+    "Chris McKenna",
+    "Erik Sommers",
+    "Stan Lee"
+   ],
+   "year": "2026",
+   "moviedb_id": 969681,
+   "popularities": {
+    "moviedb": 204.1415,
+    "stremio": 6.804716666666667,
+    "stremio_lib": 0,
+    "trakt": 553
+   },
+   "poster": "https://images.metahub.space/poster/small/tt22084616/img",
+   "background": "https://images.metahub.space/background/medium/tt22084616/img",
+   "logo": "https://images.metahub.space/logo/medium/tt22084616/img",
+   "trailers": [
+    {
+     "source": "P3uI5sLosKU",
+     "type": "Trailer"
+    },
+    {
+     "source": "62bIsvRcPv0",
+     "type": "Trailer"
+    },
+    {
+     "source": "8TZMtslA3UY",
+     "type": "Trailer"
+    }
+   ],
+   "runtime": "145 min",
+   "awards": "1 nomination total",
+   "popularity": 6.804716666666667,
+   "id": "tt22084616",
+   "genres": [
+    "Action",
+    "Adventure"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Spider-Man: Brand New Day",
+     "ytId": "P3uI5sLosKU"
+    },
+    {
+     "title": "Spider-Man: Brand New Day",
+     "ytId": "62bIsvRcPv0"
+    },
+    {
+     "title": "Spider-Man: Brand New Day",
+     "ytId": "8TZMtslA3UY"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.0",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt22084616"
+    },
+    {
+     "name": "Spider-Man: Brand New Day",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/spider-man-brand-new-day-22084616"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Tom Holland",
+     "category": "Cast",
+     "url": "stremio:///search?search=Tom%20Holland"
+    },
+    {
+     "name": "Zendaya",
+     "category": "Cast",
+     "url": "stremio:///search?search=Zendaya"
+    },
+    {
+     "name": "Mark Ruffalo",
+     "category": "Cast",
+     "url": "stremio:///search?search=Mark%20Ruffalo"
+    },
+    {
+     "name": "Chris McKenna",
+     "category": "Writers",
+     "url": "stremio:///search?search=Chris%20McKenna"
+    },
+    {
+     "name": "Erik Sommers",
+     "category": "Writers",
+     "url": "stremio:///search?search=Erik%20Sommers"
+    },
+    {
+     "name": "Stan Lee",
+     "category": "Writers",
+     "url": "stremio:///search?search=Stan%20Lee"
+    },
+    {
+     "name": "Destin Daniel Cretton",
+     "category": "Directors",
+     "url": "stremio:///search?search=Destin%20Daniel%20Cretton"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt22084616",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt15239678",
+   "name": "Dune: Part Two",
+   "cast": [
+    "Timothée Chalamet",
+    "Zendaya",
+    "Rebecca Ferguson"
+   ],
+   "country": "United States, Canada, United Arab Emirates, Hungary, Italy, New Zealand, Jordan",
+   "description": "Paul Atreides unites with the Fremen while on a warpath of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the universe, he endeavors to prevent a terrible fu...",
+   "director": [
+    "Denis Villeneuve"
+   ],
+   "genre": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "imdbRating": "8.4",
+   "released": "2024-03-01T00:00:00.000Z",
+   "slug": "movie/dune-part-two-15239678",
+   "type": "movie",
+   "writer": [
+    "Denis Villeneuve",
+    "Jon Spaihts",
+    "Frank Herbert"
+   ],
+   "year": "2024",
+   "moviedb_id": 693134,
+   "popularities": {
+    "moviedb": 82.7078,
+    "stremio": 2.7569266666666667,
+    "stremio_lib": 0,
+    "trakt": 616
+   },
+   "trailers": [
+    {
+     "source": "U2Qp5pL3ovA",
+     "type": "Trailer"
+    },
+    {
+     "source": "_YUzQa_1RCE",
+     "type": "Trailer"
+    },
+    {
+     "source": "Way9Dexny3w",
+     "type": "Trailer"
+    }
+   ],
+   "poster": "https://images.metahub.space/poster/small/tt15239678/img",
+   "runtime": "167 min",
+   "background": "https://images.metahub.space/background/medium/tt15239678/img",
+   "logo": "https://images.metahub.space/logo/medium/tt15239678/img",
+   "awards": "Won 2 Oscars. 126 wins & 375 nominations total",
+   "popularity": 2.7569266666666667,
+   "id": "tt15239678",
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "releaseInfo": "2024",
+   "trailerStreams": [
+    {
+     "title": "Dune: Part Two",
+     "ytId": "U2Qp5pL3ovA"
+    },
+    {
+     "title": "Dune: Part Two",
+     "ytId": "_YUzQa_1RCE"
+    },
+    {
+     "title": "Dune: Part Two",
+     "ytId": "Way9Dexny3w"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.4",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt15239678"
+    },
+    {
+     "name": "Dune: Part Two",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/dune-part-two-15239678"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "Timothée Chalamet",
+     "category": "Cast",
+     "url": "stremio:///search?search=Timoth%C3%A9e%20Chalamet"
+    },
+    {
+     "name": "Zendaya",
+     "category": "Cast",
+     "url": "stremio:///search?search=Zendaya"
+    },
+    {
+     "name": "Rebecca Ferguson",
+     "category": "Cast",
+     "url": "stremio:///search?search=Rebecca%20Ferguson"
+    },
+    {
+     "name": "Denis Villeneuve",
+     "category": "Writers",
+     "url": "stremio:///search?search=Denis%20Villeneuve"
+    },
+    {
+     "name": "Jon Spaihts",
+     "category": "Writers",
+     "url": "stremio:///search?search=Jon%20Spaihts"
+    },
+    {
+     "name": "Frank Herbert",
+     "category": "Writers",
+     "url": "stremio:///search?search=Frank%20Herbert"
+    },
+    {
+     "name": "Denis Villeneuve",
+     "category": "Directors",
+     "url": "stremio:///search?search=Denis%20Villeneuve"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt15239678",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt21285562",
+   "name": "The Dog Stars",
+   "popularities": {
+    "trakt": 232,
+    "moviedb": 36.2381,
+    "stremio": 1.4421666666666666,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Jacob Elordi",
+    "Margaret Qualley",
+    "Josh Brolin"
+   ],
+   "country": "United Kingdom, United States",
+   "description": "In a post-apocalyptic world, a virus wipes out humanity. Survivors face roaming scavengers called Reapers. Protagonist Hig, a pilot, survived the flu but lost his wife.",
+   "director": [
+    "Ridley Scott"
+   ],
+   "genre": [
+    "Action",
+    "Sci-Fi",
+    "Thriller"
+   ],
+   "imdbRating": "6.2",
+   "released": "2026-08-28T00:00:00.000Z",
+   "slug": "movie/the-dog-stars-21285562",
+   "writer": [
+    "Peter Heller",
+    "Mark L. Smith"
+   ],
+   "year": "2026",
+   "moviedb_id": 1384216,
+   "poster": "https://images.metahub.space/poster/small/tt21285562/img",
+   "runtime": "119 min",
+   "trailers": [
+    {
+     "source": "-xSxaE1ClEE",
+     "type": "Trailer"
+    },
+    {
+     "source": "sVCrTJdNtSs",
+     "type": "Trailer"
+    },
+    {
+     "source": "cmzVY1goqwQ",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt21285562/img",
+   "logo": "https://images.metahub.space/logo/medium/tt21285562/img",
+   "popularity": 1.4421666666666666,
+   "id": "tt21285562",
+   "genres": [
+    "Action",
+    "Sci-Fi",
+    "Thriller"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "The Dog Stars",
+     "ytId": "-xSxaE1ClEE"
+    },
+    {
+     "title": "The Dog Stars",
+     "ytId": "sVCrTJdNtSs"
+    },
+    {
+     "title": "The Dog Stars",
+     "ytId": "cmzVY1goqwQ"
+    }
+   ],
+   "links": [
+    {
+     "name": "6.2",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt21285562"
+    },
+    {
+     "name": "The Dog Stars",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/the-dog-stars-21285562"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Sci-Fi",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Sci-Fi"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Thriller"
+    },
+    {
+     "name": "Jacob Elordi",
+     "category": "Cast",
+     "url": "stremio:///search?search=Jacob%20Elordi"
+    },
+    {
+     "name": "Margaret Qualley",
+     "category": "Cast",
+     "url": "stremio:///search?search=Margaret%20Qualley"
+    },
+    {
+     "name": "Josh Brolin",
+     "category": "Cast",
+     "url": "stremio:///search?search=Josh%20Brolin"
+    },
+    {
+     "name": "Peter Heller",
+     "category": "Writers",
+     "url": "stremio:///search?search=Peter%20Heller"
+    },
+    {
+     "name": "Mark L. Smith",
+     "category": "Writers",
+     "url": "stremio:///search?search=Mark%20L.%20Smith"
+    },
+    {
+     "name": "Ridley Scott",
+     "category": "Directors",
+     "url": "stremio:///search?search=Ridley%20Scott"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt21285562",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "awards": null,
+   "cast": [
+    "Chevy Chase",
+    "Beverly D&apos;Angelo",
+    "Juliette Lewis"
+   ],
+   "country": "United States",
+   "description": "The Griswold family's plans for a big family Christmas predictably turn into a big disaster.",
+   "director": [
+    "Jeremiah S. Chechik"
+   ],
+   "dvdRelease": "2010-12-22T00:00:00.000Z",
+   "genre": [
+    "Comedy"
+   ],
+   "imdbRating": "7.5",
+   "imdb_id": "tt0097958",
+   "moviedb_id": 5825,
+   "name": "National Lampoon's Christmas Vacation",
+   "popularity": 0.8192133333333333,
+   "poster": "https://images.metahub.space/poster/small/tt0097958/img",
+   "released": "1989-12-01T00:00:00.000Z",
+   "runtime": "97 min",
+   "trailers": [
+    {
+     "source": "tLVd4ipC5Lc",
+     "type": "Trailer"
+    }
+   ],
+   "type": "movie",
+   "writer": [
+    "John Hughes"
+   ],
+   "year": "1989",
+   "background": "https://images.metahub.space/background/medium/tt0097958/img",
+   "logo": "https://images.metahub.space/logo/medium/tt0097958/img",
+   "popularities": {
+    "moviedb": 24.5764,
+    "stremio": 0.8192133333333333,
+    "trakt": 156,
+    "stremio_lib": 0
+   },
+   "slug": "movie/national-lampoons-christmas-vacation-0097958",
+   "id": "tt0097958",
+   "genres": [
+    "Comedy"
+   ],
+   "releaseInfo": "1989",
+   "trailerStreams": [
+    {
+     "title": "National Lampoon's Christmas Vacation",
+     "ytId": "tLVd4ipC5Lc"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.5",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt0097958"
+    },
+    {
+     "name": "National Lampoon's Christmas Vacation",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/national-lampoons-christmas-vacation-0097958"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Chevy Chase",
+     "category": "Cast",
+     "url": "stremio:///search?search=Chevy%20Chase"
+    },
+    {
+     "name": "Beverly D&apos;Angelo",
+     "category": "Cast",
+     "url": "stremio:///search?search=Beverly%20D%26apos%3BAngelo"
+    },
+    {
+     "name": "Juliette Lewis",
+     "category": "Cast",
+     "url": "stremio:///search?search=Juliette%20Lewis"
+    },
+    {
+     "name": "John Hughes",
+     "category": "Writers",
+     "url": "stremio:///search?search=John%20Hughes"
+    },
+    {
+     "name": "Jeremiah S. Chechik",
+     "category": "Directors",
+     "url": "stremio:///search?search=Jeremiah%20S.%20Chechik"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt0097958",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt6611324",
+   "name": "The Bodyguard",
+   "popularities": {
+    "trakt": 209,
+    "moviedb": 35.6094,
+    "stremio": 1.18698,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Leighton Meester",
+    "Jared Padalecki",
+    "Andie MacDowell"
+   ],
+   "country": "United States",
+   "description": "A skilled bodyguard is assigned to protect a reclusive movie star from a stalker and must pose as his girlfriend to keep the threat hidden. On his family ranch, the assignment blurs lines as proximity complicates the job.",
+   "director": [
+    "Elizabeth Allen Rosenbaum"
+   ],
+   "genre": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "imdbRating": "",
+   "released": null,
+   "slug": "movie/the-bodyguard-6611324",
+   "writer": [
+    "Erin Cardillo",
+    "Katherine Center",
+    "Richard Keith"
+   ],
+   "year": "2026",
+   "moviedb_id": 1551025,
+   "poster": "https://images.metahub.space/poster/small/tt6611324/img",
+   "runtime": "109 min",
+   "trailers": [
+    {
+     "source": "mFvtVPMa5ak",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt6611324/img",
+   "logo": "https://images.metahub.space/logo/medium/tt6611324/img",
+   "popularity": 1.18698,
+   "id": "tt6611324",
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "The Bodyguard",
+     "ytId": "mFvtVPMa5ak"
+    }
+   ],
+   "links": [
+    {
+     "name": "The Bodyguard",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/the-bodyguard-6611324"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "Romance",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Romance"
+    },
+    {
+     "name": "Leighton Meester",
+     "category": "Cast",
+     "url": "stremio:///search?search=Leighton%20Meester"
+    },
+    {
+     "name": "Jared Padalecki",
+     "category": "Cast",
+     "url": "stremio:///search?search=Jared%20Padalecki"
+    },
+    {
+     "name": "Andie MacDowell",
+     "category": "Cast",
+     "url": "stremio:///search?search=Andie%20MacDowell"
+    },
+    {
+     "name": "Erin Cardillo",
+     "category": "Writers",
+     "url": "stremio:///search?search=Erin%20Cardillo"
+    },
+    {
+     "name": "Katherine Center",
+     "category": "Writers",
+     "url": "stremio:///search?search=Katherine%20Center"
+    },
+    {
+     "name": "Richard Keith",
+     "category": "Writers",
+     "url": "stremio:///search?search=Richard%20Keith"
+    },
+    {
+     "name": "Elizabeth Allen Rosenbaum",
+     "category": "Directors",
+     "url": "stremio:///search?search=Elizabeth%20Allen%20Rosenbaum"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt6611324",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt37287335",
+   "name": "Obsession",
+   "type": "movie",
+   "awards": "10 wins & 13 nominations total",
+   "cast": [
+    "Michael Johnston",
+    "Inde Navarrette",
+    "Cooper Tomlinson"
+   ],
+   "country": "United States",
+   "description": "After breaking the mysterious \"One Wish Willow\" to win his crush's heart, a hopeless romantic finds himself getting exactly what he asked for but soon discovers that some desires come at a dark, sinister price.",
+   "director": [
+    "Curry Barker"
+   ],
+   "genre": [
+    "Horror",
+    "Thriller"
+   ],
+   "imdbRating": "7.8",
+   "released": "2026-05-15T00:00:00.000Z",
+   "slug": "movie/obsession-37287335",
+   "writer": [
+    "Curry Barker"
+   ],
+   "year": "2026",
+   "moviedb_id": 1339713,
+   "popularities": {
+    "moviedb": 58.9424,
+    "stremio": 2.121253333333333,
+    "stremio_lib": 0,
+    "trakt": 157
+   },
+   "poster": "https://images.metahub.space/poster/small/tt37287335/img",
+   "runtime": "109 min",
+   "trailers": [
+    {
+     "source": "gMC8kkwbIQQ",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt37287335/img",
+   "logo": "https://images.metahub.space/logo/medium/tt37287335/img",
+   "popularity": 2.121253333333333,
+   "id": "tt37287335",
+   "genres": [
+    "Horror",
+    "Thriller"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Obsession",
+     "ytId": "gMC8kkwbIQQ"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.8",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt37287335"
+    },
+    {
+     "name": "Obsession",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/obsession-37287335"
+    },
+    {
+     "name": "Horror",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Horror"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Thriller"
+    },
+    {
+     "name": "Michael Johnston",
+     "category": "Cast",
+     "url": "stremio:///search?search=Michael%20Johnston"
+    },
+    {
+     "name": "Inde Navarrette",
+     "category": "Cast",
+     "url": "stremio:///search?search=Inde%20Navarrette"
+    },
+    {
+     "name": "Cooper Tomlinson",
+     "category": "Cast",
+     "url": "stremio:///search?search=Cooper%20Tomlinson"
+    },
+    {
+     "name": "Curry Barker",
+     "category": "Writers",
+     "url": "stremio:///search?search=Curry%20Barker"
+    },
+    {
+     "name": "Curry Barker",
+     "category": "Directors",
+     "url": "stremio:///search?search=Curry%20Barker"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt37287335",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "awards": "2 wins & 9 nominations total",
+   "cast": [
+    "Will Ferrell",
+    "James Caan",
+    "Bob Newhart"
+   ],
+   "country": "United States",
+   "description": "A man raised by Santa's elves travels from the North Pole to New York City to meet his biological father, who doesn't know he exists and is in desperate need of some Christmas spirit.",
+   "director": [
+    "Jon Favreau"
+   ],
+   "dvdRelease": "2015-12-11T00:00:00.000Z",
+   "genre": [
+    "Adventure",
+    "Comedy",
+    "Family"
+   ],
+   "imdbRating": "7.1",
+   "imdb_id": "tt0319343",
+   "moviedb_id": 10719,
+   "name": "Elf",
+   "popularity": 0.8390299999999999,
+   "poster": "https://images.metahub.space/poster/small/tt0319343/img",
+   "released": "2003-11-07T00:00:00.000Z",
+   "runtime": "97 min",
+   "trailers": [
+    {
+     "source": "14o38xfHlXc",
+     "type": "Trailer"
+    },
+    {
+     "source": "BMlmu18gIDM",
+     "type": "Trailer"
+    },
+    {
+     "source": "W4NIrWgRfrA",
+     "type": "Trailer"
+    },
+    {
+     "source": "LMPyILBePfI",
+     "type": "Trailer"
+    },
+    {
+     "source": "GA8EcNisRvA",
+     "type": "Trailer"
+    }
+   ],
+   "type": "movie",
+   "writer": [
+    "David Berenbaum"
+   ],
+   "year": "2003",
+   "background": "https://images.metahub.space/background/medium/tt0319343/img",
+   "logo": "https://images.metahub.space/logo/medium/tt0319343/img",
+   "popularities": {
+    "moviedb": 25.1709,
+    "stremio": 0.8390299999999999,
+    "trakt": 231,
+    "stremio_lib": 0
+   },
+   "slug": "movie/elf-0319343",
+   "id": "tt0319343",
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Family"
+   ],
+   "releaseInfo": "2003",
+   "videos": [],
+   "trailerStreams": [
+    {
+     "title": "Elf",
+     "ytId": "14o38xfHlXc"
+    },
+    {
+     "title": "Elf",
+     "ytId": "BMlmu18gIDM"
+    },
+    {
+     "title": "Elf",
+     "ytId": "W4NIrWgRfrA"
+    },
+    {
+     "title": "Elf",
+     "ytId": "LMPyILBePfI"
+    },
+    {
+     "title": "Elf",
+     "ytId": "GA8EcNisRvA"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.1",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt0319343"
+    },
+    {
+     "name": "Elf",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/elf-0319343"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Family",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Family"
+    },
+    {
+     "name": "Will Ferrell",
+     "category": "Cast",
+     "url": "stremio:///search?search=Will%20Ferrell"
+    },
+    {
+     "name": "James Caan",
+     "category": "Cast",
+     "url": "stremio:///search?search=James%20Caan"
+    },
+    {
+     "name": "Bob Newhart",
+     "category": "Cast",
+     "url": "stremio:///search?search=Bob%20Newhart"
+    },
+    {
+     "name": "David Berenbaum",
+     "category": "Writers",
+     "url": "stremio:///search?search=David%20Berenbaum"
+    },
+    {
+     "name": "Jon Favreau",
+     "category": "Directors",
+     "url": "stremio:///search?search=Jon%20Favreau"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt0319343",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt12042730",
+   "name": "Project Hail Mary",
+   "type": "movie",
+   "cast": [
+    "Ryan Gosling",
+    "Sandra Hüller",
+    "James Ortiz"
+   ],
+   "country": "United States",
+   "description": "A science teacher wakes up alone on a spaceship. As his memory returns, he uncovers a mission to stop a mysterious substance killing Earth's sun, and realizes that an unexpected friendship may be the key.",
+   "director": [
+    "Phil Lord",
+    "Christopher Miller"
+   ],
+   "genre": [
+    "Adventure",
+    "Comedy",
+    "Sci-Fi"
+   ],
+   "imdbRating": "8.2",
+   "released": "2026-03-20T00:00:00.000Z",
+   "slug": "movie/project-hail-mary-12042730",
+   "writer": [
+    "Drew Goddard",
+    "Andy Weir"
+   ],
+   "year": "2026",
+   "moviedb_id": 687163,
+   "popularities": {
+    "moviedb": 71.7763,
+    "stremio": 2.3925433333333337,
+    "stremio_lib": 0,
+    "trakt": 207
+   },
+   "poster": "https://images.metahub.space/poster/small/tt12042730/img",
+   "trailers": [
+    {
+     "source": "Q2UjkMU_ZWQ",
+     "type": "Trailer"
+    },
+    {
+     "source": "NKYea63tQmI",
+     "type": "Trailer"
+    },
+    {
+     "source": "P0XN3-n-2Lo",
+     "type": "Trailer"
+    },
+    {
+     "source": "tvd7UUHzdhA",
+     "type": "Trailer"
+    },
+    {
+     "source": "5VYsnngkS_U",
+     "type": "Trailer"
+    },
+    {
+     "source": "m08TxIsFTRI",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt12042730/img",
+   "logo": "https://images.metahub.space/logo/medium/tt12042730/img",
+   "runtime": "157 min",
+   "awards": "12 wins & 15 nominations total",
+   "popularity": 2.3925433333333337,
+   "id": "tt12042730",
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Sci-Fi"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Project Hail Mary",
+     "ytId": "Q2UjkMU_ZWQ"
+    },
+    {
+     "title": "Project Hail Mary",
+     "ytId": "NKYea63tQmI"
+    },
+    {
+     "title": "Project Hail Mary",
+     "ytId": "P0XN3-n-2Lo"
+    },
+    {
+     "title": "Project Hail Mary",
+     "ytId": "tvd7UUHzdhA"
+    },
+    {
+     "title": "Project Hail Mary",
+     "ytId": "5VYsnngkS_U"
+    },
+    {
+     "title": "Project Hail Mary",
+     "ytId": "m08TxIsFTRI"
+    }
+   ],
+   "links": [
+    {
+     "name": "8.2",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt12042730"
+    },
+    {
+     "name": "Project Hail Mary",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/project-hail-mary-12042730"
+    },
+    {
+     "name": "Adventure",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Adventure"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Sci-Fi",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Sci-Fi"
+    },
+    {
+     "name": "Ryan Gosling",
+     "category": "Cast",
+     "url": "stremio:///search?search=Ryan%20Gosling"
+    },
+    {
+     "name": "Sandra Hüller",
+     "category": "Cast",
+     "url": "stremio:///search?search=Sandra%20H%C3%BCller"
+    },
+    {
+     "name": "James Ortiz",
+     "category": "Cast",
+     "url": "stremio:///search?search=James%20Ortiz"
+    },
+    {
+     "name": "Drew Goddard",
+     "category": "Writers",
+     "url": "stremio:///search?search=Drew%20Goddard"
+    },
+    {
+     "name": "Andy Weir",
+     "category": "Writers",
+     "url": "stremio:///search?search=Andy%20Weir"
+    },
+    {
+     "name": "Phil Lord",
+     "category": "Directors",
+     "url": "stremio:///search?search=Phil%20Lord"
+    },
+    {
+     "name": "Christopher Miller",
+     "category": "Directors",
+     "url": "stremio:///search?search=Christopher%20Miller"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt12042730",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "awards": "2 wins & 12 nominations total",
+   "cast": [
+    "Kate Winslet",
+    "Cameron Diaz",
+    "Jude Law"
+   ],
+   "country": "United States",
+   "description": "Amanda lives in LA and is a movie trailer editor. Iris lives in Surrey and is a journalist. The two decide to swap houses for two weeks at Christmas - both trying to forget their troubled love lives, until love finds them anyway.",
+   "director": [
+    "Nancy Meyers"
+   ],
+   "dvdRelease": "2012-04-16T00:00:00.000Z",
+   "genre": [
+    "Comedy",
+    "Romance"
+   ],
+   "imdbRating": "7.0",
+   "imdb_id": "tt0457939",
+   "moviedb_id": 1581,
+   "name": "The Holiday",
+   "popularity": 1.4027266666666667,
+   "poster": "https://images.metahub.space/poster/small/tt0457939/img",
+   "released": "2006-12-08T00:00:00.000Z",
+   "runtime": "136 min",
+   "trailers": [
+    {
+     "source": "NLVLsyE4uUA",
+     "type": "Trailer"
+    },
+    {
+     "source": "wk9caHO3pW0",
+     "type": "Trailer"
+    }
+   ],
+   "type": "movie",
+   "writer": [
+    "Nancy Meyers"
+   ],
+   "year": "2006",
+   "background": "https://images.metahub.space/background/medium/tt0457939/img",
+   "logo": "https://images.metahub.space/logo/medium/tt0457939/img",
+   "popularities": {
+    "moviedb": 42.0818,
+    "stremio": 1.4027266666666667,
+    "trakt": 146,
+    "stremio_lib": 0
+   },
+   "slug": "movie/the-holiday-0457939",
+   "id": "tt0457939",
+   "genres": [
+    "Comedy",
+    "Romance"
+   ],
+   "releaseInfo": "2006",
+   "videos": [],
+   "trailerStreams": [
+    {
+     "title": "The Holiday",
+     "ytId": "NLVLsyE4uUA"
+    },
+    {
+     "title": "The Holiday",
+     "ytId": "wk9caHO3pW0"
+    }
+   ],
+   "links": [
+    {
+     "name": "7.0",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt0457939"
+    },
+    {
+     "name": "The Holiday",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/the-holiday-0457939"
+    },
+    {
+     "name": "Comedy",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Comedy"
+    },
+    {
+     "name": "Romance",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Romance"
+    },
+    {
+     "name": "Kate Winslet",
+     "category": "Cast",
+     "url": "stremio:///search?search=Kate%20Winslet"
+    },
+    {
+     "name": "Cameron Diaz",
+     "category": "Cast",
+     "url": "stremio:///search?search=Cameron%20Diaz"
+    },
+    {
+     "name": "Jude Law",
+     "category": "Cast",
+     "url": "stremio:///search?search=Jude%20Law"
+    },
+    {
+     "name": "Nancy Meyers",
+     "category": "Writers",
+     "url": "stremio:///search?search=Nancy%20Meyers"
+    },
+    {
+     "name": "Nancy Meyers",
+     "category": "Directors",
+     "url": "stremio:///search?search=Nancy%20Meyers"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt0457939",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt35538033",
+   "name": "Resident Evil",
+   "popularities": {
+    "trakt": 326,
+    "moviedb": 70.9013,
+    "stremio": 2.363376666666667,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Austin Abrams",
+    "Paul Walter Hauser",
+    "Zach Cherry"
+   ],
+   "country": "Germany, United States",
+   "description": "Follows a hapless courier tasked with delivering a package to a remote hospital. He soon finds himself caught in the middle of an outbreak and must fight through hordes of mutated creatures to survive.",
+   "director": [
+    "Zach Cregger"
+   ],
+   "genre": [
+    "Action",
+    "Horror",
+    "Sci-Fi"
+   ],
+   "imdbRating": "",
+   "released": "2026-09-18T00:00:00.000Z",
+   "slug": "movie/resident-evil-35538033",
+   "writer": [
+    "Zach Cregger",
+    "Shay Hatten"
+   ],
+   "year": "2026",
+   "moviedb_id": 1423191,
+   "poster": "https://images.metahub.space/poster/small/tt35538033/img",
+   "runtime": "94 min",
+   "trailers": [
+    {
+     "source": "mNd1gb19A-c",
+     "type": "Trailer"
+    },
+    {
+     "source": "SJPu1spHqfk",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt35538033/img",
+   "logo": "https://images.metahub.space/logo/medium/tt35538033/img",
+   "popularity": 2.363376666666667,
+   "id": "tt35538033",
+   "genres": [
+    "Action",
+    "Horror",
+    "Sci-Fi"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "Resident Evil",
+     "ytId": "mNd1gb19A-c"
+    },
+    {
+     "title": "Resident Evil",
+     "ytId": "SJPu1spHqfk"
+    }
+   ],
+   "links": [
+    {
+     "name": "Resident Evil",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/resident-evil-35538033"
+    },
+    {
+     "name": "Action",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Action"
+    },
+    {
+     "name": "Horror",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Horror"
+    },
+    {
+     "name": "Sci-Fi",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Sci-Fi"
+    },
+    {
+     "name": "Austin Abrams",
+     "category": "Cast",
+     "url": "stremio:///search?search=Austin%20Abrams"
+    },
+    {
+     "name": "Paul Walter Hauser",
+     "category": "Cast",
+     "url": "stremio:///search?search=Paul%20Walter%20Hauser"
+    },
+    {
+     "name": "Zach Cherry",
+     "category": "Cast",
+     "url": "stremio:///search?search=Zach%20Cherry"
+    },
+    {
+     "name": "Zach Cregger",
+     "category": "Writers",
+     "url": "stremio:///search?search=Zach%20Cregger"
+    },
+    {
+     "name": "Shay Hatten",
+     "category": "Writers",
+     "url": "stremio:///search?search=Shay%20Hatten"
+    },
+    {
+     "name": "Zach Cregger",
+     "category": "Directors",
+     "url": "stremio:///search?search=Zach%20Cregger"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt35538033",
+    "hasScheduledVideos": false
+   }
+  },
+  {
+   "imdb_id": "tt36413910",
+   "name": "The Mosquito Bowl",
+   "popularities": {
+    "trakt": 176,
+    "moviedb": 32.0221,
+    "stremio": 1.0674033333333335,
+    "stremio_lib": 0
+   },
+   "type": "movie",
+   "cast": [
+    "Nicholas Galitzine",
+    "Bill Skarsgård",
+    "Ray Nicholson"
+   ],
+   "country": "United States",
+   "description": "After Pearl Harbor, four star college footballers join the Marines. Before facing Okinawa's invasion, they participate in a historic game with legendary players - for many, their final match.",
+   "director": [
+    "Peter Berg"
+   ],
+   "genre": [
+    "Drama",
+    "History",
+    "War"
+   ],
+   "imdbRating": "",
+   "released": null,
+   "slug": "movie/the-mosquito-bowl-36413910",
+   "writer": [
+    "Peter Berg",
+    "Buzz Bissinger",
+    "Mark L. Smith"
+   ],
+   "year": "2026",
+   "moviedb_id": 1458300,
+   "poster": "https://images.metahub.space/poster/small/tt36413910/img",
+   "runtime": "129 min",
+   "trailers": [
+    {
+     "source": "F6YDzPfjH4I",
+     "type": "Trailer"
+    },
+    {
+     "source": "CPFkLjHfKoc",
+     "type": "Trailer"
+    }
+   ],
+   "background": "https://images.metahub.space/background/medium/tt36413910/img",
+   "logo": "https://images.metahub.space/logo/medium/tt36413910/img",
+   "popularity": 1.0674033333333335,
+   "id": "tt36413910",
+   "genres": [
+    "Drama",
+    "History",
+    "War"
+   ],
+   "releaseInfo": "2026",
+   "trailerStreams": [
+    {
+     "title": "The Mosquito Bowl",
+     "ytId": "F6YDzPfjH4I"
+    },
+    {
+     "title": "The Mosquito Bowl",
+     "ytId": "CPFkLjHfKoc"
+    }
+   ],
+   "links": [
+    {
+     "name": "The Mosquito Bowl",
+     "category": "share",
+     "url": "https://www.strem.io/s/movie/the-mosquito-bowl-36413910"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=Drama"
+    },
+    {
+     "name": "History",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=History"
+    },
+    {
+     "name": "War",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/movie/top?genre=War"
+    },
+    {
+     "name": "Nicholas Galitzine",
+     "category": "Cast",
+     "url": "stremio:///search?search=Nicholas%20Galitzine"
+    },
+    {
+     "name": "Bill Skarsgård",
+     "category": "Cast",
+     "url": "stremio:///search?search=Bill%20Skarsg%C3%A5rd"
+    },
+    {
+     "name": "Ray Nicholson",
+     "category": "Cast",
+     "url": "stremio:///search?search=Ray%20Nicholson"
+    },
+    {
+     "name": "Peter Berg",
+     "category": "Writers",
+     "url": "stremio:///search?search=Peter%20Berg"
+    },
+    {
+     "name": "Buzz Bissinger",
+     "category": "Writers",
+     "url": "stremio:///search?search=Buzz%20Bissinger"
+    },
+    {
+     "name": "Mark L. Smith",
+     "category": "Writers",
+     "url": "stremio:///search?search=Mark%20L.%20Smith"
+    },
+    {
+     "name": "Peter Berg",
+     "category": "Directors",
+     "url": "stremio:///search?search=Peter%20Berg"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": "tt36413910",
+    "hasScheduledVideos": false
+   }
+  }
+ ],
+ "hasMore": true,
+ "cacheMaxAge": 14400,
+ "staleRevalidate": 3600,
+ "staleError": 3600
+}

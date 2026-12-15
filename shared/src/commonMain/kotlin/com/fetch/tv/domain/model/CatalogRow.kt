@@ -49,7 +49,7 @@ fun CatalogRow.stableItemKeys(): List<String> {
     val seen = HashMap<String, Int>()
     return items.map { item ->
         val identity = "${item.apiType}:${item.id}"
-        val occurrence = seen.getOrDefault(identity, 0)
+        val occurrence = seen[identity] ?: 0
         seen[identity] = occurrence + 1
         stableItemKey(item, occurrence)
     }

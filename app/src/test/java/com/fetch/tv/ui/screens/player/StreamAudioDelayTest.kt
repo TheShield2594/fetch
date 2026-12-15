@@ -3,15 +3,14 @@ package com.fetch.tv.ui.screens.player
 import com.fetch.tv.data.mapper.toDomain
 import com.fetch.tv.data.remote.dto.BehaviorHintsDto
 import com.fetch.tv.data.remote.dto.StreamResponseDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.domain.model.toStreamAudioDelayMs
-import com.squareup.moshi.Moshi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamAudioDelayTest {
 
-    private val streamResponseAdapter = Moshi.Builder().build().adapter(StreamResponseDto::class.java)
 
     // --- AudioDelayParts: total ---
 
@@ -154,7 +153,7 @@ class StreamAudioDelayTest {
             ]}
         """.trimIndent()
 
-        val delays = requireNotNull(streamResponseAdapter.fromJson(json)?.streams)
+        val delays = requireNotNull(addonJson.decodeFromString<StreamResponseDto>(json).streams)
             .map { it.behaviorHints?.toDomain()?.audioDelayMs }
 
         assertEquals(listOf(1_250, 1_251, -400, AUDIO_DELAY_MAX_MS, null, null), delays)

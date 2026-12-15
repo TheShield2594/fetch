@@ -5,9 +5,9 @@ import com.fetch.tv.core.network.NetworkResult
 import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.data.remote.api.AddonApi
 import com.fetch.tv.data.remote.dto.CatalogResponseDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
-import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -22,9 +22,9 @@ import retrofit2.Response
 class CatalogRepositoryTypeTest {
     @Test
     fun `initial and paginated requests retain advertised Series type`() = runTest {
-        val response = Moshi.Builder().build()
-            .adapter(CatalogResponseDto::class.java)
-            .fromJson("""{"metas":[{"id":"tt1","type":"series","name":"A show"}]}""")!!
+        val response = addonJson.decodeFromString<CatalogResponseDto>(
+            """{"metas":[{"id":"tt1","type":"series","name":"A show"}]}"""
+        )
         val requestedUrls = mutableListOf<String>()
         val api = mockk<AddonApi>()
         coEvery { api.getCatalog(capture(requestedUrls)) } returns Response.success(response)

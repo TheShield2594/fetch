@@ -6,12 +6,12 @@ import com.fetch.tv.core.streams.supportsResource
 import com.fetch.tv.data.mapper.toDomain
 import com.fetch.tv.data.mapper.toDomainOrNull
 import com.fetch.tv.data.remote.api.AddonApi
+import com.fetch.tv.data.remote.api.addonConverterFactory
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Stream
-import com.squareup.moshi.Moshi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +24,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
-import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
 /** One addon's answer to a stream request: its streams, or why it gave none. */
@@ -211,7 +210,7 @@ class AddonClient(private val api: AddonApi) {
                 // Every AddonApi call passes a full @Url, so this is never used.
                 .baseUrl("https://placeholder.invalid/")
                 .client(httpClient)
-                .addConverterFactory(MoshiConverterFactory.create(Moshi.Builder().build()))
+                .addConverterFactory(addonConverterFactory())
                 .build()
             return AddonClient(retrofit.create(AddonApi::class.java))
         }

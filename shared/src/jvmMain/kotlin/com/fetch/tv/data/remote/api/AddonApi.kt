@@ -1,6 +1,7 @@
 package com.fetch.tv.data.remote.api
 
 import com.fetch.tv.data.remote.dto.AddonManifestDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.data.remote.dto.CatalogResponseDto
 import com.fetch.tv.data.remote.dto.MetaResponseDto
 import com.fetch.tv.data.remote.dto.StreamResponseDto
@@ -10,6 +11,11 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Url
 
+/**
+ * The Stremio addon protocol over Retrofit. Build it with [addonConverterFactory]: the DTOs are
+ * kotlinx.serialization classes read with [addonJson]'s Moshi-compatible rules, and no Moshi
+ * adapter exists for them.
+ */
 interface AddonApi {
 
     @GET

@@ -1,0 +1,1298 @@
+{
+ "metas": [
+  {
+   "imdb_id": "tt36475261",
+   "name": "Pride and Prejudice",
+   "popularities": {
+    "trakt": 666,
+    "moviedb": 33.9809,
+    "stremio": 1.1326966666666667,
+    "stremio_lib": 0
+   },
+   "type": "series",
+   "cast": [
+    "Emma Corrin",
+    "Jack Lowden",
+    "Olivia Colman"
+   ],
+   "country": "United Kingdom",
+   "description": "Elizabeth Bennet and wealthy landowner Fitzwilliam Darcy navigate pride and prejudice as obstacles in their complex relationship before finding love and marriage.",
+   "genre": [
+    "Drama",
+    "Romance"
+   ],
+   "imdbRating": "",
+   "released": "2026-12-03T00:00:00.000Z",
+   "slug": "series/pride-and-prejudice-36475261",
+   "writer": [
+    "Dolly Alderton"
+   ],
+   "year": "2026–",
+   "runtime": "53 min",
+   "status": "Ended",
+   "tvdb_id": 462458,
+   "moviedb_id": 288672,
+   "poster": "https://images.metahub.space/poster/small/tt36475261/img",
+   "trailers": [
+    {
+     "source": "_A8hp6afV-0",
+     "type": "Trailer"
+    },
+    {
+     "source": "KuRYRhP6kag",
+     "type": "Trailer"
+    }
+   ],
+   "director": [],
+   "background": "https://images.metahub.space/background/medium/tt36475261/img",
+   "logo": "https://images.metahub.space/logo/medium/tt36475261/img",
+   "popularity": 1.1326966666666667,
+   "id": "tt36475261",
+   "videos": [
+    {
+     "name": "Episode 1",
+     "season": 1,
+     "number": 1,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11077173,
+     "rating": 0,
+     "overview": "Netherfield Park is let at last. While new tenant Mr. Bingley charms gentle Jane Bennet, his arrogant companion Mr. Darcy insults one of her sisters.",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/1/w780.jpg",
+     "id": "tt36475261:1:1",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 1,
+     "description": "Netherfield Park is let at last. While new tenant Mr. Bingley charms gentle Jane Bennet, his arrogant companion Mr. Darcy insults one of her sisters."
+    },
+    {
+     "name": "Episode 2",
+     "season": 1,
+     "number": 2,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11982158,
+     "rating": 0,
+     "overview": "An unwelcome visitor and a dashing officer cause a stir among the sisters. Elizabeth hears a shocking secret — and gets an even more surprising offer.",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/2/w780.jpg",
+     "id": "tt36475261:1:2",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 2,
+     "description": "An unwelcome visitor and a dashing officer cause a stir among the sisters. Elizabeth hears a shocking secret — and gets an even more surprising offer."
+    },
+    {
+     "name": "Episode 3",
+     "season": 1,
+     "number": 3,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11982159,
+     "rating": 0,
+     "overview": "Elizabeth is shaken by her friend's choice in husband, but agrees to visit her new home — where she bumps into Mr. Darcy, who has a question to ask her.",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/3/w780.jpg",
+     "id": "tt36475261:1:3",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 3,
+     "description": "Elizabeth is shaken by her friend's choice in husband, but agrees to visit her new home — where she bumps into Mr. Darcy, who has a question to ask her."
+    },
+    {
+     "name": "Episode 4",
+     "season": 1,
+     "number": 4,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11982160,
+     "rating": 0,
+     "overview": "While one of her sisters longs for summer by the sea, Elizabeth embarks on a trip with the Gardiners and becomes dazzled by the beauties of Derbyshire.",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/4/w780.jpg",
+     "id": "tt36475261:1:4",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 4,
+     "description": "While one of her sisters longs for summer by the sea, Elizabeth embarks on a trip with the Gardiners and becomes dazzled by the beauties of Derbyshire."
+    },
+    {
+     "name": "Episode 5",
+     "season": 1,
+     "number": 5,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11982161,
+     "rating": 0,
+     "overview": "A gamble from Lydia could cost her family everything. As the Bennets scramble to pick up the pieces, Elizabeth is wracked with regret for not speaking up.",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/5/w780.jpg",
+     "id": "tt36475261:1:5",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 5,
+     "description": "A gamble from Lydia could cost her family everything. As the Bennets scramble to pick up the pieces, Elizabeth is wracked with regret for not speaking up."
+    },
+    {
+     "name": "Episode 6",
+     "season": 1,
+     "number": 6,
+     "firstAired": "2026-12-03T08:00:00.000Z",
+     "tvdb_id": 11982162,
+     "rating": 0,
+     "overview": "The Bennets disagree about welcoming the bride home. As Darcy and Bingley return to Longbourn, will any of the sisters get their happily ever after?",
+     "thumbnail": "https://episodes.metahub.space/tt36475261/1/6/w780.jpg",
+     "id": "tt36475261:1:6",
+     "released": "2026-12-03T08:00:00.000Z",
+     "episode": 6,
+     "description": "The Bennets disagree about welcoming the bride home. As Darcy and Bingley return to Longbourn, will any of the sisters get their happily ever after?"
+    }
+   ],
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "releaseInfo": "2026–",
+   "trailerStreams": [
+    {
+     "title": "Pride and Prejudice",
+     "ytId": "_A8hp6afV-0"
+    },
+    {
+     "title": "Pride and Prejudice",
+     "ytId": "KuRYRhP6kag"
+    }
+   ],
+   "links": [
+    {
+     "name": "Pride and Prejudice",
+     "category": "share",
+     "url": "https://www.strem.io/s/series/pride-and-prejudice-36475261"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Drama"
+    },
+    {
+     "name": "Romance",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Romance"
+    },
+    {
+     "name": "Emma Corrin",
+     "category": "Cast",
+     "url": "stremio:///search?search=Emma%20Corrin"
+    },
+    {
+     "name": "Jack Lowden",
+     "category": "Cast",
+     "url": "stremio:///search?search=Jack%20Lowden"
+    },
+    {
+     "name": "Olivia Colman",
+     "category": "Cast",
+     "url": "stremio:///search?search=Olivia%20Colman"
+    },
+    {
+     "name": "Dolly Alderton",
+     "category": "Writers",
+     "url": "stremio:///search?search=Dolly%20Alderton"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": null,
+    "hasScheduledVideos": true
+   }
+  },
+  {
+   "imdb_id": "tt31614143",
+   "name": "The Murder of JonBenét Ramsey",
+   "popularities": {
+    "trakt": 1149,
+    "moviedb": 9.6862,
+    "stremio": 0.3228733333333333,
+    "stremio_lib": 0
+   },
+   "type": "series",
+   "cast": [
+    "Melissa McCarthy",
+    "Clive Owen",
+    "Alison Pill"
+   ],
+   "country": "United States",
+   "description": "A wealthy couple's seemingly idyllic life crumbles when disaster strikes on Christmas 1996. The series examines their relationship, parenting, and the carefully constructed image of perfection they maintained before everything cha...",
+   "genre": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "imdbRating": "",
+   "released": null,
+   "slug": "series/the-murder-of-jonbent-ramsey-31614143",
+   "writer": [
+    "Richard LaGravenese",
+    "Harrison Query",
+    "Tommy Wallach"
+   ],
+   "year": "2026–",
+   "runtime": "55 min",
+   "status": "Ended",
+   "tvdb_id": 454159,
+   "moviedb_id": 270596,
+   "poster": "https://images.metahub.space/poster/small/tt31614143/img",
+   "trailers": [
+    {
+     "source": "3cSNBmJxHhg",
+     "type": "Trailer"
+    }
+   ],
+   "director": [],
+   "popularity": 0.3228733333333333,
+   "logo": "https://images.metahub.space/logo/medium/tt31614143/img",
+   "background": "https://images.metahub.space/background/medium/tt31614143/img",
+   "id": "tt31614143",
+   "videos": [
+    {
+     "name": "Episode 1",
+     "season": 1,
+     "number": 1,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 10678798,
+     "rating": 0,
+     "overview": "On the morning of Dec. 26, 1996, Patsy and John Ramsey wake to the horror of their daughter missing and a ransom note left inside their home.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/1/w780.jpg",
+     "id": "tt31614143:1:1",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 1,
+     "description": "On the morning of Dec. 26, 1996, Patsy and John Ramsey wake to the horror of their daughter missing and a ransom note left inside their home."
+    },
+    {
+     "name": "Episode 2",
+     "season": 1,
+     "number": 2,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 11985006,
+     "rating": 0,
+     "overview": "As the police begin interviewing witnesses, the media catches wind of JonBenét's murder and the investigation morphs into a painfully public story.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/2/w780.jpg",
+     "id": "tt31614143:1:2",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 2,
+     "description": "As the police begin interviewing witnesses, the media catches wind of JonBenét's murder and the investigation morphs into a painfully public story."
+    },
+    {
+     "name": "Episode 3",
+     "season": 1,
+     "number": 3,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 11985007,
+     "rating": 0,
+     "overview": "With the investigation entering its second week, the police focus on Patsy and John as suspects. Shane gets illicit access to a vital clue.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/3/w780.jpg",
+     "id": "tt31614143:1:3",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 3,
+     "description": "With the investigation entering its second week, the police focus on Patsy and John as suspects. Shane gets illicit access to a vital clue."
+    },
+    {
+     "name": "Episode 4",
+     "season": 1,
+     "number": 4,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 11985008,
+     "rating": 0,
+     "overview": "After months pass without a suspect to charge, detective Lou Smit joins the investigation and follows a new lead that advances the home-invasion theory.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/4/w780.jpg",
+     "id": "tt31614143:1:4",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 4,
+     "description": "After months pass without a suspect to charge, detective Lou Smit joins the investigation and follows a new lead that advances the home-invasion theory."
+    },
+    {
+     "name": "Episode 5",
+     "season": 1,
+     "number": 5,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 11985009,
+     "rating": 0,
+     "overview": "John and Patsy finally consent to an interrogation in April 1997. But their answers only widen the rift between Boulder police and the D.A.'s office.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/5/w780.jpg",
+     "id": "tt31614143:1:5",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 5,
+     "description": "John and Patsy finally consent to an interrogation in April 1997. But their answers only widen the rift between Boulder police and the D.A.'s office."
+    },
+    {
+     "name": "Episode 6",
+     "season": 1,
+     "number": 6,
+     "firstAired": "2026-12-10T08:00:00.000Z",
+     "tvdb_id": 11985010,
+     "rating": 0,
+     "overview": "Under public pressure, D.A. Alex Hunter calls a grand jury as resignations reshape Boulder PD — and the Ramseys spend years reckoning with the aftermath.",
+     "thumbnail": "https://episodes.metahub.space/tt31614143/1/6/w780.jpg",
+     "id": "tt31614143:1:6",
+     "released": "2026-12-10T08:00:00.000Z",
+     "episode": 6,
+     "description": "Under public pressure, D.A. Alex Hunter calls a grand jury as resignations reshape Boulder PD — and the Ramseys spend years reckoning with the aftermath."
+    }
+   ],
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "releaseInfo": "2026–",
+   "trailerStreams": [
+    {
+     "title": "The Murder of JonBenét Ramsey",
+     "ytId": "3cSNBmJxHhg"
+    }
+   ],
+   "links": [
+    {
+     "name": "The Murder of JonBenét Ramsey",
+     "category": "share",
+     "url": "https://www.strem.io/s/series/the-murder-of-jonbent-ramsey-31614143"
+    },
+    {
+     "name": "Crime",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Crime"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Drama"
+    },
+    {
+     "name": "Mystery",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Mystery"
+    },
+    {
+     "name": "Melissa McCarthy",
+     "category": "Cast",
+     "url": "stremio:///search?search=Melissa%20McCarthy"
+    },
+    {
+     "name": "Clive Owen",
+     "category": "Cast",
+     "url": "stremio:///search?search=Clive%20Owen"
+    },
+    {
+     "name": "Alison Pill",
+     "category": "Cast",
+     "url": "stremio:///search?search=Alison%20Pill"
+    },
+    {
+     "name": "Richard LaGravenese",
+     "category": "Writers",
+     "url": "stremio:///search?search=Richard%20LaGravenese"
+    },
+    {
+     "name": "Harrison Query",
+     "category": "Writers",
+     "url": "stremio:///search?search=Harrison%20Query"
+    },
+    {
+     "name": "Tommy Wallach",
+     "category": "Writers",
+     "url": "stremio:///search?search=Tommy%20Wallach"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": null,
+    "hasScheduledVideos": true
+   }
+  },
+  {
+   "imdb_id": "tt33043892",
+   "name": "Dexter: Resurrection",
+   "type": "series",
+   "cast": [
+    "Michael C. Hall",
+    "Uma Thurman",
+    "Ntare Guma Mbaho Mwine"
+   ],
+   "country": "United States",
+   "description": "Dexter Morgan awakens from a coma and sets out for New York City, determined to find Harrison and make things right. But when Miami Metro's Angel Batista arrives with questions, Dexter realizes his past is catching up to him fast.",
+   "imdbRating": "9.0",
+   "released": "2025-07-11T00:00:00.000Z",
+   "slug": "series/dexter-resurrection-33043892",
+   "writer": [
+    "Clyde Phillips"
+   ],
+   "year": "2025–",
+   "runtime": "53 min",
+   "status": "Continuing",
+   "tvdb_id": 452595,
+   "moviedb_id": 259909,
+   "popularities": {
+    "moviedb": 103.4545,
+    "stremio": 3.4484833333333333,
+    "stremio_lib": 0,
+    "trakt": 6346
+   },
+   "poster": "https://images.metahub.space/poster/small/tt33043892/img",
+   "trailers": [
+    {
+     "source": "84o1Q6fB20k",
+     "type": "Trailer"
+    }
+   ],
+   "director": [],
+   "genre": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "background": "https://images.metahub.space/background/medium/tt33043892/img",
+   "logo": "https://images.metahub.space/logo/medium/tt33043892/img",
+   "awards": "3 wins & 12 nominations total",
+   "popularity": 3.4484833333333333,
+   "id": "tt33043892",
+   "videos": [
+    {
+     "name": "A Beating Heart...",
+     "season": 1,
+     "number": 1,
+     "firstAired": "2025-07-14T04:00:00.000Z",
+     "tvdb_id": 10607376,
+     "rating": 0,
+     "overview": "Dexter Morgan awakens from a ten-week coma. As he begins a painful recovery and learns Harrison has fled to NYC, both father and son are drawn closer to confronting the darkness they’ve tried to escape.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/1/w780.jpg",
+     "id": "tt33043892:1:1",
+     "released": "2025-07-14T04:00:00.000Z",
+     "episode": 1,
+     "description": "Dexter Morgan awakens from a ten-week coma. As he begins a painful recovery and learns Harrison has fled to NYC, both father and son are drawn closer to confronting the darkness they’ve tried to escape."
+    },
+    {
+     "name": "Camera Shy",
+     "season": 1,
+     "number": 2,
+     "firstAired": "2025-07-14T04:00:00.000Z",
+     "tvdb_id": 11088742,
+     "rating": 0,
+     "overview": "Dexter embeds himself in New York's ride-share community to track down a serial killer. Meanwhile, Harrison spirals from the guilt of a violent outburst.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/2/w780.jpg",
+     "id": "tt33043892:1:2",
+     "released": "2025-07-14T04:00:00.000Z",
+     "episode": 2,
+     "description": "Dexter embeds himself in New York's ride-share community to track down a serial killer. Meanwhile, Harrison spirals from the guilt of a violent outburst."
+    },
+    {
+     "name": "Backseat Driver",
+     "season": 1,
+     "number": 3,
+     "firstAired": "2025-07-21T04:00:00.000Z",
+     "tvdb_id": 11088743,
+     "rating": 0,
+     "overview": "As Dexter sets his sights on tracking down a serial killer, he must carefully balance Blessing Kamara’s attempts to help get him acclimated to the ride-share driver lifestyle. Meanwhile, Harrison is drawn deeper into the police investigation.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/3/w780.jpg",
+     "id": "tt33043892:1:3",
+     "released": "2025-07-21T04:00:00.000Z",
+     "episode": 3,
+     "description": "As Dexter sets his sights on tracking down a serial killer, he must carefully balance Blessing Kamara’s attempts to help get him acclimated to the ride-share driver lifestyle. Meanwhile, Harrison is drawn deeper into the police investigation."
+    },
+    {
+     "name": "Call Me Red",
+     "season": 1,
+     "number": 4,
+     "firstAired": "2025-07-28T04:00:00.000Z",
+     "tvdb_id": 11088744,
+     "rating": 0,
+     "overview": "Dexter attends a mysterious gathering, hosted by a highly influential figure with macabre ambitions. Harrison continues to struggle with mounting guilt and pressure at work, just as Angel Batista arrives in New York City.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/4/w780.jpg",
+     "id": "tt33043892:1:4",
+     "released": "2025-07-28T04:00:00.000Z",
+     "episode": 4,
+     "description": "Dexter attends a mysterious gathering, hosted by a highly influential figure with macabre ambitions. Harrison continues to struggle with mounting guilt and pressure at work, just as Angel Batista arrives in New York City."
+    },
+    {
+     "name": "Murder Horny",
+     "season": 1,
+     "number": 5,
+     "firstAired": "2025-08-04T04:00:00.000Z",
+     "tvdb_id": 11148584,
+     "rating": 0,
+     "overview": "An encounter pushes Harrison further into his own darkness, escalating his fear of arrest. Meanwhile, as Batista closes in, Dexter pursues a dangerous connection with a seductive killer, believing they operate under a similar code.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/5/w780.jpg",
+     "id": "tt33043892:1:5",
+     "released": "2025-08-04T04:00:00.000Z",
+     "episode": 5,
+     "description": "An encounter pushes Harrison further into his own darkness, escalating his fear of arrest. Meanwhile, as Batista closes in, Dexter pursues a dangerous connection with a seductive killer, believing they operate under a similar code."
+    },
+    {
+     "name": "Cats & Mouse",
+     "season": 1,
+     "number": 6,
+     "firstAired": "2025-08-11T04:00:00.000Z",
+     "tvdb_id": 11148610,
+     "rating": 0,
+     "overview": "As Dexter closes in on a narcissistic murderer, Harrison faces a crisis of identity while trying to find his place in the world. Meanwhile, Batista pursues the connection between the Bay Harbor Butcher and the recent killings in NYC.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/6/w780.jpg",
+     "id": "tt33043892:1:6",
+     "released": "2025-08-11T04:00:00.000Z",
+     "episode": 6,
+     "description": "As Dexter closes in on a narcissistic murderer, Harrison faces a crisis of identity while trying to find his place in the world. Meanwhile, Batista pursues the connection between the Bay Harbor Butcher and the recent killings in NYC."
+    },
+    {
+     "name": "Course Correction",
+     "season": 1,
+     "number": 7,
+     "firstAired": "2025-08-18T04:00:00.000Z",
+     "tvdb_id": 11167528,
+     "rating": 0,
+     "overview": "Dexter, at a remote retreat, discovers unsettling information about Gareth. Meanwhile, Harrison contemplates his future.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/7/w780.jpg",
+     "id": "tt33043892:1:7",
+     "released": "2025-08-18T04:00:00.000Z",
+     "episode": 7,
+     "description": "Dexter, at a remote retreat, discovers unsettling information about Gareth. Meanwhile, Harrison contemplates his future."
+    },
+    {
+     "name": "The Kill Room Where It Happens",
+     "season": 1,
+     "number": 8,
+     "firstAired": "2025-08-25T04:00:00.000Z",
+     "tvdb_id": 11167529,
+     "rating": 0,
+     "overview": "Dexter redirects his attention as a way to step up as a father. Meanwhile, Prater uncovers information that could put Harrison in serious danger.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/8/w780.jpg",
+     "id": "tt33043892:1:8",
+     "released": "2025-08-25T04:00:00.000Z",
+     "episode": 8,
+     "description": "Dexter redirects his attention as a way to step up as a father. Meanwhile, Prater uncovers information that could put Harrison in serious danger."
+    },
+    {
+     "name": "Touched By An Ángel",
+     "season": 1,
+     "number": 9,
+     "firstAired": "2025-09-01T04:00:00.000Z",
+     "tvdb_id": 11167530,
+     "rating": 0,
+     "overview": "Prater and Charley reveal they know a critical piece of information, forcing Dexter to go to extreme lengths.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/9/w780.jpg",
+     "id": "tt33043892:1:9",
+     "released": "2025-09-01T04:00:00.000Z",
+     "episode": 9,
+     "description": "Prater and Charley reveal they know a critical piece of information, forcing Dexter to go to extreme lengths."
+    },
+    {
+     "name": "And Justice For All...",
+     "season": 1,
+     "number": 10,
+     "firstAired": "2025-09-08T04:00:00.000Z",
+     "tvdb_id": 11167531,
+     "rating": 0,
+     "overview": "Charley’s allegiance to Prater is pushed to its limit. Dexter and Harrison find themselves facing the consequences of their darkness.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/1/10/w780.jpg",
+     "id": "tt33043892:1:10",
+     "released": "2025-09-08T04:00:00.000Z",
+     "episode": 10,
+     "description": "Charley’s allegiance to Prater is pushed to its limit. Dexter and Harrison find themselves facing the consequences of their darkness."
+    },
+    {
+     "name": "Risky Business",
+     "season": 2,
+     "number": 1,
+     "firstAired": "2026-11-02T04:00:00.000Z",
+     "tvdb_id": 11872315,
+     "rating": 0,
+     "overview": "Dexter manages to track down some of the remaining serial killers from Prater's vault but struggles to find purpose beyond the hunt. As Harrison begins his NYPD career, a media-savvy murderer emerges and puts the city on edge.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/1/w780.jpg",
+     "id": "tt33043892:2:1",
+     "released": "2026-11-02T04:00:00.000Z",
+     "episode": 1,
+     "description": "Dexter manages to track down some of the remaining serial killers from Prater's vault but struggles to find purpose beyond the hunt. As Harrison begins his NYPD career, a media-savvy murderer emerges and puts the city on edge."
+    },
+    {
+     "name": "Fallen",
+     "season": 2,
+     "number": 2,
+     "firstAired": "2026-11-09T04:00:00.000Z",
+     "tvdb_id": 11872316,
+     "rating": 0,
+     "overview": "Still navigating his mid-life crisis, Dexter finds no comfort as the Five Borough Killer captivates New York. Meanwhile, Harrison starts his first day at NYPD Homicide, while an unexpected ally and a familiar face complicate Dexter's next hunt.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/2/w780.jpg",
+     "id": "tt33043892:2:2",
+     "released": "2026-11-09T04:00:00.000Z",
+     "episode": 2,
+     "description": "Still navigating his mid-life crisis, Dexter finds no comfort as the Five Borough Killer captivates New York. Meanwhile, Harrison starts his first day at NYPD Homicide, while an unexpected ally and a familiar face complicate Dexter's next hunt."
+    },
+    {
+     "name": "Live Free and Die",
+     "season": 2,
+     "number": 3,
+     "firstAired": "2026-11-16T04:00:00.000Z",
+     "tvdb_id": 11872317,
+     "rating": 0,
+     "overview": "Dexter closes in on a ruthless killer terrorizing the city, but a fleeting clue is all he has to go on; as Harrison settles into his new role at NYPD Homicide, mounting pressure, old rivals and dangerous suspects threaten to derail the hunt.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/3/w780.jpg",
+     "id": "tt33043892:2:3",
+     "released": "2026-11-16T04:00:00.000Z",
+     "episode": 3,
+     "description": "Dexter closes in on a ruthless killer terrorizing the city, but a fleeting clue is all he has to go on; as Harrison settles into his new role at NYPD Homicide, mounting pressure, old rivals and dangerous suspects threaten to derail the hunt."
+    },
+    {
+     "name": "Young Blood",
+     "season": 2,
+     "number": 4,
+     "firstAired": "2026-11-23T04:00:00.000Z",
+     "tvdb_id": 11872318,
+     "rating": 0,
+     "overview": "Dexter encounters a young killer tied to a notorious legacy and must decide whether the Code still applies; as Harrison proves himself in the field, a serial predator keeps New York on edge and a surprising arrival threatens to upend Dexter's plans.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/4/w780.jpg",
+     "id": "tt33043892:2:4",
+     "released": "2026-11-23T04:00:00.000Z",
+     "episode": 4,
+     "description": "Dexter encounters a young killer tied to a notorious legacy and must decide whether the Code still applies; as Harrison proves himself in the field, a serial predator keeps New York on edge and a surprising arrival threatens to upend Dexter's plans."
+    },
+    {
+     "name": "Out of the Past",
+     "season": 2,
+     "number": 5,
+     "firstAired": "2026-11-30T04:00:00.000Z",
+     "tvdb_id": 11893684,
+     "rating": 0,
+     "overview": "A familiar face from Dexter's past resurfaces, challenging his beliefs and reshaping his next move; as Harrison takes on greater responsibility within the NYPD, the hunt for the Five Borough Killer intensifies across New York.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/5/w780.jpg",
+     "id": "tt33043892:2:5",
+     "released": "2026-11-30T04:00:00.000Z",
+     "episode": 5,
+     "description": "A familiar face from Dexter's past resurfaces, challenging his beliefs and reshaping his next move; as Harrison takes on greater responsibility within the NYPD, the hunt for the Five Borough Killer intensifies across New York."
+    },
+    {
+     "name": "Panic Attack",
+     "season": 2,
+     "number": 6,
+     "firstAired": "2026-12-07T04:00:00.000Z",
+     "tvdb_id": 11894495,
+     "rating": 0,
+     "overview": "Dexter plays a dangerous game with the New York Ripper while Harrison finds himself pulled deeper into a dangerous assignment. As fear spreads across the city, the Five Borough Killer strikes again and raises the stakes for everyone.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/6/w780.jpg",
+     "id": "tt33043892:2:6",
+     "released": "2026-12-07T04:00:00.000Z",
+     "episode": 6,
+     "description": "Dexter plays a dangerous game with the New York Ripper while Harrison finds himself pulled deeper into a dangerous assignment. As fear spreads across the city, the Five Borough Killer strikes again and raises the stakes for everyone."
+    },
+    {
+     "name": "Game On",
+     "season": 2,
+     "number": 7,
+     "firstAired": "2026-12-14T04:00:00.000Z",
+     "tvdb_id": 11894496,
+     "rating": 0,
+     "overview": "Dexter inserts himself into the hunt for the Five Borough Killer, sparking a treacherous game of cat and mouse; Harrison helps Fiona navigate a personal crisis that threatens to reshape her future.",
+     "thumbnail": "https://episodes.metahub.space/tt33043892/2/7/w780.jpg",
+     "id": "tt33043892:2:7",
+     "released": "2026-12-14T04:00:00.000Z",
+     "episode": 7,
+     "description": "Dexter inserts himself into the hunt for the Five Borough Killer, sparking a treacherous game of cat and mouse; Harrison helps Fiona navigate a personal crisis that threatens to reshape her future."
+    }
+   ],
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "releaseInfo": "2025–",
+   "trailerStreams": [
+    {
+     "title": "Dexter: Resurrection",
+     "ytId": "84o1Q6fB20k"
+    }
+   ],
+   "links": [
+    {
+     "name": "9.0",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt33043892"
+    },
+    {
+     "name": "Dexter: Resurrection",
+     "category": "share",
+     "url": "https://www.strem.io/s/series/dexter-resurrection-33043892"
+    },
+    {
+     "name": "Crime",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Crime"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Drama"
+    },
+    {
+     "name": "Mystery",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Mystery"
+    },
+    {
+     "name": "Michael C. Hall",
+     "category": "Cast",
+     "url": "stremio:///search?search=Michael%20C.%20Hall"
+    },
+    {
+     "name": "Uma Thurman",
+     "category": "Cast",
+     "url": "stremio:///search?search=Uma%20Thurman"
+    },
+    {
+     "name": "Ntare Guma Mbaho Mwine",
+     "category": "Cast",
+     "url": "stremio:///search?search=Ntare%20Guma%20Mbaho%20Mwine"
+    },
+    {
+     "name": "Clyde Phillips",
+     "category": "Writers",
+     "url": "stremio:///search?search=Clyde%20Phillips"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": null,
+    "hasScheduledVideos": true
+   }
+  },
+  {
+   "imdb_id": "tt26598805",
+   "name": "Nocturne",
+   "popularities": {
+    "trakt": 2412,
+    "moviedb": 56.5982,
+    "stremio": 1.8866066666666665,
+    "stremio_lib": 0
+   },
+   "type": "series",
+   "cast": [
+    "Liev Schreiber",
+    "Zazie Beetz",
+    "Stephen Graham"
+   ],
+   "country": "United States",
+   "description": "Ex-soldier Jonah Lynn leaves Philadelphia for a quiet life. When serial killer Jurek Walter threatens his new home and family, Jonah must protect them, even as he sends his FBI agent daughter Saga to track the killer's last victim.",
+   "genre": [
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "imdbRating": "",
+   "released": "2026-10-30T00:00:00.000Z",
+   "slug": "series/nocturne-26598805",
+   "year": "2026–",
+   "runtime": "47 min",
+   "status": "Continuing",
+   "tvdb_id": 430654,
+   "moviedb_id": 292741,
+   "poster": "https://images.metahub.space/poster/small/tt26598805/img",
+   "trailers": [
+    {
+     "source": "AaEy1f2Dgys",
+     "type": "Trailer"
+    }
+   ],
+   "director": [],
+   "writer": [],
+   "background": "https://images.metahub.space/background/medium/tt26598805/img",
+   "logo": "https://images.metahub.space/logo/medium/tt26598805/img",
+   "popularity": 1.8866066666666665,
+   "id": "tt26598805",
+   "videos": [
+    {
+     "name": "Lazarus, Come Forth!",
+     "season": 1,
+     "number": 1,
+     "firstAired": "2026-10-30T08:00:00.000Z",
+     "tvdb_id": 9597230,
+     "rating": 0,
+     "overview": "A missing boy returns home after three years, reigniting a frantic search for his sister.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/1/w780.jpg",
+     "id": "tt26598805:1:1",
+     "released": "2026-10-30T08:00:00.000Z",
+     "episode": 1,
+     "description": "A missing boy returns home after three years, reigniting a frantic search for his sister."
+    },
+    {
+     "name": "For Such a Time as This",
+     "season": 1,
+     "number": 2,
+     "firstAired": "2026-10-30T08:00:00.000Z",
+     "tvdb_id": 12055916,
+     "rating": 0,
+     "overview": "The discovery of an old accomplice throws a wrench in the case. Saga volunteers to go undercover.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/2/w780.jpg",
+     "id": "tt26598805:1:2",
+     "released": "2026-10-30T08:00:00.000Z",
+     "episode": 2,
+     "description": "The discovery of an old accomplice throws a wrench in the case. Saga volunteers to go undercover."
+    },
+    {
+     "name": "Eyes on the Inside",
+     "season": 1,
+     "number": 3,
+     "firstAired": "2026-11-06T08:00:00.000Z",
+     "tvdb_id": 12058599,
+     "rating": 0,
+     "overview": "When communication goes dark, Saga must get creative. Jonah investigates a cryptic symbol.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/3/w780.jpg",
+     "id": "tt26598805:1:3",
+     "released": "2026-11-06T08:00:00.000Z",
+     "episode": 3,
+     "description": "When communication goes dark, Saga must get creative. Jonah investigates a cryptic symbol."
+    },
+    {
+     "name": "The Courier",
+     "season": 1,
+     "number": 4,
+     "firstAired": "2026-11-13T08:00:00.000Z",
+     "tvdb_id": 12058600,
+     "rating": 0,
+     "overview": "Saga inches closer to Jurek while a risky plan takes shape to ensnare his messenger.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/4/w780.jpg",
+     "id": "tt26598805:1:4",
+     "released": "2026-11-13T08:00:00.000Z",
+     "episode": 4,
+     "description": "Saga inches closer to Jurek while a risky plan takes shape to ensnare his messenger."
+    },
+    {
+     "name": "Solitude",
+     "season": 1,
+     "number": 5,
+     "firstAired": "2026-11-20T08:00:00.000Z",
+     "tvdb_id": 12058601,
+     "rating": 0,
+     "overview": "Determined to find answers, Jonah pieces together a chilling theory about Jurek's true motive.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/5/w780.jpg",
+     "id": "tt26598805:1:5",
+     "released": "2026-11-20T08:00:00.000Z",
+     "episode": 5,
+     "description": "Determined to find answers, Jonah pieces together a chilling theory about Jurek's true motive."
+    },
+    {
+     "name": "Only Connect",
+     "season": 1,
+     "number": 6,
+     "firstAired": "2026-11-25T08:00:00.000Z",
+     "tvdb_id": 12058602,
+     "rating": 0,
+     "overview": "Jonah makes a grim discovery in the woods. Saga goes to extreme lengths to win Jurek over.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/6/w780.jpg",
+     "id": "tt26598805:1:6",
+     "released": "2026-11-25T08:00:00.000Z",
+     "episode": 6,
+     "description": "Jonah makes a grim discovery in the woods. Saga goes to extreme lengths to win Jurek over."
+    },
+    {
+     "name": "Grey Skies",
+     "season": 1,
+     "number": 7,
+     "firstAired": "2026-12-04T08:00:00.000Z",
+     "tvdb_id": 12058607,
+     "rating": 0,
+     "overview": "Tensions inside the facility reach a breaking point as Jurek makes his boldest move yet.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/7/w780.jpg",
+     "id": "tt26598805:1:7",
+     "released": "2026-12-04T08:00:00.000Z",
+     "episode": 7,
+     "description": "Tensions inside the facility reach a breaking point as Jurek makes his boldest move yet."
+    },
+    {
+     "name": "Under and Alone",
+     "season": 1,
+     "number": 8,
+     "firstAired": "2026-12-11T08:00:00.000Z",
+     "tvdb_id": 12058619,
+     "rating": 0,
+     "overview": "Saga strikes a dangerous deal with Jurek, while Ida's buried memories provide long-awaited answers.",
+     "thumbnail": "https://episodes.metahub.space/tt26598805/1/8/w780.jpg",
+     "id": "tt26598805:1:8",
+     "released": "2026-12-11T08:00:00.000Z",
+     "episode": 8,
+     "description": "Saga strikes a dangerous deal with Jurek, while Ida's buried memories provide long-awaited answers."
+    }
+   ],
+   "genres": [
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "releaseInfo": "2026–",
+   "trailerStreams": [
+    {
+     "title": "Nocturne",
+     "ytId": "AaEy1f2Dgys"
+    }
+   ],
+   "links": [
+    {
+     "name": "Nocturne",
+     "category": "share",
+     "url": "https://www.strem.io/s/series/nocturne-26598805"
+    },
+    {
+     "name": "Crime",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Crime"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Drama"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Thriller"
+    },
+    {
+     "name": "Liev Schreiber",
+     "category": "Cast",
+     "url": "stremio:///search?search=Liev%20Schreiber"
+    },
+    {
+     "name": "Zazie Beetz",
+     "category": "Cast",
+     "url": "stremio:///search?search=Zazie%20Beetz"
+    },
+    {
+     "name": "Stephen Graham",
+     "category": "Cast",
+     "url": "stremio:///search?search=Stephen%20Graham"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": null,
+    "hasScheduledVideos": true
+   }
+  },
+  {
+   "imdb_id": "tt31038430",
+   "name": "The Hunting Wives",
+   "popularities": {
+    "trakt": 1231,
+    "moviedb": 58.5038,
+    "stremio": 1.9501266666666666,
+    "stremio_lib": 0
+   },
+   "type": "series",
+   "cast": [
+    "Alexandria DeBerry",
+    "Malin Akerman",
+    "George Ferrier"
+   ],
+   "country": "United States",
+   "description": "Sophie O'Neil moves to deep East Texas and succumbs to socialite Margo's charms. Her life is soon consumed by obsession, seduction, and murder.",
+   "genre": [
+    "Drama",
+    "Mystery",
+    "Thriller"
+   ],
+   "imdbRating": "6.8",
+   "released": "2025-07-21T00:00:00.000Z",
+   "slug": "series/the-hunting-wives-31038430",
+   "year": "2025–",
+   "runtime": "53 min",
+   "status": "Continuing",
+   "tvdb_id": 440472,
+   "moviedb_id": 244447,
+   "poster": "https://images.metahub.space/poster/small/tt31038430/img",
+   "trailers": [
+    {
+     "source": "uZvZfqiAhdQ",
+     "type": "Trailer"
+    }
+   ],
+   "director": [],
+   "writer": [
+    "Rebecca Perry Cutter"
+   ],
+   "background": "https://images.metahub.space/background/medium/tt31038430/img",
+   "logo": "https://images.metahub.space/logo/medium/tt31038430/img",
+   "awards": "2 wins & 5 nominations total",
+   "popularity": 1.9501266666666666,
+   "id": "tt31038430",
+   "videos": [
+    {
+     "name": "Strange and Unfamiliar Places",
+     "season": 1,
+     "number": 1,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11252839,
+     "rating": 0,
+     "overview": "At a party for her husband's new boss, Sophie tries to make a good impression and finds herself drawn to the alluring and mysterious Margo.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/1/w780.jpg",
+     "id": "tt31038430:1:1",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 1,
+     "description": "At a party for her husband's new boss, Sophie tries to make a good impression and finds herself drawn to the alluring and mysterious Margo."
+    },
+    {
+     "name": "Knockin’ Boots",
+     "season": 1,
+     "number": 2,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11252840,
+     "rating": 0,
+     "overview": "As Jed prepares to run for governor, Margo attempts to keep their past secrets buried. Abby navigates rising temptations toward the pastor's son, Brad.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/2/w780.jpg",
+     "id": "tt31038430:1:2",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 2,
+     "description": "As Jed prepares to run for governor, Margo attempts to keep their past secrets buried. Abby navigates rising temptations toward the pastor's son, Brad."
+    },
+    {
+     "name": "Sunrise Tells the Story",
+     "season": 1,
+     "number": 3,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236348,
+     "rating": 0,
+     "overview": "Margo shares a scandalous secret with Sophie, and the ladies embark on a hunting trip that goes from fun to fraught when unexpected guests arrive.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/3/w780.jpg",
+     "id": "tt31038430:1:3",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 3,
+     "description": "Margo shares a scandalous secret with Sophie, and the ladies embark on a hunting trip that goes from fun to fraught when unexpected guests arrive."
+    },
+    {
+     "name": "Cheat Day",
+     "season": 1,
+     "number": 4,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236349,
+     "rating": 0,
+     "overview": "After a body is discovered in the woods, tensions ignite as Margo and Brad rush to align their stories. Sophie searches for her missing handgun.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/4/w780.jpg",
+     "id": "tt31038430:1:4",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 4,
+     "description": "After a body is discovered in the woods, tensions ignite as Margo and Brad rush to align their stories. Sophie searches for her missing handgun."
+    },
+    {
+     "name": "Not Her First Rodeo",
+     "season": 1,
+     "number": 5,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236350,
+     "rating": 0,
+     "overview": "Police question Sophie at home and at the station. Jill takes matters into her own hands to protect Brad's alibi, pressuring his friend to stay quiet.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/5/w780.jpg",
+     "id": "tt31038430:1:5",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 5,
+     "description": "Police question Sophie at home and at the station. Jill takes matters into her own hands to protect Brad's alibi, pressuring his friend to stay quiet."
+    },
+    {
+     "name": "Deep in the Heart of Texas",
+     "season": 1,
+     "number": 6,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236351,
+     "rating": 0,
+     "overview": "Convinced she's being framed, Sophie approaches Margo's estranged brother for answers. Jed's campaign leads to a talk show appearance.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/6/w780.jpg",
+     "id": "tt31038430:1:6",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 6,
+     "description": "Convinced she's being framed, Sophie approaches Margo's estranged brother for answers. Jed's campaign leads to a talk show appearance."
+    },
+    {
+     "name": "Shooting Star",
+     "season": 1,
+     "number": 7,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236352,
+     "rating": 0,
+     "overview": "Margo and Sophie form an uneasy alliance to find the killer and track a familiar suspect. Meanwhile, the sheriff's office closes in on a new lead.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/7/w780.jpg",
+     "id": "tt31038430:1:7",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 7,
+     "description": "Margo and Sophie form an uneasy alliance to find the killer and track a familiar suspect. Meanwhile, the sheriff's office closes in on a new lead."
+    },
+    {
+     "name": "Sophie’s Choice",
+     "season": 1,
+     "number": 8,
+     "firstAired": "2025-07-21T11:00:00.000Z",
+     "tvdb_id": 11236353,
+     "rating": 0,
+     "overview": "Released from custody, Sophie thinks she's in the clear — until a life-altering realization about Margo makes her question everything.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/1/8/w780.jpg",
+     "id": "tt31038430:1:8",
+     "released": "2025-07-21T11:00:00.000Z",
+     "episode": 8,
+     "description": "Released from custody, Sophie thinks she's in the clear — until a life-altering realization about Margo makes her question everything."
+    },
+    {
+     "name": "Scared Straight",
+     "season": 2,
+     "number": 1,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11563937,
+     "rating": 0,
+     "overview": "Sophie attempts to repair her relationship with Graham. Margo runs into a group of violent bikers from her past. Salazar and Flynn investigate a new dead body.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/1/w780.jpg",
+     "id": "tt31038430:2:1",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 1,
+     "description": "Sophie attempts to repair her relationship with Graham. Margo runs into a group of violent bikers from her past. Salazar and Flynn investigate a new dead body."
+    },
+    {
+     "name": "This is the Killer Speaking",
+     "season": 2,
+     "number": 2,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11615638,
+     "rating": 0,
+     "overview": "Sophie seeks the truth from Margo. Nadia bonds with Callie. Margo tries to escape the grasp of Zelda, the leader of the biker gang.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/2/w780.jpg",
+     "id": "tt31038430:2:2",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 2,
+     "description": "Sophie seeks the truth from Margo. Nadia bonds with Callie. Margo tries to escape the grasp of Zelda, the leader of the biker gang."
+    },
+    {
+     "name": "Back on the Saddle",
+     "season": 2,
+     "number": 3,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11615639,
+     "rating": 0,
+     "overview": "Margo brings her problems with the bikers to Jed and Jonny. Salazar and Flynn continue to investigate Kyle.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/3/w780.jpg",
+     "id": "tt31038430:2:3",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 3,
+     "description": "Margo brings her problems with the bikers to Jed and Jonny. Salazar and Flynn continue to investigate Kyle."
+    },
+    {
+     "name": "Riders on the Storm",
+     "season": 2,
+     "number": 4,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11615640,
+     "rating": 0,
+     "overview": "The bikers close in on Margo. Callie gets her heart broken again. A new John Doe pops up in Maple Brook.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/4/w780.jpg",
+     "id": "tt31038430:2:4",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 4,
+     "description": "The bikers close in on Margo. Callie gets her heart broken again. A new John Doe pops up in Maple Brook."
+    },
+    {
+     "name": "Sonny Came Home",
+     "season": 2,
+     "number": 5,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11719077,
+     "rating": 0,
+     "overview": "Margo shows Sophie what a life together could look like. A wrench is thrown into Callie and Nadia's relationship. Salazar makes a connection between the John Doe and Kyle.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/5/w780.jpg",
+     "id": "tt31038430:2:5",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 5,
+     "description": "Margo shows Sophie what a life together could look like. A wrench is thrown into Callie and Nadia's relationship. Salazar makes a connection between the John Doe and Kyle."
+    },
+    {
+     "name": "Last Dance",
+     "season": 2,
+     "number": 6,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11719078,
+     "rating": 0,
+     "overview": "After a tense showdown with Brad, Margo leans on Sophie before heading home for some soul-searching. Maple Brook celebrates Halloween. Trout makes a plan to control Margo. Nadia proves her love to Callie.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/6/w780.jpg",
+     "id": "tt31038430:2:6",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 6,
+     "description": "After a tense showdown with Brad, Margo leans on Sophie before heading home for some soul-searching. Maple Brook celebrates Halloween. Trout makes a plan to control Margo. Nadia proves her love to Callie."
+    },
+    {
+     "name": "Freak on a Leash",
+     "season": 2,
+     "number": 7,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11732479,
+     "rating": 0,
+     "overview": "Sophie springs Margo from her cage and comes to an unlikely ally, Jia-Yi, who has the key to implicating Jed. Callie and Nadia zero in on Margo.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/7/w780.jpg",
+     "id": "tt31038430:2:7",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 7,
+     "description": "Sophie springs Margo from her cage and comes to an unlikely ally, Jia-Yi, who has the key to implicating Jed. Callie and Nadia zero in on Margo."
+    },
+    {
+     "name": "Good Luck, Babe!",
+     "season": 2,
+     "number": 8,
+     "firstAired": "2026-11-26T11:00:00.000Z",
+     "tvdb_id": 11747285,
+     "rating": 0,
+     "overview": "A final confrontation with Nadia sends Callie spiralling for justice. Salazar tightens the net around Sophie. Margo makes a deal with Jed to protect Sophie.",
+     "thumbnail": "https://episodes.metahub.space/tt31038430/2/8/w780.jpg",
+     "id": "tt31038430:2:8",
+     "released": "2026-11-26T11:00:00.000Z",
+     "episode": 8,
+     "description": "A final confrontation with Nadia sends Callie spiralling for justice. Salazar tightens the net around Sophie. Margo makes a deal with Jed to protect Sophie."
+    }
+   ],
+   "genres": [
+    "Drama",
+    "Mystery",
+    "Thriller"
+   ],
+   "releaseInfo": "2025–",
+   "trailerStreams": [
+    {
+     "title": "The Hunting Wives",
+     "ytId": "uZvZfqiAhdQ"
+    }
+   ],
+   "links": [
+    {
+     "name": "6.8",
+     "category": "imdb",
+     "url": "https://imdb.com/title/tt31038430"
+    },
+    {
+     "name": "The Hunting Wives",
+     "category": "share",
+     "url": "https://www.strem.io/s/series/the-hunting-wives-31038430"
+    },
+    {
+     "name": "Drama",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Drama"
+    },
+    {
+     "name": "Mystery",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Mystery"
+    },
+    {
+     "name": "Thriller",
+     "category": "Genres",
+     "url": "stremio:///discover/https%3A%2F%2Fv3-cinemeta.strem.io%2Fmanifest.json/series/top?genre=Thriller"
+    },
+    {
+     "name": "Alexandria DeBerry",
+     "category": "Cast",
+     "url": "stremio:///search?search=Alexandria%20DeBerry"
+    },
+    {
+     "name": "Malin Akerman",
+     "category": "Cast",
+     "url": "stremio:///search?search=Malin%20Akerman"
+    },
+    {
+     "name": "George Ferrier",
+     "category": "Cast",
+     "url": "stremio:///search?search=George%20Ferrier"
+    },
+    {
+     "name": "Rebecca Perry Cutter",
+     "category": "Writers",
+     "url": "stremio:///search?search=Rebecca%20Perry%20Cutter"
+    }
+   ],
+   "behaviorHints": {
+    "defaultVideoId": null,
+    "hasScheduledVideos": true
+   }
+  }
+ ],
+ "hasMore": true,
+ "cacheMaxAge": 14400,
+ "staleRevalidate": 3600,
+ "staleError": 3600
+}

@@ -6,6 +6,7 @@ import com.fetch.tv.BuildConfig
 import com.fetch.tv.core.network.NoDelaySocketFactory
 import com.fetch.tv.core.network.SharedHttpClient
 import com.fetch.tv.data.remote.api.AddonApi
+import com.fetch.tv.data.remote.api.addonConverterFactory
 import com.fetch.tv.data.remote.api.AniSkipApi
 import com.fetch.tv.data.remote.api.AnimeSkipApi
 import com.fetch.tv.data.remote.api.GitHubReleaseApi
@@ -268,13 +269,13 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRetrofit(
-        @Named("addonPermissive") okHttpClient: OkHttpClient,
-        moshi: Moshi
+        @Named("addonPermissive") okHttpClient: OkHttpClient
     ): Retrofit =
         Retrofit.Builder()
             .baseUrl("https://placeholder.invalid/")
             .client(okHttpClient)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            // The addon DTOs are kotlinx.serialization classes, shared with tvOS (plan 026).
+            .addConverterFactory(addonConverterFactory())
             .build()
 
     @Provides

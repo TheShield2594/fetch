@@ -2,13 +2,13 @@ package com.fetch.tv.core.streams.ranking
 
 import com.fetch.tv.data.mapper.toDomain
 import com.fetch.tv.data.remote.dto.StreamResponseDto
+import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.domain.model.Stream
-import com.squareup.moshi.Moshi
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
 
 /**
  * The parser over real addon responses (`src/test/resources/streams/<addon>/<title>.json`,
@@ -32,11 +32,10 @@ class StreamTitleParserFixturesTest {
     }
 
     private val fixtures: List<Fixture> by lazy {
-        val adapter = Moshi.Builder().build().adapter(StreamResponseDto::class.java)
         val root = resourceDir()
         root.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }.flatMap { addonDir ->
             addonDir.listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }.flatMap { file ->
-                val response = adapter.fromJson(file.readText()) ?: error("Unreadable fixture $file")
+                val response = addonJson.decodeFromString<StreamResponseDto>(file.readText())
                 response.streams.orEmpty().mapIndexed { index, dto ->
                     Fixture(addonDir.name, file.nameWithoutExtension, index, dto.toDomain(addonDir.name, null))
                 }

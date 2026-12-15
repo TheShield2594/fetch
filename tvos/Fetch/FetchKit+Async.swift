@@ -17,6 +17,33 @@ extension FetchKit {
         try await bridge { completion in self.catalog(catalog: catalog, skip: Int32(skip), completion: completion) }
     }
 
+    func loadHome() async throws -> [CatalogRow] {
+        try await bridge { completion in self.home(completion: completion) }
+    }
+
+    func searchCatalogs(_ query: String) async throws -> [CatalogRow] {
+        try await bridge { completion in self.search(query: query, completion: completion) }
+    }
+
+    func loadMeta(type: String, id: String) async throws -> MetaDetail {
+        try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
+    }
+
+    /// Each addon's sources as it answers; the sequence ends when all have answered or timed out.
+    func sources(type: String, videoId: String) -> AsyncStream<AddonStreams> {
+        AsyncStream { continuation in
+            let request = self.streams(
+                type: type,
+                videoId: videoId,
+                onAnswer: { continuation.yield($0) },
+                onDone: { continuation.finish() }
+            )
+            continuation.onTermination = { _ in
+                DispatchQueue.main.async { request.cancel() }
+            }
+        }
+    }
+
     /// Starts a call and waits for its completion. FetchKit completes on the main queue, and a
     /// cancelled call never completes, so cancelling ends the wait here instead.
     private func bridge<T>(_ start: (@escaping (T?, String?) -> Void) -> FetchRequest) async throws -> T {

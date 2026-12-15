@@ -11,16 +11,19 @@ struct CatalogView: View {
     @State private var loading = false
     @State private var reachedEnd = false
 
-    private let columns = Array(repeating: GridItem(.fixed(240), spacing: 48), count: 6)
+    private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 64) {
+            LazyVGrid(columns: columns, spacing: 56) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                    PosterCard(title: title)
-                        .onAppear {
-                            if index >= titles.count - 6 { Task { await loadMore() } }
-                        }
+                    NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
+                        PosterLabel(name: title.name, poster: title.poster)
+                    }
+                    .buttonStyle(.card)
+                    .onAppear {
+                        if index >= titles.count - 6 { Task { await loadMore() } }
+                    }
                 }
             }
             .padding(.horizontal, 64)
@@ -28,11 +31,7 @@ struct CatalogView: View {
                 ProgressView().padding()
             }
             if let error {
-                VStack(spacing: 16) {
-                    Text(error).foregroundStyle(.secondary)
-                    Button("Try again") { Task { await loadMore() } }
-                }
-                .padding()
+                MessageView(message: error) { Task { await loadMore() } }
             }
         }
         .navigationTitle(catalog.name)
@@ -59,40 +58,15 @@ struct CatalogView: View {
     }
 }
 
-/// A focusable poster with its title, in tvOS's card style.
-private struct PosterCard: View {
-    let title: MetaSummary
+/// A poster with its title over the bottom edge, for grids where the card is the link.
+private struct PosterLabel: View {
+    let name: String
+    let poster: String?
 
     var body: some View {
-        VStack(spacing: 12) {
-            poster
-            Text(title.name)
-                .font(.caption)
-                .lineLimit(1)
-                .frame(width: 240)
-            if let year = title.releaseInfo {
-                Text(year).font(.caption2).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var poster: some View {
-        Button {} label: {
-            AsyncImage(url: title.poster.flatMap(URL.init(string:))) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                ZStack {
-                    Color.white.opacity(0.08)
-                    Text(title.name)
-                        .font(.caption)
-                        .multilineTextAlignment(.center)
-                        .padding(8)
-                }
-            }
-            .frame(width: 240, height: 360)
+        RemoteImage(url: poster, placeholder: name)
+            .frame(width: 220, height: 330)
             .clipped()
-        }
-        .buttonStyle(.card)
-        .accessibilityLabel(title.name)
+            .accessibilityLabel(name)
     }
 }

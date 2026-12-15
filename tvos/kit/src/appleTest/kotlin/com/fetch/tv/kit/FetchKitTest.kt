@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FetchKitTest {
 
@@ -14,7 +15,7 @@ class FetchKitTest {
         "catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private fun kit(scope: TestScope, answer: (String) -> AddonHttpResponse) =
-        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope)
+        FetchKit(AddonClient(AddonTransport { url -> answer(url) }), scope, ProgressStore(null))
 
     @Test
     fun `an installed addon lists its catalogs and loads a page`() {
@@ -54,5 +55,93 @@ class FetchKitTest {
         kit.catalog(CatalogSummary("gone", "movie", "top", "Popular"), 0) { _, error -> missing = error }
         scope.testScheduler.advanceUntilIdle()
         assertEquals("That addon isn't installed", missing)
+    }
+
+    private val seriesMeta = """{"meta":{"id":"tt9","type":"series","name":"The Show","videos":[
+        {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
+        {"id":"tt9:1:2","title":"","season":1,"episode":2,"released":"2020-01-08T00:00:00.000Z"},
+        {"id":"tt9:0:1","title":"Special","season":0,"episode":1}]}}"""
+
+    private val seriesManifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["catalog","meta","stream"],
+        "types":["movie","series"],"idPrefixes":["tt"],"catalogs":[{"type":"movie","id":"top","name":"Popular"},
+        {"type":"movie","id":"find","name":"Search","extra":[{"name":"search","isRequired":true}]}]}"""
+
+    private fun showKit(scope: TestScope) = kit(scope) { url ->
+        when {
+            url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+            "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
+            "/stream/" in url -> AddonHttpResponse(200, """{"streams":[{"name":"1080p","title":"Show.S01E01.mkv","url":"https://cdn.example/1.mkv"},{"name":"Torrent","infoHash":"abc"}]}""")
+            "search=" in url -> AddonHttpResponse(200, """{"metas":[{"id":"tt9","type":"series","name":"The Show"}]}""")
+            else -> AddonHttpResponse(200, """{"metas":[{"id":"tt1","type":"movie","name":"One"}]}""")
+        }
+    }
+
+    @Test
+    fun `home leaves out search-only catalogs - search uses them`() {
+        val scope = TestScope()
+        val kit = showKit(scope)
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+        var home: List<CatalogRow>? = null
+        kit.home { rows, _ -> home = rows }
+        var found: List<CatalogRow>? = null
+        kit.search("show") { rows, _ -> found = rows }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("Popular · Example"), home!!.map { it.title })
+        assertEquals(listOf("The Show"), found!!.single { it.catalog.id == "find" }.items.map { it.name })
+    }
+
+    @Test
+    fun `a show's seasons - specials last - and its sources with the unplayable ones explained`() {
+        val scope = TestScope()
+        val kit = showKit(scope)
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        var detail: MetaDetail? = null
+        kit.meta("series", "tt9") { result, _ -> detail = result }
+        val answers = mutableListOf<AddonStreams>()
+        var done = false
+        kit.streams("series", "tt9:1:1", onAnswer = { answers += it }, onDone = { done = true })
+        scope.testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("Season 1", "Specials"), detail!!.seasons.map { it.name })
+        assertEquals(listOf("Pilot", "Episode 2"), detail!!.seasons.first().episodes.map { it.title })
+        assertEquals("2020-01-01", detail!!.seasons.first().episodes.first().released)
+        assertTrue(done)
+        val streams = answers.single().streams
+        assertEquals("https://cdn.example/1.mkv", streams[0].url)
+        assertNull(streams[1].url)
+        assertEquals("Torrent: needs a debrid addon", streams[1].unplayableReason)
+    }
+
+    @Test
+    fun `watching an episode to the end makes the next one Next Up`() {
+        val scope = TestScope()
+        val kit = showKit(scope)
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.recordProgress("tt9", "tt9:1:1", positionMs = 600_000, durationMs = 2_400_000)
+        val started = kit.continueWatching().single()
+        assertEquals("tt9:1:1", started.videoId)
+        assertEquals(600L, kit.resumeSeconds("tt9:1:1"))
+        assertEquals(0.25, started.fraction)
+
+        kit.recordProgress("tt9", "tt9:1:1", positionMs = 2_350_000, durationMs = 2_400_000)
+        val next = kit.continueWatching().single()
+        assertTrue(next.upNext)
+        assertEquals("tt9:1:2", next.videoId)
+        assertEquals("Next Up · S1 E2", next.label)
+
+        kit.hideFromContinueWatching("tt9")
+        assertTrue(kit.continueWatching().isEmpty())
+    }
+
+    @Test
+    fun `progress for a title whose page wasn't opened is ignored`() {
+        val kit = kit(TestScope()) { AddonHttpResponse(500, "") }
+        kit.recordProgress("tt1", "tt1", positionMs = 600_000, durationMs = 2_400_000)
+        assertTrue(kit.continueWatching().isEmpty())
+        assertEquals(0L, kit.resumeSeconds("tt1"))
     }
 }

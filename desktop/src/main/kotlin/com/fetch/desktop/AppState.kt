@@ -18,6 +18,7 @@ import com.fetch.desktop.data.LibraryFile
 import com.fetch.desktop.data.PlaybackTarget
 import com.fetch.desktop.data.ProgressEntry
 import com.fetch.desktop.data.ProgressFile
+import com.fetch.desktop.data.ProfileWriteGate
 import com.fetch.desktop.data.WatchHistory
 import com.fetch.desktop.data.episodeTag
 import com.fetch.desktop.data.libraryFile
@@ -60,6 +61,7 @@ import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.SkipPlanner
 import com.fetch.desktop.tracking.ScrobbleAction
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.transformWhile
 import com.fetch.desktop.playback.DesktopAutoPlaySelection
 import com.fetch.desktop.playback.NextEpisodeRules
@@ -283,9 +285,11 @@ class AppState(
     val library = mutableStateListOf<LibraryEntry>().apply { addAll(libraryStore.load().items) }
     var progress: ProgressFile by mutableStateOf(progressStore.load())
         private set
-    /** The newest progress not yet on disk ([storeProgress]); null when the file is up to date. */
-    private val pendingProgress = java.util.concurrent.atomic.AtomicReference<ProgressFile?>(null)
-    private val progressWriteLock = Any()
+    /**
+     * The newest progress not yet on disk ([storeProgress]), plus a gate that stops writes into
+     * this profile's folder once the Fetch website says the profile is gone (#1535).
+     */
+    private val profileWrites = ProfileWriteGate<ProgressFile>()
 
     var detailMeta: Meta? by mutableStateOf(null)
         private set
@@ -443,14 +447,14 @@ class AppState(
     fun addScreenTime(minutes: Int?) {
         val today = Parental.today(screenTime, LocalDate.now())
         screenTime = if (minutes == null) today.copy(unlimited = true) else today.copy(extraMinutes = today.extraMinutes + minutes)
-        runCatching { screenTimeStore.save(screenTime) }
+        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
         screenTimeBlock = null
     }
 
     private fun countWatched(deltaMs: Long) {
         if (deltaMs <= 0) return
         screenTime = Parental.today(screenTime, LocalDate.now()).let { it.copy(watchedMs = it.watchedMs + deltaMs) }
-        runCatching { screenTimeStore.save(screenTime) }
+        profileWrites.run { runCatching { screenTimeStore.save(screenTime) } }
     }
 
     /** The Movie Database: title page details, More like this, collections, people, studios. */
@@ -651,6 +655,14 @@ class AppState(
     init {
         // Badge packs and how badges show sync through the settings blob, as on TV.
         badges.onChanged = { before, _ -> queueBadgesPush(before) }
+        // A waiting change that couldn't be written to disk is lost on restart: say so once.
+        scope.launch {
+            androidx.compose.runtime.snapshotFlow { website?.saveError }.collect { error ->
+                if (error != null) {
+                    message = "Couldn't save Fetch website sync state: $error. Changes made while offline may be lost if the app quits."
+                }
+            }
+        }
     }
 
     /**
@@ -759,6 +771,9 @@ class AppState(
         val gone = profiles.profiles.filter { local -> local.id in replaced || (local.id in known && merged.none { it.id == local.id }) }
         // Its changes waiting to go up were made to the old profile: they mustn't reach the new one.
         gone.forEach { old -> website?.dropPending(old.id) }
+        // This profile is going: stop its writes and let the progress writer finish before its
+        // folder is deleted, so a write can't recreate the folder afterwards (#1535).
+        if (gone.any { it.id == profile.id && !it.isPrimary }) profileWrites.closeAndDrain()
         // Not all gone: the slot stays known as the old profile's, so the next pull tries again.
         if (!profiles.clearData(gone)) throw IllegalStateException("Couldn't remove the files of a profile deleted on the Fetch website")
         profiles.applyFromServer(merged)
@@ -780,8 +795,13 @@ class AppState(
         try {
             web.pushProfiles(profiles.profiles, profile.id)
         } catch (e: com.fetch.desktop.website.FetchWebsiteException) {
-            if (!e.needsParentalAuthority) throw e
-            message = e.message ?: "The Fetch website won't add that profile from this one"
+            if (e.isProfileLockedForEdit) {
+                message = "${e.lockedProfileName} is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here."
+            } else if (e.needsParentalAuthority) {
+                message = e.message ?: "The Fetch website won't add that profile from this one"
+            } else {
+                throw e
+            }
         }
         website.clearPending(com.fetch.desktop.website.FetchWebsiteState.PENDING_PROFILES, revision)
     }
@@ -924,10 +944,8 @@ class AppState(
 
     /** Best effort: without it, the next push compares with an older base, or writes as before. */
     private fun saveSettingsBase(store: com.fetch.desktop.sync.SharedSettingsBaseStore, scope: String, base: JsonObject) {
-        try {
-            store.save(scope, base)
-        } catch (_: Exception) {
-        }
+        val write = { try { store.save(scope, base) } catch (_: Exception) {} }
+        if (store === settingsBase) profileWrites.run(write) else write()
     }
 
     /**
@@ -1233,10 +1251,12 @@ class AppState(
         val after = change(before)
         if (after == before) return
         settings = after
-        try {
-            settingsStore.save(after)
-        } catch (e: Exception) {
-            message = "Couldn't save settings: ${e.message}"
+        profileWrites.run {
+            try {
+                settingsStore.save(after)
+            } catch (e: Exception) {
+                message = "Couldn't save settings: ${e.message}"
+            }
         }
         if (after.rankingRules != before.rankingRules) rerankSources()
         if (!applyingFromServer && (after.catalogOrder != before.catalogOrder || after.pinnedCatalogs != before.pinnedCatalogs ||
@@ -1280,7 +1300,7 @@ class AppState(
                     applyingFromServer = false
                 }
             }
-            providerKeyBase.save(scope(result.profileId), result.merged.base)
+            profileWrites.run { providerKeyBase.save(scope(result.profileId), result.merged.base) }
         } finally {
             providerKeyMutex.unlock()
         }
@@ -1395,9 +1415,11 @@ class AppState(
         val listChanged = addonMerge.local.map(SyncMerge::addonKey) != localUrls.map(SyncMerge::addonKey)
         val switchesChanged = addonMerge.disabled.map(SyncMerge::addonKey).toSet() != localDisabled.map(SyncMerge::addonKey).toSet()
         if (listChanged || switchesChanged) {
-            val saved = runCatching { store.save(addonMerge.local, addonMerge.disabled) }
-                .onFailure { message = "Couldn't save the addon list from your account: ${it.message}" }
-                .isSuccess
+            val saved = profileWrites.run {
+                runCatching { store.save(addonMerge.local, addonMerge.disabled) }
+                    .onFailure { message = "Couldn't save the addon list from your account: ${it.message}" }
+                    .isSuccess
+            } ?: false
             // When the file couldn't be written, the account's list still applies for this session.
             if (saved) reloadAddons() else reloadAddons(addonMerge.local, addonMerge.disabled)
         }
@@ -1593,10 +1615,12 @@ class AppState(
     private fun persist() {
         // Unreachable addons stay saved so a network blip at startup doesn't uninstall them.
         val urls = addons.map { it.baseUrl } + unreachableAddons.map { it.first }
-        try {
-            store.save(urls, disabledAddonUrls())
-        } catch (e: Exception) {
-            message = "Couldn't save the addon list: ${e.message}"
+        profileWrites.run {
+            try {
+                store.save(urls, disabledAddonUrls())
+            } catch (e: Exception) {
+                message = "Couldn't save the addon list: ${e.message}"
+            }
         }
     }
 
@@ -1770,7 +1794,9 @@ class AppState(
 
     private fun storeFilterRows(rows: List<FilterRow>) {
         filterRows = rows
-        runCatching { filterRowsStore.save(FilterRowsFile(rows)) }.onFailure { message = "Couldn't save filter rows: ${it.message}" }
+        profileWrites.run {
+            runCatching { filterRowsStore.save(FilterRowsFile(rows)) }.onFailure { message = "Couldn't save filter rows: ${it.message}" }
+        }
         reloadRows()
         refreshServerFilterRows()
     }
@@ -1997,13 +2023,14 @@ class AppState(
      * seconds, which shouldn't hold up the UI thread). Writes that pile up collapse into the newest.
      */
     private fun storeProgress(file: ProgressFile) {
-        progress = file
-        if (pendingProgress.getAndSet(file) == null) scope.launch(Dispatchers.IO) { writePendingProgress() }
+        val queued = profileWrites.queuePending(file) {
+            scope.launch(Dispatchers.IO) { writePendingProgress() }
+        }
+        if (queued) progress = file
     }
 
     /** Writes the newest pending progress, one write at a time and in order (also on shutdown). */
-    private fun writePendingProgress() = synchronized(progressWriteLock) {
-        val file = pendingProgress.getAndSet(null) ?: return@synchronized
+    private fun writePendingProgress() = profileWrites.drainPending { file ->
         try {
             progressStore.save(file)
         } catch (_: Exception) {
@@ -2019,7 +2046,9 @@ class AppState(
     fun setInLocalLibrary(preview: MetaPreview, on: Boolean) {
         if (on == isInLibrary(preview.id)) return
         if (on) library.add(LibraryEntry.from(preview, addedAt = System.currentTimeMillis())) else library.removeAll { it.id == preview.id }
-        runCatching { libraryStore.save(LibraryFile(library.toList())) }.onFailure { message = "Couldn't save the library: ${it.message}" }
+        profileWrites.run {
+            runCatching { libraryStore.save(LibraryFile(library.toList())) }.onFailure { message = "Couldn't save the library: ${it.message}" }
+        }
     }
 
     fun toggleLibrary(preview: MetaPreview, meta: Meta? = null) {
@@ -2043,10 +2072,12 @@ class AppState(
             message = if (tracking.connected.isEmpty()) "Added to library"
             else "Added to library and ${tracking.connected.joinToString(" and ") { it.watchlistName }}"
         }
-        try {
-            libraryStore.save(LibraryFile(library.toList()))
-        } catch (e: Exception) {
-            message = "Couldn't save the library: ${e.message}"
+        profileWrites.run {
+            try {
+                libraryStore.save(LibraryFile(library.toList()))
+            } catch (e: Exception) {
+                message = "Couldn't save the library: ${e.message}"
+            }
         }
     }
 

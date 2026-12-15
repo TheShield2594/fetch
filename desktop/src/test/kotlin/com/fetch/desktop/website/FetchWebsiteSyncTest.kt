@@ -440,6 +440,7 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
+        website.rememberProfileToken("p-kid", "kid-token")
         website.sync.pushProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5"), DesktopProfile(2, "Kiddo", "#43A047", usesPrimaryAddons = false)))
         val kid = fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/2" }
         assertEquals("PUT", kid.request.method)
@@ -650,6 +651,14 @@ class FetchWebsiteSyncTest {
         assertNotNull(runCatching { sync.pushHomeLayout(1, SyncHomeCatalogPayload(), emptySet()) }.exceptionOrNull())
         assertNotNull(runCatching { sync.collections(1).push(JsonArray(emptyList())) }.exceptionOrNull())
         assertTrue(fake.sent.none { it.request.method == "PUT" })
+
+        // A slot the website has no profile in isn't written either: the push says so.
+        val none = FakeHttp { request ->
+            if (request.url.encodedPath == "/devices/me/profiles") 200 to profilesJson else 200 to "{}"
+        }
+        val other = paired(none).sync
+        assertFalse(other.collections(3).push(JsonArray(emptyList())))
+        assertTrue(none.sent.none { it.request.method == "PUT" })
     }
 
     @Test
@@ -698,6 +707,7 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
+        website.rememberProfileToken("p-kid", "kid-token")
         val remote = website.sync.profiles()
         website.sync.agreeProfiles(remote)
         val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
@@ -726,6 +736,7 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
+        website.rememberProfileToken("p-kid", "kid-token")
         val remote = website.sync.profiles()
         website.sync.agreeProfiles(remote)
         val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
@@ -739,6 +750,74 @@ class FetchWebsiteSyncTest {
     }
 
     @Test
+    fun `a PIN-protected profile this computer hasn't unlocked is left out, the rest still go, and the push says so`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/devices/me/profiles/1" -> 200 to """{"profile":{"slot":1,"id":"p-main","name":"Mine"}}"""
+                "/devices/me/profiles/2" -> 200 to """{"profile":{"slot":2,"id":"p-kid","name":"Kiddo","hasPin":true}}"""
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        val remote = website.sync.profiles()
+        website.sync.agreeProfiles(remote)
+        val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
+
+        val failure = runCatching {
+            website.sync.pushProfiles(
+                pulled.map {
+                    when {
+                        it.id == 1 -> it.copy(name = "Mine")
+                        it.id == 2 -> it.copy(name = "Kiddo")
+                        else -> it
+                    }
+                },
+                actingSlot = 1
+            )
+        }.exceptionOrNull()
+
+        assertTrue((failure as FetchWebsiteException).isProfileLockedForEdit)
+        assertEquals("Kiddo", failure.lockedProfileName)
+        assertEquals("Kiddo is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here.", failure.message)
+        // The other profile's change still went; the locked one wasn't sent at all.
+        assertEquals("/devices/me/profiles/1", fake.sent.single { it.request.method == "PUT" }.request.url.encodedPath)
+        assertEquals("Mine", website.profileFor(1)!!.name)
+        assertEquals("Kid", website.profileFor(2)!!.name)
+    }
+
+    @Test
+    fun `an edit answered applied false is reported and not taken for sent`() = runBlocking {
+        val fake = FakeHttp { request ->
+            when (request.url.encodedPath) {
+                "/devices/me/profiles" -> 200 to profilesJson
+                "/devices/me/profiles/2" -> 200 to """{"profile":{"slot":2,"id":"p-kid","name":"Kid","hasPin":true},"applied":false,"code":"profile_verification_required"}"""
+                else -> 404 to "{}"
+            }
+        }
+        val website = paired(fake)
+        // The token here has expired on the website: it answers 200 but leaves the edit out.
+        website.rememberProfileToken("p-kid", "expired-token")
+        val remote = website.sync.profiles()
+        website.sync.agreeProfiles(remote)
+        val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
+        val renamed = pulled.map { if (it.id == 2) it.copy(name = "Kiddo") else it }
+
+        val firstFailure = runCatching { website.sync.pushProfiles(renamed) }.exceptionOrNull()
+        assertTrue((firstFailure as FetchWebsiteException).isProfileLockedForEdit)
+        assertEquals("Kiddo", firstFailure.lockedProfileName)
+        assertEquals("/devices/me/profiles/2", fake.sent.single { it.request.method == "PUT" }.request.url.encodedPath)
+
+        fake.sent.clear()
+        val secondFailure = runCatching { website.sync.pushProfiles(renamed) }.exceptionOrNull()
+        assertTrue((secondFailure as FetchWebsiteException).isProfileLockedForEdit)
+        // Not recorded as sent: the same rename goes again, with only what changed.
+        val kid = json(fake.sent.single { it.request.url.encodedPath == "/devices/me/profiles/2" }.body)
+        assertEquals(setOf("name", "expectedProfileId"), kid.keys)
+        assertEquals("Kiddo", kid["name"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `a change to a profile the website has since replaced is dropped, and the slot reads as replaced`() = runBlocking {
         var profiles = profilesJson
         val fake = FakeHttp { request ->
@@ -749,6 +828,7 @@ class FetchWebsiteSyncTest {
             }
         }
         val website = paired(fake)
+        website.rememberProfileToken("p-kid", "kid-token")
         website.sync.agreeProfiles(website.sync.profiles())
         val local = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), website.profiles)
 
@@ -940,6 +1020,7 @@ class FetchWebsiteSyncTest {
         before.sync.agreeProfiles(remote)
         val pulled = FetchWebsiteMappings.mergeProfiles(listOf(DesktopProfile(1, "Me", "#1E88E5")), remote)
         val after = pairedAt(file, fake)
+        after.rememberProfileToken("p-kid", "kid-token")
 
         after.sync.pushProfiles(pulled.map { if (it.id == 2) it.copy(name = "Kiddo") else it })
 

@@ -24,9 +24,10 @@ class CollectionsSyncTest {
         val pushes = mutableListOf<JsonArray>()
         var pulls = 0
         override suspend fun pull(): JsonArray? = stored.also { pulls++ }
-        override suspend fun push(collections: JsonArray) {
+        override suspend fun push(collections: JsonArray): Boolean {
             pushes += collections
             stored = collections
+            return true
         }
     }
 
@@ -120,10 +121,13 @@ class CollectionsSyncTest {
         override suspend fun agree() {
             agreed++
         }
-        override suspend fun push(collections: JsonArray) {
+        var hasProfile = true
+        override suspend fun push(collections: JsonArray): Boolean {
             if (down) error("down")
+            if (!hasProfile) return false
             pushes += collections
             stored = collections
+            return true
         }
         override val tracksPending: Boolean get() = true
         override fun markPending(): Long = (++revision).also { pending = it }
@@ -172,6 +176,35 @@ class CollectionsSyncTest {
             collections.sync(remote)
             kotlinx.coroutines.yield()
             kotlinx.coroutines.delay(50)
+            assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
+            assertNull(remote.pendingRevision())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a collections edit for a slot with no website profile stays waiting until it can be written`() = runBlocking {
+        val dir = Files.createTempDirectory("collections-sync").toFile()
+        try {
+            CollectionsStore.inProfile(dir).save(mine)
+            val remote = PendingRemote(CollectionsCodec.encodeElement(mine) as JsonArray)
+            remote.hasProfile = false
+            val collections = state(dir, this, remote)
+            collections.setPinned("c1", true)
+            kotlinx.coroutines.yield()
+            kotlinx.coroutines.delay(50)
+            assertTrue(remote.pushes.isEmpty())
+            assertNotNull(remote.pendingRevision())
+
+            // A sync still completes, and the mark stays while there's nowhere to write it.
+            collections.sync(remote)
+            assertNotNull(remote.pendingRevision())
+            assertTrue(collections.collections.single().pinToTop)
+
+            // Once the website has a profile in the slot, the next sync writes it and clears the mark.
+            remote.hasProfile = true
+            collections.sync(remote)
             assertTrue(CollectionsCodec.parse(remote.pushes.single()).single().pinToTop)
             assertNull(remote.pendingRevision())
         } finally {

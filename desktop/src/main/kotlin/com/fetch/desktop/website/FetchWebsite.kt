@@ -160,7 +160,11 @@ internal data class WebsiteErrorBody(val error: String? = null, val code: String
 internal data class WebsiteVerifyBody(val profileToken: String? = null)
 
 @Serializable
-internal data class WebsiteSavedProfile(val profile: WebsiteProfile)
+data class WebsiteSavedProfile(
+    val profile: WebsiteProfile,
+    /** False when the website answered 200 but left the edit out (a PIN-protected profile this computer hasn't unlocked). Missing on older websites means applied. */
+    val applied: Boolean = true
+)
 
 @Serializable
 internal data class WebsiteCollectionsBody(
@@ -211,18 +215,23 @@ data class WebsiteTvSettings(val settings: JsonObject = JsonObject(emptyMap()), 
 data class WebsiteProviderKeys(val keys: Map<String, String> = emptyMap(), val readable: Boolean = true, val version: Int = 0)
 
 /** The website answered with an error; [code] is its machine-readable reason when it gave one. */
-class FetchWebsiteException(
+open class FetchWebsiteException(
     message: String,
     val status: Int,
     val code: String? = null,
     /** For a lockout (429): how long until the website takes another PIN. */
-    val retryAfterSec: Int? = null
+    val retryAfterSec: Int? = null,
+    /** The profile whose PIN-protected edit the website left out (#1531), when that is why. */
+    val lockedProfileName: String? = null
 ) : Exception(message) {
     /** A PIN-protected profile this computer hasn't unlocked, or whose profile token ran out. */
     val isProfileLocked: Boolean get() = code == PROFILE_LOCKED
 
     /** Adding a profile, or lifting a parental limit, from a profile that may not (a kids profile). */
     val needsParentalAuthority: Boolean get() = code == PARENTAL_AUTHORITY_REQUIRED
+
+    /** A profile edit the website left out because that profile's PIN wasn't entered here (#1531). */
+    val isProfileLockedForEdit: Boolean get() = lockedProfileName != null
 
     /** A profile push for a website profile that has left its slot since this computer last looked (#1521). */
     val isSlotChanged: Boolean get() = status == 409 && code == SLOT_CHANGED
@@ -240,6 +249,14 @@ class FetchWebsiteException(
 /** A list of a PIN-protected website profile, asked for before its PIN was entered here. */
 class WebsiteProfileLockedException(val slot: Int, val profileName: String) :
     Exception("$profileName is locked on the Fetch website. Enter its PIN to show this list.")
+
+/** A profile edit the website left out because the profile's PIN wasn't entered here (#1531). */
+class WebsiteProfileLockedForEditException(val profileName: String) : FetchWebsiteException(
+    "$profileName is PIN-protected on the Fetch website. Open it on this computer and enter its PIN to change it here.",
+    status = 200,
+    code = FetchWebsiteException.PROFILE_LOCKED,
+    lockedProfileName = profileName
+)
 
 /** The website no longer takes this computer's token: it was revoked there. */
 class FetchWebsiteSignedOutException : Exception("This computer was signed out from the Fetch website")
@@ -321,14 +338,14 @@ class FetchWebsiteClient(
         actingProfileId: String? = null,
         actingToken: String? = null,
         targetToken: String? = null
-    ): WebsiteProfile =
+    ): WebsiteSavedProfile =
         json.decodeFromString(
             WebsiteSavedProfile.serializer(),
             authedText(
                 "devices/me/profiles/$slot", "PUT", body.toString(),
                 profileId = actingProfileId, profileToken = actingToken, targetProfileToken = targetToken
             )
-        ).profile
+        )
 
     suspend fun deleteProfile(profileId: String, profileToken: String?) {
         authedText("profiles/$profileId", "DELETE", profileId = profileId, profileToken = profileToken)
@@ -712,6 +729,14 @@ class FetchWebsiteState(
 ) {
     var file: WebsiteFile by mutableStateOf(store.load())
         private set
+
+    /**
+     * Why the last save of the sync files (`website.json` or `website-bases.json`) failed, or null
+     * once one succeeds. A waiting change still holds for this run; a restart loses it.
+     */
+    var saveError: String? by mutableStateOf(null)
+        private set
+
     var pairing: WebsitePairing by mutableStateOf(WebsitePairing.EnterAddress)
         private set
 
@@ -1122,6 +1147,8 @@ class FetchWebsiteState(
     private fun save(updated: WebsiteFile) {
         file = updated
         runCatching { store.save(updated) }
+            .onSuccess { saveError = null }
+            .onFailure { saveError = it.message ?: it.javaClass.simpleName }
     }
 
     /**
@@ -1151,6 +1178,8 @@ class FetchWebsiteState(
         if (updated == bases) return
         bases = updated
         runCatching { store.saveBases(updated) }
+            .onSuccess { saveError = null }
+            .onFailure { saveError = it.message ?: it.javaClass.simpleName }
     }
 
     /** Forgets [bases]: signed out, or paired with another account. */

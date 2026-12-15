@@ -31,6 +31,7 @@ import {
   lockAccountForGrownUpCheck,
   mayEditProfile,
   PARENTAL_AUTHORITY_RESPONSE,
+  PROFILE_LOCKED_RESPONSE,
 } from "../lib/profile.js";
 import { writeProfileGuarded } from "../lib/parental-write.js";
 import { UUID_V4_PATTERN } from "../lib/types.js";
@@ -483,7 +484,11 @@ const devicesRoutes: FastifyPluginAsync = async (app) => {
         // as `x-target-profile-token`, since `x-profile-token` belongs to the
         // profile in use on the TV (`x-profile-id`), which may be another.
         if (!mayEditProfile(request, current)) {
-          return { profile: toSlottedView({ slot, profile: current }) };
+          return {
+            profile: toSlottedView({ slot, profile: current }),
+            applied: false,
+            code: PROFILE_LOCKED_RESPONSE.code,
+          };
         }
         // Kids rules settle by when they changed: a TV that was offline while
         // they were changed elsewhere sends older ones, which are kept out.

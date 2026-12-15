@@ -500,7 +500,9 @@ describe("CalendarPage day list and Back", () => {
 
     await user.click(await screen.findByRole("button", { name: /5 episodes/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /Andor/ }));
+    // Match the row itself, not its "Mark watched: Andor…" tick button, which
+    // only appears once today reaches the 15th.
+    await user.click(within(dialog).getByRole("button", { name: /^Andor/ }));
 
     expect(where()).toContain(`day=${MID_MONTH}`);
     expect(where()).toContain("title=series%3Att-andor");

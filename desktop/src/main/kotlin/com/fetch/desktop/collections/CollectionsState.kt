@@ -41,8 +41,8 @@ interface CollectionsRemote {
     /** The profile's collections there, or null when it has none yet. Throws when it can't be read. */
     suspend fun pull(): JsonArray?
 
-    /** Replaces the profile's collections there. */
-    suspend fun push(collections: JsonArray)
+    /** Replaces the profile's collections there. True when written; false when there's no profile to write to. */
+    suspend fun push(collections: JsonArray): Boolean
 
     /**
      * A change was made here that the remote hasn't taken yet; answers the revision to give
@@ -169,7 +169,7 @@ class CollectionsState(
                 if (target.tracksPending && target.pendingRevision() == null) return@withLock
                 // A push that fails leaves the change pending: the next sync sends it before pulling.
                 runCatching { target.push(CollectionsCodec.encodeElement(collections) as JsonArray) }
-                    .onSuccess { target.clearPending(revision) }
+                    .onSuccess { if (it) target.clearPending(revision) }
             }
         }
     }
@@ -181,8 +181,7 @@ class CollectionsState(
      */
     suspend fun sync(remote: CollectionsRemote): Unit = pushLock.withLock {
         remote.pendingRevision()?.let { revision ->
-            remote.push(CollectionsCodec.encodeElement(collections) as JsonArray)
-            remote.clearPending(revision)
+            if (remote.push(CollectionsCodec.encodeElement(collections) as JsonArray)) remote.clearPending(revision)
         }
         val pulled = remote.pull()
         // Changed here while that was read: the change goes up, and what was read isn't applied.

@@ -154,6 +154,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         var known = remote
         val saved = mutableListOf<WebsiteProfile>()
         var refused: FetchWebsiteException? = null
+        var lockedForEdit: String? = null
         SyncMerge.profilesToPush(local, remote.map { FetchWebsiteMappings.toRemoteProfile(it, null) })
             .sortedByDescending { it.profileIndex == actingSlot }
             .forEach { profile ->
@@ -162,6 +163,12 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 // Who is asking, and separately the token that unlocks a PIN-protected profile.
                 val actingToken = acting?.let { website.profileToken(it.id) }
                 val targetToken = target?.takeIf { it.hasPin }?.let { website.profileToken(it.id) }
+                // A locked profile this computer hasn't unlocked would be refused by the website:
+                // skip it and say so after the others went (#1531).
+                if (target?.hasPin == true && targetToken == null && (acting == null || acting.id != target.id)) {
+                    lockedForEdit = lockedForEdit ?: profile.name
+                    return@forEach
+                }
                 val profileLimits = limits[profile.profileIndex] ?: ProfileLimits()
                 val full = FetchWebsiteMappings.toWebsiteBody(profile, profileLimits)
                 val base = bases?.get(profile.profileIndex)?.takeIf { target != null && it.id == target.id }
@@ -180,7 +187,13 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                     JsonObject(changed + ("expectedProfileId" to (expectedIds[profile.profileIndex]?.let(::JsonPrimitive) ?: JsonNull)))
                 }
                 try {
-                    val put = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    val answer = client.putProfile(profile.profileIndex, body, acting?.id, actingToken, targetToken)
+                    // The website left the edit out (an expired token): not sent, and say so (#1531).
+                    if (!answer.applied) {
+                        lockedForEdit = lockedForEdit ?: profile.name
+                        return@forEach
+                    }
+                    val put = answer.profile
                     if (base != null) sentSincePull.put(put.slot, FetchWebsiteMappings.withSent(sentSincePull[put.slot] ?: JsonObject(emptyMap()), changed), generation)
                     website.rememberSlotProfile(put.slot, put.id, generation)
                     saved += put
@@ -194,6 +207,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
                 }
             }
         website.profiles = (remote.filter { r -> saved.none { it.slot == r.slot } } + saved).sortedBy { it.slot }
+        lockedForEdit?.let { throw WebsiteProfileLockedForEditException(it) }
         refused?.let { throw it }
     }
 
@@ -488,17 +502,18 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
         // Saved as the version after the one last pulled or pushed. When a TV saved in
         // between (a 412), the two lists are merged and that is saved instead, where this
         // used to replace the TV's changes (#669); the merged list comes back on the next pull.
-        override suspend fun push(collections: JsonArray) {
+        override suspend fun push(collections: JsonArray): Boolean {
             val generation = website.sessionGeneration
             // Not being able to ask the website fails the push, so the change stays pending (#1523).
-            val remote = website.profileForPush(slot) ?: return
+            // No website profile in the slot: nothing was written, so it stays pending too (#1534).
+            val remote = website.profileForPush(slot) ?: return false
             val token = website.profileToken(remote.id)
             val base = collectionsBases[remote.id]
             val version = base?.first ?: client.collections(remote.id, token).version
             try {
                 val saved = client.putCollections(remote.id, token, collections, version)
                 collectionsBases.put(remote.id, saved.version to collections, generation)
-                return
+                return true
             } catch (e: FetchWebsiteException) {
                 if (e.status != 412) throw e
             }
@@ -506,6 +521,7 @@ class FetchWebsiteSync(private val website: FetchWebsiteState) {
             val merged = FetchWebsiteCollectionsMerge.merge(base?.second, collections, current.collections)
             val saved = client.putCollections(remote.id, token, merged, current.version)
             collectionsBases.put(remote.id, saved.version to merged, generation)
+            return true
         }
     }
 

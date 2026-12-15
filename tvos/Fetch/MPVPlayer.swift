@@ -17,7 +17,7 @@ struct MPVPlayer: View {
     @StateObject private var state = MPVState()
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
-    /// The audio and subtitle panel is open, with the tracks as they were when it opened.
+    /// The audio and subtitle panel is open, with mpv's tracks (and a choice just made, until mpv's list shows it).
     @State private var tracks: [MPVTrack]?
     @FocusState private var focus: Focus?
     /// Scrubbing while paused: where playback will go on, until it is confirmed or cancelled.
@@ -87,12 +87,16 @@ struct MPVPlayer: View {
             focus = .player
             poke()
         }
+        // The list arrives once the file is open, and changes as tracks are picked: the open panel follows.
+        .onChange(of: state.tracks) { _, latest in
+            if tracks != nil { tracks = latest }
+        }
     }
 
     // MARK: - Audio and subtitles
 
     private func openTracks() {
-        let all = state.controller?.tracks() ?? []
+        let all = state.tracks
         withAnimation { tracks = all }
         let selected = all.first { $0.kind == .audio && $0.selected } ?? all.first
         DispatchQueue.main.async { focus = .track(selected?.key ?? MPVTrack.subtitlesOffKey) }
@@ -107,7 +111,7 @@ struct MPVPlayer: View {
         let audio = tracks.filter { $0.kind == .audio }
         let subtitles = tracks.filter { $0.kind == .subtitle }
         return HStack(alignment: .top, spacing: 60) {
-            trackColumn("Audio", tracks: audio, empty: "No audio tracks")
+            trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
             VStack(alignment: .leading, spacing: 12) {
                 Text("Subtitles").font(.headline).foregroundStyle(.secondary)
                 ScrollView {
@@ -301,6 +305,10 @@ final class MPVState: ObservableObject {
     @Published var duration: Double = 0
     @Published var paused = false
     @Published var buffering = true
+    /// The file's audio and subtitle tracks, as mpv last listed them.
+    @Published var tracks: [MPVTrack] = []
+    /// mpv has listed the tracks at least once (the file is open).
+    @Published var tracksLoaded = false
     weak var controller: MPVViewController?
 
     func togglePause() { controller?.setPaused(!paused) }
@@ -390,7 +398,7 @@ extension Double {
 }
 
 /// An audio or subtitle track in the playing file, as mpv lists it.
-struct MPVTrack {
+struct MPVTrack: Equatable {
     enum Kind {
         case audio, subtitle
     }
@@ -514,6 +522,7 @@ final class MPVEngine {
         case duration(Double)
         case paused(Bool)
         case buffering(Bool)
+        case tracks([MPVTrack])
         case ended
         case failed(String)
     }
@@ -536,7 +545,6 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "gpu-api", "vulkan")
         mpv_set_option_string(mpv, "gpu-context", "moltenvk")
         mpv_set_option_string(mpv, "hwdec", "videotoolbox")
-        mpv_set_option_string(mpv, "video-rotate", "no")
         // Stay on the last frame at the end, so the end is seen and reported, not a closed file.
         mpv_set_option_string(mpv, "keep-open", "yes")
         mpv_set_option_string(mpv, "force-media-title", title)
@@ -561,6 +569,8 @@ final class MPVEngine {
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
+        // A change notice only: the list is read on mpv's queue when it comes ([convert]).
+        mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             Unmanaged<MPVEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
@@ -569,25 +579,31 @@ final class MPVEngine {
         return true
     }
 
+    // Commands and property changes from the main thread are asynchronous: mpv copies them and
+    // carries them out in its own time, so a core busy with a slow source never blocks the UI.
+
     func command(_ text: String) {
-        guard let handle else { return }
-        mpv_command_string(handle, text)
+        command(text.split(separator: " ").map(String.init))
     }
 
     func set(_ name: String, _ value: String) {
         guard let handle else { return }
-        mpv_set_property_string(handle, name, value)
+        var text: UnsafePointer<CChar>? = nil
+        value.withCString { pointer in
+            text = pointer
+            _ = mpv_set_property_async(handle, 0, name, MPV_FORMAT_STRING, &text)
+        }
     }
 
-    /// A property as text; nil when mpv doesn't have it.
-    func get(_ name: String) -> String? {
+    /// A property as text; nil when mpv doesn't have it. Blocks until mpv answers: only on [queue].
+    private func get(_ name: String) -> String? {
         guard let handle, let value = mpv_get_property_string(handle, name) else { return nil }
         defer { mpv_free(value) }
         return String(cString: value)
     }
 
-    /// The file's audio and subtitle tracks, in mpv's order.
-    func tracks() -> [MPVTrack] {
+    /// The file's audio and subtitle tracks, in mpv's order. Only on [queue].
+    private func tracks() -> [MPVTrack] {
         let count = Int(get("track-list/count") ?? "") ?? 0
         return (0..<count).compactMap { index in
             let prefix = "track-list/\(index)/"
@@ -620,7 +636,7 @@ final class MPVEngine {
         defer { cArgs.forEach { free($0) } }
         cArgs.withUnsafeMutableBufferPointer { buffer in
             buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
-                _ = mpv_command(handle, $0)
+                _ = mpv_command_async(handle, 0, $0)
             }
         }
     }
@@ -659,8 +675,9 @@ final class MPVEngine {
         }
         guard id == MPV_EVENT_PROPERTY_CHANGE, let data = event.data else { return nil }
         let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
-        guard let value = property.data else { return nil }
         let name = String(cString: property.name)
+        if name == "track-list" { return .tracks(tracks()) }
+        guard let value = property.data else { return nil }
         if property.format == MPV_FORMAT_DOUBLE {
             let number = value.assumingMemoryBound(to: Double.self).pointee
             switch name {
@@ -695,6 +712,8 @@ final class MPVViewController: UIViewController {
     private let metalLayer = MPVMetalLayer()
     private var progressTimer: Timer?
     private var lastEvent: PlaybackEvent?
+    /// mpv has said where playback is: until then a save would write 0 over the resume point.
+    private var hasPosition = false
     private var observers: [NSObjectProtocol] = []
 
     init(
@@ -755,8 +774,6 @@ final class MPVViewController: UIViewController {
 
     func setPaused(_ paused: Bool) { engine?.set("pause", paused ? "yes" : "no") }
 
-    func tracks() -> [MPVTrack] { engine?.tracks() ?? [] }
-
     func selectAudio(_ id: Int) { engine?.set("aid", String(id)) }
 
     /// Shows subtitle track [id], or none.
@@ -784,6 +801,7 @@ final class MPVViewController: UIViewController {
         switch event {
         case .position(let seconds):
             state.position = seconds
+            hasPosition = true
             if !state.paused && seconds > 0 { report(.started) }
         case .duration(let seconds):
             state.duration = seconds
@@ -792,6 +810,9 @@ final class MPVViewController: UIViewController {
             report(paused ? .paused : .started)
         case .buffering(let buffering):
             state.buffering = buffering
+        case .tracks(let tracks):
+            state.tracks = tracks
+            state.tracksLoaded = true
         case .ended:
             // The end: recorded as finished, and the player closes.
             saveProgress()
@@ -812,7 +833,7 @@ final class MPVViewController: UIViewController {
     }
 
     private func saveProgress() {
-        guard let now = times() else { return }
+        guard hasPosition, let now = times() else { return }
         onProgress(now.position, now.duration)
     }
 

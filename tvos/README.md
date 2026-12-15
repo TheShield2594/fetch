@@ -54,7 +54,10 @@ and changing the synced settings here.
 
 Fetch has two players. MP4 and HLS sources play in Apple's player, which does Dolby Vision and
 Atmos best. MKV and everything else (most debrid sources) play in mpv
-([MPVKit](https://github.com/mpvkit/MPVKit)). A source Apple's player can't open is tried in mpv.
+([MPVKit](https://github.com/mpvkit/MPVKit), its LGPL build). A source Apple's player can't open
+before it starts is tried in mpv; one that fails mid-way shows the error instead. mpv and FFmpeg
+are LGPL and linked statically: Settings › Open-source licenses has the license text and where
+the source is, so anyone can rebuild the app with their own MPVKit.
 In mpv:
 
 - Play/pause on the remote's play button or a click.

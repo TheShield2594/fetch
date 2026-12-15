@@ -47,9 +47,14 @@ struct PlayerView: View {
             } else if let url = URL(string: link) {
                 switch engine ?? Self.engine(for: link) {
                 case .apple:
-                    SystemPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { _ in
-                        // Not something AVPlayer opens after all (a debrid link without an extension).
-                        engine = .mpv
+                    SystemPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { message, started in
+                        if started {
+                            // Failed mid-way: mpv would start again from the old resume point.
+                            failure = message
+                        } else {
+                            // Not something AVPlayer opens after all (a debrid link without an extension).
+                            engine = .mpv
+                        }
                     }
                     .ignoresSafeArea()
                 case .mpv:
@@ -61,10 +66,12 @@ struct PlayerView: View {
         }
     }
 
-    /// AVPlayer for HLS and MP4/MOV, judged from the address; mpv for the rest.
+    /// AVPlayer for HLS and MP4/MOV, judged from the address (an HLS playlist named anywhere in
+    /// it, as in `play?file=index.m3u8`); mpv for the rest, which plays HLS too.
     static func engine(for link: String) -> Engine {
         let path = (URL(string: link)?.path ?? link).lowercased()
-        return [".m3u8", ".mp4", ".m4v", ".mov"].contains { path.hasSuffix($0) } ? .apple : .mpv
+        if link.lowercased().contains(".m3u8") { return .apple }
+        return [".mp4", ".m4v", ".mov"].contains { path.hasSuffix($0) } ? .apple : .mpv
     }
 }
 
@@ -78,7 +85,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     let resumeSeconds: Double
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
-    let onFailure: (String) -> Void
+    /// Why it failed, and whether it had started playing.
+    let onFailure: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure)
@@ -110,7 +118,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     final class Coordinator {
         private let onProgress: (Int64, Int64) -> Void
         private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
-        private let onFailure: (String) -> Void
+        private let onFailure: (String, Bool) -> Void
         private var player: AVPlayer?
         private var timeObserver: Any?
         private var statusObservation: NSKeyValueObservation?
@@ -122,7 +130,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         init(
             onProgress: @escaping (Int64, Int64) -> Void,
             onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
-            onFailure: @escaping (String) -> Void
+            onFailure: @escaping (String, Bool) -> Void
         ) {
             self.onProgress = onProgress
             self.onPlayback = onPlayback
@@ -140,7 +148,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                         }
                         player.play()
                     case .failed:
-                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.")
+                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.", self?.lastEvent != nil)
                     default:
                         break
                     }

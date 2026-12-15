@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The open-source code built into the app, its licenses, and where its source is. mpv and
-/// FFmpeg (through MPVKit) are LGPL and linked statically, so the full LGPL text ships in the
-/// app and the source to rebuild it, with a changed library, is offered here.
+/// The open-source code built into the app, its licenses, and where its source is. MPVKit's
+/// libraries (mpv, FFmpeg and the rest) are LGPL and linked statically, so the LGPL texts (and
+/// the GPL, which LGPL 3 builds on) ship in the app, and the source to rebuild it with a
+/// changed library is offered here.
 struct LicensesView: View {
     private struct Notice: Identifiable {
         let name: String
@@ -15,7 +16,7 @@ struct LicensesView: View {
 
     // Keep in step with tvos/project.yml (packages) and tvos/kit (Kotlin libraries).
     private static let notices = [
-        Notice(name: "MPVKit 1.1.1", license: "GNU LGPL 2.1 or later (the LGPL build)", source: "https://github.com/mpvkit/MPVKit/tree/1.1.1"),
+        Notice(name: "MPVKit 1.1.1", license: "GNU LGPL 3.0 (its LGPL build, as its README states)", source: "https://github.com/mpvkit/MPVKit/tree/1.1.1"),
         Notice(name: "mpv", license: "GNU LGPL 2.1 or later", source: "https://github.com/mpv-player/mpv"),
         Notice(name: "FFmpeg", license: "GNU LGPL 2.1 or later", source: "https://ffmpeg.org/legal.html"),
         Notice(name: "libplacebo", license: "GNU LGPL 2.1 or later", source: "https://code.videolan.org/videolan/libplacebo"),
@@ -44,10 +45,10 @@ struct LicensesView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .focusable()
             }
-            Section {
-                NavigationLink("GNU Lesser General Public License 2.1") {
-                    LicenseText(file: "LGPL-2.1")
-                }
+            Section("License texts") {
+                NavigationLink("GNU Lesser General Public License 3.0") { LicenseText(file: "LGPL-3.0") }
+                NavigationLink("GNU General Public License 3.0") { LicenseText(file: "GPL-3.0") }
+                NavigationLink("GNU Lesser General Public License 2.1") { LicenseText(file: "LGPL-2.1") }
             }
         }
         .navigationTitle("Open-source licenses")

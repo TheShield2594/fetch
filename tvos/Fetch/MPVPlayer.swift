@@ -527,7 +527,14 @@ final class MPVEngine {
         case failed(String)
     }
 
-    private var handle: OpaquePointer?
+    /// Read on mpv's queue and written on main, so behind [handleLock], which is only ever held
+    /// for the pointer itself, never across an mpv call: main never waits on mpv's queue.
+    private var storedHandle: OpaquePointer?
+    private let handleLock = NSLock()
+    private var handle: OpaquePointer? {
+        get { handleLock.withLock { storedHandle } }
+        set { handleLock.withLock { storedHandle = newValue } }
+    }
     private let queue = DispatchQueue(label: "mpv", qos: .userInitiated)
     private let onEvent: @MainActor (Event) -> Void
 

@@ -126,6 +126,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var endObserver: NSObjectProtocol?
         /// What the website was last told, so a stall or a seek isn't reported as a pause.
         private var lastEvent: PlaybackEvent?
+        /// It has played, even if no report went out (duration not known yet): a failure now
+        /// shows the error rather than starting again in mpv from the old resume point.
+        private var started = false
 
         init(
             onProgress: @escaping (Int64, Int64) -> Void,
@@ -148,7 +151,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                         }
                         player.play()
                     case .failed:
-                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.", self?.lastEvent != nil)
+                        self?.onFailure(item.error?.localizedDescription ?? "The player couldn't open it.", self?.started == true)
                     default:
                         break
                     }
@@ -157,7 +160,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             rateObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
                 DispatchQueue.main.async {
                     switch player.timeControlStatus {
-                    case .playing: self?.report(.started)
+                    case .playing:
+                        self?.started = true
+                        self?.report(.started)
                     case .paused: self?.report(.paused)
                     default: break
                     }

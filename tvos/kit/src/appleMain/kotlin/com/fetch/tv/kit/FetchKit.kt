@@ -1,6 +1,7 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
 import com.fetch.tv.core.streams.supportsResource
@@ -476,7 +477,8 @@ class FetchKit internal constructor(
      * what this Apple TV plays. Call it again as each answer comes in.
      */
     fun rankSources(answers: List<AddonStreams>): RankedSources =
-        rankSources(answers, SyncedRankingRules.from(account.settings(currentSlot).settings))
+        // Signing out keeps the settings file, so its rules must not outlive the pairing.
+        rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
 
     // --- Watch progress ---
 
@@ -750,8 +752,11 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
     )
 }
 
+/** The link Fetch's player opens for this stream: a plain http(s) URL; null for anything else. */
+internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+
 internal fun Stream.toSummary(): StreamSummary {
-    val playable = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    val playable = playableUrl()
     val reason = when {
         playable != null -> null
         infoHash != null -> "Torrent: needs a debrid addon"

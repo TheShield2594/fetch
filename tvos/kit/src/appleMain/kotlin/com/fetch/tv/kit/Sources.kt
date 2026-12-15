@@ -42,8 +42,9 @@ internal fun rankSources(
     device: DeviceDecodeCapabilities = AppleTv4K
 ): RankedSources {
     val summaries = answers.flatMap { it.streams }.filter { it.stream != null }
-    // By position, not by stream: two addons can send the same stream.
-    val ranked = StreamRanker.rank(summaries.map { it.stream!! }, rules, device, isPlayable = { true })
+    // By position, not by stream: two addons can send the same stream. A link Fetch can't open
+    // is ruled out as NOT_PLAYABLE, so it never takes a place the results limits keep for one it can.
+    val ranked = StreamRanker.rank(summaries.map { it.stream!! }, rules, device, isPlayable = { it.playableUrl() != null })
         .let { all -> all.map { it to summaries[it.originalIndex] } }
     val (playable, unplayable) = ranked.partition { (_, summary) -> summary.url != null }
     val sources = (playable + unplayable).map { (item, summary) ->

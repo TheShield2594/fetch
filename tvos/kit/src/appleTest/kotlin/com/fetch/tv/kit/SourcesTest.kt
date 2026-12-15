@@ -48,4 +48,16 @@ class SourcesTest {
         val ranked = rankSources(listOf(AddonStreams("Mirror", listOf(same, same), null)), StreamRankingRules())
         assertEquals(2, ranked.sources.size)
     }
+
+    @Test
+    fun `a link Fetch cannot open does not use up the results limit`() {
+        val title = "Film.2024.1080p.WEB-DL.x264"
+        val answers = listOf(
+            AddonStreams("Both", listOf(stream("Both", title, url = null, infoHash = "abc"), stream("Both", title)), null)
+        )
+        val ranked = rankSources(answers, StreamRankingRules(maxResults = 1, maxPerResolution = 1, maxPerSource = 1))
+        assertEquals("https://cdn.example/$title.mkv", ranked.best!!.url)
+        assertNull(ranked.sources.first().ruledOut)
+        assertNull(ranked.sources.last().source.url)
+    }
 }

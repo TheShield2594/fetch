@@ -47,6 +47,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -430,7 +431,14 @@ class FetchWebsiteTracker(
         val atMs: Long,
         val unwatch: Boolean = false,
         val dateUnknown: Boolean = false,
-        val replay: Boolean = false
+        val replay: Boolean = false,
+        /**
+         * This write's own key, sent on every attempt of it (#1532). A retry after a lost answer
+         * is the same write, so the website answers the row it already took instead of counting a
+         * second play; a new mark (a new [setWatched] call) gets a new one, so a deliberate
+         * rewatch still counts. Null on finishes, which keep [replay].
+         */
+        val clientWriteId: String? = null
     )
 
     /**
@@ -490,7 +498,10 @@ class FetchWebsiteTracker(
             val title = write.title
             when {
                 !write.unwatch -> {
-                    val body = FetchWebsiteBodies.watch(title, write.atMs, write.dateUnknown)
+                    var body = FetchWebsiteBodies.watch(title, write.atMs, write.dateUnknown)
+                    // Sent on every attempt of this write (#1532): the website answers the row
+                    // it already took under this key instead of counting a second play.
+                    write.clientWriteId?.let { body = JsonObject(body + ("clientWriteId" to JsonPrimitive(it))) }
                     recordWatch(id, token, if (write.replay) JsonObject(body + ("replay" to JsonPrimitive(true))) else body)
                 }
                 title.season != null && title.episode != null -> unwatchEpisode(id, token, title.imdbId, title.season, title.episode)
@@ -515,7 +526,10 @@ class FetchWebsiteTracker(
         val title = WebsiteTitle.of(target) ?: return
         // The website unmarks episodes of numbered seasons only.
         if (!watched && title.season == 0) return
-        val write = UnsentWrite(websiteProfileId(), title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true)
+        // A mark's own key (#1532): made here, kept across every retry of this write, so a
+        // lost answer counts once. The write below (unmark) has none to send.
+        val clientWriteId = if (watched) UUID.randomUUID().toString() else null
+        val write = UnsentWrite(websiteProfileId(), title, target, time?.atMs ?: now(), unwatch = !watched, dateUnknown = time?.dateUnknown == true, clientWriteId = clientWriteId)
         keep(write)
         mutate { it.with(write) }
         val sent = deliverCurrent(write) ?: return

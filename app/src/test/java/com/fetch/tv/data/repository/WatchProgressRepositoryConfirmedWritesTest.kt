@@ -165,7 +165,14 @@ class WatchProgressRepositoryConfirmedWritesTest {
         harness.repository.markAsCompletedAt(listOf(episode()), watchedAt = { 1_600_000_000_000L }, dateUnknown = true)
 
         coVerify(exactly = 1) {
-            harness.outbox.enqueue(TrackingProviderId.entries.first(), any(), 1_600_000_000_000L, removal = false, dateUnknown = true)
+            harness.outbox.enqueue(
+                TrackingProviderId.entries.first(),
+                any(),
+                1_600_000_000_000L,
+                removal = false,
+                dateUnknown = true,
+                clientWriteId = any()
+            )
         }
     }
 

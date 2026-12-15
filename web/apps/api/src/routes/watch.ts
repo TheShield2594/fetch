@@ -41,6 +41,14 @@ const noteTooLongMessage = `note must be at most ${MAX_NOTE_LENGTH.toLocaleStrin
  */
 const MAX_PLAYS = 2_147_483_647;
 
+/**
+ * The id a client gives one manual "mark watched" write (#1532), so it can be
+ * sent again after a lost answer without counting a second play. Bounded so a
+ * runaway client can't park unbounded junk on the row; a UUID fits with room
+ * to spare.
+ */
+const CLIENT_WRITE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
 /** How many of a year's most-watched titles the Year in Review carries. */
 const MOST_WATCHED_LIMIT = 12;
 
@@ -218,6 +226,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     name?: unknown;
     poster?: unknown;
     replay?: unknown;
+    clientWriteId?: unknown;
   } | null;
   // No body schema: a missing body answers "type and imdbId are required",
   // where a schema would say "body must be an object", and the field checks
@@ -288,6 +297,16 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
     const episode = (body.episode as number | undefined) ?? null;
     const dateUnknown = body.dateUnknown === true;
 
+    // A client's key for one manual write (#1532); every retry of that write
+    // sends the same one. Without it the request behaves exactly as before.
+    if (
+      body.clientWriteId !== undefined &&
+      (typeof body.clientWriteId !== "string" || !CLIENT_WRITE_ID_PATTERN.test(body.clientWriteId))
+    ) {
+      return reply.code(400).send({ error: "clientWriteId must be 8 to 64 characters from A-Z, a-z, 0-9, _ and - when provided" });
+    }
+    const clientWriteId = body.clientWriteId;
+
     if (body.note !== undefined && body.note !== null && typeof body.note !== "string") {
       return reply.code(400).send({ error: "note must be a string when provided" });
     }
@@ -313,6 +332,20 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       { name: body.name, poster: body.poster }
     );
 
+    // `clientWriteId`: a manual mark sent again because the first attempt's
+    // answer was lost (#1532). The row it keyed is this profile's, so it is
+    // answered without counting again — whether or not the date is known, and
+    // independently of `replay`, whose 15-minute window can't cover a mark
+    // dated long ago. The unique index on (profileId, clientWriteId) makes the
+    // same true for two attempts that race: the loser's create is rejected and
+    // `recordWatchEvent` finds the row on its retry.
+    if (clientWriteId !== undefined) {
+      const seen = await prisma.watchEvent.findFirst({
+        where: { profileId: requireProfileId(request), clientWriteId },
+      });
+      if (seen) return reply.code(200).send({ watchEvent: serializeWatchEvent(seen) });
+    }
+
     // `replay: true`: a client sending again a play it couldn't confirm (the
     // TV's scrobble outbox). The first attempt may have been recorded after
     // all, its answer lost; a play of the same title within minutes of this
@@ -337,6 +370,7 @@ const watchRoutes: FastifyPluginAsync = async (app) => {
       dateUnknown,
       note,
       plays,
+      clientWriteId,
       source: "manual",
       profileId: requireProfileId(request),
       log: request.log,

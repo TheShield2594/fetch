@@ -74,6 +74,55 @@ describe("recordWatchEvent", () => {
       expect(txMock.watchEvent.update).not.toHaveBeenCalled();
     });
 
+    it("answers a write the client already made instead of counting it again", async () => {
+      // The race the route's own lookup missed (#1532): a concurrent attempt
+      // for the same clientWriteId won between the route's check and this one.
+      txMock.watchEvent.findFirst.mockResolvedValueOnce({ id: "we-existing", plays: 1, traktHistoryId: null });
+      txMock.watchEvent.create.mockResolvedValue({ id: "we-new", plays: 1, traktHistoryId: null });
+
+      const { recordWatchEvent } = await import("./watch-event.js");
+      const result = await recordWatchEvent({
+        type: "episode",
+        imdbId: "tt-series",
+        seriesImdbId: "tt-series",
+        season: 1,
+        episode: 2,
+        watchedAt: new Date("2024-01-01T12:00:00Z"),
+        clientWriteId: "abcdefgh1234",
+        source: "test",
+        profileId: "profile-1",
+        log: makeLog(),
+      });
+
+      expect(result.status).toBe("recorded");
+      expect(result.watchEvent.id).toBe("we-existing");
+      expect(txMock.watchEvent.update).not.toHaveBeenCalled();
+      expect(txMock.watchEvent.create).not.toHaveBeenCalled();
+    });
+
+    it("keeps the client's key on the row it records", async () => {
+      txMock.watchEvent.findFirst.mockResolvedValue(null);
+      txMock.watchEvent.create.mockResolvedValue({ id: "we-1", plays: 1, traktHistoryId: null });
+
+      const { recordWatchEvent } = await import("./watch-event.js");
+      await recordWatchEvent({
+        type: "episode",
+        imdbId: "tt-series",
+        seriesImdbId: "tt-series",
+        season: 1,
+        episode: 2,
+        watchedAt: new Date("2024-01-01T12:00:00Z"),
+        clientWriteId: "abcdefgh1234",
+        source: "test",
+        profileId: "profile-1",
+        log: makeLog(),
+      });
+
+      expect(txMock.watchEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ clientWriteId: "abcdefgh1234" }) })
+      );
+    });
+
     it("increments plays instead of creating a duplicate when the same episode was already watched that day", async () => {
       txMock.watchEvent.findFirst.mockResolvedValue({ id: "we-existing", plays: 1 });
       txMock.watchEvent.update.mockResolvedValue({ id: "we-existing", plays: 2, traktHistoryId: null });

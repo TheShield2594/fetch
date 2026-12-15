@@ -525,6 +525,9 @@ internal fun fetchWebsiteWatchBody(item: TrackingHistoryItem): JsonObject? {
         item.watchedAtEpochMs?.let { put("watchedAt", Instant.ofEpochMilli(it).toString()) }
         if (item.dateUnknown) put("dateUnknown", true)
         if (item.isReplay) put("replay", true)
+        // Sent on every attempt of this write (#1532), so the website answers the row it
+        // already took under this key instead of counting a second play.
+        item.clientWriteId?.let { put("clientWriteId", it) }
     }
 }
 

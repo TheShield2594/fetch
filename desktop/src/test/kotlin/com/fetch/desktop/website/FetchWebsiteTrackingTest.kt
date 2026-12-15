@@ -40,6 +40,7 @@ import okhttp3.Request
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -286,6 +287,33 @@ class FetchWebsiteTrackingTest {
         fake.sent.clear()
         tracker.refresh(force = true)
         assertTrue(fake.sent.none { it.request.method == "DELETE" || it.request.url.encodedPath == "/watch" && it.request.method == "POST" })
+    }
+
+    @Test
+    fun `a mark whose answer was lost keeps one client write id across its retries, and a new mark gets a new one`() = runBlocking {
+        var down = true
+        val fake = FakeHttp { request ->
+            val write = request.url.encodedPath == "/watch" && request.method == "POST" || request.method == "DELETE"
+            if (down && write) 503 to """{"error":"down"}""" else routes(request)
+        }
+        val tracker = tracker(this, fake)
+        tracker.refresh(force = true)
+
+        // The website takes the mark but its answer is lost (#1532): it waits, and is sent again.
+        tracker.setWatched(episode, watched = true)
+        down = false
+        tracker.refresh(force = true)
+
+        val attempts = fake.sent.filter { it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertEquals(2, attempts.size)
+        val ids = attempts.map { json(it.body)["clientWriteId"]!!.jsonPrimitive.content }
+        assertEquals("every retry of one write sends its one id", 1, ids.toSet().size)
+        assertTrue(ids[0].length in 8..64)
+
+        // A new mark of the same title is a new write: a new id, so a deliberate rewatch still counts.
+        tracker.setWatched(episode, watched = true)
+        val next = fake.sent.last { it.request.url.encodedPath == "/watch" && it.request.method == "POST" }
+        assertNotEquals(ids[0], json(next.body)["clientWriteId"]!!.jsonPrimitive.content)
     }
 
     @Test

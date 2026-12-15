@@ -66,6 +66,12 @@ export type RecordWatchParams = {
    * watches answers with each row's count).
    */
   plays?: number | undefined;
+  /**
+   * A client's key for one manual "mark watched" write (#1532): every retry of
+   * the write sends the same id, so a row this profile already recorded under
+   * it is answered rather than counted again. Absent on everything else.
+   */
+  clientWriteId?: string | undefined;
   source: string;
   /**
    * The profile the event belongs to. Passed explicitly rather than read off the

@@ -286,7 +286,7 @@ android {
 // of the file nor the flag leaves the test skipped as up to date.
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.file("web/packages/shared/src/tv-sync-schema.ts")).withPropertyName("syncSchema")
-    inputs.files(rootProject.file("shared/src/main/kotlin/com/fetch/tv/core/sync/TvSyncDefaults.kt")).withPropertyName("syncDefaults")
+    inputs.files(rootProject.file("shared/src/jvmMain/kotlin/com/fetch/tv/core/sync/TvSyncDefaults.kt")).withPropertyName("syncDefaults")
     inputs.property("updateSyncSchema", System.getenv("UPDATE_SYNC_SCHEMA") ?: "")
     // CI keeps no test report, so a failure's message and stack must reach the log: the short
     // format names only the test's first line, not which assertion failed.

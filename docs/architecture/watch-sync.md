@@ -194,7 +194,7 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
 - API: `web/apps/api/src/routes/{scrobble,playback,watch}.ts`, `src/lib/{playback,watch-event,series-progress}.ts`
 - Website: `web/apps/web/src/sw.js`, `src/api/runtime.ts`, `src/pages/{ShelfPage,DiscoverPage}.tsx`,
   `src/hooks/{useRefreshWhileVisible,useRefreshOnReturn}.ts`, `packages/shared/src/api-cache-routes.ts`
-- Shared (TV + desktop): `shared/src/main/kotlin/com/fetch/tv/data/website/*`,
+- Shared (TV + desktop): `shared/src/jvmMain/kotlin/com/fetch/tv/data/website/*`,
   `shared/.../domain/model/WatchProgress.kt`
 - TV: `app/src/main/java/com/fetch/tv/data/website/{FetchWebsiteTracking,FetchWebsiteTrackingRepository,PendingWebsiteUnwatches}.kt`,
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
@@ -213,7 +213,7 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :shared:test --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*'
+./gradlew :shared:jvmTest --tests '*FetchWebsite*' --tests '*PendingWebsite*' --tests '*WatchProgress*'
 ```
 
 ```bash

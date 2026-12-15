@@ -46,7 +46,7 @@ You don't need the Android SDK for the desktop app:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :desktop:run              # run it
-./gradlew -Pfetch.desktopOnly=true :shared:test :desktop:test # tests
+./gradlew -Pfetch.desktopOnly=true :shared:jvmTest :desktop:test # tests
 ./gradlew -Pfetch.desktopOnly=true :desktop:packageDeb        # or packageRpm, createDistributable
 ```
 

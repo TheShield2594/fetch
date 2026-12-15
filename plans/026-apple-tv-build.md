@@ -59,15 +59,26 @@ No code changes; only the build and the source-set layout.
    - Keep the `fetch.updateStreamFixtures` system property on the `jvmTest` task.
 2. Move `shared/src/main/kotlin` → `shared/src/jvmMain/kotlin` and `shared/src/test/{kotlin,resources}` →
    `shared/src/jvmTest/...` with `git mv`, so history follows.
-3. Update the places that point at the old paths:
-   - `desktop/build.gradle.kts`: `sourceSets.test { resources.srcDir(rootProject.file("shared/src/test/resources")) }`.
-   - Comments naming the old paths: `desktop/.../youtube/YouTubeFakeHttp.kt:46` and
-     `web/apps/web/src/components/tv/jsonMerge.ts:7`.
-   - Grep again at execution time for `shared/src/main` and `shared/src/test` (the workflows'
-     `shared/**` filters need no change; `web/packages/shared/src` is unrelated).
+3. Update the places that point at the old paths. At aa1f88b these were:
+   - Build and tests: `desktop/build.gradle.kts` (test resources),
+     `app/build.gradle.kts:289` (`TvSyncDefaults.kt` as a test input) and
+     `SyncedSettingsSchemaTest.kt` (`codeFiles()`, `DEFAULTS_PATH`).
+   - Scripts: `scripts/stream_fixtures.py` and `scripts/youtube_fixtures.py` (`--out` defaults).
+   - CI and docs that run `:shared:test`, which a KMP module doesn't have (it's `:shared:jvmTest`):
+     `.github/workflows/desktop.yml`, `.github/workflows/youtube-responses.yml`,
+     `CONTRIBUTING.md`, `docs/desktop.md`, `docs/architecture/watch-sync.md` and the comment in
+     `StreamTitleParserFixturesTest.kt`.
+   - Comments naming the paths: `YouTubeFakeHttp.kt`, `web/apps/web/.../jsonMerge.ts`,
+     `web/packages/shared/src/{stream-badges,tv-settings}.ts`, `docs/ROADMAP.md`,
+     `docs/FETCH_PRODUCT_AUDIT.md`, `docs/architecture/watch-sync.md`.
+   - The workflows' `shared/**` path filters need no change.
 4. **Gate:** `:app` (Android) still resolves `:shared`. Android consumers accept a KMP `jvm`
    variant; confirm with `./gradlew :app:compileDebugKotlin`. If attribute matching fails, add
    an `androidTarget()` instead of reworking the consumer.
+   - The KMP `jvm` variant publishes no `org.gradle.jvm.version` attribute, so a `java {
+     targetCompatibility }` block does nothing here. The bytecode level comes from the `jvm`
+     target's `jvmTarget`; check it with `javap -v` on a class from `shared-jvm.jar` (major
+     version 55 is Java 11).
 
 **Verify:** `./gradlew :shared:jvmTest :desktop:test -Pfetch.desktopOnly=true`,
 `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`.

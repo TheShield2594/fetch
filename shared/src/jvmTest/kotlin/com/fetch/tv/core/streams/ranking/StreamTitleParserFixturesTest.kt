@@ -20,7 +20,7 @@ import java.io.File
  * in what it reads from real titles shows up as a diff to review. After a deliberate parser
  * change, or new fixtures, rewrite it with
  *
- *     ./gradlew :shared:test --tests '*StreamTitleParserFixturesTest*' -Dfetch.updateStreamFixtures=true
+ *     ./gradlew :shared:jvmTest --tests '*StreamTitleParserFixturesTest*' -Dfetch.updateStreamFixtures=true
  *
  * and read the diff.
  */

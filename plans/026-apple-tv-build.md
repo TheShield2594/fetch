@@ -464,7 +464,14 @@ exists there.
 - [~] **The player.** AVPlayer, as a stand-in until #1543 picks the engine.
   - It resumes, and saves the position every 10 s and on exit.
   - It plays MP4 and HLS only; MKV links say so.
-  - "Open in Infuse/VLC" (#1544, item 1) is the stopgap for MKV.
+  - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
+    - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
+      and `vlc-x-callback://x-callback-url/stream`.
+    - When a player is installed, picking a source asks where to play it. A link that looks
+      like MKV, AVI or WebM gets a warning.
+    - Addons › Playback sets a default.
+    - The player's error screen offers the installed players.
+    - Progress in another player isn't recorded.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

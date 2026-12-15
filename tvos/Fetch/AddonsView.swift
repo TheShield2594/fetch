@@ -7,6 +7,7 @@ struct AddonsView: View {
     @State private var path = NavigationPath()
     @State private var link = ""
     @State private var installing = false
+    @AppStorage(SourcePlayerChoice.key) private var sourcePlayer = SourcePlayerChoice.ask.rawValue
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -41,6 +42,17 @@ struct AddonsView: View {
                         }
                     }
                 }
+                Section {
+                    Picker("Play sources in", selection: $sourcePlayer) {
+                        ForEach(SourcePlayerChoice.all, id: \.rawValue) { choice in
+                            Text(choice.label).tag(choice.rawValue)
+                        }
+                    }
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text(playbackFooter)
+                }
                 Section("Add an addon") {
                     TextField("https:// or stremio:// link", text: $link)
                         .textContentType(.URL)
@@ -74,6 +86,12 @@ struct AddonsView: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private var playbackFooter: String {
+        let installed = ExternalPlayer.installed.map(\.name)
+        let found = installed.isEmpty ? "Neither Infuse nor VLC is installed." : "Installed: \(installed.joined(separator: ", "))."
+        return "Fetch's player opens MP4 and HLS sources; Infuse and VLC also open MKV. Progress in another player isn't saved to Continue Watching. " + found
     }
 
     private var versionLine: String {

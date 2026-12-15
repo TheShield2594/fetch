@@ -53,6 +53,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: Fetch connects to addons and media servers on your local network.
+        # Players a source can be opened in (ExternalPlayer.swift); canOpenURL needs them listed.
+        LSApplicationQueriesSchemes: [infuse, vlc-x-callback]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fetch.tv

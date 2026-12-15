@@ -11,6 +11,10 @@ struct SourcesView: View {
     @State private var answers: [AddonStreams] = []
     @State private var finished = false
     @State private var playing: StreamSummary?
+    /// The source waiting for "where to play it?".
+    @State private var choosing: StreamSummary?
+    @State private var openFailed: String?
+    @AppStorage(SourcePlayerChoice.key) private var preferred = SourcePlayerChoice.ask.rawValue
 
     var body: some View {
         List {
@@ -32,7 +36,7 @@ struct SourcesView: View {
                     }
                     ForEach(Array(answer.streams.enumerated()), id: \.offset) { _, stream in
                         Button {
-                            playing = stream
+                            select(stream)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(stream.name).font(.headline)
@@ -54,6 +58,25 @@ struct SourcesView: View {
             }
         }
         .navigationTitle(meta.name)
+        .confirmationDialog(
+            "Play this source in",
+            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
+            presenting: choosing
+        ) { stream in
+            Button("Fetch") { playing = stream }
+            ForEach(ExternalPlayer.installed) { player in
+                Button(player.name) { openExternally(stream, in: player) }
+            }
+        } message: { stream in
+            Text(SourcePlayerChoice.looksUnplayable(stream.url ?? "")
+                ? "This looks like an MKV file, which Fetch's player can't open yet. Another player won't update Continue Watching."
+                : "Another player won't update Continue Watching.")
+        }
+        .alert("Couldn't open the player", isPresented: Binding(get: { openFailed != nil }, set: { if !$0 { openFailed = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openFailed ?? "")
+        }
         .task {
             for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
                 answers.append(answer)
@@ -69,6 +92,30 @@ struct SourcesView: View {
                     store.kit.recordProgress(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
                 }
             )
+        }
+    }
+}
+
+extension SourcesView {
+    /// Plays [stream] where Settings says, or asks when there's a choice to make.
+    private func select(_ stream: StreamSummary) {
+        let installed = ExternalPlayer.installed
+        switch SourcePlayerChoice(rawValue: preferred) ?? .ask {
+        case .fetch:
+            playing = stream
+        case .external(let player) where installed.contains(player):
+            openExternally(stream, in: player)
+        default:
+            if installed.isEmpty { playing = stream } else { choosing = stream }
+        }
+    }
+
+    private func openExternally(_ stream: StreamSummary, in player: ExternalPlayer) {
+        guard let link = stream.url else { return }
+        Task {
+            if !(await player.open(link)) {
+                openFailed = "\(player.name) didn't open this source."
+            }
         }
     }
 }

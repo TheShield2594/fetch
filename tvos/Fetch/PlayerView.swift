@@ -25,7 +25,16 @@ struct PlayerView: View {
                     Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Text("The Apple TV app plays MP4 and HLS sources for now. MKV support comes with the new player.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Back") { dismiss() }
+                    HStack(spacing: 30) {
+                        ForEach(ExternalPlayer.installed) { player in
+                            Button("Open in \(player.name)") {
+                                Task {
+                                    if await player.open(link) { dismiss() }
+                                }
+                            }
+                        }
+                        Button("Back") { dismiss() }
+                    }
                 }
                 .padding(80)
             } else {

@@ -29,6 +29,15 @@ It isn't on the App Store. You install it yourself, signed with your own Apple I
 
 Your addons are kept when you install again over the old app. Deleting the app deletes them.
 
+## Playing MKV sources
+
+Fetch's own player is Apple's for now, and it plays only MP4 and HLS sources. Most debrid
+sources are MKV. Install [Infuse](https://firecore.com/infuse) or VLC from the App Store, and
+Fetch offers to open a source in it. Choose the default in **Addons › Playback › Play sources
+in**: Ask each time, Fetch, Infuse or VLC.
+
+Fetch can't tell how far you got in another player, so those don't update Continue Watching.
+
 ## Build it
 
 Needs a Mac with Xcode (with the tvOS SDK), JDK 17 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)

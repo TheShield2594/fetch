@@ -184,7 +184,8 @@ invocation (`lists/`, `lists-2/` on a re-run — nothing is overwritten):
   the rename clash in `tags`, the `400` from the wrong file in `letterboxd-import`
   and the two in `imdb-simkl-import`; in `home-folders`, `503`s from
   `/api/collections/preview` and `…/watch-providers` (no TMDB key) and a `404` from opening the stopped link. In `tv-addons`, three `400`s and a `409` from
-  the refused addresses. Journeys that drive their own contexts
+  the refused addresses. In `media-servers`, one `401` from the wrong
+  Jellyfin password. Journeys that drive their own contexts
   (`account-security`) record nothing here. Anything else deserves a look.
 - `logs/` — copies of the api/addon/web/pg/build/migrate logs, written by `down`.
 

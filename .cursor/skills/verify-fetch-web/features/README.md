@@ -62,6 +62,7 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Calendar feed](./calendar-feed.md): turn on, read the .ics signed out, Replace (old address 404), Turn off (404).
 - [Language & region, About](./language-region.md): language and region through their filters, Discover services, Spoiler Protection (API), "Ask when I watched" (this browser), kept after a reload; About's version against /version.
 - [Notifications](./notifications.md): Webhook and ntfy channels to a stand-in server (test arrives, with the token), a failing test, Disable, server alerts, Remove; a member refused a loopback address.
+- [Media servers](./media-servers.md): Jellyfin sign-in to a stand-in server (wrong password refused, token never sent back), libraries offered, sync bringing in a dated film, episode and resume point (a second sync nothing), a Fetch play marked played there, a library left out, Remove signing out there.
 - [AI recommendations](./ai-recommendations.md): a Custom provider on a stand-in chat-completions server: Test (key and model arrive), Save (key never sent back), test with the saved key, the refresh's request, Remove.
 - [TV pairing](./tv-pairing.md): a stand-in TV (the device API) is signed in on /pair (a short code, an unknown code, the real one typed loosely), polls to approved, shows up in "Your TVs" before and after its sync report; Rename, Revoke, a second TV from the TV page's form, "Sign out all devices"; each token checked at 401; Recent activity.
 - [Ask a helper](./help-session.md): a member helps the admin's TV (a stand-in TV speaking the device API): wrong then right code, the TV's report and its update, turn off a failing addon, save a setting, Copy my setup, Leave, and the TV's Stop; the helper's reach over /api before, during and after.
@@ -75,10 +76,30 @@ file as the recipe. The harness is `scripts/fetchctl` + `scripts/web.cjs` from
 - [Data export and import](./data-export-import.md): CSV history import, JSON export download, clear history, restore from the export, re-import writes nothing.
 - [Invites and accounts](./invites.md): admin invite link, signed-out sign-up through it, used link refused, admin removes the member.
 
-## Not mapped yet / not verifiable on this stack
+## Out of scope for this skill
 
-- Need a TMDB key (and network to `api.themoviedb.org`): Search, Discover,
-  Calendar, title pages, adding titles to lists, smart lists, posters, Stats' hours and genres, calendar-feed events, Letterboxd ratings.csv and watched.csv imports (not yet mapped).
-- Need outside services: Trakt/Simkl/MDBList/media-server sign-in, single
-  sign-on, the pairing hub (a code from a TV that paired through it), browser
-  push (needs https), and episode alerts and AI picks as cards (both need TMDB).
+Decided in #1433. Each stays unverified here, with the reason; report it as
+**not verified: <reason>**.
+
+- **Needs a TMDB key** (and network to `api.themoviedb.org`): Search, Discover,
+  Calendar and the calendar feed's events, title pages and adding titles to
+  lists from them, smart lists, posters and artwork, Stats' hours and genres,
+  Letterboxd `ratings.csv` and `watched.csv`, and episode alerts and AI picks
+  as cards. The stack runs keyless by design, so a run makes no outbound calls
+  and needs no secret; titles come only from TMDB, and a stand-in for it is not
+  allowed (its address is not one the user types). `TMDB_API_KEY=<key> fetchctl
+  up` passes a key for one run (`letterboxd-import` uses it); a journey for any
+  of these may be added on that basis, and then moves to the list above.
+- **Trakt, Simkl and MDBList sign-in:** each signs in through the service's own
+  OAuth or API at a fixed address, with an app registered there. There is no
+  address to type, so no stand-in, and a real account can't be used from an
+  unattended run.
+- **Plex sign-in:** a code entered at plex.tv/link (fixed address). Jellyfin and
+  Emby are covered by `media-servers`.
+- **Single sign-on:** needs an OpenID provider with this stack registered as a
+  client and its redirect URL; the provider's address is set by the admin's
+  environment, not typed in the app.
+- **The pairing hub:** the run starts with `FETCH_PAIRING_HUB_URL=off` so it
+  makes no outbound calls; a hub code needs the public hub. Direct pairing is
+  covered by `tv-pairing` and `tv-setup`.
+- **Browser push:** needs https and a service worker; the stack serves http.

@@ -422,10 +422,16 @@ class DeviceAccount(
      * PIN again before they open.
      */
     fun forgetProfileAccess(slot: Int) {
-        listOf(slot, addonsSlot(slot)).distinct().forEach { s ->
-            profile(s)?.websiteId?.let(::forgetToken)
-            localUnlocks.remove(s)
-        }
+        forgetProfileAccess(listOf(slot, addonsSlot(slot)).mapNotNull { profile(it)?.websiteId }.toSet())
+    }
+
+    /**
+     * Forgets access for exactly the website profiles in [profileIds]: the ones a failed request
+     * used, which may no longer be the ones its slot points at by the time it answers.
+     */
+    fun forgetProfileAccess(profileIds: Set<String>) {
+        profileIds.forEach(::forgetToken)
+        localUnlocks.entries.removeAll { (slot, unlock) -> unlock.first?.let { it in profileIds } == true || profile(slot)?.websiteId?.let { it in profileIds } == true }
     }
 
     private fun forgetToken(profileId: String) {

@@ -218,6 +218,10 @@ class FetchKit internal constructor(
         val slot = currentSlot
         val generation = profileGeneration
         var addonsChanged = false
+        // The website profiles this sync's requests speak for: a PIN refusal forgets only these,
+        // even if the slot reads another profile's addons by the time it answers.
+        val used = mutableSetOf<String>()
+        loadedProfileId?.let(used::add)
         // Another profile opened while this sync was out: what it found is about the one that
         // left, so it neither sends the open one to the picker nor reloads its addons.
         val overtaken = { profilesChanged: Boolean -> SyncSummary(profilesChanged = profilesChanged, addonsChanged = false, homeChanged = false, profileGone = false) }
@@ -234,13 +238,17 @@ class FetchKit internal constructor(
                 return@run SyncSummary(profilesChanged = true, addonsChanged = false, homeChanged = false, profileGone = true)
             }
             loadedProfileId = profile.websiteId
+            profile.websiteId?.let(used::add)
             val owner = account.addonsSlot(slot)
             // Now reading another profile's list (or its own again): the list shown changes
             // even when neither file did.
             addonsChanged = owner != ownerBefore
             // A profile that reads the primary's addons while the primary is locked keeps the
             // list held here: the website shows it only with the primary's PIN.
-            if (owner == slot || account.canOpenWithoutPin(owner)) addonsChanged = account.syncAddons(slot) || addonsChanged
+            if (owner == slot || account.canOpenWithoutPin(owner)) {
+                account.profile(owner)?.websiteId?.let(used::add)
+                addonsChanged = account.syncAddons(slot) || addonsChanged
+            }
             val homeChanged = account.pullLayoutAndSettings(slot)
             if (generation != profileGeneration) return@run overtaken(before != after)
             account.report(appVersion, slot, null)
@@ -251,7 +259,7 @@ class FetchKit internal constructor(
             if (generation != profileGeneration) return@run overtaken(false)
             if (e.isProfileLocked) {
                 // The profile's PIN was changed or its token revoked: it needs the PIN again.
-                account.forgetProfileAccess(slot)
+                account.forgetProfileAccess(used)
                 return@run SyncSummary(profilesChanged = false, addonsChanged = addonsChanged, homeChanged = false, profileGone = true)
             }
             account.report(appVersion, slot, e)

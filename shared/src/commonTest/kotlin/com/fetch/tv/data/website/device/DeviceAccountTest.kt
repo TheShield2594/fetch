@@ -294,6 +294,13 @@ class DeviceAccountTest {
         assertTrue(account.canOpenWithoutPin(2))
         account.forgetProfileAccess(2)
         assertFalse(account.canOpenWithoutPin(2))
+
+        // Forgetting by website profile leaves the others alone.
+        assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
+        account.forgetProfileAccess(setOf("p1"))
+        assertTrue(account.canOpenWithoutPin(2))
+        account.forgetProfileAccess(setOf("p2"))
+        assertFalse(account.canOpenWithoutPin(2))
     }
 
     @Test

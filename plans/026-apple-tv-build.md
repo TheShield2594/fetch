@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phase 1 done, phase 2 under way (see its progress list)
+- **Status**: IN PROGRESS: phase 1 done; phase 2 done except 2e (RE2, which needs a Mac)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -211,8 +211,28 @@ no code; replacing an API is a separate step from the move.
     - The Trakt DTOs (Moshi).
     - The java.time wrappers.
     - `RegexGuard` and the eight stream files that use it (2e).
-- [ ] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`), so they also run on tvOS once
-  CI has a Mac. Until then they stay in `jvmTest`, which still exercises the `commonMain` code.
+- [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
+  `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
+  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. On Linux,
+  `:shared:compileTestKotlinTvosSimulatorArm64` already checks they compile for it.
+  - The conversion was scripted. JUnit puts an assertion's message first and kotlin.test puts
+    it last, so the script split each call's arguments properly (strings, templates, lambdas,
+    generics). `@Test(expected)` became `assertFailsWith`.
+  - Kotlin/Native refuses `,`, `(`, `)` and `#` in a function name, so those test names now
+    use ` - ` (`(#1276)` became `- issue 1276`).
+  - `PendingWebsiteWatchesTest` (watch-sync) builds its timestamps with
+    `epochMillisToIsoInstant`, which on the JVM is the `Instant.ofEpochMilli(ms).toString()`
+    it used before. The test commands in `watch-sync.md` match by class name, so they're
+    unchanged.
+  - What stays in `jvmTest`, each for a reason:
+    - Tests of code still in `jvmMain`: the stream parser, ranker and badge rules (2e), and
+      the YouTube captions and community clients (phase 3).
+    - The parity tests and the frozen Moshi DTOs, which compare against JDK or OkHttp code.
+    - Tests that read fixture files or mock OkHttp.
+    - Tests of the java.time wrappers (`EpisodeReleaseDateParserTest`,
+      `ReleaseInfoUtilsTest`, `WatchedOnTest`).
+    - `MpvAudioDynamicsFilterTest`, which sets the JVM's default locale.
+  - `CONTRIBUTING.md` now says new shared tests go in `commonTest`, and gives the rules.
 
 Moving a file to `commonMain` must not hide it from tests that read sources by path.
 `SyncedSettingsSchemaTest.codeFiles()` already scans both `commonMain` and `jvmMain`; if

@@ -20,6 +20,12 @@ struct MPVPlayer: View {
     /// The audio and subtitle panel is open, with the tracks as they were when it opened.
     @State private var tracks: [MPVTrack]?
     @FocusState private var focus: Focus?
+    /// Scrubbing while paused: where playback will go on, until it is confirmed or cancelled.
+    @State private var scrubTarget: Double?
+    @State private var lastScrubAt = Date.distantPast
+    @State private var scrubStreak = 0
+    @State private var subtitleStyle = SubtitleStyle.load()
+    @State private var subtitleDelay = 0.0
 
     private enum Focus: Hashable {
         case player
@@ -49,27 +55,30 @@ struct MPVPlayer: View {
         .focusable(tracks == nil)
         .focused($focus, equals: .player)
         .onPlayPauseCommand {
-            state.togglePause()
-            poke()
+            playOrConfirm()
         }
         .onMoveCommand { direction in
             guard tracks == nil else { return }
             switch direction {
-            case .left: state.seek(by: -10)
-            case .right: state.seek(by: 30)
-            case .down, .up: openTracks()
+            // Paused, left and right scrub (further the faster they come); playing, they skip.
+            case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
+            case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
+            case .down, .up:
+                scrubTarget = nil
+                openTracks()
             default: break
             }
             poke()
         }
         .onTapGesture {
             guard tracks == nil else { return }
-            state.togglePause()
-            poke()
+            playOrConfirm()
         }
         .onExitCommand {
             if tracks != nil {
                 closeTracks()
+            } else if scrubTarget != nil {
+                scrubTarget = nil
             } else {
                 dismiss()
             }
@@ -116,11 +125,58 @@ struct MPVPlayer: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            styleColumn
         }
         .frame(maxHeight: 520)
         .padding(.horizontal, 80)
         .padding(.vertical, 40)
         .background(.ultraThinMaterial)
+    }
+
+    /// How text subtitles look, kept for every video; and their timing, for this one.
+    private var styleColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Subtitle style").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    styleButton("Size", subtitleStyle.size.label, key: "size") { $0.size = $0.size.next }
+                    styleButton("Colour", subtitleStyle.colour.label, key: "colour") { $0.colour = $0.colour.next }
+                    styleButton("Background", subtitleStyle.background.label, key: "background") { $0.background = $0.background.next }
+                    styleButton("Position", subtitleStyle.position.label, key: "position") { $0.position = $0.position.next }
+                    HStack(spacing: 12) {
+                        Button("Earlier") { shiftSubtitles(by: -0.25) }
+                            .focused($focus, equals: .track("style:earlier"))
+                        Button("Later") { shiftSubtitles(by: 0.25) }
+                            .focused($focus, equals: .track("style:later"))
+                    }
+                    Text(subtitleDelay == 0 ? "In time with the video" : String(format: "%+.2f s", subtitleDelay))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func styleButton(_ name: String, _ value: String, key: String, change: @escaping (inout SubtitleStyle) -> Void) -> some View {
+        Button {
+            change(&subtitleStyle)
+            subtitleStyle.save()
+            state.controller?.apply(subtitleStyle)
+        } label: {
+            HStack {
+                Text(name)
+                Spacer()
+                Text(value).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .focused($focus, equals: .track("style:" + key))
+    }
+
+    private func shiftSubtitles(by seconds: Double) {
+        subtitleDelay = (subtitleDelay + seconds).rounded(toPlaces: 2)
+        state.controller?.setSubtitleDelay(subtitleDelay)
     }
 
     private func trackColumn(_ heading: String, tracks: [MPVTrack], empty: String) -> some View {
@@ -163,20 +219,60 @@ struct MPVPlayer: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title).font(.title3.bold()).lineLimit(1)
-            ProgressView(value: state.duration > 0 ? min(state.position / state.duration, 1) : 0)
+            ProgressView(value: state.duration > 0 ? min((scrubTarget ?? state.position) / state.duration, 1) : 0)
             HStack {
-                Text(Self.clock(state.position))
+                if let scrubTarget {
+                    Text(Self.clock(scrubTarget)).bold()
+                    Text(Self.offset(scrubTarget - state.position)).foregroundStyle(.secondary)
+                } else {
+                    Text(Self.clock(state.position))
+                }
                 Spacer()
-                Text((state.paused ? "Paused · " : "") + "◀︎ 10 s  ▶︎ 30 s  ▼ Audio & subtitles")
-                    .foregroundStyle(.secondary)
+                Text(hint).foregroundStyle(.secondary)
                 Spacer()
-                Text("-" + Self.clock(max(state.duration - state.position, 0)))
+                Text("-" + Self.clock(max(state.duration - (scrubTarget ?? state.position), 0)))
             }
             .font(.callout.monospacedDigit())
         }
         .padding(.horizontal, 80)
         .padding(.vertical, 40)
         .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+    }
+
+    private var hint: String {
+        if scrubTarget != nil { return "Play to go there · Menu to stay" }
+        if state.paused { return "Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles" }
+        return "◀︎ 10 s  ▶︎ 30 s  ▼ Audio & subtitles"
+    }
+
+    // MARK: - Scrubbing
+
+    /// Moves the scrub point; presses (or swipes) in quick succession move it further each time.
+    private func scrub(forward: Bool) {
+        guard state.duration > 0 else { return }
+        let now = Date()
+        scrubStreak = now.timeIntervalSince(lastScrubAt) < 0.7 ? scrubStreak + 1 : 0
+        lastScrubAt = now
+        let steps: [Double] = [10, 10, 30, 30, 60, 60, 120, 300]
+        let step = steps[min(scrubStreak, steps.count - 1)]
+        let from = scrubTarget ?? state.position
+        scrubTarget = min(max(from + (forward ? step : -step), 0), max(state.duration - 1, 0))
+    }
+
+    /// Play/pause, or, while scrubbing, go to the scrub point and play from there.
+    private func playOrConfirm() {
+        if let target = scrubTarget {
+            state.seek(to: target)
+            scrubTarget = nil
+            state.controller?.setPaused(false)
+        } else {
+            state.togglePause()
+        }
+        poke()
+    }
+
+    static func offset(_ seconds: Double) -> String {
+        (seconds < 0 ? "−" : "+") + clock(abs(seconds))
     }
 
     /// Shows the controls, and hides them again after a few seconds of nothing.
@@ -209,6 +305,88 @@ final class MPVState: ObservableObject {
 
     func togglePause() { controller?.setPaused(!paused) }
     func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
+    func seek(to seconds: Double) { controller?.command(String(format: "seek %.1f absolute", seconds)) }
+}
+
+/// How text subtitles look in mpv (SRT and the like; ASS keeps its own styling, only its size
+/// follows). Kept in UserDefaults for every video.
+struct SubtitleStyle: Equatable {
+    enum Size: String, CaseIterable {
+        case small, medium, large, extraLarge
+        var label: String { ["Small", "Medium", "Large", "Extra large"][Self.allCases.firstIndex(of: self)!] }
+        var scale: Double { [0.8, 1.0, 1.25, 1.5][Self.allCases.firstIndex(of: self)!] }
+    }
+
+    enum Colour: String, CaseIterable {
+        case white, yellow
+        var label: String { self == .white ? "White" : "Yellow" }
+        var mpv: String { self == .white ? "#FFFFFF" : "#FFE14D" }
+    }
+
+    enum Background: String, CaseIterable {
+        case outline, box
+        var label: String { self == .outline ? "Outline" : "Dark box" }
+    }
+
+    enum Position: String, CaseIterable {
+        case bottom, raised
+        var label: String { self == .bottom ? "Bottom" : "Raised" }
+        var mpv: String { self == .bottom ? "100" : "88" }
+    }
+
+    var size = Size.medium
+    var colour = Colour.white
+    var background = Background.outline
+    var position = Position.bottom
+
+    private static let key = "mpvSubtitleStyle"
+
+    static func load() -> SubtitleStyle {
+        let parts = (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").map(String.init)
+        var style = SubtitleStyle()
+        guard parts.count == 4 else { return style }
+        style.size = Size(rawValue: parts[0]) ?? style.size
+        style.colour = Colour(rawValue: parts[1]) ?? style.colour
+        style.background = Background(rawValue: parts[2]) ?? style.background
+        style.position = Position(rawValue: parts[3]) ?? style.position
+        return style
+    }
+
+    func save() {
+        UserDefaults.standard.set([size.rawValue, colour.rawValue, background.rawValue, position.rawValue].joined(separator: ","), forKey: Self.key)
+    }
+
+    /// mpv's properties for this style.
+    var properties: [(String, String)] {
+        var list: [(String, String)] = [
+            ("sub-scale", String(size.scale)),
+            ("sub-color", colour.mpv),
+            ("sub-pos", position.mpv),
+        ]
+        switch background {
+        case .outline:
+            list += [("sub-border-style", "outline-and-shadow"), ("sub-outline-size", "2.5"), ("sub-shadow-offset", "1")]
+        case .box:
+            list += [("sub-border-style", "background-box"), ("sub-back-color", "#B3000000"), ("sub-shadow-offset", "0")]
+        }
+        return list
+    }
+}
+
+extension CaseIterable where Self: Equatable, AllCases: BidirectionalCollection, AllCases.Index == Int {
+    /// The next choice, round to the first after the last.
+    var next: Self {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self)!
+        return all[(index + 1) % all.count]
+    }
+}
+
+extension Double {
+    func rounded(toPlaces places: Int) -> Double {
+        let factor = pow(10, Double(places))
+        return (self * factor).rounded() / factor
+    }
 }
 
 /// An audio or subtitle track in the playing file, as mpv lists it.
@@ -349,7 +527,7 @@ final class MPVEngine {
     }
 
     /// Starts mpv drawing into [layer] and loads [url], from [startSeconds] when above 0.
-    func start(layer: CAMetalLayer, url: URL, title: String, startSeconds: Double) -> Bool {
+    func start(layer: CAMetalLayer, url: URL, title: String, startSeconds: Double, style: SubtitleStyle) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -364,6 +542,9 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "force-media-title", title)
         mpv_set_option_string(mpv, "subs-match-os-language", "yes")
         mpv_set_option_string(mpv, "subs-fallback", "yes")
+        for (name, value) in style.properties {
+            mpv_set_option_string(mpv, name, value)
+        }
         mpv_set_option_string(mpv, "cache", "yes")
         mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB")
         mpv_set_option_string(mpv, "demuxer-readahead-secs", "20")
@@ -548,7 +729,7 @@ final class MPVViewController: UIViewController {
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
-        guard engine.start(layer: metalLayer, url: url, title: titleText, startSeconds: resumeSeconds) else {
+        guard engine.start(layer: metalLayer, url: url, title: titleText, startSeconds: resumeSeconds, style: SubtitleStyle.load()) else {
             onFailure("The player couldn't start.")
             return
         }
@@ -580,6 +761,12 @@ final class MPVViewController: UIViewController {
 
     /// Shows subtitle track [id], or none.
     func selectSubtitles(_ id: Int?) { engine?.set("sid", id.map(String.init) ?? "no") }
+
+    func apply(_ style: SubtitleStyle) {
+        style.properties.forEach { engine?.set($0.0, $0.1) }
+    }
+
+    func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
 
     /// The player is going away: report where it stopped, then shut mpv down.
     func close() {

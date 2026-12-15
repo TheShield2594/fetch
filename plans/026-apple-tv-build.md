@@ -466,12 +466,14 @@ exists there.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a
     `CAMetalLayer`, `hwdec=videotoolbox`, as MPVKit's tvOS demo does (`MPVPlayer.swift`).
-    Controls: play/pause, skip back 10 s and forward 30 s, an Audio & subtitles panel (down
-    or up; tracks from mpv's `track-list`, labelled by language, title, codec and channels),
-    Menu to close.
+    Controls: play/pause; skip back 10 s and forward 30 s while playing; scrubbing while paused
+    (accelerating steps from 10 s to 5 min, confirmed with play); an Audio & subtitles panel
+    (down or up; tracks from mpv's `track-list`, labelled by language, title, codec and
+    channels; subtitle size, colour, outline or box and position kept in UserDefaults;
+    `sub-delay` in quarter seconds per video); Menu to close.
   - Both resume, save the position every 10 s and on exit, and report start, pause and stop
     for watch sync. The end of a file in mpv records the finish and closes.
-  - Not yet in mpv: subtitle style and timing, addon subtitles, scrubbing, frame-rate and dynamic-range
+  - Not yet in mpv: addon subtitles, thumbnails while scrubbing, swipe-distance scrubbing, frame-rate and dynamic-range
     matching (`AVDisplayCriteria`), skip intro, next-episode autoplay.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`

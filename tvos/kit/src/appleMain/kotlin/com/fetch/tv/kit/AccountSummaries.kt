@@ -15,7 +15,7 @@ class ProfileSummary(
     val isPrimary: Boolean
 ) {
     /** The letter shown in its avatar. */
-    val initial: String get() = name.trim().take(1).uppercase().ifEmpty { "?" }
+    val initial: String get() = name.trim().let { if (it.firstOrNull()?.isHighSurrogate() == true) it.take(2) else it.take(1) }.uppercase().ifEmpty { "?" }
 }
 
 internal fun DeviceProfile.toSummary() = ProfileSummary(slot, name, hasPin, avatarColorHex, isKidsProfile, isPrimary)
@@ -63,5 +63,7 @@ class SyncSummary(
     val addonsChanged: Boolean,
     val homeChanged: Boolean,
     /** The open profile is gone from the website; the app goes back to the profile picker. */
-    val profileGone: Boolean
+    val profileGone: Boolean,
+    /** Why the sync stopped after [addonsChanged] was already true: the new list still loads. */
+    val error: String? = null
 )

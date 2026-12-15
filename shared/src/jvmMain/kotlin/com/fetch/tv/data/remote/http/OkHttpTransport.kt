@@ -23,17 +23,20 @@ class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val answer = try {
-                    response.use {
-                        HttpResponse(
-                            it.code,
-                            it.body?.string().orEmpty(),
-                            it.headers.names().associateWith { name -> it.headers(name).joinToString(", ") }
-                        )
+                val answer = response.use {
+                    val headers = it.headers.names().associateWith { name -> it.headers(name).joinToString(", ") }
+                    val body = try {
+                        it.body?.string().orEmpty()
+                    } catch (e: IOException) {
+                        // An error's status and headers still answer (a 401's challenge, a 412);
+                        // only a success needs its body.
+                        if (it.isSuccessful) {
+                            cont.resumeWithException(e)
+                            return
+                        }
+                        ""
                     }
-                } catch (e: IOException) {
-                    cont.resumeWithException(e)
-                    return
+                    HttpResponse(it.code, body, headers)
                 }
                 cont.resume(answer)
             }

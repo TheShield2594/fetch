@@ -30,7 +30,9 @@ struct SettingsView: View {
                             syncing = true
                             Task {
                                 await store.syncAccount()
-                                await store.refreshWatchState(force: true)
+                                if store.phase == .ready {
+                                    await store.refreshWatchState(force: true)
+                                }
                                 syncing = false
                             }
                         }

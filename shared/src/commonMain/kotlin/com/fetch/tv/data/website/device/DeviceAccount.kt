@@ -20,6 +20,7 @@ import com.fetch.tv.data.website.api.WebsiteProfileAccess
 import com.fetch.tv.data.website.api.WebsiteSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -91,7 +92,12 @@ data class DeviceProfilesFile(
     val signedOutByWebsite: Boolean = false,
     /** Wrong PINs in a row per slot, and until when the slot takes no more ([PinAttemptPolicy]). */
     val pinFailures: Map<Int, Int> = emptyMap(),
-    val pinLockedUntil: Map<Int, Long> = emptyMap()
+    val pinLockedUntil: Map<Int, Long> = emptyMap(),
+    /**
+     * Slots still to go up to a website that had no profiles: the first upload can stop part
+     * way, and a slot waiting here must not read as one the website deleted.
+     */
+    val uploading: List<Int> = emptyList()
 )
 
 /** An addon in a profile's list, in order. [manifestUrl] is the manifest's address, as the website keeps it. */
@@ -107,7 +113,13 @@ data class DeviceAddonsFile(
     val addons: List<DeviceAddon> = emptyList(),
     val agreedVersion: Int? = null,
     val agreed: List<DeviceAddon>? = null,
-    val pending: Boolean = false
+    val pending: Boolean = false,
+    /**
+     * The website profile [agreedVersion] and [agreed] were agreed with. Against any other (after
+     * pairing with another website, or the slot changing hands) they mean nothing, and the list
+     * syncs as on a first sync.
+     */
+    val agreedWith: String? = null
 )
 
 /** A profile's Home layout as the website keeps it; empty before the first pull or when it has none. */
@@ -164,7 +176,9 @@ class DeviceAccount(
 
     override val isPaired: Boolean get() = sessionCache != null
 
-    override val client = FetchWebsiteClient(http, session = { sessionCache }, onSignedOut = { signOut(byWebsite = true) })
+    // An answer to a session that ended meanwhile is dropped: its profiles, addons or 401 belong
+    // to a sign-in that is gone.
+    override val client = FetchWebsiteClient(http, session = { sessionCache }, dropStaleAnswers = true, onSignedOut = { signOut(byWebsite = true) })
 
     private val hub = PairingHubClient(http, hubUrl)
 
@@ -178,6 +192,13 @@ class DeviceAccount(
 
     /** Profile tokens by website profile id, with when each stops being trusted here. */
     private val tokens = HashMap<String, Pair<String, Long>>()
+
+    /**
+     * Profiles whose PIN was checked here against its hash while the website was out of reach,
+     * by slot: the website profile and until when. They open without a website token; the
+     * website still asks for the PIN when it is back.
+     */
+    private val localUnlocks = HashMap<Int, Pair<String?, Long>>()
 
     // --- Pairing ---
 
@@ -214,17 +235,19 @@ class DeviceAccount(
                 is HubPairingPoll.Linked -> {
                     onStep(PairingStep.Connecting(poll.apiUrl))
                     // The website stores the pairing a moment after it tells the hub.
-                    val deadline = now() + 30_000L
+                    val deadline = now() + HANDOFF_MS
                     while (now() < deadline) {
+                        // Each poll, and each wait between them, ends by the deadline.
                         val answer = try {
-                            client.pollPairing(poll.apiUrl, secret)
+                            withTimeoutOrNull((deadline - now()).coerceAtLeast(1L)) { client.pollPairing(poll.apiUrl, secret) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
                             null
                         }
                         if (answer is WebsitePairingPoll.Approved) return approve(poll.apiUrl, answer)
-                        delay(1_500L)
+                        val left = deadline - now()
+                        if (left > 0) delay(minOf(1_500L, left))
                     }
                     return PairingOutcome.Failed("${poll.apiUrl} confirmed the code but didn't hand over the sign-in. Try again.")
                 }
@@ -263,10 +286,15 @@ class DeviceAccount(
         val name = poll.deviceName.ifBlank { deviceName }
         val session = WebsiteSession(serverUrl, poll.token, name)
         writeSecret(SESSION_KEY, session, WebsiteSession.serializer())
+        // Paired only if it will still be after a restart.
+        if (readSecret(SESSION_KEY, WebsiteSession.serializer()) != session) {
+            return PairingOutcome.Failed("The sign-in couldn't be saved on this device. Try again.")
+        }
         sessionCache = session
         remote = emptyList()
         tokens.clear()
-        saveProfiles(profilesFile.copy(signedOutByWebsite = false))
+        localUnlocks.clear()
+        saveProfiles(profilesFile.copy(signedOutByWebsite = false, uploading = emptyList()))
         return PairingOutcome.Paired(name)
     }
 
@@ -276,16 +304,20 @@ class DeviceAccount(
      */
     fun signOut(byWebsite: Boolean = false) {
         secrets.write(SESSION_KEY, null)
+        // Once more if it stayed: a sign-in left behind would come back at the next start.
+        if (secrets.read(SESSION_KEY) != null) secrets.write(SESSION_KEY, null)
         sessionCache = null
         remote = emptyList()
         (tokens.keys + profilesFile.profiles.mapNotNull { it.websiteId }).forEach { secrets.write(TOKEN_PREFIX + it, null) }
         tokens.clear()
+        localUnlocks.clear()
         saveProfiles(
             profilesFile.copy(
                 profiles = profilesFile.profiles.map { it.copy(websiteId = null, hasPin = false, pinHash = null) },
                 signedOutByWebsite = byWebsite,
                 pinFailures = emptyMap(),
-                pinLockedUntil = emptyMap()
+                pinLockedUntil = emptyMap(),
+                uploading = emptyList()
             )
         )
     }
@@ -303,17 +335,43 @@ class DeviceAccount(
     suspend fun refreshProfiles(): List<DeviceProfile> {
         if (!isPaired) return profiles
         var websites = client.profiles()
-        if (websites.isEmpty()) {
-            profiles.forEach { local ->
-                client.putProfile(local.slot, profileBody(local))
+        if (websites.isEmpty() && profilesFile.uploading.isEmpty()) {
+            saveProfiles(profilesFile.copy(uploading = profiles.map { it.slot }))
+        }
+        if (profilesFile.uploading.isNotEmpty()) {
+            // Slot by slot, so an upload that stops part way carries on from there next time.
+            val there = websites.map { it.slot }.toSet()
+            for (slot in profilesFile.uploading) {
+                val local = profile(slot)
+                if (local != null && slot !in there) {
+                    try {
+                        client.putProfile(slot, profileBody(local))
+                    } catch (e: FetchWebsiteException) {
+                        // Refused for good (the website's limit, say): it stays here only.
+                        if (e.status !in 400..499 || e.status in RETRYABLE) throw e
+                    }
+                }
+                saveProfiles(profilesFile.copy(uploading = profilesFile.uploading - slot))
             }
             websites = client.profiles()
         }
         remote = websites
         val old = profilesFile.profiles.associateBy { it.slot }
+        val bySlot = websites.associateBy { it.slot }
+        // Slots whose website profile was deleted, or replaced by another: their files, PIN
+        // attempts, token and any PIN checked here go with it.
+        // (A website left with none, every upload refused, takes nothing from here.)
+        val ended = if (websites.isEmpty()) emptyList() else old.values.filter { held ->
+            bySlot[held.slot].let { it == null || (held.websiteId != null && held.websiteId != it.id) }
+        }
+        ended.forEach { clearProfileFiles(it.slot) }
+        ended.forEach { held ->
+            held.websiteId?.let(::forgetToken)
+            localUnlocks.remove(held.slot)
+        }
+        val endedSlots = ended.map { it.slot }.toSet()
         val merged = websites.sortedBy { it.slot }.map { site ->
-            val held = old[site.slot]?.takeIf { it.websiteId == null || it.websiteId == site.id }
-            if (held == null && old[site.slot] != null) clearProfileFiles(site.slot)
+            val held = old[site.slot]?.takeIf { it.slot !in endedSlots }
             DeviceProfile(
                 slot = site.slot,
                 name = site.name,
@@ -329,8 +387,14 @@ class DeviceAccount(
             )
         }
         val kept = merged.map { it.slot }.toSet()
-        old.keys.filter { it !in kept }.forEach(::clearProfileFiles)
-        saveProfiles(profilesFile.copy(profiles = merged.ifEmpty { profilesFile.profiles }, lastSlot = profilesFile.lastSlot?.takeIf { it in kept }))
+        saveProfiles(
+            profilesFile.copy(
+                profiles = merged.ifEmpty { profilesFile.profiles },
+                lastSlot = profilesFile.lastSlot?.takeIf { it in kept },
+                pinFailures = profilesFile.pinFailures - endedSlots,
+                pinLockedUntil = profilesFile.pinLockedUntil - endedSlots
+            )
+        )
         return profiles
     }
 
@@ -347,7 +411,26 @@ class DeviceAccount(
         val profile = profile(slot) ?: return false
         if (!profile.hasPin) return true
         val id = profile.websiteId ?: return true
-        return profileToken(id) != null
+        if (profileToken(id) != null) return true
+        val local = localUnlocks[slot] ?: return false
+        return local.first == id && local.second > now()
+    }
+
+    /**
+     * The website asked for [slot]'s PIN although a token was held for it (the PIN changed, or
+     * the token was revoked there): it, and the profile whose addons [slot] reads, need their
+     * PIN again before they open.
+     */
+    fun forgetProfileAccess(slot: Int) {
+        listOf(slot, addonsSlot(slot)).distinct().forEach { s ->
+            profile(s)?.websiteId?.let(::forgetToken)
+            localUnlocks.remove(s)
+        }
+    }
+
+    private fun forgetToken(profileId: String) {
+        tokens.remove(profileId)
+        secrets.write(TOKEN_PREFIX + profileId, null)
     }
 
     /**
@@ -366,6 +449,9 @@ class DeviceAccount(
                 client.verifyPin(id, pin)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: FetchWebsiteSignedOutException) {
+                // The website signed this device out meanwhile; the PIN state went with it.
+                return UnlockResult.CantCheck
             } catch (e: FetchWebsiteException) {
                 if (e.status == 429) return UnlockResult.LockedOut(e.retryAfterSec ?: 60)
                 return checkLocally(profile, pin)
@@ -381,7 +467,10 @@ class DeviceAccount(
 
     private fun checkLocally(profile: DeviceProfile, pin: String): UnlockResult = when {
         profile.pinHash == null -> UnlockResult.CantCheck
-        ProfilePinHasher.verify(pin, profile.pinHash) -> opened(profile, pin)
+        ProfilePinHasher.verify(pin, profile.pinHash) -> {
+            localUnlocks[profile.slot] = profile.websiteId to now() + TOKEN_TRUST_MS
+            opened(profile, pin)
+        }
         else -> wrongPin(profile.slot)
     }
 
@@ -438,8 +527,7 @@ class DeviceAccount(
     override fun profileToken(profileId: String): String? {
         val held = tokens[profileId] ?: readToken(profileId)?.also { tokens[profileId] = it } ?: return null
         if (held.second <= now()) {
-            tokens.remove(profileId)
-            secrets.write(TOKEN_PREFIX + profileId, null)
+            forgetToken(profileId)
             return null
         }
         return held.first
@@ -473,6 +561,12 @@ class DeviceAccount(
         if (files.read(path) == null) save(path, DeviceAddonsFile(addons = addons), DeviceAddonsFile.serializer())
     }
 
+    /** Gives [slot] [addons] as a choice made here (an earlier build's list, even an empty one) when it has no list yet. */
+    fun adoptAddons(slot: Int, addons: List<DeviceAddon>) {
+        val path = DeviceProfile.folderOf(addonsSlot(slot)) + ADDONS
+        if (files.read(path) == null) save(path, DeviceAddonsFile(addons = addons, pending = true), DeviceAddonsFile.serializer())
+    }
+
     /** Replaces [slot]'s addon list with [addons], a change made here: it goes up on the next [syncAddons]. */
     fun setAddons(slot: Int, addons: List<DeviceAddon>) {
         val owner = addonsSlot(slot)
@@ -493,26 +587,46 @@ class DeviceAccount(
         val profile = profileFor(owner) ?: return false
         val token = profileToken(profile.id)
         val path = DeviceProfile.folderOf(owner) + ADDONS
-        val file = addonsFile(owner)
+        val started = addonsFile(owner)
+        // What was agreed with another website profile means nothing to this one.
+        val file = if (started.agreedWith == profile.id) started else started.copy(agreedVersion = null, agreed = null)
         if (file.pending) {
             // Never agreed with this website: what it holds is the version to follow, merged with
             // what was added here (nothing here is a removal from its list).
             val sent = pushAddons(profile.id, token, file)
-            save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false), DeviceAddonsFile.serializer())
+            if (keepEditMadeMeanwhile(path, started, profile.id)) return false
+            save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false, agreedWith = profile.id), DeviceAddonsFile.serializer())
             return sent.second != file.addons
         }
         val body = client.addons(profile.id, token)
+        // A change made here while the list was on its way wins; it goes up next time.
+        if (addonsFile(owner) != started) return false
         val theirs = body.addons.map { DeviceAddon(it.manifestUrl, it.enabled, it.name?.takeIf(String::isNotBlank)) }
         val everSet = body.updatedAt != null || body.addons.isNotEmpty()
         if (!everSet || theirs.isEmpty()) {
             if (file.addons.isNotEmpty() && !everSet) {
                 val sent = pushAddons(profile.id, token, file.copy(agreedVersion = body.version))
-                save(path, file.copy(agreed = sent.second, agreedVersion = sent.first, pending = false), DeviceAddonsFile.serializer())
+                if (keepEditMadeMeanwhile(path, started, profile.id)) return false
+                // The website may have taken a list of its own meanwhile: the merge is the list now.
+                save(path, file.copy(addons = sent.second, agreed = sent.second, agreedVersion = sent.first, pending = false, agreedWith = profile.id), DeviceAddonsFile.serializer())
+                return sent.second != file.addons
             }
             return false
         }
-        save(path, DeviceAddonsFile(addons = theirs, agreedVersion = body.version, agreed = theirs), DeviceAddonsFile.serializer())
+        save(path, DeviceAddonsFile(addons = theirs, agreedVersion = body.version, agreed = theirs, agreedWith = profile.id), DeviceAddonsFile.serializer())
         return theirs != file.addons
+    }
+
+    /**
+     * The list was changed here while [started]'s went up: the newer change stays pending, to be
+     * merged with what the website now holds (based on [started]'s list, not on what went up).
+     * True when there was such a change.
+     */
+    private fun keepEditMadeMeanwhile(path: String, started: DeviceAddonsFile, profileId: String): Boolean {
+        val latest = load(path, DeviceAddonsFile.serializer()) ?: return false
+        if (latest == started) return false
+        save(path, latest.copy(agreed = started.addons, agreedVersion = null, pending = true, agreedWith = profileId), DeviceAddonsFile.serializer())
+        return true
     }
 
     /**
@@ -582,11 +696,11 @@ class DeviceAccount(
 
     // --- Storage ---
 
+    /** Deletes [slot]'s files; throws, before anything is recorded, when one of them stays. */
     private fun clearProfileFiles(slot: Int) {
-        if (slot == DeviceProfile.PRIMARY_SLOT) {
-            listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).forEach { files.write(it, null) }
-        } else {
-            listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).forEach { files.write(DeviceProfile.folderOf(slot) + it, null) }
+        listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).map { DeviceProfile.folderOf(slot) + it }.forEach { path ->
+            files.write(path, null)
+            check(files.read(path) == null) { "Couldn't remove $path for the profile the website replaced" }
         }
     }
 
@@ -619,6 +733,12 @@ class DeviceAccount(
 
         /** The website's profile tokens last 12 h; this device trusts one for 11, as the TV does. */
         const val TOKEN_TRUST_MS = 11 * 60 * 60 * 1000L
+
+        /** How long a website that confirmed a hub code has to hand over the sign-in. */
+        private const val HANDOFF_MS = 30_000L
+
+        /** Statuses worth trying again rather than taking as the website's final answer. */
+        private val RETRYABLE = setOf(401, 408, 425, 429)
 
         /** What two addon addresses are compared by: without the manifest path or a trailing slash, lowercased. */
         fun addonKey(url: String): String {

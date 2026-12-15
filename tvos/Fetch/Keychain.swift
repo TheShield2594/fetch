@@ -17,13 +17,25 @@ final class Keychain: NSObject, SecretStore {
         return String(data: data, encoding: .utf8)
     }
 
+    /// The kit reads a value back after writing it, so a write that didn't take is seen there.
     func write(key: String, value: String?) {
-        SecItemDelete(base(key) as CFDictionary)
-        guard let value, let data = value.data(using: .utf8) else { return }
+        guard let value, let data = value.data(using: .utf8) else {
+            let status = SecItemDelete(base(key) as CFDictionary)
+            if status != errSecSuccess && status != errSecItemNotFound {
+                NSLog("Fetch: couldn't remove \(key) from the Keychain (\(status))")
+            }
+            return
+        }
+        // Replaced in place, so a failed write never loses the value already there.
+        let update = SecItemUpdate(base(key) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if update == errSecSuccess { return }
         var item = base(key)
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            NSLog("Fetch: couldn't save \(key) in the Keychain (\(status))")
+        }
     }
 
     private func base(_ key: String) -> [String: Any] {

@@ -57,10 +57,33 @@ class FetchWebsiteClientTest {
         assertFailsWith<FetchWebsiteSignedOutException> { revoked.profiles() }
         assertEquals(1, signedOut)
         assertEquals(false, revoked.checkSession())
-
-        val wrongPin = FetchWebsiteClient(Fake { HttpResponse(401, """{"error":"Wrong PIN"}""") }, { session }) { signedOut++ }
-        assertNull(wrongPin.verifyPin("p1", "1234"))
         assertEquals(2, signedOut)
+
+        var wrongPinSignedOut = 0
+        val wrongPin = FetchWebsiteClient(Fake { HttpResponse(401, """{"error":"Wrong PIN"}""") }, { session }) { wrongPinSignedOut++ }
+        assertNull(wrongPin.verifyPin("p1", "1234"))
+        assertEquals(0, wrongPinSignedOut)
+    }
+
+    @Test
+    fun anAnswerToASessionThatEndedMeanwhileIsDropped() = runTest {
+        var current: WebsiteSession? = session
+        var signedOut = 0
+        // The website revokes the old token, but a new pairing replaced it while the call was out.
+        val client = FetchWebsiteClient(Fake {
+            current = WebsiteSession(session.serverUrl, "new-token", session.deviceName)
+            HttpResponse(401, "{}", mapOf("WWW-Authenticate" to "Bearer"))
+        }, { current }) { signedOut++ }
+        assertFailsWith<FetchWebsiteSignedOutException> { client.profiles() }
+        assertEquals(0, signedOut, "the new session stays")
+
+        // A good answer to a session that was signed out is dropped too.
+        current = session
+        val late = FetchWebsiteClient(Fake {
+            current = null
+            HttpResponse(200, """{"profiles":[]}""")
+        }, { current }, dropStaleAnswers = true)
+        assertFailsWith<FetchWebsiteSignedOutException> { late.profiles() }
     }
 
     @Test

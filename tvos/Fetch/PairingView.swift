@@ -41,7 +41,10 @@ struct PairingView: View {
     @State private var message: String?
     @State private var byAddress = false
     @State private var address = ""
+    /// Bumped whenever an attempt is dropped (mode change, a new code), so its late answers are ignored.
     @State private var attempt = 0
+    /// Pairing by address, while it runs.
+    @State private var addressTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 40) {
@@ -65,18 +68,22 @@ struct PairingView: View {
                 } else {
                     Button("Enter the website's address") {
                         byAddress = true
-                        code = nil
-                        message = nil
+                        // Ends the hub attempt (its task is keyed by the attempt).
+                        restart()
                     }
                 }
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    addressTask?.cancel()
+                    dismiss()
+                }
             }
         }
         .padding(80)
         .task(id: attempt) {
             guard !byAddress else { return }
-            await pairThroughHub()
+            await pairThroughHub(attempt)
         }
+        .onDisappear { addressTask?.cancel() }
     }
 
     private var addressForm: some View {
@@ -89,9 +96,9 @@ struct PairingView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .frame(maxWidth: 900)
-                .onSubmit { Task { await pairWithAddress() } }
-            Button("Continue") { Task { await pairWithAddress() } }
-                .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
+                .onSubmit(startPairingWithAddress)
+            Button(addressTask == nil ? "Continue" : "Connecting…", action: startPairingWithAddress)
+                .disabled(addressTask != nil || address.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
@@ -127,31 +134,43 @@ struct PairingView: View {
     }
 
     private func restart() {
+        addressTask?.cancel()
+        addressTask = nil
         code = nil
         message = nil
         attempt += 1
     }
 
-    private func pairThroughHub() async {
+    private func pairThroughHub(_ mine: Int) async {
         do {
-            let result = try await store.kit.pairThroughHub { code = $0 }
+            let result = try await store.kit.pairThroughHub { if attempt == mine { code = $0 } }
+            guard attempt == mine else { return }
             finish(result)
         } catch is CancellationError {
             return
         } catch {
+            guard attempt == mine else { return }
             message = error.localizedDescription
         }
     }
 
-    private func pairWithAddress() async {
+    /// One attempt at a time; a new one, Cancel or a mode change ends it.
+    private func startPairingWithAddress() {
+        guard addressTask == nil, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let mine = attempt
         message = nil
-        do {
-            let result = try await store.kit.pair(address: address) { code = $0 }
-            finish(result)
-        } catch is CancellationError {
-            return
-        } catch {
-            message = error.localizedDescription
+        addressTask = Task {
+            defer { if attempt == mine { addressTask = nil } }
+            do {
+                let result = try await store.kit.pair(address: address) { if attempt == mine { code = $0 } }
+                guard attempt == mine, !Task.isCancelled else { return }
+                finish(result)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard attempt == mine else { return }
+                message = error.localizedDescription
+            }
         }
     }
 

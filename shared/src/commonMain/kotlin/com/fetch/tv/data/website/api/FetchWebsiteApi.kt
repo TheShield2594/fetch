@@ -221,11 +221,17 @@ class FetchWebsiteSignedOutException : Exception("This computer was signed out f
 /**
  * A Fetch website's API, as the TV's `FetchWebsiteClient` calls it: pairing by a code confirmed
  * on the website, then the device token as a bearer. A bearer 401 on any call means the website
- * revoked this computer, and [onSignedOut] ends the session.
+ * revoked this computer, and [onSignedOut] ends the session, unless that session has already
+ * ended (signed out, or replaced by pairing again) while the call was out. With
+ * [dropStaleAnswers], any answer to an ended session is dropped unread, as a sign-out (the
+ * desktop guards its own writes by session generation instead). [probeTimeoutMs] is how long
+ * [resolveServer] waits for each address it tries.
  */
 class FetchWebsiteClient(
     private val http: HttpTransport,
     private val session: () -> WebsiteSession?,
+    private val probeTimeoutMs: Long = PROBE_TIMEOUT_MS,
+    private val dropStaleAnswers: Boolean = false,
     private val onSignedOut: () -> Unit = {}
 ) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -259,7 +265,7 @@ class FetchWebsiteClient(
     suspend fun resolveServer(address: String): ResolvedFetchServer? =
         FetchServerAddress.resolveSuspending(address) { url ->
             try {
-                withTimeoutOrNull(PROBE_TIMEOUT_MS) { http.execute(HttpRequest.get(url)) }?.takeIf { it.isSuccessful }?.body
+                withTimeoutOrNull(probeTimeoutMs) { http.execute(HttpRequest.get(url)) }?.takeIf { it.isSuccessful }?.body
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -551,6 +557,11 @@ class FetchWebsiteClient(
             if (ifMatch != null) put("If-Match", "\"$ifMatch\"")
         }
         val response = http.execute(HttpRequest(method, endpoint(current.serverUrl, path), headers, body))
+        // Signed out or paired again while this was on its way: its 401 belongs to a session
+        // that is gone, and mustn't end the one in use now.
+        val now = session()
+        val ended = now == null || now.serverUrl != current.serverUrl || now.deviceToken != current.deviceToken
+        if (ended && (dropStaleAnswers || response.code == 401)) throw FetchWebsiteSignedOutException()
         ensureOk(response, session = true)
         return response.body
     }
@@ -591,8 +602,8 @@ class FetchWebsiteClient(
     }
 
     companion object {
-        /** How long [resolveServer] waits for each address it tries. */
-        private const val PROBE_TIMEOUT_MS = 5_000L
+        /** How long [resolveServer] waits for each address it tries, unless told otherwise. */
+        const val PROBE_TIMEOUT_MS = 5_000L
 
         private fun encode(value: String): String = formUrlEncode(value).replace("+", "%20")
 

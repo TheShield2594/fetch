@@ -164,7 +164,13 @@ class FetchWebsiteState(
     /** Signed in to a website: profiles, addons, settings, Home layout and collections sync with it, as on TV. */
     override val isPaired: Boolean get() = file.session != null
 
-    override val client = FetchWebsiteClient(OkHttpTransport(http), session = { file.session }, onSignedOut = ::markSignedOutByWebsite)
+    override val client = FetchWebsiteClient(
+        OkHttpTransport(http),
+        session = { file.session },
+        onSignedOut = ::markSignedOutByWebsite,
+        // As before the shared client: 4 s to connect, then up to 5 s for the answer.
+        probeTimeoutMs = 9_000L
+    )
 
     /** Profiles, addons, settings, Home layout and collections with the website; see [FetchWebsiteSync]. */
     val sync: FetchWebsiteSync by lazy { FetchWebsiteSync(this) }

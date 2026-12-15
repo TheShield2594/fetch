@@ -7,8 +7,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,5 +60,31 @@ class OkHttpTransportTest {
         assertEquals("{\"error\":\"no\"}", answer.body)
         assertEquals("Bearer realm=\"api\"", answer.header("www-authenticate"))
         assertNull(answer.header("Retry-After"))
+    }
+
+    /** A body that fails part way, as when the connection drops while it is read. */
+    private fun brokenBody(code: Int, vararg headers: Pair<String, String>) = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+        val source = object : okio.Source {
+            override fun read(sink: Buffer, byteCount: Long): Long = throw java.io.IOException("connection reset")
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() {}
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("")
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .body(source.buffer().asResponseBody("application/json".toMediaType(), -1)).build()
+    }).build()
+
+    @Test
+    fun `an error whose body can't be read still answers with its status and headers`() = runBlocking {
+        val answer = OkHttpTransport(brokenBody(401, "WWW-Authenticate" to "Bearer")).execute(HttpRequest.get("https://api.test/devices/me"))
+        assertEquals(401, answer.code)
+        assertEquals("", answer.body)
+        assertEquals("Bearer", answer.header("WWW-Authenticate"))
+    }
+
+    @Test
+    fun `a success whose body can't be read is a failure`() {
+        val failure = runCatching { runBlocking { OkHttpTransport(brokenBody(200)).execute(HttpRequest.get("https://api.test/devices/me")) } }
+        assertTrue(failure.exceptionOrNull() is java.io.IOException)
     }
 }

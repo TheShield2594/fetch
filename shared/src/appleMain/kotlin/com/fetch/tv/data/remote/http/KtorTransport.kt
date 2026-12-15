@@ -11,6 +11,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 import io.ktor.utils.io.charsets.Charsets
+import kotlinx.coroutines.CancellationException
 
 /** [HttpTransport] on Ktor's Darwin engine (NSURLSession). Any status is an answer, as on OkHttp. */
 class KtorTransport(private val client: HttpClient = defaultHttpClient()) : HttpTransport {
@@ -22,7 +23,18 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
             if (body != null) setBody(TextContent(body, ContentType.parse(request.contentType)))
         }
         val headers = response.headers.names().associateWith { name -> response.headers.getAll(name).orEmpty().joinToString(", ") }
-        return HttpResponse(response.status.value, response.bodyAsText(Charsets.UTF_8), headers)
+        val status = response.status.value
+        val body = try {
+            response.bodyAsText(Charsets.UTF_8)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An error's status and headers still answer (a 401's challenge, a 412); only a
+            // success needs its body.
+            if (status in 200..299) throw e
+            ""
+        }
+        return HttpResponse(status, body, headers)
     }
 
     companion object {

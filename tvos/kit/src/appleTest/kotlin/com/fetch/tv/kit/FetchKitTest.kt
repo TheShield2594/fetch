@@ -250,4 +250,38 @@ class FetchKitTest {
         assertEquals(0.4, film.fraction, 0.001)
         assertEquals(1200L, kit.resumeSeconds("tt5"))
     }
+
+    @Test
+    fun `a stop goes to the profile that played even when another opens before it is sent`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val sent = mutableListOf<HttpRequest>()
+        val website = HttpTransport { request ->
+            sent += request
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                else -> HttpResponse(200, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                when {
+                    url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+                    "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
+                    else -> AddonHttpResponse(200, """{"metas":[]}""")
+                }
+            }),
+            scope, MemoryFiles(), secrets, website, "Apple TV"
+        )
+        kit.sync("1.0") { _, _ -> }
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.playbackStopped("tt9", "tt9:1:1", positionMs = 2_390_000, durationMs = 2_400_000)
+        assertTrue(kit.openProfile(2))
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("p1", sent.single { it.url.endsWith("/scrobble/stop") }.headers["x-profile-id"])
+    }
 }

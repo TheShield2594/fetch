@@ -165,7 +165,11 @@ while Home is shown. A finish is shown at once from the local record (Next Up in
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
-before each read as a dated watch with `replay: true` (lost if the app quits first).
+before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple
+TV each profile keeps its own tracker, and so its own queue, for as long as the sign-in lasts
+(by slot and website profile), so a stop still waiting when another profile opens is sent the
+next time its own profile is open; and a stop goes through the tracker of the profile that
+played, even when another profile opens before it is sent.
 
 A mark or unmark made by hand (`FetchWebsiteTracker.setWatched`) shows at once and goes into the
 same queue when the website doesn't take it (#1523): a mark with its own time and `dateUnknown`,
@@ -196,6 +200,9 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
   until the outbox's first drain (at start-up) holds it again.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
   mark.
+- On the desktop and the Apple TV, a resume point removed on the website stays in Continue
+  Watching here until it is replaced or watched: `FetchWebsiteProgress.merge` adds and updates
+  but never removes, so a failed or partial read can't take a title away either.
 
 ## Where it lives
 
@@ -241,5 +248,5 @@ cd web/apps/web && npx vitest run src/sw.test.ts src/pages/ShelfPage.test.tsx sr
 ```
 
 ```bash
-./gradlew :tvos-kit:tvosSimulatorArm64Test   # macOS only; CI runs it in .github/workflows/tvos.yml
+./gradlew -Pfetch.desktopOnly=true :tvos-kit:tvosSimulatorArm64Test   # macOS only; CI runs it in .github/workflows/tvos.yml
 ```

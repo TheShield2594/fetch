@@ -54,6 +54,13 @@ class DeviceAccountTest {
         secrets.values["website.session"] = """{"serverUrl":"$API","deviceToken":"dt","deviceName":"Apple TV"}"""
     }
 
+    private fun putUrls(request: HttpRequest): Set<String> =
+        kotlinx.serialization.json.Json.parseToJsonElement(request.body!!).let { body ->
+            (body as kotlinx.serialization.json.JsonObject)["addons"]!!.let { it as kotlinx.serialization.json.JsonArray }
+                .map { ((it as kotlinx.serialization.json.JsonObject)["manifestUrl"] as kotlinx.serialization.json.JsonPrimitive).content }
+                .toSet()
+        }
+
     private fun HttpRequest.header(name: String) = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
     @Test
@@ -184,6 +191,11 @@ class DeviceAccountTest {
         account.syncAddons(1)
         val put = website.sent("PUT", "/profiles/p1/addons").single()
         assertEquals("\"5\"", put.header("If-Match"))
+        // What went up is the merge: the website's A as well as what was added here.
+        assertEquals(
+            setOf("https://a.example/manifest.json", CINEMETA, "https://mine.example/manifest.json"),
+            putUrls(put)
+        )
         assertEquals(
             setOf("https://a.example/manifest.json", CINEMETA, "https://mine.example/manifest.json"),
             account.addons(1).map { it.manifestUrl }.toSet()
@@ -227,7 +239,7 @@ class DeviceAccountTest {
         }
         val account = account(website)
         val a = DeviceAddon("https://a.example/manifest.json")
-        files.files["addons.json"] = """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedVersion":2,"agreed":[{"manifestUrl":"https://a.example/manifest.json"}]}"""
+        files.files["addons.json"] = """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedVersion":2,"agreed":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedWith":"p1"}"""
         // Here, C was added.
         account.setAddons(1, listOf(a, DeviceAddon("https://c.example/manifest.json")))
 
@@ -235,6 +247,9 @@ class DeviceAccountTest {
 
         val puts = website.sent("PUT", "/profiles/p1/addons")
         assertEquals(listOf("\"2\"", "\"3\""), puts.map { it.header("If-Match") })
+        // The retry sends the merge, the website's B included; the first sent only the list here.
+        assertEquals(setOf("https://a.example/manifest.json", "https://c.example/manifest.json"), putUrls(puts[0]))
+        assertEquals(setOf("https://a.example/manifest.json", "https://b.example/manifest.json", "https://c.example/manifest.json"), putUrls(puts[1]))
         val merged = account.addons(1).map { it.manifestUrl }
         assertEquals(setOf("https://a.example/manifest.json", "https://b.example/manifest.json", "https://c.example/manifest.json"), merged.toSet())
         // Settled: the next sync takes the website's list rather than sending again.
@@ -272,8 +287,13 @@ class DeviceAccountTest {
         testScheduler.advanceTimeBy(DeviceAccount.TOKEN_TRUST_MS + 1)
         assertNull(account.profileToken("p2"))
         online = false
+        assertFalse(account.canOpenWithoutPin(2))
         assertEquals(UnlockResult.WrongPin, account.unlock(2, "9999"))
         assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
+        // Checked here, it opens without a website token; the website asks again once it's back.
+        assertTrue(account.canOpenWithoutPin(2))
+        account.forgetProfileAccess(2)
+        assertFalse(account.canOpenWithoutPin(2))
     }
 
     @Test
@@ -308,8 +328,14 @@ class DeviceAccountTest {
                 else -> null
             }
         }
+        secrets.values["website.profile-token.old"] = "${BASE_TIME + 1_000_000}|pt-old"
+        files.files["profiles.json"] = files.files["profiles.json"]!!.dropLast(1) + ""","pinFailures":{"2":3},"pinLockedUntil":{"2":${BASE_TIME + 1_000_000}}}"""
         val account = account(website)
         assertEquals(listOf("Me", "New"), account.refreshProfiles().map { it.name })
+        // The old profile's token and PIN attempts went with it.
+        assertNull(secrets.values["website.profile-token.old"])
+        assertNull(account.profilesFile.pinFailures[2])
+        assertNull(account.profilesFile.pinLockedUntil[2])
         assertNull(files.files["profiles/2/addons.json"])
         assertNull(files.files["profiles/2/progress.json"])
         assertNull(files.files["profiles/4/progress.json"])
@@ -331,6 +357,118 @@ class DeviceAccountTest {
         assertEquals("Alex", alex.name)
         assertNull(alex.websiteId)
         assertFalse(alex.hasPin)
+    }
+
+    @Test
+    fun anAgreementWithAnotherWebsiteProfileIsntReused() = runTest {
+        paired()
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://b.example/manifest.json"}],"updatedAt":"x","version":2}""")
+                "PUT /profiles/p1/addons" -> HttpResponse(200, """{"addons":[],"updatedAt":"x","version":3}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        // Agreed at version 2 with another website, and changed since: version 2 here is another list.
+        files.files["addons.json"] = """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedVersion":2,"agreed":[],"agreedWith":"elsewhere","pending":true}"""
+        account.syncAddons(1)
+        val put = website.sent("PUT", "/profiles/p1/addons").single()
+        assertEquals("\"2\"", put.header("If-Match"))
+        // Merged as on a first sync: the website's B stays.
+        assertEquals(setOf("https://a.example/manifest.json", "https://b.example/manifest.json"), putUrls(put))
+    }
+
+    @Test
+    fun aChangeMadeWhileTheListWasOnItsWayIsKept() = runTest {
+        paired()
+        lateinit var account: DeviceAccount
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/addons" -> {
+                    // The viewer removes A while the website's list is on its way.
+                    account.setAddons(1, emptyList())
+                    HttpResponse(200, """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"updatedAt":"x","version":4}""")
+                }
+                else -> null
+            }
+        }
+        account = account(website)
+        files.files["addons.json"] = """{"addons":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedVersion":3,"agreed":[{"manifestUrl":"https://a.example/manifest.json"}],"agreedWith":"p1"}"""
+        assertFalse(account.syncAddons(1))
+        assertEquals(emptyList(), account.addons(1))
+        assertTrue(account.addonsFileForTest().pending)
+    }
+
+    @Test
+    fun aSeedThatMetTheWebsitesOwnListTakesTheMerge() = runTest {
+        paired()
+        var gets = 0
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                // Nothing set at first; by the time the list goes up, B was added there.
+                "GET /profiles/p1/addons" -> if (gets++ == 0) {
+                    HttpResponse(200, """{"addons":[],"version":0}""")
+                } else {
+                    HttpResponse(200, """{"addons":[{"manifestUrl":"https://b.example/manifest.json"}],"updatedAt":"x","version":1}""")
+                }
+                "PUT /profiles/p1/addons" -> if (request.header("If-Match") == "\"0\"") {
+                    HttpResponse(412, """{"error":"Changed","code":"version_conflict"}""")
+                } else {
+                    HttpResponse(200, """{"addons":[],"updatedAt":"x","version":2}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.seedAddons(1, listOf(DeviceAddon(CINEMETA)))
+        assertTrue(account.syncAddons(1))
+        assertEquals(setOf(CINEMETA, "https://b.example/manifest.json"), account.addons(1).map { it.manifestUrl }.toSet())
+    }
+
+    @Test
+    fun aFirstUploadThatStoppedPartWayCarriesOn() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me"},{"slot":2,"name":"Alex"}]}"""
+        files.files["profiles/2/progress.json"] = "{}"
+        val there = mutableListOf<Int>()
+        var failSlot2 = true
+        val website = Website { method, path, _ ->
+            when {
+                method == "GET" && path == "/devices/me/profiles" ->
+                    HttpResponse(200, there.joinToString(",", """{"profiles":[""", "]}") { """{"slot":$it,"id":"p$it","name":"N$it"}""" })
+                method == "PUT" && path == "/devices/me/profiles/2" && failSlot2 -> throw IllegalStateException("connection lost")
+                method == "PUT" && path.startsWith("/devices/me/profiles/") -> {
+                    val slot = path.substringAfterLast('/').toInt()
+                    there += slot
+                    HttpResponse(200, """{"profile":{"slot":$slot,"id":"p$slot","name":"N$slot"}}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        runCatching { account.refreshProfiles() }
+        assertEquals(listOf(1), there)
+        failSlot2 = false
+        account.refreshProfiles()
+        assertEquals(listOf(1, 2), there)
+        assertEquals(listOf("p1", "p2"), account.profiles.map { it.websiteId })
+        // Alex's files stayed: the slot was waiting to go up, not deleted on the website.
+        assertNotNull(files.files["profiles/2/progress.json"])
+    }
+
+    @Test
+    fun aSignOutWhileAPinIsCheckedLeavesNoPinState() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2","hasPin":true,"pinHash":"${ProfilePinHasher.hash("1234")}"}]}"""
+        val account = account(Website { _, _, _ -> HttpResponse(401, "{}", mapOf("WWW-Authenticate" to "Bearer")) })
+        assertEquals(UnlockResult.CantCheck, account.unlock(2, "1234"))
+        assertFalse(account.isPaired)
+        assertNull(account.profile(2)!!.pinHash)
+        assertTrue(account.profilesFile.pinFailures.isEmpty())
     }
 
     @Test

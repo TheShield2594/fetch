@@ -96,6 +96,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var timeObserver: Any?
         private var statusObservation: NSKeyValueObservation?
         private var rateObservation: NSKeyValueObservation?
+        private var endObserver: NSObjectProtocol?
         /// What the website was last told, so a stall or a seek isn't reported as a pause.
         private var lastEvent: PlaybackEvent?
 
@@ -135,6 +136,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     }
                 }
             }
+            // Played to the end: the watch is recorded now, not when the player closes.
+            endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { self?.report(.stopped) }
+            }
             timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
                 self?.saveNow()
             }
@@ -152,7 +157,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         private func report(_ event: PlaybackEvent) {
-            guard event != lastEvent, lastEvent != .stopped, let now = times() else { return }
+            // After the end only a replay counts; closing then sends nothing more.
+            guard event != lastEvent, lastEvent != .stopped || event == .started, let now = times() else { return }
             // Nothing to pause before it ever played.
             if event == .paused && lastEvent == nil { return }
             lastEvent = event
@@ -168,6 +174,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         func detach() {
+            if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+            endObserver = nil
             if let timeObserver { player?.removeTimeObserver(timeObserver) }
             timeObserver = nil
             statusObservation = nil

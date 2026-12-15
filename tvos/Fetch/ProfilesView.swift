@@ -60,7 +60,8 @@ struct ProfileAvatar: View {
     var size: CGFloat = 120
 
     var body: some View {
-        Text(profile.initial)
+        // The first character as shown (an emoji or accented letter whole), else the kit's.
+        Text(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? profile.initial)
             .font(.system(size: size * 0.45, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
@@ -79,6 +80,7 @@ struct PinEntryView: View {
     @State private var pin = ""
     @State private var message: String?
     @State private var checking = false
+    @State private var check: Task<Void, Never>?
 
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"]
 
@@ -102,9 +104,13 @@ struct PinEntryView: View {
                     .disabled(checking || (key == "OK" && pin.count < 4))
                 }
             }
-            Button("Cancel") { dismiss() }
+            Button("Cancel") {
+                check?.cancel()
+                dismiss()
+            }
         }
         .padding(60)
+        .onDisappear { check?.cancel() }
     }
 
     private func press(_ key: String) {
@@ -112,17 +118,20 @@ struct PinEntryView: View {
         case "⌫":
             if !pin.isEmpty { pin.removeLast() }
         case "OK":
-            Task { await check() }
+            check?.cancel()
+            check = Task { await verify() }
         default:
             if pin.count < 8 { pin.append(key) }
         }
     }
 
-    private func check() async {
+    private func verify() async {
         checking = true
         defer { checking = false }
         do {
             let result = try await store.kit.unlockProfile(slot: profile.slot, pin: pin)
+            // Left the screen meanwhile: the answer opens nothing.
+            guard !Task.isCancelled else { return }
             pin = ""
             if result.opened {
                 onOpened()

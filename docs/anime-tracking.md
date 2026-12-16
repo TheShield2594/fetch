@@ -75,18 +75,20 @@ repository ships that page in [`site/mal-callback.html`](../site/mal-callback.ht
 
 ### Matching shows listed by IMDb ID
 
-Titles from anime catalogs (`anilist:`, `mal:` or `kitsu:` IDs, as the Kitsu addon serves them)
-are matched directly. A show listed by IMDb ID, as Cinemeta lists most anime, is matched through
-Simkl's ID lookup, which finds the AniList or MyAnimeList entry that owns the season and that
-entry's own episode number. That lookup uses the build's `SIMKL_CLIENT_ID` (no Simkl sign-in
-needed). Without it, only anime-catalog titles update AniList and MyAnimeList.
+Titles with an `anilist:` or `mal:` ID are matched directly. Titles known only by a `kitsu:` ID
+(as the Kitsu addon serves them) and shows listed by IMDb ID, as Cinemeta lists most anime, are
+matched through Simkl's ID lookup, which finds the AniList or MyAnimeList entry that owns the
+title or season and that entry's own episode number. That lookup uses the build's
+`SIMKL_CLIENT_ID` (no Simkl sign-in needed). Without it, only `anilist:` and `mal:` titles update
+AniList and MyAnimeList.
 
 ### Apple TV
 
-The Apple TV app has AniList (MyAnimeList not yet), from the same `ANILIST_CLIENT_ID` and
-`SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR code opens AniList's
-sign-in on your phone, and the token is pasted from the iPhone's Apple TV keyboard. See
-[tvos/README.md](../tvos/README.md#anilist).
+The Apple TV app has both, from the same `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`,
+`MAL_REDIRECT_URI` and `SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR
+code opens the service's sign-in on your phone, and AniList's token or the MyAnimeList page's code
+is pasted from the iPhone's Apple TV keyboard. See [tvos/README.md](../tvos/README.md#anilist).
+Neither imports your list there yet.
 
 ### Checking a build
 
@@ -162,7 +164,7 @@ Advanced mode.
 | MyAnimeList shows an error page instead of the sign-in, mentioning the redirect | The App Redirect URL on myanimelist.net/apiconfig doesn't exactly match `MAL_REDIRECT_URI`. |
 | MyAnimeList: the callback page is a 404 | Pages isn't on, or the Pages workflow hasn't run yet. See Part 1, step 1. |
 | MyAnimeList: "didn't accept that code" | The code expired or was already used. Tap **Sign in to MyAnimeList** again and paste the new code straight away. |
-| Episodes of a show listed by IMDb ID never update the list | The build has no `SIMKL_CLIENT_ID`, or Simkl can't place that season. Titles from an anime catalog (the Kitsu addon) are matched without it. |
+| Episodes of a show listed by IMDb ID, or by a `kitsu:` ID (the Kitsu addon), never update the list | The build has no `SIMKL_CLIENT_ID`, or Simkl can't place that title or season. Titles with an `anilist:` or `mal:` ID are matched without it. |
 | Progress moved for the wrong season | Report it with the show and episode: the season was matched through Simkl's mapping, and the mapping is the likely cause. |
 
 ## Privacy

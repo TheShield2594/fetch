@@ -130,13 +130,36 @@ it, so then the profile shows as disconnected and you connect again.
 Finishing an anime episode (80% or more) moves its AniList entry forward to that episode, by the
 Android TV's rules: progress only moves forward, the last episode completes the entry, and a
 planned, paused or dropped entry becomes Watching. A title Fetch can't match to an entry is
-skipped. Titles from anime catalogs (`anilist:`, `mal:`, `kitsu:` ids, as the Kitsu addon lists
-them) are matched by their ids; a show listed by IMDb id (Cinemeta) through Simkl's anime
-mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in). The IPA has AniList only
+skipped. Titles with an `anilist:` or `mal:` id are matched by it. Titles known only by a
+`kitsu:` id (as the Kitsu addon lists them) and shows listed by IMDb id (Cinemeta) go through
+Simkl's anime mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in); without it
+they are skipped. The IPA has AniList only
 when it was built with an AniList client id (`ANILIST_CLIENT_ID`, below; see
 [docs/anime-tracking.md](../docs/anime-tracking.md) for registering one).
 
-Not yet: importing your AniList list into Fetch, and MyAnimeList.
+Not yet: importing your AniList list into Fetch.
+
+## MyAnimeList
+
+MyAnimeList works as AniList does: finishing an anime episode moves its entry forward, by the
+same rules and the same matching, and it never changes Continue Watching or watched marks.
+
+**Settings › MyAnimeList › Connect MyAnimeList** shows a QR code:
+
+1. Scan it with your phone, sign in to MyAnimeList and choose **Allow**.
+2. You land on a Fetch page showing a sign-in code. Tap **Copy code**.
+3. On the Apple TV, select **Code from the sign-in page**, paste the code from your iPhone's
+   Apple TV keyboard and choose **Connect**. Do it straight away: the code expires in minutes.
+
+The QR code stays the same for 20 minutes while it waits; after that, a new one is shown. Each
+profile connects its own account, and the sign-in renews itself before it runs out. If
+MyAnimeList refuses the renewal (for example after you revoke Fetch on its site), the profile
+shows as disconnected and you connect again.
+
+The IPA has MyAnimeList only when it was built with a MyAnimeList client id (`MAL_CLIENT_ID`,
+below), registered with the callback page as its redirect address (`MAL_REDIRECT_URI`, blank for
+this repository's GitHub Pages page). [docs/anime-tracking.md](../docs/anime-tracking.md) covers
+both. Not yet: importing your MyAnimeList list into Fetch.
 
 ## Sources
 
@@ -185,7 +208,8 @@ tvos/build-ipa.sh
 It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
 `TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
 `SIMKL_CLIENT_ID` for Simkl, `MDBLIST_CLIENT_ID` for the MDBList sign-in and
-`ANILIST_CLIENT_ID` for AniList; CI takes them from the repository secrets. To work on it in Xcode:
+`ANILIST_CLIENT_ID` for AniList and `MAL_CLIENT_ID` (with `MAL_REDIRECT_URI` for another
+callback page) for MyAnimeList; CI takes them from the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

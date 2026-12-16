@@ -59,7 +59,7 @@ jobs:
       - name: Tests on the tvOS simulator
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:tvosSimulatorArm64Test :tvos-kit:tvosSimulatorArm64Test
 
-      # Trakt's, Simkl's, MDBList's and AniList's client ids, from the same repository secrets as the Android and
+      # Trakt's, Simkl's, MDBList's, AniList's and MyAnimeList's client ids, from the same repository secrets as the Android and
       # desktop builds. Unset (or a pull request from a fork), the IPA builds without that
       # service in Settings.
       - name: Build the IPA
@@ -69,6 +69,8 @@ jobs:
           SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
           MDBLIST_CLIENT_ID: ${{ secrets.MDBLIST_CLIENT_ID }}
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_REDIRECT_URI: ${{ secrets.MAL_REDIRECT_URI }}
         run: |
           if [ -z "${TRAKT_CLIENT_ID//[[:space:]]/}" ]; then
             echo "::warning::Secret TRAKT_CLIENT_ID is not set; this IPA has no Trakt."
@@ -81,6 +83,9 @@ jobs:
           fi
           if [ -z "${ANILIST_CLIENT_ID//[[:space:]]/}" ]; then
             echo "::warning::Secret ANILIST_CLIENT_ID is not set; this IPA has no AniList."
+          fi
+          if [ -z "${MAL_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::warning::Secret MAL_CLIENT_ID is not set; this IPA has no MyAnimeList."
           fi
           tvos/build-ipa.sh
 

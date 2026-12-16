@@ -39,6 +39,7 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
+import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
@@ -120,7 +121,9 @@ class FetchKit internal constructor(
     simklConfig: SimklConfig = SimklConfig(clientId = ""),
     appVersion: String = "dev",
     mdbListClientId: String = "",
-    aniListClientId: String = ""
+    aniListClientId: String = "",
+    malClientId: String = "",
+    malRedirectUri: String = ""
 ) {
     /** Keeps nothing on disk and no sign-in: everything is forgotten when the app quits. */
     constructor() : this(AddonClient.create(), MainScope(), MemoryFiles(), MemorySecrets(), KtorTransport(), "Apple TV")
@@ -130,8 +133,9 @@ class FetchKit internal constructor(
      * Application Support folder), and the sign-ins to a Fetch website, Trakt and Simkl in
      * [secrets] (the Keychain). [deviceName] is what the website calls this Apple TV until renamed
      * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have),
-     * [simklClientId], [mdbListClientId] and [aniListClientId] come from the build; blank leaves
-     * that service out.
+     * [simklClientId], [mdbListClientId], [aniListClientId] and [malClientId] come from the build;
+     * blank leaves that service out. [malRedirectUri] is MyAnimeList's callback page; blank is
+     * this repository's.
      * [appVersion] goes in the User-Agent they see.
      */
     constructor(
@@ -143,6 +147,8 @@ class FetchKit internal constructor(
         simklClientId: String,
         mdbListClientId: String,
         aniListClientId: String,
+        malClientId: String,
+        malRedirectUri: String,
         appVersion: String
     ) : this(
         AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName,
@@ -150,7 +156,9 @@ class FetchKit internal constructor(
         simklConfig = SimklConfig(clientId = simklClientId.trim()),
         appVersion = appVersion,
         mdbListClientId = mdbListClientId.trim(),
-        aniListClientId = aniListClientId.trim()
+        aniListClientId = aniListClientId.trim(),
+        malClientId = malClientId.trim(),
+        malRedirectUri = malRedirectUri.trim()
     )
 
     private val account = DeviceAccount(files, secrets, http, deviceName, now, hubUrl)
@@ -182,17 +190,30 @@ class FetchKit internal constructor(
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
 
-    private val aniList = AniListClient(http).let { client ->
-        AniListLink(
-            client,
-            // IMDb-listed shows are matched through Simkl's anime mapping, with only its client id.
-            AnimeEntryLookup(client, SimklAnimeIds(http, simklConfig.clientId, appVersion).takeIf { it.available }),
-            clientId = aniListClientId,
-            secrets = secrets,
-            clock = now,
-            profileIdOf = { slot -> account.profile(slot)?.websiteId }
-        )
-    }
+    private val aniListClient = AniListClient(http)
+
+    /**
+     * Finds what is playing on AniList and MyAnimeList. IMDb-listed shows are matched through
+     * Simkl's anime mapping, with only its client id.
+     */
+    private val animeLookup = AnimeEntryLookup(aniListClient, SimklAnimeIds(http, simklConfig.clientId, appVersion).takeIf { it.available })
+
+    private val aniList = AniListLink(
+        aniListClient,
+        animeLookup,
+        clientId = aniListClientId,
+        secrets = secrets,
+        clock = now,
+        profileIdOf = { slot -> account.profile(slot)?.websiteId }
+    )
+
+    private val mal = MalLink(
+        MalClient(http, malClientId, malRedirectUri, now),
+        animeLookup,
+        secrets = secrets,
+        clock = now,
+        profileIdOf = { slot -> account.profile(slot)?.websiteId }
+    )
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
     private val ratingsRead = HashMap<String, MDBListRatings>()
@@ -410,6 +431,33 @@ class FetchKit internal constructor(
     /** Disconnects the open profile from AniList: what it watches stops updating the list. */
     fun signOutOfAniList() {
         aniList.signOut(currentSlot)
+    }
+
+    // --- MyAnimeList: a scrobble target ---
+
+    /** This build can connect MyAnimeList (it was built with a MyAnimeList client id). */
+    val malAvailable: Boolean get() = mal.available
+
+    /**
+     * Where the viewer signs in to MyAnimeList on their phone, for the QR code: the same address
+     * for twenty minutes while its code is awaited, then a new sign-in.
+     */
+    fun malSignInUrl(): String = mal.signInUrl()
+
+    /** The MyAnimeList account the open profile is connected to; null when it isn't. */
+    fun malAccount(): TrackerAccountSummary? = accountOf(mal)
+
+    /**
+     * Connects the open profile to MyAnimeList with [code], copied from the callback page after
+     * approving the sign-in [malSignInUrl] began (or that page's whole address).
+     */
+    fun connectMal(code: String, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        TrackerAccountSummary(mal.signInWithCode(currentSlot, code).userName)
+    }
+
+    /** Disconnects the open profile from MyAnimeList: what it watches stops updating the list. */
+    fun signOutOfMal() {
+        mal.signOut(currentSlot)
     }
 
     // --- MDBList: the account's watchlist and lists ---
@@ -1033,10 +1081,18 @@ class FetchKit internal constructor(
             scope.launch { active.scrobble(target, action, percent) }
         }
         val slot = currentSlot
-        // AniList hears of a finished episode, by the anime ids the title has or Simkl's mapping.
-        if (action == WebsiteScrobbleAction.STOP && percent >= ANIME_WATCHED_PERCENT && aniList.account(slot) != null) {
+        // AniList and MyAnimeList hear of a finished episode, by the anime ids the title has or Simkl's mapping.
+        if (action == WebsiteScrobbleAction.STOP && percent >= ANIME_WATCHED_PERCENT) {
             val media = animeMedia(target, videoId)
-            scope.launch { quietly { aniList.finished(slot, media) } }
+            // Each under the sign-in it is heard under: one changed meanwhile isn't written to.
+            if (aniList.account(slot) != null) {
+                val connection = aniList.revision(slot)
+                scope.launch { quietly { aniList.finished(slot, media, connection) } }
+            }
+            if (mal.account(slot) != null) {
+                val connection = mal.revision(slot)
+                scope.launch { quietly { mal.finished(slot, media, connection) } }
+            }
         }
         // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return

@@ -27,6 +27,7 @@ import com.fetch.tv.data.local.LayoutPreferenceDataStore
 import com.fetch.tv.data.mal.MalApi
 import com.fetch.tv.data.mal.MalApiException
 import com.fetch.tv.data.mal.MalAuthStore
+import com.fetch.tv.data.mal.parseMalCallback
 import com.fetch.tv.data.local.MDBListSettingsDataStore
 import com.fetch.tv.data.local.PlayerSettingsDataStore
 import com.fetch.tv.data.local.StreamBadgeSettingsDataStore
@@ -74,27 +75,6 @@ private const val ANILIST_TOKEN_LIFETIME_MS = 364L * 24 * 60 * 60 * 1000
 private const val MAL_SIGN_IN_LIFETIME_MS = 20L * 60 * 1000
 
 internal data class MalPendingSignIn(val verifier: String, val state: String, val createdAt: Long)
-
-internal data class MalCallback(val code: String, val state: String?)
-
-/**
- * What the phone pasted: the code on its own, or the callback page's whole address
- * (`…/mal-callback.html?code=…&state=…`), whose state is then checked too.
- */
-internal fun parseMalCallback(value: String): MalCallback? {
-    val text = value.trim()
-    if (text.isEmpty()) return null
-    if (!text.contains("code=")) {
-        return text.takeIf { it.none(Char::isWhitespace) && it.length <= 2048 }?.let { MalCallback(it, null) }
-    }
-    val query = text.substringAfter('?', text).substringBefore('#')
-    val params = query.split('&').mapNotNull { part ->
-        val key = part.substringBefore('=', "")
-        if (key.isEmpty()) null else key to java.net.URLDecoder.decode(part.substringAfter('='), "UTF-8")
-    }.toMap()
-    val code = params["code"]?.takeIf(String::isNotBlank) ?: return null
-    return MalCallback(code, params["state"])
-}
 
 /** How long the hub keeps serving a paired phone after the TV screen closes, with no requests. */
 private const val REMOTE_IDLE_TIMEOUT_MS = 10 * 60_000L

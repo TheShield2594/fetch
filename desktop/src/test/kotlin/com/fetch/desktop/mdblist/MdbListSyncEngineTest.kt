@@ -1,5 +1,6 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

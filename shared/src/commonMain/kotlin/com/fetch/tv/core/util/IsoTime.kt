@@ -28,3 +28,10 @@ expect fun nowIsoInstant(): String
 
 /** [epochMs] as `Instant.ofEpochMilli(epochMs).toString()` writes it: `2024-01-02T03:04:05Z`, or with `.123` when there are milliseconds. */
 expect fun epochMillisToIsoInstant(epochMs: Long): String
+
+/**
+ * An HTTP date (`Retry-After`, RFC 1123: `Wed, 21 Oct 2015 07:28:00 GMT`), as
+ * `ZonedDateTime.parse(value, RFC_1123_DATE_TIME)` reads it, in epoch milliseconds; null when it
+ * can't read [value].
+ */
+expect fun parseHttpDateMillis(value: String): Long?

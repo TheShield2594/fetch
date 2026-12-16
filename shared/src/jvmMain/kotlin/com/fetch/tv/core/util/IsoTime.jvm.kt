@@ -28,3 +28,6 @@ actual fun parseIsoLocalDate(value: String): LocalDate? =
 actual fun nowIsoInstant(): String = java.time.Instant.now().toString()
 
 actual fun epochMillisToIsoInstant(epochMs: Long): String = java.time.Instant.ofEpochMilli(epochMs).toString()
+
+actual fun parseHttpDateMillis(value: String): Long? =
+    runCatching { ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()

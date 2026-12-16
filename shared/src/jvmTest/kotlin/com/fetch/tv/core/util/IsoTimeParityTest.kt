@@ -32,6 +32,19 @@ class IsoTimeParityTest {
     )
 
     @Test
+    fun httpDatesMatchJavaTime() = assertParity(
+        "parseHttpDateMillis",
+        ::parseHttpDateMillis,
+        ::portableParseHttpDateMillis,
+        INPUTS + listOf(
+            "Wed, 21 Oct 2015 07:28:00 GMT", "Tue, 3 Jun 2008 11:05:30 GMT", "Sun, 01 Jan 2023 00:00:00 +0200",
+            "Thu, 01 Jan 1970 00:00:00 GMT", "21 Oct 2015 07:28:00 GMT", "Wed, 21 Oct 2015 07:28 GMT",
+            "Wednesday, 21-Oct-15 07:28:00 GMT", "Wed, 21 Oct 2015 07:28:00", "Wed, 21 Oct 2015 07:28:00 UTC",
+            "wed, 21 oct 2015 07:28:00 gmt", "Mon, 21 Oct 2015 07:28:00 GMT", "Wed, 32 Oct 2015 07:28:00 GMT", "120", " "
+        )
+    )
+
+    @Test
     fun printedInstantsMatchJavaTime() {
         val millis = listOf(
             0L, 1L, 999L, 1_000L, 1_704_067_200_000L, 1_704_067_200_123L, 1_704_067_200_100L,

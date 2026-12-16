@@ -1,5 +1,8 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListException
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import androidx.compose.runtime.mutableStateMapOf
 import com.fetch.tv.domain.model.MDBListRatings
 import kotlinx.coroutines.CancellationException
@@ -19,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class MdbListRatingsState(
     private val scope: CoroutineScope,
-    private val client: MdbListRatingsClient,
+    private val client: MdbListRatingsLookup,
     private val cache: MdbListRatingsCache,
     private val settings: () -> MdbListSettings,
     private val accountConnected: () -> Boolean = { false },
@@ -112,7 +115,7 @@ class MdbListRatingsState(
                 }
             }
             val auth = runCatching { if (settings().apiKey.isNotBlank()) MdbListAuth.ApiKey(settings().apiKey.trim()) else accountAuth() }.getOrNull()
-            batch.groupBy { MdbListRatingsClient.normalizeMediaType(it.value.second) }.forEach { (type, group) ->
+            batch.groupBy { MdbListRatingsLookup.normalizeMediaType(it.value.second) }.forEach { (type, group) ->
                 group.chunked(maxBatch).forEach { chunk -> fetch(type, chunk.map { it.key to it.value.first }, auth) }
             }
             runCatching { cache.save() }

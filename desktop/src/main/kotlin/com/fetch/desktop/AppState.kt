@@ -506,7 +506,7 @@ class AppState(
     )
 
     /** MDBList: the account's lists (Settings › MDBList) and ratings on title pages and the Home hero. */
-    private val mdbListHttp = com.fetch.desktop.mdblist.MdbListHttp(okhttp3.OkHttpClient())
+    private val mdbListHttp = com.fetch.tv.data.mdblist.MdbListHttp(com.fetch.tv.data.remote.http.OkHttpTransport(okhttp3.OkHttpClient()), appVersion = AppInfo.version)
     val mdbListAccount = com.fetch.desktop.mdblist.MdbListAccountState(
         scope,
         com.fetch.desktop.mdblist.mdbListAccountFile(profileDir(profile)),
@@ -523,7 +523,7 @@ class AppState(
 
     val mdbListRatings = com.fetch.desktop.mdblist.MdbListRatingsState(
         scope,
-        com.fetch.desktop.mdblist.MdbListRatingsClient(mdbListHttp),
+        com.fetch.tv.data.mdblist.MdbListRatingsLookup(mdbListHttp),
         com.fetch.desktop.mdblist.MdbListRatingsCache(File(AppDirs.config, "mdblist-ratings.json")),
         settings = { settings.mdblist },
         accountConnected = { mdbListAccount.connected },

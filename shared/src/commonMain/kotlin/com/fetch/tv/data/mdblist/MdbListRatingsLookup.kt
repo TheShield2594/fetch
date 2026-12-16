@@ -1,6 +1,7 @@
-package com.fetch.desktop.mdblist
+package com.fetch.tv.data.mdblist
 
 import com.fetch.tv.domain.model.MDBListRatings
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,11 +14,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * MDBList's ratings for titles, by IMDb id, as the TV's `MdbListRatingsClient`: one title is a
+ * MDBList's ratings for titles, by IMDb id, as the TV's `MdbListRatingsClient` reads them (named
+ * apart from it: the app has its own in this package): one title is a
  * GET of `/imdb/{movie|show}/{id}`, several a single POST of `/imdb/{type}/` with their ids. The
  * `keyword` extra says whether Rotten Tomatoes marks a title Certified Fresh or Verified Hot.
  */
-class MdbListRatingsClient(private val http: MdbListHttp) {
+class MdbListRatingsLookup(private val http: MdbListHttp) {
 
     /**
      * Ratings for [imdbIds] of one [mediaType] (`movie` or `show`), by IMDb id. Titles MDBList
@@ -45,9 +47,13 @@ class MdbListRatingsClient(private val http: MdbListHttp) {
     }
 
     /** Whether [key] is a working API key: MDBList's `/user` answers for it. */
-    suspend fun verify(key: String): Boolean = runCatching {
+    suspend fun verify(key: String): Boolean = try {
         http.get("/user", MdbListAuth.ApiKey(key.trim())).status in 200..299
-    }.getOrDefault(false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
 
     private fun parse(body: String): JsonElement? = runCatching { Json.parseToJsonElement(body) }.getOrNull()
 
@@ -58,7 +64,7 @@ class MdbListRatingsClient(private val http: MdbListHttp) {
             else -> "movie"
         }
 
-        internal fun responseImdbId(media: JsonObject): String? {
+        fun responseImdbId(media: JsonObject): String? {
             fun text(o: JsonObject?, key: String) = (o?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("tt") }
             return text(media, "imdb_id") ?: text(media, "imdbid") ?: text(media["ids"] as? JsonObject, "imdb")
         }

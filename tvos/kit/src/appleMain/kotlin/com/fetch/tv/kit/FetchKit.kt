@@ -32,7 +32,17 @@ import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
 import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListHttp
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
+import com.fetch.tv.data.mdblist.formatMdbListRating
+import com.fetch.tv.data.mdblist.mdbListProviderLabel
+import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
+import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.data.tracking.SimklClient
+import com.fetch.tv.data.website.FetchProviderKeys
+import com.fetch.tv.domain.model.MDBListRatings
+import com.fetch.tv.domain.model.MDBListSettings
 import com.fetch.tv.data.tracking.SimklConfig
 import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.tv.data.tracking.TraktConfig
@@ -144,6 +154,11 @@ class FetchKit internal constructor(
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
 
+    private val mdbListRatings = MdbListRatingsLookup(MdbListHttp(http, appVersion = appVersion, clock = now))
+
+    /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
+    private val ratingsRead = HashMap<String, MDBListRatings>()
+
     /** Each tracker's reads and hand-made marks for the open profile: Trakt's, then Simkl's. */
     private val traktSync = TrackerSync(trakt)
     private val simklSync = TrackerSync(simkl)
@@ -254,6 +269,38 @@ class FetchKit internal constructor(
         traktShelf = null
         shelfRead = null
         signOut(traktSync)
+    }
+
+    // --- MDBList ratings ---
+
+    /** The open profile's MDBList settings (synced from the website) with its synced API key; off while unpaired. */
+    private fun mdbListSettings(): MDBListSettings =
+        if (!account.isPaired) MDBListSettings()
+        else mdbListSettingsFromSynced(account.settings(currentSlot).settings, account.providerKey(currentSlot, FetchProviderKeys.MDBLIST).orEmpty())
+
+    /**
+     * MDBList's ratings for [id], as the title page shows them: the providers the profile shows,
+     * in its order (Settings › MDBList on the website or TV). None when MDBList ratings are off,
+     * the profile has no MDBList key, the title has no IMDb id, or MDBList can't be reached.
+     */
+    fun ratings(type: String, id: String, completion: (List<RatingBadge>?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = mdbListSettings()
+        if (!settings.enabled || settings.apiKey.isBlank() || !settings.hasEnabledProviders()) return@run emptyList()
+        val imdb = imdbOf(id) ?: return@run emptyList()
+        val mediaType = MdbListRatingsLookup.normalizeMediaType(type)
+        val key = "$mediaType:$imdb"
+        val ratings = ratingsRead[key] ?: try {
+            mdbListRatings.ratings(mediaType, listOf(imdb), MdbListAuth.ApiKey(settings.apiKey))[imdb] ?: MDBListRatings()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Asked again the next time the page opens.
+            return@run emptyList()
+        }
+        ratingsRead[key] = ratings
+        settings.enabledRatingOrder().mapNotNull { provider ->
+            ratings.valueOf(provider)?.let { RatingBadge(provider, mdbListProviderLabel(provider), formatMdbListRating(provider, it), ratings.statusOf(provider)) }
+        }
     }
 
     // --- Simkl ---
@@ -557,6 +604,10 @@ class FetchKit internal constructor(
             }
             asking = profile.websiteId
             val homeChanged = account.pullLayoutAndSettings(slot)
+            if (generation != profileGeneration) return@run overtaken(before != after)
+            // The API keys other devices typed (MDBList's): a website without them, or one that
+            // fails here, doesn't fail the sync.
+            quietly { account.pullProviderKeys(slot) }
             if (generation != profileGeneration) return@run overtaken(before != after)
             account.report(appVersion, slot, null)
             SyncSummary(profilesChanged = before != after, addonsChanged = addonsChanged, homeChanged = homeChanged, profileGone = false)

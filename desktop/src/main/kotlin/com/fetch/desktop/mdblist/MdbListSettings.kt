@@ -79,38 +79,6 @@ data class MdbListSettings(
     companion object {
         val PROVIDERS = MDBListSettings.DEFAULT_RATING_ORDER
 
-        fun label(provider: String): String = when (provider) {
-            "imdb" -> "IMDb"
-            "trakt" -> "Trakt"
-            "tmdb" -> "TMDB"
-            "tomatoes" -> "Rotten Tomatoes"
-            "audience" -> "Audience score"
-            "letterboxd" -> "Letterboxd"
-            "metacritic" -> "Metacritic"
-            "mal" -> "MyAnimeList"
-            else -> provider
-        }
+        fun label(provider: String): String = com.fetch.tv.data.mdblist.mdbListProviderLabel(provider)
     }
 }
-
-/** [provider]'s value in [ratings], or null when it has none. */
-fun MDBListRatings.valueOf(provider: String): Double? = when (provider) {
-    "trakt" -> trakt
-    "imdb" -> imdb
-    "tmdb" -> tmdb
-    "letterboxd" -> letterboxd
-    "tomatoes" -> tomatoes
-    "audience" -> audience
-    "metacritic" -> metacritic
-    "mal" -> mal
-    else -> null
-}
-
-/**
- * The value as the TV writes it: one decimal for IMDb and Letterboxd, whole numbers kept whole.
- * Rotten Tomatoes' scores are percentages, so they get a `%`.
- */
-fun formatMdbListRating(provider: String, value: Double): String = when (provider) {
-    "imdb", "letterboxd" -> "%.1f".format(java.util.Locale.ROOT, value)
-    else -> if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, value)
-} + if (provider == "tomatoes" || provider == "audience") "%" else ""

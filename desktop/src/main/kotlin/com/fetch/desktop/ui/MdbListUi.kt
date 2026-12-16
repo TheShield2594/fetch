@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
 import com.fetch.desktop.mdblist.MdbListSettings
-import com.fetch.desktop.mdblist.formatMdbListRating
-import com.fetch.desktop.mdblist.valueOf
+import com.fetch.tv.data.mdblist.formatMdbListRating
+import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.RottenTomatoesStatus
 import kotlinx.coroutines.launch

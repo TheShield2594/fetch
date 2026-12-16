@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -309,6 +311,7 @@ class DeviceAccount(
         sessionCache = null
         remote = emptyList()
         (tokens.keys + profilesFile.profiles.mapNotNull { it.websiteId }).forEach { secrets.write(TOKEN_PREFIX + it, null) }
+        profilesFile.profiles.mapNotNull { it.websiteId }.forEach { secrets.write(PROVIDER_KEYS_PREFIX + it, null) }
         tokens.clear()
         localUnlocks.clear()
         saveProfiles(
@@ -359,14 +362,18 @@ class DeviceAccount(
         val old = profilesFile.profiles.associateBy { it.slot }
         val bySlot = websites.associateBy { it.slot }
         // Slots whose website profile was deleted, or replaced by another: their files, PIN
-        // attempts, token and any PIN checked here go with it.
+        // attempts, token, provider keys and any PIN checked here go with it (sign-out finds
+        // secrets only by the profiles still held, so these would otherwise stay).
         // (A website left with none, every upload refused, takes nothing from here.)
         val ended = if (websites.isEmpty()) emptyList() else old.values.filter { held ->
             bySlot[held.slot].let { it == null || (held.websiteId != null && held.websiteId != it.id) }
         }
         ended.forEach { clearProfileFiles(it.slot) }
         ended.forEach { held ->
-            held.websiteId?.let(::forgetToken)
+            held.websiteId?.let { id ->
+                forgetToken(id)
+                secrets.write(PROVIDER_KEYS_PREFIX + id, null)
+            }
             localUnlocks.remove(held.slot)
         }
         val endedSlots = ended.map { it.slot }.toSet()
@@ -701,6 +708,30 @@ class DeviceAccount(
         return changed
     }
 
+    /**
+     * Reads [slot]'s API keys (the MDBList key, …) from the website into the Keychain, as the
+     * profile's other devices typed them; true when they changed here. This device types none, so
+     * it only reads: what the website holds is what it uses. Keys the website couldn't decrypt
+     * leave the last ones read in place.
+     */
+    suspend fun pullProviderKeys(slot: Int): Boolean {
+        val profile = profileFor(slot) ?: return false
+        val answer = client.providerKeys(profile.id, profileToken(profile.id))
+        if (!holds(slot, profile.id) || !answer.readable) return false
+        val keys = answer.keys.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+        if (keys == providerKeys(profile.id)) return false
+        if (keys.isEmpty()) secrets.write(PROVIDER_KEYS_PREFIX + profile.id, null)
+        else writeSecret(PROVIDER_KEYS_PREFIX + profile.id, keys, PROVIDER_KEYS)
+        return true
+    }
+
+    /** [slot]'s API key [name] ([com.fetch.tv.data.website.FetchProviderKeys]) as last read; null while unpaired. */
+    fun providerKey(slot: Int, name: String): String? =
+        knownProfileId(slot)?.let { providerKeys(it)[name] }
+
+    private fun providerKeys(profileId: String): Map<String, String> =
+        readSecret(PROVIDER_KEYS_PREFIX + profileId, PROVIDER_KEYS).orEmpty()
+
     /** Tells the website which build this is and how the last sync went, for its overview. */
     suspend fun report(appVersion: String, slot: Int, error: Throwable?) {
         if (!isPaired) return
@@ -749,6 +780,8 @@ class DeviceAccount(
 
         private const val SESSION_KEY = "website.session"
         private const val TOKEN_PREFIX = "website.profile-token."
+        private const val PROVIDER_KEYS_PREFIX = "website.provider-keys."
+        private val PROVIDER_KEYS = MapSerializer(String.serializer(), String.serializer())
 
         /** The website's profile tokens last 12 h; this device trusts one for 11, as the TV does. */
         const val TOKEN_TRUST_MS = 11 * 60 * 60 * 1000L

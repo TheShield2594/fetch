@@ -559,7 +559,16 @@ exists there.
   - `SIMKL_CLIENT_ID` reaches Info.plist like Trakt's id.
   - Not yet: Simkl's status lists (Plan to Watch and the rest), which the Android TV app shows in
     its Library.
-  MDBList, AniList and MyAnimeList follow.
+- [x] **MDBList ratings** (#1544, item 6). A title's page shows MDBList's ratings by the
+  profile's synced `mdblist_settings` (on or off, which providers, their order), as on the
+  Android TV app.
+  - The MDBList key comes from the website's provider keys (`DeviceAccount.pullProviderKeys`,
+    read-only, kept in the Keychain by website profile, gone with the sign-in).
+  - `MdbListHttp` (now on `HttpTransport`, with a portable `Retry-After` date parse held to
+    java.time by `IsoTimeParityTest`), `MdbListRatingsLookup` (named apart from the app's own `MdbListRatingsClient` in the same package) and the rating labels and
+    formatting moved to `:shared`; the desktop uses them.
+  - Not yet: MDBList's lists and account sign-in.
+  AniList and MyAnimeList follow.
 
 ### Player
 

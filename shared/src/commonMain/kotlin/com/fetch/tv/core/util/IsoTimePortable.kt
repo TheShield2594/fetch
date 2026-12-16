@@ -48,3 +48,14 @@ internal fun portableParseIsoLocalDate(value: String): LocalDate? =
 internal fun portableNowIsoInstant(): String = Clock.System.now().toString()
 
 internal fun portableEpochMillisToIsoInstant(epochMs: Long): String = Instant.fromEpochMilliseconds(epochMs).toString()
+
+internal fun portableParseHttpDateMillis(value: String): Long? {
+    // java.time reads the names in any case ("wed", "OCT", "gmt"); kotlinx only as written.
+    val normalized = httpDateWord.replace(value) { match ->
+        val word = match.value.lowercase()
+        if (word == "gmt") "GMT" else word.replaceFirstChar { it.uppercaseChar() }
+    }
+    return runCatching { DateTimeComponents.Formats.RFC_1123.parse(normalized).toInstantUsingOffset().toEpochMilliseconds() }.getOrNull()
+}
+
+private val httpDateWord = Regex("[A-Za-z]+")

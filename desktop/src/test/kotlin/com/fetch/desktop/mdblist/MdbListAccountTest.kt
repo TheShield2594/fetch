@@ -1,5 +1,7 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListException
 import com.fetch.desktop.ListPrivacy
 import com.fetch.desktop.ListProvider
 import com.fetch.desktop.ListsState

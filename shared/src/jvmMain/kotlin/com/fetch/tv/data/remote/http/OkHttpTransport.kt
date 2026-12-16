@@ -36,7 +36,7 @@ class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
                         }
                         ""
                     }
-                    HttpResponse(it.code, body, headers)
+                    HttpResponse(it.code, body, headers, it.request.url.toString())
                 }
                 cont.resume(answer)
             }

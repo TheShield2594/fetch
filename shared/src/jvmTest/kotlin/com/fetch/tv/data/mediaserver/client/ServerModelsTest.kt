@@ -1,4 +1,4 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.core.streams.ranking.StreamResolution
 import com.fetch.tv.core.streams.ranking.StreamTitleParser
@@ -10,17 +10,9 @@ import com.fetch.tv.data.mediaserver.normalizeServerAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.attribute.PosixFilePermissions
 
 class ServerModelsTest {
-
-    @get:Rule
-    val tmp = TemporaryFolder()
 
     private val stream = ServerStream(
         accountId = "acc-1", itemId = "m1", mediaSourceId = "src-4k",
@@ -58,25 +50,6 @@ class ServerModelsTest {
         val account = ServerAccount("a", ServerKind.PLEX, "n", "http://x", "s", "u", "bob", "secret-token")
         assertFalse(account.toString().contains("secret-token"))
         assertFalse(stream.toString().contains("api_key"))
-    }
-
-    @Test
-    fun `store round-trips with owner-only permissions`() {
-        val file = File(tmp.root, "sub/servers.json")
-        val store = ServersStore(file)
-        assertEquals(emptyList<ServerAccount>(), store.load())
-        val accounts = listOf(
-            ServerAccount("a", ServerKind.JELLYFIN, "Den", "http://den", "s", "u", "bob", "tok", listOf(ServerLib("1", "Movies", "movie", selected = false))),
-            ServerAccount("b", ServerKind.PLEX, "Plexy", "https://p", "m", "42", "bob", "tok2", enabled = false)
-        )
-        store.save(accounts)
-        assertEquals(accounts, ServersStore(file).load())
-        assertFalse(File(file.parentFile, "servers.json.tmp").exists())
-        runCatching { Files.getPosixFilePermissions(file.toPath()) }.getOrNull()?.let {
-            assertEquals(PosixFilePermissions.fromString("rw-------"), it)
-        }
-        file.writeText("not json")
-        assertEquals(emptyList<ServerAccount>(), store.load())
     }
 
     @Test

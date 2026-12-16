@@ -2,6 +2,7 @@ package com.fetch.desktop.servers
 
 import com.fetch.desktop.data.AppDirs
 import com.fetch.desktop.data.PrivateFiles
+import com.fetch.tv.data.mediaserver.client.ServerAccount
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File

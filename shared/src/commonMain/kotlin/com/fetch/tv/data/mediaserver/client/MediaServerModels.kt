@@ -1,12 +1,16 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBehaviorHints
+import com.fetch.tv.core.util.formatFixed
 import kotlinx.serialization.Serializable
-import java.util.Locale
+
+// Jellyfin, Emby and Plex as the desktop and Apple TV apps sign in to them (the Android TV app
+// has its own, richer, `ServerProvider`s). Accounts are kept by each app: the desktop in
+// servers.json, the Apple TV in the Keychain.
 
 /** The kinds of media server Fetch can sign in to. */
 @Serializable
@@ -168,7 +172,7 @@ private fun videoCodecLabel(codec: String?): String? = when (val c = codec?.lowe
     "vp9" -> "VP9"
     "vc1" -> "VC1"
     "mpeg2video", "mpeg2" -> "MPEG2"
-    else -> c.uppercase(Locale.ROOT)
+    else -> c.uppercase()
 }
 
 private fun audioCodecLabel(codec: String?): String? = when (val c = codec?.lowercase()?.trim()) {
@@ -182,7 +186,7 @@ private fun audioCodecLabel(codec: String?): String? = when (val c = codec?.lowe
     "flac" -> "FLAC"
     "opus" -> "Opus"
     "mp3" -> "MP3"
-    else -> c.uppercase(Locale.ROOT)
+    else -> c.uppercase()
 }
 
 private fun channelsLabel(channels: Int?): String? = when (channels) {
@@ -198,5 +202,42 @@ private fun channelsLabel(channels: Int?): String? = when (channels) {
 
 private fun sizeLabel(bytes: Long): String {
     val gb = bytes / 1_073_741_824.0
-    return if (gb >= 1) String.format(Locale.ROOT, "%.1f GB", gb) else String.format(Locale.ROOT, "%.0f MB", bytes / 1_048_576.0)
+    return if (gb >= 1) "${formatFixed(gb, 1)} GB" else "${formatFixed(bytes / 1_048_576.0, 0)} MB"
 }
+
+/** How a filter row's library page is narrowed, as the TV's `WatchedFilter`. */
+enum class ServerRowWatched(val label: String) { ANY("Any"), UNWATCHED("Unwatched"), WATCHED("Watched") }
+
+/** How a filter row's library page is sorted, as the TV's `FilterRowSort`. */
+enum class ServerRowSort(val label: String) {
+    DATE_ADDED("Date added"),
+    TITLE("Title"),
+    RELEASE_DATE("Release date"),
+    RATING("Rating"),
+    RANDOM("Random")
+}
+
+/** A filter row's filters over a server library (the TV's `FilterRowFilters`), applied by the server. */
+@Serializable
+data class ServerRowFilters(
+    val genre: String? = null,
+    val yearFrom: Int? = null,
+    val yearTo: Int? = null,
+    val watched: ServerRowWatched = ServerRowWatched.ANY,
+    val minRating: Double? = null,
+    val sort: ServerRowSort = ServerRowSort.DATE_ADDED,
+    val descending: Boolean = true
+)
+
+/**
+ * Who is asking, as a server lists it among its devices: [product] ("Fetch Desktop"),
+ * [version], a [deviceId] that stays the same for this installation, the [deviceName] and the
+ * [platform] ("Linux", "tvOS").
+ */
+class ServerClientInfo(
+    val product: String,
+    val version: String,
+    val deviceId: String,
+    val deviceName: String,
+    val platform: String
+)

@@ -30,28 +30,13 @@ sealed interface FilterRowSource {
     data class AddonCatalog(val addonId: String, @SerialName("catalogType") val type: String, val catalogId: String) : FilterRowSource
 }
 
-/** The TV's `WatchedFilter` for filter rows. */
-enum class RowWatched(val label: String) { ANY("Any"), UNWATCHED("Unwatched"), WATCHED("Watched") }
+/** The TV's `WatchedFilter` for filter rows (shared with the media-server clients, which apply it). */
+typealias RowWatched = com.fetch.tv.data.mediaserver.client.ServerRowWatched
 
 /** The TV's `FilterRowSort`. */
-enum class RowSort(val label: String) {
-    DATE_ADDED("Date added"),
-    TITLE("Title"),
-    RELEASE_DATE("Release date"),
-    RATING("Rating"),
-    RANDOM("Random")
-}
+typealias RowSort = com.fetch.tv.data.mediaserver.client.ServerRowSort
 
-@Serializable
-data class FilterRowFilters(
-    val genre: String? = null,
-    val yearFrom: Int? = null,
-    val yearTo: Int? = null,
-    val watched: RowWatched = RowWatched.ANY,
-    val minRating: Double? = null,
-    val sort: RowSort = RowSort.DATE_ADDED,
-    val descending: Boolean = true
-)
+typealias FilterRowFilters = com.fetch.tv.data.mediaserver.client.ServerRowFilters
 
 @Serializable
 data class FilterRowsFile(val rows: List<FilterRow> = emptyList())

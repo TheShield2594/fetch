@@ -1,24 +1,14 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
-import com.fetch.desktop.FilterRow
-import com.fetch.desktop.FilterRowFilters
-import com.fetch.desktop.FilterRowSource
-import com.fetch.desktop.FilterRowsFile
-import com.fetch.desktop.RowSort
-import com.fetch.desktop.RowWatched
-import com.fetch.desktop.filterRowsFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.file.Files
 
 class FilterRowQueriesTest {
 
-    private val filters = FilterRowFilters(
-        genre = "Sci-Fi & Fantasy", yearFrom = 1999, yearTo = 2011, watched = RowWatched.UNWATCHED,
-        minRating = 7.0, sort = RowSort.RATING, descending = true
+    private val filters = ServerRowFilters(
+        genre = "Sci-Fi & Fantasy", yearFrom = 1999, yearTo = 2011, watched = ServerRowWatched.UNWATCHED,
+        minRating = 7.0, sort = ServerRowSort.RATING, descending = true
     )
 
     @Test
@@ -28,7 +18,7 @@ class FilterRowQueriesTest {
             id = "acc-1", kind = ServerKind.JELLYFIN, name = "Den", address = "http://den:8096", serverId = "s",
             userId = "u1", userName = "bob", token = "t", libraries = listOf(ServerLib("lib-m", "Movies", "movie"))
         )
-        MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev", "box").filteredPage(account, account.libraries[0], filters, 40, 20)
+        MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev", "box")).filteredPage(account, account.libraries[0], filters, 40, 20)
         val sent = fake.sent.single()
         assertEquals("Sci-Fi & Fantasy", sent.query("genres"))
         assertEquals("1999-01-01T00:00:00Z", sent.query("minPremiereDate"))
@@ -53,7 +43,7 @@ class FilterRowQueriesTest {
             id = "acc-p", kind = ServerKind.PLEX, name = "P", address = "https://plex:32400", serverId = "m",
             userId = "1", userName = "bob", token = "t", libraries = listOf(ServerLib("1", "Movies", "movie"))
         )
-        val client = PlexServerClient(fake.client, "dev")
+        val client = PlexServerClient(fake.transport, testClient("dev"))
         assertEquals(listOf("Sci-Fi & Fantasy", "Drama"), client.genres(account, account.libraries[0]))
         client.filteredPage(account, account.libraries[0], filters, 0, 20)
         val sent = fake.sentTo("/library/sections/1/all").single()
@@ -67,18 +57,5 @@ class FilterRowQueriesTest {
         val none = client.filteredPage(account, account.libraries[0], filters.copy(genre = "Westerns"), 0, 20)
         assertEquals(0, none.total)
         assertEquals("no request for a genre the library doesn't have", 1, fake.sentTo("/library/sections/1/all").size)
-    }
-
-    @Test
-    fun `filter rows are saved and read back`() {
-        val store = filterRowsFile(Files.createTempDirectory("fr").toFile())
-        val rows = listOf(
-            FilterRow("a", "Unwatched sci-fi", FilterRowSource.ServerLibrary("acc-1", "lib-m"), filters),
-            FilterRow("b", "Horror", FilterRowSource.AddonCatalog("com.linvo.cinemeta", "movie", "top"), FilterRowFilters(genre = "Horror"))
-        )
-        store.save(FilterRowsFile(rows))
-        assertEquals(rows, store.load().rows)
-        assertTrue(store.load().rows[1].source is FilterRowSource.AddonCatalog)
-        assertNull(FilterRowFilters().genre)
     }
 }

@@ -20,8 +20,11 @@ class HttpRequest(
     }
 }
 
-/** One HTTP answer: status, body as text (UTF-8 unless the answer names a charset), headers. */
-class HttpResponse(val code: Int, val body: String, headers: Map<String, String> = emptyMap()) {
+/**
+ * One HTTP answer: status, body as text (UTF-8 unless the answer names a charset), headers, and
+ * [url], the address that answered after any redirect the transport followed (null when unknown).
+ */
+class HttpResponse(val code: Int, val body: String, headers: Map<String, String> = emptyMap(), val url: String? = null) {
     private val headers = headers.mapKeys { it.key.lowercase() }
 
     val isSuccessful: Boolean get() = code in 200..299

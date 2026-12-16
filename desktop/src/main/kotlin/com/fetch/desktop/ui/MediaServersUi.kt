@@ -24,7 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
-import com.fetch.desktop.servers.ServerKind
+import com.fetch.tv.data.mediaserver.client.ServerKind
 
 /** Settings › Content & Discovery › Media servers. */
 @Composable

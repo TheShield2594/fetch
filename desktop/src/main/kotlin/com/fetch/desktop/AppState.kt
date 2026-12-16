@@ -55,7 +55,7 @@ import com.fetch.desktop.sync.applyTo
 import com.fetch.desktop.sync.changedFrom
 import com.fetch.desktop.sync.toRemoteSharedSettings
 import com.fetch.desktop.sync.SyncMerge
-import com.fetch.desktop.servers.ServerStream
+import com.fetch.tv.data.mediaserver.client.ServerStream
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.desktop.servers.ServersStore
 import com.fetch.desktop.skip.IntroDbClient

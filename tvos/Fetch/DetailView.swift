@@ -2,8 +2,8 @@ import FetchShared
 import SwiftUI
 
 /// A movie or show: backdrop, details, MDBList ratings when the profile has them on, Play or
-/// Continue, Mark watched, the Trakt watchlist and lists when Trakt is connected, a show's
-/// seasons and episodes, then More like this and Trakt's comments, as on the Android TV app.
+/// Continue, Mark watched, the Trakt and MDBList watchlists and lists when they are connected, a
+/// show's seasons and episodes, then More like this and Trakt's comments, as on the Android TV app.
 struct DetailView: View {
     let type: String
     let id: String
@@ -14,12 +14,15 @@ struct DetailView: View {
     @State private var error: String?
     @State private var season = 0
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
-    @State private var membership: TraktMembership?
+    @State private var membership: ListMembership?
     @State private var related: [MetaSummary] = []
     @State private var comments: [TraktCommentSummary] = []
-    @State private var choosingLists = false
+    /// Where it is on MDBList: the watchlist and each of the profile's own lists.
+    @State private var mdbListMembership: ListMembership?
+    /// The service whose lists sheet is open.
+    @State private var choosingLists: ListService?
     @State private var openComment: TraktCommentSummary?
-    /// A Trakt change that didn't go through, and why.
+    /// A Trakt or MDBList change that didn't go through, and why.
     @State private var traktError: String?
     /// MDBList's ratings, in the profile's order; none while they load or when they're off.
     @State private var ratings: [RatingBadge] = []
@@ -41,10 +44,22 @@ struct DetailView: View {
             }
         }
         .task { await load() }
-        .sheet(isPresented: $choosingLists) {
-            if let meta, let membership {
-                TraktListsSheet(meta: meta, membership: membership) { self.membership = $0 }
-                    .environmentObject(store)
+        .sheet(item: $choosingLists) { service in
+            if let meta {
+                switch service {
+                case .trakt:
+                    if let membership {
+                        ListsSheet(title: "Trakt lists", membership: membership, apply: { list in
+                            try await store.kit.listOnTrakt(meta, listId: list.id, on: !list.contains)
+                        }) { self.membership = $0 }
+                    }
+                case .mdblist:
+                    if let mdbListMembership {
+                        ListsSheet(title: "MDBList lists", membership: mdbListMembership, apply: { list in
+                            try await store.kit.listOnMdbList(meta, listId: list.id, on: !list.contains)
+                        }) { self.mdbListMembership = $0 }
+                    }
+                }
             }
         }
         .sheet(item: Binding(get: { openComment.map(CommentItem.init) }, set: { openComment = $0?.comment })) { item in
@@ -120,18 +135,29 @@ struct DetailView: View {
                 }
             }
             if let membership {
-                Button {
-                    Task { await watchlist(meta, on: !membership.watchlisted) }
-                } label: {
-                    Label(membership.watchlisted ? "On Watchlist" : "Watchlist", systemImage: membership.watchlisted ? "bookmark.fill" : "bookmark")
-                }
-                if !membership.lists.isEmpty {
-                    Button {
-                        choosingLists = true
-                    } label: {
-                        Label("Lists", systemImage: "list.bullet.rectangle")
-                    }
-                }
+                listButtons(meta, service: .trakt, membership: membership)
+            }
+            if let mdbListMembership {
+                listButtons(meta, service: .mdblist, membership: mdbListMembership)
+            }
+        }
+    }
+
+    /// A service's watchlist button, and its lists when the profile has any. Named for the
+    /// service when both Trakt and MDBList are connected.
+    @ViewBuilder
+    private func listButtons(_ meta: MetaDetail, service: ListService, membership: ListMembership) -> some View {
+        let prefix = self.membership != nil && mdbListMembership != nil ? "\(service.name) " : ""
+        Button {
+            Task { await watchlist(meta, service: service, on: !membership.watchlisted) }
+        } label: {
+            Label(membership.watchlisted ? "On \(prefix)Watchlist" : "\(prefix)Watchlist", systemImage: membership.watchlisted ? "bookmark.fill" : "bookmark")
+        }
+        if !membership.lists.isEmpty {
+            Button {
+                choosingLists = service
+            } label: {
+                Label("\(prefix)Lists", systemImage: "list.bullet.rectangle")
             }
         }
     }
@@ -263,10 +289,13 @@ struct DetailView: View {
         store.refreshProgress()
     }
 
-    private func watchlist(_ meta: MetaDetail, on: Bool) async {
+    private func watchlist(_ meta: MetaDetail, service: ListService, on: Bool) async {
         traktError = nil
         do {
-            membership = try await store.kit.watchlistOnTrakt(meta, on: on)
+            switch service {
+            case .trakt: membership = try await store.kit.watchlistOnTrakt(meta, on: on)
+            case .mdblist: mdbListMembership = try await store.kit.watchlistOnMdbList(meta, on: on)
+            }
         } catch is CancellationError {
             return
         } catch {
@@ -291,6 +320,10 @@ struct DetailView: View {
             let loaded = try await store.kit.loadMeta(type: type, id: id)
             meta = loaded
             Task { await loadTrakt(loaded) }
+            if store.mdbListConnected, loaded.imdbId != nil {
+                // Fails quietly, as Trakt's: the page doesn't depend on it.
+                Task { mdbListMembership = try? await store.kit.loadMdbListMembership(loaded) }
+            }
             Task { ratings = (try? await store.kit.loadRatings(loaded)) ?? [] }
             // Open on the season Continue Watching is in.
             if let progress = store.continueWatching.first(where: { $0.contentId == loaded.id }),
@@ -329,13 +362,28 @@ private struct CommentSheet: View {
     }
 }
 
-/// Puts the title on or off each of the profile's Trakt lists.
-private struct TraktListsSheet: View {
-    let meta: MetaDetail
-    @State var membership: TraktMembership
-    let changed: (TraktMembership) -> Void
+/// A service whose watchlist and lists a title page shows.
+enum ListService: String, Identifiable {
+    case trakt, mdblist
 
-    @EnvironmentObject private var store: AddonStore
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .trakt: "Trakt"
+        case .mdblist: "MDBList"
+        }
+    }
+}
+
+/// Puts the title on or off each of the profile's lists on a service.
+private struct ListsSheet: View {
+    let title: String
+    @State var membership: ListMembership
+    /// Puts the title on [list] or takes it off, and says where it is now.
+    let apply: (ListChoice) async throws -> ListMembership
+    let changed: (ListMembership) -> Void
+
     @State private var error: String?
     @State private var busy = false
 
@@ -360,16 +408,16 @@ private struct TraktListsSheet: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
-            .navigationTitle("Trakt lists")
+            .navigationTitle(title)
         }
     }
 
-    private func toggle(_ list: TraktListChoice) async {
+    private func toggle(_ list: ListChoice) async {
         busy = true
         error = nil
         defer { busy = false }
         do {
-            membership = try await store.kit.listOnTrakt(meta, listId: list.id, on: !list.contains)
+            membership = try await apply(list)
             changed(membership)
         } catch is CancellationError {
             return

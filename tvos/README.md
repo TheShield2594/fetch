@@ -92,8 +92,24 @@ A title's page shows MDBList's ratings (IMDb, Rotten Tomatoes, Metacritic and th
 details when the profile has them on, with nothing to set up on the Apple TV: the MDBList API key
 and the choice of providers and their order come from your Fetch website (typed on the Android TV
 app or the desktop app; the key syncs encrypted). Ratings are read once per title per session; a
-title without an IMDb id, or MDBList being unreachable, just shows none. MDBList's lists aren't
-on the Apple TV yet.
+title without an IMDb id, or MDBList being unreachable, just shows none.
+
+## MDBList lists
+
+**Settings › MDBList › Connect MDBList** shows a code: enter it at mdblist.com, or scan the QR
+code to open that page with the code filled in. Each profile connects its own MDBList account.
+While connected:
+
+- Home shows the profile's MDBList watchlist, then its lists (its own, those it mirrors from other
+  services and those it liked; up to 20) as rows, after Trakt's. They're read at most every five
+  minutes (a minute after MDBList couldn't be reached). Titles without an IMDb id are left out,
+  as addons find titles by it.
+- A title's page has **Watchlist** and **Lists** buttons to add it or take it off; only the
+  profile's own static lists can be changed (dynamic, external and liked lists are filled on
+  MDBList). With Trakt connected too, the buttons are named for each service.
+
+The ratings above don't need this: they use the website's MDBList key. The IPA has the MDBList
+sign-in only when it was built with an MDBList client id (`MDBLIST_CLIENT_ID`, below).
 
 ## Sources
 
@@ -141,7 +157,8 @@ tvos/build-ipa.sh
 
 It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
 `TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
-`SIMKL_CLIENT_ID` for Simkl; CI takes them from the repository secrets. To work on it in Xcode:
+`SIMKL_CLIENT_ID` for Simkl and `MDBLIST_CLIENT_ID` for the MDBList sign-in; CI takes them from
+the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

@@ -510,7 +510,7 @@ class AppState(
     val mdbListAccount = com.fetch.desktop.mdblist.MdbListAccountState(
         scope,
         com.fetch.desktop.mdblist.mdbListAccountFile(profileDir(profile)),
-        com.fetch.desktop.mdblist.MdbListAccountClient(mdbListHttp),
+        com.fetch.tv.data.mdblist.MdbListAccountClient(mdbListHttp, com.fetch.desktop.mdblist.MdbListCredentials.clientId()),
         onMessage = { message = it }
     )
 

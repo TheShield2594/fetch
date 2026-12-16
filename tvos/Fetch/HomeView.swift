@@ -1,13 +1,14 @@
 import FetchShared
 import SwiftUI
 
-/// Continue Watching, the profile's Trakt watchlist and lists when it is connected, then a row
-/// for each catalog of the installed addons.
+/// Continue Watching, the profile's Trakt and MDBList watchlists and lists when they are
+/// connected, then a row for each catalog of the installed addons.
 struct HomeView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var path = NavigationPath()
     @State private var rows: [CatalogRow] = []
     @State private var traktRows: [CatalogRow] = []
+    @State private var mdbListRows: [CatalogRow] = []
     @State private var error: String?
     @State private var loading = false
 
@@ -25,7 +26,7 @@ struct HomeView: View {
                             }
                         }
                     }
-                    ForEach(traktRows + rows, id: \.catalog) { row in
+                    ForEach(traktRows + mdbListRows + rows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
@@ -48,10 +49,12 @@ struct HomeView: View {
         }
         .task(id: store.addonsVersion) { await load() }
         .task(id: store.traktConnected) { await loadTrakt() }
+        .task(id: store.mdbListConnected) { await loadMdbList() }
         .onAppear {
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }
+            Task { await loadMdbList() }
         }
     }
 
@@ -63,6 +66,17 @@ struct HomeView: View {
         }
         if let loaded = try? await store.kit.loadTraktRows() {
             traktRows = loaded
+        }
+    }
+
+    /// The MDBList rows fail quietly too.
+    private func loadMdbList() async {
+        guard store.phase == .ready, store.mdbListConnected else {
+            mdbListRows = []
+            return
+        }
+        if let loaded = try? await store.kit.loadMdbListRows() {
+            mdbListRows = loaded
         }
     }
 

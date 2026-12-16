@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 eval "$(./scripts/version.sh)"
 export FETCH_VERSION_NAME FETCH_MARKETING_VERSION FETCH_VERSION_CODE
 # Trakt's client id goes into Info.plist (project.yml); unset, the app has no Trakt.
-export TRAKT_CLIENT_ID="${TRAKT_CLIENT_ID:-}" TRAKT_CLIENT_SECRET="${TRAKT_CLIENT_SECRET:-}" SIMKL_CLIENT_ID="${SIMKL_CLIENT_ID:-}"
+export TRAKT_CLIENT_ID="${TRAKT_CLIENT_ID:-}" TRAKT_CLIENT_SECRET="${TRAKT_CLIENT_SECRET:-}" SIMKL_CLIENT_ID="${SIMKL_CLIENT_ID:-}" MDBLIST_CLIENT_ID="${MDBLIST_CLIENT_ID:-}"
 
 (cd .. && ./gradlew --no-daemon -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework)
 xcodegen generate --spec project.yml

@@ -40,6 +40,10 @@ final class AddonStore: ObservableObject {
     @Published private(set) var simklConnected = false
     /// The Simkl account's name, when Simkl said it.
     @Published private(set) var simklUser: String?
+    /// The open profile is connected to an MDBList account (its watchlist and lists).
+    @Published private(set) var mdbListConnected = false
+    /// The MDBList account's name.
+    @Published private(set) var mdbListUser: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -59,6 +63,7 @@ final class AddonStore: ObservableObject {
             traktClientId: Self.buildSetting("FetchTraktClientId"),
             traktClientSecret: Self.buildSetting("FetchTraktClientSecret"),
             simklClientId: Self.buildSetting("FetchSimklClientId"),
+            mdbListClientId: Self.buildSetting("FetchMdbListClientId"),
             appVersion: Self.appVersion
         )
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
@@ -277,7 +282,7 @@ final class AddonStore: ObservableObject {
         refreshTrackers()
     }
 
-    // MARK: - Trakt and Simkl
+    // MARK: - Trakt, Simkl and MDBList
 
     private var anyTrackerConnected: Bool { traktConnected || simklConnected }
 
@@ -286,6 +291,7 @@ final class AddonStore: ObservableObject {
         switch tracker {
         case .trakt: kit.traktAvailable
         case .simkl: kit.simklAvailable
+        case .mdblist: kit.mdbListAvailable
         }
     }
 
@@ -293,6 +299,7 @@ final class AddonStore: ObservableObject {
         switch tracker {
         case .trakt: traktConnected
         case .simkl: simklConnected
+        case .mdblist: mdbListConnected
         }
     }
 
@@ -301,6 +308,7 @@ final class AddonStore: ObservableObject {
         switch tracker {
         case .trakt: traktUser
         case .simkl: simklUser
+        case .mdblist: mdbListUser
         }
     }
 
@@ -311,6 +319,9 @@ final class AddonStore: ObservableObject {
         let simkl = kit.simklAccount()
         simklConnected = simkl != nil
         simklUser = simkl?.userName
+        let mdbList = kit.mdbListAccount()
+        mdbListConnected = mdbList != nil
+        mdbListUser = mdbList?.userName
     }
 
     /// The open profile just connected a tracker: its Continue Watching and watched marks come in now.
@@ -324,6 +335,7 @@ final class AddonStore: ObservableObject {
         switch tracker {
         case .trakt: kit.signOutOfTrakt()
         case .simkl: kit.signOutOfSimkl()
+        case .mdblist: kit.signOutOfMdbList()
         }
         refreshTrackers()
         continueWatching = kit.continueWatching()

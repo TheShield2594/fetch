@@ -32,16 +32,19 @@ class TrackerAccountSummary(val userName: String?)
 internal data class TrackerAccount(val tokens: TrackingTokens, val userName: String? = null, val profileId: String? = null)
 
 /**
- * A tracker (Trakt, Simkl) for each profile on this Apple TV, as on the Android TV and desktop
- * apps: a code sign-in, the tokens kept in the Keychain by profile slot, and refreshed before they
- * expire where the service has refresh tokens (Simkl's never expire). Only a refresh the service
- * rejects, or a 401 with nothing to refresh, signs a profile out; a network error keeps it.
+ * A service a profile signs in to with a code (Trakt, Simkl, MDBList), as on the Android TV and
+ * desktop apps: the tokens kept in the Keychain by profile slot as `<key>.<slot>`, and refreshed
+ * before they expire where the service has refresh tokens (Simkl's never expire). Only a refresh
+ * the service rejects, or a 401 with nothing to refresh, signs a profile out; a network error
+ * keeps it.
  */
-internal abstract class TrackerLink<C>(
+internal abstract class AccountLink<C>(
     val client: C,
-    /** The watch progress source it fills; its label is the name people know it by ("Trakt"). */
-    val source: WatchProgressSourceOption,
-        /** This build has the service's client id (set when it was built). */
+    /** The Keychain key's prefix: "trakt". */
+    private val keyPrefix: String,
+    /** As people know it, for messages: "Trakt". */
+    val service: String,
+    /** This build has the service's client id (set when it was built). */
     val available: Boolean,
     private val secrets: DeviceSecrets,
     private val now: () -> Long,
@@ -62,19 +65,8 @@ internal abstract class TrackerLink<C>(
     /** Ends [tokens] at the service after a sign-out, where it can. */
     open suspend fun revoke(tokens: TrackingTokens) {}
 
-    // The watch state Continue Watching, the player and "Mark as watched" use, alike for each.
-
-    abstract suspend fun scrobble(tokens: TrackingTokens, action: ScrobbleAction, item: TrackedItem, percent: Float)
-
-    abstract suspend fun playback(tokens: TrackingTokens): List<RemotePlayback>
-
-    abstract suspend fun watched(tokens: TrackingTokens): RemoteWatched
-
-    /** Adds [item] to the history ([watched]) or takes it off. */
-    abstract suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean)
-
-    /** As people know it, for messages: "Trakt". */
-    val service: String get() = source.label
+    /** How long before its tokens expire they are refreshed: a day for Trakt's 90-day tokens. */
+    protected open val refreshMarginSec: Long = 24 * 3600L
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -191,7 +183,7 @@ internal abstract class TrackerLink<C>(
         val revision = revision(slot)
         var tokens = account(slot)?.tokens ?: return null
         val nowSec = now() / 1000
-        if (tokens.expiresSoon(nowSec) && tokens.refreshToken != null) {
+        if (tokens.expiresSoon(nowSec, refreshMarginSec) && tokens.refreshToken != null) {
             val refreshed = try {
                 refresh(slot, tokens, revision)
             } catch (e: CancellationException) {
@@ -255,5 +247,28 @@ internal abstract class TrackerLink<C>(
         revisions[slot] = revision(slot) + 1
     }
 
-    private fun key(slot: Int) = "${source.key}.$slot"
+    private fun key(slot: Int) = "$keyPrefix.$slot"
+}
+
+/**
+ * A tracker (Trakt, Simkl): a code sign-in, as [AccountLink], and the watch state Continue
+ * Watching, the player and "Mark as watched" use, alike for each.
+ */
+internal abstract class TrackerLink<C>(
+    client: C,
+    /** The watch progress source it fills; its label is the name people know it by ("Trakt"). */
+    val source: WatchProgressSourceOption,
+    available: Boolean,
+    secrets: DeviceSecrets,
+    now: () -> Long,
+    profileIdOf: (Int) -> String?
+) : AccountLink<C>(client, source.key, source.label, available, secrets, now, profileIdOf) {
+    abstract suspend fun scrobble(tokens: TrackingTokens, action: ScrobbleAction, item: TrackedItem, percent: Float)
+
+    abstract suspend fun playback(tokens: TrackingTokens): List<RemotePlayback>
+
+    abstract suspend fun watched(tokens: TrackingTokens): RemoteWatched
+
+    /** Adds [item] to the history ([watched]) or takes it off. */
+    abstract suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean)
 }

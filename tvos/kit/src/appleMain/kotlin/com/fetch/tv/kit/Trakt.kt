@@ -35,12 +35,6 @@ internal class TraktLink(
         if (watched) client.addToHistory(tokens, item) else client.removeFromHistory(tokens, item)
 }
 
-/** One of the open profile's Trakt lists, and whether the title asked about is on it. */
-class TraktListChoice(val id: Long, val name: String, val contains: Boolean)
-
-/** Where a title is on the open profile's Trakt: its watchlist, and each of its lists. */
-class TraktMembership(val watchlisted: Boolean, val lists: List<TraktListChoice>)
-
 /** A Trakt comment, as the TV's comments row shows it. [rating] is out of 10, 0 for none. */
 class TraktCommentSummary(
     val author: String,
@@ -61,9 +55,9 @@ internal class TraktShelf(
     val watchlist: List<RemoteListItem>,
     val lists: List<Pair<RemoteList, List<RemoteListItem>>>
 ) {
-    fun membership(imdb: String) = TraktMembership(
+    fun membership(imdb: String) = ListMembership(
         watchlisted = watchlist.any { it.imdbId == imdb },
-        lists = lists.map { (list, items) -> TraktListChoice(list.id, list.name, items.any { it.imdbId == imdb }) }
+        lists = lists.map { (list, items) -> ListChoice(list.id, list.name, items.any { it.imdbId == imdb }) }
     )
 
     fun withWatchlisted(item: RemoteListItem, on: Boolean) =

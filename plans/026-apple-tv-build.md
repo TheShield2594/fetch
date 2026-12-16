@@ -567,7 +567,19 @@ exists there.
   - `MdbListHttp` (now on `HttpTransport`, with a portable `Retry-After` date parse held to
     java.time by `IsoTimeParityTest`), `MdbListRatingsLookup` (named apart from the app's own `MdbListRatingsClient` in the same package) and the rating labels and
     formatting moved to `:shared`; the desktop uses them.
-  - Not yet: MDBList's lists and account sign-in.
+- [x] **MDBList lists** (#1544, item 6). Settings connects an MDBList account by its OAuth device
+  sign-in (`MDBLIST_CLIENT_ID`, as on the Android TV app); Home shows its watchlist and lists as
+  rows, and a title's page puts it on or off the watchlist and the profile's own static lists.
+  - `MdbListAccountClient` and its models moved to `:shared`; the desktop uses them, keeping
+    `MdbListCredentials` and its `mdblist.json` file.
+  - The kit's sign-in base became `AccountLink` (Keychain, refresh, sign-out), with `TrackerLink`
+    adding the watch state for Trakt and Simkl and `MdbListLink` on `AccountLink` alone. MDBList
+    tokens refresh a minute before they expire, as on the Android TV and desktop apps; Trakt's
+    and Simkl's keep the day's margin.
+  - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
+    detail page's `ListMembership` and lists sheet serve both.
+  - Not yet: MDBList's watch sync (scrobbles, history, Continue Watching), creating, renaming or
+    deleting lists, and choosing which lists Home shows.
   AniList and MyAnimeList follow.
 
 ### Player

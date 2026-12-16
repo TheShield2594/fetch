@@ -32,8 +32,11 @@ import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
 import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
+import com.fetch.tv.data.mdblist.MdbListItem
+import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import com.fetch.tv.data.mdblist.formatMdbListRating
 import com.fetch.tv.data.mdblist.mdbListProviderLabel
@@ -108,7 +111,8 @@ class FetchKit internal constructor(
     hubUrl: String = PairingHubClient.DEFAULT_URL,
     traktConfig: TraktConfig = TraktConfig(clientId = ""),
     simklConfig: SimklConfig = SimklConfig(clientId = ""),
-    appVersion: String = "dev"
+    appVersion: String = "dev",
+    mdbListClientId: String = ""
 ) {
     /** Keeps nothing on disk and no sign-in: everything is forgotten when the app quits. */
     constructor() : this(AddonClient.create(), MainScope(), MemoryFiles(), MemorySecrets(), KtorTransport(), "Apple TV")
@@ -117,9 +121,9 @@ class FetchKit internal constructor(
      * Keeps profiles, their addons and watch progress in [storageDirectory] (the app's
      * Application Support folder), and the sign-ins to a Fetch website, Trakt and Simkl in
      * [secrets] (the Keychain). [deviceName] is what the website calls this Apple TV until renamed
-     * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have) and
-     * [simklClientId] come from the build; blank leaves that service out. [appVersion] goes in
-     * the User-Agent they see.
+     * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have),
+     * [simklClientId] and [mdbListClientId] come from the build; blank leaves that service out.
+     * [appVersion] goes in the User-Agent they see.
      */
     constructor(
         storageDirectory: String,
@@ -128,12 +132,14 @@ class FetchKit internal constructor(
         traktClientId: String,
         traktClientSecret: String,
         simklClientId: String,
+        mdbListClientId: String,
         appVersion: String
     ) : this(
         AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName,
         traktConfig = TraktConfig(clientId = traktClientId.trim(), clientSecret = traktClientSecret.trim()),
         simklConfig = SimklConfig(clientId = simklClientId.trim()),
-        appVersion = appVersion
+        appVersion = appVersion,
+        mdbListClientId = mdbListClientId.trim()
     )
 
     private val account = DeviceAccount(files, secrets, http, deviceName, now, hubUrl)
@@ -154,7 +160,16 @@ class FetchKit internal constructor(
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
 
-    private val mdbListRatings = MdbListRatingsLookup(MdbListHttp(http, appVersion = appVersion, clock = now))
+    private val mdbListHttp = MdbListHttp(http, appVersion = appVersion, clock = now)
+    private val mdbListRatings = MdbListRatingsLookup(mdbListHttp)
+
+    private val mdbList = MdbListLink(
+        MdbListAccountClient(mdbListHttp, mdbListClientId),
+        available = mdbListClientId.isNotBlank(),
+        secrets = secrets,
+        clock = now,
+        profileIdOf = { slot -> account.profile(slot)?.websiteId }
+    )
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
     private val ratingsRead = HashMap<String, MDBListRatings>()
@@ -266,8 +281,7 @@ class FetchKit internal constructor(
      * (unless another source still fills it with them), and the tokens are revoked.
      */
     fun signOutOfTrakt() {
-        traktShelf = null
-        shelfRead = null
+        traktShelf.clear()
         signOut(traktSync)
     }
 
@@ -324,7 +338,7 @@ class FetchKit internal constructor(
      */
     fun signOutOfSimkl() = signOut(simklSync)
 
-    private fun accountOf(link: TrackerLink<*>): TrackerAccountSummary? =
+    private fun accountOf(link: AccountLink<*>): TrackerAccountSummary? =
         link.account(currentSlot)?.let { TrackerAccountSummary(it.userName) }
 
     private fun signIn(sync: TrackerSync, onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
@@ -343,21 +357,120 @@ class FetchKit internal constructor(
         scope.launch { quietly { link.revoke(tokens) } }
     }
 
-    // --- Trakt: watchlist, lists, comments and More like this ---
+    // --- MDBList: the account's watchlist and lists ---
 
-    /** The open profile's Trakt watchlist and lists as last read, or a read that failed. */
-    private class ShelfCache(val at: Long, val connection: Int, val generation: Int, val shelf: TraktShelf?)
+    /** This build can connect an MDBList account (it was built with an MDBList client id). */
+    val mdbListAvailable: Boolean get() = mdbList.available
 
-    /** A read of the watchlist and lists under way, which callers for the same connection share. */
-    private class ShelfRead(val connection: Int, val generation: Int, val edits: Int) {
-        lateinit var answer: Deferred<Result<TraktShelf?>>
+    /** The MDBList account the open profile is connected to; null when it isn't. */
+    fun mdbListAccount(): TrackerAccountSummary? = accountOf(mdbList)
+
+    /**
+     * Connects the open profile to MDBList: [onCode] gets the code to enter at mdblist.com, then
+     * [completion] the account once it was entered. Cancel the request to stop waiting.
+     */
+    fun signInToMdbList(onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val signedIn = mdbList.signIn(currentSlot) { code -> onCode(TrackerCode(code.userCode, code.verificationUrl, code.expiresInSec)) }
+            TrackerAccountSummary(signedIn.userName)
+        }
+
+    /** Disconnects the open profile from MDBList: its rows leave Home. The sign-in is revoked at MDBList. */
+    fun signOutOfMdbList() {
+        mdbListShelf.clear()
+        val tokens = mdbList.signOut(currentSlot) ?: return
+        scope.launch { quietly { mdbList.revoke(tokens) } }
     }
 
-    private var traktShelf: ShelfCache? = null
-    private var shelfRead: ShelfRead? = null
+    /** The open profile's MDBList watchlist and lists, as last read. */
+    private val mdbListShelf = ShelfKeeper(scope, mdbList, now, { currentSlot }, { profileGeneration }) { tokens ->
+        mdbList.call(tokens) { auth ->
+            coroutineScope {
+                val watchlist = async { mdbList.client.items(MdbListList.WATCHLIST, auth) }
+                val own = async { mdbList.client.userLists(auth, null) }
+                // Lists mirrored from other services, and those it liked, are extras: without them
+                // the watchlist and its own lists still show.
+                val external = async { orNone { mdbList.client.externalLists(auth) } }
+                val liked = async { orNone { mdbList.client.likedLists(auth, null) } }
+                val lists = (own.await() + external.await() + liked.await()).distinctBy { it.key }.take(MAX_MDBLIST_LISTS)
+                    .map { list -> async { list to mdbList.client.items(list, auth) } }
+                MdbListShelf(watchlist.await(), lists.awaitAll())
+            }
+        }
+    }
 
-    /** Bumped by every watchlist or list change made here, so a read begun before it isn't kept. */
-    private var shelfEdits = 0
+    /**
+     * Home's MDBList rows: the open profile's watchlist, then each of its lists (its own, those it
+     * mirrors from other services and those it liked), with the titles that have an IMDb id (how
+     * addons find them). None while it isn't connected. Read at most every five minutes (a read
+     * that failed, once a minute); changes made here show at once.
+     */
+    fun mdbListRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
+        val shelf = mdbListShelf.get(force = false) ?: return@run emptyList()
+        buildList {
+            mdbListRow("watchlist", "MDBList Watchlist", shelf.watchlist)?.let(::add)
+            shelf.lists.forEach { (list, items) -> mdbListRow(list.key, "${list.name} · MDBList", items)?.let(::add) }
+        }
+    }
+
+    /** Whether [id] is on the open profile's MDBList watchlist and each of its own static lists. */
+    fun mdbListMembership(type: String, id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
+        mdbListShelf.require().membership(mdbListItem(type, id, null))
+    }
+
+    /** Adds [id] to the open profile's MDBList watchlist, or takes it off ([on] false). */
+    fun setMdbListWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val item = mdbListItem(type, id, name)
+            mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(MdbListList.WATCHLIST, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                it.withWatchlisted(item, on)
+            }.membership(item)
+        }
+
+    /** Adds [id] to the profile's MDBList list [listId] (one of its own static lists), or takes it off ([on] false). */
+    fun setMdbListListed(listId: Long, type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val item = mdbListItem(type, id, name)
+            val list = mdbListShelf.require().list(listId) ?: error("That MDBList list can't be changed from here")
+            mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.setMember(list, item, on, auth) }; true }, MDBLIST_UNKNOWN_TITLE) {
+                it.withListed(listId, item, on)
+            }.membership(item)
+        }
+
+    private suspend fun <T> orNone(block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun mdbListItem(type: String, id: String, name: String?): MdbListItem {
+        val imdb = imdbOf(id) ?: error(MDBLIST_NO_IMDB)
+        val year = metas[id]?.releaseInfo?.take(4)?.toIntOrNull()
+        return MdbListItem(if (type == "movie") "movie" else "show", imdb = imdb, title = name, year = year, listedAt = now())
+    }
+
+    private fun mdbListRow(id: String, title: String, items: List<MdbListItem>): CatalogRow? {
+        val titles = items.mapNotNull { item ->
+            val imdb = item.imdb ?: return@mapNotNull null
+            MetaSummary(imdb, if (item.type == "movie") "movie" else "series", item.title ?: "", item.poster ?: metahubPoster(imdb), item.year?.toString())
+        }
+        if (titles.isEmpty()) return null
+        return CatalogRow(catalog = CatalogSummary("mdblist", "", id, title), title = title, items = titles)
+    }
+
+    // --- Trakt: watchlist, lists, comments and More like this ---
+
+    /** The open profile's Trakt watchlist and lists, as last read. */
+    private val traktShelf = ShelfKeeper(scope, trakt, now, { currentSlot }, { profileGeneration }) { tokens ->
+        coroutineScope {
+            val watchlist = async { trakt.client.watchlist(tokens) }
+            val lists = trakt.client.lists(tokens).take(MAX_TRAKT_LISTS)
+                .map { list -> async { list to trakt.client.listItems(tokens, list.id) } }
+            TraktShelf(watchlist.await(), lists.awaitAll())
+        }
+    }
 
     /**
      * Home's Trakt rows: the open profile's watchlist, then each of its lists, with the titles
@@ -365,7 +478,7 @@ class FetchKit internal constructor(
      * every five minutes (a read that failed, once a minute); changes made here show at once.
      */
     fun traktRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
-        val shelf = shelf(force = false) ?: return@run emptyList()
+        val shelf = traktShelf.get(force = false) ?: return@run emptyList()
         buildList {
             if (shelf.watchlist.isNotEmpty()) add(traktRow("watchlist", "Trakt Watchlist", shelf.watchlist))
             shelf.lists.forEach { (list, items) ->
@@ -375,23 +488,23 @@ class FetchKit internal constructor(
     }
 
     /** Whether [id] is on the open profile's Trakt watchlist and each of its lists. */
-    fun traktMembership(id: String, completion: (TraktMembership?, String?) -> Unit): FetchRequest = run(completion) {
+    fun traktMembership(id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
         val imdb = imdbOf(id) ?: error(NO_IMDB)
-        (shelf(force = false) ?: error(NOT_CONNECTED)).membership(imdb)
+        traktShelf.require().membership(imdb)
     }
 
     /** Adds [id] to the open profile's Trakt watchlist, or takes it off ([on] false). */
-    fun setTraktWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (TraktMembership?, String?) -> Unit): FetchRequest =
+    fun setTraktWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
         run(completion) {
             val (tracked, item) = traktItem(type, id, name)
-            editShelf({ tokens -> trakt.client.setWatchlisted(tokens, tracked, on) }) { it.withWatchlisted(item, on) }.membership(item.imdbId)
+            traktShelf.edit({ tokens -> trakt.client.setWatchlisted(tokens, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withWatchlisted(item, on) }.membership(item.imdbId)
         }
 
     /** Adds [id] to the Trakt list [listId], or takes it off ([on] false). */
-    fun setTraktListed(listId: Long, type: String, id: String, name: String, on: Boolean, completion: (TraktMembership?, String?) -> Unit): FetchRequest =
+    fun setTraktListed(listId: Long, type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
         run(completion) {
             val (tracked, item) = traktItem(type, id, name)
-            editShelf({ tokens -> trakt.client.setListed(tokens, listId, tracked, on) }) { it.withListed(listId, item, on) }.membership(item.imdbId)
+            traktShelf.edit({ tokens -> trakt.client.setListed(tokens, listId, tracked, on) }, TRAKT_UNKNOWN_TITLE) { it.withListed(listId, item, on) }.membership(item.imdbId)
         }
 
     /** Trakt's most liked comments on [id], as the TV shows them; none for a title without an IMDb id. */
@@ -408,84 +521,6 @@ class FetchKit internal constructor(
         trakt.client.related(null, imdb, isShow = type != "movie")
             .filter { it.id.startsWith("tt") }
             .map { MetaSummary(it.id, if (it.isShow) "series" else "movie", it.title, it.poster ?: metahubPoster(it.id), it.year?.toString()) }
-    }
-
-    /**
-     * The open profile's watchlist and lists: as last read unless [force] or five minutes old
-     * (one minute after a failed read, which fails again until then), else read now, sharing a
-     * read already under way. Null while it isn't connected, or when it was connected to another
-     * account (or another profile opened) as it was read.
-     */
-    private suspend fun shelf(force: Boolean): TraktShelf? {
-        val slot = currentSlot
-        if (trakt.account(slot) == null) return null
-        val connection = trakt.revision(slot)
-        val generation = profileGeneration
-        if (!force) {
-            traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.let { cached ->
-                val age = now() - cached.at
-                if (cached.shelf != null && age < TRACKER_PULL_INTERVAL_MS) return cached.shelf
-                if (cached.shelf == null && age < TRAKT_SHELF_RETRY_MS) error(TRAKT_UNREADABLE)
-            }
-        }
-        val pending = shelfRead?.takeIf { it.connection == connection && it.generation == generation && it.edits == shelfEdits }
-            ?: ShelfRead(connection, generation, shelfEdits).also { read ->
-                shelfRead = read
-                read.answer = scope.async { readShelf(slot, read) }
-            }
-        val shelf = pending.answer.await().getOrThrow() ?: return null
-        // Changed here while it was read: what was read is older than what shows.
-        return traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.shelf ?: shelf
-    }
-
-    /** Reads the shelf for [read] and keeps it, unless the connection, profile or shelf changed meanwhile. */
-    private suspend fun readShelf(slot: Int, read: ShelfRead): Result<TraktShelf?> {
-        val result = try {
-            Result.success(
-                trakt.withTokens(slot) { tokens ->
-                    coroutineScope {
-                        val watchlist = async { trakt.client.watchlist(tokens) }
-                        val lists = trakt.client.lists(tokens).take(MAX_TRAKT_LISTS)
-                            .map { list -> async { list to trakt.client.listItems(tokens, list.id) } }
-                        TraktShelf(watchlist.await(), lists.awaitAll())
-                    }
-                }
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-        if (shelfRead === read) shelfRead = null
-        val current = read.generation == profileGeneration && trakt.revision(slot) == read.connection
-        if (!current) return Result.success(null)
-        when {
-            result.isFailure -> traktShelf = ShelfCache(now(), read.connection, read.generation, null)
-            result.getOrNull() == null -> Unit
-            read.edits == shelfEdits -> traktShelf = ShelfCache(now(), read.connection, read.generation, result.getOrNull())
-        }
-        return result
-    }
-
-    /**
-     * Makes a watchlist or list change on Trakt with [write], then [change]s the shelf as last
-     * read so it shows without reading Trakt again. Fails if Trakt didn't know the title, or if
-     * the profile or its Trakt connection changed before the answer came (the change was made for
-     * the one that asked, so it isn't laid over another's).
-     */
-    private suspend fun editShelf(write: suspend (TrackingTokens) -> Boolean, change: (TraktShelf) -> TraktShelf): TraktShelf {
-        val slot = currentSlot
-        val connection = trakt.revision(slot)
-        val generation = profileGeneration
-        val known = trakt.withTokens(slot, write) ?: error(NOT_CONNECTED)
-        if (!known) error(TRAKT_UNKNOWN_TITLE)
-        shelfEdits++
-        if (slot != currentSlot || generation != profileGeneration || trakt.revision(slot) != connection) error(TRAKT_CHANGED)
-        val cached = traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.shelf
-        if (cached == null) return shelf(force = true) ?: error(NOT_CONNECTED)
-        val edited = change(cached)
-        traktShelf = ShelfCache(traktShelf!!.at, connection, generation, edited)
-        return edited
     }
 
     private fun traktItem(type: String, id: String, name: String): Pair<TrackedItem, RemoteListItem> {
@@ -556,8 +591,8 @@ class FetchKit internal constructor(
         progress = progressStore.load()
         airingChecked.clear()
         syncs.forEach { it.pulledAt = 0L }
-        traktShelf = null
-        shelfRead = null
+        traktShelf.clear()
+        mdbListShelf.clear()
         sourceApplied = false
         tracker = trackerFor(slot)
     }
@@ -1295,7 +1330,7 @@ class FetchKit internal constructor(
             completion(result, null)
         })
 
-    private companion object {
+    internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
@@ -1309,14 +1344,16 @@ class FetchKit internal constructor(
         /** Lists read for Home and the detail page's list menu, in the profile's own order. */
         const val MAX_TRAKT_LISTS = 20
 
+        /** As many of the profile's MDBList lists as Home shows rows for. */
+        const val MAX_MDBLIST_LISTS = 20
+
         /** How soon a watchlist and lists read that failed is tried again. */
-        const val TRAKT_SHELF_RETRY_MS = 60 * 1000L
+        const val SHELF_RETRY_MS = 60 * 1000L
 
         const val NO_IMDB = "Trakt only knows titles with an IMDb id"
-        const val NOT_CONNECTED = "Connect Trakt in Settings first"
-        const val TRAKT_UNREADABLE = "Trakt couldn't be reached. Try again in a minute."
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
-        const val TRAKT_CHANGED = "Trakt was disconnected, or the profile changed, while this was saved"
+        const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
+        const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
     }
 }
 

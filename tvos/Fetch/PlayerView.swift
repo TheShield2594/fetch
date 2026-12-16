@@ -1,4 +1,5 @@
 import AVKit
+import Combine
 import FetchShared
 import SwiftUI
 
@@ -18,6 +19,8 @@ struct PlayerView: View {
     let onProgress: (Int64, Int64) -> Void
     /// Playback started or carried on, paused, or ended (the player closed); with position and duration.
     var onPlayback: (PlaybackEvent, Int64, Int64) -> Void = { _, _, _ in }
+    /// Skip segments, Up Next and the sleep timer, for both engines.
+    let extras: PlayerExtrasModel
 
     enum Engine {
         case apple, mpv
@@ -49,7 +52,8 @@ struct PlayerView: View {
             } else if let url = URL(string: link) {
                 switch engine ?? Self.engine(for: link) {
                 case .apple:
-                    SystemPlayer(url: url, title: title, resume: resume, onProgress: onProgress, onPlayback: onPlayback) { message, started in
+                    SystemPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback,
+                                 onEnded: { if !extras.ended() { dismiss() } }) { message, started in
                         if started {
                             // Failed mid-way: mpv would start again from the old resume point.
                             failure = message
@@ -60,7 +64,7 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resume: resume, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback) { message in
                         failure = message
                     }
                 }
@@ -85,8 +89,11 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     let url: URL
     let title: String
     let resume: ResumePoint
+    let extras: PlayerExtrasModel
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
+    /// Played to the end.
+    let onEnded: () -> Void
     /// Why it failed, and whether it had started playing.
     let onFailure: (String, Bool) -> Void
 
@@ -105,6 +112,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         let controller = AVPlayerViewController()
         controller.player = player
         context.coordinator.attach(player: player, item: item, resume: resume)
+        context.coordinator.attach(extras: extras, to: controller, onEnded: onEnded)
         return controller
     }
 
@@ -131,6 +139,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         /// It has played, even if no report went out (duration not known yet): a failure now
         /// shows the error rather than starting again in mpv from the old resume point.
         private var started = false
+        private var extrasObserver: Any?
+        private var extrasChanges: Set<AnyCancellable> = []
+        private var onEnded: () -> Void = {}
 
         init(
             onProgress: @escaping (Int64, Int64) -> Void,
@@ -177,11 +188,61 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             }
             // Played to the end: the watch is recorded now, not when the player closes.
             endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-                DispatchQueue.main.async { self?.report(.stopped) }
+                DispatchQueue.main.async {
+                    self?.report(.stopped)
+                    self?.onEnded()
+                }
             }
             timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
                 self?.saveNow()
             }
+        }
+
+        /// Skip and Up Next as Apple's player offers them: buttons over the video (its contextual
+        /// actions), and the sleep timer in the transport bar's menu.
+        func attach(extras: PlayerExtrasModel, to controller: AVPlayerViewController, onEnded: @escaping () -> Void) {
+            self.onEnded = onEnded
+            // Built on the main thread (makeUIViewController), as every callback below runs.
+            MainActor.assumeIsolated {
+                extras.seek = { [weak self] seconds in
+                    self?.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                }
+                extrasObserver = player?.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
+                    guard let now = self?.times() else { return }
+                    MainActor.assumeIsolated {
+                        extras.update(position: Double(now.position) / 1000, duration: Double(now.duration) / 1000, controlsVisible: false)
+                    }
+                }
+                extras.objectWillChange.merge(with: SleepTimer.shared.objectWillChange)
+                    .receive(on: DispatchQueue.main)
+                    .sink { [weak controller] _ in
+                        guard let controller else { return }
+                        MainActor.assumeIsolated { Self.showExtras(extras, on: controller) }
+                    }
+                    .store(in: &extrasChanges)
+                Self.showExtras(extras, on: controller)
+            }
+        }
+
+        @MainActor
+        private static func showExtras(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) {
+            var actions: [UIAction] = []
+            if let next = extras.upNext {
+                let title = extras.countdown.map { "Next Episode in \($0)" } ?? "Next Episode · S\(next.season) E\(next.episode)"
+                actions.append(UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { _ in extras.playNextNow() })
+            } else if let skip = extras.skipButton {
+                actions.append(UIAction(title: skip.label, image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
+            }
+            if controller.contextualActions.map(\.title) != actions.map(\.title) {
+                controller.contextualActions = actions
+            }
+            let timer = SleepTimer.shared
+            let rows: [UIAction] = [UIAction(title: "Off", state: timer.choice == nil ? .on : .off) { _ in timer.set(nil) }] +
+                SleepTimer.choices.map { choice in
+                    UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
+                }
+            let menu = UIMenu(title: timer.status ?? "Sleep timer", image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
+            controller.transportBarCustomMenuItems = [menu]
         }
 
         func saveNow() {
@@ -213,6 +274,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         func detach() {
+            if let extrasObserver { player?.removeTimeObserver(extrasObserver) }
+            extrasObserver = nil
+            extrasChanges.removeAll()
             if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
             endObserver = nil
             if let timeObserver { player?.removeTimeObserver(timeObserver) }

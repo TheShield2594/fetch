@@ -193,11 +193,30 @@ In mpv:
 - Playing, left and right skip back 10 s and forward 30 s. Paused, they **scrub**: each press
   or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
   Menu stays put.
-- Down (or up) opens **Audio & subtitles**: the audio track, subtitles (or off), and the
+- Down (or up) opens **Audio & subtitles**: the audio track, subtitles (or off), the
   subtitle style (size, colour, outline or a dark box, position; kept for every video) and
-  timing (earlier or later by a quarter second, for this video). ASS subtitles keep their own
-  styling; only their size follows.
-- Menu closes the panel, then the player.
+  timing (earlier or later by a quarter second, for this video), and the sleep timer. ASS
+  subtitles keep their own styling; only their size follows.
+- A click presses the Skip or Up Next button while one shows (play/pause still pauses).
+- Menu puts away Skip or Up Next, closes the panel, then the player.
+
+In both players:
+
+- **Skip Intro, Recap, Ending and Credits.** The times come from
+  [IntroDB](https://introdb.app) for anything with an IMDb id and, for anime, also
+  [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the
+  other apps (IntroDB first). Finding an anime needs this build's Simkl client id
+  (`SIMKL_CLIENT_ID`); Anime-Skip also needs it turned on with a client id, set on another device
+  and synced through the website. The button hides itself after a while and comes back with the
+  controls. The skip settings come from the website: whether the button shows, and what is
+  skipped without asking.
+- **Up Next.** Near the end of an episode a card shows the next one, when the credits start or
+  at the threshold set on the website (a percentage, or minutes before the end). With autoplay
+  on, its countdown starts the next episode, from the same release when the addon groups its
+  sources (its binge group), else from the best match; Menu keeps watching instead.
+- **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
+  next episode. It closes the player when it runs out. In Apple's player it is in the
+  transport bar's menu, and Skip and Up Next are buttons over the video.
 
 If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch

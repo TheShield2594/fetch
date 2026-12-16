@@ -76,6 +76,11 @@ extension FetchKit {
         try await bridge { completion in self.importMal(completion: completion) }
     }
 
+    /// The skip segments and Up Next timing for one playback (see `PlayerExtrasModel`).
+    func playbackExtras(contentId: String, videoId: String) async throws -> PlaybackExtrasSession {
+        try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }

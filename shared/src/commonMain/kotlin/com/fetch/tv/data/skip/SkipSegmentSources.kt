@@ -1,0 +1,94 @@
+package com.fetch.tv.data.skip
+
+import com.fetch.tv.data.anime.SimklAnimeIds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+/**
+ * Where the player's skippable parts come from, as on the TV (SkipIntroRepository) and the
+ * desktop (SkipSources): IntroDB for anything with an IMDb id, and for anime also Anime-Skip
+ * (when the profile set it up) and AniSkip, merged best-of. Movies use IntroDB only. Anime ids
+ * are found through Simkl ([simkl] null without the build's Simkl client id: then only IntroDB
+ * answers, and only for IMDb ids). Answers are kept for the session.
+ */
+class SkipSegmentSources(
+    private val introDb: IntroDbSegments,
+    private val aniSkip: AniSkipSegments,
+    private val animeSkip: AnimeSkipSegments,
+    private val simkl: SimklAnimeIds?,
+) {
+    private val cache = HashMap<String, List<SkipSegment>>()
+
+    /**
+     * Segments for [contentId] (`tt…`, `kitsu:…`, `mal:…`); [season]/[episode] from the episode, or
+     * null for a movie. [videoId] (`kitsu:123:5`) gives the episode number when [episode] is null.
+     * [animeSkipClientId] is Anime-Skip's client id when the profile turned it on.
+     */
+    suspend fun segments(
+        contentId: String,
+        videoId: String?,
+        season: Int?,
+        episode: Int?,
+        isMovie: Boolean,
+        animeSkipClientId: String? = null,
+    ): List<SkipSegment> {
+        val clientId = animeSkipClientId?.trim()?.takeIf { it.isNotEmpty() }
+        val key = "$contentId|$videoId|$season|$episode|$isMovie|${clientId != null}"
+        cache[key]?.let { return it }
+        val parts = contentId.split(':')
+        val scheme = parts[0]
+        val result = when {
+            isMovie -> movie(contentId, videoId)
+            isImdbId(scheme) && season != null && episode != null -> imdbEpisode(scheme, season, episode, clientId)
+            (scheme == "kitsu" || scheme == "mal") && parts.size >= 2 -> {
+                val number = episode ?: videoId?.split(':')?.getOrNull(2)?.toIntOrNull()
+                if (number == null) emptyList() else animeEpisode(scheme, parts[1], number, clientId)
+            }
+            else -> emptyList()
+        }
+        // Nothing found may be a failed request: asked again next time.
+        if (result.isNotEmpty()) cache[key] = result
+        return result
+    }
+
+    private suspend fun movie(contentId: String, videoId: String?): List<SkipSegment> {
+        val ids = listOfNotNull(contentId, videoId).distinct()
+        val imdb = ids.firstNotNullOfOrNull { id -> id.substringBefore(':').takeIf(::isImdbId) }
+            ?: ids.firstNotNullOfOrNull { id ->
+                val p = id.split(':')
+                if (p.size >= 2 && (p[0] == "mal" || p[0] == "kitsu")) simkl?.entry(p[0], p[1])?.imdb?.takeIf(::isImdbId) else null
+            }
+            ?: return emptyList()
+        return introDb.segments(imdb, null, null)
+    }
+
+    private suspend fun imdbEpisode(imdb: String, season: Int, episode: Int, clientId: String?): List<SkipSegment> = coroutineScope {
+        val intro = async { introDb.segments(imdb, season, episode) }
+        val ids = simkl?.entryForImdbEpisode(imdb, season)?.takeIf { it.type == "anime" }
+        // The TVDB episode as the anime entry's own episode number.
+        val animeEpisode = ids?.let {
+            simkl?.episodeMapping(it.simklId, it.type)?.firstOrNull { m -> m.tvdbSeason == season && m.tvdbEpisode == episode }?.animeEpisode
+        } ?: episode
+        val ani = async { ids?.mal?.let { aniSkip.segments(it, animeEpisode) }.orEmpty() }
+        val skipped = async { animeSkipFor(ids?.anilist, animeEpisode, clientId) }
+        SkipSegment.mergeByPriority(intro.await(), skipped.await(), ani.await())
+    }
+
+    private suspend fun animeEpisode(source: String, id: String, episode: Int, clientId: String?): List<SkipSegment> = coroutineScope {
+        val ids = simkl?.entry(source, id)
+        val mal = if (source == "mal") id.toLongOrNull() else ids?.mal
+        val ani = async { mal?.let { aniSkip.segments(it, episode) }.orEmpty() }
+        val skipped = async { animeSkipFor(ids?.anilist, episode, clientId) }
+        val intro = async {
+            val imdb = ids?.imdb ?: return@async emptyList()
+            val (s, e) = simkl?.episodeTvdb(source, id, episode) ?: return@async emptyList()
+            introDb.segments(imdb, s, e)
+        }
+        SkipSegment.mergeByPriority(intro.await(), skipped.await(), ani.await())
+    }
+
+    private suspend fun animeSkipFor(anilist: Long?, episode: Int, clientId: String?): List<SkipSegment> {
+        if (clientId == null || anilist == null) return emptyList()
+        return animeSkip.segments(clientId, anilist, episode)
+    }
+}

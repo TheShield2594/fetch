@@ -508,9 +508,28 @@ exists there.
     channels; subtitle size, colour, outline or box and position kept in UserDefaults;
     `sub-delay` in quarter seconds per video); Menu to close.
   - Both resume, save the position every 10 s and on exit, and report start, pause and stop
-    for watch sync. The end of a file in mpv records the finish and closes.
+    for watch sync. The end of a file records the finish, then goes on to the next episode or
+    closes.
   - Not yet in mpv: addon subtitles, thumbnails while scrubbing, swipe-distance scrubbing, frame-rate and dynamic-range
-    matching (`AVDisplayCriteria`), skip intro, next-episode autoplay.
+    matching (`AVDisplayCriteria`).
+- [x] **Player extras** (#1544, item 8 and the sleep timer from item 9).
+  - Skip segments: the desktop's IntroDB, AniSkip and Anime-Skip clients ported to
+    `commonMain` on `HttpTransport` (`data/skip`), with Simkl's anime ids (`SimklAnimeIds`, now
+    with the IMDb id and TVDB numbering) and the same best-of merge.
+  - `PlaybackExtras` puts the shared `SkipSegmentRules` and `NextEpisodeCardRules` together
+    per position: auto-skip, the Skip button and its wording, when Up Next shows and when its
+    countdown may run.
+  - Settings come from the website's copy of the Android TV's `player_settings` and
+    `animeskip_settings` (`SyncedPlayerExtras`), with its defaults and limits; the Anime-Skip
+    client id is a synced provider key.
+  - Next-episode autoplay: `FetchKit.nextEpisode` and `nextEpisodeSource` (same binge group,
+    else best match); `EpisodePlayback.swift` swaps in the next player.
+  - Sleep timer as on the Android TV (`SleepTimer` in `PlayerExtras.swift`).
+  - mpv draws Skip and Up Next itself; AVPlayer uses `contextualActions` and
+    `transportBarCustomMenuItems`.
+  - Not done: the skip and Up Next settings can't be changed on the Apple TV (change them on the
+    website or another device), marker submitting and "wrong marker" reports, the "Are you still
+    watching?" prompt, and preloading the next episode's sources.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.
@@ -646,8 +665,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   runs on Native, or a Swift server). Needs the local-network permission from phase 5.
 - Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
 - Jellyfin, Emby and Plex libraries.
-- Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card.
-- Subtitle timing, style and size; sleep timer.
+- Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
+  "Player extras" above).
+- Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles.
 - Trailers (YouTube).
 - Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
   ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it

@@ -1,0 +1,264 @@
+import FetchShared
+import SwiftUI
+
+/// The sleep timer, as on the Android TV app: a number of minutes, or to the end of what's
+/// playing. It lives outside the player so it carries on into the next episode, and it runs on
+/// the uptime clock so a clock or time-zone change can't move it. Used on the main thread only.
+final class SleepTimer: ObservableObject {
+    static let shared = SleepTimer()
+
+    enum Choice: Hashable {
+        case minutes(Int)
+        case endOfTitle
+
+        var label: String {
+            switch self {
+            case .minutes(let minutes): return "\(minutes) minutes"
+            case .endOfTitle: return "End of this title"
+            }
+        }
+    }
+
+    /// The list after "Off": 15, 30, 45, 60, 90 minutes, then the end of the title.
+    static let choices: [Choice] = [.minutes(15), .minutes(30), .minutes(45), .minutes(60), .minutes(90), .endOfTitle]
+
+    @Published private(set) var choice: Choice?
+    private var endsAt: TimeInterval?
+
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    func set(_ choice: Choice?) {
+        self.choice = choice
+        if case .minutes(let minutes) = choice {
+            endsAt = Self.now + Double(minutes) * 60
+        } else {
+            endsAt = nil
+        }
+    }
+
+    var stopsAtEndOfTitle: Bool { choice == .endOfTitle }
+
+    /// A minutes timer that has run out.
+    var hasExpired: Bool { endsAt.map { Self.now >= $0 } ?? false }
+
+    /// A timer that ran out while nothing played doesn't stop the next title at once.
+    func clearIfExpired() {
+        if hasExpired { set(nil) }
+    }
+
+    /// "Sleep in 12 min", "Sleep at the end", or nil while off.
+    var status: String? {
+        switch choice {
+        case nil: return nil
+        case .endOfTitle: return "Sleep at the end"
+        case .minutes:
+            // Rounded up, so it never reads 0 while running.
+            let left = max((endsAt ?? Self.now) - Self.now, 0)
+            return "Sleep in \(Int((left / 60).rounded(.up))) min"
+        }
+    }
+}
+
+/// One playback's skip segments, Up Next card and next-episode autoplay, for either engine: the
+/// player reports where it is ([update]) and shows what this says. The rules are the shared ones
+/// the Android TV and desktop apps use, with the profile's settings synced from the website.
+@MainActor
+final class PlayerExtrasModel: ObservableObject {
+    struct SkipButton: Equatable {
+        let label: String
+        let target: Double
+    }
+
+    @Published private(set) var skipButton: SkipButton?
+    /// "Skipped intro", for a moment after an automatic skip.
+    @Published private(set) var note: String?
+    /// The Up Next card, with the episode it's for.
+    @Published private(set) var upNext: EpisodeSummary?
+    /// Seconds left before the next episode starts, while the countdown runs.
+    @Published private(set) var countdown: Int?
+
+    let next: EpisodeSummary?
+    private let autoPlay: Bool
+    private let countdownSeconds: Int
+    private var session: PlaybackExtrasSession?
+    private var noteTask: Task<Void, Never>?
+
+    private var buttonStart: Double?
+    private var buttonShownAt = Date.distantPast
+    private var buttonHideMs = 0
+    private var buttonDismissed = false
+    private var upNextDismissed = false
+    /// Where playback was when the countdown began: it counts playing time, so a pause holds it.
+    private var countdownFrom: Double?
+    private var advancing = false
+
+    /// Set by the player: go to a position.
+    var seek: (Double) -> Void = { _ in }
+    /// Set by whoever opened the player: start [next].
+    var playNext: (EpisodeSummary) -> Void = { _ in }
+    /// Set by whoever opened the player: close it (the sleep timer ran out).
+    var close: () -> Void = {}
+
+    init(kit: FetchKit, contentId: String, videoId: String) {
+        let settings = kit.playerExtras()
+        next = kit.nextEpisode(contentId: contentId, videoId: videoId)
+        autoPlay = settings.autoPlayNextEpisode
+        countdownSeconds = Int(settings.countdownSeconds)
+        SleepTimer.shared.clearIfExpired()
+        Task { [weak self] in
+            let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
+            self?.session = session
+        }
+    }
+
+    /// Where playback is, every time it moves. [controlsVisible]: the player's controls are up,
+    /// which brings back a Skip button that was dismissed or hid itself.
+    func update(position: Double, duration: Double, controlsVisible: Bool) {
+        guard !advancing, position.isFinite, duration.isFinite else { return }
+        if SleepTimer.shared.hasExpired {
+            SleepTimer.shared.set(nil)
+            close()
+            return
+        }
+        guard let session else { return }
+        let moment = session.at(positionSec: position, durationSec: duration)
+        if moment.autoSkip {
+            seek(moment.autoSkipTarget)
+            show(note: moment.autoSkipNote)
+        }
+        updateUpNext(moment, position: position)
+        updateSkipButton(moment, controlsVisible: controlsVisible)
+    }
+
+    private func updateSkipButton(_ moment: PlaybackMoment, controlsVisible: Bool) {
+        // The Up Next card takes the place of Skip Ending.
+        guard moment.hasButton, upNext == nil else {
+            if !moment.hasButton { buttonStart = nil }
+            skipButton = nil
+            return
+        }
+        if buttonStart != moment.buttonStart {
+            buttonStart = moment.buttonStart
+            buttonShownAt = Date()
+            buttonHideMs = Int(moment.buttonAutoHideMs)
+            buttonDismissed = false
+        }
+        let autoHidden = Date().timeIntervalSince(buttonShownAt) * 1000 > Double(buttonHideMs)
+        let visible = (!buttonDismissed || controlsVisible) && (!autoHidden || controlsVisible)
+        let button = SkipButton(label: moment.buttonLabel, target: moment.buttonTarget)
+        if skipButton != (visible ? button : nil) { skipButton = visible ? button : nil }
+    }
+
+    private func updateUpNext(_ moment: PlaybackMoment, position: Double) {
+        guard moment.upNext, let next, !upNextDismissed else {
+            // Seeking back before the card's time brings it back next time round.
+            if !moment.upNext { upNextDismissed = false }
+            if upNext != nil { upNext = nil }
+            countdownFrom = nil
+            if countdown != nil { countdown = nil }
+            return
+        }
+        if upNext == nil { upNext = next }
+        guard autoPlay, moment.countdownMayStart, !SleepTimer.shared.stopsAtEndOfTitle else {
+            countdownFrom = nil
+            if countdown != nil { countdown = nil }
+            return
+        }
+        let from = countdownFrom ?? position
+        countdownFrom = from
+        let left = max(Int((Double(countdownSeconds) - max(position - from, 0)).rounded(.up)), 0)
+        if countdown != left { countdown = left }
+        if left == 0 { playNextNow() }
+    }
+
+    func skip() {
+        guard let skipButton else { return }
+        seek(skipButton.target)
+        buttonDismissed = true
+        self.skipButton = nil
+    }
+
+    func dismissSkip() {
+        buttonDismissed = true
+        skipButton = nil
+    }
+
+    func playNextNow() {
+        guard let next, !advancing else { return }
+        advancing = true
+        playNext(next)
+    }
+
+    func dismissUpNext() {
+        upNextDismissed = true
+        upNext = nil
+        countdown = nil
+        countdownFrom = nil
+    }
+
+    /// The file played to its end. True when the next episode starts; false when the player should close.
+    func ended() -> Bool {
+        if SleepTimer.shared.stopsAtEndOfTitle {
+            SleepTimer.shared.set(nil)
+            return false
+        }
+        guard next != nil, autoPlay, !upNextDismissed else { return false }
+        playNextNow()
+        return true
+    }
+
+    private func show(note text: String) {
+        guard !text.isEmpty else { return }
+        note = text
+        noteTask?.cancel()
+        noteTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.note = nil
+        }
+    }
+}
+
+/// The Skip button, as the mpv player draws it: Select presses it, Menu puts it away.
+struct SkipButtonView: View {
+    let button: PlayerExtrasModel.SkipButton
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "forward.end.fill")
+            Text(button.label).bold()
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 18)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(alignment: .bottom) {
+            Text("Select to skip").font(.caption2).foregroundStyle(.secondary).offset(y: 34)
+        }
+    }
+}
+
+/// The Up Next card: the next episode, and the countdown to it when autoplay is on.
+struct UpNextCard: View {
+    let episode: EpisodeSummary
+    let countdown: Int?
+
+    var body: some View {
+        HStack(spacing: 24) {
+            AsyncImage(url: episode.thumbnail.flatMap(URL.init(string:))) { image in
+                image.resizable().aspectRatio(16 / 9, contentMode: .fill)
+            } placeholder: {
+                Color.white.opacity(0.1)
+            }
+            .frame(width: 240, height: 135)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(countdown.map { "Next episode in \($0)" } ?? "Up Next").font(.headline).foregroundStyle(.secondary)
+                Text("S\(episode.season) E\(episode.episode) · \(episode.title)").font(.title3.bold()).lineLimit(2)
+                Text("Select to play now · Menu to keep watching").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+        }
+        .padding(28)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+    }
+}

@@ -39,6 +39,13 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
+import com.fetch.tv.core.player.PlayerExtrasSettings
+import com.fetch.tv.core.player.SyncedPlayerExtras
+import com.fetch.tv.data.skip.AniSkipSegments
+import com.fetch.tv.data.skip.AnimeSkipSegments
+import com.fetch.tv.data.skip.IntroDbSegments
+import com.fetch.tv.data.skip.PlaybackExtras
+import com.fetch.tv.data.skip.SkipSegmentSources
 import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
@@ -196,7 +203,12 @@ class FetchKit internal constructor(
      * Finds what is playing on AniList and MyAnimeList. IMDb-listed shows are matched through
      * Simkl's anime mapping, with only its client id.
      */
-    private val animeLookup = AnimeEntryLookup(aniListClient, SimklAnimeIds(http, simklConfig.clientId, appVersion).takeIf { it.available })
+    private val simklAnimeIds = SimklAnimeIds(http, simklConfig.clientId, appVersion).takeIf { it.available }
+
+    private val animeLookup = AnimeEntryLookup(aniListClient, simklAnimeIds)
+
+    /** Intro, recap and credits times for the player: IntroDB, and for anime Anime-Skip and AniSkip. */
+    private val skipSources = SkipSegmentSources(IntroDbSegments(http), AniSkipSegments(http), AnimeSkipSegments(http), simklAnimeIds)
 
     private val aniList = AniListLink(
         aniListClient,
@@ -1007,6 +1019,74 @@ class FetchKit internal constructor(
     /** Signing out keeps the settings file, so, as with ranking, its badges must not outlive the pairing. */
     private fun badgeSettings(): StreamBadgeSettings =
         if (account.isPaired) SyncedStreamBadges.from(account.settings(currentSlot).settings) else StreamBadgeSettings()
+
+    // --- Player extras: skip segments, Up Next, next-episode autoplay ---
+
+    /** The profile's skip and Up Next settings: synced from the website, the Android TV's defaults while unpaired. */
+    private fun playerExtrasSettings(): PlayerExtrasSettings =
+        if (account.isPaired) SyncedPlayerExtras.from(account.settings(currentSlot).settings) else PlayerExtrasSettings()
+
+    fun playerExtras(): PlayerExtrasSummary = playerExtrasSettings().let {
+        PlayerExtrasSummary(autoPlayNextEpisode = it.autoPlayNextEpisode, countdownSeconds = it.countdownSeconds)
+    }
+
+    /**
+     * Looks up [videoId]'s skippable parts and gives the player its rules for them (the Skip
+     * button, what the profile skips automatically, when Up Next shows). Needs the title's page
+     * opened through [meta]; without it, or when nothing is found within [ROW_TIMEOUT_MS], the
+     * session has no segments and Up Next goes by the threshold alone.
+     */
+    fun playbackExtras(contentId: String, videoId: String, completion: (PlaybackExtrasSession?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = playerExtrasSettings()
+        val meta = metas[contentId]
+        val video = meta?.videos?.firstOrNull { it.id == videoId }
+        val isMovie = meta == null || meta.rawType == "movie" || video?.episode == null
+        val clientId = if (settings.animeSkipEnabled) account.providerKey(currentSlot, FetchProviderKeys.ANIME_SKIP) else null
+        val segments = if (meta == null) emptyList() else withTimeoutOrNull(ROW_TIMEOUT_MS) {
+            skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId)
+        }.orEmpty()
+        PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null))
+    }
+
+    /**
+     * The episode after [videoId] in season and episode order (specials aside), once it has aired;
+     * null for a movie, the last episode, or a title whose page wasn't opened through [meta].
+     */
+    fun nextEpisode(contentId: String, videoId: String): EpisodeSummary? {
+        val next = nextVideo(contentId, videoId) ?: return null
+        return EpisodeSummary(
+            id = next.id,
+            season = next.season ?: 0,
+            episode = next.episode ?: 0,
+            title = next.title.ifBlank { "Episode ${next.episode}" },
+            overview = next.overview,
+            thumbnail = next.thumbnail,
+            released = next.released?.take(10),
+            watched = next.id in progress.watched
+        )
+    }
+
+    private fun nextVideo(contentId: String, videoId: String): com.fetch.tv.domain.model.Video? {
+        val meta = metas[contentId] ?: return null
+        val current = meta.videos.firstOrNull { it.id == videoId } ?: return null
+        val next = WatchHistory.nextEpisode(meta.videos, current) ?: return null
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        // Not out yet: nothing to go on to.
+        return next.takeIf { it.released.isNullOrBlank() || it.released!!.take(10) <= today }
+    }
+
+    /**
+     * The source to play the next episode from, out of its [answers]: one from the same release
+     * as [previous] (its addon's binge group) when there is one, else Play best match's.
+     */
+    fun nextEpisodeSource(answers: List<AddonStreams>, previous: StreamSummary?): StreamSummary? {
+        val ranked = rankSources(answers)
+        val group = previous?.stream?.behaviorHints?.bingeGroup?.trim()?.takeIf { it.isNotEmpty() }
+        val sameRelease = group?.let { g ->
+            ranked.sources.firstOrNull { it.source.url != null && it.source.stream?.behaviorHints?.bingeGroup == g }?.source
+        }
+        return sameRelease ?: ranked.best
+    }
 
     // --- Watch progress ---
 

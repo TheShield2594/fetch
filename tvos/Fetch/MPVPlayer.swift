@@ -10,11 +10,14 @@ struct MPVPlayer: View {
     let url: URL
     let title: String
     let resume: ResumePoint
+    /// Skip segments, Up Next and the sleep timer.
+    @ObservedObject var extras: PlayerExtrasModel
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var sleepTimer = SleepTimer.shared
     @StateObject private var state = MPVState()
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
@@ -37,7 +40,8 @@ struct MPVPlayer: View {
         ZStack(alignment: .bottom) {
             MPVSurface(state: state, url: url, title: title, resume: resume,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
-                dismiss()
+                // The end: the next episode, or close.
+                if !extras.ended() { dismiss() }
             }
             .ignoresSafeArea()
             if state.buffering {
@@ -52,6 +56,33 @@ struct MPVPlayer: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if tracks == nil && scrubTarget == nil {
+                Group {
+                    if let next = extras.upNext {
+                        UpNextCard(episode: next, countdown: extras.countdown)
+                    } else if let skip = extras.skipButton {
+                        SkipButtonView(button: skip)
+                    }
+                }
+                .padding(.trailing, 80)
+                // Above the controls while they show.
+                .padding(.bottom, controlsVisible || state.paused ? 230 : 90)
+                .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let note = extras.note ?? ((controlsVisible || state.paused) ? sleepTimer.status : nil) {
+                Text(note)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(60)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
+        .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
         .background(Color.black)
         .focusable(tracks == nil)
         .focused($focus, equals: .player)
@@ -73,20 +104,35 @@ struct MPVPlayer: View {
         }
         .onTapGesture {
             guard tracks == nil else { return }
-            playOrConfirm()
+            // Select presses what's on screen: Up Next, then Skip; otherwise play and pause.
+            if scrubTarget == nil, extras.upNext != nil {
+                extras.playNextNow()
+            } else if scrubTarget == nil, extras.skipButton != nil {
+                extras.skip()
+            } else {
+                playOrConfirm()
+            }
         }
         .onExitCommand {
             if tracks != nil {
                 closeTracks()
             } else if scrubTarget != nil {
                 scrubTarget = nil
+            } else if extras.upNext != nil {
+                extras.dismissUpNext()
+            } else if extras.skipButton != nil {
+                extras.dismissSkip()
             } else {
                 dismiss()
             }
         }
         .onAppear {
             focus = .player
+            extras.seek = { [state] seconds in state.seek(to: seconds) }
             poke()
+        }
+        .onChange(of: state.position) { _, position in
+            extras.update(position: position, duration: state.duration, controlsVisible: controlsVisible || state.paused)
         }
         // The list arrives once the file is open, and changes as tracks are picked: the open panel follows.
         .onChange(of: state.tracks) { _, latest in
@@ -131,6 +177,7 @@ struct MPVPlayer: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             styleColumn
+            sleepColumn
         }
         .frame(maxHeight: 520)
         .padding(.horizontal, 80)
@@ -161,6 +208,39 @@ struct MPVPlayer: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The sleep timer: it carries on into the next episode.
+    private var sleepColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sleep timer").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    sleepButton(nil, key: "sleep:off")
+                    ForEach(SleepTimer.choices, id: \.self) { choice in
+                        sleepButton(choice, key: "sleep:\(choice.label)")
+                    }
+                    if let status = sleepTimer.status {
+                        Text(status).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sleepButton(_ choice: SleepTimer.Choice?, key: String) -> some View {
+        Button {
+            sleepTimer.set(choice)
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "checkmark").opacity(sleepTimer.choice == choice ? 1 : 0)
+                Text(choice?.label ?? "Off").lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track(key))
     }
 
     private func styleButton(_ name: String, _ value: String, key: String, change: @escaping (inout SubtitleStyle) -> Void) -> some View {
@@ -247,7 +327,7 @@ struct MPVPlayer: View {
     private var hint: String {
         if scrubTarget != nil { return "Play to go there · Menu to stay" }
         if state.paused { return "Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles" }
-        return "◀︎ 10 s  ▶︎ 30 s  ▼ Audio & subtitles"
+        return "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer"
     }
 
     // MARK: - Scrubbing

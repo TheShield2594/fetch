@@ -1330,7 +1330,7 @@ class FetchKit internal constructor(
             completion(result, null)
         })
 
-    private companion object {
+    internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */

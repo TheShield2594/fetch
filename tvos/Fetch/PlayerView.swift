@@ -1,4 +1,5 @@
 import AVKit
+import FetchShared
 import SwiftUI
 
 /// Plays one source, resuming where it was left, saving the position every few seconds and on

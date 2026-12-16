@@ -892,7 +892,8 @@ class FetchKit internal constructor(
             scope.launch { active.scrobble(target, action, percent) }
         }
         val slot = currentSlot
-        val item = trackedItem(target) ?: return
+        // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
+        val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return
         val trackerAction = when (action) {
             WebsiteScrobbleAction.START -> ScrobbleAction.START
             WebsiteScrobbleAction.PAUSE -> ScrobbleAction.PAUSE
@@ -938,6 +939,10 @@ class FetchKit internal constructor(
         // whether its resume points still do.
         val keep = source.takeIf { it in available }?.key
         if (!sourceApplied || keep != appliedKeep) update(WatchHistory.dropRemoteSources(progress, keep))
+        // Another tracker is the source now (the chosen one disconnected, or the choice
+        // changed): its last read was merged without its resume points, so read it again at the
+        // next refresh rather than up to five minutes later.
+        if (sourceApplied && keep != appliedKeep) syncs.firstOrNull { it.link.source.key == keep }?.pulledAt = 0L
         sourceApplied = true
         appliedKeep = keep
         return source
@@ -953,7 +958,12 @@ class FetchKit internal constructor(
     private suspend fun pullTracker(sync: TrackerSync, generation: Int, options: SyncedTrackingOptions) {
         val link = sync.link
         val slot = currentSlot
-        if (link.account(slot) == null) return
+        if (link.account(slot) == null) {
+            // Signed out by a refused scrobble or mark since the last refresh: its resume points
+            // leave as with a sign-out here.
+            followSource(options)
+            return
+        }
         val at = now()
         if (at - sync.pulledAt < TRACKER_PULL_INTERVAL_MS) return
         // A mark made by hand still on its way to the service: read once it has been sent.
@@ -981,11 +991,14 @@ class FetchKit internal constructor(
             // The service signed the profile out (or it was disconnected) while it was read: its
             // resume points leave as with a sign-out here. Unreachable, they stay until the next
             // read; connected to another account meanwhile, that account is read next time.
-            if (link.account(slot) == null) followSource(options)
+            if (link.account(slot) == null) followSource(trackingOptions())
             return
         }
+        // The profile's choices as they are now, not as they were when the read began: a sync
+        // meanwhile may have changed the source.
+        val current = trackingOptions()
         val available = progressSources()
-        val source = followSource(options)
+        val source = followSource(current)
         val (remotePlayback, remote) = pulled
         val entries = remotePlayback.mapNotNull { it.toProgressEntry(link.source.key) }
         val playback = playbackForSource(entries, source, available)
@@ -995,9 +1008,9 @@ class FetchKit internal constructor(
         if (source == link.source) {
             merged = WatchHistory.pruneRemote(merged, source.key, entries.mapTo(mutableSetOf()) { it.videoId }, watched, remote.watchedAt)
             // Only shows inside the Continue Watching window: older ones wouldn't show.
-            val days = options.continueWatchingDays
+            val days = current.continueWatchingDays
             val cutoff = if (days <= 0) Long.MIN_VALUE else now() - days * 86_400_000L
-            merged = WatchHistory.mergeNextUp(merged, remote.nextUp(options.nextUpFromFurthest).filter { it.at >= cutoff })
+            merged = WatchHistory.mergeNextUp(merged, remote.nextUp(current.nextUpFromFurthest).filter { it.at >= cutoff })
         }
         update(merged)
     }
@@ -1107,9 +1120,15 @@ class FetchKit internal constructor(
             for (sync in syncs) {
                 val link = sync.link
                 if (items.isEmpty() || link.account(slot) == null) continue
+                // For the account connected now: a sign-out or another account meanwhile drops
+                // what is still to send, rather than writing it to them.
+                val connection = link.revision(slot)
                 sync.queueWrite {
                     // One at a time, each on its own: one that fails doesn't stop the rest.
-                    items.forEach { item -> quietly { link.withTokens(slot) { tokens -> link.setHistory(tokens, item, watched) } } }
+                    for (item in items) {
+                        if (link.revision(slot) != connection) break
+                        quietly { link.withTokens(slot) { tokens -> link.setHistory(tokens, item, watched) } }
+                    }
                 }
             }
         }

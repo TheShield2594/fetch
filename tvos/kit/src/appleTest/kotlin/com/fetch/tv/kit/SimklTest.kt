@@ -48,7 +48,7 @@ class SimklTest {
     private val nowSec = nowMs / 1000
 
     private val manifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["catalog","meta","stream"],
-        "types":["movie","series"],"idPrefixes":["tt"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
+        "types":["movie","series"],"idPrefixes":["tt","kitsu:"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private val seriesMeta = """{"meta":{"id":"tt9","type":"series","name":"The Show","videos":[
         {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
@@ -66,6 +66,7 @@ class SimklTest {
             when {
                 url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
                 "/meta/movie/" in url -> AddonHttpResponse(200, movieMeta)
+                "/meta/series/kitsu" in url -> AddonHttpResponse(200, seriesMeta.replace("tt9", "kitsu:9").replace(""""type":"series",""", """"type":"series","imdb_id":"tt9","""))
                 "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
                 else -> AddonHttpResponse(200, """{"metas":[]}""")
             }
@@ -294,5 +295,107 @@ class SimklTest {
 
         assertNull(kit.simklAccount())
         assertTrue(http.sent.none { "oauth/token" in it.url })
+    }
+
+    @Test
+    fun `an addon's own id scrobbles by its IMDb id`() {
+        val scope = TestScope()
+        val http = FakeTrackers(signInAnswers())
+        val kit = kit(scope, http)
+        open(scope, kit, "series", "kitsu:9")
+        signInToSimkl(scope, kit)
+
+        kit.playbackStarted("kitsu:9", "kitsu:9:1:1", positionMs = 60_000, durationMs = 3_000_000)
+        scope.testScheduler.advanceUntilIdle()
+
+        val start = http.simkl("scrobble/start").single().json()
+        assertEquals("tt9", start["show"]!!.jsonObject["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
+        assertEquals(Json.parseToJsonElement("""{"season":1,"number":1}"""), start["episode"])
+    }
+
+    @Test
+    fun `a scrobble Simkl refuses takes its resume points out at the next refresh`() {
+        val scope = TestScope()
+        val http = FakeTrackers(signInAnswers())
+        val kit = kit(scope, http)
+        open(scope, kit, "series", "tt9")
+        signInToSimkl(scope, kit)
+        val history = withHistory(http.answer)
+        http.answer = history
+        refresh(scope, kit)
+        assertTrue(kit.continueWatching().any { it.contentId == "tt1" })
+
+        http.answer = { request -> if (request.isSimkl("scrobble/pause")) HttpResponse(401, "") else history(request) }
+        kit.playbackPaused("tt9", "tt9:1:1", positionMs = 600_000, durationMs = 3_000_000)
+        scope.testScheduler.advanceUntilIdle()
+        assertNull(kit.simklAccount())
+
+        refresh(scope, kit)
+        assertTrue(kit.continueWatching().none { it.contentId == "tt1" })
+    }
+
+    @Test
+    fun `disconnecting Trakt the source reads Simkl again at the next refresh`() {
+        val scope = TestScope()
+        val http = FakeTrackers(signInAnswers())
+        val kit = kit(scope, http)
+        open(scope, kit, "series", "tt9")
+        signInToSimkl(scope, kit)
+        signInToTrakt(scope, kit)
+        val simkl = withHistory(http.answer)
+        http.answer = { request ->
+            when {
+                request.url.endsWith("sync/playback") && request.url.startsWith("https://api.trakt.tv/") -> HttpResponse(200, "[]")
+                request.url.contains("api.trakt.tv/sync/watched/") -> HttpResponse(200, "[]")
+                else -> simkl(request)
+            }
+        }
+        refresh(scope, kit)
+        assertTrue(kit.continueWatching().none { it.contentId == "tt1" })
+
+        // Simkl is the source now; it was read moments ago without its resume points.
+        kit.signOutOfTrakt()
+        refresh(scope, kit)
+
+        assertEquals(2, http.simkl("sync/playback").size)
+        assertEquals(0.4, kit.continueWatching().single { it.contentId == "tt1" }.fraction, 0.001)
+    }
+
+    @Test
+    fun `marks still queued are dropped once the profile is signed out - not sent to the next account`() {
+        val scope = TestScope()
+        val http = FakeTrackers(signInAnswers())
+        val secrets = MemorySecrets()
+        val kit = kit(scope, http, secrets = secrets)
+        open(scope, kit, "series", "tt9")
+        signInToSimkl(scope, kit)
+        val other = secrets.values["simkl.1"]!!.replace("simkl-token", "token-b")
+
+        kit.setWatched("tt9", listOf("tt9:1:1", "tt9:1:2"), true)
+        // Before the queue runs: signed out, and another account in the Keychain.
+        kit.signOutOfSimkl()
+        secrets.values["simkl.1"] = other
+        scope.testScheduler.advanceUntilIdle()
+
+        assertTrue(http.sent.none { it.headers["Authorization"] == "Bearer token-b" })
+    }
+
+    @Test
+    fun `a sign-in Simkl refuses at once fails and keeps nothing`() {
+        val scope = TestScope()
+        val signIn = signInAnswers()
+        val http = FakeTrackers { request -> if (request.isSimkl("users/settings")) HttpResponse(401, "") else signIn(request) }
+        val secrets = MemorySecrets()
+        val kit = kit(scope, http, secrets = secrets)
+
+        var message: String? = null
+        var account: TrackerAccountSummary? = null
+        kit.signInToSimkl(onCode = {}) { result, error -> account = result; message = error }
+        scope.testScheduler.advanceUntilIdle()
+
+        assertNull(account)
+        assertEquals("Simkl didn't accept the sign-in. Try again.", message)
+        assertNull(kit.simklAccount())
+        assertNull(secrets.values["simkl.1"])
     }
 }

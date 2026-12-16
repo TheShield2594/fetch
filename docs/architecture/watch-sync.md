@@ -171,13 +171,19 @@ Both take the website's resume points and Next Up by the profile's watch progres
 with Trakt (or Simkl) connected and chosen, only its resume points and Next Up count, as on the
 TV; the website's watched marks always do, and so do those of every connected tracker. Without a
 tracker (or with the website chosen) the website is the source, as before. A Trakt or Simkl
-scrobble from the Apple TV that fails is dropped, as the desktop's are.
+scrobble from the Apple TV that fails is dropped, as the desktop's are; it goes by the IMDb id the
+title's page gave, so a title an addon knows by its own id (`kitsu:`) scrobbles too.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points
 leave. The Apple TV reads Trakt and Simkl the same way (`FetchKit.pullTracker`, one
 `TrackerSync` each, at most every five minutes); Simkl has no refresh token, so a 401 from it
-signs the profile out of Simkl at once.
+signs the profile out of Simkl at once. The source is worked out when a read is applied, from the
+profile's choices as they are then (a sync during the read may have changed them), and again for
+a tracker found signed out (a refused scrobble or mark signs it out between refreshes), so its
+resume points leave at the next refresh. A tracker that has just become the source (the chosen
+one disconnected, or the choice changed) was last merged without its resume points, so it is
+read again at the next refresh rather than up to five minutes later.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple
@@ -206,7 +212,9 @@ the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatche
 `sync/history/remove` on each), by the IMDb id the title's page gave. Each tracker's writes go one
 batch at a time in the order the marks were made (so a quick mark then unmark can't land the other
 way round), each title on its own (one that fails doesn't stop the rest). A Trakt or Simkl write
-that fails is dropped, as the desktop's is. While one is queued or on its way that tracker's read
+that fails is dropped, as the desktop's is, and one still queued when its tracker is signed out
+(or connected to another account) is dropped unsent rather than written to the account connected
+now. While one is queued or on its way that tracker's read
 waits, and a read that a mark made by hand for it overtook isn't merged (the merge only adds
 watched marks, so it would bring an unmark back); it is read again on the next refresh.
 

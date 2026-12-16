@@ -155,7 +155,11 @@ internal abstract class TrackerLink<C>(
                         userName(poll.tokens)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: TrackingAuthException) {
+                        // The new sign-in was refused at once: nothing to keep.
+                        error("$service didn't accept the sign-in. Try again.")
                     } catch (_: Exception) {
+                        // Unreachable for the name: the sign-in stands without it.
                         null
                     }
                     // The website gave this slot to another profile meanwhile: not theirs to have.

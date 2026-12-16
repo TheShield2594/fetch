@@ -1,18 +1,15 @@
-package com.fetch.desktop.tracking
+package com.fetch.tv.data.tracking
 
-import com.fetch.tv.data.tracking.DeviceCode
-import com.fetch.tv.data.tracking.RemoteListItem
-import com.fetch.tv.data.tracking.RemotePlayback
-import com.fetch.tv.data.tracking.RemoteWatched
-import com.fetch.tv.data.tracking.ScrobbleAction
-import com.fetch.tv.data.tracking.TokenPoll
-import com.fetch.tv.data.tracking.TrackedItem
-import com.fetch.tv.data.tracking.TrackingAuthException
-import com.fetch.tv.data.tracking.TrackingException
-import com.fetch.tv.data.tracking.TrackingTokens
-import com.fetch.desktop.AppInfo
+import com.fetch.tv.core.util.epochMillisToIsoInstant
+import com.fetch.tv.core.util.formUrlEncode
+import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -23,28 +20,71 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.IOException
 import kotlin.math.round
 
 /**
- * Simkl's API, mirroring the TV app. Every request carries `client_id`, `app-name` and
+ * This app's Simkl API registration: [clientId] (blank: Simkl isn't set up in this build, and its
+ * sign-in is hidden) and the [appName] Simkl's `app-name` parameter carries.
+ */
+data class SimklConfig(val clientId: String, val appName: String = DEFAULT_APP_NAME) {
+    /** Simkl's PIN flow needs only the client id. */
+    val available: Boolean get() = clientId.isNotBlank()
+
+    companion object {
+        const val DEFAULT_APP_NAME = "fetch"
+    }
+}
+
+/** Which id a Simkl anime title opens with (the TV's `SimklAnimeIdPreference`). */
+enum class SimklAnimeIdOption(val label: String, val description: String) {
+    IMDB("IMDb", "Groups seasons under one id, for Cinemeta and most addons."),
+    MAL("MyAnimeList", "Each MyAnimeList entry on its own, for anime addons."),
+    KITSU("Kitsu", "Each Kitsu entry on its own, for the Kitsu addon."),
+    TVDB("TVDB", "Stable across seasons, without IMDb's per-season splits.")
+}
+
+/**
+ * The id a Simkl title opens with, as the TV picks it: for anime, the preferred anime id first
+ * (falling back between MyAnimeList, Kitsu and AniDB), then IMDb, TMDB, TVDB and the rest.
+ * [ids] are Simkl's `ids` object as strings.
+ */
+fun simklContentId(ids: Map<String, String>, isAnime: Boolean, preference: SimklAnimeIdOption): String? {
+    fun id(key: String) = ids[key]?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    val hasAnimeIds = id("mal") != null || id("kitsu") != null || id("anidb") != null
+    if (isAnime && hasAnimeIds) {
+        when (preference) {
+            SimklAnimeIdOption.MAL -> (id("mal")?.let { "mal:$it" } ?: id("kitsu")?.let { "kitsu:$it" } ?: id("anidb")?.let { "anidb:$it" })?.let { return it }
+            SimklAnimeIdOption.KITSU -> (id("kitsu")?.let { "kitsu:$it" } ?: id("mal")?.let { "mal:$it" } ?: id("anidb")?.let { "anidb:$it" })?.let { return it }
+            SimklAnimeIdOption.TVDB -> id("tvdb")?.let { return "tvdb:$it" }
+            SimklAnimeIdOption.IMDB -> Unit
+        }
+    }
+    return id("imdb")?.takeIf { it.startsWith("tt") }
+        ?: id("tmdb")?.let { "tmdb:$it" }
+        ?: id("tvdb")?.let { "tvdb:$it" }
+        ?: id("kitsu")?.let { "kitsu:$it" }
+        ?: id("mal")?.let { "mal:$it" }
+        ?: id("anidb")?.let { "anidb:$it" }
+        ?: id("anilist")?.let { "anilist:$it" }
+        ?: (id("simkl") ?: id("simkl_id"))?.let { "simkl:$it" }
+}
+
+/**
+ * Simkl's API, mirroring the TV app, for the desktop and Apple TV apps. Every request carries `client_id`, `app-name` and
  * `app-version` query parameters plus the `simkl-api-key` header. Calls that take
  * [TrackingTokens] throw [TrackingAuthException] on 401 and [TrackingException] on other errors.
  * Items without an IMDb id are skipped.
  */
 class SimklClient(
-    private val http: OkHttpClient,
-    private val credentials: TrackingCredentials,
+    private val http: HttpTransport,
+    private val config: SimklConfig,
     baseUrl: String = "https://api.simkl.com/",
-    private val appVersion: String = AppInfo.version,
+    /** Sent as `app-version` and in the User-Agent. */
+    private val appVersion: String,
     /** Settings › Tracking › Simkl anime id: which id an anime on your lists opens with. */
     private val animeIdPreference: () -> SimklAnimeIdOption = { SimklAnimeIdOption.IMDB },
 ) {
-    private val base = baseUrl.toHttpUrl()
+    private val base = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
 
     /** Starts the PIN flow (GET oauth/pin). */
     suspend fun startPinAuth(): DeviceCode {
@@ -64,11 +104,13 @@ class SimklClient(
     suspend fun pollPin(userCode: String): TokenPoll {
         val result = try {
             get("oauth/pin/$userCode", null)
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             return TokenPoll.Failed("Couldn't reach Simkl")
         }
         if (result.code == 404 || result.code == 410) return TokenPoll.Expired
-        if (!result.ok) return TokenPoll.Failed("Simkl sign-in failed (HTTP ${result.code})")
+        if (!result.isSuccessful) return TokenPoll.Failed("Simkl sign-in failed (HTTP ${result.code})")
         val dto = runCatching { result.decode<SimklPinDto>() }.getOrNull()
             ?: return TokenPoll.Failed("Unexpected answer from Simkl")
         val token = dto.accessToken?.trim()?.takeIf { it.isNotEmpty() }
@@ -98,9 +140,9 @@ class SimklClient(
     /** In-progress movies and episodes (GET sync/playback), newest first. */
     suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> {
         val result = get("sync/playback", tokens).requireOk(SERVICE, "playback")
-        val element = trackingJson.parseToJsonElement(result.body.ifBlank { "[]" })
+        val element = simklJson.parseToJsonElement(result.body.ifBlank { "[]" })
         if (element !is JsonArray) return emptyList()
-        return trackingJson.decodeFromJsonElement<List<SimklPlaybackDto>>(element)
+        return simklJson.decodeFromJsonElement<List<SimklPlaybackDto>>(element)
             .mapNotNull { it.toRemote() }
             .sortedByDescending { it.pausedAtEpochMs }
     }
@@ -153,7 +195,7 @@ class SimklClient(
 
     private suspend fun changeHistory(tokens: TrackingTokens, item: TrackedItem, remove: Boolean, watchedAtMs: Long? = null) {
         // The service's own default is now; only an add at another time names one.
-        val watchedAt = watchedAtMs?.takeIf { !remove }?.let { java.time.Instant.ofEpochMilli(it).toString() }
+        val watchedAt = watchedAtMs?.takeIf { !remove }?.let { epochMillisToIsoInstant(it) }
         val media = mediaObject(item) ?: return
         val body = when {
             item.isMovie -> buildJsonObject {
@@ -293,31 +335,29 @@ class SimklClient(
     private suspend fun allItems(tokens: TrackingTokens, type: String, status: String?): List<SimklLibraryEntryDto> {
         val path = listOfNotNull("sync/all-items", type, status).joinToString("/")
         val result = get(path, tokens, ALL_ITEMS_QUERY).requireOk(SERVICE, "library")
-        val element = trackingJson.parseToJsonElement(result.body.ifBlank { "null" })
+        val element = simklJson.parseToJsonElement(result.body.ifBlank { "null" })
         if (element is JsonNull || element !is JsonObject) return emptyList()
-        return (element[type] as? JsonArray)?.let { trackingJson.decodeFromJsonElement<List<SimklLibraryEntryDto>>(it) }
+        return (element[type] as? JsonArray)?.let { simklJson.decodeFromJsonElement<List<SimklLibraryEntryDto>>(it) }
             .orEmpty()
     }
 
     private suspend fun get(path: String, tokens: TrackingTokens?, query: Map<String, String> = emptyMap()) =
-        http.send(request(path, tokens, query).get().build())
+        send("GET", path, tokens, query, null)
 
     private suspend fun post(path: String, body: JsonObject, tokens: TrackingTokens) =
-        http.send(request(path, tokens).post(body.toJsonBody()).build())
+        send("POST", path, tokens, emptyMap(), body)
 
-    private fun request(path: String, tokens: TrackingTokens?, query: Map<String, String> = emptyMap()): Request.Builder {
-        check(credentials.simklAvailable) { "Simkl isn't configured in this build" }
-        val url: HttpUrl = base.newBuilder().addPathSegments(path).apply {
-            query.forEach { (k, v) -> addQueryParameter(k, v) }
-            addQueryParameter("client_id", credentials.simklClientId)
-            addQueryParameter("app-name", credentials.simklAppName)
-            addQueryParameter("app-version", appVersion)
-        }.build()
-        return Request.Builder().url(url)
-            .header("User-Agent", "Fetch/$appVersion")
-            .header("Accept", "application/json")
-            .header("simkl-api-key", credentials.simklClientId)
-            .apply { tokens?.let { header("Authorization", "Bearer ${it.accessToken}") } }
+    private suspend fun send(method: String, path: String, tokens: TrackingTokens?, query: Map<String, String>, body: JsonObject?): HttpResponse {
+        check(config.available) { "Simkl isn't configured in this build" }
+        val params = query + mapOf("client_id" to config.clientId, "app-name" to config.appName, "app-version" to appVersion)
+        val url = base + path + "?" + params.entries.joinToString("&") { (k, v) -> formUrlEncode(k) + "=" + formUrlEncode(v) }
+        val headers = buildMap {
+            put("User-Agent", "Fetch/$appVersion")
+            put("Accept", "application/json")
+            put("simkl-api-key", config.clientId)
+            tokens?.let { put("Authorization", "Bearer ${it.accessToken}") }
+        }
+        return http.execute(HttpRequest(method, url, headers, body?.toString(), "application/json"))
     }
 
     internal companion object {
@@ -496,3 +536,18 @@ private data class SimklDetailDto(
     val similar: List<SimklRelatedItemDto>? = null,
     @SerialName("users_recommendations") val usersRecommendations: List<SimklRelatedItemDto>? = null
 )
+
+private val simklJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = false }
+
+/** Throws [TrackingAuthException] on 401 and [TrackingException] on any other failure. */
+private fun HttpResponse.requireOk(service: String, what: String): HttpResponse {
+    if (code == 401) throw TrackingAuthException("$service rejected the sign-in")
+    if (!isSuccessful) throw TrackingException("$service $what failed (HTTP $code)", code)
+    return this
+}
+
+private inline fun <reified T> HttpResponse.decode(): T = simklJson.decodeFromString(body)
+
+private fun parseIsoEpochMs(value: String?): Long? = value?.takeIf { it.isNotBlank() }?.let(::parseIsoInstantMillis)
+
+private fun String?.imdbOrNull(): String? = this?.trim()?.takeIf { it.startsWith("tt") }

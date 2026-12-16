@@ -18,7 +18,7 @@ import org.junit.Test
 
 class SimklClientTest {
 
-    private fun client(fake: FakeHttp) = SimklClient(fake.client, testCredentials, appVersion = "test")
+    private fun client(fake: FakeHttp) = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test")
 
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 

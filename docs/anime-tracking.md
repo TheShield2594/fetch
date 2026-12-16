@@ -87,7 +87,8 @@ The Apple TV app has both, from the same `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`,
 `MAL_REDIRECT_URI` and `SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR
 code opens the service's sign-in on your phone, and AniList's token or the MyAnimeList page's code
 is pasted from the iPhone's Apple TV keyboard. See [tvos/README.md](../tvos/README.md#anilist).
-Neither imports your list there yet.
+Once connected, **Import watched episodes** in its section brings the list in by the rules under
+"Bringing your list into Fetch" below. The marks stay on that Apple TV's profile.
 
 ### Checking a build
 

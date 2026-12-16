@@ -114,7 +114,8 @@ sign-in only when it was built with an MDBList client id (`MDBLIST_CLIENT_ID`, b
 ## AniList
 
 AniList keeps your anime list up to date as you watch, as on the Android TV app. It never
-changes Continue Watching or watched marks; that stays with your watch progress source.
+changes Continue Watching; that stays with your watch progress source. Its list can be imported
+as watched marks (below).
 
 **Settings › AniList › Connect AniList** shows a QR code. AniList has no code to enter on a TV,
 so:
@@ -136,12 +137,18 @@ mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in). The IPA 
 when it was built with an AniList client id (`ANILIST_CLIENT_ID`, below; see
 [docs/anime-tracking.md](../docs/anime-tracking.md) for registering one).
 
-Not yet: importing your AniList list into Fetch.
+**Import watched episodes from AniList** (once connected) marks what your lists say you've
+watched, as the Android TV's import does: an entry at episode 7 marks episodes 1 to 7 of that
+anime (as anime catalogs list it, by its MyAnimeList id, or its AniList id when it has none), and
+a film you've completed or started is marked. Planned entries are skipped. Marks are only added,
+so running it again is safe. They stay on this Apple TV's profile: the website, Trakt and Simkl
+know titles by IMDb id, so they aren't sent there.
 
 ## MyAnimeList
 
 MyAnimeList works as AniList does: finishing an anime episode moves its entry forward, by the
-same rules and the same matching, and it never changes Continue Watching or watched marks.
+same rules and the same matching, and it never changes Continue Watching. **Import watched
+episodes from MyAnimeList** brings your list in as AniList's import does.
 
 **Settings › MyAnimeList › Connect MyAnimeList** shows a QR code:
 
@@ -158,7 +165,7 @@ shows as disconnected and you connect again.
 The IPA has MyAnimeList only when it was built with a MyAnimeList client id (`MAL_CLIENT_ID`,
 below), registered with the callback page as its redirect address (`MAL_REDIRECT_URI`, blank for
 this repository's GitHub Pages page). [docs/anime-tracking.md](../docs/anime-tracking.md) covers
-both. Not yet: importing your MyAnimeList list into Fetch.
+both.
 
 ## Sources
 

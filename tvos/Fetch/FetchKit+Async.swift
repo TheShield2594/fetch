@@ -66,6 +66,16 @@ extension FetchKit {
         try await bridge { completion in self.connectMal(code: code, completion: completion) }
     }
 
+    /// Takes the open profile's AniList lists in as watched marks on this Apple TV.
+    func importAniList() async throws -> AnimeImportSummary {
+        try await bridge { completion in self.importAniList(completion: completion) }
+    }
+
+    /// Takes the open profile's MyAnimeList list in as watched marks on this Apple TV.
+    func importMal() async throws -> AnimeImportSummary {
+        try await bridge { completion in self.importMal(completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }

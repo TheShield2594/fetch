@@ -590,7 +590,6 @@ exists there.
     `AnimeEntryResolver` rules) are new there.
   - `AccountLink` takes a token sign-in (`signInWithTokens`), and a token past its end with
     nothing to renew it reads as signed out.
-  - Not yet: importing the AniList list into Fetch.
 - [x] **MyAnimeList** (#1544, item 6). Settings connects MyAnimeList by its PKCE sign-in, begun
   by a QR code whose link carries the verifier and finished with the code pasted from the
   callback page (`MAL_CLIENT_ID`, `MAL_REDIRECT_URI`), as the Android TV's phone page does.
@@ -599,7 +598,10 @@ exists there.
     app uses them unchanged). `MalClient` (on `HttpTransport`) is new there.
   - AniList and MyAnimeList share one `AnimeEntryLookup` in the kit.
   - The callback page's wording also names the Apple TV.
-  - Not yet: importing the MyAnimeList list into Fetch.
+- [x] **AniList and MyAnimeList imports** (#1544, item 6). Settings imports either list as
+  watched marks on the profile, by the Android TV's rules (`buildAnimeListSnapshot`), shared as
+  `animeListWatchedIds`; `AniListClient.animeLists` and `MalClient.animeList` read the lists.
+  The marks stay on the Apple TV: the website, Trakt and Simkl take IMDb ids only.
 
 ### Player
 

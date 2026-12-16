@@ -2,6 +2,7 @@ package com.fetch.tv.kit
 
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.data.anime.AnimeEntryLookup
+import com.fetch.tv.data.anime.animeListWatchedIds
 import com.fetch.tv.data.anime.nextAnimeProgress
 import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mal.parseMalCallback
@@ -94,6 +95,14 @@ internal class MalLink(
                 client.saveProgress(tokens.accessToken, malId, update.progress, update.status)
             }
         }
+    }
+
+    /**
+     * The watched marks [slot]'s MyAnimeList list stands for ([animeListWatchedIds]), for an
+     * import; null when the profile isn't connected (or MyAnimeList signed it out).
+     */
+    suspend fun watchedList(slot: Int): List<String>? = withTokens(slot) { tokens ->
+        animeListWatchedIds(client.animeList(tokens.accessToken))
     }
 
     companion object {

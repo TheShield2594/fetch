@@ -174,7 +174,10 @@ tracker (or with the website chosen) the website is the source, as before. A Tra
 scrobble from the Apple TV that fails is dropped, as the desktop's are; it goes by the IMDb id the
 title's page gave, so a title an addon knows by its own id (`kitsu:`) scrobbles too. AniList and
 MyAnimeList on the Apple TV, as on the TV, only hear a finished episode (a stop at 80%) and are
-never a watch progress source: they change nothing above.
+never a watch progress source: they change nothing above. Importing either list on the Apple TV
+(`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
+watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
+Up or anything on the website.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points

@@ -3,6 +3,7 @@ package com.fetch.tv.kit
 import com.fetch.tv.core.tracking.TrackingMediaReference
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
+import com.fetch.tv.data.anime.animeListWatchedIds
 import com.fetch.tv.data.anime.nextAnimeProgress
 import com.fetch.tv.data.tracking.DeviceCode
 import com.fetch.tv.data.tracking.TokenPoll
@@ -63,6 +64,15 @@ internal class AniListLink(
                 client.saveProgress(tokens.accessToken, mediaId, update.progress, update.status)
             }
         }
+    }
+
+    /**
+     * The watched marks [slot]'s AniList lists stand for ([animeListWatchedIds]), for an import;
+     * null when the profile isn't connected (or AniList signed it out).
+     */
+    suspend fun watchedList(slot: Int): List<String>? = withTokens(slot) { tokens ->
+        val viewer = client.viewer(tokens.accessToken)
+        animeListWatchedIds(client.animeLists(tokens.accessToken, viewer.id))
     }
 
     private companion object {

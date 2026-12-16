@@ -51,15 +51,18 @@ fun formatMdbListRating(provider: String, value: Double): String = when (provide
 /**
  * The profile's MDBList settings from its synced settings document (`features.mdblist_settings`,
  * as the TV writes them), all but the API key, which syncs apart as a provider key. A key the
- * document lacks keeps the TV's default; the rating order is the TV's comma-separated list.
+ * document lacks keeps the TV's default. The rating order is the TV's comma-separated list, read
+ * as the website reads it: a source this build doesn't know is dropped, a repeat keeps its first
+ * place, and a source the list leaves out goes on the end in the default order.
  */
 fun mdbListSettingsFromSynced(settings: JsonObject, apiKey: String = ""): MDBListSettings {
     val feature = (settings["features"] as? JsonObject)?.get("mdblist_settings") as? JsonObject
     fun value(key: String) = ((feature?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive)
     fun flag(key: String, default: Boolean) = value(key)?.booleanOrNull ?: default
     val defaults = MDBListSettings()
-    val order = value("mdblist_rating_order")?.takeIf { it.isString }?.contentOrNull
-        ?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+    val known = MDBListSettings.DEFAULT_RATING_ORDER
+    val listed = value("mdblist_rating_order")?.takeIf { it.isString }?.contentOrNull
+        ?.split(",")?.map { it.trim() }?.filter { it in known }.orEmpty().distinct()
     return MDBListSettings(
         enabled = flag("mdblist_enabled", defaults.enabled),
         apiKey = apiKey,
@@ -72,6 +75,6 @@ fun mdbListSettingsFromSynced(settings: JsonObject, apiKey: String = ""): MDBLis
         showMetacritic = flag("mdblist_show_metacritic", defaults.showMetacritic),
         showMal = flag("mdblist_show_mal", defaults.showMal),
         showOnHero = flag("mdblist_show_on_hero", defaults.showOnHero),
-        ratingOrder = order ?: defaults.ratingOrder
+        ratingOrder = listed + known.filterNot { it in listed }
     )
 }

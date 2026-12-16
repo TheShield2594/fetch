@@ -115,7 +115,7 @@ class MdbListHttp(
         val now = clock()
         val reset = response.header("X-RateLimit-Reset")?.trim()?.toLongOrNull()
             ?.takeIf { it in 1..Long.MAX_VALUE / 1000 }?.times(1000)
-        val retryAt = response.header("Retry-After")?.let { retryAfterEpochMs(it, now) }
+        val retryAt = response.header("Retry-After")?.let { mdbListRetryAfterMs(it, now) }
         blockedUntil = maxOf(now + 1_000L, retryAt ?: reset ?: (now + 60_000L))
     }
 
@@ -130,7 +130,7 @@ class MdbListHttp(
 }
 
 /** A `Retry-After` header (seconds, or an HTTP date) as an epoch time. */
-fun retryAfterEpochMs(value: String, now: Long): Long? {
+fun mdbListRetryAfterMs(value: String, now: Long): Long? {
     value.trim().toLongOrNull()?.let { seconds ->
         return seconds.takeIf { it in 0..(Long.MAX_VALUE - now) / 1000 }?.let { now + it * 1000 }
     }

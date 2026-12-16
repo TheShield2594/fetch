@@ -1,6 +1,6 @@
 package com.fetch.desktop.mdblist
 
-import com.fetch.tv.data.mdblist.MdbListRatingsClient
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import com.fetch.tv.domain.model.MDBListRatings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -84,7 +84,7 @@ class MdbListRatingsCache(
     companion object {
         const val DEFAULT_TTL_MS = 12L * 60 * 60 * 1000
 
-        fun key(mediaType: String, imdbId: String) = "imdb:${MdbListRatingsClient.normalizeMediaType(mediaType)}:$imdbId"
+        fun key(mediaType: String, imdbId: String) = "imdb:${MdbListRatingsLookup.normalizeMediaType(mediaType)}:$imdbId"
 
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         private val serializer = MapSerializer(String.serializer(), Stored.serializer())

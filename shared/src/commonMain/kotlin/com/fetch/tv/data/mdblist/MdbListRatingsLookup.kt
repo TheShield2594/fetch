@@ -14,11 +14,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * MDBList's ratings for titles, by IMDb id, as the TV's `MdbListRatingsClient`: one title is a
+ * MDBList's ratings for titles, by IMDb id, as the TV's `MdbListRatingsClient` reads them (named
+ * apart from it: the app has its own in this package): one title is a
  * GET of `/imdb/{movie|show}/{id}`, several a single POST of `/imdb/{type}/` with their ids. The
  * `keyword` extra says whether Rotten Tomatoes marks a title Certified Fresh or Verified Hot.
  */
-class MdbListRatingsClient(private val http: MdbListHttp) {
+class MdbListRatingsLookup(private val http: MdbListHttp) {
 
     /**
      * Ratings for [imdbIds] of one [mediaType] (`movie` or `show`), by IMDb id. Titles MDBList

@@ -3,7 +3,7 @@ package com.fetch.desktop.mdblist
 import com.fetch.tv.data.mdblist.formatMdbListRating
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListException
-import com.fetch.tv.data.mdblist.MdbListRatingsClient
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import com.fetch.tv.data.mdblist.mdbListRatingsOf
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.RottenTomatoesStatus
@@ -107,11 +107,11 @@ class MdbListRatingsMappingTest {
     }
 }
 
-class MdbListRatingsClientTest {
+class MdbListRatingsLookupTest {
     @Test
     fun `one title is a GET with the key and the keyword extra`() = runBlocking {
         val fake = MdbListFakeHttp.routes("/imdb/show/tt9" to media("tt9", """{"source":"imdb","value":7.5}"""))
-        val ratings = MdbListRatingsClient(fake.http()).ratings("series", listOf("tt9"), MdbListAuth.ApiKey("k"))
+        val ratings = MdbListRatingsLookup(fake.http()).ratings("series", listOf("tt9"), MdbListAuth.ApiKey("k"))
         assertEquals(7.5, ratings["tt9"]!!.imdb!!, 0.0)
         val sent = fake.sent.single()
         assertEquals("GET", sent.method)
@@ -125,7 +125,7 @@ class MdbListRatingsClientTest {
         val fake = MdbListFakeHttp.routes(
             "POST /imdb/movie/" to "[${media("tt2", """{"source":"imdb","value":6.0}""")},{\"imdb_id\":\"tt1\",\"ratings\":[{\"source\":\"tmdb\",\"value\":70}]}]"
         )
-        val ratings = MdbListRatingsClient(fake.http()).ratings("movie", listOf("tt1", "tt2", "tt3"), MdbListAuth.Bearer("tok"))
+        val ratings = MdbListRatingsLookup(fake.http()).ratings("movie", listOf("tt1", "tt2", "tt3"), MdbListAuth.Bearer("tok"))
         assertEquals(setOf("tt1", "tt2"), ratings.keys)
         assertEquals(70.0, ratings["tt1"]!!.tmdb!!, 0.0)
         val sent = fake.sent.single()
@@ -138,9 +138,9 @@ class MdbListRatingsClientTest {
     @Test
     fun `a rejected key fails verification`() = runBlocking {
         val fake = MdbListFakeHttp { _, _ -> FakeReply(401, """{"error":"invalid_api_key"}""") }
-        assertFalse(MdbListRatingsClient(fake.http()).verify("bad"))
+        assertFalse(MdbListRatingsLookup(fake.http()).verify("bad"))
         val ok = MdbListFakeHttp.routes("/user" to """{"user_id":5}""")
-        assertTrue(MdbListRatingsClient(ok.http()).verify(" good "))
+        assertTrue(MdbListRatingsLookup(ok.http()).verify(" good "))
         assertEquals("good", ok.sent.single().query("apikey"))
     }
 }
@@ -227,7 +227,7 @@ class MdbListRatingsStateTest {
     fun tearDown() = scope.cancel()
 
     private fun state(fake: MdbListFakeHttp, settings: MdbListSettings, cache: MdbListRatingsCache = MdbListRatingsCache(tmp.root.resolve("r.json"))) =
-        MdbListRatingsState(scope, MdbListRatingsClient(fake.http()), cache, { settings }, batchWindowMs = 30)
+        MdbListRatingsState(scope, MdbListRatingsLookup(fake.http()), cache, { settings }, batchWindowMs = 30)
 
     @Test
     fun `requests close together go out as one batch, and are cached`() = runBlocking {

@@ -565,7 +565,7 @@ exists there.
   - The MDBList key comes from the website's provider keys (`DeviceAccount.pullProviderKeys`,
     read-only, kept in the Keychain by website profile, gone with the sign-in).
   - `MdbListHttp` (now on `HttpTransport`, with a portable `Retry-After` date parse held to
-    java.time by `IsoTimeParityTest`), `MdbListRatingsClient` and the rating labels and
+    java.time by `IsoTimeParityTest`), `MdbListRatingsLookup` (named apart from the app's own `MdbListRatingsClient` in the same package) and the rating labels and
     formatting moved to `:shared`; the desktop uses them.
   - Not yet: MDBList's lists and account sign-in.
   AniList and MyAnimeList follow.

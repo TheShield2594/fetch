@@ -34,7 +34,7 @@ import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingTokens
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
-import com.fetch.tv.data.mdblist.MdbListRatingsClient
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import com.fetch.tv.data.mdblist.formatMdbListRating
 import com.fetch.tv.data.mdblist.mdbListProviderLabel
 import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
@@ -154,7 +154,7 @@ class FetchKit internal constructor(
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
 
-    private val mdbListRatings = MdbListRatingsClient(MdbListHttp(http, appVersion = appVersion, clock = now))
+    private val mdbListRatings = MdbListRatingsLookup(MdbListHttp(http, appVersion = appVersion, clock = now))
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
     private val ratingsRead = HashMap<String, MDBListRatings>()
@@ -287,7 +287,7 @@ class FetchKit internal constructor(
         val settings = mdbListSettings()
         if (!settings.enabled || settings.apiKey.isBlank() || !settings.hasEnabledProviders()) return@run emptyList()
         val imdb = imdbOf(id) ?: return@run emptyList()
-        val mediaType = MdbListRatingsClient.normalizeMediaType(type)
+        val mediaType = MdbListRatingsLookup.normalizeMediaType(type)
         val key = "$mediaType:$imdb"
         val ratings = ratingsRead[key] ?: try {
             mdbListRatings.ratings(mediaType, listOf(imdb), MdbListAuth.ApiKey(settings.apiKey))[imdb] ?: MDBListRatings()

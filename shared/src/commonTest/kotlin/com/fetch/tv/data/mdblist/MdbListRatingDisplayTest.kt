@@ -27,13 +27,35 @@ class MdbListRatingDisplayTest {
         assertFalse(read.showImdb)
         // Not a boolean: the default.
         assertTrue(read.showMal)
-        assertEquals(listOf("tomatoes", "mal"), read.ratingOrder)
+        // Read as the website reads it: what the list leaves out goes on the end.
+        assertEquals(
+            listOf("tomatoes", "mal", "imdb", "trakt", "tmdb", "audience", "letterboxd", "metacritic"),
+            read.ratingOrder
+        )
         assertEquals("k", read.apiKey)
         // An empty order keeps the default one.
         assertEquals(
             MDBListSettings.DEFAULT_RATING_ORDER,
             mdbListSettingsFromSynced(settings("""{"features":{"mdblist_settings":{"mdblist_rating_order":{"value":" , "}}}}""")).ratingOrder
         )
+    }
+
+    @Test
+    fun unknownAndRepeatedSourcesAreDroppedAndOmittedOnesAppended() {
+        val read = mdbListSettingsFromSynced(
+            settings(
+                """{"features":{"mdblist_settings":{"mdblist_rating_order":{"value":"tomatoes,imdb,future_source,imdb"},
+                   "mdblist_show_trakt":{"value":false},"mdblist_show_audience":{"value":false},
+                   "mdblist_show_letterboxd":{"value":false},"mdblist_show_metacritic":{"value":false},
+                   "mdblist_show_mal":{"value":false}}}}"""
+            )
+        )
+        assertEquals(
+            listOf("tomatoes", "imdb", "trakt", "tmdb", "audience", "letterboxd", "metacritic", "mal"),
+            read.ratingOrder
+        )
+        // IMDb once, TMDB appended, and the appended sources that are off stay hidden.
+        assertEquals(listOf("tomatoes", "imdb", "tmdb"), read.enabledRatingOrder())
     }
 
     @Test

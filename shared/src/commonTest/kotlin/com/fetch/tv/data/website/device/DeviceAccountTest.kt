@@ -581,6 +581,35 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun aProfileDeletedOrReplacedOnTheWebsiteTakesItsApiKeysWithIt() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""
+        var profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex"}]}"""
+        val website = Website { method, path, _ ->
+            when {
+                "$method $path" == "GET /devices/me/profiles" -> HttpResponse(200, profiles)
+                path.endsWith("/provider-keys") -> HttpResponse(200, """{"keys":{"mdblist_api_key":"key-${path.split('/')[2]}"},"readable":true,"version":1}""")
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+        assertTrue(account.pullProviderKeys(1))
+        assertTrue(account.pullProviderKeys(2))
+
+        // Alex deleted, Me replaced by another profile in the same slot.
+        profiles = """{"profiles":[{"slot":1,"id":"p3","name":"Sam"}]}"""
+        account.refreshProfiles()
+        assertTrue(secrets.values.values.none { "key-p1" in it || "key-p2" in it })
+        assertNull(account.providerKey(1, "mdblist_api_key"))
+
+        assertTrue(account.pullProviderKeys(1))
+        assertEquals("key-p3", account.providerKey(1, "mdblist_api_key"))
+        account.signOut()
+        assertTrue(secrets.values.values.none { "key-" in it })
+    }
+
+    @Test
     fun addonAddressesCompareWithoutTheManifestPath() {
         assertEquals(DeviceAccount.addonKey("https://A.example/x/manifest.json"), DeviceAccount.addonKey("https://a.example/x/"))
         assertEquals("https://a.example/x?k=1", DeviceAccount.addonKey("https://a.example/x/manifest.json?k=1"))

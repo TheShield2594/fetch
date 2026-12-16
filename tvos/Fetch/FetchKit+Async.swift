@@ -56,6 +56,11 @@ extension FetchKit {
         try await bridge { completion in self.signInToMdbList(onCode: onCode, completion: completion) }
     }
 
+    /// Connects the open profile to AniList with the token AniList showed after signing in.
+    func connectAniList(token: String) async throws -> TrackerAccountSummary {
+        try await bridge { completion in self.connectAniList(token: token, completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }

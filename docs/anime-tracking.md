@@ -81,6 +81,13 @@ Simkl's ID lookup, which finds the AniList or MyAnimeList entry that owns the se
 entry's own episode number. That lookup uses the build's `SIMKL_CLIENT_ID` (no Simkl sign-in
 needed). Without it, only anime-catalog titles update AniList and MyAnimeList.
 
+### Apple TV
+
+The Apple TV app has AniList (MyAnimeList not yet), from the same `ANILIST_CLIENT_ID` and
+`SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR code opens AniList's
+sign-in on your phone, and the token is pasted from the iPhone's Apple TV keyboard. See
+[tvos/README.md](../tvos/README.md#anilist).
+
 ### Checking a build
 
 On the TV, Settings → Tracking → Accounts should list **AniList** and **MyAnimeList** under

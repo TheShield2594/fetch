@@ -172,7 +172,9 @@ with Trakt (or Simkl) connected and chosen, only its resume points and Next Up c
 TV; the website's watched marks always do, and so do those of every connected tracker. Without a
 tracker (or with the website chosen) the website is the source, as before. A Trakt or Simkl
 scrobble from the Apple TV that fails is dropped, as the desktop's are; it goes by the IMDb id the
-title's page gave, so a title an addon knows by its own id (`kitsu:`) scrobbles too.
+title's page gave, so a title an addon knows by its own id (`kitsu:`) scrobbles too. AniList on
+the Apple TV, as on the TV, only hears a finished episode (a stop at 80%) and is never a watch
+progress source: it changes nothing above.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points

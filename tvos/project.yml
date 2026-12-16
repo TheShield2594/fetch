@@ -64,6 +64,8 @@ targets:
         # MDBList's OAuth client id, from MDBLIST_CLIENT_ID, likewise. Blank leaves the MDBList
         # account (watchlist and lists) out of Settings; ratings use the website's key either way.
         FetchMdbListClientId: "${MDBLIST_CLIENT_ID}"
+        # AniList's client id, from ANILIST_CLIENT_ID, likewise. Blank leaves AniList out of Settings.
+        FetchAniListClientId: "${ANILIST_CLIENT_ID}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

@@ -85,6 +85,21 @@ class AniListClient(private val http: HttpTransport, private val endpoint: Strin
         )
     }
 
+    /**
+     * Every anime on user [userId]'s lists, once each (an entry can sit in a custom list as well
+     * as its status list), for an import.
+     */
+    suspend fun animeLists(token: String, userId: Long): List<AnimeListEntry> {
+        val data = query(
+            token,
+            "query (\$userId: Int) { MediaListCollection(userId: \$userId, type: ANIME) { lists { entries { " +
+                "status progress updatedAt media { id idMal format title { userPreferred } coverImage { large } } } } } }",
+            buildJsonObject { put("userId", userId) }
+        ) ?: throw TrackingException("AniList returned no data")
+        val lists = (data["MediaListCollection"] as? JsonObject)?.get("lists") as? JsonArray ?: return emptyList()
+        return parseAniListEntries(lists)
+    }
+
     private suspend fun query(
         token: String?,
         query: String,
@@ -137,6 +152,30 @@ class AniListClient(private val http: HttpTransport, private val endpoint: Strin
             "https://anilist.co/api/v2/oauth/authorize?client_id=${formUrlEncode(clientId.trim())}&response_type=token"
     }
 }
+
+/** AniList's `MediaListCollection` lists as list entries, as the Android TV reads them. */
+internal fun parseAniListEntries(lists: JsonArray): List<AnimeListEntry> = buildList {
+    for (list in lists) {
+        val entries = (list as? JsonObject)?.get("entries") as? JsonArray ?: continue
+        for (item in entries) {
+            val entry = item as? JsonObject ?: continue
+            val media = entry["media"] as? JsonObject ?: continue
+            val id = media.long("id")?.takeIf { it > 0L } ?: continue
+            add(
+                AnimeListEntry(
+                    aniListId = id,
+                    malId = media.long("idMal")?.takeIf { it > 0L },
+                    title = (media["title"] as? JsonObject)?.string("userPreferred").orEmpty(),
+                    isMovie = media.string("format") == "MOVIE",
+                    status = entry.string("status")?.let { value -> AnimeListStatus.entries.firstOrNull { it.name == value } },
+                    progress = (entry.int("progress") ?: 0).coerceAtLeast(0),
+                    updatedAt = (entry.long("updatedAt") ?: 0L).coerceAtLeast(0L),
+                    coverUrl = (media["coverImage"] as? JsonObject)?.string("large")?.takeIf { it.isNotBlank() }
+                )
+            )
+        }
+    }
+}.distinctBy { it.aniListId }
 
 private fun JsonObject.primitive(key: String): JsonPrimitive? = this[key] as? JsonPrimitive
 private fun JsonObject.string(key: String): String? = primitive(key)?.takeIf { it.isString }?.contentOrNull

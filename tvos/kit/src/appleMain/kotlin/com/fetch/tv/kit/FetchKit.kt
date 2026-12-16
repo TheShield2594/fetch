@@ -460,6 +460,33 @@ class FetchKit internal constructor(
         mal.signOut(currentSlot)
     }
 
+    // --- AniList and MyAnimeList: importing a list ---
+
+    /**
+     * Takes the open profile's AniList lists in as watched marks on this Apple TV, as the Android
+     * TV's import does: an entry at episode 7 marks episodes 1 to 7 of its anime (by its
+     * MyAnimeList id, as anime catalogs know it). Marks are only added. They stay on this Apple
+     * TV: the website, Trakt and Simkl aren't sent them.
+     */
+    fun importAniList(completion: (AnimeImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        importAnime(aniList.service) { slot -> aniList.watchedList(slot) }
+    }
+
+    /** As [importAniList], from the open profile's MyAnimeList list. */
+    fun importMal(completion: (AnimeImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        importAnime(mal.service) { slot -> mal.watchedList(slot) }
+    }
+
+    private suspend fun importAnime(service: String, read: suspend (slot: Int) -> List<String>?): AnimeImportSummary {
+        val generation = profileGeneration
+        val ids = read(currentSlot) ?: error("Connect $service first.")
+        // Another profile opened while the list was read: these marks aren't its.
+        if (generation != profileGeneration) error(IMPORT_PROFILE_CHANGED)
+        val before = progress.watched.toSet()
+        update(WatchHistory.mergeRemote(progress, emptyList(), ids.toSet()))
+        return AnimeImportSummary(added = ids.count { it !in before }, total = ids.size)
+    }
+
     // --- MDBList: the account's watchlist and lists ---
 
     /** This build can connect an MDBList account (it was built with an MDBList client id). */
@@ -1484,9 +1511,13 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        const val IMPORT_PROFILE_CHANGED = "Another profile was opened before the import finished. Try it again from that profile."
         const val ANILIST_REFUSED = "AniList didn't accept that token. Copy all of it from AniList's page and try again."
     }
 }
+
+/** What an AniList or MyAnimeList import took in: [added] watched marks new here, of [total] the list stands for. */
+class AnimeImportSummary(val added: Int, val total: Int)
 
 /** Defaults the app starts from. */
 object FetchDefaults {

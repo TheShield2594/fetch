@@ -46,7 +46,7 @@ enum Tracker: String, Identifiable {
                 : "Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."
         case .anilist, .mal:
             connected
-                ? "Finishing an anime episode on this profile moves its \(name) entry forward. \(name) never changes Continue Watching or watched marks."
+                ? "Finishing an anime episode on this profile moves its \(name) entry forward. Import marks the episodes your \(name) list says you've watched as watched on this Apple TV; \(name) never changes Continue Watching."
                 : "Connect \(name) to keep your anime list up to date as you watch."
         }
     }
@@ -54,6 +54,9 @@ enum Tracker: String, Identifiable {
     /// AniList and MyAnimeList have no code to enter on a TV: the viewer signs in on their phone
     /// and pastes what the service shows back here.
     var pastesSignIn: Bool { self == .anilist || self == .mal }
+
+    /// AniList and MyAnimeList lists can be imported as watched marks, as on the Android TV.
+    var importsList: Bool { self == .anilist || self == .mal }
 
     /// What disconnecting stops.
     var disconnectMessage: String {
@@ -75,6 +78,8 @@ struct TrackerSection: View {
     @EnvironmentObject private var store: AddonStore
     @State private var connecting = false
     @State private var confirmSignOut = false
+    @State private var importing = false
+    @State private var importResult: String?
 
     var body: some View {
         let name = tracker.name
@@ -84,6 +89,20 @@ struct TrackerSection: View {
                 Text("This build of Fetch has no \(name) client id.").foregroundStyle(.secondary)
             } else if connected {
                 LabeledContent("Account", value: store.userName(tracker) ?? "Connected")
+                if tracker.importsList {
+                    Button {
+                        Task { await importList() }
+                    } label: {
+                        HStack {
+                            Text("Import watched episodes from \(name)")
+                            if importing {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(importing)
+                }
                 Button("Disconnect \(name)", role: .destructive) { confirmSignOut = true }
             } else {
                 Button("Connect \(name)") { connecting = true }
@@ -99,12 +118,44 @@ struct TrackerSection: View {
         } message: {
             Text(tracker.disconnectMessage)
         }
+        .alert(
+            "Import from \(name)",
+            isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(importResult ?? "")
+        }
         .fullScreenCover(isPresented: $connecting) {
             if tracker.pastesSignIn {
                 PasteSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
             } else {
                 TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
             }
+        }
+    }
+}
+
+extension TrackerSection {
+    /// Reads the connected list and marks what it says is watched, as the Android TV's import does.
+    private func importList() async {
+        importing = true
+        defer { importing = false }
+        do {
+            let summary: AnimeImportSummary
+            if tracker == .anilist {
+                summary = try await store.kit.importAniList()
+            } else {
+                summary = try await store.kit.importMal()
+            }
+            importResult = summary.added == 0
+                ? "Everything on your \(tracker.name) list was already marked watched here."
+                : "Marked \(summary.added) \(summary.added == 1 ? "episode or film" : "episodes and films") watched from your \(tracker.name) list."
+            store.didImport()
+        } catch is CancellationError {
+            return
+        } catch {
+            importResult = error.localizedDescription
         }
     }
 }

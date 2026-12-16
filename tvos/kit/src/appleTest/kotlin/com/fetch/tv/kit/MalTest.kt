@@ -28,6 +28,11 @@ class MalTest {
         val sent = mutableListOf<HttpRequest>()
         var listStatus = """{"status":"plan_to_watch","num_episodes_watched":0,"is_rewatching":false}"""
         var refuseRefresh = false
+        var animeList = """{"data":[
+            {"node":{"id":20,"title":"Mal Anime","media_type":"tv"},"list_status":{"status":"watching","num_episodes_watched":2}},
+            {"node":{"id":21,"title":"Planned","media_type":"tv"},"list_status":{"status":"plan_to_watch","num_episodes_watched":0}},
+            {"node":{"id":30,"title":"Film","media_type":"movie"},"list_status":{"status":"completed","num_episodes_watched":1}}
+          ],"paging":{}}"""
         var accessToken = "a1"
         var expiresIn = 2_678_400L
 
@@ -57,6 +62,7 @@ class MalTest {
             if (request.headers["Authorization"] != "Bearer $accessToken") return HttpResponse(401, "")
             return when {
                 request.url.endsWith("/users/@me") -> HttpResponse(200, """{"id":7,"name":"Rin"}""")
+                "/users/@me/animelist?" in request.url -> HttpResponse(200, animeList)
                 request.method == "PATCH" -> HttpResponse(200, "{}")
                 "/anime/20?" in request.url -> HttpResponse(200, """{"id":20,"num_episodes":12,"my_list_status":$listStatus}""")
                 else -> HttpResponse(404, "")
@@ -76,16 +82,22 @@ class MalTest {
     private var nowMs = 1_700_000_000_000L
 
     private val manifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["catalog","meta","stream"],
-        "types":["movie","series"],"idPrefixes":["tt","kitsu:"],"catalogs":[{"type":"series","id":"top","name":"Popular"}]}"""
+        "types":["movie","series"],"idPrefixes":["tt","kitsu:","mal:"],"catalogs":[{"type":"series","id":"top","name":"Popular"}]}"""
 
     private val animeMeta = """{"meta":{"id":"kitsu:1376","type":"series","name":"An Anime","videos":[
         {"id":"kitsu:1376:1","title":"One","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
         {"id":"kitsu:1376:2","title":"Two","season":1,"episode":2,"released":"2020-01-08T00:00:00.000Z"}]}}"""
 
+    private val malMeta = """{"meta":{"id":"mal:20","type":"series","name":"Mal Anime","videos":[
+        {"id":"mal:20:1","title":"One","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
+        {"id":"mal:20:2","title":"Two","season":1,"episode":2,"released":"2020-01-08T00:00:00.000Z"},
+        {"id":"mal:20:3","title":"Three","season":1,"episode":3,"released":"2020-01-15T00:00:00.000Z"}]}}"""
+
     private fun kit(scope: TestScope, http: FakeMal, malId: String = "mal-id", secrets: MemorySecrets = MemorySecrets()) = FetchKit(
         AddonClient(AddonTransport { url ->
             when {
                 url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
+                "/meta/" in url && "mal" in url.substringAfter("/meta/") -> AddonHttpResponse(200, malMeta)
                 "/meta/" in url -> AddonHttpResponse(200, animeMeta)
                 else -> AddonHttpResponse(200, """{"metas":[]}""")
             }
@@ -225,5 +237,43 @@ class MalTest {
         finish(scope, kit, episode = 1)
         assertNull(kit.malAccount())
         assertEquals(1, http.saves().size)
+    }
+
+    @Test
+    fun `importing the list marks the episodes watched so far and only adds`() {
+        val scope = TestScope()
+        val http = FakeMal()
+        val kit = kit(scope, http)
+        kit.install("https://addon.example/manifest.json") { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+
+        // Not connected yet: nothing is read.
+        var message: String? = null
+        kit.importMal { _, error -> message = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("Connect MyAnimeList first.", message)
+
+        signIn(scope, kit)
+        var summary: AnimeImportSummary? = null
+        kit.importMal { result, error -> assertNull(error); summary = result }
+        scope.testScheduler.advanceUntilIdle()
+        // Episodes 1 and 2 of mal:20 and the film; the planned entry marks nothing.
+        assertEquals(3, summary!!.added)
+        assertEquals(3, summary!!.total)
+
+        var detail: MetaDetail? = null
+        kit.meta("series", "mal:20") { meta, error -> assertNull(error); detail = meta }
+        scope.testScheduler.advanceUntilIdle()
+        val watched = detail!!.seasons.flatMap { it.episodes }.associate { it.id to it.watched }
+        assertEquals(mapOf("mal:20:1" to true, "mal:20:2" to true, "mal:20:3" to false), watched)
+
+        // Again with an episode further on: only the new one is added, and nothing is taken away.
+        http.animeList = """{"data":[{"node":{"id":20,"title":"Mal Anime","media_type":"tv"},
+            "list_status":{"status":"watching","num_episodes_watched":3}}],"paging":{}}"""
+        kit.importMal { result, error -> assertNull(error); summary = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, summary!!.added)
+        assertEquals(3, summary!!.total)
+        assertTrue(http.sent.none { it.method == "PATCH" })
     }
 }

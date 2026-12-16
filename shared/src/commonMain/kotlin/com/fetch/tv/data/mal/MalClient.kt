@@ -3,7 +3,9 @@ package com.fetch.tv.data.mal
 import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.core.util.formUrlEncode
 import com.fetch.tv.core.util.secureRandomBytes
+import com.fetch.tv.core.util.parseIsoInstantMillis
 import com.fetch.tv.data.anime.AnimeEntry
+import com.fetch.tv.data.anime.AnimeListEntry
 import com.fetch.tv.data.anime.AnimeListStatus
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
@@ -13,6 +15,7 @@ import com.fetch.tv.data.tracking.TrackingException
 import com.fetch.tv.data.tracking.TrackingTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -96,6 +99,22 @@ class MalClient(
         call(token, "PATCH", "$API/anime/$malId/my_list_status", form = query(*fields.toTypedArray()))
     }
 
+    /**
+     * Every anime on the viewer's list, once each, for an import: MyAnimeList's pages of 1000, at
+     * most [MAX_PAGES] of them, following only `next` links back to the API.
+     */
+    suspend fun animeList(token: String): List<AnimeListEntry> {
+        val entries = mutableListOf<AnimeListEntry>()
+        var url: String? = "$API/users/@me/animelist?fields=list_status,num_episodes,media_type&limit=1000&nsfw=true"
+        var pages = 0
+        while (url != null && pages++ < MAX_PAGES) {
+            val page = call(token, "GET", url)?.obj() ?: throw TrackingException("MyAnimeList returned no list")
+            entries += parseMalAnimeListPage(page)
+            url = ((page["paging"] as? JsonObject)?.string("next"))?.takeIf { it.startsWith("$API/") }
+        }
+        return entries.distinctBy { it.malId }
+    }
+
     private suspend fun token(vararg fields: Pair<String, String>): TrackingTokens {
         val response = send(HttpRequest("POST", TOKEN_URL, mapOf("Accept" to "application/json"), query(*fields), FORM))
         val json = response.body.obj()
@@ -132,6 +151,7 @@ class MalClient(
         const val DEFAULT_REDIRECT_URI = "https://theshield2594.github.io/fetch/mal-callback.html"
         private const val API = "https://api.myanimelist.net/v2"
         private const val TOKEN_URL = "https://myanimelist.net/v1/oauth2/token"
+        private const val MAX_PAGES = 50
         private const val FORM = "application/x-www-form-urlencoded"
         private const val VERIFIER_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         private val json = Json { ignoreUnknownKeys = true }
@@ -156,6 +176,28 @@ class MalClient(
         } catch (_: Exception) {
             null
         }
+    }
+}
+
+/** One page of MyAnimeList's `animelist` as list entries, as the Android TV reads it. */
+internal fun parseMalAnimeListPage(page: JsonObject): List<AnimeListEntry> {
+    val data = page["data"] as? JsonArray ?: return emptyList()
+    return data.mapNotNull { element ->
+        val item = element as? JsonObject ?: return@mapNotNull null
+        val node = item["node"] as? JsonObject ?: return@mapNotNull null
+        val id = node.long("id")?.takeIf { it > 0L } ?: return@mapNotNull null
+        val status = item["list_status"] as? JsonObject
+        AnimeListEntry(
+            aniListId = null,
+            malId = id,
+            title = node.string("title").orEmpty(),
+            isMovie = node.string("media_type") == "movie",
+            status = status?.let { malStatusOf(it.string("status"), it.bool("is_rewatching") ?: false) },
+            progress = (status?.int("num_episodes_watched") ?: 0).coerceAtLeast(0),
+            // Epoch seconds, or 0 when MyAnimeList gives no time it can be read as.
+            updatedAt = status?.string("updated_at")?.trim()?.let(::parseIsoInstantMillis)?.div(1000L) ?: 0L,
+            coverUrl = (node["main_picture"] as? JsonObject)?.string("large")?.takeIf { it.isNotBlank() }
+        )
     }
 }
 

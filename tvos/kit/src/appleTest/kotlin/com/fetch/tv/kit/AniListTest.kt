@@ -56,6 +56,10 @@ class AniListTest {
             val query = request.json()["query"]!!.jsonPrimitive.content
             return when {
                 "Viewer" in query -> HttpResponse(200, """{"data":{"Viewer":{"id":7,"name":"Rin"}}}""")
+                "MediaListCollection" in query -> HttpResponse(200, """{"data":{"MediaListCollection":{"lists":[{"entries":[
+                    {"status":"CURRENT","progress":2,"updatedAt":0,"media":{"id":200,"idMal":20,"format":"TV","title":{"userPreferred":"A"}}},
+                    {"status":"COMPLETED","progress":1,"updatedAt":0,"media":{"id":300,"idMal":null,"format":"MOVIE","title":{"userPreferred":"B"}}}
+                    ]}]}}}""")
                 "SaveMediaListEntry" in query -> HttpResponse(200, """{"data":{"SaveMediaListEntry":{"id":1}}}""")
                 "mediaListEntry" in query -> {
                     onEntryRead?.invoke()
@@ -214,6 +218,31 @@ class AniListTest {
         assertNull(kit.aniListAccount())
         finish(scope, kit, episode = 2)
         assertTrue(http.saves().isEmpty())
+    }
+
+    @Test
+    fun `importing reads the signed-in viewer's lists and a refused token signs out`() {
+        val scope = TestScope()
+        val http = FakeAniList()
+        val kit = kit(scope, http)
+        connect(scope, kit)
+
+        var summary: AnimeImportSummary? = null
+        kit.importAniList { result, error -> assertNull(error); summary = result }
+        scope.testScheduler.advanceUntilIdle()
+        // mal:20 episodes 1 and 2, and the film by its AniList id as it has no MyAnimeList one.
+        assertEquals(3, summary!!.added)
+        val lists = http.sent.last().json()
+        assertTrue("MediaListCollection" in lists["query"]!!.jsonPrimitive.content)
+        assertEquals("7", lists["variables"]!!.jsonObject["userId"]!!.jsonPrimitive.content)
+        assertTrue(http.saves().isEmpty())
+
+        http.refuse = true
+        var message: String? = null
+        kit.importAniList { _, error -> message = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("Connect AniList first.", message)
+        assertNull(kit.aniListAccount())
     }
 
     @Test

@@ -354,6 +354,11 @@ final class AddonStore: ObservableObject {
         startPolling()
     }
 
+    /// An AniList or MyAnimeList import added watched marks.
+    func didImport() {
+        continueWatching = kit.continueWatching()
+    }
+
     func signOut(of tracker: Tracker) {
         switch tracker {
         case .trakt: kit.signOutOfTrakt()

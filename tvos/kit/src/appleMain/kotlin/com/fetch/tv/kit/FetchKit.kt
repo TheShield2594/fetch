@@ -992,21 +992,34 @@ class FetchKit internal constructor(
         }.map { it.toSummary() }
     }
 
-    /** Forgets server [id] for the open profile and ends its session on the server. */
-    fun removeMediaServer(id: String) {
-        val gone = servers.remove(currentSlot, id) ?: return
+    /**
+     * Forgets server [id] for the open profile, then ends its session on the server. Null when
+     * done; otherwise why it couldn't be forgotten (the Keychain refused), and it stays.
+     */
+    fun removeMediaServer(id: String): String? = saving {
+        val gone = servers.remove(currentSlot, id) ?: return@saving
         scope.launch { quietly { servers.client(gone.kind).signOut(gone) } }
     }
 
-    /** Turns server [id] on or off without forgetting it; the server as it now stands. */
-    fun setMediaServerEnabled(id: String, on: Boolean): MediaServerSummary? =
-        servers.update(currentSlot, id) { it.copy(enabled = on) }?.toSummary()
+    /** Turns server [id] on or off without forgetting it. Null when done, else why not. */
+    fun setMediaServerEnabled(id: String, on: Boolean): String? = saving {
+        servers.update(currentSlot, id) { it.copy(enabled = on) }
+    }
 
-    /** Picks or unpicks [libraryId] of server [id] for sources and Home. */
-    fun setMediaServerLibrary(id: String, libraryId: String, on: Boolean): MediaServerSummary? =
+    /** Picks or unpicks [libraryId] of server [id] for sources and Home. Null when done, else why not. */
+    fun setMediaServerLibrary(id: String, libraryId: String, on: Boolean): String? = saving {
         servers.update(currentSlot, id) { account ->
             account.copy(libraries = account.libraries.map { if (it.id == libraryId) it.copy(selected = on) else it })
-        }?.toSummary()
+        }
+    }
+
+    /** Runs a change to the saved servers; its failure as a message, as an exception would end the app in Swift. */
+    private inline fun saving(change: () -> Unit): String? = try {
+        change()
+        null
+    } catch (e: Exception) {
+        e.message ?: "Couldn't save the change"
+    }
 
     /** Reads server [id]'s libraries again (one added since), keeping which were picked. */
     fun refreshMediaServerLibraries(id: String, completion: (MediaServerSummary?, String?) -> Unit): FetchRequest = run(completion) {

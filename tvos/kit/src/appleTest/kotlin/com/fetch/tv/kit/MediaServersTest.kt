@@ -81,8 +81,9 @@ class MediaServersTest {
         val header = server.sentTo("/Users/AuthenticateByName").single().headers.values.joinToString()
         assertTrue(header.contains("Client=\"Fetch for Apple TV\"") && header.contains("Device=\"Living room\""), header)
 
-        assertEquals(false, kit.setMediaServerLibrary(added.id, "lib-m", false)!!.libraries.single().selected)
-        kit.removeMediaServer(added.id)
+        assertNull(kit.setMediaServerLibrary(added.id, "lib-m", false))
+        assertEquals(false, kit.mediaServers().single().libraries.single().selected)
+        assertNull(kit.removeMediaServer(added.id))
         scope.testScheduler.advanceUntilIdle()
         assertTrue(kit.mediaServers().isEmpty())
         assertTrue(secrets.values.keys.none { it.startsWith("mediaservers.") })
@@ -91,6 +92,26 @@ class MediaServersTest {
         kit.signInToMediaServer("plex", "den", "bob", "pw") { _, error -> refused = error }
         scope.testScheduler.advanceUntilIdle()
         assertEquals("Pick Jellyfin or Emby", refused)
+    }
+
+    /** A Keychain that stops taking changes once [frozen]. */
+    private class StuckSecrets : MemorySecrets() {
+        var frozen = false
+        override fun write(key: String, value: String?) {
+            if (!frozen) super.write(key, value)
+        }
+    }
+
+    @Test
+    fun `a change the keychain refuses comes back as a message - the server stays`() {
+        val scope = TestScope()
+        val secrets = StuckSecrets()
+        val kit = kit(scope, Jellyfin(movieItem), secrets)
+        val added = signIn(scope, kit)
+        secrets.frozen = true
+        assertEquals("Couldn't save the media server sign-in on this device.", kit.setMediaServerEnabled(added.id, false))
+        assertEquals("Couldn't forget the media server sign-in on this device.", kit.removeMediaServer(added.id))
+        assertEquals(listOf(true), kit.mediaServers().map { it.enabled })
     }
 
     @Test

@@ -56,6 +56,8 @@ final class AddonStore: ObservableObject {
     @Published private(set) var mediaServers: [MediaServerSummary] = []
     /// Bumped when a server, or which of its libraries are picked, changes, so Home reloads its rows.
     @Published private(set) var mediaServersVersion = 0
+    /// Why the last change to a server couldn't be saved (the Keychain refused it), shown in Settings.
+    @Published var mediaServerError: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -361,17 +363,17 @@ final class AddonStore: ObservableObject {
     }
 
     func removeMediaServer(_ server: MediaServerSummary) {
-        kit.removeMediaServer(id: server.id)
+        mediaServerError = kit.removeMediaServer(id: server.id)
         refreshMediaServers()
     }
 
     func setMediaServer(_ server: MediaServerSummary, enabled: Bool) {
-        _ = kit.setMediaServerEnabled(id: server.id, on: enabled)
+        mediaServerError = kit.setMediaServerEnabled(id: server.id, on: enabled)
         refreshMediaServers()
     }
 
     func setLibrary(_ library: MediaServerLibrary, of server: MediaServerSummary, picked: Bool) {
-        _ = kit.setMediaServerLibrary(id: server.id, libraryId: library.id, on: picked)
+        mediaServerError = kit.setMediaServerLibrary(id: server.id, libraryId: library.id, on: picked)
         refreshMediaServers()
     }
 

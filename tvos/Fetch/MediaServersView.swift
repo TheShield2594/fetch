@@ -21,6 +21,9 @@ struct MediaServersSection: View {
             Button("Add Jellyfin server") { adding = .jellyfin }
             Button("Add Emby server") { adding = .emby }
             Button("Connect Plex") { adding = .plex }
+            if let error = store.mediaServerError {
+                Text(error).foregroundStyle(.secondary)
+            }
         } header: {
             Text("Media servers")
         } footer: {
@@ -111,7 +114,11 @@ struct MediaServerSignInView: View {
         defer { connecting = false }
         do {
             _ = try await store.kit.connectMediaServer(kind: kind.rawValue, address: address, user: user, password: password)
-            guard !Task.isCancelled else { return }
+            // Cancelled just as it succeeded: the server is saved, so the lists still need it.
+            guard !Task.isCancelled else {
+                onConnected()
+                return
+            }
             dismiss()
             onConnected()
         } catch is CancellationError {
@@ -218,6 +225,9 @@ struct MediaServerDetailView: View {
                         get: { server.enabled },
                         set: { store.setMediaServer(server, enabled: $0) }
                     ))
+                    if let error = store.mediaServerError {
+                        Text(error).foregroundStyle(.secondary)
+                    }
                 }
                 Section {
                     ForEach(server.libraries, id: \.id) { library in
@@ -246,7 +256,7 @@ struct MediaServerDetailView: View {
             .alert("Remove \(server.name)?", isPresented: $confirmRemove) {
                 Button("Remove", role: .destructive) {
                     store.removeMediaServer(server)
-                    dismiss()
+                    if store.mediaServerError == nil { dismiss() }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

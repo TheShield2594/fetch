@@ -63,7 +63,9 @@ internal suspend fun HttpTransport.probe(service: String, url: String, headers: 
         }
         val location = response.header("Location")?.trim()?.takeIf { it.isNotEmpty() }
         if (response.code in REDIRECTS && location != null) {
-            current = parsed.resolve(location)?.toString() ?: throw ServerException("Couldn't reach the $service server")
+            // Against the address that answered: the transport may have moved it to HTTPS already.
+            val base = response.url?.toWebUrlOrNull() ?: parsed
+            current = base.resolve(location)?.toString() ?: throw ServerException("Couldn't reach the $service server")
             return@repeat
         }
         if (response.code == 401) throw ServerAuthException("$service rejected the sign-in")

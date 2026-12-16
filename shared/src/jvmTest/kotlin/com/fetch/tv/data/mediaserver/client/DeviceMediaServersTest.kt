@@ -80,6 +80,42 @@ class DeviceMediaServersTest {
     }
 
     @Test
+    fun `an edit made while unpaired keeps the servers their profile's`() = runBlocking {
+        val setup = Setup(jellyfin())
+        val account = setup.servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        // Signed out of the website: the slot has no profile, and the servers still show.
+        setup.profiles[0] = null
+        setup.servers.update(0, account.id) { it.copy(enabled = false) }
+        // Another profile takes the slot: Ann's servers aren't theirs.
+        setup.profiles[0] = "p-bob"
+        assertTrue(setup.servers.accounts(0).isEmpty())
+        setup.profiles[0] = "p-ann"
+        assertEquals(listOf(false), setup.servers.accounts(0).map { it.enabled })
+    }
+
+    @Test
+    fun `a change the secrets store doesn't take throws - nothing is reported done`() = runBlocking {
+        var frozen = false
+        val setup = Setup(jellyfin())
+        val secrets = object : DeviceSecrets {
+            override fun read(key: String) = setup.secrets.read(key)
+            override fun write(key: String, value: String?) {
+                if (!frozen) setup.secrets.write(key, value)
+            }
+        }
+        val servers = DeviceMediaServers(setup.fake.transport, testClient("dev-1"), ServerAccountStore(secrets) { "p-ann" }, now = { 0L })
+        val account = servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        frozen = true
+        try {
+            servers.remove(0, account.id)
+            fail("expected the removal to fail")
+        } catch (e: IllegalStateException) {
+            assertEquals("Couldn't forget the media server sign-in on this device.", e.message)
+        }
+        assertEquals(1, servers.accounts(0).size)
+    }
+
+    @Test
     fun `a sign-in finished after the slot changed profile is not kept`() = runBlocking {
         lateinit var setup: Setup
         setup = Setup { req ->
@@ -156,6 +192,12 @@ class DeviceMediaServersTest {
         assertEquals("Jellyfin · Den", label)
         assertTrue(streams.single().url!!.contains("/Videos/m9/stream"))
 
+        // A server turned off opens and plays nothing.
+        setup.servers.update(0, account.id) { it.copy(enabled = false) }
+        assertNull(setup.servers.details(0, id))
+        assertNull(setup.servers.streamsForItem(0, id))
+        setup.servers.update(0, account.id) { it.copy(enabled = true) }
+
         assertEquals(account.id, setup.servers.remove(0, account.id)!!.id)
         assertTrue(setup.secrets.values.isEmpty())
         assertNull(setup.servers.details(0, id))
@@ -174,6 +216,25 @@ class DeviceMediaServersTest {
         assertEquals(listOf("lib-m" to true, "lib-t" to false, "lib-k" to true), fresh.libraries.map { it.id to it.selected })
         assertEquals(fresh.libraries, setup.servers.accounts(0).single().libraries)
         assertNull(setup.servers.latest(0, "gone", "lib-m"))
+    }
+
+    @Test
+    fun `a pick changed while the libraries are read again stands`() = runBlocking {
+        lateinit var setup: Setup
+        var signedIn = false
+        setup = Setup { req ->
+            if (signedIn && req.url.encodedPath == "/UserViews") {
+                // Shows is unpicked while the server is still answering.
+                setup.servers.update(0, setup.servers.accounts(0).single().id) { a ->
+                    a.copy(libraries = a.libraries.map { if (it.id == "lib-t") it.copy(selected = false) else it })
+                }
+            }
+            jellyfin()(req)
+        }
+        val account = setup.servers.signIn(0, ServerKind.JELLYFIN, "den", "bob", "pw")
+        signedIn = true
+        val fresh = setup.servers.refreshLibraries(0, account.id)!!
+        assertEquals(listOf("lib-m" to true, "lib-t" to false), fresh.libraries.map { it.id to it.selected })
     }
 
     @Test

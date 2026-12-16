@@ -40,6 +40,23 @@ class ServerHttpTest {
     }
 
     @Test
+    fun `a redirect is read against the address that answered - an upgrade to https stays`() = runTest {
+        val sent = mutableListOf<String>()
+        val http = HttpTransport { request: HttpRequest ->
+            sent += request.url
+            // The transport already followed http://den to https://den, which then sends us on.
+            if (request.url.startsWith("http://den")) {
+                HttpResponse(301, "", mapOf("Location" to "//other/System/Info/Public"), url = "https://den/System/Info/Public")
+            } else {
+                HttpResponse(200, "{}")
+            }
+        }
+        val answer = http.probe("Jellyfin", "http://den/System/Info/Public", emptyMap())
+        assertEquals(listOf("http://den/System/Info/Public", "https://other/System/Info/Public"), sent)
+        assertEquals("https://other/System/Info/Public", answer.url)
+    }
+
+    @Test
     fun `a request with a token stops at a redirect`() = runTest {
         val http = HttpTransport { HttpResponse(302, "", mapOf("Location" to "https://elsewhere/")) }
         val failure = assertFailsWith<ServerException> { http.send("Plex", "GET", "http://den/library", mapOf("X-Plex-Token" to "t")) }

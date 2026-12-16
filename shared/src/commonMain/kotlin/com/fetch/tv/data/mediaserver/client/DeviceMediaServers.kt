@@ -36,13 +36,17 @@ class ServerAccountStore(
 
     private fun key(slot: Int) = "$KEY_PREFIX.$slot"
 
-    fun load(slot: Int): List<ServerAccount> {
-        val raw = secrets.read(key(slot)) ?: return emptyList()
-        val saved = try {
+    private fun read(slot: Int): Saved? {
+        val raw = secrets.read(key(slot)) ?: return null
+        return try {
             json.decodeFromString(Saved.serializer(), raw)
         } catch (_: Exception) {
-            return emptyList()
+            null
         }
+    }
+
+    fun load(slot: Int): List<ServerAccount> {
+        val saved = read(slot) ?: return emptyList()
         val owner = saved.profileId ?: return saved.accounts
         return saved.accounts.takeIf { profileIdOf(slot).let { it == null || it == owner } }.orEmpty()
     }
@@ -50,14 +54,21 @@ class ServerAccountStore(
     /** The website profile [slot] holds now: what a sign-in begun there is kept for. */
     fun owner(slot: Int): String? = profileIdOf(slot)
 
-    /** Keeps [accounts] for [slot] under the profile there now; an empty list forgets them. */
+    /**
+     * Keeps [accounts] for [slot] under the profile there now (while unpaired, under the profile
+     * they already belonged to); an empty list forgets them. Throws when the secrets store didn't
+     * take the change.
+     */
     fun save(slot: Int, accounts: List<ServerAccount>) {
         val key = key(slot)
         if (accounts.isEmpty()) {
             secrets.write(key, null)
+            check(secrets.read(key) == null) { "Couldn't forget the media server sign-in on this device." }
             return
         }
-        val raw = json.encodeToString(Saved.serializer(), Saved(profileIdOf(slot), accounts))
+        // An edit made while unpaired doesn't free the accounts for whichever profile has the slot next.
+        val owner = profileIdOf(slot) ?: read(slot)?.profileId
+        val raw = json.encodeToString(Saved.serializer(), Saved(owner, accounts))
         secrets.write(key, raw)
         check(secrets.read(key) == raw) { "Couldn't save the media server sign-in on this device." }
     }
@@ -86,7 +97,10 @@ class DeviceMediaServers(
     /** Streams handed out, by URL, so playback can report back to their server. */
     private val issued = HashMap<String, ServerStream>()
 
-    fun client(kind: ServerKind): MediaServerClient = clients(kind)
+    /** One client per kind, kept so its caches (a library's IMDb index) last between requests. */
+    private val made = HashMap<ServerKind, MediaServerClient>()
+
+    fun client(kind: ServerKind): MediaServerClient = made.getOrPut(kind) { clients(kind) }
 
     fun accounts(slot: Int): List<ServerAccount> = store.load(slot)
 
@@ -166,8 +180,11 @@ class DeviceMediaServers(
     suspend fun refreshLibraries(slot: Int, id: String): ServerAccount? {
         val account = accounts(slot).firstOrNull { it.id == id } ?: return null
         val fresh = client(account.kind).libraries(account)
-        val picked = account.libraries.associate { it.id to it.selected }
-        return update(slot, id) { it.copy(libraries = fresh.map { lib -> lib.copy(selected = picked[lib.id] ?: true) }) }
+        // The picks as they are now: one changed while the server answered stands.
+        return update(slot, id) { current ->
+            val picked = current.libraries.associate { it.id to it.selected }
+            current.copy(libraries = fresh.map { lib -> lib.copy(selected = picked[lib.id] ?: true) })
+        }
     }
 
     // --- Sources ---
@@ -215,7 +232,8 @@ class DeviceMediaServers(
         return stream.toStream(label(account))
     }
 
-    private fun accountFor(slot: Int, ref: ServerItemRef): ServerAccount? = accounts(slot).firstOrNull { it.id == ref.connectionId }
+    /** The enabled account [ref] is on: a server turned off opens and plays nothing. */
+    private fun accountFor(slot: Int, ref: ServerItemRef): ServerAccount? = enabled(slot).firstOrNull { it.id == ref.connectionId }
 
     /** Full details of a title only on a server, with its episodes for a series; null when its server is gone. */
     suspend fun details(slot: Int, id: String): Meta? {

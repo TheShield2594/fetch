@@ -90,24 +90,8 @@ struct SourcesView: View {
             finished = true
         }
         .fullScreenCover(item: $playing, onDismiss: { store.refreshProgress() }) { stream in
-            PlayerView(
-                link: stream.url ?? "",
-                title: title,
-                resume: store.kit.resumePoint(videoId: videoId),
-                onProgress: { position, duration in
-                    store.kit.recordProgress(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
-                },
-                onPlayback: { event, position, duration in
-                    switch event {
-                    case .started:
-                        store.kit.playbackStarted(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
-                    case .paused:
-                        store.kit.playbackPaused(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
-                    case .stopped:
-                        store.kit.playbackStopped(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
-                    }
-                }
-            )
+            // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
+            EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title)
         }
     }
 }

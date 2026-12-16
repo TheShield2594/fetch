@@ -13,14 +13,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** What Simkl knows of an entry: its own id and type ("anime", "tv", "movies"), the anime ids, its TVDB season. */
+/** What Simkl knows of an entry: its own id and type ("anime", "tv", "movies"), the anime ids, its TVDB season, its IMDb id. */
 data class SimklAnimeEntryIds(
     val simklId: Long,
     val type: String,
     val mal: Long? = null,
     val anilist: Long? = null,
     val kitsu: Long? = null,
-    val tvdbSeason: Int? = null
+    val tvdbSeason: Int? = null,
+    val imdb: String? = null
 )
 
 /** An anime entry's own episode [animeEpisode], and where TVDB (and so IMDb catalogs) put it. */
@@ -75,6 +76,12 @@ class SimklAnimeIds(
         return base
     }
 
+    /** The TVDB season and episode of anime [episode] of the entry [source] id [id] names. */
+    suspend fun episodeTvdb(source: String, id: String, episode: Int): Pair<Int, Int>? {
+        val entry = entry(source, id) ?: return null
+        return episodeMapping(entry.simklId, entry.type).firstOrNull { it.animeEpisode == episode }?.let { it.tvdbSeason to it.tvdbEpisode }
+    }
+
     /** How anime entry [simklId] numbers its episodes against TVDB's seasons. */
     suspend fun episodeMapping(simklId: Long, type: String = "anime"): List<SimklAnimeEpisode> {
         episodes[simklId]?.let { return it }
@@ -116,7 +123,8 @@ class SimklAnimeIds(
             mal = known?.idOf("mal"),
             anilist = known?.idOf("anilist"),
             kitsu = known?.idOf("kitsu"),
-            tvdbSeason = detail.int("season")?.takeIf { it > 0 }
+            tvdbSeason = detail.int("season")?.takeIf { it > 0 },
+            imdb = known?.string("imdb")?.trim()?.takeIf { it.startsWith("tt") }
         ).also { ids[key] = it }
     }
 

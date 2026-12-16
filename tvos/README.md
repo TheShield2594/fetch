@@ -60,6 +60,16 @@ own Trakt account. While connected:
 - Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
   progress source (Settings › Tracking on the Android TV app or the website; Trakt is the
   default). Trakt is read on start, after connecting, and every five minutes after that.
+- Home shows the profile's Trakt watchlist and its lists (up to 20) as rows, before the addons'.
+- A title's page has **Watchlist** and **Lists** buttons to add it or take it off, read from and
+  written to Trakt.
+
+Without connecting, a title's page still shows **More like this** and the most liked
+**Comments on Trakt** (spoilers hidden until opened) for titles with an IMDb id.
+
+**Mark watched** (a movie's button, a season's button, or an episode's menu, which also marks
+every episode up to it) works without Trakt; it goes to the website when paired and to Trakt
+when connected.
 
 The IPA has Trakt only when it was built with a Trakt client id (`TRAKT_CLIENT_ID`, below).
 

@@ -162,7 +162,8 @@ for both; the desktop's `FetchWebsiteTracker` only wraps it for Compose. The App
 30 s between started and 80%) and merges its reads into Continue Watching with
 `FetchWebsiteProgress.merge`, as the desktop does, on start, on a profile switch and every minute
 while Home is shown. The Apple TV's tracker reads playback and watch state but not lists (it
-shows none), so a list the website fails to load can't hold back its watch state. A finish is
+shows no website lists; its Trakt watchlist and lists are read apart from watch state), so a list
+the website fails to load can't hold back its watch state. A finish is
 shown at once from the local record (Next Up included); the
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
 Both take the website's resume points and Next Up by the profile's watch progress source
@@ -192,6 +193,13 @@ means "never" (a 4xx other than 401, 408, 425, 429 or a locked profile) drops th
 website is read again so what it holds shows; anything else keeps it. Each write carries the website
 profile it was made for, and is dropped unsent if that profile has left the slot since. Writes go
 up one at a time, so a newer one to a title can't be overtaken by an older one already on its way.
+
+On the Apple TV a mark or unmark made by hand (a movie, an episode, a season, or every episode up
+to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
+Up steps on as after a finish), then only the titles whose mark changed go to the website through
+the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
+(and so its queue), and, with Trakt connected, to Trakt's history (`sync/history` or
+`sync/history/remove`). A Trakt write that fails is dropped, as the desktop's is.
 
 ## Known limits (accepted, not bugs)
 

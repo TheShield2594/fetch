@@ -59,7 +59,7 @@ struct CatalogView: View {
 }
 
 /// A poster with its title over the bottom edge, for grids where the card is the link.
-private struct PosterLabel: View {
+struct PosterLabel: View {
     let name: String
     let poster: String?
 

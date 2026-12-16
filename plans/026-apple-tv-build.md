@@ -541,7 +541,14 @@ exists there.
     (`trakt_settings.watch_progress_source`); Trakt is read at most every five minutes.
   - `TRAKT_CLIENT_ID` (and `TRAKT_CLIENT_SECRET`) reach Info.plist from the repository secrets in
     `tvos.yml` and `release.yml`; without them Settings says this build has no Trakt.
-  - Not yet: Trakt's watchlist and lists, marking watched by hand, comments, More like this.
+  - Home has the profile's Trakt watchlist and lists (up to 20) as rows; a title's page adds it
+    to or takes it off the watchlist and each list. Read at most every five minutes; a change made
+    on the TV shows at once without reading Trakt again.
+  - Mark watched by hand: a movie, an episode, a season, or every episode up to one. Shown at
+    once, sent to the website when paired (its queue keeps a mark it doesn't take) and to Trakt's
+    history when connected.
+  - A title's page shows More like this and the most liked comments from Trakt (no sign-in
+    needed), for titles with an IMDb id.
     Simkl, MDBList, AniList and MyAnimeList follow.
 
 ### Player

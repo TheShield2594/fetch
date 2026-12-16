@@ -2,15 +2,16 @@ package com.fetch.tv.core.streams
 
 import com.fetch.tv.core.player.AutoPlayPattern
 import com.fetch.tv.domain.model.Stream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
+import kotlin.time.TimeSource
 
 class RegexGuardTest {
-    // Shapes that backtrack catastrophically in java.util.regex. Under RE2 every one is linear.
+    // Shapes that backtrack catastrophically in java.util.regex and Kotlin Regex on Native. Under RE2 every one is linear.
     private val runaways = listOf("(a+)+\$", "(a|aa)+\$", "(.*a){30}x", "(a|a?)+b", "((ab)*)+c")
     private val longNearMiss = "a".repeat(5_000) + "!"
 
@@ -18,11 +19,11 @@ class RegexGuardTest {
     fun `patterns that run away in a backtracking engine finish at once`() {
         for (pattern in runaways) {
             val regex = RegexGuard.compile(pattern)
-            assertNotNull(pattern, regex)
-            val started = System.nanoTime()
-            assertFalse(pattern, regex!!.containsMatchIn(longNearMiss))
-            val elapsedMs = (System.nanoTime() - started) / 1_000_000
-            assertTrue("$pattern took ${elapsedMs}ms", elapsedMs < 1_000)
+            assertNotNull(regex, pattern)
+            val started = TimeSource.Monotonic.markNow()
+            assertFalse(regex!!.containsMatchIn(longNearMiss), pattern)
+            val elapsedMs = started.elapsedNow().inWholeMilliseconds
+            assertTrue(elapsedMs < 1_000, "$pattern took ${elapsedMs}ms")
         }
     }
 
@@ -36,11 +37,27 @@ class RegexGuardTest {
     }
 
     @Test
-    fun `refuses what RE2 can't run, and what is too long`() {
+    fun `refuses what RE2 can't run and what is too long`() {
         assertNull(RegexGuard.compile("(?<![A-Za-z])ts"))
         assertNull(RegexGuard.compile("(a)\\1"))
         assertNull(RegexGuard.compile("a".repeat(RegexGuard.MAX_PATTERN_LENGTH + 1)))
         assertNull(RegexGuard.compile("  "))
+    }
+
+    @Test
+    fun `both named group spellings compile and lookbehind stays refused`() {
+        assertTrue(RegexGuard.compile("(?<quality>2160p)")!!.containsMatchIn("Movie 2160p"))
+        assertTrue(RegexGuard.compile("(?P<quality>2160p)")!!.containsMatchIn("Movie 2160p"))
+        assertNull(RegexGuard.compile("(?<=x)HDR"))
+        assertNull(RegexGuard.compile("(?<!x)HDR"))
+        assertEquals("(?P<q>a)", RegexGuard.pythonNamedGroups("(?<q>a)"))
+        assertEquals("\\(?<q>a", RegexGuard.pythonNamedGroups("\\(?<q>a"))
+        assertEquals("[(?<q>]x", RegexGuard.pythonNamedGroups("[(?<q>]x"))
+        assertEquals("[]](?P<q>a)", RegexGuard.pythonNamedGroups("[]](?<q>a)"))
+        // Quoted text is literal on both engines, so it is left as written.
+        assertEquals("\\Q(?<q>a)\\E(?P<r>b)", RegexGuard.pythonNamedGroups("\\Q(?<q>a)\\E(?<r>b)"))
+        assertEquals("\\Q(?<q>a", RegexGuard.pythonNamedGroups("\\Q(?<q>a"))
+        assertTrue(RegexGuard.compile("\\Q(?<q>\\E")!!.containsMatchIn("x(?<q>y"))
     }
 
     @Test
@@ -74,9 +91,9 @@ class RegexGuardTest {
         )
 
         assertEquals(listOf("Bad", "HDR"), filters.map { it.name })
-        val started = System.nanoTime()
+        val started = TimeSource.Monotonic.markNow()
         assertEquals(listOf("HDR"), StreamBadgeMatcher.matchedNames(stream, filters))
-        assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
+        assertTrue(started.elapsedNow().inWholeMilliseconds < 2_000)
     }
 
     @Test
@@ -101,14 +118,14 @@ class RegexGuardTest {
         assertNull(AutoPlayPattern.compile("   "))
         assertNull(AutoPlayPattern.compile("^.*\$"))
         val runaway = AutoPlayPattern.compile("(a|aa)+\$")!!
-        val started = System.nanoTime()
+        val started = TimeSource.Monotonic.markNow()
         assertFalse(runaway.matches(longNearMiss))
-        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
+        assertTrue(started.elapsedNow().inWholeMilliseconds < 1_000)
         assertTrue(AutoPlayPattern.compile("2160p.*REMUX")!!.matches("Movie 2160p UHD BluRay REMUX"))
     }
 
     @Test
-    fun `leading lookaheads of any shape are checked exactly, after flags too`() {
+    fun `leading lookaheads of any shape are checked exactly - after flags too`() {
         val nested = AutoPlayPattern.compile("^(?!.*(a(b|c))).*")!!
         assertFalse(nested.matches("Movie abc 1080p"))
         assertTrue(nested.matches("Movie 1080p"))
@@ -124,5 +141,28 @@ class RegexGuardTest {
 
         // A lookahead's own parentheses and classes don't end it early.
         assertNotNull(AutoPlayPattern.compile("^(?![^)]*\\)x).*"))
+    }
+
+    @Test
+    fun `a quoted word matches itself and nothing wider`() {
+        val words = listOf("Dolby Vision (HDR10+)", "a.b*c?", "[x]{2}|^\\$", "naïve 電影", "")
+        for (word in words) {
+            val quoted = RegexGuard.quote(word)
+            if (word.isEmpty()) continue
+            val regex = RegexGuard.compile(quoted)
+            assertNotNull(regex, quoted)
+            assertTrue(regex.containsMatchIn("before $word after"), quoted)
+        }
+        assertFalse(RegexGuard.compile(RegexGuard.quote("a.c"))!!.containsMatchIn("abc"))
+        assertEquals("1\\.0\\+", RegexGuard.quote("1.0+"))
+    }
+
+    @Test
+    fun `case folding and text past ASCII work the same on every engine`() {
+        assertTrue(RegexGuard.compile("ÉTÉ", ignoreCase = true)!!.containsMatchIn("un été chaud"))
+        assertFalse(RegexGuard.compile("ÉTÉ")!!.containsMatchIn("un été chaud"))
+        assertTrue(RegexGuard.compile("\\p{Han}+")!!.containsMatchIn("Movie 电影 2024"))
+        assertTrue(RegexGuard.compile("^$")!!.containsMatchIn(""))
+        assertTrue(RegexGuard.compile("a\\x00b")!!.containsMatchIn("xa\u0000b"))
     }
 }

@@ -109,6 +109,12 @@ class StreamSummary(
     val unplayableReason: String?,
     /** What the release name says, most important first: "4K", "DV P8", "HEVC", "DD+ Atmos", "WEB-DL", "18.2 GB", "Cached". */
     val chips: List<String> = emptyList(),
+    /** Badge-pack badges with an image, as the Android TV app shows them; see [FetchKit.badgeDisplay]. */
+    val badges: List<BadgeSummary> = emptyList(),
+    /** "SIZE 4.2 GB" when the addon gave the file's size; shown when [BadgeDisplay.showFileSize]. */
+    val sizeBadge: String? = null,
+    /** The addon's logo; shown when [BadgeDisplay.showAddonLogo]. */
+    val addonLogo: String? = null,
     /** The addon's stream, kept for [FetchKit.rankSources]. */
     internal val stream: Stream? = null
 )

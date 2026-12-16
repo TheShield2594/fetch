@@ -25,11 +25,35 @@ kotlin {
         }
     }
 
-    // Compiling these needs no Mac: Kotlin builds Apple libraries on Linux too, and only
-    // linking an app or running the tvOS tests needs one. Compiling them is also what stops
-    // JVM-only APIs reaching commonMain: with the JVM target alone, nothing checks it.
-    tvosArm64()
-    tvosSimulatorArm64()
+    // The Apple TV targets. Compiling them is also what stops JVM-only APIs reaching commonMain:
+    // with the JVM target alone, nothing checks it. They need a Mac: RE2 (below) is built with
+    // Xcode's clang, and Kotlin can't cross-compile a library with a cinterop on Linux.
+    val appleTargets = listOf(tvosArm64() to "tvos", tvosSimulatorArm64() to "tvos-simulator")
+
+    // Google's RE2 for RegexGuard on Apple TV, through a small C API (src/nativeInterop/re2),
+    // built for each target before its cinterop runs and carried inside the klib.
+    val re2Sources = file("src/nativeInterop/re2")
+    for ((target, platform) in appleTargets) {
+        val re2Dir = layout.buildDirectory.dir("re2/$platform")
+        val buildRe2 = tasks.register<Exec>("buildRe2${target.name.replaceFirstChar { it.uppercase() }}") {
+            description = "Builds libfetch_re2.a (Google's RE2 and fetch_re2.cc) for ${target.name}."
+            onlyIf { org.gradle.internal.os.OperatingSystem.current().isMacOsX }
+            inputs.dir(re2Sources)
+            outputs.dir(re2Dir)
+            commandLine(
+                re2Sources.resolve("build-re2.sh").absolutePath,
+                platform,
+                re2Dir.get().asFile.absolutePath,
+                layout.buildDirectory.dir("re2/download").get().asFile.absolutePath
+            )
+        }
+        target.compilations.getByName("main").cinterops.create("re2") {
+            definitionFile.set(file("src/nativeInterop/cinterop/re2.def"))
+            includeDirs(re2Sources)
+            extraOpts("-libraryPath", re2Dir.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName) { dependsOn(buildRe2) }
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {

@@ -580,7 +580,18 @@ exists there.
     detail page's `ListMembership` and lists sheet serve both.
   - Not yet: MDBList's watch sync (scrobbles, history, Continue Watching), creating, renaming or
     deleting lists, and choosing which lists Home shows.
-  AniList and MyAnimeList follow.
+- [x] **AniList** (#1544, item 6). Settings connects AniList with the token AniList shows after
+  signing in on a phone (QR code; pasted from the iPhone's Apple TV keyboard), as the Android TV's
+  phone page takes it (`ANILIST_CLIENT_ID`). Finishing an anime episode moves the entry forward.
+  - The Android TV's progress rule (`AnimeList.kt`) and `AnimeTarget`/`flatAnimeEpisode` moved to
+    `:shared` (same package; the app uses them unchanged). `AniListClient` (GraphQL on
+    `HttpTransport`), `SimklAnimeIds` (Simkl's public id lookups, by `search/id` rather than the
+    redirect the Android TV follows by hand) and `AnimeEntryLookup` (the Android TV's
+    `AnimeEntryResolver` rules) are new there.
+  - `AccountLink` takes a token sign-in (`signInWithTokens`), and a token past its end with
+    nothing to renew it reads as signed out.
+  - Not yet: importing the AniList list into Fetch.
+  MyAnimeList follows.
 
 ### Player
 

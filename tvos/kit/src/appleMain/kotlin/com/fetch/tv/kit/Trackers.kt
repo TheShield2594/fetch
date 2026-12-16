@@ -32,7 +32,7 @@ class TrackerAccountSummary(val userName: String?)
 internal data class TrackerAccount(val tokens: TrackingTokens, val userName: String? = null, val profileId: String? = null)
 
 /**
- * A service a profile signs in to with a code (Trakt, Simkl, MDBList), as on the Android TV and
+ * A service a profile signs in to with a code (Trakt, Simkl, MDBList) or a token (AniList), as on the Android TV and
  * desktop apps: the tokens kept in the Keychain by profile slot as `<key>.<slot>`, and refreshed
  * before they expire where the service has refresh tokens (Simkl's never expire). Only a refresh
  * the service rejects, or a 401 with nothing to refresh, signs a profile out; a network error
@@ -94,6 +94,9 @@ internal abstract class AccountLink<C>(
         } catch (_: Exception) {
             return null
         }
+        // A token past its end with nothing to renew it (AniList's) is no sign-in.
+        val tokens = account.tokens
+        if (tokens.refreshToken == null && tokens.expiresAtEpochSec != null && tokens.expiresSoon(now() / 1000, marginSec = 0)) return null
         val owner = account.profileId ?: return account
         return account.takeIf { profileIdOf(slot).let { it == null || it == owner } }
     }
@@ -142,28 +145,43 @@ internal abstract class AccountLink<C>(
                 TokenPoll.Expired -> break
                 TokenPoll.Denied -> error("Sign-in was declined.")
                 is TokenPoll.Failed -> error(poll.message)
-                is TokenPoll.Success -> {
-                    val name = try {
-                        userName(poll.tokens)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: TrackingAuthException) {
-                        // The new sign-in was refused at once: nothing to keep.
-                        error("$service didn't accept the sign-in. Try again.")
-                    } catch (_: Exception) {
-                        // Unreachable for the name: the sign-in stands without it.
-                        null
-                    }
-                    // The website gave this slot to another profile meanwhile: not theirs to have.
-                    check(profileIdOf(slot) == owner) { "The profile changed while signing in. Try again." }
-                    val account = TrackerAccount(poll.tokens, name, owner)
-                    setAccount(slot, account)
-                    bump(slot)
-                    return account
-                }
+                is TokenPoll.Success -> return keep(slot, owner, poll.tokens)
             }
         }
         error("The code expired. Try again.")
+    }
+
+    /**
+     * Signs [slot] in with [tokens] the viewer brought (AniList's, copied from its sign-in page),
+     * once the service has said whose they are. Throws with a message to show when it can't.
+     */
+    suspend fun signInWithTokens(slot: Int, tokens: TrackingTokens): TrackerAccount {
+        check(available) { "This build has no $service client id" }
+        return keep(slot, profileIdOf(slot), tokens)
+    }
+
+    /**
+     * Keeps [tokens] for [slot] with the account's name, if the service accepts them and the
+     * website profile [owner] that started still has the slot.
+     */
+    private suspend fun keep(slot: Int, owner: String?, tokens: TrackingTokens): TrackerAccount {
+        val name = try {
+            userName(tokens)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TrackingAuthException) {
+            // The new sign-in was refused at once: nothing to keep.
+            error("$service didn't accept the sign-in. Try again.")
+        } catch (_: Exception) {
+            // Unreachable for the name: the sign-in stands without it.
+            null
+        }
+        // The website gave this slot to another profile meanwhile: not theirs to have.
+        check(profileIdOf(slot) == owner) { "The profile changed while signing in. Try again." }
+        val account = TrackerAccount(tokens, name, owner)
+        setAccount(slot, account)
+        bump(slot)
+        return account
     }
 
     /** Forgets [slot]'s sign-in; the tokens it held, to revoke. */

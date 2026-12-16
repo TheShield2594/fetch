@@ -111,6 +111,33 @@ While connected:
 The ratings above don't need this: they use the website's MDBList key. The IPA has the MDBList
 sign-in only when it was built with an MDBList client id (`MDBLIST_CLIENT_ID`, below).
 
+## AniList
+
+AniList keeps your anime list up to date as you watch, as on the Android TV app. It never
+changes Continue Watching or watched marks; that stays with your watch progress source.
+
+**Settings › AniList › Connect AniList** shows a QR code. AniList has no code to enter on a TV,
+so:
+
+1. Scan it with your phone, sign in to AniList and approve Fetch.
+2. AniList shows a long token. Copy all of it.
+3. On the Apple TV, select **Token from AniList**. Your iPhone offers the Apple TV keyboard:
+   paste the token there, then choose **Connect**.
+
+Each profile connects its own AniList account. The token lasts about a year; AniList can't renew
+it, so then the profile shows as disconnected and you connect again.
+
+Finishing an anime episode (80% or more) moves its AniList entry forward to that episode, by the
+Android TV's rules: progress only moves forward, the last episode completes the entry, and a
+planned, paused or dropped entry becomes Watching. A title Fetch can't match to an entry is
+skipped. Titles from anime catalogs (`anilist:`, `mal:`, `kitsu:` ids, as the Kitsu addon lists
+them) are matched by their ids; a show listed by IMDb id (Cinemeta) through Simkl's anime
+mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in). The IPA has AniList only
+when it was built with an AniList client id (`ANILIST_CLIENT_ID`, below; see
+[docs/anime-tracking.md](../docs/anime-tracking.md) for registering one).
+
+Not yet: importing your AniList list into Fetch, and MyAnimeList.
+
 ## Sources
 
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
@@ -157,8 +184,8 @@ tvos/build-ipa.sh
 
 It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
 `TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
-`SIMKL_CLIENT_ID` for Simkl and `MDBLIST_CLIENT_ID` for the MDBList sign-in; CI takes them from
-the repository secrets. To work on it in Xcode:
+`SIMKL_CLIENT_ID` for Simkl, `MDBLIST_CLIENT_ID` for the MDBList sign-in and
+`ANILIST_CLIENT_ID` for AniList; CI takes them from the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

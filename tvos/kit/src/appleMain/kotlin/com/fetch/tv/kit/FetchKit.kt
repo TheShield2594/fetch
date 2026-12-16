@@ -32,6 +32,13 @@ import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
 import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.core.tracking.TrackingExternalIds
+import com.fetch.tv.core.tracking.TrackingMediaReference
+import com.fetch.tv.core.tracking.buildTrackingMediaReference
+import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
+import com.fetch.tv.data.anime.AniListClient
+import com.fetch.tv.data.anime.AnimeEntryLookup
+import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
@@ -112,7 +119,8 @@ class FetchKit internal constructor(
     traktConfig: TraktConfig = TraktConfig(clientId = ""),
     simklConfig: SimklConfig = SimklConfig(clientId = ""),
     appVersion: String = "dev",
-    mdbListClientId: String = ""
+    mdbListClientId: String = "",
+    aniListClientId: String = ""
 ) {
     /** Keeps nothing on disk and no sign-in: everything is forgotten when the app quits. */
     constructor() : this(AddonClient.create(), MainScope(), MemoryFiles(), MemorySecrets(), KtorTransport(), "Apple TV")
@@ -122,7 +130,8 @@ class FetchKit internal constructor(
      * Application Support folder), and the sign-ins to a Fetch website, Trakt and Simkl in
      * [secrets] (the Keychain). [deviceName] is what the website calls this Apple TV until renamed
      * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have),
-     * [simklClientId] and [mdbListClientId] come from the build; blank leaves that service out.
+     * [simklClientId], [mdbListClientId] and [aniListClientId] come from the build; blank leaves
+     * that service out.
      * [appVersion] goes in the User-Agent they see.
      */
     constructor(
@@ -133,13 +142,15 @@ class FetchKit internal constructor(
         traktClientSecret: String,
         simklClientId: String,
         mdbListClientId: String,
+        aniListClientId: String,
         appVersion: String
     ) : this(
         AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName,
         traktConfig = TraktConfig(clientId = traktClientId.trim(), clientSecret = traktClientSecret.trim()),
         simklConfig = SimklConfig(clientId = simklClientId.trim()),
         appVersion = appVersion,
-        mdbListClientId = mdbListClientId.trim()
+        mdbListClientId = mdbListClientId.trim(),
+        aniListClientId = aniListClientId.trim()
     )
 
     private val account = DeviceAccount(files, secrets, http, deviceName, now, hubUrl)
@@ -170,6 +181,18 @@ class FetchKit internal constructor(
         clock = now,
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
+
+    private val aniList = AniListClient(http).let { client ->
+        AniListLink(
+            client,
+            // IMDb-listed shows are matched through Simkl's anime mapping, with only its client id.
+            AnimeEntryLookup(client, SimklAnimeIds(http, simklConfig.clientId, appVersion).takeIf { it.available }),
+            clientId = aniListClientId,
+            secrets = secrets,
+            clock = now,
+            profileIdOf = { slot -> account.profile(slot)?.websiteId }
+        )
+    }
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
     private val ratingsRead = HashMap<String, MDBListRatings>()
@@ -355,6 +378,38 @@ class FetchKit internal constructor(
         val tokens = link.signOut(currentSlot) ?: return
         followSource(trackingOptions())
         scope.launch { quietly { link.revoke(tokens) } }
+    }
+
+    // --- AniList: a scrobble target ---
+
+    /** This build can connect AniList (it was built with an AniList client id). */
+    val aniListAvailable: Boolean get() = aniList.available
+
+    /** Where the viewer signs in to AniList on their phone; AniList then shows a token to copy. */
+    val aniListSignInUrl: String get() = aniList.authorizeUrl
+
+    /** The AniList account the open profile is connected to; null when it isn't (or its token ran out). */
+    fun aniListAccount(): TrackerAccountSummary? = accountOf(aniList)
+
+    /**
+     * Connects the open profile to AniList with [token], copied from AniList's page after signing
+     * in at [aniListSignInUrl]. Completes with the account, or a message when AniList refuses it.
+     */
+    fun connectAniList(token: String, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val signedIn = try {
+            aniList.signInWithToken(currentSlot, token)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            // AniList refused it: most often a token copied in part.
+            if (e.message?.startsWith("AniList didn't accept") == true) error(ANILIST_REFUSED) else throw e
+        }
+        TrackerAccountSummary(signedIn.userName)
+    }
+
+    /** Disconnects the open profile from AniList: what it watches stops updating the list. */
+    fun signOutOfAniList() {
+        aniList.signOut(currentSlot)
     }
 
     // --- MDBList: the account's watchlist and lists ---
@@ -978,6 +1033,11 @@ class FetchKit internal constructor(
             scope.launch { active.scrobble(target, action, percent) }
         }
         val slot = currentSlot
+        // AniList hears of a finished episode, by the anime ids the title has or Simkl's mapping.
+        if (action == WebsiteScrobbleAction.STOP && percent >= ANIME_WATCHED_PERCENT && aniList.account(slot) != null) {
+            val media = animeMedia(target, videoId)
+            scope.launch { quietly { aniList.finished(slot, media) } }
+        }
         // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return
         val trackerAction = when (action) {
@@ -989,6 +1049,20 @@ class FetchKit internal constructor(
             if (link.account(slot) == null) continue
             scope.launch { quietly { link.withTokens(slot) { link.scrobble(it, trackerAction, item, percent) } } }
         }
+    }
+
+    /** What is playing, as the anime lookup reads it: the addon's ids, its video id and any IMDb id. */
+    private fun animeMedia(target: PlaybackTarget, videoId: String): TrackingMediaReference {
+        val media = buildTrackingMediaReference(
+            contentType = target.contentType,
+            parentMetaId = target.contentId,
+            videoId = videoId,
+            title = target.name,
+            seasonNumber = target.video?.season,
+            episodeNumber = target.video?.episode
+        )
+        val imdb = imdbOf(target.contentId) ?: return media
+        return media.copy(ids = media.ids.mergeMissing(TrackingExternalIds(imdb = imdb)))
     }
 
     /** Runs [block], dropping any failure but a cancellation. */
@@ -1354,6 +1428,7 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        const val ANILIST_REFUSED = "AniList didn't accept that token. Copy all of it from AniList's page and try again."
     }
 }
 

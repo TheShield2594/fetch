@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A tracking service a profile can connect, as on the Android TV app.
 enum Tracker: String, Identifiable {
-    case trakt, simkl, mdblist
+    case trakt, simkl, mdblist, anilist
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum Tracker: String, Identifiable {
         case .trakt: "Trakt"
         case .simkl: "Simkl"
         case .mdblist: "MDBList"
+        case .anilist: "AniList"
         }
     }
 
@@ -22,7 +23,7 @@ enum Tracker: String, Identifiable {
         switch self {
         case .trakt:
             return "https://trakt.tv/activate/\(code.userCode)"
-        case .simkl:
+        case .simkl, .anilist:
             return code.verificationUrl
         case .mdblist:
             guard var url = URLComponents(string: code.verificationUrl) else { return code.verificationUrl }
@@ -42,6 +43,10 @@ enum Tracker: String, Identifiable {
             connected
                 ? "Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website."
                 : "Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."
+        case .anilist:
+            connected
+                ? "Finishing an anime episode on this profile moves its AniList entry forward. AniList never changes Continue Watching or watched marks."
+                : "Connect AniList to keep your anime list up to date as you watch."
         }
     }
 
@@ -50,6 +55,7 @@ enum Tracker: String, Identifiable {
         switch self {
         case .trakt, .simkl: "This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching."
         case .mdblist: "Your MDBList watchlist and lists leave Home on this profile."
+        case .anilist: "What this profile watches stops updating your AniList list."
         }
     }
 }
@@ -89,7 +95,11 @@ struct TrackerSection: View {
             Text(tracker.disconnectMessage)
         }
         .fullScreenCover(isPresented: $connecting) {
-            TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
+            if tracker == .anilist {
+                AniListSignInView { Task { await store.didConnect(tracker) } }
+            } else {
+                TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
+            }
         }
     }
 }
@@ -142,6 +152,7 @@ struct TrackerSignInView: View {
             case .trakt: _ = try await store.kit.connectTrakt(onCode: onCode)
             case .simkl: _ = try await store.kit.connectSimkl(onCode: onCode)
             case .mdblist: _ = try await store.kit.connectMdbList(onCode: onCode)
+            case .anilist: return // Signs in with a token: AniListSignInView.
             }
             guard attempt == mine else { return }
             dismiss()
@@ -182,5 +193,70 @@ struct TrackerSignInView: View {
 
     private func displayAddress(_ url: String) -> String {
         url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+    }
+}
+
+/// AniList's sign-in, as on the Android TV app's phone page: AniList has no code to enter on a TV,
+/// so the viewer signs in on their phone (by QR code), copies the token AniList then shows, and
+/// pastes it here, from the phone's Apple TV keyboard.
+struct AniListSignInView: View {
+    let onConnected: () -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var token = ""
+    @State private var message: String?
+    @State private var connecting = false
+
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Connect AniList").font(.title.bold())
+            HStack(spacing: 80) {
+                if let image = QRCode.image(for: store.kit.aniListSignInUrl) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 360, height: 360)
+                        .padding(20)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("1. Scan the code with your phone, sign in to AniList and approve Fetch.")
+                    Text("2. AniList shows a long token. Copy all of it.")
+                    Text("3. Select the field below. Your iPhone offers the Apple TV keyboard: paste the token there.")
+                    TextField("Token from AniList", text: $token)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(connecting)
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 900, alignment: .leading)
+            }
+            if let message {
+                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+            }
+            HStack(spacing: 40) {
+                Button(connecting ? "Connecting…" : "Connect") { Task { await connect() } }
+                    .disabled(connecting || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Cancel") { dismiss() }
+            }
+        }
+        .padding(80)
+    }
+
+    private func connect() async {
+        connecting = true
+        message = nil
+        defer { connecting = false }
+        do {
+            _ = try await store.kit.connectAniList(token: token)
+            dismiss()
+            onConnected()
+        } catch is CancellationError {
+            return
+        } catch {
+            message = error.localizedDescription
+        }
     }
 }

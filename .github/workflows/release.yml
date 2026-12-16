@@ -359,7 +359,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # Trakt, Simkl and MDBList read the same repository secrets as the TV and desktop builds; unset,
+      # Trakt, Simkl, MDBList and AniList read the same repository secrets as the TV and desktop builds; unset,
       # the IPA builds without that service in Settings.
       - name: Build the IPA
         env:
@@ -367,6 +367,7 @@ jobs:
           TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
           SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
           MDBLIST_CLIENT_ID: ${{ secrets.MDBLIST_CLIENT_ID }}
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
         run: |
           if [ -z "${TRAKT_CLIENT_ID//[[:space:]]/}" ]; then
             echo "::warning::Secret TRAKT_CLIENT_ID is not set; the Apple TV IPA will have no Trakt."
@@ -376,6 +377,9 @@ jobs:
           fi
           if [ -z "${MDBLIST_CLIENT_ID//[[:space:]]/}" ]; then
             echo "::warning::Secret MDBLIST_CLIENT_ID is not set; the Apple TV IPA will have no MDBList account sign-in."
+          fi
+          if [ -z "${ANILIST_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::warning::Secret ANILIST_CLIENT_ID is not set; the Apple TV IPA will have no AniList."
           fi
           brew install xcodegen
           tvos/build-ipa.sh

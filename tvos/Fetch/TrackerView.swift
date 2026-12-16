@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A tracking service a profile can connect, as on the Android TV app.
 enum Tracker: String, Identifiable {
-    case trakt, simkl
+    case trakt, simkl, mdblist
 
     var id: String { rawValue }
 
@@ -11,23 +11,53 @@ enum Tracker: String, Identifiable {
         switch self {
         case .trakt: "Trakt"
         case .simkl: "Simkl"
+        case .mdblist: "MDBList"
         }
     }
 
     /// The QR code's address. Trakt's activation page takes the code in its address, as the
     /// Android TV app's QR does; nothing documents a Simkl page that does, so its QR opens the
-    /// PIN page and the code is typed there.
+    /// PIN page and the code is typed there. MDBList's device page takes it as `user_code`.
     func qrAddress(for code: TrackerCode) -> String {
         switch self {
-        case .trakt: "https://trakt.tv/activate/\(code.userCode)"
-        case .simkl: code.verificationUrl
+        case .trakt:
+            return "https://trakt.tv/activate/\(code.userCode)"
+        case .simkl:
+            return code.verificationUrl
+        case .mdblist:
+            guard var url = URLComponents(string: code.verificationUrl) else { return code.verificationUrl }
+            url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "user_code", value: code.userCode)]
+            return url.string ?? code.verificationUrl
+        }
+    }
+
+    /// What Settings says it does, connected or not.
+    func footer(connected: Bool) -> String {
+        switch self {
+        case .trakt, .simkl:
+            connected
+                ? "What you watch on this profile scrobbles to \(name). Continue Watching takes \(name)'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV)."
+                : "Connect \(name) to scrobble what you watch and bring your \(name) progress into Continue Watching."
+        case .mdblist:
+            connected
+                ? "Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website."
+                : "Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."
+        }
+    }
+
+    /// What disconnecting stops.
+    var disconnectMessage: String {
+        switch self {
+        case .trakt, .simkl: "This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching."
+        case .mdblist: "Your MDBList watchlist and lists leave Home on this profile."
         }
     }
 }
 
-/// Settings › Trakt or Simkl: connect the open profile, as on the Android TV app. While
-/// connected, what you watch scrobbles to it, "Mark watched" goes to its history, and its resume
-/// points and Next Up fill Continue Watching when it is the profile's watch progress source.
+/// Settings › Trakt, Simkl or MDBList: connect the open profile, as on the Android TV app. While
+/// Trakt or Simkl is connected, what you watch scrobbles to it, "Mark watched" goes to its
+/// history, and its resume points and Next Up fill Continue Watching when it is the profile's
+/// watch progress source; MDBList brings its watchlist and lists to Home and the title pages.
 struct TrackerSection: View {
     let tracker: Tracker
 
@@ -50,15 +80,13 @@ struct TrackerSection: View {
         } header: {
             Text(name)
         } footer: {
-            Text(connected
-                ? "What you watch on this profile scrobbles to \(name). Continue Watching takes \(name)'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV)."
-                : "Connect \(name) to scrobble what you watch and bring your \(name) progress into Continue Watching.")
+            Text(tracker.footer(connected: connected))
         }
         .alert("Disconnect \(name)?", isPresented: $confirmSignOut) {
             Button("Disconnect", role: .destructive) { store.signOut(of: tracker) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching.")
+            Text(tracker.disconnectMessage)
         }
         .fullScreenCover(isPresented: $connecting) {
             TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
@@ -66,8 +94,8 @@ struct TrackerSection: View {
     }
 }
 
-/// A tracker's code sign-in: a code to enter at trakt.tv/activate or simkl.com/pin (or by QR
-/// code), waited for here.
+/// A tracker's code sign-in: a code to enter at trakt.tv/activate, simkl.com/pin or mdblist.com
+/// (or by QR code), waited for here.
 struct TrackerSignInView: View {
     let tracker: Tracker
     let onConnected: () -> Void
@@ -113,6 +141,7 @@ struct TrackerSignInView: View {
             switch tracker {
             case .trakt: _ = try await store.kit.connectTrakt(onCode: onCode)
             case .simkl: _ = try await store.kit.connectSimkl(onCode: onCode)
+            case .mdblist: _ = try await store.kit.connectMdbList(onCode: onCode)
             }
             guard attempt == mine else { return }
             dismiss()

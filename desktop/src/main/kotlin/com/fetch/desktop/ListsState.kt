@@ -54,7 +54,7 @@ enum class ListPrivacy(val apiValue: String, val label: String) {
 /**
  * One list the Library shows as a tab and "Manage lists" offers, as the TV's `LibraryListTab`.
  * [key]: `local:library`, `local:<id>`, `trakt:watchlist`, `trakt:list:<id>`,
- * `simkl:status:<status>`, `mdblist:…` (see [com.fetch.desktop.mdblist.MdbListList.key]) or
+ * `simkl:status:<status>`, `mdblist:…` (see [com.fetch.tv.data.mdblist.MdbListList.key]) or
  * `fetch:list:<id>` (the Fetch website's). Lists in the same [selectionGroup] hold a title at most once (Simkl's
  * statuses); a list that isn't a [membershipDestination] can't be picked by hand (Completed).
  */

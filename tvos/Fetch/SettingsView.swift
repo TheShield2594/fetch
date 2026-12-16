@@ -53,6 +53,7 @@ struct SettingsView: View {
                 }
                 TrackerSection(tracker: .trakt)
                 TrackerSection(tracker: .simkl)
+                TrackerSection(tracker: .mdblist)
                 Section("About") {
                     LabeledContent("Version", value: AddonStore.appVersion)
                     NavigationLink("Open-source licenses") { LicensesView() }

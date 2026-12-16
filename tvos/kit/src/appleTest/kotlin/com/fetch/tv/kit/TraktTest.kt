@@ -435,17 +435,17 @@ class TraktTest {
         assertEquals("movie", rows[0].items[0].type)
         assertEquals(listOf("series"), rows[1].items.map { it.type })
 
-        val membership = answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!
+        val membership = answer<ListMembership>(scope) { kit.traktMembership("tt1", it) }!!
         assertTrue(membership.watchlisted)
         assertEquals(listOf(7L to false), membership.lists.map { it.id to it.contains })
 
         val reads = trakt.reading("sync/watchlist/movies").size
-        val off = answer<TraktMembership>(scope) { kit.setTraktWatchlisted("movie", "tt1", "A Film", false, it) }!!
+        val off = answer<ListMembership>(scope) { kit.setTraktWatchlisted("movie", "tt1", "A Film", false, it) }!!
         assertFalse(off.watchlisted)
         val removed = trakt.to("sync/watchlist/remove").single().json()
         assertEquals("tt1", removed["movies"]!!.jsonArray[0].jsonObject["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
 
-        val listed = answer<TraktMembership>(scope) { kit.setTraktListed(7L, "movie", "tt1", "A Film", true, it) }!!
+        val listed = answer<ListMembership>(scope) { kit.setTraktListed(7L, "movie", "tt1", "A Film", true, it) }!!
         assertTrue(listed.lists.single().contains)
         assertEquals(1, trakt.to("users/me/lists/7/items").size)
 
@@ -564,7 +564,7 @@ class TraktTest {
         trakt.answer = withShelf(trakt.answer)
 
         var rows: List<CatalogRow>? = null
-        var membership: TraktMembership? = null
+        var membership: ListMembership? = null
         kit.traktRows { result, _ -> rows = result }
         kit.traktMembership("tt1") { result, _ -> membership = result }
         scope.testScheduler.advanceUntilIdle()
@@ -605,13 +605,13 @@ class TraktTest {
             if (request.url.endsWith("users/me/lists/7/items")) HttpResponse(201, """{"not_found":{"movies":[{"ids":{"imdb":"tt1"}}]}}""")
             else shelf(request)
         }
-        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+        assertFalse(answer<ListMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
 
         var failure: String? = null
         kit.setTraktListed(7L, "movie", "tt1", "A Film", true) { _, error -> failure = error }
         scope.testScheduler.advanceUntilIdle()
         assertEquals("Trakt doesn't know this title", failure)
-        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+        assertFalse(answer<ListMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
     }
 
     @Test

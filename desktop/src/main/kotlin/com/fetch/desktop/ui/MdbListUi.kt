@@ -189,10 +189,10 @@ fun MdbListPage(state: AppState) {
                 SettingsToggle(
                     list.name,
                     when (list.kind) {
-                        com.fetch.desktop.mdblist.MdbListListKind.STATIC -> if (list.private) "Private list" else "Public list"
-                        com.fetch.desktop.mdblist.MdbListListKind.DYNAMIC -> "Dynamic list (filled by its filters on MDBList)"
-                        com.fetch.desktop.mdblist.MdbListListKind.EXTERNAL -> list.description?.let { tr("External list from %1\$s", it) } ?: "External list"
-                        com.fetch.desktop.mdblist.MdbListListKind.LIKED -> "A list you liked"
+                        com.fetch.tv.data.mdblist.MdbListListKind.STATIC -> if (list.private) "Private list" else "Public list"
+                        com.fetch.tv.data.mdblist.MdbListListKind.DYNAMIC -> "Dynamic list (filled by its filters on MDBList)"
+                        com.fetch.tv.data.mdblist.MdbListListKind.EXTERNAL -> list.description?.let { tr("External list from %1\$s", it) } ?: "External list"
+                        com.fetch.tv.data.mdblist.MdbListListKind.LIKED -> "A list you liked"
                         else -> null
                     },
                     visible

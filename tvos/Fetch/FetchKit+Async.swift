@@ -51,22 +51,48 @@ extension FetchKit {
         try await bridge { completion in self.signInToSimkl(onCode: onCode, completion: completion) }
     }
 
+    /// Connects the open profile to MDBList: [onCode] gets the code to enter at mdblist.com.
+    func connectMdbList(onCode: @escaping (TrackerCode) -> Void) async throws -> TrackerAccountSummary {
+        try await bridge { completion in self.signInToMdbList(onCode: onCode, completion: completion) }
+    }
+
+    /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
+    func loadMdbListRows() async throws -> [CatalogRow] {
+        try await bridge { completion in self.mdbListRows(completion: completion) }
+    }
+
+    func loadMdbListMembership(_ meta: MetaDetail) async throws -> ListMembership {
+        try await bridge { completion in self.mdbListMembership(type: meta.type, id: meta.id, completion: completion) }
+    }
+
+    func watchlistOnMdbList(_ meta: MetaDetail, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setMdbListWatchlisted(type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
+    func listOnMdbList(_ meta: MetaDetail, listId: Int64, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setMdbListListed(listId: listId, type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
     func loadTraktRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.traktRows(completion: completion) }
     }
 
-    func loadTraktMembership(id: String) async throws -> TraktMembership {
+    func loadTraktMembership(id: String) async throws -> ListMembership {
         try await bridge { completion in self.traktMembership(id: id, completion: completion) }
     }
 
-    func watchlistOnTrakt(_ meta: MetaDetail, on: Bool) async throws -> TraktMembership {
+    func watchlistOnTrakt(_ meta: MetaDetail, on: Bool) async throws -> ListMembership {
         try await bridge { completion in
             self.setTraktWatchlisted(type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
         }
     }
 
-    func listOnTrakt(_ meta: MetaDetail, listId: Int64, on: Bool) async throws -> TraktMembership {
+    func listOnTrakt(_ meta: MetaDetail, listId: Int64, on: Bool) async throws -> ListMembership {
         try await bridge { completion in
             self.setTraktListed(listId: listId, type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
         }

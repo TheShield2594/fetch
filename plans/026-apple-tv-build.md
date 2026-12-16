@@ -161,8 +161,16 @@ no code; replacing an API is a separate step from the move.
   - Two small JVM uses moved with them. `HashMap.getOrDefault` became `map[key] ?: 0`.
     `LanguageNames` now has an `expect` `localeDisplayName`: the JVM actual is the old
     `java.util.Locale` code, and the Apple one asks `NSLocale`, whose wording can differ.
-  - The Trakt DTOs still use Moshi, and stay in `jvmMain` with the TV and desktop Trakt
-    clients. They move the same way if phase 3 gives tvOS Trakt.
+  - The Trakt DTOs followed for phase 7 (#1544, item 6), the same way: `@Serializable` in
+    `commonMain`, read and written with `traktJson`, which keeps Moshi's rules and, for request
+    bodies, its writing (defaults in, nulls out). The Android TV app's Trakt Retrofit uses
+    `traktConverterFactory()`. `TraktDtoParityTest` (jvmTest) builds cases from every DTO's own
+    shape (each field missing, null or an awkward value) and holds kotlinx to the frozen Moshi
+    copy (`legacy/trakt`), reading and writing; it allows only the null-in-a-list and bare
+    `null` differences the addon DTOs have.
+  - The desktop's `TraktClient` and the tracking models it returns moved to `commonMain`
+    (`data/tracking`) on `HttpTransport`, so the desktop and the Apple TV share one client. Its
+    Trakt registration is a `TraktConfig`; the desktop makes one from `TrackingCredentials`.
 - [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
   `StreamAutoPlaySelection` wait on this. Needs a Mac or a macOS runner: #1541.
   - Done ahead of it: `StreamTitleParser`, `StreamRanker`, `RankingExplanation` and
@@ -213,7 +221,6 @@ no code; replacing an API is a separate step from the move.
   - What stays in `jvmMain`, on purpose:
     - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
       and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
-    - The Trakt DTOs (Moshi).
     - The java.time wrappers.
     - `RegexGuard` and the eight stream files that use it (2e).
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.

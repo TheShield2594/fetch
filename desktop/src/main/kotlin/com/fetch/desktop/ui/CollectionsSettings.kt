@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.data.tracking.TraktPublicList
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,7 +56,6 @@ import com.fetch.desktop.collections.MediaChoice
 import com.fetch.desktop.collections.PickableCatalog
 import com.fetch.desktop.tmdb.TmdbCollectionSources
 import com.fetch.desktop.tmdb.TmdbSearchHit
-import com.fetch.desktop.tracking.TraktPublicList
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.CollectionFolder

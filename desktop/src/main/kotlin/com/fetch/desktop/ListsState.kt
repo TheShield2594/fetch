@@ -1,13 +1,13 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.tracking.RemoteList
+import com.fetch.tv.data.tracking.TrackedItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.TrackingState.Companion.toLibraryEntry
 import com.fetch.desktop.data.JsonFile
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.tracking.RemoteList
-import com.fetch.desktop.tracking.TrackedItem
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import kotlinx.coroutines.CancellationException

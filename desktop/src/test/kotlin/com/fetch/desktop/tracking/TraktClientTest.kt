@@ -1,5 +1,14 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.RemotePlayback
+import com.fetch.tv.data.tracking.RemoteWatched
+import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.tracking.TokenPoll
+import com.fetch.tv.data.tracking.TrackedItem
+import com.fetch.tv.data.tracking.TrackingAuthException
+import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.tracking.TraktClient
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -9,7 +18,7 @@ import org.junit.Test
 
 class TraktClientTest {
 
-    private fun client(fake: FakeHttp) = TraktClient(fake.client, testCredentials, appVersion = "test")
+    private fun client(fake: FakeHttp) = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test")
 
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
@@ -42,7 +51,7 @@ class TraktClientTest {
     fun `an app without a client secret leaves it out`() = runBlocking {
         val fake = FakeHttp.always(200, """{"access_token":"a2","refresh_token":"r2","expires_in":10,"created_at":5}""")
         val credentials = testCredentials.copy(traktClientSecret = "", traktRedirectUri = "https://example.test/cb")
-        val client = TraktClient(fake.client, credentials, appVersion = "test")
+        val client = TraktClient(OkHttpTransport(fake.client), credentials.trakt, appVersion = "test")
         client.pollDeviceToken("dc")
         client.refresh(testTokens)
         assertEquals(json("""{"code":"dc","client_id":"trakt-id"}"""), json(fake.sent[0].body))

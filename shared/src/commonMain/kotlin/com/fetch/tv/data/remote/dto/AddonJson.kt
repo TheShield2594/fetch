@@ -75,6 +75,17 @@ object MoshiDoubleSerializer : KSerializer<Double> {
     override fun serialize(encoder: Encoder, value: Double) = encoder.encodeDouble(value)
 }
 
+/** Moshi's Float adapter: [MoshiDoubleSerializer]'s number, narrowed; one too big for a Float is refused. */
+object MoshiFloatSerializer : KSerializer<Float> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("addon.Float", PrimitiveKind.FLOAT)
+    override fun deserialize(decoder: Decoder): Float {
+        val number = MoshiDoubleSerializer.deserialize(decoder).toFloat()
+        if (number.isInfinite()) throw SerializationException("JSON forbids NaN and infinities: $number")
+        return number
+    }
+    override fun serialize(encoder: Encoder, value: Float) = encoder.encodeFloat(value)
+}
+
 /** Moshi's `nextLong()`: a whole number, as `12`, `12.0`, `1e1` or `"12"`. */
 object MoshiLongSerializer : KSerializer<Long> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("addon.Long", PrimitiveKind.LONG)

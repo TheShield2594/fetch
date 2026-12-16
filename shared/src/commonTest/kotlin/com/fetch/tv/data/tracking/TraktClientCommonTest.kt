@@ -1,0 +1,114 @@
+package com.fetch.tv.data.tracking
+
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The shared Trakt client on a fake transport, so it runs on every target (the desktop's
+ * `TraktClientTest` covers the rest on OkHttp).
+ */
+class TraktClientCommonTest {
+
+    private class Fake(val answer: (HttpRequest) -> HttpResponse) : HttpTransport {
+        val sent = mutableListOf<HttpRequest>()
+        override suspend fun execute(request: HttpRequest): HttpResponse {
+            sent += request
+            return answer(request)
+        }
+    }
+
+    private val config = TraktConfig(clientId = "trakt-id")
+    private val tokens = TrackingTokens("access-1", "refresh-1", 2_000_000_000L)
+
+    private fun client(fake: Fake) = TraktClient(fake, config, appVersion = "test")
+
+    @Test
+    fun `device sign-in - code then poll statuses`() = runTest {
+        val code = client(Fake {
+            HttpResponse(200, """{"device_code":"dc","user_code":"5055CC52","verification_url":"https://trakt.tv/activate","expires_in":600,"interval":5}""")
+        }).startDeviceAuth()
+        assertEquals(DeviceCode("5055CC52", "https://trakt.tv/activate", "dc", 5, 600), code)
+
+        assertEquals(TokenPoll.Pending, client(Fake { HttpResponse(400, "") }).pollDeviceToken("dc"))
+        assertEquals(TokenPoll.SlowDown, client(Fake { HttpResponse(429, "") }).pollDeviceToken("dc"))
+        assertEquals(TokenPoll.Expired, client(Fake { HttpResponse(410, "") }).pollDeviceToken("dc"))
+        assertEquals(TokenPoll.Denied, client(Fake { HttpResponse(418, "") }).pollDeviceToken("dc"))
+        assertTrue(client(Fake { throw IllegalStateException("offline") }).pollDeviceToken("dc") is TokenPoll.Failed)
+
+        val ok = Fake { HttpResponse(200, """{"access_token":"a","refresh_token":"r","expires_in":10,"created_at":5}""") }
+        assertEquals(TokenPoll.Success(TrackingTokens("a", "r", 15)), client(ok).pollDeviceToken("dc"))
+        val sent = ok.sent.single()
+        assertEquals("https://auth.trakt.tv/oauth/device/token", sent.url)
+        // No secret in this build: the field is left out.
+        assertEquals(Json.parseToJsonElement("""{"code":"dc","client_id":"trakt-id"}"""), Json.parseToJsonElement(sent.body!!))
+        assertNull(sent.headers["Authorization"])
+    }
+
+    @Test
+    fun `every call carries the API key - version and the sign-in`() = runTest {
+        val fake = Fake { HttpResponse(200, """{"user":{"username":"sean"}}""") }
+        assertEquals("sean", client(fake).userName(tokens))
+        val sent = fake.sent.single()
+        assertEquals("GET", sent.method)
+        assertEquals("https://api.trakt.tv/users/settings", sent.url)
+        assertEquals("trakt-id", sent.headers["trakt-api-key"])
+        assertEquals("2", sent.headers["trakt-api-version"])
+        assertEquals("Bearer access-1", sent.headers["Authorization"])
+        assertEquals("Fetch/test", sent.headers["User-Agent"])
+        assertNull(sent.body)
+    }
+
+    @Test
+    fun `an episode scrobbles under its show - and 409 counts as done`() = runTest {
+        val fake = Fake { HttpResponse(409, "") }
+        client(fake).scrobble(tokens, ScrobbleAction.STOP, TrackedItem("tt0903747", TrackedItem.TYPE_SERIES, 1, 2), 92.346f)
+        val sent = fake.sent.single()
+        assertEquals("https://api.trakt.tv/scrobble/stop", sent.url)
+        assertEquals(
+            Json.parseToJsonElement("""{"show":{"ids":{"imdb":"tt0903747"}},"episode":{"season":1,"number":2},"progress":92.35}"""),
+            Json.parseToJsonElement(sent.body!!)
+        )
+    }
+
+    @Test
+    fun `playback reads movies and episodes newest first`() = runTest {
+        val fake = Fake {
+            HttpResponse(
+                200,
+                """[{"progress":10.5,"paused_at":"2015-01-25T22:01:32.000Z","type":"movie","movie":{"title":"Batman Begins","year":2005,"ids":{"imdb":"tt0372784"}}},
+                    {"progress":65.5,"paused_at":"2015-02-25T22:01:32.000Z","type":"episode","episode":{"season":1,"number":3,"title":"Ep"},
+                     "show":{"title":"Breaking Bad","year":2008,"ids":{"imdb":"tt0903747"}}},
+                    {"progress":5,"type":"movie","movie":{"title":"No imdb","ids":{"tmdb":1}}}]"""
+            )
+        }
+        val playback = client(fake).playback(tokens)
+        assertEquals(listOf("tt0903747", "tt0372784"), playback.map { it.item.imdbId })
+        assertEquals(1_424_901_692_000L, playback[0].pausedAtEpochMs)
+        assertEquals(3, playback[0].item.episode)
+    }
+
+    @Test
+    fun `a rejected sign-in throws the auth error`() = runTest {
+        assertFailsWith<TrackingAuthException> { client(Fake { HttpResponse(401, "") }).playback(tokens) }
+        val error = assertFailsWith<TrackingException> { client(Fake { HttpResponse(503, "") }).playback(tokens) }
+        assertEquals(503, error.status)
+    }
+
+    @Test
+    fun `an add to history at a time names it in ISO`() = runTest {
+        val fake = Fake { HttpResponse(201, "{}") }
+        client(fake).addToHistory(tokens, TrackedItem("tt0372784", TrackedItem.TYPE_MOVIE), watchedAtMs = 1_700_000_000_000L)
+        assertEquals(
+            Json.parseToJsonElement("""{"movies":[{"ids":{"imdb":"tt0372784"},"watched_at":"2023-11-14T22:13:20Z"}]}"""),
+            Json.parseToJsonElement(fake.sent.single().body!!)
+        )
+    }
+}

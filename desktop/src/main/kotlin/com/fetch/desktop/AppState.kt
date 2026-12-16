@@ -1,5 +1,6 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.website.api.FetchWebsiteProgress
 import com.fetch.tv.data.website.api.FetchWebsiteException
 import com.fetch.tv.data.website.api.WebsiteProfileLockedException
@@ -64,7 +65,6 @@ import com.fetch.desktop.skip.SegmentType
 import com.fetch.desktop.player.embedded.EmbeddedMpv
 import com.fetch.desktop.player.embedded.LibMpv
 import com.fetch.desktop.skip.SkipPlanner
-import com.fetch.desktop.tracking.ScrobbleAction
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.transformWhile

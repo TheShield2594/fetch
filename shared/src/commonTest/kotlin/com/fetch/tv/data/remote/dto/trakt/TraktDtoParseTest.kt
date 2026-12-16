@@ -1,25 +1,22 @@
 package com.fetch.tv.data.remote.dto.trakt
 
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /**
  * The Trakt DTOs both apps read (#1446), parsed from answers in the shapes Trakt's API documents.
- * Moshi treats a missing field differently from kotlinx (the desktop's library before): a
- * non-null field without a default fails the whole answer, so each test leaves out what Trakt
- * may leave out and checks the parse still holds.
+ * Read with [traktJson], as Moshi read them before (TraktDtoParityTest): a non-null field
+ * without a default fails the whole answer, so each test leaves out what Trakt may leave out and
+ * checks the parse still holds.
  */
 class TraktDtoParseTest {
-    private val moshi = Moshi.Builder().build()
+    private inline fun <reified T> one(json: String): T = traktJson.decodeFromString(serializer<T>(), json)
 
-    private inline fun <reified T> one(json: String): T = moshi.adapter(T::class.java).fromJson(json)!!
-
-    private inline fun <reified T> list(json: String): List<T> =
-        moshi.adapter<List<T>>(Types.newParameterizedType(List::class.java, T::class.java)).fromJson(json)!!
+    private inline fun <reified T> list(json: String): List<T> = traktJson.decodeFromString(ListSerializer(serializer<T>()), json)
 
     @Test
     fun `device code`() {
@@ -30,7 +27,7 @@ class TraktDtoParseTest {
     }
 
     @Test
-    fun `token, with and without its type`() {
+    fun `token with and without its type`() {
         val full = one<TraktTokenResponseDto>(
             """{"access_token":"a","token_type":"bearer","expires_in":7776000,"refresh_token":"r","scope":"public","created_at":1487889741}"""
         )
@@ -50,7 +47,7 @@ class TraktDtoParseTest {
     }
 
     @Test
-    fun `playback, a movie and an episode`() {
+    fun `playback - a movie and an episode`() {
         val items = list<TraktPlaybackItemDto>(
             """[
               {"progress":10.5,"paused_at":"2015-01-25T22:01:32.000Z","id":13,"type":"movie",
@@ -83,7 +80,7 @@ class TraktDtoParseTest {
     }
 
     @Test
-    fun `a list, found by search, with its owner and cover`() {
+    fun `a list found by search with its owner and cover`() {
         val results = list<TraktSearchResultDto>(
             """[{"type":"list","score":1.0,"list":{"name":"Star Wars in machete order","description":"Next time you want…","privacy":"public",
                  "item_count":5,"ids":{"trakt":55,"slug":"star-wars-in-machete-order"},"user":{"username":"sean"},
@@ -98,7 +95,7 @@ class TraktDtoParseTest {
     }
 
     @Test
-    fun `list items, ranked, with full media and images`() {
+    fun `list items ranked with full media and images`() {
         val items = list<TraktListItemDto>(
             """[{"rank":1,"id":101,"listed_at":"2014-06-16T06:07:12.000Z","type":"movie",
                  "movie":{"title":"Star Wars: Episode IV","year":1977,"ids":{"trakt":12,"imdb":"tt0076759","tmdb":11},
@@ -117,7 +114,7 @@ class TraktDtoParseTest {
     }
 
     @Test
-    fun `comments, with and without the optional flags`() {
+    fun `comments with and without the optional flags`() {
         val comments = list<TraktCommentDto>(
             """[{"id":8,"comment":"Great show!","spoiler":false,"review":false,"parent_id":0,"created_at":"2011-03-25T22:35:17.000Z",
                  "likes":0,"user_stats":{"rating":8,"play_count":1,"completed_count":1},"user":{"username":"sean","name":"Sean Rudford","private":false}},

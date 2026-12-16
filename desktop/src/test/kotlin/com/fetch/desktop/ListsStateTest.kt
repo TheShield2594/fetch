@@ -1,13 +1,14 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.TrackedItem
+import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.tracking.FakeHttp
 import com.fetch.desktop.tracking.SimklClient
-import com.fetch.desktop.tracking.TrackedItem
 import com.fetch.desktop.tracking.TrackingAccount
 import com.fetch.desktop.tracking.TrackingAccounts
 import com.fetch.desktop.tracking.TrackingStore
-import com.fetch.desktop.tracking.TraktClient
 import com.fetch.desktop.tracking.testCredentials
 import com.fetch.desktop.tracking.testTokens
 import com.fetch.tv.domain.model.ContentType
@@ -52,7 +53,7 @@ class ListsStateTest {
         }
         val tracking = TrackingState(
             scope, store, testCredentials,
-            trakt = TraktClient(fake.client, testCredentials, appVersion = "test"),
+            trakt = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test"),
             simkl = SimklClient(fake.client, testCredentials, appVersion = "test")
         )
         return ListsState(scope, tracking, localListsFile(dir), { library }, { p, on ->

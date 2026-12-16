@@ -1,5 +1,8 @@
 package com.fetch.desktop.data
 
+import com.fetch.tv.data.tracking.RemotePlayback
+import com.fetch.tv.data.tracking.RemoteWatched
+import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.tv.data.history.FinishedTitle
@@ -9,9 +12,6 @@ import com.fetch.desktop.TrackingService
 import com.fetch.desktop.TrackingState.Companion.nextUp
 import com.fetch.desktop.TrackingState.Companion.toProgressEntry
 import com.fetch.desktop.TrackingState.Companion.videoIds
-import com.fetch.desktop.tracking.RemotePlayback
-import com.fetch.desktop.tracking.RemoteWatched
-import com.fetch.desktop.tracking.TrackedItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

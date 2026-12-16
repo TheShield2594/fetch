@@ -1,5 +1,7 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.TrackingAuthException
+import com.fetch.tv.data.tracking.TrackingException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

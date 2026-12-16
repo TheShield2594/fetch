@@ -1,5 +1,7 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
@@ -108,7 +110,7 @@ class TrackingOptionsTest {
                     """[{"id":9,"comment":"Great","spoiler":true,"likes":4,"user":{"username":"sam"},"user_stats":{"rating":8}},{"id":10,"comment":" "}]"""
             }
         }
-        val client = TraktClient(fake.client, testCredentials, appVersion = "test")
+        val client = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test")
         val related = client.related(null, "tt0111161", isShow = false)
         assertEquals("tt0113277", related.single().id)
         assertEquals("https://walter.trakt.tv/p.jpg", related.single().poster)

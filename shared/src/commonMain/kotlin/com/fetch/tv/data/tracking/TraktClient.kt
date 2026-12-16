@@ -1,6 +1,11 @@
-package com.fetch.desktop.tracking
+package com.fetch.tv.data.tracking
 
-import com.fetch.desktop.AppInfo
+import com.fetch.tv.core.util.epochMillisToIsoInstant
+import com.fetch.tv.core.util.formUrlEncode
+import com.fetch.tv.core.util.parseIsoInstantMillis
+import com.fetch.tv.data.remote.http.HttpRequest
+import com.fetch.tv.data.remote.http.HttpResponse
+import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.dto.trakt.TraktCommentDto
 import com.fetch.tv.data.remote.dto.trakt.TraktDeviceCodeResponseDto
 import com.fetch.tv.data.remote.dto.trakt.TraktIdsDto
@@ -15,38 +20,59 @@ import com.fetch.tv.data.remote.dto.trakt.TraktTokenResponseDto
 import com.fetch.tv.data.remote.dto.trakt.TraktUserSettingsResponseDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedMovieItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
+import com.fetch.tv.data.remote.dto.trakt.traktJson
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.IOException
 import kotlin.math.round
 
 /**
- * Trakt's REST API (v2), mirroring the TV app. Every call needs [TrackingCredentials.traktAvailable].
- * Calls that take [TrackingTokens] throw [TrackingAuthException] on 401 and [TrackingException] on
- * other errors; network failures surface as [IOException]. Items without an IMDb id are skipped.
+ * This app's Trakt API registration: [clientId] (blank: Trakt isn't set up in this build, and its
+ * sign-in is hidden), [clientSecret] (blank for apps registered since Trakt stopped issuing them),
+ * and the [redirectUri] registered with it, which a token refresh must repeat.
+ */
+data class TraktConfig(
+    val clientId: String,
+    val clientSecret: String = "",
+    val redirectUri: String = DEFAULT_REDIRECT_URI,
+) {
+    /** Trakt needs only the client id, as on the TV app. */
+    val available: Boolean get() = clientId.isNotBlank()
+
+    companion object {
+        /** What Trakt apps registered before https redirects were required use, and the TV app's default. */
+        const val DEFAULT_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob"
+    }
+}
+
+/**
+ * Trakt's REST API (v2), mirroring the Android TV app, for the desktop and Apple TV apps. Every call
+ * needs [TraktConfig.available]. Calls that take [TrackingTokens] throw [TrackingAuthException] on
+ * 401 and [TrackingException] on other errors; a failed connection throws what [http] throws.
+ * Items without an IMDb id are skipped. Answers are read into the Android TV app's DTOs with
+ * [traktJson], so every app parses Trakt once (#1446).
  */
 class TraktClient(
-    private val http: OkHttpClient,
-    private val credentials: TrackingCredentials,
+    private val http: HttpTransport,
+    private val config: TraktConfig,
     baseUrl: String = "https://api.trakt.tv/",
     /** Trakt serves OAuth from its auth host, as the TV app does. */
     authBaseUrl: String = "https://auth.trakt.tv/",
-    private val appVersion: String = AppInfo.version,
+    /** Sent as `Fetch/<version>` in the User-Agent. */
+    private val appVersion: String,
 ) {
     private val base = baseUrl.withSlash()
     private val authBase = authBaseUrl.withSlash()
 
     /** Starts the device flow (POST oauth/device/code). */
     suspend fun startDeviceAuth(): DeviceCode {
-        val body = buildJsonObject { put("client_id", credentials.traktClientId) }
+        val body = buildJsonObject { put("client_id", config.clientId) }
         val dto = post(authBase + "oauth/device/code", body, null).requireOk(SERVICE, "sign-in").decodeTrakt<TraktDeviceCodeResponseDto>()
         return DeviceCode(dto.userCode, dto.verificationUrl, dto.deviceCode, dto.interval, dto.expiresIn)
     }
@@ -55,12 +81,14 @@ class TraktClient(
     suspend fun pollDeviceToken(deviceCode: String): TokenPoll {
         val body = buildJsonObject {
             put("code", deviceCode)
-            put("client_id", credentials.traktClientId)
+            put("client_id", config.clientId)
             putClientSecret()
         }
         val result = try {
             post(authBase + "oauth/device/token", body, null)
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             return TokenPoll.Failed("Couldn't reach Trakt")
         }
         return when (result.code) {
@@ -83,9 +111,9 @@ class TraktClient(
         val refreshToken = tokens.refreshToken ?: throw TrackingAuthException("No Trakt refresh token")
         val body = buildJsonObject {
             put("refresh_token", refreshToken)
-            put("client_id", credentials.traktClientId)
+            put("client_id", config.clientId)
             putClientSecret()
-            put("redirect_uri", credentials.traktRedirectUri)
+            put("redirect_uri", config.redirectUri)
             put("grant_type", "refresh_token")
         }
         val result = post(authBase + "oauth/token", body, null)
@@ -95,14 +123,14 @@ class TraktClient(
 
     /** Older Trakt apps have a client secret and must send it; new ones have none, and the field is left out. */
     private fun kotlinx.serialization.json.JsonObjectBuilder.putClientSecret() {
-        if (credentials.traktClientSecret.isNotBlank()) put("client_secret", credentials.traktClientSecret)
+        if (config.clientSecret.isNotBlank()) put("client_secret", config.clientSecret)
     }
 
     /** Revokes the access token (POST oauth/revoke). Best effort: failures are ignored. */
     suspend fun revoke(tokens: TrackingTokens) {
         val body = buildJsonObject {
             put("token", tokens.accessToken)
-            put("client_id", credentials.traktClientId)
+            put("client_id", config.clientId)
             putClientSecret()
         }
         runCatching { post(authBase + "oauth/revoke", body, tokens) }
@@ -177,7 +205,7 @@ class TraktClient(
 
     private suspend fun changeHistory(tokens: TrackingTokens, item: TrackedItem, remove: Boolean, watchedAtMs: Long? = null) {
         // The service's own default is now; only an add at another time names one.
-        val watchedAt = watchedAtMs?.takeIf { !remove }?.let { java.time.Instant.ofEpochMilli(it).toString() }
+        val watchedAt = watchedAtMs?.takeIf { !remove }?.let(::epochMillisToIsoInstant)
         val imdb = item.imdbId.imdbOrNull() ?: return
         val body = when {
             item.isMovie -> buildJsonObject {
@@ -246,12 +274,11 @@ class TraktClient(
             .decodeTrakt<TraktListSummaryDto>().toRemote()
 
     suspend fun updateList(tokens: TrackingTokens, listId: Long, name: String, description: String?, privacy: String) {
-        http.send(request(base + "users/me/lists/$listId", tokens).put(listBody(name, description, privacy).toJsonBody()).build())
-            .requireOk(SERVICE, "list update")
+        send("PUT", base + "users/me/lists/$listId", tokens, listBody(name, description, privacy)).requireOk(SERVICE, "list update")
     }
 
     suspend fun deleteList(tokens: TrackingTokens, listId: Long) {
-        http.send(request(base + "users/me/lists/$listId", tokens).delete().build()).requireOk(SERVICE, "list delete")
+        send("DELETE", base + "users/me/lists/$listId", tokens).requireOk(SERVICE, "list delete")
     }
 
     /** Puts your lists in [listIds]' order (POST users/me/lists/reorder). */
@@ -285,22 +312,22 @@ class TraktClient(
         sortHow: String
     ): TraktListPage {
         val url = "${base}lists/$listId/items/$type?extended=full,images&page=$page&limit=$limit&sort_by=$sortBy&sort_how=$sortHow"
-        val result = http.send(request(url, tokens).get().build()).requireOk(SERVICE, "list")
+        val result = send("GET", url, tokens).requireOk(SERVICE, "list")
         val items = result.decodeTraktList<TraktListItemDto>().mapNotNull { (it.movie?.media() ?: it.show?.media())?.toItem() }
-        return TraktListPage(items, result.headers["X-Pagination-Page-Count"]?.toIntOrNull() ?: page)
+        return TraktListPage(items, result.header("X-Pagination-Page-Count")?.toIntOrNull() ?: page)
     }
 
     /** A list's name, numeric id and cover, by id, slug or address. */
     suspend fun publicList(tokens: TrackingTokens?, listId: String): TraktPublicList? {
-        val result = http.send(request("${base}lists/$listId?extended=full,images", tokens).get().build())
+        val result = send("GET", "${base}lists/$listId?extended=full,images", tokens)
         if (result.code == 404) return null
         return result.requireOk(SERVICE, "list").decodeTrakt<TraktListSummaryDto>().toList()
     }
 
     /** Public lists matching [query] (search/list). */
     suspend fun searchLists(tokens: TrackingTokens?, query: String): List<TraktPublicList> {
-        val q = java.net.URLEncoder.encode(query.trim(), Charsets.UTF_8)
-        return http.send(request("${base}search/list?query=$q&extended=full,images&limit=20", tokens).get().build())
+        val q = formUrlEncode(query.trim())
+        return send("GET", "${base}search/list?query=$q&extended=full,images&limit=20", tokens)
             .requireOk(SERVICE, "list search")
             .decodeTraktList<TraktSearchResultDto>()
             .mapNotNull { it.list?.toList() }
@@ -309,7 +336,7 @@ class TraktClient(
     /** Titles like [imdb] (GET movies|shows/{id}/related), for More like this. */
     suspend fun related(tokens: TrackingTokens?, imdb: String, isShow: Boolean, limit: Int = 20): List<TraktPublicItem> {
         val kind = if (isShow) "shows" else "movies"
-        val result = http.send(request("$base$kind/$imdb/related?extended=full,images&limit=$limit", tokens).get().build())
+        val result = send("GET", "$base$kind/$imdb/related?extended=full,images&limit=$limit", tokens)
         if (result.code == 404) return emptyList()
         val ok = result.requireOk(SERVICE, "related")
         val media = if (isShow) ok.decodeTraktList<TraktShowDto>().map { it.media() } else ok.decodeTraktList<TraktMovieDto>().map { it.media() }
@@ -319,7 +346,7 @@ class TraktClient(
     /** The most liked comments on [imdb] (GET movies|shows/{id}/comments/likes), as the TV's comments row. */
     suspend fun comments(tokens: TrackingTokens?, imdb: String, isShow: Boolean, limit: Int = 20): List<TraktComment> {
         val kind = if (isShow) "shows" else "movies"
-        val result = http.send(request("$base$kind/$imdb/comments/likes?limit=$limit&extended=full", tokens).get().build())
+        val result = send("GET", "$base$kind/$imdb/comments/likes?limit=$limit&extended=full", tokens)
         if (result.code == 404) return emptyList()
         return result.requireOk(SERVICE, "comments").decodeTraktList<TraktCommentDto>().mapNotNull { it.toComment() }
     }
@@ -330,20 +357,20 @@ class TraktClient(
         put("privacy", privacy)
     }
 
-    private suspend fun get(path: String, tokens: TrackingTokens): HttpResult =
-        http.send(request(base + path, tokens).get().build())
+    private suspend fun get(path: String, tokens: TrackingTokens): HttpResponse = send("GET", base + path, tokens)
 
-    private suspend fun post(url: String, body: JsonObject, tokens: TrackingTokens?): HttpResult =
-        http.send(request(url, tokens).post(body.toJsonBody()).build())
+    private suspend fun post(url: String, body: JsonObject, tokens: TrackingTokens?): HttpResponse = send("POST", url, tokens, body)
 
-    private fun request(url: String, tokens: TrackingTokens?): Request.Builder {
-        check(credentials.traktAvailable) { "Trakt isn't configured in this build" }
-        return Request.Builder().url(url)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", "Fetch/$appVersion")
-            .header("trakt-api-key", credentials.traktClientId)
-            .header("trakt-api-version", "2")
-            .apply { tokens?.let { header("Authorization", "Bearer ${it.accessToken}") } }
+    private suspend fun send(method: String, url: String, tokens: TrackingTokens?, body: JsonObject? = null): HttpResponse {
+        check(config.available) { "Trakt isn't configured in this build" }
+        val headers = buildMap {
+            put("User-Agent", "Fetch/$appVersion")
+            put("trakt-api-key", config.clientId)
+            put("trakt-api-version", "2")
+            tokens?.let { put("Authorization", "Bearer ${it.accessToken}") }
+        }
+        // A body is JSON and says so; a GET has none, as the Android TV app's Retrofit sends it.
+        return http.execute(HttpRequest(method, url, headers, body?.toString(), "application/json"))
     }
 
     internal companion object {
@@ -377,14 +404,23 @@ class TraktClient(
     }
 }
 
-/** Trakt's JSON, read into the TV app's DTOs (:shared), so the two apps parse it once (#1446). */
-private val traktMoshi: Moshi = Moshi.Builder().build()
+/** Throws [TrackingAuthException] on 401 and [TrackingException] on any other failure. */
+private fun HttpResponse.requireOk(service: String, what: String): HttpResponse {
+    if (code == 401) throw TrackingAuthException("$service rejected the sign-in")
+    if (!isSuccessful) throw TrackingException("$service $what failed (HTTP $code)", code)
+    return this
+}
 
-private inline fun <reified T> HttpResult.decodeTrakt(): T =
-    traktMoshi.adapter(T::class.java).fromJson(body) ?: throw TrackingException("Trakt sent an empty answer", code)
+private inline fun <reified T> HttpResponse.decodeTrakt(): T =
+    if (body.isBlank()) throw TrackingException("Trakt sent an empty answer", code)
+    else traktJson.decodeFromString(serializer<T>(), body)
 
-private inline fun <reified T> HttpResult.decodeTraktList(): List<T> =
-    traktMoshi.adapter<List<T>>(Types.newParameterizedType(List::class.java, T::class.java)).fromJson(body).orEmpty()
+private inline fun <reified T> HttpResponse.decodeTraktList(): List<T> =
+    if (body.isBlank()) emptyList() else traktJson.decodeFromString(ListSerializer(serializer<T>()), body)
+
+private fun parseIsoEpochMs(value: String?): Long? = value?.takeIf { it.isNotBlank() }?.let(::parseIsoInstantMillis)
+
+private fun String?.imdbOrNull(): String? = this?.trim()?.takeIf { it.startsWith("tt") }
 
 private fun TraktTokenResponseDto.toTokens(): TrackingTokens = TrackingTokens(accessToken, refreshToken, createdAt + expiresIn)
 

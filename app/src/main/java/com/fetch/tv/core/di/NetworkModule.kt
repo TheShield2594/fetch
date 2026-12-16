@@ -7,6 +7,7 @@ import com.fetch.tv.core.network.NoDelaySocketFactory
 import com.fetch.tv.core.network.SharedHttpClient
 import com.fetch.tv.data.remote.api.AddonApi
 import com.fetch.tv.data.remote.api.addonConverterFactory
+import com.fetch.tv.data.remote.api.traktConverterFactory
 import com.fetch.tv.data.remote.api.AniSkipApi
 import com.fetch.tv.data.remote.api.AnimeSkipApi
 import com.fetch.tv.data.remote.api.GitHubReleaseApi
@@ -292,13 +293,13 @@ object NetworkModule {
     @Singleton
     @Named("trakt")
     fun provideTraktRetrofit(
-        @Named("trakt") okHttpClient: OkHttpClient,
-        moshi: Moshi
+        @Named("trakt") okHttpClient: OkHttpClient
     ): Retrofit =
         Retrofit.Builder()
             .baseUrl(BuildConfig.TRAKT_API_URL.ifBlank { "https://api.trakt.tv/" })
             .client(okHttpClient)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            // The Trakt DTOs are kotlinx.serialization classes, shared with the desktop and tvOS (plan 026).
+            .addConverterFactory(traktConverterFactory())
             .build()
 
     @Provides

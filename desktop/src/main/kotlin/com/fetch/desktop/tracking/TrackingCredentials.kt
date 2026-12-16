@@ -1,5 +1,7 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.TraktClient
+import com.fetch.tv.data.tracking.TraktConfig
 import java.util.Properties
 
 /**
@@ -20,6 +22,9 @@ data class TrackingCredentials(
      */
     val traktAvailable: Boolean get() = traktClientId.isNotBlank()
 
+    /** The Trakt registration as the shared [TraktClient] takes it. */
+    val trakt: TraktConfig get() = TraktConfig(traktClientId, traktClientSecret, traktRedirectUri)
+
     /** Simkl's PIN flow needs only the client id. */
     val simklAvailable: Boolean get() = simklClientId.isNotBlank()
 
@@ -27,7 +32,7 @@ data class TrackingCredentials(
         private const val DEFAULT_SIMKL_APP_NAME = "fetch"
 
         /** What Trakt apps registered before https redirects were required use, and the TV app's default. */
-        const val DEFAULT_TRAKT_REDIRECT_URI = "urn:ietf:wg:oauth:2.0:oob"
+        const val DEFAULT_TRAKT_REDIRECT_URI = TraktConfig.DEFAULT_REDIRECT_URI
 
         /**
          * Reads `/fetch-desktop.properties` from the classpath, falling back to the environment

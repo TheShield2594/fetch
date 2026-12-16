@@ -158,15 +158,15 @@ class SimklTest {
         assertEquals("sam", kit.simklAccount()!!.userName)
         assertNull(kit.traktAccount())
         assertEquals(3, http.simkl("oauth/pin/ABCDE").size)
-        // Kept as simkl.<slot>, beside Trakt's trakt.<slot>, which keeps its format.
-        assertNotNull(secrets.values["simkl.0"])
+        // Kept as simkl.<slot> (the primary profile is slot 1), beside Trakt's trakt.<slot>, which keeps its format.
+        assertNotNull(secrets.values["simkl.1"])
         signInToTrakt(scope, kit)
-        assertTrue(secrets.values["trakt.0"]!!.contains("\"refreshToken\":\"refresh-1\""))
+        assertTrue(secrets.values["trakt.1"]!!.contains("\"refreshToken\":\"refresh-1\""))
         assertEquals("sean", kit.traktAccount()!!.userName)
 
         kit.signOutOfSimkl()
         assertNull(kit.simklAccount())
-        assertNull(secrets.values["simkl.0"])
+        assertNull(secrets.values["simkl.1"])
         assertEquals("sean", kit.traktAccount()!!.userName)
     }
 

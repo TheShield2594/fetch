@@ -175,26 +175,6 @@ internal fun parseMalAnimeList(json: JSONObject): List<AnimeListEntry> {
     }
 }
 
-internal fun malStatusOf(value: String?, rewatching: Boolean): AnimeListStatus? {
-    if (rewatching) return AnimeListStatus.REPEATING
-    return when (value) {
-        "watching" -> AnimeListStatus.CURRENT
-        "completed" -> AnimeListStatus.COMPLETED
-        "on_hold" -> AnimeListStatus.PAUSED
-        "dropped" -> AnimeListStatus.DROPPED
-        "plan_to_watch" -> AnimeListStatus.PLANNING
-        else -> null
-    }
-}
-
-internal fun malStatusName(status: AnimeListStatus): String = when (status) {
-    AnimeListStatus.CURRENT, AnimeListStatus.REPEATING -> "watching"
-    AnimeListStatus.COMPLETED -> "completed"
-    AnimeListStatus.PAUSED -> "on_hold"
-    AnimeListStatus.DROPPED -> "dropped"
-    AnimeListStatus.PLANNING -> "plan_to_watch"
-}
-
 /** Epoch seconds of MAL's ISO-8601 time, or 0. */
 internal fun parseMalTime(value: String?): Long {
     val text = value?.trim().orEmpty()

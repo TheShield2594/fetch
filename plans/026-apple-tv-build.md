@@ -591,7 +591,15 @@ exists there.
   - `AccountLink` takes a token sign-in (`signInWithTokens`), and a token past its end with
     nothing to renew it reads as signed out.
   - Not yet: importing the AniList list into Fetch.
-  MyAnimeList follows.
+- [x] **MyAnimeList** (#1544, item 6). Settings connects MyAnimeList by its PKCE sign-in, begun
+  by a QR code whose link carries the verifier and finished with the code pasted from the
+  callback page (`MAL_CLIENT_ID`, `MAL_REDIRECT_URI`), as the Android TV's phone page does.
+  Finishing an anime episode moves the entry forward; the sign-in renews before it expires.
+  - `malStatusOf`, `malStatusName` and `parseMalCallback` moved to `:shared` (same package; the
+    app uses them unchanged). `MalClient` (on `HttpTransport`) is new there.
+  - AniList and MyAnimeList share one `AnimeEntryLookup` in the kit.
+  - The callback page's wording also names the Apple TV.
+  - Not yet: importing the MyAnimeList list into Fetch.
 
 ### Player
 

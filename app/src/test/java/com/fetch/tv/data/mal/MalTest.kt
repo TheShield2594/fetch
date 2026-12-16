@@ -1,6 +1,5 @@
 package com.fetch.tv.data.mal
 
-import com.fetch.tv.core.server.parseMalCallback
 import com.fetch.tv.core.tracking.buildAnimeListSnapshot
 import com.fetch.tv.data.anime.AnimeListStatus
 import org.json.JSONObject

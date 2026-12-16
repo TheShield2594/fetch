@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A tracking service a profile can connect, as on the Android TV app.
 enum Tracker: String, Identifiable {
-    case trakt, simkl, mdblist, anilist
+    case trakt, simkl, mdblist, anilist, mal
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum Tracker: String, Identifiable {
         case .simkl: "Simkl"
         case .mdblist: "MDBList"
         case .anilist: "AniList"
+        case .mal: "MyAnimeList"
         }
     }
 
@@ -23,7 +24,7 @@ enum Tracker: String, Identifiable {
         switch self {
         case .trakt:
             return "https://trakt.tv/activate/\(code.userCode)"
-        case .simkl, .anilist:
+        case .simkl, .anilist, .mal:
             return code.verificationUrl
         case .mdblist:
             guard var url = URLComponents(string: code.verificationUrl) else { return code.verificationUrl }
@@ -43,19 +44,23 @@ enum Tracker: String, Identifiable {
             connected
                 ? "Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website."
                 : "Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."
-        case .anilist:
+        case .anilist, .mal:
             connected
-                ? "Finishing an anime episode on this profile moves its AniList entry forward. AniList never changes Continue Watching or watched marks."
-                : "Connect AniList to keep your anime list up to date as you watch."
+                ? "Finishing an anime episode on this profile moves its \(name) entry forward. \(name) never changes Continue Watching or watched marks."
+                : "Connect \(name) to keep your anime list up to date as you watch."
         }
     }
+
+    /// AniList and MyAnimeList have no code to enter on a TV: the viewer signs in on their phone
+    /// and pastes what the service shows back here.
+    var pastesSignIn: Bool { self == .anilist || self == .mal }
 
     /// What disconnecting stops.
     var disconnectMessage: String {
         switch self {
         case .trakt, .simkl: "This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching."
         case .mdblist: "Your MDBList watchlist and lists leave Home on this profile."
-        case .anilist: "What this profile watches stops updating your AniList list."
+        case .anilist, .mal: "What this profile watches stops updating your \(name) list."
         }
     }
 }
@@ -95,8 +100,8 @@ struct TrackerSection: View {
             Text(tracker.disconnectMessage)
         }
         .fullScreenCover(isPresented: $connecting) {
-            if tracker == .anilist {
-                AniListSignInView { Task { await store.didConnect(tracker) } }
+            if tracker.pastesSignIn {
+                PasteSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
             } else {
                 TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
             }
@@ -152,7 +157,7 @@ struct TrackerSignInView: View {
             case .trakt: _ = try await store.kit.connectTrakt(onCode: onCode)
             case .simkl: _ = try await store.kit.connectSimkl(onCode: onCode)
             case .mdblist: _ = try await store.kit.connectMdbList(onCode: onCode)
-            case .anilist: return // Signs in with a token: AniListSignInView.
+            case .anilist, .mal: return // Signed in by pasting: PasteSignInView.
             }
             guard attempt == mine else { return }
             dismiss()
@@ -196,23 +201,27 @@ struct TrackerSignInView: View {
     }
 }
 
-/// AniList's sign-in, as on the Android TV app's phone page: AniList has no code to enter on a TV,
-/// so the viewer signs in on their phone (by QR code), copies the token AniList then shows, and
-/// pastes it here, from the phone's Apple TV keyboard.
-struct AniListSignInView: View {
+
+/// AniList's and MyAnimeList's sign-in, as on the Android TV app's phone page. Neither has a code
+/// to enter on a TV, so the viewer signs in on their phone (by QR code), copies what the service
+/// then shows (AniList's token, or the code on Fetch's MyAnimeList page) and pastes it here, from
+/// the iPhone's Apple TV keyboard.
+struct PasteSignInView: View {
+    let tracker: Tracker
     let onConnected: () -> Void
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
-    @State private var token = ""
+    @State private var address: String?
+    @State private var pasted = ""
     @State private var message: String?
     @State private var connecting = false
 
     var body: some View {
         VStack(spacing: 40) {
-            Text("Connect AniList").font(.title.bold())
+            Text("Connect \(tracker.name)").font(.title.bold())
             HStack(spacing: 80) {
-                if let image = QRCode.image(for: store.kit.aniListSignInUrl) {
+                if let address, let image = QRCode.image(for: address) {
                     Image(uiImage: image)
                         .interpolation(.none)
                         .resizable()
@@ -222,10 +231,10 @@ struct AniListSignInView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("1. Scan the code with your phone, sign in to AniList and approve Fetch.")
-                    Text("2. AniList shows a long token. Copy all of it.")
-                    Text("3. Select the field below. Your iPhone offers the Apple TV keyboard: paste the token there.")
-                    TextField("Token from AniList", text: $token)
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Text("\(index + 1). \(step)")
+                    }
+                    TextField(fieldLabel, text: $pasted)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .disabled(connecting)
@@ -238,11 +247,39 @@ struct AniListSignInView: View {
             }
             HStack(spacing: 40) {
                 Button(connecting ? "Connecting…" : "Connect") { Task { await connect() } }
-                    .disabled(connecting || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(connecting || pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Cancel") { dismiss() }
             }
         }
         .padding(80)
+        .onAppear { refreshAddress() }
+    }
+
+    private var fieldLabel: String {
+        tracker == .mal ? "Code from the sign-in page" : "Token from AniList"
+    }
+
+    private var steps: [String] {
+        switch tracker {
+        case .mal:
+            [
+                "Scan the code with your phone, sign in to MyAnimeList and choose Allow.",
+                "A Fetch page shows a sign-in code. Tap Copy code.",
+                "Select the field below. Your iPhone offers the Apple TV keyboard: paste the code there straight away, as it expires in minutes.",
+            ]
+        default:
+            [
+                "Scan the code with your phone, sign in to AniList and approve Fetch.",
+                "AniList shows a long token. Copy all of it.",
+                "Select the field below. Your iPhone offers the Apple TV keyboard: paste the token there.",
+            ]
+        }
+    }
+
+    /// The QR code's address. MyAnimeList's carries this sign-in's one-time secret, so the kit
+    /// makes a new one once the last has expired.
+    private func refreshAddress() {
+        address = tracker == .mal ? store.kit.malSignInUrl() : store.kit.aniListSignInUrl
     }
 
     private func connect() async {
@@ -250,13 +287,19 @@ struct AniListSignInView: View {
         message = nil
         defer { connecting = false }
         do {
-            _ = try await store.kit.connectAniList(token: token)
+            if tracker == .mal {
+                _ = try await store.kit.connectMal(code: pasted)
+            } else {
+                _ = try await store.kit.connectAniList(token: pasted)
+            }
             dismiss()
             onConnected()
         } catch is CancellationError {
             return
         } catch {
             message = error.localizedDescription
+            // An expired MyAnimeList sign-in gets a new QR code to scan.
+            refreshAddress()
         }
     }
 }

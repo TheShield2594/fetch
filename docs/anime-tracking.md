@@ -83,10 +83,11 @@ needed). Without it, only anime-catalog titles update AniList and MyAnimeList.
 
 ### Apple TV
 
-The Apple TV app has AniList (MyAnimeList not yet), from the same `ANILIST_CLIENT_ID` and
-`SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR code opens AniList's
-sign-in on your phone, and the token is pasted from the iPhone's Apple TV keyboard. See
-[tvos/README.md](../tvos/README.md#anilist).
+The Apple TV app has both, from the same `ANILIST_CLIENT_ID`, `MAL_CLIENT_ID`,
+`MAL_REDIRECT_URI` and `SIMKL_CLIENT_ID` repository secrets. It signs in from the TV itself: a QR
+code opens the service's sign-in on your phone, and AniList's token or the MyAnimeList page's code
+is pasted from the iPhone's Apple TV keyboard. See [tvos/README.md](../tvos/README.md#anilist).
+Neither imports your list there yet.
 
 ### Checking a build
 

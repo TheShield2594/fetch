@@ -66,6 +66,10 @@ targets:
         FetchMdbListClientId: "${MDBLIST_CLIENT_ID}"
         # AniList's client id, from ANILIST_CLIENT_ID, likewise. Blank leaves AniList out of Settings.
         FetchAniListClientId: "${ANILIST_CLIENT_ID}"
+        # MyAnimeList's client id, from MAL_CLIENT_ID, likewise, and its callback page, from
+        # MAL_REDIRECT_URI (blank is this repository's GitHub Pages page).
+        FetchMalClientId: "${MAL_CLIENT_ID}"
+        FetchMalRedirectUri: "${MAL_REDIRECT_URI}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

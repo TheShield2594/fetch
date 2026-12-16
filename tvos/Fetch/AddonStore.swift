@@ -48,6 +48,10 @@ final class AddonStore: ObservableObject {
     @Published private(set) var aniListConnected = false
     /// The AniList account's name.
     @Published private(set) var aniListUser: String?
+    /// The open profile is connected to MyAnimeList (a scrobble target).
+    @Published private(set) var malConnected = false
+    /// The MyAnimeList account's name.
+    @Published private(set) var malUser: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -69,6 +73,8 @@ final class AddonStore: ObservableObject {
             simklClientId: Self.buildSetting("FetchSimklClientId"),
             mdbListClientId: Self.buildSetting("FetchMdbListClientId"),
             aniListClientId: Self.buildSetting("FetchAniListClientId"),
+            malClientId: Self.buildSetting("FetchMalClientId"),
+            malRedirectUri: Self.buildSetting("FetchMalRedirectUri"),
             appVersion: Self.appVersion
         )
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
@@ -287,7 +293,7 @@ final class AddonStore: ObservableObject {
         refreshTrackers()
     }
 
-    // MARK: - Trakt, Simkl, MDBList and AniList
+    // MARK: - Trakt, Simkl, MDBList, AniList and MyAnimeList
 
     private var anyTrackerConnected: Bool { traktConnected || simklConnected }
 
@@ -298,6 +304,7 @@ final class AddonStore: ObservableObject {
         case .simkl: kit.simklAvailable
         case .mdblist: kit.mdbListAvailable
         case .anilist: kit.aniListAvailable
+        case .mal: kit.malAvailable
         }
     }
 
@@ -307,6 +314,7 @@ final class AddonStore: ObservableObject {
         case .simkl: simklConnected
         case .mdblist: mdbListConnected
         case .anilist: aniListConnected
+        case .mal: malConnected
         }
     }
 
@@ -317,6 +325,7 @@ final class AddonStore: ObservableObject {
         case .simkl: simklUser
         case .mdblist: mdbListUser
         case .anilist: aniListUser
+        case .mal: malUser
         }
     }
 
@@ -333,6 +342,9 @@ final class AddonStore: ObservableObject {
         let aniList = kit.aniListAccount()
         aniListConnected = aniList != nil
         aniListUser = aniList?.userName
+        let mal = kit.malAccount()
+        malConnected = mal != nil
+        malUser = mal?.userName
     }
 
     /// The open profile just connected a tracker: its Continue Watching and watched marks come in now.
@@ -348,6 +360,7 @@ final class AddonStore: ObservableObject {
         case .simkl: kit.signOutOfSimkl()
         case .mdblist: kit.signOutOfMdbList()
         case .anilist: kit.signOutOfAniList()
+        case .mal: kit.signOutOfMal()
         }
         refreshTrackers()
         continueWatching = kit.continueWatching()

@@ -2,13 +2,15 @@ import FetchShared
 import SwiftUI
 
 /// Continue Watching, the profile's Trakt and MDBList watchlists and lists when they are
-/// connected, then a row for each catalog of the installed addons.
+/// connected, "Recently added" from its media servers, then a row for each catalog of the
+/// installed addons.
 struct HomeView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var path = NavigationPath()
     @State private var rows: [CatalogRow] = []
     @State private var traktRows: [CatalogRow] = []
     @State private var mdbListRows: [CatalogRow] = []
+    @State private var serverRows: [CatalogRow] = []
     @State private var error: String?
     @State private var loading = false
 
@@ -26,7 +28,7 @@ struct HomeView: View {
                             }
                         }
                     }
-                    ForEach(traktRows + mdbListRows + rows, id: \.catalog) { row in
+                    ForEach(traktRows + mdbListRows + serverRows + rows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
@@ -50,6 +52,7 @@ struct HomeView: View {
         .task(id: store.addonsVersion) { await load() }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
+        .task(id: store.mediaServersVersion) { await loadServers() }
         .onAppear {
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
@@ -77,6 +80,17 @@ struct HomeView: View {
         }
         if let loaded = try? await store.kit.loadMdbListRows() {
             mdbListRows = loaded
+        }
+    }
+
+    /// The media server rows fail quietly as well: a server that is off or slow just has none.
+    private func loadServers() async {
+        guard store.phase == .ready, !store.mediaServers.isEmpty else {
+            serverRows = []
+            return
+        }
+        if let loaded = try? await store.kit.loadMediaServerRows() {
+            serverRows = loaded
         }
     }
 

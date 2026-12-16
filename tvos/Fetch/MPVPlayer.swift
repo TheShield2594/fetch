@@ -30,6 +30,10 @@ struct MPVPlayer: View {
     @State private var scrubStreak = 0
     @State private var subtitleStyle = SubtitleStyle.load()
     @State private var subtitleDelay = 0.0
+    /// Addon subtitles already handed to mpv, by link: they show among the file's tracks from then on.
+    @State private var addedAddonSubtitles: Set<String> = []
+    /// Subtitles were chosen, automatically or by you: the automatic choice isn't made again.
+    @State private var subtitlesChosen = false
 
     private enum Focus: Hashable {
         case player
@@ -138,6 +142,10 @@ struct MPVPlayer: View {
         .onChange(of: state.tracks) { _, latest in
             if tracks != nil { tracks = latest }
         }
+        // Subtitles in the profile's language, once the file's tracks are known; an addon still
+        // answering can have them, so the choice may wait for it.
+        .onChange(of: state.tracksLoaded) { _, _ in chooseSubtitles() }
+        .onChange(of: extras.addonSubtitlesLoaded) { _, _ in chooseSubtitles() }
     }
 
     // MARK: - Audio and subtitles
@@ -164,13 +172,16 @@ struct MPVPlayer: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         trackButton(label: "Off", selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
+                            subtitlesChosen = true
                             state.controller?.selectSubtitles(nil)
                         }
                         ForEach(subtitles, id: \.key) { track in
                             trackButton(label: track.label, selected: track.selected, key: track.key) {
+                                subtitlesChosen = true
                                 state.controller?.selectSubtitles(track.id)
                             }
                         }
+                        addonSubtitleRows
                     }
                     .padding(.vertical, 8)
                 }
@@ -183,6 +194,51 @@ struct MPVPlayer: View {
         .padding(.horizontal, 80)
         .padding(.vertical, 40)
         .background(.ultraThinMaterial)
+    }
+
+    /// The addons' subtitles not yet loaded, the profile's languages first. Choosing one loads it
+    /// into mpv, where it joins the file's tracks.
+    @ViewBuilder private var addonSubtitleRows: some View {
+        let waiting = extras.addonSubtitles.filter { !addedAddonSubtitles.contains($0.url) }
+        if !extras.addonSubtitlesLoaded {
+            Text("Asking your addons…").font(.caption).foregroundStyle(.secondary)
+        } else if !waiting.isEmpty {
+            Text("From your addons").font(.headline).foregroundStyle(.secondary).padding(.top, 12)
+        }
+        ForEach(waiting, id: \.url) { subtitle in
+            trackButton(label: "\(subtitle.languageName) · \(subtitle.addonName)", selected: false, key: "addon:" + subtitle.url) {
+                subtitlesChosen = true
+                load(subtitle)
+            }
+        }
+    }
+
+    private func load(_ subtitle: AddonSubtitleSummary) {
+        addedAddonSubtitles.insert(subtitle.url)
+        state.controller?.addSubtitle(url: subtitle.url, title: subtitle.addonName, language: subtitle.language)
+    }
+
+    /// The Android TV's automatic choice: the file's track or an addon's in the profile's
+    /// language, forced ones only when the audio is already in it, or none.
+    private func chooseSubtitles() {
+        guard !subtitlesChosen, state.tracksLoaded else { return }
+        let fileTracks = state.tracks
+            .filter { $0.kind == .subtitle && !$0.isExternal }
+            .map { FileSubtitleTrack(id: Int32($0.id), language: $0.language, forced: $0.isForced) }
+        let audio = state.tracks.first { $0.kind == .audio && $0.selected }?.language
+        let decision = extras.subtitles.decide(
+            fileTracks: fileTracks, audioLanguage: audio,
+            addons: extras.addonSubtitles, addonsLoaded: extras.addonSubtitlesLoaded
+        )
+        if decision.wait { return }
+        subtitlesChosen = true
+        if let addon = decision.addon {
+            load(addon)
+        } else if decision.off {
+            state.controller?.selectSubtitles(nil)
+        } else {
+            state.controller?.selectSubtitles(Int(decision.fileTrackId))
+        }
     }
 
     /// How text subtitles look, kept for every video; and their timing, for this one.
@@ -677,6 +733,11 @@ final class MPVEngine {
         command(text.split(separator: " ").map(String.init))
     }
 
+    /// Loads a subtitle file from [url] as a track of its own, and shows it.
+    func addSubtitle(url: String, title: String, language: String) {
+        command(["sub-add", url, "select", title, language])
+    }
+
     func set(_ name: String, _ value: String) {
         guard let handle else { return }
         var text: UnsafePointer<CChar>? = nil
@@ -875,6 +936,11 @@ final class MPVViewController: UIViewController {
     }
 
     func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
+
+    /// Loads a subtitle file from [url] and shows it.
+    func addSubtitle(url: String, title: String, language: String) {
+        engine?.addSubtitle(url: url, title: title, language: language)
+    }
 
     /// The player is going away: report where it stopped, then shut mpv down.
     func close() {

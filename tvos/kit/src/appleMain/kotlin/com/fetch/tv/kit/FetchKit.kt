@@ -45,6 +45,8 @@ import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
+import com.fetch.tv.core.player.SubtitlePreferences
+import kotlinx.serialization.json.JsonObject
 import com.fetch.tv.core.player.SyncedPlayerExtras
 import com.fetch.tv.data.skip.AniSkipSegments
 import com.fetch.tv.data.skip.AnimeSkipSegments
@@ -1196,6 +1198,28 @@ class FetchKit internal constructor(
         }.orEmpty()
         PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null))
     }
+
+    /**
+     * The profile's subtitle choices for one playback, synced from the website (the Android TV's
+     * defaults while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
+     */
+    fun subtitleSession(deviceLanguage: String): SubtitleSession = SubtitleSession(
+        SubtitlePreferences.from(
+            if (account.isPaired) account.settings(currentSlot).settings else JsonObject(emptyMap()),
+            deviceLanguage,
+        ),
+    )
+
+    /**
+     * The addons' subtitles for [videoId], the profile's languages first ([SubtitleSession]).
+     * A slow or broken addon adds nothing; a title from a media server has none.
+     */
+    fun addonSubtitles(contentId: String, videoId: String, session: SubtitleSession, completion: (List<AddonSubtitleSummary>?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            if (ServerItemRef.isServerId(videoId)) return@run emptyList()
+            val type = metas[contentId]?.rawType ?: if (videoId.contains(':')) "series" else "movie"
+            session.order(addons.subtitlesBySource(installed.values.toList(), type, videoId))
+        }
 
     /**
      * The episode after [videoId] in season and episode order (specials aside), once it has aired;

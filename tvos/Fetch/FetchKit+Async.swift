@@ -81,6 +81,11 @@ extension FetchKit {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
     }
 
+    /// The addons' subtitles for one video, the profile's languages first.
+    func loadAddonSubtitles(contentId: String, videoId: String, session: SubtitleSession) async throws -> [AddonSubtitleSummary] {
+        try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }
+    }
+
     /// Home's MDBList rows: the watchlist, then each list. None while MDBList isn't connected.
     func loadMdbListRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.mdbListRows(completion: completion) }

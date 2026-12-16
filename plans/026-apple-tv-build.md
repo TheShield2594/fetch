@@ -228,8 +228,8 @@ no code; replacing an API is a separate step from the move.
     - The java.time wrappers.
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
   `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
-  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. On Linux,
-  `:shared:compileTestKotlinTvosSimulatorArm64` already checks they compile for it.
+  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. (Linux could compile them for
+  tvOS until RE2's cinterop arrived; it needs macOS, so now only CI's Mac checks tvOS.)
   - The conversion was scripted. JUnit puts an assertion's message first and kotlin.test puts
     it last, so the script split each call's arguments properly (strings, templates, lambdas,
     generics). `@Test(expected)` became `assertFailsWith`.

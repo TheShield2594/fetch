@@ -163,8 +163,9 @@ Tests of `:shared` code go in `shared/src/commonTest`, written with `kotlin.test
 also run on tvOS (plan 026). Two Kotlin/Native rules apply: no JVM API, and no `,`, `(`, `)` or
 `#` in a backticked test name. `:shared:jvmTest` runs them along with the JVM-only tests in
 `shared/src/jvmTest`: tests that read fixture files, mock OkHttp, compare against a JDK API,
-or test code that is still JVM-only. `:shared:compileTestKotlinTvosSimulatorArm64` checks
-that `commonTest` compiles for tvOS, and works on Linux.
+or test code that is still JVM-only. On a Mac, `:shared:tvosSimulatorArm64Test` runs
+`commonTest` on tvOS; Linux can't build the tvOS targets (RE2's cinterop needs macOS), so CI's
+Apple TV workflow checks them.
 
 The Apple TV app lives in `tvos/`; see [`tvos/README.md`](tvos/README.md). It needs a Mac
 to build. CI's **Apple TV** workflow builds its IPA and runs the shared tests on the tvOS

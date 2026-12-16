@@ -267,6 +267,9 @@ object StreamBadgeMatcher {
     }
 
     private fun extractLiteralHint(pattern: String): String? {
+        // ASCII only: lowercase() can change a non-ASCII string's length ("İ" becomes "i̇"),
+        // while the pre-screen compares one char at a time, so a hint could miss a real match.
+        if (pattern.any { it.code >= 128 }) return null
         // For simple patterns without regex metacharacters, use the whole thing.
         val metaChars = "\\[](){}*+?|^$."
         if (pattern.length >= 2 && pattern.none { it in metaChars }) {

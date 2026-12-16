@@ -36,7 +36,50 @@ object RegexGuard {
      */
     fun compile(pattern: String, ignoreCase: Boolean = false): SafeRegex? {
         if (pattern.isBlank() || pattern.length > MAX_PATTERN_LENGTH) return null
-        return compileSafeRegex(pattern, ignoreCase)
+        return compileSafeRegex(pythonNamedGroups(pattern), ignoreCase)
+    }
+
+    /**
+     * [pattern] with each `(?<name>` group opener written `(?P<name>`. The website's RE2JS and
+     * RE2/J take both; the C++ RE2 built for Apple TV only knows `(?P<name>`, so a badge pattern
+     * with `(?<quality>2160p)` would otherwise be dropped there. Lookbehind (`(?<=`, `(?<!`) is
+     * left alone and still refused, and so is anything escaped or inside a character class.
+     */
+    internal fun pythonNamedGroups(pattern: String): String {
+        if ("(?<" !in pattern) return pattern
+        val out = StringBuilder(pattern.length + 4)
+        var inClass = false
+        var i = 0
+        while (i < pattern.length) {
+            val c = pattern[i]
+            when {
+                c == '\\' -> {
+                    out.append(c)
+                    if (i + 1 < pattern.length) out.append(pattern[i + 1])
+                    i += 2
+                    continue
+                }
+                inClass -> if (c == ']') inClass = false
+                c == '[' -> {
+                    inClass = true
+                    out.append(c)
+                    i++
+                    // A `]` first in the class (after an optional `^`) is a literal.
+                    if (i < pattern.length && pattern[i] == '^') { out.append('^'); i++ }
+                    if (i < pattern.length && pattern[i] == ']') { out.append(']'); i++ }
+                    continue
+                }
+                pattern.startsWith("(?<", i) && i + 3 < pattern.length &&
+                    (pattern[i + 3].isLetter() || pattern[i + 3] == '_') -> {
+                    out.append("(?P<")
+                    i += 3
+                    continue
+                }
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
     }
 
     /**

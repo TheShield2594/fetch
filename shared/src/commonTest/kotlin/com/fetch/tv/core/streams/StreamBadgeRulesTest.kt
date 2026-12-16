@@ -185,6 +185,38 @@ class StreamBadgeRulesTest {
         assertEquals(listOf("Dolby Vision", "Atmos"), badges.map { it.name })
     }
 
+    @Test
+    fun `named groups and text past ASCII still find their badge`() {
+        val stream = Stream(
+            name = "Movie 2160p İİ",
+            title = "Movie",
+            description = null,
+            url = "https://example.com/movie.mkv",
+            ytId = null,
+            infoHash = null,
+            fileIdx = null,
+            externalUrl = null,
+            behaviorHints = null,
+            addonName = "Addon",
+            addonLogo = null
+        )
+        val rules = StreamBadgeRules(
+            imports = listOf(
+                StreamBadgeImport(
+                    sourceUrl = "https://example.com/badges.json",
+                    filters = listOf(
+                        StreamBadgeFilter(name = "4K", pattern = "(?<quality>2160p)"),
+                        StreamBadgeFilter(name = "Dotted", pattern = "İİ")
+                    )
+                )
+            )
+        )
+
+        val badges = StreamBadgeMatcher.matchedBadges(stream, StreamBadgeMatcher.compile(rules))
+
+        assertEquals(listOf("4K", "Dotted"), badges.map { it.name })
+    }
+
     private fun badgeImport(
         sourceUrl: String,
         active: Boolean,

@@ -45,6 +45,18 @@ class RegexGuardTest {
     }
 
     @Test
+    fun `both named group spellings compile and lookbehind stays refused`() {
+        assertTrue(RegexGuard.compile("(?<quality>2160p)")!!.containsMatchIn("Movie 2160p"))
+        assertTrue(RegexGuard.compile("(?P<quality>2160p)")!!.containsMatchIn("Movie 2160p"))
+        assertNull(RegexGuard.compile("(?<=x)HDR"))
+        assertNull(RegexGuard.compile("(?<!x)HDR"))
+        assertEquals("(?P<q>a)", RegexGuard.pythonNamedGroups("(?<q>a)"))
+        assertEquals("\\(?<q>a", RegexGuard.pythonNamedGroups("\\(?<q>a"))
+        assertEquals("[(?<q>]x", RegexGuard.pythonNamedGroups("[(?<q>]x"))
+        assertEquals("[]](?P<q>a)", RegexGuard.pythonNamedGroups("[]](?<q>a)"))
+    }
+
+    @Test
     fun `badge filters RE2 can't compile are skipped and the others still match`() {
         val rules = StreamBadgeRules(
             imports = listOf(

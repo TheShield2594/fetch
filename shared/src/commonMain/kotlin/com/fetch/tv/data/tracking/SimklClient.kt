@@ -167,7 +167,7 @@ class SimklClient(
                     }
                     continue
                 }
-                entry.media?.title?.takeIf { it.isNotBlank() }?.let { showTitles.putIfAbsent(imdb, it) }
+                entry.media?.title?.takeIf { it.isNotBlank() }?.let { if (imdb !in showTitles) showTitles[imdb] = it }
                 for (season in entry.seasons.orEmpty()) for (ep in season.episodes.orEmpty()) {
                     if (ep.watchedAt == null) continue
                     val s = ep.tvdb?.season ?: season.number ?: continue

@@ -468,7 +468,7 @@ class TraktTest {
         var failure: String? = null
         kit.setTraktWatchlisted("movie", "tt1", "A Film", true) { _, error -> failure = error }
         scope.testScheduler.advanceUntilIdle()
-        assertEquals(FetchKit.NOT_CONNECTED, failure)
+        assertEquals("Connect Trakt in Settings first", failure)
         assertTrue(trakt.reading("sync/watchlist").isEmpty())
     }
 

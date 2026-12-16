@@ -355,8 +355,9 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 ## Phase 4 — tvOS targets and the XCFramework
 
 1. ~~Add `tvosArm64()` and `tvosSimulatorArm64()` to `:shared`, Mac only.~~ Done in phase 2,
-   on every host: Kotlin compiles Apple libraries on Linux, and only linking and the tvOS tests
-   need a Mac. Phase 2 needed them early. With the JVM target alone, `commonMain` is compiled
+   on every host at the time: Kotlin compiled Apple libraries on Linux, and only linking and the
+   tvOS tests needed a Mac. Since RE2's cinterop (#1541) they build on a Mac only. Phase 2
+   needed them early. With the JVM target alone, `commonMain` is compiled
    only for the JVM, so nothing stops a JVM-only API landing there. Only the framework and
    link tasks below should be Mac-only.
 2. Produce `FetchShared.xcframework` with the Kotlin `XCFramework` DSL. Export only a narrow

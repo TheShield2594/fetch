@@ -43,7 +43,8 @@ object RegexGuard {
      * [pattern] with each `(?<name>` group opener written `(?P<name>`. The website's RE2JS and
      * RE2/J take both; the C++ RE2 built for Apple TV only knows `(?P<name>`, so a badge pattern
      * with `(?<quality>2160p)` would otherwise be dropped there. Lookbehind (`(?<=`, `(?<!`) is
-     * left alone and still refused, and so is anything escaped or inside a character class.
+     * left alone and still refused, and so is anything escaped, quoted (`\Q…\E`) or inside a
+     * character class.
      */
     internal fun pythonNamedGroups(pattern: String): String {
         if ("(?<" !in pattern) return pattern
@@ -53,6 +54,13 @@ object RegexGuard {
         while (i < pattern.length) {
             val c = pattern[i]
             when {
+                // \Q…\E is literal text (to the end when there is no \E): copied as it is.
+                pattern.startsWith("\\Q", i) -> {
+                    val end = pattern.indexOf("\\E", i + 2).let { if (it < 0) pattern.length else it + 2 }
+                    out.append(pattern, i, end)
+                    i = end
+                    continue
+                }
                 c == '\\' -> {
                     out.append(c)
                     if (i + 1 < pattern.length) out.append(pattern[i + 1])

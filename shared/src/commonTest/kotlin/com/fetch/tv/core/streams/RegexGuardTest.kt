@@ -54,6 +54,10 @@ class RegexGuardTest {
         assertEquals("\\(?<q>a", RegexGuard.pythonNamedGroups("\\(?<q>a"))
         assertEquals("[(?<q>]x", RegexGuard.pythonNamedGroups("[(?<q>]x"))
         assertEquals("[]](?P<q>a)", RegexGuard.pythonNamedGroups("[]](?<q>a)"))
+        // Quoted text is literal on both engines, so it is left as written.
+        assertEquals("\\Q(?<q>a)\\E(?P<r>b)", RegexGuard.pythonNamedGroups("\\Q(?<q>a)\\E(?<r>b)"))
+        assertEquals("\\Q(?<q>a", RegexGuard.pythonNamedGroups("\\Q(?<q>a"))
+        assertTrue(RegexGuard.compile("\\Q(?<q>\\E")!!.containsMatchIn("x(?<q>y"))
     }
 
     @Test

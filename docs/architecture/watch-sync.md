@@ -199,7 +199,12 @@ to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.
 Up steps on as after a finish), then only the titles whose mark changed go to the website through
 the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
 (and so its queue), and, with Trakt connected, to Trakt's history (`sync/history` or
-`sync/history/remove`). A Trakt write that fails is dropped, as the desktop's is.
+`sync/history/remove`), by the IMDb id the title's page gave. Trakt writes go one batch at a time
+in the order the marks were made (so a quick mark then unmark can't land the other way round), each
+title on its own (one that fails doesn't stop the rest). A Trakt write that fails is dropped, as
+the desktop's is. While one is queued or on its way the Trakt read waits, and a read that a mark
+made by hand overtook isn't merged (the merge only adds watched marks, so it would bring an unmark
+back); Trakt is read again on the next refresh.
 
 ## Known limits (accepted, not bugs)
 

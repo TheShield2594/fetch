@@ -48,7 +48,7 @@ class TraktTest {
     private val nowSec = nowMs / 1000
 
     private val manifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["catalog","meta","stream"],
-        "types":["movie","series"],"idPrefixes":["tt"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
+        "types":["movie","series"],"idPrefixes":["tt","kitsu:"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private val seriesMeta = """{"meta":{"id":"tt9","type":"series","name":"The Show","videos":[
         {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
@@ -68,6 +68,7 @@ class TraktTest {
             when {
                 url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
                 "/meta/movie/" in url -> AddonHttpResponse(200, movieMeta)
+                "/meta/series/kitsu" in url -> AddonHttpResponse(200, seriesMeta.replace("tt9", "kitsu:9").replace(""""type":"series",""", """"type":"series","imdb_id":"tt9","""))
                 "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
                 else -> AddonHttpResponse(200, """{"metas":[]}""")
             }
@@ -551,5 +552,110 @@ class TraktTest {
         val asked = trakt.sent.size
         assertEquals(emptyList(), answer<List<MetaSummary>>(scope) { kit.traktRelated("movie", "kitsu:1", it) })
         assertEquals(asked, trakt.sent.size)
+    }
+
+    @Test
+    fun `Home and the title page share one Trakt read - and a failed read isn't tried again at once`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        trakt.answer = withShelf(trakt.answer)
+
+        var rows: List<CatalogRow>? = null
+        var membership: TraktMembership? = null
+        kit.traktRows { result, _ -> rows = result }
+        kit.traktMembership("tt1") { result, _ -> membership = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(2, rows?.size)
+        assertTrue(membership!!.watchlisted)
+        assertEquals(1, trakt.reading("sync/watchlist/movies").size)
+
+        val down = FakeTrakt { HttpResponse(503, "") }
+        val other = kit(scope, down)
+        open(scope, other, "movie", "tt1")
+        down.answer = signInAnswers()
+        signIn(scope, other)
+        down.answer = { request -> if ("sync/watchlist" in request.url) HttpResponse(503, "") else signInAnswers()(request) }
+        var failures = 0
+        repeat(2) {
+            other.traktRows { _, error -> if (error != null) failures++ }
+            scope.testScheduler.advanceUntilIdle()
+        }
+        assertEquals(2, failures)
+        assertEquals(1, down.reading("sync/watchlist/movies").size)
+    }
+
+    @Test
+    fun `a title Trakt doesn't know isn't shown as added`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        val shelf = withShelf(trakt.answer)
+        trakt.answer = { request ->
+            if (request.url.endsWith("users/me/lists/7/items")) HttpResponse(201, """{"not_found":{"movies":[{"ids":{"imdb":"tt1"}}]}}""")
+            else shelf(request)
+        }
+        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+
+        var failure: String? = null
+        kit.setTraktListed(7L, "movie", "tt1", "A Film", true) { _, error -> failure = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("Trakt doesn't know this title", failure)
+        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+    }
+
+    @Test
+    fun `an unmark made while Trakt is read isn't undone by that read`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        kit.setWatched("tt1", emptyList(), true)
+        scope.testScheduler.advanceUntilIdle()
+
+        val signIn = trakt.answer
+        trakt.answer = { request ->
+            when {
+                request.url.endsWith("sync/playback") -> HttpResponse(200, "[]")
+                request.url.endsWith("sync/watched/movies") -> {
+                    // Unmarked as Trakt answers with the mark it still had.
+                    kit.setWatched("tt1", emptyList(), false)
+                    HttpResponse(200, """[{"movie":{"title":"A Film","ids":{"imdb":"tt1"}},"last_watched_at":"2023-11-13T12:00:00.000Z"}]""")
+                }
+                request.url.endsWith("sync/watched/shows") -> HttpResponse(200, "[]")
+                else -> signIn(request)
+            }
+        }
+        refresh(scope, kit)
+        assertFalse(answer<MetaDetail>(scope) { kit.meta("movie", "tt1", it) }!!.watched)
+        assertEquals(1, trakt.to("sync/history/remove").size)
+    }
+
+    @Test
+    fun `a season marked by hand sends every episode even when one fails - by the IMDb id its page gave`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "series", "kitsu:9")
+        signIn(scope, kit)
+        val signIn = trakt.answer
+        trakt.answer = { request ->
+            if (request.url.endsWith("sync/history") && "\"number\":1}" in request.body.orEmpty()) HttpResponse(500, "")
+            else signIn(request)
+        }
+
+        kit.setWatched("kitsu:9", listOf("kitsu:9:1:1", "kitsu:9:1:2"), true)
+        scope.testScheduler.advanceUntilIdle()
+        val sent = trakt.to("sync/history").map { it.json()["shows"]!!.jsonArray[0].jsonObject }
+        assertEquals(listOf("tt9", "tt9"), sent.map { it["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content })
+        assertEquals(
+            listOf(1, 2),
+            sent.map { it["seasons"]!!.jsonArray[0].jsonObject["episodes"]!!.jsonArray[0].jsonObject["number"]!!.jsonPrimitive.int }
+        )
     }
 }

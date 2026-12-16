@@ -223,7 +223,9 @@ struct DetailView: View {
                             setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
                         }
                         Button("Mark watched up to here") {
-                            let before = current.episodes.prefix { $0.id != episode.id }.map(\.id)
+                            // Every earlier episode, earlier seasons included; specials only up to a special.
+                            let order = episode.season == 0 ? current.episodes : all.filter { $0.number > 0 }.flatMap(\.episodes)
+                            let before = order.prefix { $0.id != episode.id }.map(\.id)
                             setWatched(meta, videoIds: before + [episode.id], watched: true)
                         }
                     }

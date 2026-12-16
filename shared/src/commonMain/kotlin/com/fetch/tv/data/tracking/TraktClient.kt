@@ -24,9 +24,12 @@ import com.fetch.tv.data.remote.dto.trakt.traktJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.serializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -246,14 +249,18 @@ class TraktClient(
                 .decodeTraktList<TraktListItemDto>()
         }.inRankOrder().mapNotNull { it.toRemote() }
 
-    /** Adds the movie or series to the watchlist, or removes it (POST sync/watchlist[/remove]). */
-    suspend fun setWatchlisted(tokens: TrackingTokens, item: TrackedItem, on: Boolean) {
-        val imdb = item.imdbId.imdbOrNull() ?: return
+    /**
+     * Adds the movie or series to the watchlist, or removes it (POST sync/watchlist[/remove]).
+     * False when Trakt answered an add with the title under `not_found` (it doesn't know it), or it has no IMDb id.
+     */
+    suspend fun setWatchlisted(tokens: TrackingTokens, item: TrackedItem, on: Boolean): Boolean {
+        val imdb = item.imdbId.imdbOrNull() ?: return false
         val body = buildJsonObject {
             putJsonArray(if (item.isMovie) "movies" else "shows") { add(idsObject(imdb)) }
         }
         val path = if (on) "sync/watchlist" else "sync/watchlist/remove"
-        post(base + path, body, tokens).requireOk(SERVICE, "watchlist update")
+        val answer = post(base + path, body, tokens).requireOk(SERVICE, "watchlist update")
+        return !(on && answer.notFound(imdb))
     }
 
     // --- Personal lists (users/me/lists) ---
@@ -287,12 +294,16 @@ class TraktClient(
         post(base + "users/me/lists/reorder", body, tokens).requireOk(SERVICE, "list order")
     }
 
-    /** Adds the movie or series to a list, or takes it off (POST …/items[/remove]). */
-    suspend fun setListed(tokens: TrackingTokens, listId: Long, item: TrackedItem, on: Boolean) {
-        val imdb = item.imdbId.imdbOrNull() ?: return
+    /**
+     * Adds the movie or series to a list, or takes it off (POST …/items[/remove]). False when
+     * Trakt answered an add with the title under `not_found` (it doesn't know it), or it has no IMDb id.
+     */
+    suspend fun setListed(tokens: TrackingTokens, listId: Long, item: TrackedItem, on: Boolean): Boolean {
+        val imdb = item.imdbId.imdbOrNull() ?: return false
         val body = buildJsonObject { putJsonArray(if (item.isMovie) "movies" else "shows") { add(idsObject(imdb)) } }
         val path = "users/me/lists/$listId/items" + if (on) "" else "/remove"
-        post(base + path, body, tokens).requireOk(SERVICE, "list update")
+        val answer = post(base + path, body, tokens).requireOk(SERVICE, "list update")
+        return !(on && answer.notFound(imdb))
     }
 
     // --- Public lists (collection folders, as the TV's TraktPublicListSourceResolver) ---
@@ -405,6 +416,21 @@ class TraktClient(
 }
 
 /** Throws [TrackingAuthException] on 401 and [TrackingException] on any other failure. */
+/** Whether a sync answer lists [imdb] under `not_found`: Trakt didn't know the title. An unreadable answer doesn't. */
+private fun HttpResponse.notFound(imdb: String): Boolean {
+    val notFound = try {
+        traktJson.parseToJsonElement(body).jsonObject["not_found"] as? JsonObject
+    } catch (_: Exception) {
+        null
+    } ?: return false
+    return notFound.values.any { group ->
+        (group as? JsonArray)?.any { entry ->
+            val ids = ((entry as? JsonObject)?.get("ids") as? JsonObject) ?: return@any false
+            (ids["imdb"] as? JsonPrimitive)?.contentOrNull == imdb
+        } == true
+    }
+}
+
 private fun HttpResponse.requireOk(service: String, what: String): HttpResponse {
     if (code == 401) throw TrackingAuthException("$service rejected the sign-in")
     if (!isSuccessful) throw TrackingException("$service $what failed (HTTP $code)", code)

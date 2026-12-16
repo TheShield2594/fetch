@@ -31,6 +31,7 @@ import com.fetch.tv.data.tracking.RemoteListItem
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
 import com.fetch.tv.data.tracking.TrackedItem
+import com.fetch.tv.data.tracking.TrackingTokens
 import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.tv.data.tracking.TraktConfig
 import com.fetch.tv.data.tracking.WatchProgressSourceOption
@@ -57,6 +58,7 @@ import com.fetch.tv.data.website.device.PairingStep
 import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
@@ -239,6 +241,7 @@ class FetchKit internal constructor(
      */
     fun signOutOfTrakt() {
         traktShelf = null
+        shelfRead = null
         val tokens = trakt.signOut(currentSlot) ?: return
         followSource(trackingOptions())
         scope.launch { quietly { trakt.client.revoke(tokens) } }
@@ -246,13 +249,24 @@ class FetchKit internal constructor(
 
     // --- Trakt: watchlist, lists, comments and More like this ---
 
-    /** The open profile's Trakt watchlist and lists, when read (ms) and for which connection. */
-    private var traktShelf: Triple<Long, Int, TraktShelf>? = null
+    /** The open profile's Trakt watchlist and lists as last read, or a read that failed. */
+    private class ShelfCache(val at: Long, val connection: Int, val generation: Int, val shelf: TraktShelf?)
+
+    /** A read of the watchlist and lists under way, which callers for the same connection share. */
+    private class ShelfRead(val connection: Int, val generation: Int, val edits: Int) {
+        lateinit var answer: Deferred<Result<TraktShelf?>>
+    }
+
+    private var traktShelf: ShelfCache? = null
+    private var shelfRead: ShelfRead? = null
+
+    /** Bumped by every watchlist or list change made here, so a read begun before it isn't kept. */
+    private var shelfEdits = 0
 
     /**
      * Home's Trakt rows: the open profile's watchlist, then each of its lists, with the titles
      * that have an IMDb id (how addons find them). None while it isn't connected. Read at most
-     * every five minutes; changes made here show at once.
+     * every five minutes (a read that failed, once a minute); changes made here show at once.
      */
     fun traktRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
         val shelf = shelf(force = false) ?: return@run emptyList()
@@ -274,18 +288,14 @@ class FetchKit internal constructor(
     fun setTraktWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (TraktMembership?, String?) -> Unit): FetchRequest =
         run(completion) {
             val (tracked, item) = traktItem(type, id, name)
-            val slot = currentSlot
-            trakt.withTokens(slot) { trakt.client.setWatchlisted(it, tracked, on) } ?: error(NOT_CONNECTED)
-            editShelf(slot) { it.withWatchlisted(item, on) }.membership(item.imdbId)
+            editShelf({ tokens -> trakt.client.setWatchlisted(tokens, tracked, on) }) { it.withWatchlisted(item, on) }.membership(item.imdbId)
         }
 
     /** Adds [id] to the Trakt list [listId], or takes it off ([on] false). */
     fun setTraktListed(listId: Long, type: String, id: String, name: String, on: Boolean, completion: (TraktMembership?, String?) -> Unit): FetchRequest =
         run(completion) {
             val (tracked, item) = traktItem(type, id, name)
-            val slot = currentSlot
-            trakt.withTokens(slot) { trakt.client.setListed(it, listId, tracked, on) } ?: error(NOT_CONNECTED)
-            editShelf(slot) { it.withListed(listId, item, on) }.membership(item.imdbId)
+            editShelf({ tokens -> trakt.client.setListed(tokens, listId, tracked, on) }) { it.withListed(listId, item, on) }.membership(item.imdbId)
         }
 
     /** Trakt's most liked comments on [id], as the TV shows them; none for a title without an IMDb id. */
@@ -305,36 +315,81 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The open profile's watchlist and lists: as last read unless [force] or five minutes old,
-     * else read now. Null while it isn't connected, or when it was connected to another account
-     * (or another profile opened) as it was read.
+     * The open profile's watchlist and lists: as last read unless [force] or five minutes old
+     * (one minute after a failed read, which fails again until then), else read now, sharing a
+     * read already under way. Null while it isn't connected, or when it was connected to another
+     * account (or another profile opened) as it was read.
      */
     private suspend fun shelf(force: Boolean): TraktShelf? {
         val slot = currentSlot
         if (trakt.account(slot) == null) return null
         val connection = trakt.revision(slot)
         val generation = profileGeneration
-        traktShelf?.let { (at, from, shelf) ->
-            if (!force && from == connection && now() - at < TRAKT_PULL_INTERVAL_MS) return shelf
-        }
-        val read = trakt.withTokens(slot) { tokens ->
-            coroutineScope {
-                val watchlist = async { trakt.client.watchlist(tokens) }
-                val lists = trakt.client.lists(tokens).take(MAX_TRAKT_LISTS)
-                    .map { list -> async { list to trakt.client.listItems(tokens, list.id) } }
-                TraktShelf(watchlist.await(), lists.awaitAll())
+        if (!force) {
+            traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.let { cached ->
+                val age = now() - cached.at
+                if (cached.shelf != null && age < TRAKT_PULL_INTERVAL_MS) return cached.shelf
+                if (cached.shelf == null && age < TRAKT_SHELF_RETRY_MS) error(TRAKT_UNREADABLE)
             }
-        } ?: return null
-        if (generation != profileGeneration || trakt.revision(slot) != connection) return null
-        traktShelf = Triple(now(), connection, read)
-        return read
+        }
+        val pending = shelfRead?.takeIf { it.connection == connection && it.generation == generation && it.edits == shelfEdits }
+            ?: ShelfRead(connection, generation, shelfEdits).also { read ->
+                shelfRead = read
+                read.answer = scope.async { readShelf(slot, read) }
+            }
+        val shelf = pending.answer.await().getOrThrow() ?: return null
+        // Changed here while it was read: what was read is older than what shows.
+        return traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.shelf ?: shelf
     }
 
-    /** [change] made to the shelf as last read, so it shows without reading Trakt again. */
-    private suspend fun editShelf(slot: Int, change: (TraktShelf) -> TraktShelf): TraktShelf {
-        val cached = traktShelf?.takeIf { slot == currentSlot && it.second == trakt.revision(slot) }
-        if (cached != null) return change(cached.third).also { traktShelf = cached.copy(third = it) }
-        return shelf(force = true) ?: error(NOT_CONNECTED)
+    /** Reads the shelf for [read] and keeps it, unless the connection, profile or shelf changed meanwhile. */
+    private suspend fun readShelf(slot: Int, read: ShelfRead): Result<TraktShelf?> {
+        val result = try {
+            Result.success(
+                trakt.withTokens(slot) { tokens ->
+                    coroutineScope {
+                        val watchlist = async { trakt.client.watchlist(tokens) }
+                        val lists = trakt.client.lists(tokens).take(MAX_TRAKT_LISTS)
+                            .map { list -> async { list to trakt.client.listItems(tokens, list.id) } }
+                        TraktShelf(watchlist.await(), lists.awaitAll())
+                    }
+                }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+        if (shelfRead === read) shelfRead = null
+        val current = read.generation == profileGeneration && trakt.revision(slot) == read.connection
+        if (!current) return Result.success(null)
+        when {
+            result.isFailure -> traktShelf = ShelfCache(now(), read.connection, read.generation, null)
+            result.getOrNull() == null -> Unit
+            read.edits == shelfEdits -> traktShelf = ShelfCache(now(), read.connection, read.generation, result.getOrNull())
+        }
+        return result
+    }
+
+    /**
+     * Makes a watchlist or list change on Trakt with [write], then [change]s the shelf as last
+     * read so it shows without reading Trakt again. Fails if Trakt didn't know the title, or if
+     * the profile or its Trakt connection changed before the answer came (the change was made for
+     * the one that asked, so it isn't laid over another's).
+     */
+    private suspend fun editShelf(write: suspend (TrackingTokens) -> Boolean, change: (TraktShelf) -> TraktShelf): TraktShelf {
+        val slot = currentSlot
+        val connection = trakt.revision(slot)
+        val generation = profileGeneration
+        val known = trakt.withTokens(slot, write) ?: error(NOT_CONNECTED)
+        if (!known) error(TRAKT_UNKNOWN_TITLE)
+        shelfEdits++
+        if (slot != currentSlot || generation != profileGeneration || trakt.revision(slot) != connection) error(TRAKT_CHANGED)
+        val cached = traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.shelf
+        if (cached == null) return shelf(force = true) ?: error(NOT_CONNECTED)
+        val edited = change(cached)
+        traktShelf = ShelfCache(traktShelf!!.at, connection, generation, edited)
+        return edited
     }
 
     private fun traktItem(type: String, id: String, name: String): Pair<TrackedItem, RemoteListItem> {
@@ -406,6 +461,7 @@ class FetchKit internal constructor(
         airingChecked.clear()
         traktPulledAt = 0L
         traktShelf = null
+        shelfRead = null
         sourceApplied = false
         tracker = trackerFor(slot)
     }
@@ -846,9 +902,12 @@ class FetchKit internal constructor(
         if (trakt.account(slot) == null) return
         val at = now()
         if (at - traktPulledAt < TRAKT_PULL_INTERVAL_MS) return
+        // A mark made by hand still on its way to Trakt: read once it has been sent.
+        if (traktWriting || traktWrites.isNotEmpty()) return
         // Set before the read, so a Trakt that is down isn't asked again every minute.
         traktPulledAt = at
         val connection = trakt.revision(slot)
+        val marks = traktMarks
         val pulled = try {
             trakt.withTokens(slot) { tokens -> trakt.client.playback(tokens) to trakt.client.watched(tokens) }
         } catch (e: CancellationException) {
@@ -858,6 +917,12 @@ class FetchKit internal constructor(
         }
         // Another profile opened meanwhile: this is the last one's.
         if (generation != profileGeneration) return
+        // A mark made by hand meanwhile: this read may not have it (an unmark would come back,
+        // as the merge only adds watched marks). Read again next time.
+        if (marks != traktMarks) {
+            traktPulledAt = 0L
+            return
+        }
         if (pulled == null || trakt.revision(slot) != connection) {
             // Trakt signed the profile out (or it was disconnected) while it was read: its resume
             // points leave as with a sign-out here. Unreachable, they stay until the next read;
@@ -982,18 +1047,54 @@ class FetchKit internal constructor(
                 scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
             }
             val slot = currentSlot
-            val items = changed.mapNotNull { trackedItem(it) }
+            // Trakt knows the title by its IMDb id, which an addon's own id may not be.
+            val imdb = imdbOf(contentId)
+            val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) } }
             if (items.isNotEmpty() && trakt.account(slot) != null) {
-                scope.launch {
-                    quietly {
-                        trakt.withTokens(slot) { tokens ->
-                            items.forEach { if (watched) trakt.client.addToHistory(tokens, it) else trakt.client.removeFromHistory(tokens, it) }
+                queueTraktWrite {
+                    // One at a time, each on its own: one that fails doesn't stop the rest.
+                    items.forEach { item ->
+                        quietly {
+                            trakt.withTokens(slot) { tokens ->
+                                if (watched) trakt.client.addToHistory(tokens, item) else trakt.client.removeFromHistory(tokens, item)
+                            }
                         }
                     }
                 }
             }
         }
         return meta.toDetail(progress.watched.toSet())
+    }
+
+    /** Trakt history writes from marks made by hand, sent in the order they were made. */
+    private val traktWrites = ArrayDeque<suspend () -> Unit>()
+    private var traktWriting = false
+
+    /**
+     * Bumped when a mark made by hand is queued for Trakt and again when it has been sent: a
+     * Trakt read that began before either is older than what shows, and isn't merged.
+     */
+    private var traktMarks = 0
+
+    private fun queueTraktWrite(write: suspend () -> Unit) {
+        traktWrites.addLast(write)
+        traktMarks++
+        if (traktWriting) return
+        traktWriting = true
+        scope.launch {
+            try {
+                while (true) {
+                    val next = traktWrites.removeFirstOrNull() ?: break
+                    try {
+                        next()
+                    } finally {
+                        traktMarks++
+                    }
+                }
+            } finally {
+                traktWriting = false
+            }
+        }
     }
 
     /** Takes [contentId] off Continue Watching until it is watched again. */
@@ -1078,8 +1179,14 @@ class FetchKit internal constructor(
         /** Lists read for Home and the detail page's list menu, in the profile's own order. */
         const val MAX_TRAKT_LISTS = 20
 
+        /** How soon a watchlist and lists read that failed is tried again. */
+        const val TRAKT_SHELF_RETRY_MS = 60 * 1000L
+
         const val NO_IMDB = "Trakt only knows titles with an IMDb id"
         const val NOT_CONNECTED = "Connect Trakt in Settings first"
+        const val TRAKT_UNREADABLE = "Trakt couldn't be reached. Try again in a minute."
+        const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
+        const val TRAKT_CHANGED = "Trakt was disconnected, or the profile changed, while this was saved"
     }
 }
 

@@ -207,6 +207,8 @@ struct AniListSignInView: View {
     @State private var token = ""
     @State private var message: String?
     @State private var connecting = false
+    /// The connect in flight, cancelled with the view so a late answer can't connect after Cancel.
+    @State private var connectTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 40) {
@@ -237,12 +239,19 @@ struct AniListSignInView: View {
                 Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
-                Button(connecting ? "Connecting…" : "Connect") { Task { await connect() } }
+                Button(connecting ? "Connecting…" : "Connect") {
+                    connectTask?.cancel()
+                    connectTask = Task { await connect() }
+                }
                     .disabled(connecting || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    connectTask?.cancel()
+                    dismiss()
+                }
             }
         }
         .padding(80)
+        .onDisappear { connectTask?.cancel() }
     }
 
     private func connect() async {
@@ -251,6 +260,7 @@ struct AniListSignInView: View {
         defer { connecting = false }
         do {
             _ = try await store.kit.connectAniList(token: token)
+            guard !Task.isCancelled else { return }
             dismiss()
             onConnected()
         } catch is CancellationError {

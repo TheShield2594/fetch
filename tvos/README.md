@@ -130,9 +130,10 @@ it, so then the profile shows as disconnected and you connect again.
 Finishing an anime episode (80% or more) moves its AniList entry forward to that episode, by the
 Android TV's rules: progress only moves forward, the last episode completes the entry, and a
 planned, paused or dropped entry becomes Watching. A title Fetch can't match to an entry is
-skipped. Titles from anime catalogs (`anilist:`, `mal:`, `kitsu:` ids, as the Kitsu addon lists
-them) are matched by their ids; a show listed by IMDb id (Cinemeta) through Simkl's anime
-mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in). The IPA has AniList only
+skipped. Titles with an `anilist:` or `mal:` id are matched by it. Titles known only by a
+`kitsu:` id (as the Kitsu addon lists them) and shows listed by IMDb id (Cinemeta) go through
+Simkl's anime mapping, which needs `SIMKL_CLIENT_ID` in the build (no Simkl sign-in); without it
+they are skipped. The IPA has AniList only
 when it was built with an AniList client id (`ANILIST_CLIENT_ID`, below; see
 [docs/anime-tracking.md](../docs/anime-tracking.md) for registering one).
 

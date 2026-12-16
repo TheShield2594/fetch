@@ -1036,7 +1036,8 @@ class FetchKit internal constructor(
         // AniList hears of a finished episode, by the anime ids the title has or Simkl's mapping.
         if (action == WebsiteScrobbleAction.STOP && percent >= ANIME_WATCHED_PERCENT && aniList.account(slot) != null) {
             val media = animeMedia(target, videoId)
-            scope.launch { quietly { aniList.finished(slot, media) } }
+            val connection = aniList.revision(slot)
+            scope.launch { quietly { aniList.finished(slot, media, connection) } }
         }
         // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return

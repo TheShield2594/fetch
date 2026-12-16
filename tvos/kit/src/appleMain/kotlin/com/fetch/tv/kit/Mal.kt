@@ -76,22 +76,27 @@ internal class MalLink(
         } catch (_: TrackingAuthException) {
             error(REFUSED)
         }
-        val account = signInWithTokens(slot, tokens)
+        // Issued by MyAnimeList just now for a code that can't be used again: kept even if the
+        // account's name can't be read yet.
+        val account = signInWithTokens(slot, tokens, validate = false)
         pending = null
         return account
     }
 
     /**
      * A finished [media] (80% or more) on [slot]'s profile: its MyAnimeList entry's progress moves
-     * to the episode, when MyAnimeList is connected and the entry can be found. Nothing is guessed.
+     * to the episode, when MyAnimeList is connected and the entry can be found. Nothing is guessed,
+     * and nothing is written once the sign-in it was heard under ([connection]) has changed.
      */
-    suspend fun finished(slot: Int, media: TrackingMediaReference) {
+    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)) {
         withTokens(slot) { tokens ->
             val target = lookup.forMal(media) ?: return@withTokens
             val malId = target.malId ?: return@withTokens
             updateLock.withLock {
                 val entry = client.entry(tokens.accessToken, malId) ?: return@withLock
                 val update = nextAnimeProgress(entry, target.episode) ?: return@withLock
+                // Disconnected, or connected to another account, while the entry was read: not theirs to change.
+                if (revision(slot) != connection) return@withLock
                 client.saveProgress(tokens.accessToken, malId, update.progress, update.status)
             }
         }

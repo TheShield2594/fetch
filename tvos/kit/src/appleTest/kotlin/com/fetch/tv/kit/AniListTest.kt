@@ -32,6 +32,10 @@ class AniListTest {
         var entry = """{"status":"PLANNING","progress":0}"""
         var episodes = "12"
         var refuse = false
+        /** AniList unreachable: every call answers 503. */
+        var down = false
+        /** Runs as the entry is read, before it is answered. */
+        var onEntryRead: (() -> Unit)? = null
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
@@ -45,6 +49,7 @@ class AniListTest {
         }
 
         private fun graphql(request: HttpRequest): HttpResponse {
+            if (down) return HttpResponse(503, "<html>Service Unavailable</html>")
             if (refuse || request.headers["Authorization"] != "Bearer ani-token") {
                 return HttpResponse(400, """{"errors":[{"message":"Invalid token","status":401}],"data":null}""")
             }
@@ -56,7 +61,10 @@ class AniListTest {
                     {"status":"COMPLETED","progress":1,"updatedAt":0,"media":{"id":300,"idMal":null,"format":"MOVIE","title":{"userPreferred":"B"}}}
                     ]}]}}}""")
                 "SaveMediaListEntry" in query -> HttpResponse(200, """{"data":{"SaveMediaListEntry":{"id":1}}}""")
-                "mediaListEntry" in query -> HttpResponse(200, """{"data":{"Media":{"id":200,"episodes":$episodes,"mediaListEntry":$entry}}}""")
+                "mediaListEntry" in query -> {
+                    onEntryRead?.invoke()
+                    HttpResponse(200, """{"data":{"Media":{"id":200,"episodes":$episodes,"mediaListEntry":$entry}}}""")
+                }
                 else -> HttpResponse(200, """{"data":{}}""")
             }
         }
@@ -235,5 +243,36 @@ class AniListTest {
         scope.testScheduler.advanceUntilIdle()
         assertEquals("Connect AniList first.", message)
         assertNull(kit.aniListAccount())
+    }
+
+    @Test
+    fun `a token pasted while AniList can't be reached isn't kept`() {
+        val scope = TestScope()
+        val http = FakeAniList()
+        http.down = true
+        val kit = kit(scope, http)
+        val (account, error) = connect(scope, kit)
+        assertNull(account)
+        assertEquals("Couldn't reach AniList to check the sign-in. Try again.", error)
+        assertNull(kit.aniListAccount())
+    }
+
+    @Test
+    fun `a disconnect while the entry is read sends nothing`() {
+        val scope = TestScope()
+        val http = FakeAniList()
+        val kit = kit(scope, http)
+        open(scope, kit)
+        connect(scope, kit)
+        http.onEntryRead = { kit.signOutOfAniList() }
+        finish(scope, kit, episode = 2)
+        assertNull(kit.aniListAccount())
+        assertTrue(http.saves().isEmpty())
+
+        // Connected again: updates go through as before.
+        http.onEntryRead = null
+        connect(scope, kit)
+        finish(scope, kit, episode = 2)
+        assertEquals(1, http.saves().size)
     }
 }

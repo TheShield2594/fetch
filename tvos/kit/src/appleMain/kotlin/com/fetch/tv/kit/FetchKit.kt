@@ -1111,8 +1111,15 @@ class FetchKit internal constructor(
         // AniList and MyAnimeList hear of a finished episode, by the anime ids the title has or Simkl's mapping.
         if (action == WebsiteScrobbleAction.STOP && percent >= ANIME_WATCHED_PERCENT) {
             val media = animeMedia(target, videoId)
-            if (aniList.account(slot) != null) scope.launch { quietly { aniList.finished(slot, media) } }
-            if (mal.account(slot) != null) scope.launch { quietly { mal.finished(slot, media) } }
+            // Each under the sign-in it is heard under: one changed meanwhile isn't written to.
+            if (aniList.account(slot) != null) {
+                val connection = aniList.revision(slot)
+                scope.launch { quietly { aniList.finished(slot, media, connection) } }
+            }
+            if (mal.account(slot) != null) {
+                val connection = mal.revision(slot)
+                scope.launch { quietly { mal.finished(slot, media, connection) } }
+            }
         }
         // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return

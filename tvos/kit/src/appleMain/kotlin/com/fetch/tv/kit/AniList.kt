@@ -53,14 +53,17 @@ internal class AniListLink(
 
     /**
      * A finished [media] (80% or more) on [slot]'s profile: its AniList entry's progress moves to
-     * the episode, when AniList is connected and the entry can be found. Nothing is guessed.
+     * the episode, when AniList is connected and the entry can be found. Nothing is guessed, and
+     * nothing is written once the sign-in it was heard under ([connection]) has changed.
      */
-    suspend fun finished(slot: Int, media: TrackingMediaReference) {
+    suspend fun finished(slot: Int, media: TrackingMediaReference, connection: Int = revision(slot)) {
         withTokens(slot) { tokens ->
             val target = lookup.forAniList(media, tokens.accessToken) ?: return@withTokens
             val mediaId = target.aniListId ?: return@withTokens
             updateLock.withLock {
                 val update = nextAnimeProgress(client.entry(tokens.accessToken, mediaId), target.episode) ?: return@withLock
+                // Disconnected, or connected to another account, while the entry was read: not theirs to change.
+                if (revision(slot) != connection) return@withLock
                 client.saveProgress(tokens.accessToken, mediaId, update.progress, update.status)
             }
         }

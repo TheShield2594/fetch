@@ -33,7 +33,7 @@ class TrackingStateTest {
         return TrackingState(
             scope, store, testCredentials,
             trakt = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test"),
-            simkl = SimklClient(fake.client, testCredentials, appVersion = "test"),
+            simkl = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test"),
             onSignedOut = { signedOut += it }
         )
     }

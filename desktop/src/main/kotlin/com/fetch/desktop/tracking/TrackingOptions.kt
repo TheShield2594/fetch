@@ -18,13 +18,14 @@ typealias WatchProgressSourceOption = com.fetch.tv.data.tracking.WatchProgressSo
 /** Where "More like this" comes from (the TV's `MoreLikeThisSourcePreference`). */
 enum class MoreLikeThisSourceOption(val label: String) { TRAKT("Trakt"), TMDB("TMDB"), SIMKL("Simkl") }
 
-/** Which id a Simkl anime title opens with (the TV's `SimklAnimeIdPreference`). */
-enum class SimklAnimeIdOption(val label: String, val description: String) {
-    IMDB("IMDb", "Groups seasons under one id, for Cinemeta and most addons."),
-    MAL("MyAnimeList", "Each MyAnimeList entry on its own, for anime addons."),
-    KITSU("Kitsu", "Each Kitsu entry on its own, for the Kitsu addon."),
-    TVDB("TVDB", "Stable across seasons, without IMDb's per-season splits.")
-}
+/** Which id a Simkl anime title opens with; shared with the Apple TV. */
+typealias SimklAnimeIdOption = com.fetch.tv.data.tracking.SimklAnimeIdOption
+
+/** Simkl's API; shared with the Apple TV. */
+typealias SimklClient = com.fetch.tv.data.tracking.SimklClient
+
+/** A title Simkl recommends next to another; shared with the Apple TV. */
+typealias SimklRelated = com.fetch.tv.data.tracking.SimklRelated
 
 /**
  * The TV's Settings › Tracking options (its `trakt_settings`, synced with it): where the Library
@@ -76,31 +77,9 @@ fun effectiveProgressSource(stored: WatchProgressSourceOption, available: Set<Wa
 fun playbackForSource(playback: List<ProgressEntry>, source: WatchProgressSourceOption, connected: Set<WatchProgressSourceOption>): List<ProgressEntry> =
     com.fetch.tv.data.tracking.playbackForSource(playback, source, connected)
 
-/**
- * The id a Simkl title opens with, as the TV picks it: for anime, the preferred anime id first
- * (falling back between MyAnimeList, Kitsu and AniDB), then IMDb, TMDB, TVDB and the rest.
- * [ids] are Simkl's `ids` object as strings.
- */
-fun simklContentId(ids: Map<String, String>, isAnime: Boolean, preference: SimklAnimeIdOption): String? {
-    fun id(key: String) = ids[key]?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
-    val hasAnimeIds = id("mal") != null || id("kitsu") != null || id("anidb") != null
-    if (isAnime && hasAnimeIds) {
-        when (preference) {
-            SimklAnimeIdOption.MAL -> (id("mal")?.let { "mal:$it" } ?: id("kitsu")?.let { "kitsu:$it" } ?: id("anidb")?.let { "anidb:$it" })?.let { return it }
-            SimklAnimeIdOption.KITSU -> (id("kitsu")?.let { "kitsu:$it" } ?: id("mal")?.let { "mal:$it" } ?: id("anidb")?.let { "anidb:$it" })?.let { return it }
-            SimklAnimeIdOption.TVDB -> id("tvdb")?.let { return "tvdb:$it" }
-            SimklAnimeIdOption.IMDB -> Unit
-        }
-    }
-    return id("imdb")?.takeIf { it.startsWith("tt") }
-        ?: id("tmdb")?.let { "tmdb:$it" }
-        ?: id("tvdb")?.let { "tvdb:$it" }
-        ?: id("kitsu")?.let { "kitsu:$it" }
-        ?: id("mal")?.let { "mal:$it" }
-        ?: id("anidb")?.let { "anidb:$it" }
-        ?: id("anilist")?.let { "anilist:$it" }
-        ?: (id("simkl") ?: id("simkl_id"))?.let { "simkl:$it" }
-}
+/** See [com.fetch.tv.data.tracking.simklContentId]. */
+fun simklContentId(ids: Map<String, String>, isAnime: Boolean, preference: SimklAnimeIdOption): String? =
+    com.fetch.tv.data.tracking.simklContentId(ids, isAnime, preference)
 
 /** The shortest gap between two Trakt/Simkl syncs that window focus starts. */
 const val FOCUS_SYNC_MIN_GAP_MS = 2 * 60 * 1000L

@@ -549,7 +549,17 @@ exists there.
     history when connected.
   - A title's page shows More like this and the most liked comments from Trakt (no sign-in
     needed), for titles with an IMDb id.
-    Simkl, MDBList, AniList and MyAnimeList follow.
+- [x] **Simkl** (#1544, item 6). Settings › Simkl connects the open profile by Simkl's PIN (and a
+  QR code to simkl.com/pin), as on the Android TV app, kept in the Keychain as `simkl.<slot>`.
+  - The desktop's Simkl client moved to `:shared` (`SimklClient` on `HttpTransport`); the desktop
+    keeps its names through typealiases.
+  - The kit's Trakt sign-in became `TrackerLink`, with `TraktLink` and `SimklLink` on it (Trakt's
+    Keychain key and format unchanged); `FetchKit` keeps one `TrackerSync` per tracker, so Simkl
+    scrobbles, takes hand-made marks and fills Continue Watching by the same rules as Trakt.
+  - `SIMKL_CLIENT_ID` reaches Info.plist like Trakt's id.
+  - Not yet: Simkl's status lists (Plan to Watch and the rest), which the Android TV app shows in
+    its Library.
+  MDBList, AniList and MyAnimeList follow.
 
 ### Player
 

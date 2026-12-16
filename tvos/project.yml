@@ -59,6 +59,8 @@ targets:
         # them. Blank leaves Trakt out of Settings.
         FetchTraktClientId: "${TRAKT_CLIENT_ID}"
         FetchTraktClientSecret: "${TRAKT_CLIENT_SECRET}"
+        # Simkl's client id, from SIMKL_CLIENT_ID, likewise. Blank leaves Simkl out of Settings.
+        FetchSimklClientId: "${SIMKL_CLIENT_ID}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

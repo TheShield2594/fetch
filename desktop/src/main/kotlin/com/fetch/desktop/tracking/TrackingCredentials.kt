@@ -1,5 +1,7 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.SimklClient
+import com.fetch.tv.data.tracking.SimklConfig
 import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.tv.data.tracking.TraktConfig
 import java.util.Properties
@@ -28,8 +30,11 @@ data class TrackingCredentials(
     /** Simkl's PIN flow needs only the client id. */
     val simklAvailable: Boolean get() = simklClientId.isNotBlank()
 
+    /** The Simkl registration as the shared [SimklClient] takes it. */
+    val simkl: SimklConfig get() = SimklConfig(simklClientId, simklAppName)
+
     companion object {
-        private const val DEFAULT_SIMKL_APP_NAME = "fetch"
+        private const val DEFAULT_SIMKL_APP_NAME = SimklConfig.DEFAULT_APP_NAME
 
         /** What Trakt apps registered before https redirects were required use, and the TV app's default. */
         const val DEFAULT_TRAKT_REDIRECT_URI = TraktConfig.DEFAULT_REDIRECT_URI

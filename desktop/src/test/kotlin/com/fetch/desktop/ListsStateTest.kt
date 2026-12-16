@@ -54,7 +54,7 @@ class ListsStateTest {
         val tracking = TrackingState(
             scope, store, testCredentials,
             trakt = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test"),
-            simkl = SimklClient(fake.client, testCredentials, appVersion = "test")
+            simkl = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test")
         )
         return ListsState(scope, tracking, localListsFile(dir), { library }, { p, on ->
             if (on) library += LibraryEntry.from(p, addedAt = 1) else library.removeAll { it.id == p.id }
@@ -145,7 +145,7 @@ class ListsStateTest {
                 else -> 200 to "{}"
             }
         }
-        val simkl = SimklClient(fake.client, testCredentials, appVersion = "test")
+        val simkl = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test")
         val byStatus = simkl.statusLists(testTokens)
         assertEquals("tt0113277", byStatus.getValue("plantowatch").single().imdbId)
         assertEquals("tt0411008", byStatus.getValue("watching").single().imdbId)

@@ -70,9 +70,21 @@ Without connecting, a title's page still shows **More like this** and the most l
 
 **Mark watched** (a movie's button, a season's button, or an episode's menu, which also marks
 every episode up to it, earlier seasons included) works without Trakt; it goes to the website when paired and to Trakt
-when connected.
+and Simkl when connected.
 
 The IPA has Trakt only when it was built with a Trakt client id (`TRAKT_CLIENT_ID`, below).
+
+## Simkl
+
+**Settings › Simkl › Connect Simkl** shows a PIN: enter it at
+[simkl.com/pin](https://simkl.com/pin), or scan the QR code to open that page. Each profile
+connects its own Simkl account, alongside Trakt or instead of it. While connected, what you play
+scrobbles to Simkl, Mark watched goes to its history, and Continue Watching takes Simkl's progress
+and Next Up when Simkl is the profile's watch progress source (or the only tracker connected); its
+watched marks always count. Simkl is read on start, after connecting, and every five minutes after
+that. Simkl's lists aren't shown yet (the Android TV app keeps them in its Library).
+
+The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_ID`, below).
 
 ## Sources
 
@@ -119,8 +131,8 @@ tvos/build-ipa.sh
 ```
 
 It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
-`TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings; CI takes them from
-the repository secrets. To work on it in Xcode:
+`TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings, and
+`SIMKL_CLIENT_ID` for Simkl; CI takes them from the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

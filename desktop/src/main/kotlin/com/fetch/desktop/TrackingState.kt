@@ -71,7 +71,7 @@ class TrackingState(
     private val trakt: TraktClient = TraktClient(OkHttpTransport(http), credentials.trakt, appVersion = AppInfo.version),
     /** Settings › Tracking › Simkl anime id. */
     animeIdPreference: () -> com.fetch.desktop.tracking.SimklAnimeIdOption = { com.fetch.desktop.tracking.SimklAnimeIdOption.IMDB },
-    private val simkl: SimklClient = SimklClient(http, credentials, animeIdPreference = animeIdPreference),
+    private val simkl: SimklClient = SimklClient(OkHttpTransport(http), credentials.simkl, appVersion = AppInfo.version, animeIdPreference = animeIdPreference),
     private val onMessage: (String) -> Unit = {},
     /** MDBList's account, a tracking service too as on TV: scrobbles, history and resume points. */
     private val mdbList: () -> com.fetch.desktop.mdblist.MdbListTracker? = { null },

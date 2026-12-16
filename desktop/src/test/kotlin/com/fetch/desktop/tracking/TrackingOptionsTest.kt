@@ -134,7 +134,7 @@ class TrackingOptionsTest {
                 else -> 404 to ""
             }
         }
-        val client = SimklClient(fake.client, testCredentials, appVersion = "test", animeIdPreference = { SimklAnimeIdOption.MAL })
+        val client = SimklClient(com.fetch.tv.data.remote.http.OkHttpTransport(fake.client), testCredentials.simkl, appVersion = "test", animeIdPreference = { SimklAnimeIdOption.MAL })
         val related = client.related("tt0111161")
         assertEquals(listOf("mal:55", "tt8"), related.map { it.id })
         assertTrue(related[1].isMovie)

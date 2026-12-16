@@ -1043,7 +1043,7 @@ class FetchKit internal constructor(
         val isMovie = meta == null || meta.rawType == "movie" || video?.episode == null
         val clientId = if (settings.animeSkipEnabled) account.providerKey(currentSlot, FetchProviderKeys.ANIME_SKIP) else null
         val segments = if (meta == null) emptyList() else withTimeoutOrNull(ROW_TIMEOUT_MS) {
-            skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId)
+            skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId, imdbId = meta.imdbId)
         }.orEmpty()
         PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null))
     }

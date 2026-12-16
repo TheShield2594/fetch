@@ -5,6 +5,7 @@ import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,10 +14,11 @@ import kotlin.test.assertTrue
 
 class SkipSegmentSourcesTest {
 
-    private class Fake(val answer: (HttpRequest) -> HttpResponse?) : HttpTransport {
+    private class Fake(val wait: (HttpRequest) -> Long = { 0L }, val answer: (HttpRequest) -> HttpResponse?) : HttpTransport {
         val sent = mutableListOf<HttpRequest>()
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
+            delay(wait(request))
             return answer(request) ?: HttpResponse(404, "")
         }
     }
@@ -107,6 +109,59 @@ class SkipSegmentSourcesTest {
             found
         )
         assertEquals("cid", fake.sent.first { it.url.endsWith("graphql") }.headers["X-Client-ID"])
+    }
+
+    @Test
+    fun `an IMDb episode whose season Simkl can't place gets no anime markers`() = runTest {
+        val fake = Fake { request ->
+            val url = request.url
+            when {
+                url.startsWith("https://api.simkl.com/search/id") -> HttpResponse(200, """[{"type":"anime","ids":{"simkl":99}}]""")
+                // The show's entry is season 1's, has no sibling for season 2 and no mapping for it.
+                url.startsWith("https://api.simkl.com/anime/episodes/99") ->
+                    HttpResponse(200, """[{"episode":3,"tvdb":{"season":1,"episode":3}}]""")
+                url.startsWith("https://api.simkl.com/anime/99") ->
+                    HttpResponse(200, """{"ids":{"mal":"5114","anilist":5114},"season":1}""")
+                url.startsWith(IntroDbSegments.DEFAULT_URL) -> HttpResponse(200, """{"intro":{"start_sec":10,"end_sec":70}}""")
+                else -> null
+            }
+        }
+        val found = sources(fake, simklId = "client").segments("tt1355642", "tt1355642:2:3", 2, 3, isMovie = false, animeSkipClientId = "cid")
+        assertEquals(listOf(SkipSegment(SkipSegmentKind.INTRO, 10.0, 70.0, IntroDbSegments.PROVIDER)), found)
+        assertTrue(fake.sent.none { it.url.startsWith(AniSkipSegments.DEFAULT_URL) || it.url.endsWith("graphql") })
+    }
+
+    @Test
+    fun `an addon's own id reaches IntroDB through the title's IMDb id`() = runTest {
+        val fake = Fake { request ->
+            if (request.url.startsWith(IntroDbSegments.DEFAULT_URL + "segments?imdb_id=tt0903747&season=1&episode=2")) HttpResponse(
+                200,
+                """{"intro":{"start_sec":10,"end_sec":70}}"""
+            ) else null
+        }
+        val found = sources(fake).segments("custom:123", "custom:123:1:2", 1, 2, isMovie = false, imdbId = "tt0903747")
+        assertEquals(listOf(SkipSegment(SkipSegmentKind.INTRO, 10.0, 70.0, IntroDbSegments.PROVIDER)), found)
+    }
+
+    @Test
+    fun `a slow Simkl and a slow AniSkip share one deadline and keep IntroDB's answer`() = runTest {
+        val fake = Fake(wait = { if (it.url.startsWith("https://api.simkl.com/")) 3_000L else if (it.url.startsWith(AniSkipSegments.DEFAULT_URL)) 6_000L else 0L }) { request ->
+            val url = request.url
+            when {
+                url.startsWith("https://api.simkl.com/search/id") -> HttpResponse(200, """[{"type":"anime","ids":{"simkl":99}}]""")
+                url.startsWith("https://api.simkl.com/anime/99") -> HttpResponse(200, """{"ids":{"mal":"5114"},"season":1}""")
+                url.startsWith(IntroDbSegments.DEFAULT_URL) -> HttpResponse(200, """{"intro":{"start_sec":10,"end_sec":70}}""")
+                url.startsWith(AniSkipSegments.DEFAULT_URL) -> HttpResponse(
+                    200,
+                    """{"found":true,"results":[{"interval":{"startTime":1300,"endTime":1390},"skipType":"ed","skipId":"a2"}]}"""
+                )
+                else -> null
+            }
+        }
+        val found = sources(fake, simklId = "client").segments("tt1355642", "tt1355642:1:3", 1, 3, isMovie = false)
+        // Simkl's two calls (6 s) then AniSkip (6 s) would take 12 s: AniSkip is dropped at 10 s, IntroDB kept.
+        assertEquals(listOf(SkipSegment(SkipSegmentKind.INTRO, 10.0, 70.0, IntroDbSegments.PROVIDER)), found)
+        assertTrue(testScheduler.currentTime <= SkipSegmentSources.PROVIDER_TIMEOUT_MS)
     }
 
     @Test

@@ -230,6 +230,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let next = extras.upNext {
                 let title = extras.countdown.map { "Next Episode in \($0)" } ?? "Next Episode · S\(next.season) E\(next.episode)"
                 actions.append(UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { _ in extras.playNextNow() })
+                // Menu leaves Apple's player, so keeping on watching is a button of its own.
+                actions.append(UIAction(title: "Keep Watching") { _ in extras.dismissUpNext() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: skip.label, image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
             }

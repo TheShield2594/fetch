@@ -96,6 +96,12 @@ struct EpisodePlayback: View {
             answers.append(answer)
         }
         guard finding?.id == next.id else { return }
+        // The sleep timer ran out while the source was found: stop here.
+        if SleepTimer.shared.hasExpired {
+            SleepTimer.shared.set(nil)
+            dismiss()
+            return
+        }
         guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
             finding = nil
             failure = "None of your addons had a source Fetch can play for S\(next.season) E\(next.episode)."

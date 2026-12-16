@@ -88,8 +88,10 @@ final class PlayerExtrasModel: ObservableObject {
     private var buttonHideMs = 0
     private var buttonDismissed = false
     private var upNextDismissed = false
-    /// Where playback was when the countdown began: it counts playing time, so a pause holds it.
-    private var countdownFrom: Double?
+    /// Seconds played since the countdown began: playing time only, so a pause holds it and a
+    /// seek doesn't count.
+    private var countdownPlayed: Double?
+    private var lastPosition: Double?
     private var advancing = false
 
     /// Set by the player: go to a position.
@@ -109,6 +111,18 @@ final class PlayerExtrasModel: ObservableObject {
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
             self?.session = session
         }
+        // The sleep timer is checked by the clock, so it also runs out while paused.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self else { return }
+                if !self.advancing, SleepTimer.shared.hasExpired {
+                    SleepTimer.shared.set(nil)
+                    self.close()
+                    return
+                }
+            }
+        }
     }
 
     /// Where playback is, every time it moves. [controlsVisible]: the player's controls are up,
@@ -120,13 +134,16 @@ final class PlayerExtrasModel: ObservableObject {
             close()
             return
         }
+        // Forward movement small enough to be playback, not a seek.
+        let played = lastPosition.map { position - $0 }.flatMap { $0 > 0 && $0 <= 2 ? $0 : nil } ?? 0
+        lastPosition = position
         guard let session else { return }
         let moment = session.at(positionSec: position, durationSec: duration)
         if moment.autoSkip {
             seek(moment.autoSkipTarget)
             show(note: moment.autoSkipNote)
         }
-        updateUpNext(moment, position: position)
+        updateUpNext(moment, played: played)
         updateSkipButton(moment, controlsVisible: controlsVisible)
     }
 
@@ -149,24 +166,24 @@ final class PlayerExtrasModel: ObservableObject {
         if skipButton != (visible ? button : nil) { skipButton = visible ? button : nil }
     }
 
-    private func updateUpNext(_ moment: PlaybackMoment, position: Double) {
+    private func updateUpNext(_ moment: PlaybackMoment, played: Double) {
         guard moment.upNext, let next, !upNextDismissed else {
             // Seeking back before the card's time brings it back next time round.
             if !moment.upNext { upNextDismissed = false }
             if upNext != nil { upNext = nil }
-            countdownFrom = nil
+            countdownPlayed = nil
             if countdown != nil { countdown = nil }
             return
         }
         if upNext == nil { upNext = next }
         guard autoPlay, moment.countdownMayStart, !SleepTimer.shared.stopsAtEndOfTitle else {
-            countdownFrom = nil
+            countdownPlayed = nil
             if countdown != nil { countdown = nil }
             return
         }
-        let from = countdownFrom ?? position
-        countdownFrom = from
-        let left = max(Int((Double(countdownSeconds) - max(position - from, 0)).rounded(.up)), 0)
+        let total = countdownPlayed.map { $0 + played } ?? 0
+        countdownPlayed = total
+        let left = max(Int((Double(countdownSeconds) - total).rounded(.up)), 0)
         if countdown != left { countdown = left }
         if left == 0 { playNextNow() }
     }
@@ -193,7 +210,7 @@ final class PlayerExtrasModel: ObservableObject {
         upNextDismissed = true
         upNext = nil
         countdown = nil
-        countdownFrom = nil
+        countdownPlayed = nil
     }
 
     /// The file played to its end. True when the next episode starts; false when the player should close.

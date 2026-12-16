@@ -362,14 +362,18 @@ class DeviceAccount(
         val old = profilesFile.profiles.associateBy { it.slot }
         val bySlot = websites.associateBy { it.slot }
         // Slots whose website profile was deleted, or replaced by another: their files, PIN
-        // attempts, token and any PIN checked here go with it.
+        // attempts, token, provider keys and any PIN checked here go with it (sign-out finds
+        // secrets only by the profiles still held, so these would otherwise stay).
         // (A website left with none, every upload refused, takes nothing from here.)
         val ended = if (websites.isEmpty()) emptyList() else old.values.filter { held ->
             bySlot[held.slot].let { it == null || (held.websiteId != null && held.websiteId != it.id) }
         }
         ended.forEach { clearProfileFiles(it.slot) }
         ended.forEach { held ->
-            held.websiteId?.let(::forgetToken)
+            held.websiteId?.let { id ->
+                forgetToken(id)
+                secrets.write(PROVIDER_KEYS_PREFIX + id, null)
+            }
             localUnlocks.remove(held.slot)
         }
         val endedSlots = ended.map { it.slot }.toSet()

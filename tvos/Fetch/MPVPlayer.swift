@@ -8,7 +8,7 @@ import UIKit
 struct MPVPlayer: View {
     let url: URL
     let title: String
-    let resumeSeconds: Double
+    let resume: ResumePoint
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -34,7 +34,7 @@ struct MPVPlayer: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            MPVSurface(state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+            MPVSurface(state: state, url: url, title: title, resume: resume,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
                 dismiss()
             }
@@ -480,7 +480,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
     let state: MPVState
     let url: URL
     let title: String
-    let resumeSeconds: Double
+    let resume: ResumePoint
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -488,7 +488,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> MPVViewController {
         let controller = MPVViewController(
-            state: state, url: url, title: title, resumeSeconds: resumeSeconds,
+            state: state, url: url, title: title, resume: resume,
             onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
         )
         state.controller = controller
@@ -542,8 +542,9 @@ final class MPVEngine {
         self.onEvent = onEvent
     }
 
-    /// Starts mpv drawing into [layer] and loads [url], from [startSeconds] when above 0.
-    func start(layer: CAMetalLayer, url: URL, title: String, startSeconds: Double, style: SubtitleStyle) -> Bool {
+    /// Starts mpv drawing into [layer] and loads [url], from [resume]: its seconds, else its
+    /// percentage (mpv turns "42%" into a time once it knows the length).
+    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -563,8 +564,10 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "cache", "yes")
         mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB")
         mpv_set_option_string(mpv, "demuxer-readahead-secs", "20")
-        if startSeconds > 0 {
-            mpv_set_option_string(mpv, "start", String(format: "%.1f", startSeconds))
+        if resume.seconds > 0 {
+            mpv_set_option_string(mpv, "start", String(format: "%.1f", resume.seconds))
+        } else if resume.percent > 0 {
+            mpv_set_option_string(mpv, "start", String(format: "%.1f%%", resume.percent))
         }
         guard mpv_initialize(mpv) >= 0 else {
             mpv_terminate_destroy(mpv)
@@ -709,7 +712,7 @@ final class MPVViewController: UIViewController {
     private let state: MPVState
     private let url: URL
     private let titleText: String
-    private let resumeSeconds: Double
+    private let resume: ResumePoint
     private let onProgress: (Int64, Int64) -> Void
     private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     private let onFailure: (String) -> Void
@@ -724,7 +727,7 @@ final class MPVViewController: UIViewController {
     private var observers: [NSObjectProtocol] = []
 
     init(
-        state: MPVState, url: URL, title: String, resumeSeconds: Double,
+        state: MPVState, url: URL, title: String, resume: ResumePoint,
         onProgress: @escaping (Int64, Int64) -> Void,
         onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
         onFailure: @escaping (String) -> Void,
@@ -733,7 +736,7 @@ final class MPVViewController: UIViewController {
         self.state = state
         self.url = url
         self.titleText = title
-        self.resumeSeconds = resumeSeconds
+        self.resume = resume
         self.onProgress = onProgress
         self.onPlayback = onPlayback
         self.onFailure = onFailure
@@ -755,7 +758,7 @@ final class MPVViewController: UIViewController {
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
-        guard engine.start(layer: metalLayer, url: url, title: titleText, startSeconds: resumeSeconds, style: SubtitleStyle.load()) else {
+        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load()) else {
             onFailure("The player couldn't start.")
             return
         }

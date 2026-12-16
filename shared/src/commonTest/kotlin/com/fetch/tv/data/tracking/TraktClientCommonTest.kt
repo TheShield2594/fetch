@@ -67,6 +67,13 @@ class TraktClientCommonTest {
     }
 
     @Test
+    fun `an empty answer for resume points is an error - an empty list is nothing to resume`() = runTest {
+        assertFailsWith<TrackingException> { client(Fake { HttpResponse(200, "") }).playback(tokens) }
+        assertFailsWith<TrackingException> { client(Fake { HttpResponse(200, " ") }).watched(tokens) }
+        assertEquals(emptyList(), client(Fake { HttpResponse(200, "[]") }).playback(tokens))
+    }
+
+    @Test
     fun `an episode scrobbles under its show - and 409 counts as done`() = runTest {
         val fake = Fake { HttpResponse(409, "") }
         client(fake).scrobble(tokens, ScrobbleAction.STOP, TrackedItem("tt0903747", TrackedItem.TYPE_SERIES, 1, 2), 92.346f)

@@ -233,10 +233,7 @@ class FetchKit internal constructor(
      */
     fun signOutOfTrakt() {
         val tokens = trakt.signOut(currentSlot) ?: return
-        val available = progressSources()
-        val source = effectiveProgressSource(trackingOptions().watchProgressSource, available)
-        appliedSource = source
-        update(WatchHistory.dropRemoteSources(progress, source.takeIf { it in available }?.key))
+        followSource(trackingOptions())
         scope.launch { quietly { trakt.client.revoke(tokens) } }
     }
 
@@ -615,7 +612,8 @@ class FetchKit internal constructor(
 
     /**
      * Reads the website's watch state for the current profile (at most once a minute unless
-     * [force]) and its Trakt (at most every five minutes unless [force]) and merges them into
+     * [force]) and its Trakt (at most every five minutes, [force] or not, but at once after
+     * connecting it or opening the profile) and merges them into
      * Continue Watching, watched marks and Next Up, as the desktop does, by the profile's watch
      * progress source. Completes with whether Continue Watching changed; false with neither.
      */
@@ -631,8 +629,7 @@ class FetchKit internal constructor(
             // all of them unless the profile chose a source it is connected to (Trakt); its Next
             // Up while it is the source.
             val available = progressSources()
-            val source = effectiveProgressSource(options.watchProgressSource, available)
-            followSource(source, available)
+            val source = followSource(options)
             val projection = tracker.progress
             update(
                 FetchWebsiteProgress.merge(
@@ -643,7 +640,7 @@ class FetchKit internal constructor(
                 )
             )
         }
-        pullTrakt(force, generation, options)
+        pullTrakt(generation, options)
         if (generation != profileGeneration) return@run false
         // Next Up's episode lookups, all at once and each cut off, so they hold this back by
         // one slow addon at most.
@@ -699,40 +696,53 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The effective source can change without a sign-out here (Settings › Tracking changed on
-     * the website, say): the former source's resume points leave before anything is merged.
+     * The effective watch progress source, now. It can change without a sign-out here (Settings ›
+     * Tracking changed on the website, say): the former source's resume points leave before
+     * anything is merged. So do those of any other source the first time after the profile
+     * opens, as the progress kept here may have been filled under another choice.
      */
-    private fun followSource(source: WatchProgressSourceOption, available: Set<WatchProgressSourceOption>) {
+    private fun followSource(options: SyncedTrackingOptions): WatchProgressSourceOption {
+        val available = progressSources()
+        val source = effectiveProgressSource(options.watchProgressSource, available)
         val last = appliedSource
         appliedSource = source
-        if (last != null && last != source) update(WatchHistory.dropRemoteSources(progress, source.takeIf { it in available }?.key))
+        if (last != source) update(WatchHistory.dropRemoteSources(progress, source.takeIf { it in available }?.key))
+        return source
     }
 
     /**
-     * Reads the open profile's Trakt (at most every [TRAKT_PULL_INTERVAL_MS] unless [force]) and
+     * Reads the open profile's Trakt (at most every [TRAKT_PULL_INTERVAL_MS]; connecting it or
+     * opening the profile sets [traktPulledAt] back to read it at once) and
      * takes it into Continue Watching as the desktop does: its watched marks always, its resume
      * points by the watch progress source rules, and, while Trakt is the source, its Next Up and
      * the end of resume points Trakt no longer lists or has since seen watched.
      */
-    private suspend fun pullTrakt(force: Boolean, generation: Int, options: SyncedTrackingOptions) {
+    private suspend fun pullTrakt(generation: Int, options: SyncedTrackingOptions) {
         val slot = currentSlot
         if (trakt.account(slot) == null) return
         val at = now()
-        if (!force && at - traktPulledAt < TRAKT_PULL_INTERVAL_MS) return
+        if (at - traktPulledAt < TRAKT_PULL_INTERVAL_MS) return
         // Set before the read, so a Trakt that is down isn't asked again every minute.
         traktPulledAt = at
+        val connection = trakt.revision(slot)
         val pulled = try {
             trakt.withTokens(slot) { tokens -> trakt.client.playback(tokens) to trakt.client.watched(tokens) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
-        } ?: return
-        // Another profile opened meanwhile, or Trakt signed this one out while it was read.
+        }
+        // Another profile opened meanwhile: this is the last one's.
         if (generation != profileGeneration) return
+        if (pulled == null || trakt.revision(slot) != connection) {
+            // Trakt signed the profile out (or it was disconnected) while it was read: its resume
+            // points leave as with a sign-out here. Unreachable, they stay until the next read;
+            // connected to another account meanwhile, that account is read next time.
+            if (trakt.account(slot) == null) followSource(options)
+            return
+        }
         val available = progressSources()
-        val source = effectiveProgressSource(options.watchProgressSource, available)
-        followSource(source, available)
+        val source = followSource(options)
         val (remotePlayback, remote) = pulled
         val entries = remotePlayback.mapNotNull { it.toProgressEntry(WatchProgressSourceOption.TRAKT.key) }
         val playback = playbackForSource(entries, source, available)
@@ -814,6 +824,18 @@ class FetchKit internal constructor(
 
     /** Where to resume [videoId], in seconds; 0 to start from the beginning. */
     fun resumeSeconds(videoId: String): Long = WatchHistory.resumeSeconds(progress, videoId) ?: 0
+
+    /**
+     * Where to resume [videoId]: seconds from a position kept here, else the percentage Trakt
+     * keeps (its resume points have no length), for the player to turn into a time once it
+     * knows the stream's. Both 0 to start from the beginning.
+     */
+    fun resumePoint(videoId: String): ResumePoint {
+        WatchHistory.resumeSeconds(progress, videoId)?.let { return ResumePoint(it.toDouble(), 0.0) }
+        val start = WatchHistory.resumeStart(progress, videoId)
+        val percent = start?.takeIf { it.endsWith("%") }?.dropLast(1)?.toDoubleOrNull() ?: 0.0
+        return ResumePoint(0.0, percent)
+    }
 
     /** Takes [contentId] off Continue Watching until it is watched again. */
     fun hideFromContinueWatching(contentId: String) {

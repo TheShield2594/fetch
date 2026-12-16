@@ -85,15 +85,19 @@ data class SyncedTrackingOptions(
     }
 }
 
-/** IMDb-keyed titles only: that's how Trakt and Simkl match. */
+/**
+ * IMDb-keyed titles only: that's how Trakt and Simkl match. A show's episode the metadata no
+ * longer lists (no [PlaybackTarget.video]) is left out rather than sent as a movie by the show's id.
+ */
 fun trackedItem(target: PlaybackTarget): TrackedItem? {
     val imdb = target.contentId.takeIf { it.startsWith("tt") } ?: return null
     val video = target.video
-    return if (target.contentType == "movie" || video == null) {
-        TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = target.name)
-    } else {
-        TrackedItem(imdb, TrackedItem.TYPE_SERIES, season = video.season, episode = video.episode, title = target.name)
+    if (target.contentType == "movie") return TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = target.name)
+    if (video == null) {
+        val isShow = target.contentType == "series" || target.episodes.isNotEmpty()
+        return if (isShow) null else TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = target.name)
     }
+    return TrackedItem(imdb, TrackedItem.TYPE_SERIES, season = video.season, episode = video.episode, title = target.name)
 }
 
 /** Cinemeta's ids: "tt123" for a movie, "tt123:2:5" for an episode. */

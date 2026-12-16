@@ -155,7 +155,7 @@ class TraktClient(
 
     /** In-progress movies and episodes (GET sync/playback), newest first. */
     suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> =
-        get("sync/playback", tokens).requireOk(SERVICE, "playback").decodeTraktList<TraktPlaybackItemDto>()
+        get("sync/playback", tokens).requireOk(SERVICE, "playback").decodeTraktSnapshot<TraktPlaybackItemDto>()
             .mapNotNull { it.toRemote() }
             .sortedByDescending { it.pausedAtEpochMs }
 
@@ -166,13 +166,13 @@ class TraktClient(
     suspend fun watched(tokens: TrackingTokens): RemoteWatched {
         val watchedAt = mutableMapOf<String, Long>()
         val movies = get("sync/watched/movies", tokens).requireOk(SERVICE, "watched movies")
-            .decodeTraktList<TraktWatchedMovieItemDto>()
+            .decodeTraktSnapshot<TraktWatchedMovieItemDto>()
             .mapNotNullTo(mutableSetOf()) { dto ->
                 dto.movie?.ids?.imdb.imdbOrNull()?.also { imdb -> parseIsoEpochMs(dto.lastWatchedAt)?.let { watchedAt[imdb] = it } }
             }
         val showTitles = mutableMapOf<String, String>()
         val episodes = get("sync/watched/shows", tokens).requireOk(SERVICE, "watched shows")
-            .decodeTraktList<TraktWatchedShowItemDto>()
+            .decodeTraktSnapshot<TraktWatchedShowItemDto>()
             .mapNotNull { show ->
                 val imdb = show.show?.ids?.imdb.imdbOrNull() ?: return@mapNotNull null
                 show.show?.title?.takeIf { it.isNotBlank() }?.let { showTitles[imdb] = it }
@@ -417,6 +417,14 @@ private inline fun <reified T> HttpResponse.decodeTrakt(): T =
 
 private inline fun <reified T> HttpResponse.decodeTraktList(): List<T> =
     if (body.isBlank()) emptyList() else traktJson.decodeFromString(ListSerializer(serializer<T>()), body)
+
+/**
+ * A list that stands for everything Trakt holds (resume points, watched history): what isn't in
+ * it is pruned from Continue Watching, so an empty answer is an error, not "nothing"; `[]` is.
+ */
+private inline fun <reified T> HttpResponse.decodeTraktSnapshot(): List<T> =
+    if (body.isBlank()) throw TrackingException("Trakt sent an empty answer", code)
+    else traktJson.decodeFromString(ListSerializer(serializer<T>()), body)
 
 private fun parseIsoEpochMs(value: String?): Long? = value?.takeIf { it.isNotBlank() }?.let(::parseIsoInstantMillis)
 

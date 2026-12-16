@@ -152,3 +152,9 @@ class ProgressSummary(
     /** 0–1, how far through; 0 for Next Up. */
     val fraction: Double
 )
+
+/**
+ * Where to start playing: [seconds] in when above 0, else [percent] of the way through (Trakt's
+ * resume points, which have no length) once the stream's length is known. Both 0: the beginning.
+ */
+class ResumePoint(val seconds: Double, val percent: Double)

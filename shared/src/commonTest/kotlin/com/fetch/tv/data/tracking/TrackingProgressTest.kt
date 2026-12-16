@@ -1,6 +1,8 @@
 package com.fetch.tv.data.tracking
 
+import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.domain.model.Video
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -26,6 +28,21 @@ class TrackingProgressTest {
         // The TV's bounds: 0 is all, anything else 7 to 365.
         assertEquals(7, options.continueWatchingDays)
         assertEquals(false, options.nextUpFromFurthest)
+    }
+
+    @Test
+    fun `a show's episode the metadata doesn't list isn't sent as a movie`() {
+        fun target(type: String, video: Video?, episodes: List<Video> = emptyList()) =
+            PlaybackTarget("tt0903747", type, "Breaking Bad", null, null, null, video, episodes)
+        val episode = Video(id = "tt0903747:1:2", title = "Cat's in the Bag", released = null, thumbnail = null, season = 1, episode = 2, overview = null)
+
+        assertEquals(TrackedItem("tt0903747", TrackedItem.TYPE_SERIES, 1, 2, "Breaking Bad"), trackedItem(target("series", episode, listOf(episode))))
+        assertNull(trackedItem(target("series", null, listOf(episode))))
+        assertNull(trackedItem(target("anime", null, listOf(episode))))
+        assertEquals(TrackedItem("tt0903747", TrackedItem.TYPE_MOVIE, title = "Breaking Bad"), trackedItem(target("movie", null)))
+        // No episodes and no type the TV knows: a film, as before.
+        assertEquals(TrackedItem.TYPE_MOVIE, trackedItem(target("other", null))?.type)
+        assertNull(trackedItem(PlaybackTarget("kitsu:1", "movie", "x", null, null, null, null)))
     }
 
     @Test

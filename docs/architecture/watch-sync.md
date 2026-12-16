@@ -170,6 +170,9 @@ Both take the website's resume points and Next Up by the profile's watch progres
 with Trakt connected and chosen, only Trakt's resume points and Next Up count, as on the TV; the
 website's watched marks always do. Without Trakt (or with the website chosen) the website is the
 source, as before. A Trakt scrobble from the Apple TV that fails is dropped, as the desktop's are.
+On the Apple TV the first merge after a profile opens also drops the resume points of any source
+but the one in use (they may have been kept under another choice), and a Trakt read overtaken by
+a disconnect, another account or a refused sign-in adds nothing: Trakt's resume points leave.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple

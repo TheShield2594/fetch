@@ -359,8 +359,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # Trakt reads the same repository secrets as the TV and desktop builds; unset, the IPA
+      # builds without Trakt in Settings.
       - name: Build the IPA
+        env:
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
         run: |
+          if [ -z "${TRAKT_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::warning::Secret TRAKT_CLIENT_ID is not set; the Apple TV IPA will have no Trakt."
+          fi
           brew install xcodegen
           tvos/build-ipa.sh
 

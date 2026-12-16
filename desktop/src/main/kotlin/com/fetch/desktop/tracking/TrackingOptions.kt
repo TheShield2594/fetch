@@ -12,12 +12,8 @@ enum class LibrarySourceOption(val label: String) {
     FETCH_WEBSITE("Fetch website")
 }
 
-/** Whose resume points fill Continue Watching (the TV's `WatchProgressSource`, by the same names). */
-enum class WatchProgressSourceOption(val label: String) {
-    TRAKT("Trakt"), SIMKL("Simkl"), MDBLIST("MDBList"),
-    /** The paired Fetch website's resume points, watch history and Next Up. */
-    FETCH_WEBSITE("Fetch website")
-}
+/** Whose resume points fill Continue Watching; shared with the Apple TV. */
+typealias WatchProgressSourceOption = com.fetch.tv.data.tracking.WatchProgressSourceOption
 
 /** Where "More like this" comes from (the TV's `MoreLikeThisSourcePreference`). */
 enum class MoreLikeThisSourceOption(val label: String) { TRAKT("Trakt"), TMDB("TMDB"), SIMKL("Simkl") }
@@ -72,24 +68,13 @@ fun withinWindow(file: ProgressFile, days: Int, nowMs: Long): ProgressFile {
     return if (kept.size == file.entries.size) file else file.copy(entries = kept)
 }
 
-/**
- * The watch progress source in use: the stored [stored] while it is among the [available]
- * (connected) sources, else the first available one, as Settings › Tracking shows it. With
- * nothing connected, [stored] as it is.
- */
+/** See [com.fetch.tv.data.tracking.effectiveProgressSource]. */
 fun effectiveProgressSource(stored: WatchProgressSourceOption, available: Set<WatchProgressSourceOption>): WatchProgressSourceOption =
-    if (stored in available || available.isEmpty()) stored else WatchProgressSourceOption.entries.first { it in available }
+    com.fetch.tv.data.tracking.effectiveProgressSource(stored, available)
 
-/**
- * The resume points from Trakt, Simkl, MDBList or the Fetch website that Continue Watching takes,
- * by the chosen [source]: only that service's when it's connected (entries whose `source` is its
- * name in lower case). When the chosen service isn't connected, everything connected counts, as before there was a choice.
- */
-fun playbackForSource(playback: List<ProgressEntry>, source: WatchProgressSourceOption, connected: Set<WatchProgressSourceOption>): List<ProgressEntry> {
-    if (source !in connected) return playback
-    val key = source.name.lowercase()
-    return playback.filter { it.source == key }
-}
+/** See [com.fetch.tv.data.tracking.playbackForSource]. */
+fun playbackForSource(playback: List<ProgressEntry>, source: WatchProgressSourceOption, connected: Set<WatchProgressSourceOption>): List<ProgressEntry> =
+    com.fetch.tv.data.tracking.playbackForSource(playback, source, connected)
 
 /**
  * The id a Simkl title opens with, as the TV picks it: for anime, the preferred anime id first

@@ -50,6 +50,19 @@ Once signed in, as on the Android TV app:
 Not yet on Apple TV: kids-profile rating filters, collections, the website's lists as Home rows,
 and changing the synced settings here.
 
+## Trakt
+
+**Settings › Trakt › Connect Trakt** shows a code: enter it at
+[trakt.tv/activate](https://trakt.tv/activate), or scan the QR code. Each profile connects its
+own Trakt account. While connected:
+
+- What you play scrobbles to Trakt as it plays; finishing it records the watch there.
+- Continue Watching takes Trakt's progress and Next Up when Trakt is the profile's watch
+  progress source (Settings › Tracking on the Android TV app or the website; Trakt is the
+  default). Trakt is read on start, after connecting, and every five minutes after that.
+
+The IPA has Trakt only when it was built with a Trakt client id (`TRAKT_CLIENT_ID`, below).
+
 ## Sources
 
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
@@ -90,7 +103,9 @@ Needs a Mac with Xcode (with the tvOS SDK), JDK 17 and [XcodeGen](https://github
 tvos/build-ipa.sh
 ```
 
-It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. To work on it in Xcode:
+It writes `tvos/build/Fetch-<version>-tvos.ipa`, unsigned. Set `TRAKT_CLIENT_ID` (and
+`TRAKT_CLIENT_SECRET` if your Trakt app has one) first for Trakt in Settings; CI takes them from
+the repository secrets. To work on it in Xcode:
 
 ```bash
 ./gradlew -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework

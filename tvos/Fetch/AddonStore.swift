@@ -32,6 +32,10 @@ final class AddonStore: ObservableObject {
     @Published private(set) var syncError: String?
     /// The website signed this Apple TV out; shown once.
     @Published var signedOutNotice = false
+    /// The open profile is connected to Trakt.
+    @Published private(set) var traktConnected = false
+    /// The Trakt account's name, when Trakt said it.
+    @Published private(set) var traktUser: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -47,7 +51,10 @@ final class AddonStore: ObservableObject {
         kit = FetchKit(
             storageDirectory: support?.appendingPathComponent("Fetch").path ?? NSTemporaryDirectory(),
             secrets: Keychain(),
-            deviceName: UIDevice.current.name
+            deviceName: UIDevice.current.name,
+            traktClientId: Self.buildSetting("FetchTraktClientId"),
+            traktClientSecret: Self.buildSetting("FetchTraktClientSecret"),
+            appVersion: Self.appVersion
         )
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
         if let links = defaults.stringArray(forKey: legacyAddonsKey) {
@@ -64,6 +71,14 @@ final class AddonStore: ObservableObject {
 
     var serverAddress: String? { kit.serverAddress }
     var pairedDeviceName: String? { kit.pairedDeviceName }
+
+    /// A value the build put in Info.plist (project.yml), or "" when it had none.
+    private static func buildSetting(_ key: String) -> String {
+        let value = (Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // An unset variable XcodeGen left as written.
+        return value.hasPrefix("$") ? "" : value
+    }
 
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "FetchVersionName") as? String
@@ -219,12 +234,15 @@ final class AddonStore: ObservableObject {
         if (try? await kit.refreshWatchState(force: force)) == true {
             continueWatching = kit.continueWatching()
         }
+        // Trakt may have signed the profile out meanwhile.
+        refreshTrakt()
     }
 
-    /// Every minute while the app is open: watch state from the website, as on TV.
+    /// Every minute while the app is open: watch state from the website (and Trakt, every five
+    /// minutes), as on TV.
     private func startPolling() {
         pollTask?.cancel()
-        guard kit.isPaired else { return }
+        guard kit.isPaired || traktConnected else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
@@ -236,10 +254,12 @@ final class AddonStore: ObservableObject {
 
     /// Back in the foreground: the website may have changed meanwhile.
     func resumed() async {
-        guard phase == .ready, kit.isPaired else { return }
-        await syncAccount()
-        // The sync may have sent the profile back to the picker.
-        guard phase == .ready else { return }
+        guard phase == .ready, kit.isPaired || traktConnected else { return }
+        if kit.isPaired {
+            await syncAccount()
+            // The sync may have sent the profile back to the picker.
+            guard phase == .ready else { return }
+        }
         await refreshWatchState(force: true)
         startPolling()
     }
@@ -249,6 +269,32 @@ final class AddonStore: ObservableObject {
         profiles = kit.profiles()
         currentSlot = kit.currentSlot
         if kit.wasSignedOutByWebsite { signedOutNotice = true }
+        refreshTrakt()
+    }
+
+    // MARK: - Trakt
+
+    /// This build was made with a Trakt client id.
+    var traktAvailable: Bool { kit.traktAvailable }
+
+    private func refreshTrakt() {
+        let account = kit.traktAccount()
+        traktConnected = account != nil
+        traktUser = account?.userName
+    }
+
+    /// The open profile just connected Trakt: its Continue Watching and watched marks come in now.
+    func didConnectTrakt() async {
+        refreshTrakt()
+        await refreshWatchState(force: true)
+        startPolling()
+    }
+
+    func signOutOfTrakt() {
+        kit.signOutOfTrakt()
+        refreshTrakt()
+        continueWatching = kit.continueWatching()
+        startPolling()
     }
 
     // MARK: - Addons

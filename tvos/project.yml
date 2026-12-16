@@ -54,6 +54,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The full versionName (a pre-release such as 2.0.0-beta.4), for About.
         FetchVersionName: "${FETCH_VERSION_NAME}"
+        # Trakt's client id (and secret, which newer Trakt apps don't have), from the
+        # TRAKT_CLIENT_ID and TRAKT_CLIENT_SECRET the build had, as the Android build reads
+        # them. Blank leaves Trakt out of Settings.
+        FetchTraktClientId: "${TRAKT_CLIENT_ID}"
+        FetchTraktClientSecret: "${TRAKT_CLIENT_SECRET}"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]

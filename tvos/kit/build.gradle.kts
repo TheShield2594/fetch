@@ -12,6 +12,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 // and running its tests need a Mac with Xcode.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    // For the Trakt sign-in kept in the Keychain (Trakt.kt).
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {

@@ -68,7 +68,11 @@ The IPA has Trakt only when it was built with a Trakt client id (`TRAKT_CLIENT_I
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
 on your Fetch website; the defaults until you sign in), with **Play best match** on top. Each
 source shows what its release name says (4K, DV P8, HEVC, DD+ Atmos, size, Cached) and why
-auto-play would skip it. Your custom stream badges don't show on Apple TV yet (#1541).
+auto-play would skip it.
+
+Your stream badges come from your Fetch website too, as on the Android TV app: the badge packs
+you imported, the size badge, the addon's logo and name, and whether badges sit above or below
+each source.
 
 ## Playing sources
 

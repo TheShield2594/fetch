@@ -221,7 +221,7 @@ object StreamBadgeRulesParser {
         // Measured as the settings document holds it: the import's JSON escaped once more into a
         // string value, which can double a pattern dense in quotes and backslashes (#1030).
         val encoded = json.encodeToString(StreamBadgeImport.serializer(), import)
-        val storedBytes = JsonPrimitive(encoded).toString().toByteArray(Charsets.UTF_8).size
+        val storedBytes = JsonPrimitive(encoded).toString().encodeToByteArray().size
         if (storedBytes > STREAM_BADGE_IMPORT_MAX_STORED_BYTES) {
             throw IllegalArgumentException(
                 "This badge pack is too large to sync (${storedBytes / 1024} KB; " +
@@ -267,6 +267,9 @@ object StreamBadgeMatcher {
     }
 
     private fun extractLiteralHint(pattern: String): String? {
+        // ASCII only: lowercase() can change a non-ASCII string's length ("İ" becomes "i̇"),
+        // while the pre-screen compares one char at a time, so a hint could miss a real match.
+        if (pattern.any { it.code >= 128 }) return null
         // For simple patterns without regex metacharacters, use the whole thing.
         val metaChars = "\\[](){}*+?|^$."
         if (pattern.length >= 2 && pattern.none { it in metaChars }) {
@@ -339,7 +342,8 @@ object StreamBadgeMatcher {
                         }
                     }
                     else -> {
-                        matched!!.putIfAbsent(key, pooled)
+                        val badges = matched!!
+                        if (key !in badges) badges[key] = pooled
                     }
                 }
             }

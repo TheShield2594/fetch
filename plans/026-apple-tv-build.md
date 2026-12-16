@@ -1,6 +1,6 @@
 # 026 — Apple TV 4K build, shipped as a sideloadable IPA
 
-- **Status**: IN PROGRESS: phases 1, 3, 4 and 5 done; phase 2 done except 2e (RE2: #1541); phase 6 done except the player's device trial (#1543) and stream badges (2e); phase 7 tracked in #1544 (profiles and Fetch website sync done)
+- **Status**: IN PROGRESS: phases 1 to 5 done; phase 6 done except the player's device trial (#1543); phase 7 tracked in #1544 (profiles and Fetch website sync done)
 - **Commit**: d14239e
 - **Category**: New platform
 - **Estimated scope**: large. Phases 1–3 are a few weeks and change no behaviour on Android or
@@ -171,8 +171,19 @@ no code; replacing an API is a separate step from the move.
   - The desktop's `TraktClient` and the tracking models it returns moved to `commonMain`
     (`data/tracking`) on `HttpTransport`, so the desktop and the Apple TV share one client. Its
     Trakt registration is a `TraktConfig`; the desktop makes one from `TrackingCredentials`.
-- [ ] **2e. `SafeRegex` as `expect`/`actual`**. `StreamBadgeRules`, `AutoPlayPattern` and
-  `StreamAutoPlaySelection` wait on this. Needs a Mac or a macOS runner: #1541.
+- [x] **2e. `SafeRegex` as `expect`/`actual`** (#1541). `RegexGuard`, `StreamBadgeRules`,
+  `StreamBadgeSettings`, `AutoPlayPattern` and `StreamAutoPlaySelection` are in `commonMain`,
+  with `RegexGuardTest` and `StreamBadgeRulesTest` in `commonTest`.
+  - JVM `actual`: RE2/J, unchanged. tvOS `actual`: Google's C++ RE2 through cinterop
+    (`shared/src/nativeInterop`): a three-function C API, `fetch_re2.h`, over `RE2::PartialMatch`.
+  - RE2's source is the last release before it needed Abseil, as vendored in the `re2` npm
+    package 1.19.2 (npm is reachable from CI; the tarball's SHA-256 is checked).
+    `build-re2.sh` builds `libfetch_re2.a` with Xcode's clang for each target, with no CMake.
+  - Kotlin won't cross-compile a library with a cinterop, so the tvOS targets now build only
+    on a Mac (`tvos.yml`); Linux skips them.
+  - `RegexGuard.quote` is common code; `RegexQuoteParityTest` (JVM) holds it to RE2/J's.
+  - New tests in `RegexGuardTest` hold both engines to the same Unicode case folding, `\p{Han}`,
+    empty input and embedded NUL.
   - Done ahead of it: `StreamTitleParser`, `StreamRanker`, `RankingExplanation` and
     `PreferNextTime` are in `commonMain`. They use only our own built-in patterns, never a
     user's or an addon's, so Kotlin `Regex` is safe for them. The parser's LRU cache uses
@@ -222,11 +233,10 @@ no code; replacing an API is a separate step from the move.
     - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
       and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
     - The java.time wrappers.
-    - `RegexGuard` and the eight stream files that use it (2e).
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
   `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
-  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. On Linux,
-  `:shared:compileTestKotlinTvosSimulatorArm64` already checks they compile for it.
+  has a Mac, `:shared:tvosSimulatorArm64Test` runs them on tvOS. (Linux could compile them for
+  tvOS until RE2's cinterop arrived; it needs macOS, so now only CI's Mac checks tvOS.)
   - The conversion was scripted. JUnit puts an assertion's message first and kotlin.test puts
     it last, so the script split each call's arguments properly (strings, templates, lambdas,
     generics). `@Test(expected)` became `assertFailsWith`.
@@ -237,8 +247,7 @@ no code; replacing an API is a separate step from the move.
     it used before. The test commands in `watch-sync.md` match by class name, so they're
     unchanged.
   - What stays in `jvmTest`, each for a reason:
-    - Tests of code still in `jvmMain`: the badge rules and auto-play patterns (2e), and the
-      YouTube captions and community clients (phase 3). The parser and ranker tests are in
+    - Tests of code still in `jvmMain`: the YouTube captions and community clients (phase 3). The parser and ranker tests are in
       `commonTest`, except `StreamTitleParserFixturesTest`, which reads JVM resources.
     - The parity tests and the frozen Moshi DTOs, which compare against JDK or OkHttp code.
     - Tests that read fixture files or mock OkHttp.
@@ -344,7 +353,8 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
       `toKotlinLocalDate()`.
     - `resumeStart`'s "42.5%" uses `formatFixed`, Java's HALF_UP; there is a new test for it.
   - **Not moved:**
-    - `AutoPlayPicker` needs `StreamAutoPlaySelection` and the ranker (2e).
+    - `AutoPlayPicker`: its parts (`StreamAutoPlaySelection`, the ranker) are common now; it
+      moves when the Apple TV gets auto-play.
     - `NextEpisodeRules`, `UpNextCardRules` and `PostPlayRecommendation` belong to phase 7's
       next-episode and up-next work, and read desktop settings and skip segments.
     They move with that work.
@@ -352,8 +362,9 @@ check of the desktop app against a few real addons (Cinemeta, a debrid stream ad
 ## Phase 4 — tvOS targets and the XCFramework
 
 1. ~~Add `tvosArm64()` and `tvosSimulatorArm64()` to `:shared`, Mac only.~~ Done in phase 2,
-   on every host: Kotlin compiles Apple libraries on Linux, and only linking and the tvOS tests
-   need a Mac. Phase 2 needed them early. With the JVM target alone, `commonMain` is compiled
+   on every host at the time: Kotlin compiled Apple libraries on Linux, and only linking and the
+   tvOS tests needed a Mac. Since RE2's cinterop (#1541) they build on a Mac only. Phase 2
+   needed them early. With the JVM target alone, `commonMain` is compiled
    only for the JVM, so nothing stops a JVM-only API landing there. Only the framework and
    link tasks below should be Mac-only.
 2. Produce `FetchShared.xcframework` with the Kotlin `XCFramework` DSL. Export only a narrow
@@ -386,7 +397,7 @@ All done. The first macOS run passed (Xcode 26.6).
     and `MetaDetail.overview`, because `description` would collide with NSObject's.
 - [x] **Tests on the simulator.** `tvos.yml` runs `:shared:tvosSimulatorArm64Test` (all of
   `commonTest`) and `:tvos-kit:tvosSimulatorArm64Test` (`FetchKitTest`). `RegexGuardTest`
-  joins them with 2e.
+  runs there on C++ RE2 since 2e.
 
 ## Phase 5 — The `tvos/` app shell and an IPA in CI
 
@@ -480,10 +491,13 @@ exists there.
   - The Apple TV's capabilities (`AppleTv4K` in the kit): every codec FFmpeg decodes, 4K,
     HDR10, HDR10+, HLG, Dolby Vision 5 and 8; no audio passthrough (tvOS sends PCM), FFmpeg
     decodes TrueHD and DTS-HD. AV1 4K is software-decoded: #1543 checks it keeps up.
-  - Not yet: the user's stream badges (`StreamBadgeRules`), which run user- and
-    addon-authored patterns and so wait on RE2 (2e, #1541); the source menu's "Prefer this
-    addon" and "Never this group"; and the rules can be read but not edited on the Apple TV
-    (edit them on the website).
+  - Stream badges, as on the Android TV app: the profile's badge packs and display switches
+    synced from the website (`SyncedStreamBadges`, read like `StreamBadgeSettingsDataStore`,
+    the defaults while unpaired). Each source shows the image badges its packs match, on their
+    fill and outline; the "SIZE 4.2 GB" chip; and the addon's logo and name, each behind its
+    switch, with badges above or below the row. Patterns run on RE2 (2e).
+  - Not yet: the source menu's "Prefer this addon" and "Never this group"; and the rules and
+    badge packs can be read but not edited on the Apple TV (edit them on the website).
 - [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a
@@ -589,8 +603,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - **Moshi → kotlinx.serialization differences** on loose addon JSON (phase 2). Guarded by the
   saved-response comparison test; keep it until the desktop has run on the common client for a
   release.
-- **RE2 on Native** (phase 2). If it doesn't build cleanly, it's a product decision, not a
-  silent switch to a backtracking engine.
+- **RE2 on Native** (phase 2). Built with Xcode's clang in CI (2e). If a later Xcode breaks it,
+  that's a product decision, not a silent switch to a backtracking engine.
 - **Player quality** decides whether the app is worth using. The phase 6 spike should be done
   before investing in the rest of the UI.
 - **macOS CI cost.** Path filters on `tvos.yml`; full builds only on release.

@@ -1,6 +1,7 @@
-package com.fetch.desktop.mdblist
+package com.fetch.tv.data.mdblist
 
 import com.fetch.tv.domain.model.MDBListRatings
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -45,9 +46,13 @@ class MdbListRatingsClient(private val http: MdbListHttp) {
     }
 
     /** Whether [key] is a working API key: MDBList's `/user` answers for it. */
-    suspend fun verify(key: String): Boolean = runCatching {
+    suspend fun verify(key: String): Boolean = try {
         http.get("/user", MdbListAuth.ApiKey(key.trim())).status in 200..299
-    }.getOrDefault(false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
 
     private fun parse(body: String): JsonElement? = runCatching { Json.parseToJsonElement(body) }.getOrNull()
 
@@ -58,7 +63,7 @@ class MdbListRatingsClient(private val http: MdbListHttp) {
             else -> "movie"
         }
 
-        internal fun responseImdbId(media: JsonObject): String? {
+        fun responseImdbId(media: JsonObject): String? {
             fun text(o: JsonObject?, key: String) = (o?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("tt") }
             return text(media, "imdb_id") ?: text(media, "imdbid") ?: text(media["ids"] as? JsonObject, "imdb")
         }

@@ -1,9 +1,9 @@
 import FetchShared
 import SwiftUI
 
-/// A movie or show: backdrop, details, Play or Continue, Mark watched, the Trakt watchlist and
-/// lists when Trakt is connected, a show's seasons and episodes, then More like this and
-/// Trakt's comments, as on the Android TV app.
+/// A movie or show: backdrop, details, MDBList ratings when the profile has them on, Play or
+/// Continue, Mark watched, the Trakt watchlist and lists when Trakt is connected, a show's
+/// seasons and episodes, then More like this and Trakt's comments, as on the Android TV app.
 struct DetailView: View {
     let type: String
     let id: String
@@ -21,6 +21,8 @@ struct DetailView: View {
     @State private var openComment: TraktCommentSummary?
     /// A Trakt change that didn't go through, and why.
     @State private var traktError: String?
+    /// MDBList's ratings, in the profile's order; none while they load or when they're off.
+    @State private var ratings: [RatingBadge] = []
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -56,6 +58,9 @@ struct DetailView: View {
             VStack(alignment: .leading, spacing: 32) {
                 Text(meta.name).font(.largeTitle.bold())
                 Text(facts(meta)).foregroundStyle(.secondary)
+                if !ratings.isEmpty {
+                    ratingsRow
+                }
                 if let overview = meta.overview {
                     Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
                 }
@@ -129,6 +134,22 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    /// MDBList's ratings: each provider's score, with Rotten Tomatoes' verdict under its two.
+    private var ratingsRow: some View {
+        HStack(alignment: .top, spacing: 36) {
+            ForEach(ratings, id: \.provider) { rating in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(rating.text).font(.title3.bold())
+                    Text(rating.label).font(.caption).foregroundStyle(.secondary)
+                    if let status = rating.status {
+                        Text(status).font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// Trakt's most liked comments; a spoiler shows only once opened.
@@ -270,6 +291,7 @@ struct DetailView: View {
             let loaded = try await store.kit.loadMeta(type: type, id: id)
             meta = loaded
             Task { await loadTrakt(loaded) }
+            Task { ratings = (try? await store.kit.loadRatings(loaded)) ?? [] }
             // Open on the season Continue Watching is in.
             if let progress = store.continueWatching.first(where: { $0.contentId == loaded.id }),
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {

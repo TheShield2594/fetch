@@ -1,5 +1,8 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListException
+import com.fetch.tv.data.mdblist.MdbListRatingsClient
 import androidx.compose.runtime.mutableStateMapOf
 import com.fetch.tv.domain.model.MDBListRatings
 import kotlinx.coroutines.CancellationException

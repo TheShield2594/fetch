@@ -538,6 +538,49 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun aProfilesApiKeysComeFromTheWebsiteAndLeaveWithTheSignIn() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""
+        var keys = """{"keys":{"mdblist_api_key":" mdb-key ","introdb_api_key":""},"readable":true,"version":3}"""
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                "GET /profiles/p1/provider-keys" -> HttpResponse(200, keys)
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+
+        assertNull(account.providerKey(1, "mdblist_api_key"))
+        assertTrue(account.pullProviderKeys(1))
+        assertEquals("mdb-key", account.providerKey(1, "mdblist_api_key"))
+        // A blank key is no key; another profile has none of this one's.
+        assertNull(account.providerKey(1, "introdb_api_key"))
+        assertNull(account.providerKey(2, "mdblist_api_key"))
+        // Kept in the Keychain, not in the profile's files.
+        assertTrue(secrets.values.keys.any { it.contains("p1") && "mdb-key" in secrets.values[it]!! })
+        assertTrue(files.files.values.none { "mdb-key" in it })
+        assertFalse(account.pullProviderKeys(1))
+
+        // Keys the website can't decrypt leave the last ones read.
+        keys = """{"keys":{},"readable":false,"version":4}"""
+        assertFalse(account.pullProviderKeys(1))
+        assertEquals("mdb-key", account.providerKey(1, "mdblist_api_key"))
+
+        // Removed on the website: removed here.
+        keys = """{"keys":{},"readable":true,"version":5}"""
+        assertTrue(account.pullProviderKeys(1))
+        assertNull(account.providerKey(1, "mdblist_api_key"))
+
+        keys = """{"keys":{"mdblist_api_key":"mdb-key"},"readable":true,"version":6}"""
+        account.pullProviderKeys(1)
+        account.signOut()
+        assertNull(account.providerKey(1, "mdblist_api_key"))
+        assertTrue(secrets.values.values.none { "mdb-key" in it })
+    }
+
+    @Test
     fun addonAddressesCompareWithoutTheManifestPath() {
         assertEquals(DeviceAccount.addonKey("https://A.example/x/manifest.json"), DeviceAccount.addonKey("https://a.example/x/"))
         assertEquals("https://a.example/x?k=1", DeviceAccount.addonKey("https://a.example/x/manifest.json?k=1"))

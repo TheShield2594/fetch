@@ -1,5 +1,9 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListException
+import com.fetch.tv.data.mdblist.MdbListResponse
+import com.fetch.tv.data.mdblist.MdbListHttp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

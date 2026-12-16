@@ -15,3 +15,5 @@ actual fun parseIsoLocalDate(value: String): LocalDate? = portableParseIsoLocalD
 actual fun nowIsoInstant(): String = portableNowIsoInstant()
 
 actual fun epochMillisToIsoInstant(epochMs: Long): String = portableEpochMillisToIsoInstant(epochMs)
+
+actual fun parseHttpDateMillis(value: String): Long? = portableParseHttpDateMillis(value)

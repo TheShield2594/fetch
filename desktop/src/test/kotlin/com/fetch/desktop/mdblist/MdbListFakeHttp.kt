@@ -1,5 +1,6 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListHttp
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -27,7 +28,7 @@ class MdbListFakeHttp(private val respond: (Request, String) -> FakeReply) : Int
 
     val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(this).build()
 
-    fun http(clock: () -> Long = System::currentTimeMillis) = MdbListHttp(client, baseUrl = "https://api.mdblist.test", appVersion = "test", clock = clock)
+    fun http(clock: () -> Long = System::currentTimeMillis) = MdbListHttp(com.fetch.tv.data.remote.http.OkHttpTransport(client), baseUrl = "https://api.mdblist.test", appVersion = "test", clock = clock)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()

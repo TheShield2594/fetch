@@ -86,6 +86,15 @@ that. Simkl's lists aren't shown yet (the Android TV app keeps them in its Libra
 
 The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_ID`, below).
 
+## MDBList ratings
+
+A title's page shows MDBList's ratings (IMDb, Rotten Tomatoes, Metacritic and the rest) under its
+details when the profile has them on, with nothing to set up on the Apple TV: the MDBList API key
+and the choice of providers and their order come from your Fetch website (typed on the Android TV
+app or the desktop app; the key syncs encrypted). Ratings are read once per title per session; a
+title without an IMDb id, or MDBList being unreachable, just shows none. MDBList's lists aren't
+on the Apple TV yet.
+
 ## Sources
 
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set

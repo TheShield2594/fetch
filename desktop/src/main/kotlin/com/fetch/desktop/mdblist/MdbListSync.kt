@@ -1,5 +1,8 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.MdbListException
+import com.fetch.tv.data.mdblist.MdbListHttp
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry

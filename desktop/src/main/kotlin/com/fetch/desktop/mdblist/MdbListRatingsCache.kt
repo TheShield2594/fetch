@@ -1,5 +1,6 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.mdblist.MdbListRatingsClient
 import com.fetch.tv.domain.model.MDBListRatings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer

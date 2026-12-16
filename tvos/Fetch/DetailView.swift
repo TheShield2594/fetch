@@ -1,7 +1,9 @@
 import FetchShared
 import SwiftUI
 
-/// A movie or show: backdrop, details, Play or Continue, and a show's seasons and episodes.
+/// A movie or show: backdrop, details, Play or Continue, Mark watched, the Trakt watchlist and
+/// lists when Trakt is connected, a show's seasons and episodes, then More like this and
+/// Trakt's comments, as on the Android TV app.
 struct DetailView: View {
     let type: String
     let id: String
@@ -11,6 +13,14 @@ struct DetailView: View {
     @State private var meta: MetaDetail?
     @State private var error: String?
     @State private var season = 0
+    /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
+    @State private var membership: TraktMembership?
+    @State private var related: [MetaSummary] = []
+    @State private var comments: [TraktCommentSummary] = []
+    @State private var choosingLists = false
+    @State private var openComment: TraktCommentSummary?
+    /// A Trakt change that didn't go through, and why.
+    @State private var traktError: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -29,6 +39,15 @@ struct DetailView: View {
             }
         }
         .task { await load() }
+        .sheet(isPresented: $choosingLists) {
+            if let meta, let membership {
+                TraktListsSheet(meta: meta, membership: membership) { self.membership = $0 }
+                    .environmentObject(store)
+            }
+        }
+        .sheet(item: Binding(get: { openComment.map(CommentItem.init) }, set: { openComment = $0?.comment })) { item in
+            CommentSheet(comment: item.comment)
+        }
         .onAppear { store.refreshProgress() }
     }
 
@@ -41,8 +60,25 @@ struct DetailView: View {
                     Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
                 }
                 actions(meta)
+                if let traktError {
+                    Text(traktError).font(.caption).foregroundStyle(.red)
+                }
                 if meta.isSeries {
                     seasons(meta)
+                }
+                if !related.isEmpty {
+                    PosterRow(title: "More like this", items: related) { item in
+                        VStack(alignment: .leading, spacing: 10) {
+                            NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
+                                PosterLabel(name: item.name, poster: item.poster)
+                            }
+                            .buttonStyle(.card)
+                            Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                        }
+                    }
+                }
+                if !comments.isEmpty {
+                    commentsRow
                 }
             }
             .padding(60)
@@ -72,6 +108,61 @@ struct DetailView: View {
                 NavigationLink(value: Route.sources(meta, videoId: meta.id, title: meta.name)) {
                     Label(progress == nil ? "Play" : "Sources", systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
+                Button {
+                    setWatched(meta, videoIds: [], watched: !meta.watched)
+                } label: {
+                    Label(meta.watched ? "Watched" : "Mark watched", systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
+                }
+            }
+            if let membership {
+                Button {
+                    Task { await watchlist(meta, on: !membership.watchlisted) }
+                } label: {
+                    Label(membership.watchlisted ? "On Watchlist" : "Watchlist", systemImage: membership.watchlisted ? "bookmark.fill" : "bookmark")
+                }
+                if !membership.lists.isEmpty {
+                    Button {
+                        choosingLists = true
+                    } label: {
+                        Label("Lists", systemImage: "list.bullet.rectangle")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Trakt's most liked comments; a spoiler shows only once opened.
+    private var commentsRow: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Comments on Trakt").font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 30) {
+                    ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
+                        Button {
+                            openComment = comment
+                        } label: {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Text(comment.author).font(.headline).lineLimit(1)
+                                    Spacer()
+                                    if comment.rating > 0 {
+                                        Label("\(comment.rating)/10", systemImage: "star.fill").font(.caption)
+                                    }
+                                }
+                                Text(comment.spoiler ? "Contains spoilers. Open to read." : comment.text)
+                                    .font(.callout)
+                                    .foregroundStyle(comment.spoiler ? .secondary : .primary)
+                                    .lineLimit(5)
+                                Spacer(minLength: 0)
+                                Label("\(comment.likes)", systemImage: "hand.thumbsup").font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .padding(24)
+                            .frame(width: 520, height: 300, alignment: .topLeading)
+                        }
+                        .buttonStyle(.card)
+                    }
+                }
+                .padding(.vertical, 24)
             }
         }
     }
@@ -99,6 +190,10 @@ struct DetailView: View {
                 }
                 .padding(.vertical, 12)
             }
+            let seasonWatched = current.episodes.allSatisfy(\.watched)
+            Button(seasonWatched ? "Mark \(current.name) unwatched" : "Mark \(current.name) watched") {
+                setWatched(meta, videoIds: current.episodes.map(\.id), watched: !seasonWatched)
+            }
             LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(current.episodes, id: \.id) { episode in
                     NavigationLink(value: Route.sources(meta, videoId: episode.id, title: "\(meta.name) · S\(episode.season) E\(episode.episode) · \(episode.title)")) {
@@ -123,9 +218,50 @@ struct DetailView: View {
                         .padding(12)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button(episode.watched ? "Mark unwatched" : "Mark watched") {
+                            setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
+                        }
+                        Button("Mark watched up to here") {
+                            // Every earlier episode, earlier seasons included; specials only up to a special.
+                            let order = episode.season == 0 ? current.episodes : all.filter { $0.number > 0 }.flatMap(\.episodes)
+                            let before = order.prefix { $0.id != episode.id }.map(\.id)
+                            setWatched(meta, videoIds: before + [episode.id], watched: true)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// Marks here, on the website and on Trakt; the page shows the new marks at once.
+    private func setWatched(_ meta: MetaDetail, videoIds: [String], watched: Bool) {
+        if let updated = store.kit.setWatched(contentId: meta.id, videoIds: videoIds, watched: watched) {
+            self.meta = updated
+        }
+        store.refreshProgress()
+    }
+
+    private func watchlist(_ meta: MetaDetail, on: Bool) async {
+        traktError = nil
+        do {
+            membership = try await store.kit.watchlistOnTrakt(meta, on: on)
+        } catch is CancellationError {
+            return
+        } catch {
+            traktError = error.localizedDescription
+        }
+    }
+
+    /// Trakt's part of the page: where it is (when connected), More like this and comments.
+    /// Each fails quietly: the rest of the page doesn't depend on it.
+    private func loadTrakt(_ meta: MetaDetail) async {
+        guard meta.imdbId != nil else { return }
+        if store.traktConnected {
+            membership = try? await store.kit.loadTraktMembership(id: meta.id)
+        }
+        related = (try? await store.kit.loadTraktRelated(meta)) ?? []
+        comments = (try? await store.kit.loadTraktComments(meta)) ?? []
     }
 
     private func load() async {
@@ -133,11 +269,86 @@ struct DetailView: View {
         do {
             let loaded = try await store.kit.loadMeta(type: type, id: id)
             meta = loaded
+            Task { await loadTrakt(loaded) }
             // Open on the season Continue Watching is in.
             if let progress = store.continueWatching.first(where: { $0.contentId == loaded.id }),
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {
                 season = index
             }
+        } catch is CancellationError {
+            return
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// A comment opened in full.
+private struct CommentItem: Identifiable {
+    let comment: TraktCommentSummary
+    var id: ObjectIdentifier { ObjectIdentifier(comment) }
+}
+
+private struct CommentSheet: View {
+    let comment: TraktCommentSummary
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(comment.author).font(.title2.bold())
+                Text([comment.date, comment.rating > 0 ? "\(comment.rating)/10" : nil, comment.review ? "Review" : nil]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                Text(comment.text)
+            }
+            .frame(maxWidth: 1200, alignment: .leading)
+            .padding(80)
+        }
+    }
+}
+
+/// Puts the title on or off each of the profile's Trakt lists.
+private struct TraktListsSheet: View {
+    let meta: MetaDetail
+    @State var membership: TraktMembership
+    let changed: (TraktMembership) -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(membership.lists, id: \.id) { list in
+                    Button {
+                        Task { await toggle(list) }
+                    } label: {
+                        HStack {
+                            Text(list.name)
+                            Spacer()
+                            if list.contains {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                    .disabled(busy)
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("Trakt lists")
+        }
+    }
+
+    private func toggle(_ list: TraktListChoice) async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            membership = try await store.kit.listOnTrakt(meta, listId: list.id, on: !list.contains)
+            changed(membership)
         } catch is CancellationError {
             return
         } catch {

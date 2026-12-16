@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -37,6 +39,7 @@ class TraktTest {
         }
 
         fun to(path: String) = sent.filter { it.url.endsWith(path) }
+        fun reading(part: String) = sent.filter { part in it.url }
     }
 
     private fun HttpRequest.json(): JsonObject = Json.parseToJsonElement(body!!).jsonObject
@@ -45,11 +48,13 @@ class TraktTest {
     private val nowSec = nowMs / 1000
 
     private val manifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["catalog","meta","stream"],
-        "types":["movie","series"],"idPrefixes":["tt"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
+        "types":["movie","series"],"idPrefixes":["tt","kitsu:"],"catalogs":[{"type":"movie","id":"top","name":"Popular"}]}"""
 
     private val seriesMeta = """{"meta":{"id":"tt9","type":"series","name":"The Show","videos":[
         {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z"},
         {"id":"tt9:1:2","title":"Two","season":1,"episode":2,"released":"2020-01-08T00:00:00.000Z"}]}}"""
+
+    private val movieMeta = """{"meta":{"id":"tt1","type":"movie","name":"A Film","releaseInfo":"2020"}}"""
 
     private fun kit(
         scope: TestScope,
@@ -62,6 +67,8 @@ class TraktTest {
         AddonClient(AddonTransport { url ->
             when {
                 url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
+                "/meta/movie/" in url -> AddonHttpResponse(200, movieMeta)
+                "/meta/series/kitsu" in url -> AddonHttpResponse(200, seriesMeta.replace("tt9", "kitsu:9").replace(""""type":"series",""", """"type":"series","imdb_id":"tt9","""))
                 "/meta/" in url -> AddonHttpResponse(200, seriesMeta)
                 else -> AddonHttpResponse(200, """{"metas":[]}""")
             }
@@ -122,10 +129,38 @@ class TraktTest {
         return code to account
     }
 
-    private fun openShow(scope: TestScope, kit: FetchKit) {
+    private fun openShow(scope: TestScope, kit: FetchKit) = open(scope, kit, "series", "tt9")
+
+    private fun open(scope: TestScope, kit: FetchKit, type: String, id: String) {
         kit.install("https://addon.example/manifest.json") { _, error -> assertNull(error) }
-        kit.meta("series", "tt9") { _, error -> assertNull(error) }
+        kit.meta(type, id) { _, error -> assertNull(error) }
         scope.testScheduler.advanceUntilIdle()
+    }
+
+    /** [call]'s answer once [scope] has run it, failing the test on an error. */
+    private fun <T : Any> answer(scope: TestScope, call: ((T?, String?) -> Unit) -> Unit): T? {
+        var result: T? = null
+        call { value, error -> assertNull(error); result = value }
+        scope.testScheduler.advanceUntilIdle()
+        return result
+    }
+
+    /** Trakt's answers once signed in: a watchlist with a film, and one list holding the show. */
+    private fun withShelf(signIn: (HttpRequest) -> HttpResponse): (HttpRequest) -> HttpResponse = { request ->
+        val url = request.url
+        when {
+            "sync/watchlist/movies" in url -> HttpResponse(
+                200,
+                """[{"rank":1,"listed_at":"2023-11-10T12:00:00.000Z","type":"movie","movie":{"title":"A Film","year":2020,"ids":{"imdb":"tt1"}}}]"""
+            )
+            "sync/watchlist/shows" in url -> HttpResponse(200, "[]")
+            url.endsWith("users/me/lists") -> HttpResponse(200, """[{"name":"Favourites","privacy":"private","ids":{"trakt":7,"slug":"favourites"}}]""")
+            "users/me/lists/7/items/movie,show" in url -> HttpResponse(
+                200,
+                """[{"rank":1,"listed_at":"2023-11-10T12:00:00.000Z","type":"show","show":{"title":"The Show","year":2019,"ids":{"imdb":"tt9"}}}]"""
+            )
+            else -> signIn(request)
+        }
     }
 
     @Test
@@ -382,5 +417,251 @@ class TraktTest {
         assertEquals(true, refresh(scope, reopened))
         assertNull(reopened.traktAccount())
         assertTrue(reopened.continueWatching().none { it.contentId == "tt1" })
+    }
+
+    @Test
+    fun `Home shows the profile's Trakt watchlist and lists - and a change shows without reading Trakt again`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        assertEquals(emptyList(), answer<List<CatalogRow>>(scope) { kit.traktRows(it) })
+
+        signIn(scope, kit)
+        trakt.answer = withShelf(trakt.answer)
+        val rows = answer<List<CatalogRow>>(scope) { kit.traktRows(it) }!!
+        assertEquals(listOf("Trakt Watchlist", "Favourites · Trakt"), rows.map { it.title })
+        assertEquals(listOf("tt1"), rows[0].items.map { it.id })
+        assertEquals("movie", rows[0].items[0].type)
+        assertEquals(listOf("series"), rows[1].items.map { it.type })
+
+        val membership = answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!
+        assertTrue(membership.watchlisted)
+        assertEquals(listOf(7L to false), membership.lists.map { it.id to it.contains })
+
+        val reads = trakt.reading("sync/watchlist/movies").size
+        val off = answer<TraktMembership>(scope) { kit.setTraktWatchlisted("movie", "tt1", "A Film", false, it) }!!
+        assertFalse(off.watchlisted)
+        val removed = trakt.to("sync/watchlist/remove").single().json()
+        assertEquals("tt1", removed["movies"]!!.jsonArray[0].jsonObject["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
+
+        val listed = answer<TraktMembership>(scope) { kit.setTraktListed(7L, "movie", "tt1", "A Film", true, it) }!!
+        assertTrue(listed.lists.single().contains)
+        assertEquals(1, trakt.to("users/me/lists/7/items").size)
+
+        // Home has the changes without Trakt being read again.
+        val after = answer<List<CatalogRow>>(scope) { kit.traktRows(it) }!!
+        assertEquals(listOf("Favourites · Trakt"), after.map { it.title })
+        assertEquals(listOf("tt1", "tt9"), after[0].items.map { it.id })
+        assertEquals(reads, trakt.reading("sync/watchlist/movies").size)
+
+        kit.signOutOfTrakt()
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(emptyList(), answer<List<CatalogRow>>(scope) { kit.traktRows(it) })
+    }
+
+    @Test
+    fun `the watchlist can't be changed before Trakt is connected`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        var failure: String? = null
+        kit.setTraktWatchlisted("movie", "tt1", "A Film", true) { _, error -> failure = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("Connect Trakt in Settings first", failure)
+        assertTrue(trakt.reading("sync/watchlist").isEmpty())
+    }
+
+    @Test
+    fun `marking a movie watched by hand shows at once and goes to Trakt - unmarking takes it out`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+
+        val marked = kit.setWatched("tt1", emptyList(), true)!!
+        assertTrue(marked.watched)
+        scope.testScheduler.advanceUntilIdle()
+        val added = trakt.to("sync/history").single().json()
+        assertEquals("tt1", added["movies"]!!.jsonArray[0].jsonObject["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
+
+        // Marking it again changes nothing, so nothing is sent.
+        kit.setWatched("tt1", emptyList(), true)
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, trakt.to("sync/history").size)
+
+        assertFalse(kit.setWatched("tt1", emptyList(), false)!!.watched)
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, trakt.to("sync/history/remove").size)
+    }
+
+    @Test
+    fun `marking an episode watched by hand sends that episode - and nothing goes to Trakt before it is connected`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        openShow(scope, kit)
+
+        val detail = kit.setWatched("tt9", listOf("tt9:1:1"), true)!!
+        assertTrue(detail.seasons.single().episodes.first { it.id == "tt9:1:1" }.watched)
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(trakt.sent.isEmpty())
+
+        signIn(scope, kit)
+        kit.setWatched("tt9", listOf("tt9:1:2"), true)
+        scope.testScheduler.advanceUntilIdle()
+        val show = trakt.to("sync/history").single().json()["shows"]!!.jsonArray[0].jsonObject
+        assertEquals("tt9", show["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
+        val season = show["seasons"]!!.jsonArray[0].jsonObject
+        assertEquals(1, season["number"]!!.jsonPrimitive.int)
+        assertEquals(2, season["episodes"]!!.jsonArray[0].jsonObject["number"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `More like this and comments come from Trakt without a sign-in - titles without an IMDb id are left out`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt { request ->
+            when {
+                "movies/tt1/related" in request.url -> HttpResponse(
+                    200,
+                    """[{"title":"Another","year":2021,"ids":{"imdb":"tt2"}},{"title":"Only on TMDB","year":2022,"ids":{"tmdb":5}}]"""
+                )
+                "movies/tt1/comments/likes" in request.url -> HttpResponse(
+                    200,
+                    """[{"id":1,"comment":"Loved it","spoiler":true,"review":false,"likes":3,"created_at":"2023-11-01T10:00:00.000Z","user_stats":{"rating":8},"user":{"username":"ann"}}]"""
+                )
+                else -> HttpResponse(404, "")
+            }
+        }
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+
+        val related = answer<List<MetaSummary>>(scope) { kit.traktRelated("movie", "tt1", it) }!!
+        assertEquals(listOf("tt2"), related.map { it.id })
+        assertEquals("https://images.metahub.space/poster/small/tt2/img", related.single().poster)
+
+        val comment = answer<List<TraktCommentSummary>>(scope) { kit.traktComments("movie", "tt1", it) }!!.single()
+        assertEquals("ann", comment.author)
+        assertTrue(comment.spoiler)
+        assertEquals(8, comment.rating)
+        assertEquals("2023-11-01", comment.date)
+
+        // A title Trakt can't know isn't asked about.
+        val asked = trakt.sent.size
+        assertEquals(emptyList(), answer<List<MetaSummary>>(scope) { kit.traktRelated("movie", "kitsu:1", it) })
+        assertEquals(asked, trakt.sent.size)
+    }
+
+    @Test
+    fun `Home and the title page share one Trakt read - and a failed read isn't tried again at once`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        trakt.answer = withShelf(trakt.answer)
+
+        var rows: List<CatalogRow>? = null
+        var membership: TraktMembership? = null
+        kit.traktRows { result, _ -> rows = result }
+        kit.traktMembership("tt1") { result, _ -> membership = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(2, rows?.size)
+        assertTrue(membership!!.watchlisted)
+        assertEquals(1, trakt.reading("sync/watchlist/movies").size)
+
+        val down = FakeTrakt { HttpResponse(503, "") }
+        val other = kit(scope, down)
+        open(scope, other, "movie", "tt1")
+        down.answer = signInAnswers()
+        signIn(scope, other)
+        down.answer = { request ->
+            if ("sync/watchlist" in request.url || "users/me/lists" in request.url) HttpResponse(503, "") else signInAnswers()(request)
+        }
+        val errors = mutableListOf<String?>()
+        val before = down.sent.size
+        other.traktRows { _, error -> errors += error }
+        scope.testScheduler.advanceUntilIdle()
+        val asked = down.sent.size
+        assertTrue(asked > before)
+        // Asked again within the minute: it fails without asking Trakt.
+        other.traktRows { _, error -> errors += error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(asked, down.sent.size)
+        assertEquals(2, errors.filterNotNull().size)
+    }
+
+    @Test
+    fun `a title Trakt doesn't know isn't shown as added`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        val shelf = withShelf(trakt.answer)
+        trakt.answer = { request ->
+            if (request.url.endsWith("users/me/lists/7/items")) HttpResponse(201, """{"not_found":{"movies":[{"ids":{"imdb":"tt1"}}]}}""")
+            else shelf(request)
+        }
+        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+
+        var failure: String? = null
+        kit.setTraktListed(7L, "movie", "tt1", "A Film", true) { _, error -> failure = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("Trakt doesn't know this title", failure)
+        assertFalse(answer<TraktMembership>(scope) { kit.traktMembership("tt1", it) }!!.lists.single().contains)
+    }
+
+    @Test
+    fun `an unmark made while Trakt is read isn't undone by that read`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "movie", "tt1")
+        signIn(scope, kit)
+        kit.setWatched("tt1", emptyList(), true)
+        scope.testScheduler.advanceUntilIdle()
+
+        val signIn = trakt.answer
+        trakt.answer = { request ->
+            when {
+                request.url.endsWith("sync/playback") -> HttpResponse(200, "[]")
+                request.url.endsWith("sync/watched/movies") -> {
+                    // Unmarked as Trakt answers with the mark it still had.
+                    kit.setWatched("tt1", emptyList(), false)
+                    HttpResponse(200, """[{"movie":{"title":"A Film","ids":{"imdb":"tt1"}},"last_watched_at":"2023-11-13T12:00:00.000Z"}]""")
+                }
+                request.url.endsWith("sync/watched/shows") -> HttpResponse(200, "[]")
+                else -> signIn(request)
+            }
+        }
+        refresh(scope, kit)
+        assertFalse(answer<MetaDetail>(scope) { kit.meta("movie", "tt1", it) }!!.watched)
+        assertEquals(1, trakt.to("sync/history/remove").size)
+    }
+
+    @Test
+    fun `a season marked by hand sends every episode even when one fails - by the IMDb id its page gave`() {
+        val scope = TestScope()
+        val trakt = FakeTrakt(signInAnswers())
+        val kit = kit(scope, trakt)
+        open(scope, kit, "series", "kitsu:9")
+        signIn(scope, kit)
+        val signIn = trakt.answer
+        trakt.answer = { request ->
+            if (request.url.endsWith("sync/history") && "\"number\":1}" in request.body.orEmpty()) HttpResponse(500, "")
+            else signIn(request)
+        }
+
+        kit.setWatched("kitsu:9", listOf("kitsu:9:1:1", "kitsu:9:1:2"), true)
+        scope.testScheduler.advanceUntilIdle()
+        val sent = trakt.to("sync/history").map { it.json()["shows"]!!.jsonArray[0].jsonObject }
+        assertEquals(listOf("tt9", "tt9"), sent.map { it["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content })
+        assertEquals(
+            listOf(1, 2),
+            sent.map { it["seasons"]!!.jsonArray[0].jsonObject["episodes"]!!.jsonArray[0].jsonObject["number"]!!.jsonPrimitive.int }
+        )
     }
 }

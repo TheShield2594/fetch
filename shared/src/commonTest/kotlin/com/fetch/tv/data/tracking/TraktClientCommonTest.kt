@@ -118,4 +118,20 @@ class TraktClientCommonTest {
             Json.parseToJsonElement(fake.sent.single().body!!)
         )
     }
+
+    @Test
+    fun `an add Trakt answers with not_found reports the title unknown - a removal and a match don't`() = runTest {
+        val unknown = """{"added":{"movies":0,"shows":0},"existing":{"movies":0,"shows":0},"not_found":{"movies":[{"ids":{"imdb":"tt1"}}],"shows":[]}}"""
+        val added = """{"added":{"movies":1,"shows":0},"existing":{"movies":0,"shows":0},"not_found":{"movies":[],"shows":[]}}"""
+        val movie = TrackedItem("tt1", TrackedItem.TYPE_MOVIE)
+
+        assertEquals(false, client(Fake { HttpResponse(201, unknown) }).setWatchlisted(tokens, movie, on = true))
+        assertEquals(false, client(Fake { HttpResponse(201, unknown) }).setListed(tokens, 7L, movie, on = true))
+        assertEquals(true, client(Fake { HttpResponse(201, added) }).setWatchlisted(tokens, movie, on = true))
+        assertEquals(true, client(Fake { HttpResponse(201, added) }).setListed(tokens, 7L, movie, on = true))
+        // Another title not found, and an answer that can't be read, don't count against this one.
+        assertEquals(true, client(Fake { HttpResponse(201, unknown.replace("tt1", "tt2")) }).setWatchlisted(tokens, movie, on = true))
+        assertEquals(true, client(Fake { HttpResponse(201, "") }).setWatchlisted(tokens, movie, on = true))
+        assertEquals(true, client(Fake { HttpResponse(200, unknown) }).setWatchlisted(tokens, movie, on = false))
+    }
 }

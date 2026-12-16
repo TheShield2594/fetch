@@ -68,7 +68,11 @@ class MetaDetail(
     val genres: List<String>,
     val imdbRating: String?,
     /** Seasons in order, specials (season 0) last; empty for a movie. */
-    val seasons: List<SeasonSummary>
+    val seasons: List<SeasonSummary>,
+    /** A movie marked watched (a show's marks are on its episodes). */
+    val watched: Boolean = false,
+    /** The IMDb id Trakt knows it by; null when it has none (Trakt's buttons then don't show). */
+    val imdbId: String? = null
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }

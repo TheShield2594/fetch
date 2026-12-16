@@ -46,6 +46,35 @@ extension FetchKit {
         try await bridge { completion in self.signInToTrakt(onCode: onCode, completion: completion) }
     }
 
+    /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
+    func loadTraktRows() async throws -> [CatalogRow] {
+        try await bridge { completion in self.traktRows(completion: completion) }
+    }
+
+    func loadTraktMembership(id: String) async throws -> TraktMembership {
+        try await bridge { completion in self.traktMembership(id: id, completion: completion) }
+    }
+
+    func watchlistOnTrakt(_ meta: MetaDetail, on: Bool) async throws -> TraktMembership {
+        try await bridge { completion in
+            self.setTraktWatchlisted(type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
+    func listOnTrakt(_ meta: MetaDetail, listId: Int64, on: Bool) async throws -> TraktMembership {
+        try await bridge { completion in
+            self.setTraktListed(listId: listId, type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
+    func loadTraktComments(_ meta: MetaDetail) async throws -> [TraktCommentSummary] {
+        try await bridge { completion in self.traktComments(type: meta.type, id: meta.id, completion: completion) }
+    }
+
+    func loadTraktRelated(_ meta: MetaDetail) async throws -> [MetaSummary] {
+        try await bridge { completion in self.traktRelated(type: meta.type, id: meta.id, completion: completion) }
+    }
+
     func unlockProfile(slot: Int32, pin: String) async throws -> UnlockResultSummary {
         try await bridge { completion in self.unlock(slot: slot, pin: pin, completion: completion) }
     }

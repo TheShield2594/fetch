@@ -510,7 +510,13 @@ exists there.
   - Both resume, save the position every 10 s and on exit, and report start, pause and stop
     for watch sync. The end of a file records the finish, then goes on to the next episode or
     closes.
-  - Not yet in mpv: addon subtitles, thumbnails while scrubbing, swipe-distance scrubbing, frame-rate and dynamic-range
+  - Addon subtitles in mpv (#1544): the addons' subtitles listed under the file's own, the
+    profile's synced languages first (`SubtitlePicks`, `commonMain`, JVM-tested), and the
+    Android TV's automatic choice from the synced "Subtitle language", "Second choice", "Use
+    forced subtitles" and "Subtitles turn on" (file track first, then an addon's, forced only
+    when the audio is in your language). A chosen one is loaded with `sub-add`. Apple's player
+    doesn't take them: it can't add a subtitle file to a progressive stream.
+  - Not yet in mpv: thumbnails while scrubbing, swipe-distance scrubbing, frame-rate and dynamic-range
     matching (`AVDisplayCriteria`).
 - [x] **Player extras** (#1544, item 8 and the sleep timer from item 9).
   - Skip segments: the desktop's IntroDB, AniSkip and Anime-Skip clients ported to
@@ -680,7 +686,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
-- Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles.
+- Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles (done in mpv).
 - Trailers (YouTube).
 - Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
   ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it

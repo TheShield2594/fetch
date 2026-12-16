@@ -30,6 +30,15 @@ struct MPVPlayer: View {
     @State private var scrubStreak = 0
     @State private var subtitleStyle = SubtitleStyle.load()
     @State private var subtitleDelay = 0.0
+    /// Addon subtitles already handed to mpv, by link: they show among the file's tracks from then on.
+    @State private var addedAddonSubtitles: Set<String> = []
+    /// Subtitles were chosen, automatically or by you: the automatic choice isn't made again.
+    @State private var subtitlesChosen = false
+    /// The addon subtitle last chosen, while it loads: shown when it arrives, unless something
+    /// else was chosen meanwhile.
+    @State private var wantedAddonSubtitle: String?
+    /// An addon subtitle that couldn't be loaded, to say so in the panel.
+    @State private var failedAddonSubtitle: String?
 
     private enum Focus: Hashable {
         case player
@@ -138,6 +147,13 @@ struct MPVPlayer: View {
         .onChange(of: state.tracks) { _, latest in
             if tracks != nil { tracks = latest }
         }
+        // Subtitles in the profile's language, once the file's tracks are known; an addon still
+        // answering can have them, so the choice may wait for it.
+        .onChange(of: state.tracksLoaded) { _, _ in chooseSubtitles() }
+        .onChange(of: extras.addonSubtitlesLoaded) { _, _ in chooseSubtitles() }
+        .onChange(of: state.lastSubtitleLoad) { _, load in
+            if let load { subtitleLoaded(load) }
+        }
     }
 
     // MARK: - Audio and subtitles
@@ -164,13 +180,18 @@ struct MPVPlayer: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         trackButton(label: "Off", selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
+                            subtitlesChosen = true
+                            wantedAddonSubtitle = nil
                             state.controller?.selectSubtitles(nil)
                         }
                         ForEach(subtitles, id: \.key) { track in
                             trackButton(label: track.label, selected: track.selected, key: track.key) {
+                                subtitlesChosen = true
+                                wantedAddonSubtitle = nil
                                 state.controller?.selectSubtitles(track.id)
                             }
                         }
+                        addonSubtitleRows
                     }
                     .padding(.vertical, 8)
                 }
@@ -183,6 +204,73 @@ struct MPVPlayer: View {
         .padding(.horizontal, 80)
         .padding(.vertical, 40)
         .background(.ultraThinMaterial)
+    }
+
+    /// The addons' subtitles not yet loaded, the profile's languages first. Choosing one loads it
+    /// into mpv, where it joins the file's tracks.
+    @ViewBuilder private var addonSubtitleRows: some View {
+        let waiting = extras.addonSubtitles.filter { !addedAddonSubtitles.contains($0.url) }
+        if !extras.addonSubtitlesLoaded {
+            Text("Asking your addons…").font(.caption).foregroundStyle(.secondary)
+        } else if !waiting.isEmpty {
+            Text("From your addons").font(.headline).foregroundStyle(.secondary).padding(.top, 12)
+        }
+        if let failed = failedAddonSubtitle {
+            Text(failed).font(.caption).foregroundStyle(.secondary)
+        }
+        ForEach(waiting, id: \.url) { subtitle in
+            trackButton(label: "\(subtitle.languageName) · \(subtitle.addonName)", selected: false, key: "addon:" + subtitle.url) {
+                subtitlesChosen = true
+                load(subtitle)
+            }
+        }
+    }
+
+    private func load(_ subtitle: AddonSubtitleSummary) {
+        failedAddonSubtitle = nil
+        wantedAddonSubtitle = subtitle.url
+        addedAddonSubtitles.insert(subtitle.url)
+        state.controller?.addSubtitle(url: subtitle.url, title: subtitle.addonName, language: subtitle.language)
+    }
+
+    /// mpv has loaded an addon subtitle, or couldn't: shown if it is still the one wanted; put
+    /// back in the list to try again if it failed.
+    private func subtitleLoaded(_ load: MPVState.SubtitleLoad) {
+        let wanted = wantedAddonSubtitle == load.url
+        if wanted { wantedAddonSubtitle = nil }
+        guard let trackId = load.trackId else {
+            addedAddonSubtitles.remove(load.url)
+            if let subtitle = extras.addonSubtitles.first(where: { $0.url == load.url }) {
+                failedAddonSubtitle = "Couldn't load \(subtitle.languageName) from \(subtitle.addonName)."
+            }
+            return
+        }
+        if wanted { state.controller?.selectSubtitles(trackId) }
+    }
+
+    /// The Android TV's automatic choice: the file's track or an addon's in the profile's
+    /// language, forced ones only when the audio is already in it, or none.
+    private func chooseSubtitles() {
+        guard !subtitlesChosen, state.tracksLoaded else { return }
+        let fileTracks = state.tracks
+            .filter { $0.kind == .subtitle && !$0.isExternal }
+            .map { FileSubtitleTrack(id: Int32($0.id), language: $0.language, forced: $0.isForced) }
+        let audio = state.tracks.first { $0.kind == .audio && $0.selected }?.language
+        let decision = extras.subtitles.decide(
+            fileTracks: fileTracks, audioLanguage: audio,
+            addons: extras.addonSubtitles, addonsLoaded: extras.addonSubtitlesLoaded
+        )
+        if decision.wait { return }
+        subtitlesChosen = true
+        if let addon = decision.addon {
+            load(addon)
+            // Until it arrives, none of the file's.
+            state.controller?.selectSubtitles(nil)
+        } else if decision.off {
+            state.controller?.selectSubtitles(nil)
+        } else {
+            state.controller?.selectSubtitles(Int(decision.fileTrackId))
+        }
     }
 
     /// How text subtitles look, kept for every video; and their timing, for this one.
@@ -390,6 +478,14 @@ final class MPVState: ObservableObject {
     @Published var tracks: [MPVTrack] = []
     /// mpv has listed the tracks at least once (the file is open).
     @Published var tracksLoaded = false
+    /// The last subtitle file loaded (or not), for whoever asked for it.
+    struct SubtitleLoad: Equatable {
+        let id: Int
+        let url: String
+        let trackId: Int?
+    }
+    @Published var lastSubtitleLoad: SubtitleLoad?
+    var subtitleLoads = 0
     weak var controller: MPVViewController?
 
     func togglePause() { controller?.setPaused(!paused) }
@@ -604,6 +700,10 @@ final class MPVEngine {
         case paused(Bool)
         case buffering(Bool)
         case tracks([MPVTrack])
+        /// The file is open, with its tracks.
+        case fileLoaded([MPVTrack])
+        /// A subtitle file from [url] was loaded as track [trackId], or failed (nil).
+        case subtitleAdded(url: String, trackId: Int?)
         case ended
         case failed(String)
     }
@@ -677,6 +777,37 @@ final class MPVEngine {
         command(text.split(separator: " ").map(String.init))
     }
 
+    /// Subtitle files being loaded, by the reply id of their `sub-add`. Behind [handleLock]:
+    /// written on main, read on mpv's queue.
+    private var subtitleRequests: [UInt64: String] = [:]
+    private var nextRequest: UInt64 = 1
+
+    /// Loads a subtitle file from [url] as a track of its own, without showing it: whoever asked
+    /// decides when the answer ([Event.subtitleAdded]) comes, as a later choice may have replaced it.
+    func addSubtitle(url: String, title: String, language: String) {
+        let request: UInt64 = handleLock.withLock {
+            let id = nextRequest
+            nextRequest += 1
+            subtitleRequests[id] = url
+            return id
+        }
+        command(["sub-add", url, "auto", title, language], reply: request)
+    }
+
+    private func takeSubtitleRequest(_ id: UInt64) -> String? {
+        handleLock.withLock { subtitleRequests.removeValue(forKey: id) }
+    }
+
+    /// The newest subtitle track mpv loaded from [url]. Only on [queue].
+    private func externalTrack(url: String) -> Int? {
+        let count = Int(get("track-list/count") ?? "") ?? 0
+        return (0..<count).compactMap { index -> Int? in
+            let prefix = "track-list/\(index)/"
+            guard get(prefix + "type") == "sub", get(prefix + "external-filename") == url else { return nil }
+            return Int(get(prefix + "id") ?? "")
+        }.max()
+    }
+
     func set(_ name: String, _ value: String) {
         guard let handle else { return }
         var text: UnsafePointer<CChar>? = nil
@@ -720,14 +851,14 @@ final class MPVEngine {
         }
     }
 
-    private func command(_ args: [String]) {
+    private func command(_ args: [String], reply: UInt64 = 0) {
         guard let handle else { return }
         var cArgs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
         cArgs.append(nil)
         defer { cArgs.forEach { free($0) } }
         cArgs.withUnsafeMutableBufferPointer { buffer in
             buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) {
-                _ = mpv_command_async(handle, 0, $0)
+                _ = mpv_command_async(handle, reply, $0)
             }
         }
     }
@@ -758,6 +889,12 @@ final class MPVEngine {
     }
 
     private func convert(_ event: mpv_event, id: mpv_event_id) -> Event? {
+        if id == MPV_EVENT_FILE_LOADED { return .fileLoaded(tracks()) }
+        if id == MPV_EVENT_COMMAND_REPLY {
+            guard let url = takeSubtitleRequest(event.reply_userdata) else { return nil }
+            guard event.error >= 0 else { return .subtitleAdded(url: url, trackId: nil) }
+            return .subtitleAdded(url: url, trackId: externalTrack(url: url))
+        }
         if id == MPV_EVENT_END_FILE {
             guard let data = event.data else { return nil }
             let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
@@ -876,6 +1013,11 @@ final class MPVViewController: UIViewController {
 
     func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
 
+    /// Loads a subtitle file from [url]; [MPVState.lastSubtitleLoad] says how it went.
+    func addSubtitle(url: String, title: String, language: String) {
+        engine?.addSubtitle(url: url, title: title, language: language)
+    }
+
     /// The player is going away: report where it stopped, then shut mpv down.
     func close() {
         saveProgress()
@@ -903,7 +1045,13 @@ final class MPVViewController: UIViewController {
             state.buffering = buffering
         case .tracks(let tracks):
             state.tracks = tracks
+        case .fileLoaded(let tracks):
+            // mpv lists tracks before the file is open too (an empty list): only now are they all known.
+            state.tracks = tracks
             state.tracksLoaded = true
+        case .subtitleAdded(let url, let trackId):
+            state.subtitleLoads += 1
+            state.lastSubtitleLoad = MPVState.SubtitleLoad(id: state.subtitleLoads, url: url, trackId: trackId)
         case .ended:
             // The end: recorded as finished, and the player closes.
             saveProgress()

@@ -1,6 +1,12 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.player.FileSubtitle
 import com.fetch.tv.core.player.SkipSegmentKind
+import com.fetch.tv.core.player.SubtitlePick
+import com.fetch.tv.core.player.SubtitlePicks
+import com.fetch.tv.core.player.SubtitlePreferences
+import com.fetch.tv.data.remote.addon.SourcedSubtitle
+import com.fetch.tv.ui.util.languageCodeToName
 import com.fetch.tv.data.skip.PlaybackExtras
 
 /** The profile's Up Next settings, synced from the website as on the Android TV app. */
@@ -64,3 +70,55 @@ class PlaybackMoment(
     /** Its countdown may run (with autoplay on). */
     val countdownMayStart: Boolean,
 )
+
+/** A subtitle an addon offers for the playing video. */
+class AddonSubtitleSummary internal constructor(internal val source: SourcedSubtitle) {
+    val url: String get() = source.url
+    /** As the addon sent it ("eng", "pt-BR"). */
+    val language: String get() = source.language
+    /** "English", in the device's language; "Unknown" when the addon didn't say. */
+    val languageName: String get() = source.language.takeIf { it.isNotBlank() }?.let(::languageCodeToName) ?: "Unknown"
+    val addonName: String get() = source.addon
+}
+
+/** A subtitle track in the playing file, as the player lists it. */
+class FileSubtitleTrack(val id: Int, val language: String?, val forced: Boolean)
+
+/** What the player does with subtitles: wait, turn them off, show a file's track or load an addon's. */
+class SubtitleDecision internal constructor(
+    /** Ask again once the addons have answered. */
+    val wait: Boolean,
+    val off: Boolean,
+    /** The file's track to show, when neither [wait], [off] nor [addon]. */
+    val fileTrackId: Int,
+    val addon: AddonSubtitleSummary?,
+)
+
+/**
+ * One playback's subtitle choices: the profile's synced subtitle languages and "Subtitles turn
+ * on" (the Android TV's), with this Apple TV's language for "Same as the TV".
+ */
+class SubtitleSession internal constructor(internal val preferences: SubtitlePreferences) {
+    /** The profile wants a full subtitle list (not "list only these languages"). */
+    val listsEveryLanguage: Boolean get() = !preferences.showOnlyPreferred
+
+    /** The automatic choice, made once the file's tracks are known. */
+    fun decide(fileTracks: List<FileSubtitleTrack>, audioLanguage: String?, addons: List<AddonSubtitleSummary>, addonsLoaded: Boolean): SubtitleDecision {
+        val pick = SubtitlePicks.pick(
+            preferences,
+            fileTracks.map { FileSubtitle(it.id, it.language, it.forced) },
+            audioLanguage,
+            addons.map { it.source },
+            addonsLoaded,
+        )
+        return when (pick) {
+            SubtitlePick.Wait -> SubtitleDecision(wait = true, off = false, fileTrackId = 0, addon = null)
+            SubtitlePick.Off -> SubtitleDecision(wait = false, off = true, fileTrackId = 0, addon = null)
+            is SubtitlePick.File -> SubtitleDecision(wait = false, off = false, fileTrackId = pick.id, addon = null)
+            is SubtitlePick.Addon -> SubtitleDecision(wait = false, off = false, fileTrackId = 0, addon = addons.first { it.source == pick.subtitle })
+        }
+    }
+
+    internal fun order(subtitles: List<SourcedSubtitle>): List<AddonSubtitleSummary> =
+        SubtitlePicks.order(subtitles, preferences).map(::AddonSubtitleSummary)
+}

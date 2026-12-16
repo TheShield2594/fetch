@@ -77,6 +77,13 @@ final class PlayerExtrasModel: ObservableObject {
     /// Seconds left before the next episode starts, while the countdown runs.
     @Published private(set) var countdown: Int?
 
+    /// The addons' subtitles for this video, the profile's languages first.
+    @Published private(set) var addonSubtitles: [AddonSubtitleSummary] = []
+    /// Every addon has answered (or given up).
+    @Published private(set) var addonSubtitlesLoaded = false
+    /// The profile's subtitle languages and when subtitles turn on.
+    let subtitles: SubtitleSession
+
     let next: EpisodeSummary?
     private let autoPlay: Bool
     private let countdownSeconds: Int
@@ -106,10 +113,17 @@ final class PlayerExtrasModel: ObservableObject {
         next = kit.nextEpisode(contentId: contentId, videoId: videoId)
         autoPlay = settings.autoPlayNextEpisode
         countdownSeconds = Int(settings.countdownSeconds)
+        subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         SleepTimer.shared.clearIfExpired()
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
             self?.session = session
+        }
+        let subtitleSession = subtitles
+        Task { [weak self] in
+            let found = (try? await kit.loadAddonSubtitles(contentId: contentId, videoId: videoId, session: subtitleSession)) ?? []
+            self?.addonSubtitles = found
+            self?.addonSubtitlesLoaded = true
         }
         // The sleep timer is checked by the clock, so it also runs out while paused.
         Task { [weak self] in
@@ -123,6 +137,15 @@ final class PlayerExtrasModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// This Apple TV's language, for the profile's "Same as the TV" ("pt-BR" kept apart from "pt",
+    /// as the website's list does).
+    private static var deviceLanguage: String {
+        let locale = Locale(identifier: Locale.preferredLanguages.first ?? "en")
+        let code = locale.language.languageCode?.identifier ?? "en"
+        if code == "pt", locale.region?.identifier == "BR" { return "pt-BR" }
+        return code
     }
 
     /// Where playback is, every time it moves. [controlsVisible]: the player's controls are up,

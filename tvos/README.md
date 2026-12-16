@@ -215,6 +215,13 @@ In mpv:
   subtitle style (size, colour, outline or a dark box, position; kept for every video) and
   timing (earlier or later by a quarter second, for this video), and the sleep timer. ASS
   subtitles keep their own styling; only their size follows.
+- **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
+  opens, and what they have is listed under the file's own subtitles, your languages first;
+  choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the
+  profile's settings on the website (Subtitle language, Second choice, Use forced subtitles,
+  Subtitles turn on, List only these languages): the file's track in your language first, else
+  an addon's; only forced ones when the audio is already in your language. "Same as the TV" is
+  this Apple TV's language. Apple's player doesn't take addon subtitles.
 - A click presses the Skip or Up Next button while one shows (play/pause still pauses).
 - Menu puts away Skip or Up Next, closes the panel, then the player.
 
@@ -264,6 +271,14 @@ tvos/generate.sh && open tvos/Fetch.xcodeproj
 ```
 
 After that, building in Xcode rebuilds the framework too.
+
+Without a Mac, this compiles the app's Kotlin (the kit and the Apple side of `:shared`) on any
+host, so a compile error shows up before the macOS CI job finds it. It doesn't link, run the kit's
+tests or build the Swift:
+
+```bash
+tvos/scripts/check-kotlin.sh
+```
 
 ## How it fits together
 

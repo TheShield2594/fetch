@@ -154,17 +154,21 @@ internal abstract class AccountLink<C>(
     /**
      * Signs [slot] in with [tokens] the viewer brought (AniList's, copied from its sign-in page),
      * once the service has said whose they are. Throws with a message to show when it can't.
+     * Tokens the service has just issued (MyAnimeList's) need no such check: [validate] false
+     * keeps them when only the name couldn't be read.
      */
-    suspend fun signInWithTokens(slot: Int, tokens: TrackingTokens): TrackerAccount {
+    suspend fun signInWithTokens(slot: Int, tokens: TrackingTokens, validate: Boolean = true): TrackerAccount {
         check(available) { "This build has no $service client id" }
-        return keep(slot, profileIdOf(slot), tokens)
+        return keep(slot, profileIdOf(slot), tokens, validate)
     }
 
     /**
      * Keeps [tokens] for [slot] with the account's name, if the service accepts them and the
-     * website profile [owner] that started still has the slot.
+     * website profile [owner] that started still has the slot. Tokens the service just issued
+     * stand without the name when it can't be read; brought ones ([validate]) must be read, as
+     * nothing else has checked them.
      */
-    private suspend fun keep(slot: Int, owner: String?, tokens: TrackingTokens): TrackerAccount {
+    private suspend fun keep(slot: Int, owner: String?, tokens: TrackingTokens, validate: Boolean = false): TrackerAccount {
         val name = try {
             userName(tokens)
         } catch (e: CancellationException) {
@@ -173,6 +177,7 @@ internal abstract class AccountLink<C>(
             // The new sign-in was refused at once: nothing to keep.
             error("$service didn't accept the sign-in. Try again.")
         } catch (_: Exception) {
+            if (validate) error("Couldn't reach $service to check the sign-in. Try again.")
             // Unreachable for the name: the sign-in stands without it.
             null
         }

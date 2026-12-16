@@ -216,6 +216,8 @@ struct PasteSignInView: View {
     @State private var pasted = ""
     @State private var message: String?
     @State private var connecting = false
+    /// The connect in flight, cancelled with the view so a late answer can't connect after Cancel.
+    @State private var connectTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 40) {
@@ -246,13 +248,20 @@ struct PasteSignInView: View {
                 Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
-                Button(connecting ? "Connecting…" : "Connect") { Task { await connect() } }
+                Button(connecting ? "Connecting…" : "Connect") {
+                    connectTask?.cancel()
+                    connectTask = Task { await connect() }
+                }
                     .disabled(connecting || pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    connectTask?.cancel()
+                    dismiss()
+                }
             }
         }
         .padding(80)
         .onAppear { refreshAddress() }
+        .onDisappear { connectTask?.cancel() }
     }
 
     private var fieldLabel: String {
@@ -292,6 +301,7 @@ struct PasteSignInView: View {
             } else {
                 _ = try await store.kit.connectAniList(token: pasted)
             }
+            guard !Task.isCancelled else { return }
             dismiss()
             onConnected()
         } catch is CancellationError {

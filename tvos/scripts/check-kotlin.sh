@@ -7,8 +7,8 @@
 #
 # The kit's appleMain metadata compile can't see the declarations in :shared's appleMain, which
 # sits behind the RE2 cinterop, so FetchKit.kt's uses of AddonClient.create and KtorTransport
-# always come out unresolved here. Those exact errors are expected and ignored; any other error
-# fails the check.
+# always come out unresolved here (six errors). Exactly those are expected and ignored; any other
+# error, or any other count of them, fails the check.
 #
 # Usage: tvos/scripts/check-kotlin.sh
 set -uo pipefail
@@ -25,16 +25,19 @@ status=$?
 
 expected="/tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit\.kt:[0-9]+:[0-9]+ Unresolved reference '(create|KtorTransport)'\.$"
 errors="$(grep -E '^e: ' "$log" | grep -Ev "$expected")"
+known="$(grep -E '^e: ' "$log" | grep -cE "$expected")"
 
 if [ -n "$errors" ]; then
   echo "$errors"
   echo "check-kotlin: the Apple Kotlin doesn't compile." >&2
   exit 1
 fi
-if [ $status -ne 0 ] && ! grep -q ':tvos-kit:compileAppleMainKotlinMetadata' "$log"; then
-  # Gradle failed somewhere other than the kit's known errors (a shared task, configuration).
+# A failed run passes only when its errors are exactly the known ones: three uses each of
+# AddonClient.create and KtorTransport in FetchKit.kt. Anything else (an out-of-memory, a
+# shared task failing, a new use of either) fails the check.
+if [ $status -ne 0 ] && { [ "$known" -ne 6 ] || ! grep -q "Execution failed for task ':tvos-kit:compileAppleMainKotlinMetadata'" "$log"; }; then
   cat "$log"
-  echo "check-kotlin: Gradle failed." >&2
+  echo "check-kotlin: Gradle failed (expected only the 6 known FetchKit.kt errors, found $known)." >&2
   exit 1
 fi
 echo "check-kotlin: Apple Kotlin compiles (metadata)."

@@ -142,6 +142,15 @@ class SubtitlePicksTest {
     }
 
     @Test
+    fun `On shows full subtitles even when the audio is in your language`() {
+        val prefs = english.copy(mode = SubtitleAutoMode.ON)
+        val file = listOf(FileSubtitle(1, "eng", forced = false), FileSubtitle(2, "eng", forced = true))
+        assertEquals(SubtitlePick.File(1), SubtitlePicks.pick(prefs, file, "eng", emptyList(), addonsLoaded = true))
+        val addon = sub("eng")
+        assertEquals(SubtitlePick.Addon(addon), SubtitlePicks.pick(prefs, file.drop(1), "eng", listOf(addon), addonsLoaded = true))
+    }
+
+    @Test
     fun `Off never loads an addon's subtitle`() {
         val prefs = english.copy(mode = SubtitleAutoMode.OFF, useForced = false)
         assertEquals(SubtitlePick.Off, SubtitlePicks.pick(prefs, emptyList(), "ja", listOf(sub("eng")), addonsLoaded = true))

@@ -151,7 +151,8 @@ object SubtitlePicks {
         val targets = preferences.targets
         val primary = targets.firstOrNull()
         // Forced subtitles only: the audio is already in your language, or Off asks for no more.
-        val forcedOnly = preferences.useForced && when {
+        // On always wants full ones (Android's forcedOnlyForMatchingAudio).
+        val forcedOnly = preferences.useForced && preferences.mode != SubtitleAutoMode.ON && when {
             primary != null && SubtitleLanguages.matches(audioLanguage, primary) -> true
             preferences.mode == SubtitleAutoMode.OFF -> true
             else -> false

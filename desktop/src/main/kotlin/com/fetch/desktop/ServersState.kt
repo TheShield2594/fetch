@@ -6,21 +6,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fetch.desktop.data.AppDirs
 import com.fetch.tv.data.history.ProgressEntry
-import com.fetch.desktop.servers.MediaBrowserServerClient
-import com.fetch.desktop.servers.MediaServerClient
-import com.fetch.desktop.servers.PlexLink
-import com.fetch.desktop.servers.PlexServerClient
-import com.fetch.desktop.servers.ServerAccount
-import com.fetch.desktop.servers.ServerAuthException
-import com.fetch.desktop.servers.ServerKind
-import com.fetch.desktop.servers.ServerLib
-import com.fetch.desktop.servers.ServerStream
+import com.fetch.tv.data.mediaserver.client.MediaBrowserServerClient
+import com.fetch.tv.data.mediaserver.client.MediaServerClient
+import com.fetch.tv.data.mediaserver.client.PlexLink
+import com.fetch.tv.data.mediaserver.client.PlexServerClient
+import com.fetch.tv.data.mediaserver.client.ServerAccount
+import com.fetch.tv.data.mediaserver.client.ServerAuthException
+import com.fetch.tv.data.mediaserver.client.ServerKind
+import com.fetch.tv.data.mediaserver.client.ServerLib
+import com.fetch.tv.data.mediaserver.client.ServerStream
+import com.fetch.tv.data.mediaserver.client.clientFor
+import com.fetch.tv.data.mediaserver.client.toStream
+import com.fetch.tv.data.mediaserver.client.ServerPageResult
+import com.fetch.tv.data.mediaserver.client.ServerSort
 import com.fetch.desktop.servers.ServersStore
-import com.fetch.desktop.servers.clientFor
-import com.fetch.desktop.servers.toStream
-import com.fetch.desktop.servers.ServerPageResult
-import com.fetch.desktop.servers.ServerSort
 import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.client.ServerClientInfo
+import com.fetch.tv.data.remote.http.OkHttpTransport
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.Stream
@@ -82,7 +84,14 @@ class ServersState(
     private val issued = mutableMapOf<String, ServerStream>()
 
     private val deviceId: String by lazy { deviceId() }
-    private fun client(kind: ServerKind): MediaServerClient = clientFor(kind, http, deviceId)
+
+    // Requests carry the token, so no redirect is followed (a server's first answer is probed with its own).
+    private val transport by lazy { OkHttpTransport(http.newBuilder().followRedirects(false).followSslRedirects(false).build()) }
+    private val clientInfo by lazy {
+        val os = System.getProperty("os.name")?.takeIf { it.isNotBlank() } ?: "Linux"
+        ServerClientInfo(product = "Fetch Desktop", version = AppInfo.version, deviceId = deviceId, deviceName = os, platform = os)
+    }
+    private fun client(kind: ServerKind): MediaServerClient = clientFor(kind, transport, clientInfo)
 
     val enabled: List<ServerAccount> get() = accounts.filter { it.enabled }
 

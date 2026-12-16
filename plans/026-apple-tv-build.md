@@ -538,6 +538,19 @@ exists there.
     - Addons › Playback sets a default.
     - The player's error screen offers the installed players.
     - Progress in another player isn't recorded.
+- [x] **Media servers** (#1544, item 7).
+  - The desktop's Jellyfin, Emby and Plex clients moved to `commonMain` on `HttpTransport`
+    (`data/mediaserver/client`); the desktop and the Apple TV share them.
+  - `DeviceMediaServers` keeps each profile's servers in the Keychain (`mediaservers.<slot>`,
+    with the website profile that signed in, as tracker sign-ins are), asks every enabled
+    server for a title's copies alongside the addons (12 s each, labelled "Jellyfin · Den",
+    ranked first by "Prefer my own library"), opens server-only titles (`srv1:` ids) from
+    their server, and reports the stop (and played, when finished) back to it.
+  - Settings › Media servers: Jellyfin and Emby by address, user and password; Plex by a code
+    at plex.tv/link; libraries picked per server; off or removed.
+  - Home gets "Recently added" for each picked library.
+  - Not yet: the servers' own resume points in Continue Watching, the transcoding quality
+    choice, library filter rows, browsing a whole library, and live TV.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.
@@ -664,7 +677,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Phone-config QR server and backup/restore (a small embedded HTTP server; Ktor server CIO
   runs on Native, or a Swift server). Needs the local-network permission from phase 5.
 - Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
-- Jellyfin, Emby and Plex libraries.
+- Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
 - Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles.

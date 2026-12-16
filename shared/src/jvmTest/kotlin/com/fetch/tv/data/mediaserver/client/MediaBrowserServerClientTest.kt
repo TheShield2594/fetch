@@ -1,4 +1,4 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.domain.model.ContentType
 import kotlinx.coroutines.runBlocking
@@ -43,7 +43,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1", "box")
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1", "box"))
         val account = client.signIn("den:8096/web/", "bob", "pw")
 
         assertEquals("http://den:8096", account.address)
@@ -70,7 +70,7 @@ class MediaBrowserServerClientTest {
             if (req.url.encodedPath == "/System/Info/Public") 200 to """{"ServerName":"Old","Version":"10.8.13","Id":"x"}""" else 200 to auth
         }
         try {
-            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").signIn("http://old", "bob", "pw")
+            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).signIn("http://old", "bob", "pw")
             fail("expected ServerException")
         } catch (e: ServerException) {
             assertTrue(e.message!!, e.message!!.contains("10.9"))
@@ -82,7 +82,7 @@ class MediaBrowserServerClientTest {
     fun `wrong password is an auth error`() = runBlocking {
         val fake = FakeServerHttp { req -> if (req.url.encodedPath == "/System/Info/Public") 200 to publicInfo else 401 to "" }
         try {
-            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").signIn("den", "bob", "bad")
+            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).signIn("den", "bob", "bad")
             fail("expected ServerAuthException")
         } catch (e: ServerAuthException) {
             assertEquals(401, e.status)
@@ -93,7 +93,7 @@ class MediaBrowserServerClientTest {
     fun `401 on a library call is ServerAuthException`() = runBlocking {
         val fake = FakeServerHttp { 401 to "" }
         try {
-            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").libraries(account())
+            MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).libraries(account())
             fail("expected ServerAuthException")
         } catch (_: ServerAuthException) {
         }
@@ -109,7 +109,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
             .streams(account(), "tt0133093", "movie", null, null, "The Matrix", 1999)
 
         assertEquals(2, streams.size)
@@ -147,7 +147,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
             .streams(account(), "tt0133093", "movie", null, null, "Matrix, The", null)
         assertEquals(2, streams.size)
         assertEquals("0", fake.sentTo("/Items").last().query("startIndex"))
@@ -168,7 +168,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val streams = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
             .streams(account(), "tt0903747", "series", 2, 3, "Show", 2008)
 
         val stream = streams.single()
@@ -193,7 +193,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val client = MediaBrowserServerClient(ServerKind.EMBY, fake.client, "dev-1")
+        val client = MediaBrowserServerClient(ServerKind.EMBY, fake.transport, testClient("dev-1"))
         val account = client.signIn("https://emby.example.com/emby/", "bob", "pw")
         assertEquals("https://emby.example.com", account.address)
         assertTrue(fake.sentTo("/emby/Users/AuthenticateByName").single().header("X-Emby-Authorization")!!.startsWith("MediaBrowser Client=\"Fetch Desktop\""))
@@ -209,7 +209,7 @@ class MediaBrowserServerClientTest {
     fun `emby rejects a jellyfin server`() = runBlocking {
         val fake = FakeServerHttp { 200 to publicInfo }
         try {
-            MediaBrowserServerClient(ServerKind.EMBY, fake.client, "dev-1").signIn("den", "bob", "pw")
+            MediaBrowserServerClient(ServerKind.EMBY, fake.transport, testClient("dev-1")).signIn("den", "bob", "pw")
             fail("expected ServerException")
         } catch (e: ServerException) {
             assertTrue(e.message!!.contains("Jellyfin"))
@@ -225,7 +225,7 @@ class MediaBrowserServerClientTest {
                 {"Id":"m9","Name":"Home Video","Type":"Movie","ProviderIds":{}},
                 {"Id":"x1","Name":"Not a title","Type":"Folder"}]}"""
         }
-        val previews = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val previews = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
             .latest(account(), ServerLib("lib-m", "Movies", "movie"), 10)
         assertEquals(listOf("tt0133093", "srv1:acc-1:m9"), previews.map { it.id })
         val preview = previews[0]
@@ -248,7 +248,7 @@ class MediaBrowserServerClientTest {
                  "ProviderIds":{"Imdb":"tt0903747"},"ImageTags":{"Primary":"p1","Logo":"l1"},"CommunityRating":8.94},
                 {"Id":"s2","Name":"Family Show","Type":"Series","ProductionYear":2020,"ProviderIds":{"Tmdb":"1"},"ImageTags":{"Primary":"p2"}}]}"""
         }
-        val page = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val page = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
             .browse(account(), ServerLib("lib-t", "Shows", "series"), 40, 20, ServerSort.TITLE)
         assertEquals(123, page.total)
         assertEquals(listOf("tt0903747", "srv1:acc-1:s2"), page.items.map { it.id })
@@ -282,7 +282,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val meta = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").details(account(), "s2")!!
+        val meta = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).details(account(), "s2")!!
         assertEquals("srv1:acc-1:s2", meta.id)
         assertEquals(ContentType.SERIES, meta.type)
         assertEquals("series", meta.rawType)
@@ -314,7 +314,7 @@ class MediaBrowserServerClientTest {
     @Test
     fun `details of a missing item is null`() = runBlocking {
         val fake = FakeServerHttp { 404 to "" }
-        assertNull(MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").details(account(), "nope"))
+        assertNull(MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).details(account(), "nope"))
     }
 
     @Test
@@ -332,7 +332,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val stream = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").streamsForItem(account(), "m9").single()
+        val stream = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).streamsForItem(account(), "m9").single()
         assertEquals("m9", stream.itemId)
         assertEquals("src9", stream.mediaSourceId)
         assertTrue(stream.url.startsWith("http://den:8096/Videos/m9/stream?") && stream.url.contains("api_key=tok-1"))
@@ -358,7 +358,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val client = MediaBrowserServerClient(ServerKind.EMBY, fake.client, "dev-1")
+        val client = MediaBrowserServerClient(ServerKind.EMBY, fake.transport, testClient("dev-1"))
         val account = account(ServerKind.EMBY)
         val stream = client.streamsForItem(account, "m9").single()
         assertEquals("http://den:8096/emby/Videos/m9/src9/Subtitles/3/0/Stream.srt?api_key=tok-1", stream.subtitles.single().url)
@@ -367,7 +367,7 @@ class MediaBrowserServerClientTest {
 
     @Test
     fun `transcodeUrl asks for H264 AAC stereo HLS at the bitrate`() {
-        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, FakeServerHttp { 404 to "" }.client, "dev-1")
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, FakeServerHttp { 404 to "" }.transport, testClient("dev-1"))
         val stream = ServerStream("acc-1", "m1", "src-4k", "u", null, null, null, null, null, null, null, null, null, null)
         val url = client.transcodeUrl(account(), stream, 3000)!!.toHttpUrl()
         assertEquals("/Videos/m1/master.m3u8", url.encodedPath)
@@ -396,7 +396,7 @@ class MediaBrowserServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val items = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1").resume(account(), 20)
+        val items = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1")).resume(account(), 20)
         assertEquals(2, items.size)
         val episode = items.first()
         assertEquals("tt0903747", episode.imdbId)
@@ -415,7 +415,7 @@ class MediaBrowserServerClientTest {
     @Test
     fun `progress and played reports hit the playback endpoints`() = runBlocking {
         val fake = FakeServerHttp { 204 to "" }
-        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.client, "dev-1")
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
         val stream = ServerStream("acc-1", "m1", "src-4k", "u", null, null, null, null, null, null, null, null, null, null)
         assertTrue(client.reportPosition(account(), stream, 90_000L))
         assertTrue(client.markPlayed(account(), stream))
@@ -424,7 +424,7 @@ class MediaBrowserServerClientTest {
         assertTrue(progress.body.contains("\"MediaSourceId\":\"src-4k\""))
         assertEquals("POST", fake.sentTo("/UserPlayedItems/m1").single().request.method)
 
-        val offline = MediaBrowserServerClient(ServerKind.JELLYFIN, FakeServerHttp { null }.client, "dev-1")
+        val offline = MediaBrowserServerClient(ServerKind.JELLYFIN, FakeServerHttp { null }.transport, testClient("dev-1"))
         assertFalse(offline.markPlayed(account(), stream))
     }
 }

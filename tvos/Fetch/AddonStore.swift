@@ -52,6 +52,12 @@ final class AddonStore: ObservableObject {
     @Published private(set) var malConnected = false
     /// The MyAnimeList account's name.
     @Published private(set) var malUser: String?
+    /// The open profile's Jellyfin, Emby and Plex servers.
+    @Published private(set) var mediaServers: [MediaServerSummary] = []
+    /// Bumped when a server, or which of its libraries are picked, changes, so Home reloads its rows.
+    @Published private(set) var mediaServersVersion = 0
+    /// Why the last change to a server couldn't be saved (the Keychain refused it), shown in Settings.
+    @Published var mediaServerError: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -345,6 +351,30 @@ final class AddonStore: ObservableObject {
         let mal = kit.malAccount()
         malConnected = mal != nil
         malUser = mal?.userName
+        refreshMediaServers()
+    }
+
+    // MARK: - Media servers
+
+    /// Reads the open profile's servers again; Home reloads their rows.
+    func refreshMediaServers() {
+        mediaServers = kit.mediaServers()
+        mediaServersVersion += 1
+    }
+
+    func removeMediaServer(_ server: MediaServerSummary) {
+        mediaServerError = kit.removeMediaServer(id: server.id)
+        refreshMediaServers()
+    }
+
+    func setMediaServer(_ server: MediaServerSummary, enabled: Bool) {
+        mediaServerError = kit.setMediaServerEnabled(id: server.id, on: enabled)
+        refreshMediaServers()
+    }
+
+    func setLibrary(_ library: MediaServerLibrary, of server: MediaServerSummary, picked: Bool) {
+        mediaServerError = kit.setMediaServerLibrary(id: server.id, libraryId: library.id, on: picked)
+        refreshMediaServers()
     }
 
     /// The open profile just connected a tracker: its Continue Watching and watched marks come in now.

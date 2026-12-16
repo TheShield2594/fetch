@@ -1,5 +1,6 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -23,6 +24,9 @@ class FakeServerHttp(private val respond: (Request) -> Pair<Int, String>?) : Int
 
     val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(this).build()
 
+    /** [client] as the clients' transport. */
+    val transport = OkHttpTransport(client)
+
     fun sentTo(path: String): List<Sent> = synchronized(sent) { sent.filter { it.path == path } }
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -39,3 +43,7 @@ class FakeServerHttp(private val respond: (Request) -> Pair<Int, String>?) : Int
             .build()
     }
 }
+
+/** Who the clients say is asking in tests: the desktop's product name, as before the move. */
+fun testClient(deviceId: String, deviceName: String = "Linux") =
+    ServerClientInfo(product = "Fetch Desktop", version = "1.0", deviceId = deviceId, deviceName = deviceName, platform = "Linux")

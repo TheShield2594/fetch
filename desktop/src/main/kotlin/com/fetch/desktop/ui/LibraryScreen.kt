@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.fetch.desktop.ListProvider
 import com.fetch.desktop.AppState
 import com.fetch.desktop.Screen
-import com.fetch.desktop.servers.ServerSort
+import com.fetch.tv.data.mediaserver.client.ServerSort
 import com.fetch.tv.domain.model.MetaPreview
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect

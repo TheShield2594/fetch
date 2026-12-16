@@ -1,13 +1,13 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview
-import okhttp3.OkHttpClient
+import com.fetch.tv.data.remote.http.HttpTransport
 
 /**
- * One kind of media server. Every call blocks on OkHttp inside Dispatchers.IO and throws
- * [ServerAuthException] when the token is no longer accepted, [ServerException] otherwise.
+ * One kind of media server. Every call throws [ServerAuthException] when the token is no longer
+ * accepted, [ServerException] otherwise.
  */
 interface MediaServerClient {
     val kind: ServerKind
@@ -44,7 +44,7 @@ interface MediaServerClient {
     suspend fun browse(account: ServerAccount, lib: ServerLib, start: Int, limit: Int, sort: ServerSort = ServerSort.ADDED): ServerPageResult
 
     /** A page of [lib] narrowed and sorted by a filter row's [filters], applied by the server (TV: `filteredLibraryPage`). */
-    suspend fun filteredPage(account: ServerAccount, lib: ServerLib, filters: com.fetch.desktop.FilterRowFilters, start: Int, limit: Int): ServerPageResult
+    suspend fun filteredPage(account: ServerAccount, lib: ServerLib, filters: ServerRowFilters, start: Int, limit: Int): ServerPageResult
 
     /** The genres [lib] has, for a filter row's genre picker. */
     suspend fun genres(account: ServerAccount, lib: ServerLib): List<String>
@@ -81,8 +81,11 @@ interface MediaServerClient {
     suspend fun signOut(account: ServerAccount)
 }
 
-/** The client for [kind]: a [MediaBrowserServerClient] for Jellyfin and Emby, a [PlexServerClient] for Plex. */
-fun clientFor(kind: ServerKind, http: OkHttpClient, deviceId: String): MediaServerClient = when (kind) {
-    ServerKind.JELLYFIN, ServerKind.EMBY -> MediaBrowserServerClient(kind, http, deviceId)
-    ServerKind.PLEX -> PlexServerClient(http, deviceId)
+/**
+ * The client for [kind]: a [MediaBrowserServerClient] for Jellyfin and Emby, a [PlexServerClient]
+ * for Plex. [http] must not follow redirects to another address: requests carry the token.
+ */
+fun clientFor(kind: ServerKind, http: HttpTransport, client: ServerClientInfo): MediaServerClient = when (kind) {
+    ServerKind.JELLYFIN, ServerKind.EMBY -> MediaBrowserServerClient(kind, http, client)
+    ServerKind.PLEX -> PlexServerClient(http, client)
 }

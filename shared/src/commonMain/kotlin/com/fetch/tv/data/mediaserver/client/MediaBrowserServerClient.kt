@@ -1,6 +1,5 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
-import com.fetch.desktop.AppInfo
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.isAtLeastVersion
 import com.fetch.tv.data.mediaserver.normalizeServerAddress
@@ -10,23 +9,23 @@ import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.Video
-import kotlinx.coroutines.CancellationException
+import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import java.util.UUID
+import kotlin.math.roundToLong
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Jellyfin and Emby, which share the MediaBrowser API. Emby serves it under `/emby` and reads
  * the client identity from `X-Emby-Authorization`; the user-scoped endpoints also differ.
  */
+@OptIn(ExperimentalUuidApi::class)
 class MediaBrowserServerClient(
     override val kind: ServerKind,
-    http: OkHttpClient,
-    private val deviceId: String,
-    private val deviceName: String = defaultDeviceName()
+    private val http: HttpTransport,
+    private val client: ServerClientInfo
 ) : MediaServerClient {
     init {
         require(kind == ServerKind.JELLYFIN || kind == ServerKind.EMBY) { "Not a MediaBrowser server: $kind" }
@@ -37,9 +36,7 @@ class MediaBrowserServerClient(
     private val authHeader = if (emby) "X-Emby-Authorization" else "Authorization"
     private val minimumVersion = if (emby) "4.7" else "10.9"
 
-    // Follows redirects only for the anonymous server probe; a token must not travel to another host.
-    private val probeHttp = http
-    private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    private val deviceId = client.deviceId
     private val index = ImdbIndex()
 
     /**
@@ -61,9 +58,9 @@ class MediaBrowserServerClient(
         val user = auth.user ?: throw ServerAuthException("${kind.label} rejected the sign-in")
         val token = auth.accessToken?.takeIf { it.isNotBlank() } ?: throw ServerAuthException("${kind.label} rejected the sign-in")
         val account = ServerAccount(
-            id = UUID.randomUUID().toString(),
+            id = Uuid.random().toString(),
             kind = kind,
-            name = info.serverName?.takeIf { it.isNotBlank() } ?: root.toHttpUrlOrNull()?.host.orEmpty(),
+            name = info.serverName?.takeIf { it.isNotBlank() } ?: hostOf(root),
             address = root,
             serverId = auth.serverId ?: info.id.orEmpty(),
             userId = user.id,
@@ -76,13 +73,14 @@ class MediaBrowserServerClient(
     /** The public system info, and the base URL it was found at after any redirect (http → https). */
     private suspend fun publicInfo(base: String): Pair<String, MbPublicInfo> {
         val path = "$apiPath/System/Info/Public"
-        val response = probeHttp.send(kind.label, "GET", buildUrl(base, path), headers(null))
+        // Redirects are followed only for this anonymous probe; a token must not travel to another host.
+        val response = http.probe(kind.label, buildUrl(base, path), headers(null))
         val info = try {
             serverJson.decodeFromString(MbPublicInfo.serializer(), response.body)
         } catch (_: Exception) {
             throw ServerException("That address doesn't answer as a ${kind.label} server")
         }
-        val finalUrl = response.url.toString().substringBefore('?')
+        val finalUrl = response.url.substringBefore('?')
         val root = finalUrl.takeIf { it.endsWith(path, ignoreCase = true) }
             ?.dropLast(path.length)
             ?.let { normalizeServerAddress(it, apiPath) }
@@ -243,7 +241,7 @@ class MediaBrowserServerClient(
                 "SegmentContainer" to "ts",
                 "BreakOnNonKeyFrames" to "true",
                 "DeviceId" to deviceId,
-                "PlaySessionId" to UUID.randomUUID().toString().replace("-", ""),
+                "PlaySessionId" to Uuid.random().toHexString(),
                 "api_key" to account.token
             )
         )
@@ -288,7 +286,7 @@ class MediaBrowserServerClient(
     override suspend fun filteredPage(
         account: ServerAccount,
         lib: ServerLib,
-        filters: com.fetch.desktop.FilterRowFilters,
+        filters: ServerRowFilters,
         start: Int,
         limit: Int
     ): ServerPageResult {
@@ -509,31 +507,31 @@ class MediaBrowserServerClient(
     /** The `MediaBrowser Client=…, Device=…, DeviceId=…, Version=…[, Token=…]` identity header. */
     internal fun headers(token: String?): Map<String, String> = mapOf(
         authHeader to buildString {
-            append("MediaBrowser Client=\"").append(CLIENT_NAME)
-            append("\", Device=\"").append(deviceName.headerValue())
+            append("MediaBrowser Client=\"").append(client.product.headerValue())
+            append("\", Device=\"").append(client.deviceName.headerValue())
             append("\", DeviceId=\"").append(deviceId.headerValue())
-            append("\", Version=\"").append(AppInfo.version.headerValue()).append('"')
+            append("\", Version=\"").append(client.version.headerValue()).append('"')
             if (token != null) append(", Token=\"").append(token.headerValue()).append('"')
         }
     )
 
     /** The TV's filter query for Jellyfin and Emby. Genre names may hold commas; the API splits on "|". */
-    internal fun filterQuery(filters: com.fetch.desktop.FilterRowFilters): Map<String, String?> = mapOf(
+    internal fun filterQuery(filters: ServerRowFilters): Map<String, String?> = mapOf(
         "genres" to filters.genre,
         "minPremiereDate" to filters.yearFrom?.let { "$it-01-01T00:00:00Z" },
         "maxPremiereDate" to filters.yearTo?.let { "$it-12-31T23:59:59Z" },
         "isPlayed" to when (filters.watched) {
-            com.fetch.desktop.RowWatched.ANY -> null
-            com.fetch.desktop.RowWatched.WATCHED -> "true"
-            com.fetch.desktop.RowWatched.UNWATCHED -> "false"
+            ServerRowWatched.ANY -> null
+            ServerRowWatched.WATCHED -> "true"
+            ServerRowWatched.UNWATCHED -> "false"
         },
         "minCommunityRating" to filters.minRating?.toString(),
         "sortBy" to when (filters.sort) {
-            com.fetch.desktop.RowSort.DATE_ADDED -> "DateCreated,SortName"
-            com.fetch.desktop.RowSort.TITLE -> "SortName"
-            com.fetch.desktop.RowSort.RELEASE_DATE -> "PremiereDate,ProductionYear,SortName"
-            com.fetch.desktop.RowSort.RATING -> "CommunityRating,SortName"
-            com.fetch.desktop.RowSort.RANDOM -> "Random"
+            ServerRowSort.DATE_ADDED -> "DateCreated,SortName"
+            ServerRowSort.TITLE -> "SortName"
+            ServerRowSort.RELEASE_DATE -> "PremiereDate,ProductionYear,SortName"
+            ServerRowSort.RATING -> "CommunityRating,SortName"
+            ServerRowSort.RANDOM -> "Random"
         },
         "sortOrder" to if (filters.descending) "Descending" else "Ascending"
     )
@@ -593,7 +591,6 @@ class MediaBrowserServerClient(
         )
 
     private companion object {
-        const val CLIENT_NAME = "Fetch Desktop"
         const val TICKS_PER_MS = 10_000L
         const val TITLE_LOOKUP_LIMIT = 20
         const val DETAIL_FIELDS = "Overview,Genres,ProviderIds,People,Studios,PremiereDate,EndDate"
@@ -630,16 +627,7 @@ private fun MbItem.releaseInfo(type: ContentType): String? {
 
 internal fun ContentType.rawType(): String = if (this == ContentType.SERIES) "series" else "movie"
 
-internal fun Double.roundRating(): Float = (Math.round(this * 10) / 10.0).toFloat()
-
-internal suspend fun bestEffort(block: suspend () -> Unit): Boolean = try {
-    block()
-    true
-} catch (e: CancellationException) {
-    throw e
-} catch (_: Exception) {
-    false
-}
+internal fun Double.roundRating(): Float = ((this * 10).roundToLong() / 10.0).toFloat()
 
 @Serializable
 internal data class MbPublicInfo(

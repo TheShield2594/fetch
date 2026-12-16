@@ -179,6 +179,24 @@ Your stream badges come from your Fetch website too, as on the Android TV app: t
 you imported, the size badge, the addon's logo and name, and whether badges sit above or below
 each source.
 
+## Media servers
+
+Settings › Media servers signs the open profile in to your own Jellyfin, Emby or Plex server, as
+on the Android TV and desktop apps:
+
+- **Jellyfin or Emby**: the server's address (`192.168.1.20:8096`), your user name and password.
+- **Plex**: scan the QR code, or open plex.tv/link, and enter the code shown. Every server your
+  Plex account can reach is added.
+
+A server's copies of a title then come first in its sources, labelled with the server's name
+("Jellyfin · Den"), and Home shows what was added lately to each library you picked. Titles only
+on your server open from those rows and play from the server. When you stop, the server hears
+where you got to, and marks it played when you finished. Each profile keeps its own servers; the
+sign-in is kept in the Keychain.
+
+Not yet on the Apple TV: your server's own resume points in Continue Watching, a lower-quality
+(transcoded) choice for slow links, filter rows, browsing a whole library, and live TV.
+
 ## Playing sources
 
 Fetch has two players. MP4 and HLS sources play in Apple's player, which does Dolby Vision and

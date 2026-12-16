@@ -1,4 +1,4 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.domain.model.ContentType
 import kotlinx.coroutines.runBlocking
@@ -27,7 +27,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val client = PlexServerClient(fake.client, "dev-1")
+        val client = PlexServerClient(fake.transport, testClient("dev-1"))
         val link = client.startLink()
         assertEquals(777L, link.id)
         assertEquals("ABCD", link.code)
@@ -48,7 +48,7 @@ class PlexServerClientTest {
 
     @Test
     fun `an expired link throws`() = runBlocking {
-        val client = PlexServerClient(FakeServerHttp { 404 to "" }.client, "dev-1")
+        val client = PlexServerClient(FakeServerHttp { 404 to "" }.transport, testClient("dev-1"))
         try {
             client.pollLink(PlexLink(1, "X", expiresAtEpochMs = System.currentTimeMillis() + 60_000))
             fail("expected ServerException")
@@ -87,7 +87,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val servers = PlexServerClient(fake.client, "dev-1").servers("acct-tok")
+        val servers = PlexServerClient(fake.transport, testClient("dev-1")).servers("acct-tok")
         val server = servers.single()
         assertEquals("Plexy", server.name)
         assertEquals("https://1-2-3-4.abc.plex.direct:32400", server.address)
@@ -129,7 +129,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val stream = PlexServerClient(fake.client, "dev-1")
+        val stream = PlexServerClient(fake.transport, testClient("dev-1"))
             .streams(account(), "tt0133093", "movie", null, null, "The Matrix", 1999)
             .single()
         assertEquals("54", stream.itemId)
@@ -160,7 +160,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val stream = PlexServerClient(fake.client, "dev-1").streams(account(), "tt0903747", "series", 1, 2, "Breaking Bad", 2008).single()
+        val stream = PlexServerClient(fake.transport, testClient("dev-1")).streams(account(), "tt0903747", "series", 1, 2, "Breaking Bad", 2008).single()
         assertEquals("72", stream.itemId)
         assertTrue(stream.url.contains("/library/parts/5/1/file.mkv"))
     }
@@ -174,7 +174,7 @@ class PlexServerClientTest {
                 {"ratingKey":"60","type":"movie","title":"Legacy","guid":"com.plexapp.agents.imdb://tt0111161?lang=en"},
                 {"ratingKey":"61","type":"movie","title":"Home video","guid":"local://61"}]}}"""
         }
-        val previews = PlexServerClient(fake.client, "dev-1").latest(account(), ServerLib("1", "Movies", "movie"), 10)
+        val previews = PlexServerClient(fake.transport, testClient("dev-1")).latest(account(), ServerLib("1", "Movies", "movie"), 10)
         assertEquals(listOf("tt0133093", "tt0111161", "srv1:acc-p:61"), previews.map { it.id })
         assertEquals(ContentType.MOVIE, previews[0].type)
         assertEquals("1999", previews[0].releaseInfo)
@@ -191,7 +191,7 @@ class PlexServerClientTest {
                  "Genre":[{"tag":"Drama"}],"Guid":[{"id":"imdb://tt0903747"}]},
                 {"ratingKey":"80","type":"show","title":"Family Show","year":2020,"thumb":"/library/metadata/80/thumb/2"}]}}"""
         }
-        val page = PlexServerClient(fake.client, "dev-1").browse(account(), ServerLib("2", "TV", "series"), 20, 10, ServerSort.YEAR)
+        val page = PlexServerClient(fake.transport, testClient("dev-1")).browse(account(), ServerLib("2", "TV", "series"), 20, 10, ServerSort.YEAR)
         assertEquals(57, page.total)
         assertEquals(listOf("tt0903747", "srv1:acc-p:80"), page.items.map { it.id })
         assertTrue(page.items.all { it.type == ContentType.SERIES && it.rawType == "series" })
@@ -220,7 +220,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val meta = PlexServerClient(fake.client, "dev-1").details(account(), "80")!!
+        val meta = PlexServerClient(fake.transport, testClient("dev-1")).details(account(), "80")!!
         assertEquals("srv1:acc-p:80", meta.id)
         assertEquals(ContentType.SERIES, meta.type)
         assertEquals("Family Show", meta.name)
@@ -249,7 +249,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val stream = PlexServerClient(fake.client, "dev-1").streamsForItem(account(), "61").single()
+        val stream = PlexServerClient(fake.transport, testClient("dev-1")).streamsForItem(account(), "61").single()
         assertEquals("61", stream.itemId)
         assertEquals("905", stream.mediaSourceId)
         assertEquals("https://10-0-0-5.abc.plex.direct:32400/library/parts/1005/1/file.mkv?X-Plex-Token=srv-tok", stream.url)
@@ -262,12 +262,12 @@ class PlexServerClientTest {
         assertTrue(!sdh.forced)
         assertEquals("Français (ASS)", stream.subtitles[1].title)
         assertTrue(stream.subtitles[1].forced)
-        assertTrue(PlexServerClient(fake.client, "dev-1").streamsForItem(account(), "404").isEmpty())
+        assertTrue(PlexServerClient(fake.transport, testClient("dev-1")).streamsForItem(account(), "404").isEmpty())
     }
 
     @Test
     fun `transcodeUrl asks the universal transcoder for HLS at the bitrate`() {
-        val client = PlexServerClient(FakeServerHttp { 404 to "" }.client, "dev-1")
+        val client = PlexServerClient(FakeServerHttp { 404 to "" }.transport, testClient("dev-1"))
         val stream = ServerStream("acc-p", "54", "901", "u", null, null, null, null, null, null, null, null, null, null)
         val url = client.transcodeUrl(account(), stream, 2500)!!.toHttpUrl()
         assertEquals("/video/:/transcode/universal/start.m3u8", url.encodedPath)
@@ -295,7 +295,7 @@ class PlexServerClientTest {
                 else -> 404 to "{}"
             }
         }
-        val item = PlexServerClient(fake.client, "dev-1").resume(account(), 10).single()
+        val item = PlexServerClient(fake.transport, testClient("dev-1")).resume(account(), 10).single()
         assertEquals("tt0903747", item.imdbId)
         assertEquals("series", item.type)
         assertEquals("Breaking Bad", item.name)
@@ -308,7 +308,7 @@ class PlexServerClientTest {
     @Test
     fun `401 from a Plex server is ServerAuthException`() = runBlocking {
         try {
-            PlexServerClient(FakeServerHttp { 401 to "" }.client, "dev-1").libraries(account())
+            PlexServerClient(FakeServerHttp { 401 to "" }.transport, testClient("dev-1")).libraries(account())
             fail("expected ServerAuthException")
         } catch (_: ServerAuthException) {
         }
@@ -317,7 +317,7 @@ class PlexServerClientTest {
     @Test
     fun `timeline and scrobble reports`() = runBlocking {
         val fake = FakeServerHttp { 200 to "" }
-        val client = PlexServerClient(fake.client, "dev-1")
+        val client = PlexServerClient(fake.transport, testClient("dev-1"))
         val stream = ServerStream("acc-p", "54", "901", "u", null, null, null, null, null, null, null, null, 8_160_000L, null)
         assertTrue(client.reportPosition(account(), stream, 30_000L))
         assertTrue(client.markPlayed(account(), stream))

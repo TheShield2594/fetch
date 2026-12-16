@@ -1,6 +1,6 @@
-package com.fetch.desktop.servers
+package com.fetch.tv.data.mediaserver.client
 
-import com.fetch.desktop.AppInfo
+import com.fetch.tv.core.util.currentTimeMillis
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.isAtLeastVersion
 import com.fetch.tv.domain.model.ContentType
@@ -13,14 +13,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import java.util.UUID
-import java.util.concurrent.TimeUnit
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /** A plex.tv sign-in code the user enters at [url] before [expiresAtEpochMs]. */
 data class PlexLink(
@@ -34,21 +36,15 @@ data class PlexLink(
  * Plex Media Server. Sign-in is a plex.tv PIN approved in a browser; the account's servers are
  * then found through plex.tv, each reached on the first of its addresses that answers.
  */
+@OptIn(ExperimentalUuidApi::class)
 class PlexServerClient(
-    http: OkHttpClient,
-    private val deviceId: String,
-    private val deviceName: String = defaultDeviceName(),
-    private val plexTv: String = PLEX_TV
+    private val http: HttpTransport,
+    private val client: ServerClientInfo,
+    private val plexTv: String = PLEX_TV,
+    private val now: () -> Long = ::currentTimeMillis
 ) : MediaServerClient {
     override val kind: ServerKind = ServerKind.PLEX
 
-    private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
-
-    // Finds which of a server's addresses answers, so it gives up quickly.
-    private val probeHttp = this.http.newBuilder()
-        .connectTimeout(PROBE_TIMEOUT_S, TimeUnit.SECONDS)
-        .callTimeout(PROBE_TIMEOUT_S, TimeUnit.SECONDS)
-        .build()
     private val index = ImdbIndex()
 
     /** Asks plex.tv for a sign-in code. */
@@ -58,13 +54,13 @@ class PlexServerClient(
         return PlexLink(
             id = pin.id,
             code = pin.code,
-            expiresAtEpochMs = System.currentTimeMillis() + (pin.expiresIn ?: DEFAULT_PIN_LIFETIME_S) * 1_000L
+            expiresAtEpochMs = now() + (pin.expiresIn ?: DEFAULT_PIN_LIFETIME_S) * 1_000L
         )
     }
 
     /** The account token once [link] is approved; null while it waits. Throws once it has expired. */
     suspend fun pollLink(link: PlexLink): String? {
-        if (System.currentTimeMillis() > link.expiresAtEpochMs) throw ServerException("The Plex code expired")
+        if (now() > link.expiresAtEpochMs) throw ServerException("The Plex code expired")
         val response = try {
             http.send(LABEL, "GET", buildUrl(plexTv, "/api/v2/pins/${link.id}", mapOf("code" to link.code)), headers(null))
         } catch (e: ServerException) {
@@ -100,9 +96,9 @@ class PlexServerClient(
                     val serverToken = server.accessToken?.takeIf { it.isNotBlank() } ?: token
                     val address = reachableAddress(server, serverToken) ?: return@async null
                     val account = ServerAccount(
-                        id = UUID.randomUUID().toString(),
+                        id = Uuid.random().toString(),
                         kind = ServerKind.PLEX,
-                        name = server.name?.takeIf { it.isNotBlank() } ?: address.toHttpUrlOrNull()?.host.orEmpty(),
+                        name = server.name?.takeIf { it.isNotBlank() } ?: hostOf(address),
                         address = address,
                         serverId = server.clientIdentifier,
                         userId = user.id.toString(),
@@ -122,8 +118,11 @@ class PlexServerClient(
         orderedConnections(server.connections).map { connection ->
             async {
                 val address = connection.uri.trimEnd('/')
+                // Gives up quickly: most of a server's addresses don't answer from here.
                 val identity = try {
-                    decode(PlexResponse.serializer(), probeHttp.send(LABEL, "GET", buildUrl(address, "/identity"), headers(token)).body).container
+                    withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                        decode(PlexResponse.serializer(), http.send(LABEL, "GET", buildUrl(address, "/identity"), headers(token)).body).container
+                    } ?: return@async null
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -220,7 +219,7 @@ class PlexServerClient(
         metadata(account, itemId)?.let { streamsOf(account, it) }.orEmpty()
 
     override fun transcodeUrl(account: ServerAccount, stream: ServerStream, maxBitrateKbps: Int): String? {
-        val session = UUID.randomUUID().toString()
+        val session = Uuid.random().toString()
         val bitrate = maxBitrateKbps.coerceAtLeast(MIN_TRANSCODE_KBPS).toString()
         return buildUrl(
             account.address,
@@ -282,7 +281,7 @@ class PlexServerClient(
     override suspend fun filteredPage(
         account: ServerAccount,
         lib: ServerLib,
-        filters: com.fetch.desktop.FilterRowFilters,
+        filters: ServerRowFilters,
         start: Int,
         limit: Int
     ): ServerPageResult {
@@ -301,16 +300,21 @@ class PlexServerClient(
 
     override suspend fun genres(account: ServerAccount, lib: ServerLib): List<String> = genreKeys(account, lib).keys.toList()
 
-    private val genreKeyCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+    private val genreKeyMutex = Mutex()
+    private val genreKeyCache = HashMap<String, Map<String, String>>()
 
     /** Genre name → Plex's key for it in [lib] (Plex filters by key). */
-    private suspend fun genreKeys(account: ServerAccount, lib: ServerLib): Map<String, String> =
-        genreKeyCache["${account.id}:${lib.id}"] ?: container(
+    private suspend fun genreKeys(account: ServerAccount, lib: ServerLib): Map<String, String> {
+        val key = "${account.id}:${lib.id}"
+        genreKeyMutex.withLock { genreKeyCache[key] }?.let { return it }
+        val keys = container(
             account,
             "/library/sections/${pathSegment(lib.id)}/genre",
             mapOf("type" to plexType(lib))
         ).directories.mapNotNull { g -> g.title?.takeIf(String::isNotBlank)?.let { it to g.key } }.toMap()
-            .also { genreKeyCache["${account.id}:${lib.id}"] = it }
+        genreKeyMutex.withLock { genreKeyCache[key] = keys }
+        return keys
+    }
 
     override suspend fun details(account: ServerAccount, itemId: String): Meta? {
         val item = metadata(account, itemId) ?: return null
@@ -469,12 +473,12 @@ class PlexServerClient(
 
     /** The `X-Plex-*` client headers, plus the token when given. */
     internal fun headers(token: String?): Map<String, String> = buildMap {
-        put("X-Plex-Product", PRODUCT)
-        put("X-Plex-Version", AppInfo.version.headerValue())
-        put("X-Plex-Client-Identifier", deviceId.headerValue())
-        put("X-Plex-Platform", defaultDeviceName().headerValue())
-        put("X-Plex-Device", deviceName.headerValue())
-        put("X-Plex-Device-Name", deviceName.headerValue())
+        put("X-Plex-Product", client.product.headerValue())
+        put("X-Plex-Version", client.version.headerValue())
+        put("X-Plex-Client-Identifier", client.deviceId.headerValue())
+        put("X-Plex-Platform", client.platform.headerValue())
+        put("X-Plex-Device", client.deviceName.headerValue())
+        put("X-Plex-Device-Name", client.deviceName.headerValue())
         if (token != null) put("X-Plex-Token", token.headerValue())
     }
 
@@ -507,22 +511,22 @@ class PlexServerClient(
     private fun plexType(lib: ServerLib): String = if (lib.type == "series") "2" else "1"
 
     /** Plex's filter syntax, as on TV: `year>>=1999` is "after 1999", `year<<=2011` "before 2011". */
-    internal fun filterQuery(filters: com.fetch.desktop.FilterRowFilters, genreKey: String?): Map<String, String?> = mapOf(
+    internal fun filterQuery(filters: ServerRowFilters, genreKey: String?): Map<String, String?> = mapOf(
         "genre" to genreKey,
         "year>>" to filters.yearFrom?.minus(1)?.toString(),
         "year<<" to filters.yearTo?.plus(1)?.toString(),
         "unwatched" to when (filters.watched) {
-            com.fetch.desktop.RowWatched.ANY -> null
-            com.fetch.desktop.RowWatched.WATCHED -> "0"
-            com.fetch.desktop.RowWatched.UNWATCHED -> "1"
+            ServerRowWatched.ANY -> null
+            ServerRowWatched.WATCHED -> "0"
+            ServerRowWatched.UNWATCHED -> "1"
         },
         "audienceRating>>" to filters.minRating?.let { (it - 0.05).toString() },
         "sort" to when (filters.sort) {
-            com.fetch.desktop.RowSort.DATE_ADDED -> "addedAt"
-            com.fetch.desktop.RowSort.TITLE -> "titleSort"
-            com.fetch.desktop.RowSort.RELEASE_DATE -> "originallyAvailableAt"
-            com.fetch.desktop.RowSort.RATING -> "audienceRating"
-            com.fetch.desktop.RowSort.RANDOM -> "random"
+            ServerRowSort.DATE_ADDED -> "addedAt"
+            ServerRowSort.TITLE -> "titleSort"
+            ServerRowSort.RELEASE_DATE -> "originallyAvailableAt"
+            ServerRowSort.RATING -> "audienceRating"
+            ServerRowSort.RANDOM -> "random"
         } + if (filters.descending) ":desc" else ""
     )
 
@@ -532,11 +536,10 @@ class PlexServerClient(
     internal companion object {
         const val PLEX_TV = "https://plex.tv"
         const val LABEL = "Plex"
-        const val PRODUCT = "Fetch Desktop"
         const val MINIMUM_VERSION = "1.30"
         const val LIBRARY_IDENTIFIER = "com.plexapp.plugins.library"
         const val DEFAULT_PIN_LIFETIME_S = 900L
-        const val PROBE_TIMEOUT_S = 4L
+        const val PROBE_TIMEOUT_MS = 4_000L
         const val TITLE_LOOKUP_LIMIT = 20
         const val MIN_TRANSCODE_KBPS = 300
 

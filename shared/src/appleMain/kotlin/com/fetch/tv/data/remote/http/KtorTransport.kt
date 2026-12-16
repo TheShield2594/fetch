@@ -48,7 +48,7 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
                 if (status in 200..299) throw e
                 ""
             }
-            HttpResponse(status, body, headers)
+            HttpResponse(status, body, headers, request.url)
         }
 
     companion object {

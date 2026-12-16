@@ -62,7 +62,7 @@ internal class MemoryFiles : DeviceFiles {
     }
 }
 
-internal class MemorySecrets : DeviceSecrets {
+internal open class MemorySecrets : DeviceSecrets {
     val values = HashMap<String, String>()
     override fun read(key: String) = values[key]
     override fun write(key: String, value: String?) {

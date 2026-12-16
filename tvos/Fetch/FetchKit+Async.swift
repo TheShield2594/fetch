@@ -102,6 +102,28 @@ extension FetchKit {
         }
     }
 
+    /// Signs the open profile in to a Jellyfin or Emby server ("jellyfin" or "emby").
+    func connectMediaServer(kind: String, address: String, user: String, password: String) async throws -> MediaServerSummary {
+        try await bridge { completion in
+            self.signInToMediaServer(kind: kind, address: address, user: user, password: password, completion: completion)
+        }
+    }
+
+    /// Connects the open profile to Plex: [onCode] gets the code to enter at plex.tv/link.
+    func connectPlex(onCode: @escaping (PlexCode) -> Void) async throws -> [MediaServerSummary] {
+        try await bridge { completion in self.linkPlex(onCode: onCode, completion: completion) }
+    }
+
+    /// Reads a server's libraries again, keeping which were picked.
+    func reloadLibraries(of server: MediaServerSummary) async throws -> MediaServerSummary {
+        try await bridge { completion in self.refreshMediaServerLibraries(id: server.id, completion: completion) }
+    }
+
+    /// Home's "Recently added" rows from the open profile's servers. None without servers.
+    func loadMediaServerRows() async throws -> [CatalogRow] {
+        try await bridge { completion in self.mediaServerRows(completion: completion) }
+    }
+
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
     func loadTraktRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.traktRows(completion: completion) }

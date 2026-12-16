@@ -70,6 +70,10 @@ struct EpisodePlayback: View {
                     store.kit.playbackPaused(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                 case .stopped:
                     store.kit.playbackStopped(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    // A source from the profile's media server hears where it stopped too.
+                    if let url = item.stream.url {
+                        store.kit.reportToMediaServer(streamUrl: url, positionMs: position, durationMs: duration)
+                    }
                 }
             },
             extras: item.extras

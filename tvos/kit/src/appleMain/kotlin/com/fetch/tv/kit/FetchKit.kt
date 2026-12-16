@@ -27,6 +27,11 @@ import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
+import com.fetch.tv.data.mediaserver.ServerItemRef
+import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
+import com.fetch.tv.data.mediaserver.client.ServerAccountStore
+import com.fetch.tv.data.mediaserver.client.ServerClientInfo
+import com.fetch.tv.data.mediaserver.client.ServerKind
 import com.fetch.tv.data.tracking.RemoteListItem
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
@@ -225,6 +230,14 @@ class FetchKit internal constructor(
         secrets = secrets,
         clock = now,
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
+    )
+
+    /** The open profile's Jellyfin, Emby and Plex servers. */
+    private val servers = DeviceMediaServers(
+        http,
+        ServerClientInfo("Fetch for Apple TV", appVersion, DeviceMediaServers.deviceId(files), deviceName, "tvOS"),
+        ServerAccountStore(secrets) { slot -> account.profile(slot)?.websiteId },
+        now
     )
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
@@ -948,10 +961,118 @@ class FetchKit internal constructor(
         )
     }
 
+    // --- Media servers ---
+
+    /** The open profile's Jellyfin, Emby and Plex servers, in the order they were added. */
+    fun mediaServers(): List<MediaServerSummary> = servers.accounts(currentSlot).map { it.toSummary() }
+
+    /**
+     * Signs the open profile in to a Jellyfin or Emby server ([kind] "jellyfin" or "emby") at
+     * [address] ("http://192.168.1.20:8096"); signing in to one already listed replaces it.
+     */
+    fun signInToMediaServer(
+        kind: String,
+        address: String,
+        user: String,
+        password: String,
+        completion: (MediaServerSummary?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val serverKind = ServerKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) && it != ServerKind.PLEX }
+            ?: error("Pick Jellyfin or Emby")
+        servers.signIn(currentSlot, serverKind, address, user, password).toSummary()
+    }
+
+    /**
+     * Connects the open profile to Plex: [onCode] gets the code to enter at plex.tv/link, then
+     * [completion] every server the account can reach, once it was entered. Cancel to stop waiting.
+     */
+    fun linkPlex(onCode: (PlexCode) -> Unit, completion: (List<MediaServerSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        servers.linkPlex(currentSlot) { link ->
+            onCode(PlexCode(link.code, link.url, ((link.expiresAtEpochMs - now()) / 1000).coerceAtLeast(0).toInt()))
+        }.map { it.toSummary() }
+    }
+
+    /**
+     * Forgets server [id] for the open profile, then ends its session on the server. Null when
+     * done; otherwise why it couldn't be forgotten (the Keychain refused), and it stays.
+     */
+    fun removeMediaServer(id: String): String? = saving {
+        val gone = servers.remove(currentSlot, id) ?: return@saving
+        scope.launch { quietly { servers.client(gone.kind).signOut(gone) } }
+    }
+
+    /** Turns server [id] on or off without forgetting it. Null when done, else why not. */
+    fun setMediaServerEnabled(id: String, on: Boolean): String? = saving {
+        servers.update(currentSlot, id) { it.copy(enabled = on) }
+    }
+
+    /** Picks or unpicks [libraryId] of server [id] for sources and Home. Null when done, else why not. */
+    fun setMediaServerLibrary(id: String, libraryId: String, on: Boolean): String? = saving {
+        servers.update(currentSlot, id) { account ->
+            account.copy(libraries = account.libraries.map { if (it.id == libraryId) it.copy(selected = on) else it })
+        }
+    }
+
+    /** Runs a change to the saved servers; its failure as a message, as an exception would end the app in Swift. */
+    private inline fun saving(change: () -> Unit): String? = try {
+        change()
+        null
+    } catch (e: Exception) {
+        e.message ?: "Couldn't save the change"
+    }
+
+    /** Reads server [id]'s libraries again (one added since), keeping which were picked. */
+    fun refreshMediaServerLibraries(id: String, completion: (MediaServerSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        (servers.refreshLibraries(currentSlot, id) ?: error("That server is no longer signed in")).toSummary()
+    }
+
+    /**
+     * "Recently added" for each picked library of the open profile's servers, for Home. A server
+     * that fails or is slow is left out, as a catalog is.
+     */
+    fun mediaServerRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        coroutineScope {
+            servers.enabled(slot).flatMap { account ->
+                account.libraries.filter { it.selected }.map { lib ->
+                    async {
+                        val items = try {
+                            withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.latest(slot, account.id, lib.id) }.orEmpty()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        if (items.isEmpty()) null
+                        else CatalogRow(
+                            CatalogSummary(SERVER_CATALOG, lib.type, "${account.id}|${lib.id}", lib.name),
+                            "Recently added in ${lib.name} · ${account.name}",
+                            items.map { it.toSummary() }
+                        )
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    /**
+     * Tells the media server that [streamUrl] (a source from one) stopped playing at [positionMs]
+     * of [durationMs], and marks it played there when it finished. Does nothing for any other source.
+     */
+    fun reportToMediaServer(streamUrl: String, positionMs: Long, durationMs: Long) {
+        val slot = currentSlot
+        scope.launch { quietly { servers.reportStopped(slot, streamUrl, positionMs, durationMs) } }
+    }
+
     // --- Browsing ---
 
     /** One page of [catalog]; [skip] is how many titles earlier pages held. */
     fun catalog(catalog: CatalogSummary, skip: Int, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (catalog.addonId == SERVER_CATALOG) {
+            val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+            return@run (servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked"))
+                .map { it.toSummary() }
+        }
         val (addon, descriptor) = find(catalog)
         val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
         addons.catalog(addon, descriptor, skip = skip, extra = extra).map { it.toSummary() }
@@ -982,10 +1103,13 @@ class FetchKit internal constructor(
         rows(searchable) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
     }
 
-    /** The detail page for [id], from the first addon that has it. */
+    /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
-        val meta = addons.meta(installed.values.toList(), type, id)
-            ?: error("No addon has details for this title")
+        val meta = if (ServerItemRef.isServerId(id)) {
+            servers.details(currentSlot, id) ?: error("Its media server is no longer signed in, or doesn't have it any more")
+        } else {
+            addons.meta(installed.values.toList(), type, id) ?: error("No addon has details for this title")
+        }
         metas[meta.id] = meta
         meta.toDetail(progress.watched.toSet())
     }
@@ -996,10 +1120,35 @@ class FetchKit internal constructor(
      */
     fun streams(type: String, videoId: String, onAnswer: (AddonStreams) -> Unit, onDone: () -> Unit): FetchRequest =
         FetchRequest(scope.launch {
-            val askable = installed.values.filter { it.supportsResource("stream", type, videoId) }
+            val slot = currentSlot
             val filters = badgeMatcher.filtersFor(badgeSettings().rules)
-            addons.streamsAsAnswered(askable, type, videoId).collect { result ->
-                onAnswer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
+            // A title only on a media server plays from there alone.
+            if (ServerItemRef.isServerId(videoId)) {
+                val answer = try {
+                    servers.streamsForItem(slot, videoId)?.let { (label, streams) -> AddonStreams(label, streams.map { it.toSummary(filters) }, null) }
+                        ?: AddonStreams("Media server", emptyList(), "Its media server is no longer signed in")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AddonStreams("Media server", emptyList(), e.message ?: "Couldn't reach the server")
+                }
+                onAnswer(answer)
+                onDone()
+                return@launch
+            }
+            val askable = installed.values.filter { it.supportsResource("stream", type, videoId) }
+            // The profile's own servers are asked at once with the addons; each answers as one.
+            val meta = metas[videoId.substringBefore(':')] ?: metas.values.firstOrNull { m -> m.videos.any { it.id == videoId } }
+            val year = meta?.releaseInfo?.take(4)?.toIntOrNull()
+            coroutineScope {
+                launch {
+                    servers.streams(slot, type, videoId, meta?.name, year) { account, streams, error ->
+                        onAnswer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
+                    }
+                }
+                addons.streamsAsAnswered(askable, type, videoId).collect { result ->
+                    onAnswer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
+                }
             }
             onDone()
         })
@@ -1370,7 +1519,11 @@ class FetchKit internal constructor(
             shows.map { show ->
                 async {
                     try {
-                        withTimeoutOrNull(ROW_TIMEOUT_MS) { addons.meta(sources, show.second, show.first) }
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) {
+                            // A show only on a media server lists its episodes there.
+                            if (ServerItemRef.isServerId(show.first)) servers.details(currentSlot, show.first)
+                            else addons.meta(sources, show.second, show.first)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -1569,6 +1722,12 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** The [CatalogSummary.addonId] of a media server library's row: its id is `<account>|<library>`. */
+        const val SERVER_CATALOG = "mediaserver"
+
+        /** Titles per page of a media server library. */
+        const val SERVER_PAGE = 50
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

@@ -171,8 +171,12 @@ class FetchKit internal constructor(
     /** When the open profile's Trakt was last read; 0 to read it at the next [refreshWatchState]. */
     private var traktPulledAt = 0L
 
-    /** The watch progress source Continue Watching was last filled by; null before the first. */
-    private var appliedSource: WatchProgressSourceOption? = null
+    /**
+     * The tracking service whose resume points Continue Watching last kept (null: none), once
+     * [sourceApplied] since the profile opened.
+     */
+    private var appliedKeep: String? = null
+    private var sourceApplied = false
 
     // --- The Fetch website and profiles ---
 
@@ -285,7 +289,7 @@ class FetchKit internal constructor(
         progress = progressStore.load()
         airingChecked.clear()
         traktPulledAt = 0L
-        appliedSource = null
+        sourceApplied = false
         tracker = trackerFor(slot)
     }
 
@@ -704,9 +708,12 @@ class FetchKit internal constructor(
     private fun followSource(options: SyncedTrackingOptions): WatchProgressSourceOption {
         val available = progressSources()
         val source = effectiveProgressSource(options.watchProgressSource, available)
-        val last = appliedSource
-        appliedSource = source
-        if (last != source) update(WatchHistory.dropRemoteSources(progress, source.takeIf { it in available }?.key))
+        // The source the profile chose stays the same when it disconnects: what counts is
+        // whether its resume points still do.
+        val keep = source.takeIf { it in available }?.key
+        if (!sourceApplied || keep != appliedKeep) update(WatchHistory.dropRemoteSources(progress, keep))
+        sourceApplied = true
+        appliedKeep = keep
         return source
     }
 

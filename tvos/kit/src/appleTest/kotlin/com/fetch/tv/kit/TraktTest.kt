@@ -577,14 +577,20 @@ class TraktTest {
         open(scope, other, "movie", "tt1")
         down.answer = signInAnswers()
         signIn(scope, other)
-        down.answer = { request -> if ("sync/watchlist" in request.url) HttpResponse(503, "") else signInAnswers()(request) }
-        var failures = 0
-        repeat(2) {
-            other.traktRows { _, error -> if (error != null) failures++ }
-            scope.testScheduler.advanceUntilIdle()
+        down.answer = { request ->
+            if ("sync/watchlist" in request.url || "users/me/lists" in request.url) HttpResponse(503, "") else signInAnswers()(request)
         }
-        assertEquals(2, failures)
-        assertEquals(1, down.reading("sync/watchlist/movies").size)
+        val errors = mutableListOf<String?>()
+        val before = down.sent.size
+        other.traktRows { _, error -> errors += error }
+        scope.testScheduler.advanceUntilIdle()
+        val asked = down.sent.size
+        assertTrue(asked > before)
+        // Asked again within the minute: it fails without asking Trakt.
+        other.traktRows { _, error -> errors += error }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(asked, down.sent.size)
+        assertEquals(2, errors.filterNotNull().size)
     }
 
     @Test

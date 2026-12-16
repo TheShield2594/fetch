@@ -33,7 +33,7 @@ data class MdbListAccount(
     override fun toString(): String = "MdbListAccount(userId=$userId)"
 }
 
-data class MdbListUser(val id: Long, val name: String?)
+data class MdbListAccountUser(val id: Long, val name: String?)
 
 /** A device sign-in in progress: the code to enter at [verificationUrl]. */
 data class MdbListDeviceCode(
@@ -211,10 +211,10 @@ class MdbListAccountClient(private val http: MdbListHttp, private val clientId: 
 
     // --- User ---
 
-    suspend fun user(auth: MdbListAuth): MdbListUser {
+    suspend fun user(auth: MdbListAuth): MdbListAccountUser {
         val o = http.get("/user", auth).json().obj()
         val id = o.number("user_id")?.takeIf { it > 0 } ?: invalid()
-        return MdbListUser(id, o.text("username"))
+        return MdbListAccountUser(id, o.text("username"))
     }
 
     // --- Lists ---

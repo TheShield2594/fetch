@@ -37,7 +37,7 @@ import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
 import com.fetch.tv.data.mdblist.MdbListItem
 import com.fetch.tv.data.mdblist.MdbListList
-import com.fetch.tv.data.mdblist.MdbListRatingsClient
+import com.fetch.tv.data.mdblist.MdbListRatingsLookup
 import com.fetch.tv.data.mdblist.formatMdbListRating
 import com.fetch.tv.data.mdblist.mdbListProviderLabel
 import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
@@ -161,7 +161,7 @@ class FetchKit internal constructor(
     )
 
     private val mdbListHttp = MdbListHttp(http, appVersion = appVersion, clock = now)
-    private val mdbListRatings = MdbListRatingsClient(mdbListHttp)
+    private val mdbListRatings = MdbListRatingsLookup(mdbListHttp)
 
     private val mdbList = MdbListLink(
         MdbListAccountClient(mdbListHttp, mdbListClientId),
@@ -301,7 +301,7 @@ class FetchKit internal constructor(
         val settings = mdbListSettings()
         if (!settings.enabled || settings.apiKey.isBlank() || !settings.hasEnabledProviders()) return@run emptyList()
         val imdb = imdbOf(id) ?: return@run emptyList()
-        val mediaType = MdbListRatingsClient.normalizeMediaType(type)
+        val mediaType = MdbListRatingsLookup.normalizeMediaType(type)
         val key = "$mediaType:$imdb"
         val ratings = ratingsRead[key] ?: try {
             mdbListRatings.ratings(mediaType, listOf(imdb), MdbListAuth.ApiKey(settings.apiKey))[imdb] ?: MDBListRatings()

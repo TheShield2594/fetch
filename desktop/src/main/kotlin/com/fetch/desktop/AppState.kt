@@ -523,7 +523,7 @@ class AppState(
 
     val mdbListRatings = com.fetch.desktop.mdblist.MdbListRatingsState(
         scope,
-        com.fetch.tv.data.mdblist.MdbListRatingsClient(mdbListHttp),
+        com.fetch.tv.data.mdblist.MdbListRatingsLookup(mdbListHttp),
         com.fetch.desktop.mdblist.MdbListRatingsCache(File(AppDirs.config, "mdblist-ratings.json")),
         settings = { settings.mdblist },
         accountConnected = { mdbListAccount.connected },

@@ -32,6 +32,8 @@ import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
 import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.tracking.SimklClient
+import com.fetch.tv.data.tracking.SimklConfig
 import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.tv.data.tracking.TraktConfig
 import com.fetch.tv.data.tracking.WatchProgressSourceOption
@@ -95,6 +97,7 @@ class FetchKit internal constructor(
     private val now: () -> Long = ::currentTimeMillis,
     hubUrl: String = PairingHubClient.DEFAULT_URL,
     traktConfig: TraktConfig = TraktConfig(clientId = ""),
+    simklConfig: SimklConfig = SimklConfig(clientId = ""),
     appVersion: String = "dev"
 ) {
     /** Keeps nothing on disk and no sign-in: everything is forgotten when the app quits. */
@@ -102,10 +105,11 @@ class FetchKit internal constructor(
 
     /**
      * Keeps profiles, their addons and watch progress in [storageDirectory] (the app's
-     * Application Support folder), and the sign-ins to a Fetch website and Trakt in [secrets]
-     * (the Keychain). [deviceName] is what the website calls this Apple TV until renamed there.
-     * [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have) come from the
-     * build; blank leaves Trakt out. [appVersion] goes in the User-Agent Trakt sees.
+     * Application Support folder), and the sign-ins to a Fetch website, Trakt and Simkl in
+     * [secrets] (the Keychain). [deviceName] is what the website calls this Apple TV until renamed
+     * there. [traktClientId] (and [traktClientSecret], which newer Trakt apps don't have) and
+     * [simklClientId] come from the build; blank leaves that service out. [appVersion] goes in
+     * the User-Agent they see.
      */
     constructor(
         storageDirectory: String,
@@ -113,10 +117,12 @@ class FetchKit internal constructor(
         deviceName: String,
         traktClientId: String,
         traktClientSecret: String,
+        simklClientId: String,
         appVersion: String
     ) : this(
         AddonClient.create(), MainScope(), FolderFiles(storageDirectory), SecretStoreAdapter(secrets), KtorTransport(), deviceName,
         traktConfig = TraktConfig(clientId = traktClientId.trim(), clientSecret = traktClientSecret.trim()),
+        simklConfig = SimklConfig(clientId = simklClientId.trim()),
         appVersion = appVersion
     )
 
@@ -129,6 +135,19 @@ class FetchKit internal constructor(
         now = now,
         profileIdOf = { slot -> account.profile(slot)?.websiteId }
     )
+
+    private val simkl = SimklLink(
+        SimklClient(http, simklConfig, appVersion = appVersion),
+        available = simklConfig.available,
+        secrets = secrets,
+        now = now,
+        profileIdOf = { slot -> account.profile(slot)?.websiteId }
+    )
+
+    /** Each tracker's reads and hand-made marks for the open profile: Trakt's, then Simkl's. */
+    private val traktSync = TrackerSync(trakt)
+    private val simklSync = TrackerSync(simkl)
+    private val syncs = listOf(traktSync, simklSync)
 
     /** The profile in use; its addons and watch progress are the ones loaded. */
     var currentSlot: Int = account.profilesFile.lastSlot?.takeIf { account.profile(it) != null } ?: DeviceProfile.PRIMARY_SLOT
@@ -171,9 +190,6 @@ class FetchKit internal constructor(
 
     /** When each show's episode list was last looked up for Next Up, by content id. */
     private val airingChecked = HashMap<String, Long>()
-
-    /** When the open profile's Trakt was last read; 0 to read it at the next [refreshWatchState]. */
-    private var traktPulledAt = 0L
 
     /**
      * The tracking service whose resume points Continue Watching last kept (null: none), once
@@ -221,19 +237,14 @@ class FetchKit internal constructor(
     val traktAvailable: Boolean get() = trakt.available
 
     /** The Trakt account the open profile is connected to; null when it isn't. */
-    fun traktAccount(): TraktAccountSummary? = trakt.account(currentSlot)?.let { TraktAccountSummary(it.userName) }
+    fun traktAccount(): TrackerAccountSummary? = accountOf(trakt)
 
     /**
      * Connects the open profile to Trakt: [onCode] gets the code to enter at trakt.tv/activate,
      * then [completion] the account once it was entered. Cancel the request to stop waiting.
      */
-    fun signInToTrakt(onCode: (TraktCode) -> Unit, completion: (TraktAccountSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        val slot = currentSlot
-        val signedIn = trakt.signIn(slot) { code -> onCode(TraktCode(code.userCode, code.verificationUrl, code.expiresInSec)) }
-        // Continue Watching takes Trakt in at the next refresh, not minutes later.
-        if (slot == currentSlot) traktPulledAt = 0L
-        TraktAccountSummary(signedIn.userName)
-    }
+    fun signInToTrakt(onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
+        signIn(traktSync, onCode, completion)
 
     /**
      * Disconnects the open profile from Trakt: its Trakt resume points leave Continue Watching
@@ -242,9 +253,47 @@ class FetchKit internal constructor(
     fun signOutOfTrakt() {
         traktShelf = null
         shelfRead = null
-        val tokens = trakt.signOut(currentSlot) ?: return
+        signOut(traktSync)
+    }
+
+    // --- Simkl ---
+
+    /** This build can connect Simkl (it was built with a Simkl client id). */
+    val simklAvailable: Boolean get() = simkl.available
+
+    /** The Simkl account the open profile is connected to; null when it isn't. */
+    fun simklAccount(): TrackerAccountSummary? = accountOf(simkl)
+
+    /**
+     * Connects the open profile to Simkl: [onCode] gets the PIN to enter at simkl.com/pin, then
+     * [completion] the account once it was entered. Cancel the request to stop waiting.
+     */
+    fun signInToSimkl(onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
+        signIn(simklSync, onCode, completion)
+
+    /**
+     * Disconnects the open profile from Simkl: its Simkl resume points leave Continue Watching
+     * (unless another source still fills it with them). Simkl has nothing to revoke.
+     */
+    fun signOutOfSimkl() = signOut(simklSync)
+
+    private fun accountOf(link: TrackerLink<*>): TrackerAccountSummary? =
+        link.account(currentSlot)?.let { TrackerAccountSummary(it.userName) }
+
+    private fun signIn(sync: TrackerSync, onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val slot = currentSlot
+            val signedIn = sync.link.signIn(slot) { code -> onCode(TrackerCode(code.userCode, code.verificationUrl, code.expiresInSec)) }
+            // Continue Watching takes the service in at the next refresh, not minutes later.
+            if (slot == currentSlot) sync.pulledAt = 0L
+            TrackerAccountSummary(signedIn.userName)
+        }
+
+    private fun signOut(sync: TrackerSync) {
+        val link = sync.link
+        val tokens = link.signOut(currentSlot) ?: return
         followSource(trackingOptions())
-        scope.launch { quietly { trakt.client.revoke(tokens) } }
+        scope.launch { quietly { link.revoke(tokens) } }
     }
 
     // --- Trakt: watchlist, lists, comments and More like this ---
@@ -328,7 +377,7 @@ class FetchKit internal constructor(
         if (!force) {
             traktShelf?.takeIf { it.connection == connection && it.generation == generation }?.let { cached ->
                 val age = now() - cached.at
-                if (cached.shelf != null && age < TRAKT_PULL_INTERVAL_MS) return cached.shelf
+                if (cached.shelf != null && age < TRACKER_PULL_INTERVAL_MS) return cached.shelf
                 if (cached.shelf == null && age < TRAKT_SHELF_RETRY_MS) error(TRAKT_UNREADABLE)
             }
         }
@@ -459,7 +508,7 @@ class FetchKit internal constructor(
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
-        traktPulledAt = 0L
+        syncs.forEach { it.pulledAt = 0L }
         traktShelf = null
         shelfRead = null
         sourceApplied = false
@@ -789,8 +838,8 @@ class FetchKit internal constructor(
 
     /**
      * Reads the website's watch state for the current profile (at most once a minute unless
-     * [force]) and its Trakt (at most every five minutes, [force] or not, but at once after
-     * connecting it or opening the profile) and merges them into
+     * [force]) and its Trakt and Simkl (each at most every five minutes, [force] or not, but at
+     * once after connecting it or opening the profile) and merges them into
      * Continue Watching, watched marks and Next Up, as the desktop does, by the profile's watch
      * progress source. Completes with whether Continue Watching changed; false with neither.
      */
@@ -803,7 +852,7 @@ class FetchKit internal constructor(
         val snapshot = tracker.snapshot
         if (snapshot != null) {
             // The website's resume points by the watch progress source rules, as on the desktop:
-            // all of them unless the profile chose a source it is connected to (Trakt); its Next
+            // all of them unless the profile chose a source it is connected to (Trakt, Simkl); its Next
             // Up while it is the source.
             val available = progressSources()
             val source = followSource(options)
@@ -817,8 +866,10 @@ class FetchKit internal constructor(
                 )
             )
         }
-        pullTrakt(generation, options)
-        if (generation != profileGeneration) return@run false
+        for (sync in syncs) {
+            pullTracker(sync, generation, options)
+            if (generation != profileGeneration) return@run false
+        }
         // Next Up's episode lookups, all at once and each cut off, so they hold this back by
         // one slow addon at most.
         refreshAiring(force = WatchHistory.changedCaughtUp(before, progress), generation)
@@ -826,9 +877,9 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Tells the website (when paired) and Trakt (when the profile is connected) what is playing.
-     * A Trakt scrobble that fails is dropped, as the desktop's are; Trakt records the watch itself
-     * from a stop at 80%.
+     * Tells the website (when paired), Trakt and Simkl (when the profile is connected) what is
+     * playing. A Trakt or Simkl scrobble that fails is dropped, as the desktop's are; each records
+     * the watch itself from a stop at 80%.
      */
     private fun scrobble(contentId: String, videoId: String, action: WebsiteScrobbleAction, positionMs: Long, durationMs: Long) {
         if (durationMs <= 0L) return
@@ -842,13 +893,15 @@ class FetchKit internal constructor(
         }
         val slot = currentSlot
         val item = trackedItem(target) ?: return
-        if (trakt.account(slot) == null) return
-        val traktAction = when (action) {
+        val trackerAction = when (action) {
             WebsiteScrobbleAction.START -> ScrobbleAction.START
             WebsiteScrobbleAction.PAUSE -> ScrobbleAction.PAUSE
             WebsiteScrobbleAction.STOP -> ScrobbleAction.STOP
         }
-        scope.launch { quietly { trakt.withTokens(slot) { trakt.client.scrobble(it, traktAction, item, percent) } } }
+        for (link in syncs.map { it.link }) {
+            if (link.account(slot) == null) continue
+            scope.launch { quietly { link.withTokens(slot) { link.scrobble(it, trackerAction, item, percent) } } }
+        }
     }
 
     /** Runs [block], dropping any failure but a cancellation. */
@@ -868,7 +921,7 @@ class FetchKit internal constructor(
 
     /** The watch progress sources the open profile is connected to. */
     private fun progressSources(): Set<WatchProgressSourceOption> = buildSet {
-        if (trakt.account(currentSlot) != null) add(WatchProgressSourceOption.TRAKT)
+        for (sync in syncs) if (sync.link.account(currentSlot) != null) add(sync.link.source)
         if (tracker.paired) add(WatchProgressSourceOption.FETCH_WEBSITE)
     }
 
@@ -891,25 +944,26 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Reads the open profile's Trakt (at most every [TRAKT_PULL_INTERVAL_MS]; connecting it or
-     * opening the profile sets [traktPulledAt] back to read it at once) and
+     * Reads the open profile's Trakt or Simkl ([sync]; at most every [TRACKER_PULL_INTERVAL_MS];
+     * connecting it or opening the profile sets its `pulledAt` back to read it at once) and
      * takes it into Continue Watching as the desktop does: its watched marks always, its resume
-     * points by the watch progress source rules, and, while Trakt is the source, its Next Up and
-     * the end of resume points Trakt no longer lists or has since seen watched.
+     * points by the watch progress source rules, and, while it is the source, its Next Up and
+     * the end of resume points it no longer lists or has since seen watched.
      */
-    private suspend fun pullTrakt(generation: Int, options: SyncedTrackingOptions) {
+    private suspend fun pullTracker(sync: TrackerSync, generation: Int, options: SyncedTrackingOptions) {
+        val link = sync.link
         val slot = currentSlot
-        if (trakt.account(slot) == null) return
+        if (link.account(slot) == null) return
         val at = now()
-        if (at - traktPulledAt < TRAKT_PULL_INTERVAL_MS) return
-        // A mark made by hand still on its way to Trakt: read once it has been sent.
-        if (traktWriting || traktWrites.isNotEmpty()) return
-        // Set before the read, so a Trakt that is down isn't asked again every minute.
-        traktPulledAt = at
-        val connection = trakt.revision(slot)
-        val marks = traktMarks
+        if (at - sync.pulledAt < TRACKER_PULL_INTERVAL_MS) return
+        // A mark made by hand still on its way to the service: read once it has been sent.
+        if (sync.writing || sync.writes.isNotEmpty()) return
+        // Set before the read, so a service that is down isn't asked again every minute.
+        sync.pulledAt = at
+        val connection = link.revision(slot)
+        val marks = sync.marks
         val pulled = try {
-            trakt.withTokens(slot) { tokens -> trakt.client.playback(tokens) to trakt.client.watched(tokens) }
+            link.withTokens(slot) { tokens -> link.playback(tokens) to link.watched(tokens) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -919,26 +973,26 @@ class FetchKit internal constructor(
         if (generation != profileGeneration) return
         // A mark made by hand meanwhile: this read may not have it (an unmark would come back,
         // as the merge only adds watched marks). Read again next time.
-        if (marks != traktMarks) {
-            traktPulledAt = 0L
+        if (marks != sync.marks) {
+            sync.pulledAt = 0L
             return
         }
-        if (pulled == null || trakt.revision(slot) != connection) {
-            // Trakt signed the profile out (or it was disconnected) while it was read: its resume
-            // points leave as with a sign-out here. Unreachable, they stay until the next read;
-            // connected to another account meanwhile, that account is read next time.
-            if (trakt.account(slot) == null) followSource(options)
+        if (pulled == null || link.revision(slot) != connection) {
+            // The service signed the profile out (or it was disconnected) while it was read: its
+            // resume points leave as with a sign-out here. Unreachable, they stay until the next
+            // read; connected to another account meanwhile, that account is read next time.
+            if (link.account(slot) == null) followSource(options)
             return
         }
         val available = progressSources()
         val source = followSource(options)
         val (remotePlayback, remote) = pulled
-        val entries = remotePlayback.mapNotNull { it.toProgressEntry(WatchProgressSourceOption.TRAKT.key) }
+        val entries = remotePlayback.mapNotNull { it.toProgressEntry(link.source.key) }
         val playback = playbackForSource(entries, source, available)
             .groupBy { it.contentId }.map { (_, list) -> list.maxBy { it.lastWatched } }
         val watched = remote.videoIds()
         var merged = WatchHistory.mergeRemote(progress, playback, watched)
-        if (source == WatchProgressSourceOption.TRAKT) {
+        if (source == link.source) {
             merged = WatchHistory.pruneRemote(merged, source.key, entries.mapTo(mutableSetOf()) { it.videoId }, watched, remote.watchedAt)
             // Only shows inside the Continue Watching window: older ones wouldn't show.
             val days = options.continueWatchingDays
@@ -1029,7 +1083,7 @@ class FetchKit internal constructor(
     /**
      * Marks [videoIds] of [contentId] (a show's episodes; none for a movie) watched or unwatched
      * by hand, as the other apps' "Mark as watched" does: here at once, and on the website (when
-     * paired, which keeps a mark it doesn't take yet and sends it again) and Trakt (when
+     * paired, which keeps a mark it doesn't take yet and sends it again), Trakt and Simkl (when
      * connected). Needs the title's page opened through [meta]; that page with the new marks.
      */
     fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? {
@@ -1047,52 +1101,58 @@ class FetchKit internal constructor(
                 scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
             }
             val slot = currentSlot
-            // Trakt knows the title by its IMDb id, which an addon's own id may not be.
+            // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
             val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) } }
-            if (items.isNotEmpty() && trakt.account(slot) != null) {
-                queueTraktWrite {
+            for (sync in syncs) {
+                val link = sync.link
+                if (items.isEmpty() || link.account(slot) == null) continue
+                sync.queueWrite {
                     // One at a time, each on its own: one that fails doesn't stop the rest.
-                    items.forEach { item ->
-                        quietly {
-                            trakt.withTokens(slot) { tokens ->
-                                if (watched) trakt.client.addToHistory(tokens, item) else trakt.client.removeFromHistory(tokens, item)
-                            }
-                        }
-                    }
+                    items.forEach { item -> quietly { link.withTokens(slot) { tokens -> link.setHistory(tokens, item, watched) } } }
                 }
             }
         }
         return meta.toDetail(progress.watched.toSet())
     }
 
-    /** Trakt history writes from marks made by hand, sent in the order they were made. */
-    private val traktWrites = ArrayDeque<suspend () -> Unit>()
-    private var traktWriting = false
-
     /**
-     * Bumped when a mark made by hand is queued for Trakt and again when it has been sent: a
-     * Trakt read that began before either is older than what shows, and isn't merged.
+     * One tracker's state for the open profile: when it was last read, and the history writes
+     * from marks made by hand, sent in the order they were made.
      */
-    private var traktMarks = 0
+    private inner class TrackerSync(val link: TrackerLink<*>) {
+        /** When it was last read; 0 to read it at the next [refreshWatchState]. */
+        var pulledAt = 0L
 
-    private fun queueTraktWrite(write: suspend () -> Unit) {
-        traktWrites.addLast(write)
-        traktMarks++
-        if (traktWriting) return
-        traktWriting = true
-        scope.launch {
-            try {
-                while (true) {
-                    val next = traktWrites.removeFirstOrNull() ?: break
-                    try {
-                        next()
-                    } finally {
-                        traktMarks++
+        val writes = ArrayDeque<suspend () -> Unit>()
+        var writing = false
+            private set
+
+        /**
+         * Bumped when a mark made by hand is queued for this service and again when it has been
+         * sent: a read that began before either is older than what shows, and isn't merged.
+         */
+        var marks = 0
+            private set
+
+        fun queueWrite(write: suspend () -> Unit) {
+            writes.addLast(write)
+            marks++
+            if (writing) return
+            writing = true
+            scope.launch {
+                try {
+                    while (true) {
+                        val next = writes.removeFirstOrNull() ?: break
+                        try {
+                            next()
+                        } finally {
+                            marks++
+                        }
                     }
+                } finally {
+                    writing = false
                 }
-            } finally {
-                traktWriting = false
             }
         }
     }
@@ -1173,8 +1233,8 @@ class FetchKit internal constructor(
 
         const val MAX_LOAD_ATTEMPTS = 3
 
-        /** How often the open profile's Trakt is read again, unless asked for at once. */
-        const val TRAKT_PULL_INTERVAL_MS = 5 * 60 * 1000L
+        /** How often the open profile's Trakt and Simkl are read again, unless asked for at once. */
+        const val TRACKER_PULL_INTERVAL_MS = 5 * 60 * 1000L
 
         /** Lists read for Home and the detail page's list menu, in the profile's own order. */
         const val MAX_TRAKT_LISTS = 20

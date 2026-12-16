@@ -42,8 +42,13 @@ extension FetchKit {
     }
 
     /// Connects the open profile to Trakt: [onCode] gets the code to enter at trakt.tv/activate.
-    func connectTrakt(onCode: @escaping (TraktCode) -> Void) async throws -> TraktAccountSummary {
+    func connectTrakt(onCode: @escaping (TrackerCode) -> Void) async throws -> TrackerAccountSummary {
         try await bridge { completion in self.signInToTrakt(onCode: onCode, completion: completion) }
+    }
+
+    /// Connects the open profile to Simkl: [onCode] gets the PIN to enter at simkl.com/pin.
+    func connectSimkl(onCode: @escaping (TrackerCode) -> Void) async throws -> TrackerAccountSummary {
+        try await bridge { completion in self.signInToSimkl(onCode: onCode, completion: completion) }
     }
 
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.

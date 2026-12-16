@@ -1,50 +1,80 @@
 import FetchShared
 import SwiftUI
 
-/// Settings › Trakt: connect the open profile, as on the Android TV app. While connected, what
-/// you watch scrobbles to Trakt, and Trakt's resume points and Next Up fill Continue Watching
-/// when it is the profile's watch progress source.
-struct TraktSection: View {
+/// A tracking service a profile can connect, as on the Android TV app.
+enum Tracker: String, Identifiable {
+    case trakt, simkl
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .trakt: "Trakt"
+        case .simkl: "Simkl"
+        }
+    }
+
+    /// The QR code's address. Trakt's activation page takes the code in its address, as the
+    /// Android TV app's QR does; nothing documents a Simkl page that does, so its QR opens the
+    /// PIN page and the code is typed there.
+    func qrAddress(for code: TrackerCode) -> String {
+        switch self {
+        case .trakt: "https://trakt.tv/activate/\(code.userCode)"
+        case .simkl: code.verificationUrl
+        }
+    }
+}
+
+/// Settings › Trakt or Simkl: connect the open profile, as on the Android TV app. While
+/// connected, what you watch scrobbles to it, "Mark watched" goes to its history, and its resume
+/// points and Next Up fill Continue Watching when it is the profile's watch progress source.
+struct TrackerSection: View {
+    let tracker: Tracker
+
     @EnvironmentObject private var store: AddonStore
     @State private var connecting = false
     @State private var confirmSignOut = false
 
     var body: some View {
+        let name = tracker.name
+        let connected = store.isConnected(tracker)
         Section {
-            if !store.traktAvailable {
-                Text("This build of Fetch has no Trakt client id.").foregroundStyle(.secondary)
-            } else if store.traktConnected {
-                LabeledContent("Account", value: store.traktUser ?? "Connected")
-                Button("Disconnect Trakt", role: .destructive) { confirmSignOut = true }
+            if !store.isAvailable(tracker) {
+                Text("This build of Fetch has no \(name) client id.").foregroundStyle(.secondary)
+            } else if connected {
+                LabeledContent("Account", value: store.userName(tracker) ?? "Connected")
+                Button("Disconnect \(name)", role: .destructive) { confirmSignOut = true }
             } else {
-                Button("Connect Trakt") { connecting = true }
+                Button("Connect \(name)") { connecting = true }
             }
         } header: {
-            Text("Trakt")
+            Text(name)
         } footer: {
-            Text(store.traktConnected
-                ? "What you watch on this profile scrobbles to Trakt. Continue Watching takes Trakt's progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV)."
-                : "Connect Trakt to scrobble what you watch and bring your Trakt progress into Continue Watching.")
+            Text(connected
+                ? "What you watch on this profile scrobbles to \(name). Continue Watching takes \(name)'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV)."
+                : "Connect \(name) to scrobble what you watch and bring your \(name) progress into Continue Watching.")
         }
-        .alert("Disconnect Trakt?", isPresented: $confirmSignOut) {
-            Button("Disconnect", role: .destructive) { store.signOutOfTrakt() }
+        .alert("Disconnect \(name)?", isPresented: $confirmSignOut) {
+            Button("Disconnect", role: .destructive) { store.signOut(of: tracker) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This profile stops scrobbling to Trakt, and Trakt's progress leaves Continue Watching.")
+            Text("This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching.")
         }
         .fullScreenCover(isPresented: $connecting) {
-            TraktSignInView { Task { await store.didConnectTrakt() } }
+            TrackerSignInView(tracker: tracker) { Task { await store.didConnect(tracker) } }
         }
     }
 }
 
-/// Trakt's device sign-in: a code to enter at trakt.tv/activate (or by QR code), waited for here.
-struct TraktSignInView: View {
+/// A tracker's code sign-in: a code to enter at trakt.tv/activate or simkl.com/pin (or by QR
+/// code), waited for here.
+struct TrackerSignInView: View {
+    let tracker: Tracker
     let onConnected: () -> Void
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
-    @State private var code: TraktCode?
+    @State private var code: TrackerCode?
     @State private var message: String?
     /// Bumped by Try again, which restarts the sign-in (its task is keyed by it).
     @State private var attempt = 0
@@ -52,7 +82,7 @@ struct TraktSignInView: View {
 
     var body: some View {
         VStack(spacing: 40) {
-            Text("Connect Trakt").font(.title.bold())
+            Text("Connect \(tracker.name)").font(.title.bold())
             if let code {
                 codePanel(code)
             } else if running {
@@ -79,7 +109,11 @@ struct TraktSignInView: View {
         message = nil
         let mine = attempt
         do {
-            _ = try await store.kit.connectTrakt { if attempt == mine { code = $0 } }
+            let onCode: (TrackerCode) -> Void = { if attempt == mine { code = $0 } }
+            switch tracker {
+            case .trakt: _ = try await store.kit.connectTrakt(onCode: onCode)
+            case .simkl: _ = try await store.kit.connectSimkl(onCode: onCode)
+            }
             guard attempt == mine else { return }
             dismiss()
             onConnected()
@@ -93,10 +127,9 @@ struct TraktSignInView: View {
         }
     }
 
-    private func codePanel(_ code: TraktCode) -> some View {
+    private func codePanel(_ code: TrackerCode) -> some View {
         HStack(spacing: 80) {
-            // Trakt's activation page takes the code in its address, as the Android TV app's QR does.
-            if let image = QRCode.image(for: "https://trakt.tv/activate/\(code.userCode)") {
+            if let image = QRCode.image(for: tracker.qrAddress(for: code)) {
                 Image(uiImage: image)
                     .interpolation(.none)
                     .resizable()

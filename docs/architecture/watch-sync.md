@@ -168,12 +168,16 @@ shown at once from the local record (Next Up included); the
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
 Both take the website's resume points and Next Up by the profile's watch progress source
 (shared `effectiveProgressSource` and `playbackForSource` in `data/tracking/TrackingProgress.kt`):
-with Trakt connected and chosen, only Trakt's resume points and Next Up count, as on the TV; the
-website's watched marks always do. Without Trakt (or with the website chosen) the website is the
-source, as before. A Trakt scrobble from the Apple TV that fails is dropped, as the desktop's are.
+with Trakt (or Simkl) connected and chosen, only its resume points and Next Up count, as on the
+TV; the website's watched marks always do, and so do those of every connected tracker. Without a
+tracker (or with the website chosen) the website is the source, as before. A Trakt or Simkl
+scrobble from the Apple TV that fails is dropped, as the desktop's are.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
-but the one in use (they may have been kept under another choice), and a Trakt read overtaken by
-a disconnect, another account or a refused sign-in adds nothing: Trakt's resume points leave.
+but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
+overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points
+leave. The Apple TV reads Trakt and Simkl the same way (`FetchKit.pullTracker`, one
+`TrackerSync` each, at most every five minutes); Simkl has no refresh token, so a 401 from it
+signs the profile out of Simkl at once.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple
@@ -198,13 +202,13 @@ On the Apple TV a mark or unmark made by hand (a movie, an episode, a season, or
 to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
 Up steps on as after a finish), then only the titles whose mark changed go to the website through
 the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
-(and so its queue), and, with Trakt connected, to Trakt's history (`sync/history` or
-`sync/history/remove`), by the IMDb id the title's page gave. Trakt writes go one batch at a time
-in the order the marks were made (so a quick mark then unmark can't land the other way round), each
-title on its own (one that fails doesn't stop the rest). A Trakt write that fails is dropped, as
-the desktop's is. While one is queued or on its way the Trakt read waits, and a read that a mark
-made by hand overtook isn't merged (the merge only adds watched marks, so it would bring an unmark
-back); Trakt is read again on the next refresh.
+(and so its queue), and, with Trakt or Simkl connected, to its history (`sync/history` or
+`sync/history/remove` on each), by the IMDb id the title's page gave. Each tracker's writes go one
+batch at a time in the order the marks were made (so a quick mark then unmark can't land the other
+way round), each title on its own (one that fails doesn't stop the rest). A Trakt or Simkl write
+that fails is dropped, as the desktop's is. While one is queued or on its way that tracker's read
+waits, and a read that a mark made by hand for it overtook isn't merged (the merge only adds
+watched marks, so it would bring an unmark back); it is read again on the next refresh.
 
 ## Known limits (accepted, not bugs)
 
@@ -246,7 +250,8 @@ back); Trakt is read again on the next refresh.
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
-  `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`),
+  `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`,
+  `pullTracker`, `TrackerSync`) with `Trackers.kt`, `Trakt.kt` and `Simkl.kt` beside it,
   and the progress-source rules they share, `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingProgress.kt`
 
 ## Tests that guard it (run all of them after any change here)

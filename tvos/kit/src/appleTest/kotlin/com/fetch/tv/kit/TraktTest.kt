@@ -121,9 +121,9 @@ class TraktTest {
     private fun link(trakt: FakeTrakt, secrets: DeviceSecrets = MemorySecrets(), owner: () -> String? = { null }) =
         TraktLink(TraktClient(trakt, TraktConfig("id"), appVersion = "test"), true, secrets, { nowMs }) { owner() }
 
-    private fun signIn(scope: TestScope, kit: FetchKit): Pair<TraktCode?, TraktAccountSummary?> {
-        var code: TraktCode? = null
-        var account: TraktAccountSummary? = null
+    private fun signIn(scope: TestScope, kit: FetchKit): Pair<TrackerCode?, TrackerAccountSummary?> {
+        var code: TrackerCode? = null
+        var account: TrackerAccountSummary? = null
         kit.signInToTrakt(onCode = { code = it }) { result, error -> assertNull(error); account = result }
         scope.testScheduler.advanceUntilIdle()
         return code to account

@@ -36,6 +36,10 @@ final class AddonStore: ObservableObject {
     @Published private(set) var traktConnected = false
     /// The Trakt account's name, when Trakt said it.
     @Published private(set) var traktUser: String?
+    /// The open profile is connected to Simkl.
+    @Published private(set) var simklConnected = false
+    /// The Simkl account's name, when Simkl said it.
+    @Published private(set) var simklUser: String?
 
     let kit: FetchKit
     private let defaults = UserDefaults.standard
@@ -54,6 +58,7 @@ final class AddonStore: ObservableObject {
             deviceName: UIDevice.current.name,
             traktClientId: Self.buildSetting("FetchTraktClientId"),
             traktClientSecret: Self.buildSetting("FetchTraktClientSecret"),
+            simklClientId: Self.buildSetting("FetchSimklClientId"),
             appVersion: Self.appVersion
         )
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
@@ -234,15 +239,15 @@ final class AddonStore: ObservableObject {
         if (try? await kit.refreshWatchState(force: force)) == true {
             continueWatching = kit.continueWatching()
         }
-        // Trakt may have signed the profile out meanwhile.
-        refreshTrakt()
+        // Trakt or Simkl may have signed the profile out meanwhile.
+        refreshTrackers()
     }
 
-    /// Every minute while the app is open: watch state from the website (and Trakt, every five
-    /// minutes), as on TV.
+    /// Every minute while the app is open: watch state from the website (and Trakt and Simkl,
+    /// every five minutes), as on TV.
     private func startPolling() {
         pollTask?.cancel()
-        guard kit.isPaired || traktConnected else { return }
+        guard kit.isPaired || anyTrackerConnected else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
@@ -254,7 +259,7 @@ final class AddonStore: ObservableObject {
 
     /// Back in the foreground: the website may have changed meanwhile.
     func resumed() async {
-        guard phase == .ready, kit.isPaired || traktConnected else { return }
+        guard phase == .ready, kit.isPaired || anyTrackerConnected else { return }
         if kit.isPaired {
             await syncAccount()
             // The sync may have sent the profile back to the picker.
@@ -269,30 +274,58 @@ final class AddonStore: ObservableObject {
         profiles = kit.profiles()
         currentSlot = kit.currentSlot
         if kit.wasSignedOutByWebsite { signedOutNotice = true }
-        refreshTrakt()
+        refreshTrackers()
     }
 
-    // MARK: - Trakt
+    // MARK: - Trakt and Simkl
 
-    /// This build was made with a Trakt client id.
-    var traktAvailable: Bool { kit.traktAvailable }
+    private var anyTrackerConnected: Bool { traktConnected || simklConnected }
 
-    private func refreshTrakt() {
-        let account = kit.traktAccount()
-        traktConnected = account != nil
-        traktUser = account?.userName
+    /// This build was made with the tracker's client id.
+    func isAvailable(_ tracker: Tracker) -> Bool {
+        switch tracker {
+        case .trakt: kit.traktAvailable
+        case .simkl: kit.simklAvailable
+        }
     }
 
-    /// The open profile just connected Trakt: its Continue Watching and watched marks come in now.
-    func didConnectTrakt() async {
-        refreshTrakt()
+    func isConnected(_ tracker: Tracker) -> Bool {
+        switch tracker {
+        case .trakt: traktConnected
+        case .simkl: simklConnected
+        }
+    }
+
+    /// The account's name, when the tracker said it.
+    func userName(_ tracker: Tracker) -> String? {
+        switch tracker {
+        case .trakt: traktUser
+        case .simkl: simklUser
+        }
+    }
+
+    private func refreshTrackers() {
+        let trakt = kit.traktAccount()
+        traktConnected = trakt != nil
+        traktUser = trakt?.userName
+        let simkl = kit.simklAccount()
+        simklConnected = simkl != nil
+        simklUser = simkl?.userName
+    }
+
+    /// The open profile just connected a tracker: its Continue Watching and watched marks come in now.
+    func didConnect(_ tracker: Tracker) async {
+        refreshTrackers()
         await refreshWatchState(force: true)
         startPolling()
     }
 
-    func signOutOfTrakt() {
-        kit.signOutOfTrakt()
-        refreshTrakt()
+    func signOut(of tracker: Tracker) {
+        switch tracker {
+        case .trakt: kit.signOutOfTrakt()
+        case .simkl: kit.signOutOfSimkl()
+        }
+        refreshTrackers()
         continueWatching = kit.continueWatching()
         startPolling()
     }

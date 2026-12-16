@@ -1,5 +1,6 @@
 package com.fetch.desktop.youtube
 
+import com.fetch.tv.data.tracking.TokenPoll
 import com.fetch.tv.data.youtube.YouTubeAccount
 import com.fetch.tv.data.youtube.YouTubeApiClient
 import com.fetch.tv.data.youtube.YouTubeAuthStorage

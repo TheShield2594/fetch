@@ -93,7 +93,7 @@ struct SourcesView: View {
             PlayerView(
                 link: stream.url ?? "",
                 title: title,
-                resumeSeconds: Double(store.kit.resumeSeconds(videoId: videoId)),
+                resume: store.kit.resumePoint(videoId: videoId),
                 onProgress: { position, duration in
                     store.kit.recordProgress(contentId: meta.id, videoId: videoId, positionMs: position, durationMs: duration)
                 },

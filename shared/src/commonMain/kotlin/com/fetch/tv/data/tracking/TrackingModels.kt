@@ -1,5 +1,6 @@
-package com.fetch.desktop.tracking
+package com.fetch.tv.data.tracking
 
+import com.fetch.tv.core.util.currentTimeMillis
 import kotlinx.serialization.Serializable
 
 /** OAuth tokens for one service. Simkl tokens have no refresh token and never expire. */
@@ -10,7 +11,7 @@ data class TrackingTokens(
     val expiresAtEpochSec: Long? = null,
 ) {
     /** True when the token expires within [marginSec] of [nowEpochSec]. */
-    fun expiresSoon(nowEpochSec: Long = System.currentTimeMillis() / 1000, marginSec: Long = 24 * 3600): Boolean =
+    fun expiresSoon(nowEpochSec: Long = currentTimeMillis() / 1000, marginSec: Long = 24 * 3600): Boolean =
         expiresAtEpochSec != null && expiresAtEpochSec - nowEpochSec <= marginSec
 }
 

@@ -59,8 +59,17 @@ jobs:
       - name: Tests on the tvOS simulator
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:tvosSimulatorArm64Test :tvos-kit:tvosSimulatorArm64Test
 
+      # Trakt's client id, from the same repository secrets as the Android and desktop builds.
+      # Unset (or a pull request from a fork), the IPA builds without Trakt in Settings.
       - name: Build the IPA
-        run: tvos/build-ipa.sh
+        env:
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+        run: |
+          if [ -z "${TRAKT_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::warning::Secret TRAKT_CLIENT_ID is not set; this IPA has no Trakt."
+          fi
+          tvos/build-ipa.sh
 
       - uses: actions/upload-artifact@v7
         with:

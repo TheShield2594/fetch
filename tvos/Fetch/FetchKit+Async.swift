@@ -41,6 +41,11 @@ extension FetchKit {
         try await bridge { completion in self.pairWithAddress(address: address, onCode: onCode, completion: completion) }
     }
 
+    /// Connects the open profile to Trakt: [onCode] gets the code to enter at trakt.tv/activate.
+    func connectTrakt(onCode: @escaping (TraktCode) -> Void) async throws -> TraktAccountSummary {
+        try await bridge { completion in self.signInToTrakt(onCode: onCode, completion: completion) }
+    }
+
     func unlockProfile(slot: Int32, pin: String) async throws -> UnlockResultSummary {
         try await bridge { completion in self.unlock(slot: slot, pin: pin, completion: completion) }
     }

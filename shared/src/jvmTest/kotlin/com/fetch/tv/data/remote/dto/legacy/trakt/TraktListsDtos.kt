@@ -1,4 +1,7 @@
-package com.fetch.tv.data.remote.dto.trakt
+package com.fetch.tv.data.remote.dto.legacy.trakt
+
+// The Moshi DTOs as they were before plan 026 moved them to kotlinx.serialization, kept
+// verbatim for TraktDtoParityTest. Never used outside tests.
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass

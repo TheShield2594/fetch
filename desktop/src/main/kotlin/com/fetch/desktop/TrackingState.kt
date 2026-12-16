@@ -1,5 +1,16 @@
 package com.fetch.desktop
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.DeviceCode
+import com.fetch.tv.data.tracking.RemoteListItem
+import com.fetch.tv.data.tracking.RemotePlayback
+import com.fetch.tv.data.tracking.RemoteWatched
+import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.tracking.TokenPoll
+import com.fetch.tv.data.tracking.TrackedItem
+import com.fetch.tv.data.tracking.TrackingAuthException
+import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.tracking.TraktClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,21 +18,11 @@ import com.fetch.tv.data.history.CaughtUpShow
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
-import com.fetch.desktop.tracking.DeviceCode
-import com.fetch.desktop.tracking.RemoteListItem
-import com.fetch.desktop.tracking.RemotePlayback
-import com.fetch.desktop.tracking.RemoteWatched
-import com.fetch.desktop.tracking.ScrobbleAction
 import com.fetch.desktop.tracking.SimklClient
-import com.fetch.desktop.tracking.TokenPoll
-import com.fetch.desktop.tracking.TrackedItem
 import com.fetch.desktop.tracking.TrackingAccount
 import com.fetch.desktop.tracking.TrackingAccounts
-import com.fetch.desktop.tracking.TrackingAuthException
 import com.fetch.desktop.tracking.TrackingCredentials
 import com.fetch.desktop.tracking.TrackingStore
-import com.fetch.desktop.tracking.TrackingTokens
-import com.fetch.desktop.tracking.TraktClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -29,8 +30,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import com.fetch.tv.core.tracking.selectPreferredTrackingNextUpSeeds
-import com.fetch.tv.domain.model.WatchProgress
+import com.fetch.tv.data.tracking.nextUp as sharedNextUp
+import com.fetch.tv.data.tracking.toProgressEntry as sharedToProgressEntry
+import com.fetch.tv.data.tracking.videoIds as sharedVideoIds
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -66,7 +68,7 @@ class TrackingState(
     private val store: TrackingStore,
     val credentials: TrackingCredentials = TrackingCredentials.load(),
     http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build(),
-    private val trakt: TraktClient = TraktClient(http, credentials),
+    private val trakt: TraktClient = TraktClient(OkHttpTransport(http), credentials.trakt, appVersion = AppInfo.version),
     /** Settings › Tracking › Simkl anime id. */
     animeIdPreference: () -> com.fetch.desktop.tracking.SimklAnimeIdOption = { com.fetch.desktop.tracking.SimklAnimeIdOption.IMDB },
     private val simkl: SimklClient = SimklClient(http, credentials, animeIdPreference = animeIdPreference),
@@ -434,75 +436,14 @@ class TrackingState(
     }
 
     companion object {
-        /** IMDb-keyed titles only: that's how Trakt and Simkl match. */
-        fun trackedItem(target: PlaybackTarget): TrackedItem? {
-            val imdb = target.contentId.takeIf { it.startsWith("tt") } ?: return null
-            val video = target.video
-            return if (target.contentType == "movie" || video == null) {
-                TrackedItem(imdb, TrackedItem.TYPE_MOVIE, title = target.name)
-            } else {
-                TrackedItem(imdb, TrackedItem.TYPE_SERIES, season = video.season, episode = video.episode, title = target.name)
-            }
-        }
+        // Shared with the Apple TV (com.fetch.tv.data.tracking.TrackingProgress).
+        fun trackedItem(target: PlaybackTarget): TrackedItem? = com.fetch.tv.data.tracking.trackedItem(target)
 
-        /** Cinemeta's ids: "tt123" for a movie, "tt123:2:5" for an episode. */
-        fun RemoteWatched.videoIds(): Set<String> =
-            movies + episodes.flatMap { (show, eps) -> eps.map { (s, e) -> "$show:$s:$e" } }
+        fun RemoteWatched.videoIds(): Set<String> = sharedVideoIds()
 
-        /**
-         * Next Up from a service's watched history, as the TV seeds it: each show's last watched
-         * episode (or, with [preferFurthest], its furthest; specials never count), as a caught-up
-         * show that the episode-list check turns into Next Up for the episode after it.
-         */
-        fun RemoteWatched.nextUp(preferFurthest: Boolean): List<CaughtUpShow> {
-            val seeds = episodes.flatMap { (show, eps) ->
-                eps.filter { (s, _) -> s > 0 }.mapNotNull { (s, e) ->
-                    val videoId = "$show:$s:$e"
-                    val at = watchedAt[videoId] ?: return@mapNotNull null
-                    WatchProgress(
-                        contentId = show, contentType = "series", name = showTitles[show] ?: show,
-                        poster = null, backdrop = null, logo = null, videoId = videoId,
-                        season = s, episode = e, episodeTitle = null,
-                        position = 0L, duration = 0L, lastWatched = at,
-                        source = WatchProgress.SOURCE_REMOTE_HISTORY
-                    )
-                }
-            }
-            return selectPreferredTrackingNextUpSeeds(seeds, preferFurthest).map { seed ->
-                CaughtUpShow(
-                    contentId = seed.contentId,
-                    contentType = "series",
-                    name = seed.name,
-                    poster = "https://images.metahub.space/poster/small/${seed.contentId}/img",
-                    backdrop = "https://images.metahub.space/background/medium/${seed.contentId}/img",
-                    logo = "https://images.metahub.space/logo/medium/${seed.contentId}/img",
-                    lastVideoId = seed.videoId,
-                    at = seed.lastWatched
-                )
-            }
-        }
+        fun RemoteWatched.nextUp(preferFurthest: Boolean): List<CaughtUpShow> = sharedNextUp(preferFurthest)
 
-        fun RemotePlayback.toProgressEntry(service: TrackingService): ProgressEntry? {
-            val imdb = item.imdbId.takeIf { it.startsWith("tt") } ?: return null
-            val isEpisode = item.isEpisode
-            return ProgressEntry(
-                contentId = imdb,
-                contentType = if (isEpisode || item.type == TrackedItem.TYPE_SERIES) "series" else "movie",
-                name = showTitle ?: item.title ?: imdb,
-                poster = "https://images.metahub.space/poster/small/$imdb/img",
-                backdrop = "https://images.metahub.space/background/medium/$imdb/img",
-                logo = "https://images.metahub.space/logo/medium/$imdb/img",
-                videoId = if (isEpisode) "$imdb:${item.season}:${item.episode}" else imdb,
-                season = item.season.takeIf { isEpisode },
-                episode = item.episode.takeIf { isEpisode },
-                episodeTitle = episodeTitle,
-                positionMs = 0,
-                durationMs = 0,
-                lastWatched = pausedAtEpochMs,
-                remotePercent = progressPercent,
-                source = service.name.lowercase()
-            )
-        }
+        fun RemotePlayback.toProgressEntry(service: TrackingService): ProgressEntry? = sharedToProgressEntry(service.name.lowercase())
 
         fun RemoteListItem.toLibraryEntry() = LibraryEntry(
             id = imdbId,

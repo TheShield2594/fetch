@@ -51,6 +51,7 @@ struct SettingsView: View {
                         ? "Profiles, addons, Home layout and watch progress follow your website. Continue Watching checks it every minute."
                         : "Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website.")
                 }
+                TraktSection()
                 Section("About") {
                     LabeledContent("Version", value: AddonStore.appVersion)
                     NavigationLink("Open-source licenses") { LicensesView() }

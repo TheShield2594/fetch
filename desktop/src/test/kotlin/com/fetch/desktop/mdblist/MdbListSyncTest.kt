@@ -1,9 +1,9 @@
 package com.fetch.desktop.mdblist
 
+import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.data.LibrarySort
 import com.fetch.tv.data.history.PlaybackTarget
-import com.fetch.desktop.tracking.ScrobbleAction
 import com.fetch.tv.domain.model.Video
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

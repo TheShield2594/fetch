@@ -165,6 +165,14 @@ while Home is shown. The Apple TV's tracker reads playback and watch state but n
 shows none), so a list the website fails to load can't hold back its watch state. A finish is
 shown at once from the local record (Next Up included); the
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
+Both take the website's resume points and Next Up by the profile's watch progress source
+(shared `effectiveProgressSource` and `playbackForSource` in `data/tracking/TrackingProgress.kt`):
+with Trakt connected and chosen, only Trakt's resume points and Next Up count, as on the TV; the
+website's watched marks always do. Without Trakt (or with the website chosen) the website is the
+source, as before. A Trakt scrobble from the Apple TV that fails is dropped, as the desktop's are.
+On the Apple TV the first merge after a profile opens also drops the resume points of any source
+but the one in use (they may have been kept under another choice), and a Trakt read overtaken by
+a disconnect, another account or a refused sign-in adds nothing: Trakt's resume points leave.
 
 Uses the shared projection and edits. A finished stop that fails is kept in memory and sent
 before each read as a dated watch with `replay: true` (lost if the app quits first). On the Apple
@@ -225,7 +233,8 @@ up one at a time, so a newer one to a title can't be overtaken by an older one a
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
-  `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`)
+  `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`),
+  and the progress-source rules they share, `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingProgress.kt`
 
 ## Tests that guard it (run all of them after any change here)
 

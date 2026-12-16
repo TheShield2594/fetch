@@ -1,5 +1,6 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.TrackingTokens
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

@@ -1,5 +1,6 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.website.api.FetchWebsiteProgress
 import com.fetch.tv.data.website.api.WebsiteSession
 import com.fetch.desktop.ListProvider
@@ -12,7 +13,6 @@ import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
 import com.fetch.desktop.localListsFile
 import com.fetch.desktop.tracking.FakeHttp
-import com.fetch.desktop.tracking.ScrobbleAction
 import com.fetch.desktop.tracking.TrackingOptions
 import com.fetch.desktop.tracking.TrackingStore
 import com.fetch.desktop.tracking.WatchProgressSourceOption

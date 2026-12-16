@@ -1,5 +1,6 @@
 package com.fetch.desktop.website
 
+import com.fetch.tv.data.tracking.ScrobbleAction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -7,7 +8,6 @@ import com.fetch.desktop.LibraryList
 import com.fetch.desktop.ListProvider
 import com.fetch.desktop.WatchTime
 import com.fetch.desktop.data.LibraryEntry
-import com.fetch.desktop.tracking.ScrobbleAction
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.website.FetchWebsiteLibraryProjection
 import com.fetch.tv.data.website.FetchWebsiteProgressProjection

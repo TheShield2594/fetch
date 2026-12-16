@@ -1,5 +1,8 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.tracking.TraktClient
 import com.fetch.desktop.TrackingService
 import com.fetch.desktop.TrackingState
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +32,7 @@ class TrackingStateTest {
         }
         return TrackingState(
             scope, store, testCredentials,
-            trakt = TraktClient(fake.client, testCredentials, appVersion = "test"),
+            trakt = TraktClient(OkHttpTransport(fake.client), testCredentials.trakt, appVersion = "test"),
             simkl = SimklClient(fake.client, testCredentials, appVersion = "test"),
             onSignedOut = { signedOut += it }
         )

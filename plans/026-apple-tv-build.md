@@ -161,8 +161,16 @@ no code; replacing an API is a separate step from the move.
   - Two small JVM uses moved with them. `HashMap.getOrDefault` became `map[key] ?: 0`.
     `LanguageNames` now has an `expect` `localeDisplayName`: the JVM actual is the old
     `java.util.Locale` code, and the Apple one asks `NSLocale`, whose wording can differ.
-  - The Trakt DTOs still use Moshi, and stay in `jvmMain` with the TV and desktop Trakt
-    clients. They move the same way if phase 3 gives tvOS Trakt.
+  - The Trakt DTOs followed for phase 7 (#1544, item 6), the same way: `@Serializable` in
+    `commonMain`, read and written with `traktJson`, which keeps Moshi's rules and, for request
+    bodies, its writing (defaults in, nulls out). The Android TV app's Trakt Retrofit uses
+    `traktConverterFactory()`. `TraktDtoParityTest` (jvmTest) builds cases from every DTO's own
+    shape (each field missing, null or an awkward value) and holds kotlinx to the frozen Moshi
+    copy (`legacy/trakt`), reading and writing; it allows only the null-in-a-list and bare
+    `null` differences the addon DTOs have.
+  - The desktop's `TraktClient` and the tracking models it returns moved to `commonMain`
+    (`data/tracking`) on `HttpTransport`, so the desktop and the Apple TV share one client. Its
+    Trakt registration is a `TraktConfig`; the desktop makes one from `TrackingCredentials`.
 - [x] **2e. `SafeRegex` as `expect`/`actual`** (#1541). `RegexGuard`, `StreamBadgeRules`,
   `StreamBadgeSettings`, `AutoPlayPattern` and `StreamAutoPlaySelection` are in `commonMain`,
   with `RegexGuardTest` and `StreamBadgeRulesTest` in `commonTest`.
@@ -224,7 +232,6 @@ no code; replacing an API is a separate step from the move.
   - What stays in `jvmMain`, on purpose:
     - Code that does HTTP, for phase 3 to put on a common client: the YouTube API, captions
       and community clients, `FetchPairingHub`, and Retrofit's `AddonApi`.
-    - The Trakt DTOs (Moshi).
     - The java.time wrappers.
 - [x] **2g. Tests to `commonTest`** (JUnit → `kotlin.test`). 49 of the 80 test files moved.
   `:shared:jvmTest` still runs them on JUnit, so CI runs the same 631 tests as before. Once CI
@@ -524,6 +531,18 @@ exists there.
     `docs/architecture/watch-sync.md` covers the Apple TV.
   - Not yet: kids-profile rating filters, collections, website lists on Home, editing synced
     settings.
+- [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
+  code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
+  slot and website profile, and refreshed before they expire.
+  - Playback scrobbles start, pause and stop to Trakt (100% once finished by the TV's rule), next
+    to the website. A failed Trakt scrobble is dropped, as on the desktop.
+  - Continue Watching takes Trakt's resume points, watched marks and Next Up as the desktop does
+    (shared `TrackingProgress`), by the profile's synced watch progress source
+    (`trakt_settings.watch_progress_source`); Trakt is read at most every five minutes.
+  - `TRAKT_CLIENT_ID` (and `TRAKT_CLIENT_SECRET`) reach Info.plist from the repository secrets in
+    `tvos.yml` and `release.yml`; without them Settings says this build has no Trakt.
+  - Not yet: Trakt's watchlist and lists, marking watched by hand, comments, More like this.
+    Simkl, MDBList, AniList and MyAnimeList follow.
 
 ### Player
 

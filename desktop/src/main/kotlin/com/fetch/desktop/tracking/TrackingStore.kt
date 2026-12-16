@@ -1,5 +1,6 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.TrackingTokens
 import com.fetch.desktop.data.AppDirs
 import com.fetch.desktop.data.PrivateFiles
 import kotlinx.serialization.Serializable

@@ -1,5 +1,6 @@
 package com.fetch.desktop.ui
 
+import com.fetch.tv.data.tracking.TraktPublicItem
 import com.fetch.desktop.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,8 +36,7 @@ import com.fetch.desktop.Screen
 import com.fetch.desktop.TrackingService
 import com.fetch.desktop.tracking.MoreLikeThisSourceOption
 import com.fetch.desktop.tracking.SimklRelated
-import com.fetch.desktop.tracking.TraktComment
-import com.fetch.desktop.tracking.TraktPublicItem
+import com.fetch.tv.data.tracking.TraktComment
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaPreview

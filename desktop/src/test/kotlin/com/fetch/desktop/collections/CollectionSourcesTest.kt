@@ -1,15 +1,16 @@
 package com.fetch.desktop.collections
 
+import com.fetch.tv.data.remote.http.OkHttpTransport
+import com.fetch.tv.data.tracking.TraktClient
+import com.fetch.tv.data.tracking.TraktListPage
+import com.fetch.tv.data.tracking.TraktPublicItem
 import com.fetch.desktop.LocalList
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.tmdb.TmdbClient
 import com.fetch.desktop.tmdb.TmdbCollectionSources
-import com.fetch.desktop.tracking.TraktClient
 import com.fetch.desktop.tracking.TrackingCredentials
-import com.fetch.desktop.tracking.TraktListPage
-import com.fetch.desktop.tracking.TraktPublicItem
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.CatalogDescriptor
@@ -231,7 +232,7 @@ class CollectionSourcesTest {
             "images":{"poster":["walter-r2.trakt.tv/images/p.jpg"]}}},
             {"rank":2,"type":"movie","movie":{"title":"No imdb","ids":{"trakt":2,"tmdb":50}}}]"""
         val http = CollectionsFakeHttp { FakeAnswer(200, body, mapOf("X-Pagination-Page-Count" to "4")) }
-        val trakt = TraktClient(http.client, TrackingCredentials("id", "secret", ""), appVersion = "test")
+        val trakt = TraktClient(OkHttpTransport(http.client), TrackingCredentials("id", "secret", "").trakt, appVersion = "test")
         val page = trakt.publicListItems(null, "42", "movie", 2, 50, "rank", "asc")
         val sent = http.sent.single()
         assertEquals("/lists/42/items/movie", sent.url.encodedPath)

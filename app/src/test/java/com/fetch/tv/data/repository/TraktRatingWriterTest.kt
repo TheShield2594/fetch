@@ -13,8 +13,8 @@ import com.fetch.tv.data.remote.dto.trakt.TraktListMutationNotFoundDto
 import com.fetch.tv.data.remote.dto.trakt.TraktMovieDto
 import com.fetch.tv.data.remote.dto.trakt.TraktRatedItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktRatingsRequestDto
+import com.fetch.tv.data.remote.dto.trakt.traktJson
 import com.fetch.tv.data.remote.dto.trakt.TraktShowDto
-import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -57,7 +57,8 @@ class TraktRatingWriterTest {
     @Test
     fun `a show rating goes under shows and the JSON is what Trakt documents`() {
         val body = buildTraktRatingsBody(show, rating = 10, ratedAt = "2026-12-02T10:00:00Z")!!
-        val json = Moshi.Builder().build().adapter(TraktRatingsRequestDto::class.java).toJson(body)
+        // As Retrofit writes it (traktConverterFactory).
+        val json = traktJson.encodeToString(TraktRatingsRequestDto.serializer(), body)
 
         assertEquals(
             """{"shows":[{"title":"Breaking Bad","year":2008,"ids":{"imdb":"tt0903747","tmdb":1396,"tvdb":81189},""" +

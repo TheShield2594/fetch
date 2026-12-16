@@ -1,5 +1,6 @@
 package com.fetch.desktop.tracking
 
+import com.fetch.tv.data.tracking.TrackingTokens
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

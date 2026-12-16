@@ -1,4 +1,5 @@
 import AVKit
+import FetchShared
 import SwiftUI
 
 /// Plays one source, resuming where it was left, saving the position every few seconds and on
@@ -11,7 +12,8 @@ import SwiftUI
 struct PlayerView: View {
     let link: String
     let title: String
-    let resumeSeconds: Double
+    /// Where to start: a position kept here, or Trakt's percentage.
+    let resume: ResumePoint
     /// Position and duration in milliseconds, every few seconds and on the way out.
     let onProgress: (Int64, Int64) -> Void
     /// Playback started or carried on, paused, or ended (the player closed); with position and duration.
@@ -47,7 +49,7 @@ struct PlayerView: View {
             } else if let url = URL(string: link) {
                 switch engine ?? Self.engine(for: link) {
                 case .apple:
-                    SystemPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { message, started in
+                    SystemPlayer(url: url, title: title, resume: resume, onProgress: onProgress, onPlayback: onPlayback) { message, started in
                         if started {
                             // Failed mid-way: mpv would start again from the old resume point.
                             failure = message
@@ -58,7 +60,7 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resumeSeconds: resumeSeconds, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, onProgress: onProgress, onPlayback: onPlayback) { message in
                         failure = message
                     }
                 }
@@ -82,7 +84,7 @@ enum PlaybackEvent {
 private struct SystemPlayer: UIViewControllerRepresentable {
     let url: URL
     let title: String
-    let resumeSeconds: Double
+    let resume: ResumePoint
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     /// Why it failed, and whether it had started playing.
@@ -102,7 +104,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         let player = AVPlayer(playerItem: item)
         let controller = AVPlayerViewController()
         controller.player = player
-        context.coordinator.attach(player: player, item: item, resumeSeconds: resumeSeconds)
+        context.coordinator.attach(player: player, item: item, resume: resume)
         return controller
     }
 
@@ -140,14 +142,19 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             self.onFailure = onFailure
         }
 
-        func attach(player: AVPlayer, item: AVPlayerItem, resumeSeconds: Double) {
+        func attach(player: AVPlayer, item: AVPlayerItem, resume: ResumePoint) {
             self.player = player
             statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
                 DispatchQueue.main.async {
                     switch item.status {
                     case .readyToPlay:
-                        if resumeSeconds > 0, player.currentTime().seconds < 1 {
-                            player.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
+                        if player.currentTime().seconds < 1 {
+                            // Trakt's percentage once the length is known; a live stream has none.
+                            let length = item.duration.isNumeric ? item.duration.seconds : 0
+                            let start = resume.seconds > 0 ? resume.seconds : resume.percent / 100 * length
+                            if start > 0 {
+                                player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
+                            }
                         }
                         player.play()
                     case .failed:

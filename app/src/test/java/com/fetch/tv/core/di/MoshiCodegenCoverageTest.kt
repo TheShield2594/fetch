@@ -16,6 +16,7 @@ import com.fetch.tv.data.remote.api.TrailerApi
 import com.fetch.tv.data.remote.dto.mdblist.MDBListMediaRequestDto
 import com.fetch.tv.data.remote.dto.addonJson
 import com.fetch.tv.data.remote.dto.mdblist.MDBListMediaResponseDto
+import com.fetch.tv.data.remote.dto.trakt.traktJson
 import com.squareup.moshi.Types
 import kotlinx.serialization.serializer
 import okhttp3.ResponseBody
@@ -34,8 +35,9 @@ import kotlin.coroutines.Continuation
  * generated adapter (`@JsonClass(generateAdapter = true)`). Building an adapter builds the
  * adapters of every property type too, so asking for each API type covers the whole tree.
  *
- * [AddonApi] is the exception: its DTOs are kotlinx.serialization classes shared with tvOS
- * (plan 026), read through `addonConverterFactory()`, so it is checked against [addonJson].
+ * [AddonApi] and [TraktApi] are the exceptions: their DTOs are kotlinx.serialization classes
+ * shared with tvOS (plan 026), read through `addonConverterFactory()` and
+ * `traktConverterFactory()`, so they are checked against [addonJson] and [traktJson].
  */
 class MoshiCodegenCoverageTest {
 
@@ -51,7 +53,6 @@ class MoshiCodegenCoverageTest {
         ParentalGuideApi::class.java,
         SeriesGraphApi::class.java,
         TmdbApi::class.java,
-        TraktApi::class.java,
         TrailerApi::class.java,
     )
 
@@ -77,6 +78,16 @@ class MoshiCodegenCoverageTest {
         assertTrue("AddonApi declares no JSON types", types.isNotEmpty())
         val failures = types.mapNotNull { type ->
             runCatching { addonJson.serializersModule.serializer(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun everyTraktJsonTypeHasASerializer() {
+        val types = endpoints(TraktApi::class.java).flatMap(::jsonTypes).distinct()
+        assertTrue("TraktApi declares no JSON types", types.isNotEmpty())
+        val failures = types.mapNotNull { type ->
+            runCatching { traktJson.serializersModule.serializer(type) }.exceptionOrNull()?.let { "$type: ${it.message}" }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }

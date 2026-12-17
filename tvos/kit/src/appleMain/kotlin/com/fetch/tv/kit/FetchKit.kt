@@ -1682,14 +1682,22 @@ class FetchKit internal constructor(
      */
     private suspend fun readyWatchlistMovies(): List<MetaSummary> {
         val slot = currentSlot
-        val movies: List<MetaSummary> = traktShelf.get(force = false)?.let { shelf ->
+        // A source that can't be read now counts as none: the Continue Watching checks still run.
+        suspend fun <T : Any> read(block: suspend () -> T?): T? = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val movies: List<MetaSummary> = read { traktShelf.get(force = false) }?.let { shelf ->
             shelf.watchlist.filter { it.type == TrackedItem.TYPE_MOVIE }.sortedByDescending { it.addedAtEpochMs ?: 0L }
                 .map { MetaSummary(it.imdbId, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdbId), it.year?.toString()) }
-        } ?: mdbListShelf.get(force = false)?.let { shelf ->
+        } ?: read { mdbListShelf.get(force = false) }?.let { shelf ->
             shelf.watchlist.filter { it.type == "movie" && it.imdb != null }.sortedByDescending { it.listedAt }
                 .map { MetaSummary(it.imdb!!, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdb!!), it.year?.toString()) }
         } ?: account.knownProfileId(slot)?.let { profileId ->
-            val token = account.profileToken(profileId)
+            val token = read { account.profileToken(profileId) } ?: return@let null
             val watchlist = orNone { account.client.lists(profileId, token) }.firstOrNull { it.kind == "watchlist" } ?: return@let null
             orNone { account.client.listItems(profileId, token, watchlist.id) }
                 .filterNot { TmdbCertifications.isSeries(it.type) }

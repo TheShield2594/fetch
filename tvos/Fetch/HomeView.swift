@@ -312,6 +312,7 @@ struct HomeView: View {
         types += approved.map(\.type)
         // A suggested movie on a Home of shows is a second kind of title too.
         types += suggestionRows.flatMap { row in row.items.map(\.meta.type) }
+        types += readyTonight.map(\.type)
         return HomeFilter.shared.available(types: types)
     }
 

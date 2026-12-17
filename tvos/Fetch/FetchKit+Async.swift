@@ -27,6 +27,10 @@ extension FetchKit {
         try await bridge { completion in self.home(completion: completion) }
     }
 
+    func loadBecauseYouWatched() async throws -> [SuggestionRow] {
+        try await bridge { completion in self.becauseYouWatched(completion: completion) }
+    }
+
     func loadDiscoverSetup(type: String) async throws -> DiscoverSetup {
         try await bridge { completion in self.discoverSetup(type: type, completion: completion) }
     }

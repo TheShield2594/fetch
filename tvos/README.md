@@ -355,6 +355,15 @@ on the website or the Android TV) turn it off, change the delay, or play it behi
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
 
+## Because you watched
+
+With a TMDB key on the profile (from the website) and TMDB's More like this on in its TMDB
+settings, Home has a **Because you watched** row for each of the last two titles finished, as on
+the Android TV. Each title says why it's there: another film in the same collection (released
+ones, first), the same director or creator, the same writer, or one of the same leads. Titles
+in Continue Watching and ones the profile may not see are left out; a row with fewer than three
+titles isn't shown.
+
 ## Discover
 
 The **Discover** tab browses every catalog of one type at once, as on the Android TV. Movies and

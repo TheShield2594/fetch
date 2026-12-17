@@ -780,6 +780,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   machine translations, plural forms (counts read "%@ minutes" in every language), messages
   from the kit's Kotlin other than the trailer and skip ones, and an in-app language choice (the
   Apple TV sets one language for every app).
+- "Because you watched" Home rows (done: shared `TmdbBecauseYouWatched`, ported from the
+  Android TV's `BecauseYouWatchedRepository`: the last two titles finished, TMDB's
+  recommendations each with a reason (same collection, director or creator, writer, or lead
+  actor), released collection titles first; gated on the profile's TMDB key and the synced
+  `tmdb_settings` TMDB and More like this switches; `FetchKit.becauseYouWatched`).
 - Discover tab (done: shared `TmdbDiscover` and `DiscoverRules`, from the Android TV's
   `DiscoverTmdb.kt` and `DiscoverBrowse.kt`; `FetchKit.discover`, `DiscoverView.swift`). Movies and
   series browse TMDB's discover endpoint with the profile's TMDB on (Genre, Year, Rating, Sort);

@@ -211,3 +211,18 @@ class CastSummary(val name: String, val character: String?, val photo: String?, 
 
 /** A cast page: the person and their titles, most popular first (`tmdb:` ids). */
 class PersonSummary(val name: String, val photo: String?, val biography: String?, val credits: List<MetaSummary>)
+
+/** A title on a "Because you watched" row, with why: [reasonKind] one of [SuggestionReasons], naming [reasonName]. */
+class SuggestedTitle(val meta: MetaSummary, val reasonKind: String, val reasonName: String)
+
+/** The reasons a "Because you watched" title is there (`SuggestionReasons.shared` in Swift). */
+object SuggestionReasons {
+    const val COLLECTION = "collection"
+    const val DIRECTOR = "director"
+    const val CREATOR = "creator"
+    const val WRITER = "writer"
+    const val CAST = "cast"
+}
+
+/** "Because you watched [seedName]": TMDB's titles like one the profile finished. */
+class SuggestionRow(val seedId: String, val seedName: String, val items: List<SuggestedTitle>)

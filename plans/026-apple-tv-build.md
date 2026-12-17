@@ -645,8 +645,13 @@ exists there.
     and Simkl's keep the day's margin.
   - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
     detail page's `ListMembership` and lists sheet serve both.
-  - Not yet: MDBList's watch sync (scrobbles, history, Continue Watching), creating, renaming or
-    deleting lists, and choosing which lists Home shows.
+  - Not yet: creating, renaming or deleting lists, and choosing which lists Home shows.
+- [x] **MDBList watch sync** (#1544, item 6). Scrobbles, Mark watched and Continue Watching, as
+  the desktop does: the desktop's MDBList sync client and models moved to `:shared`
+  (`data/mdblist/sync`, the desktop keeping its names by typealias and its journal cache), and
+  `MdbListLink` became a `TrackerLink`, read and written by the same `TrackerSync` as Trakt and
+  Simkl. Resume points at 80% or past, in a dropped show or season, or without an IMDb id stay
+  out; no Next Up of its own (its history has no times), as on the desktop.
 - [x] **AniList** (#1544, item 6). Settings connects AniList with the token AniList shows after
   signing in on a phone (QR code; pasted from the iPhone's Apple TV keyboard), as the Android TV's
   phone page takes it (`ANILIST_CLIENT_ID`). Finishing an anime episode moves the entry forward.

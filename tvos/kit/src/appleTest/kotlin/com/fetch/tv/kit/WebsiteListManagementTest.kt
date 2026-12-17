@@ -6,6 +6,7 @@ import com.fetch.tv.data.remote.addon.AddonTransport
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -32,6 +33,10 @@ class WebsiteListManagementTest {
             Triple("s4", "New this week", "smart")
         )
         val descriptions = mutableMapOf<String, String>()
+        /** Reading the lists fails (500) while set. */
+        var listsDown = false
+        /** Held until completed: a title page's read of list l2's titles. */
+        var holdItems: CompletableDeferred<Unit>? = null
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
@@ -43,6 +48,7 @@ class WebsiteListManagementTest {
                 path == "/profiles/p1/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
                 path == "/profiles/p1/provider-keys" -> HttpResponse(200, """{"keys":{},"readable":true,"version":0}""")
                 path == "/devices/me/report" -> HttpResponse(200, "{}")
+                path == "/lists" && request.method == "GET" && listsDown -> HttpResponse(500, """{"error":"down"}""")
                 path == "/lists" && request.method == "GET" -> HttpResponse(200, """{"lists":[${lists.joinToString(",") { json(it) }}]}""")
                 path == "/lists" && request.method == "POST" -> {
                     val body = Json.parseToJsonElement(request.body!!).jsonObject
@@ -51,7 +57,10 @@ class WebsiteListManagementTest {
                     body["description"]?.let { descriptions[list.first] = it.jsonPrimitive.content }
                     HttpResponse(201, """{"list":${json(list)}}""")
                 }
-                path.endsWith("/items") -> HttpResponse(200, """{"items":[]}""")
+                path.endsWith("/items") -> {
+                    if (path == "/lists/l2/items") holdItems?.await()
+                    HttpResponse(200, """{"items":[]}""")
+                }
                 path.startsWith("/lists/") -> {
                     val id = path.removePrefix("/lists/")
                     val index = lists.indexOfFirst { it.first == id }
@@ -177,6 +186,48 @@ class WebsiteListManagementTest {
             outcome<ListManagement>(scope) { kit.createLibraryList(LibrarySources.FETCH, "Open", "", ListPrivacy.PUBLIC, it) }.second
         )
         assertTrue(website.to("POST", "/lists").isEmpty())
+    }
+
+    @Test
+    fun `a list made while the lists can't be read again is shown made - never made twice`() {
+        val scope = TestScope()
+        val website = Website()
+        val kit = kit(scope, website)
+        answer<ListManagement>(scope) { kit.managedLists(LibrarySources.FETCH, it) }
+
+        website.listsDown = true
+        val made = answer<ListManagement>(scope) { kit.createLibraryList(LibrarySources.FETCH, "Picks", "", ListPrivacy.PRIVATE, it) }
+        assertEquals(listOf("l2", "c3", "s4", "n5"), made.lists.map { it.id })
+        assertEquals(1, website.to("POST", "/lists").size)
+
+        // A change that failed still says so.
+        assertEquals(
+            "down",
+            outcome<ListManagement>(scope) { kit.deleteLibraryList(LibrarySources.FETCH, "l2", it) }.second
+        )
+    }
+
+    @Test
+    fun `a title page read begun before a change doesn't keep the lists from before it`() {
+        val scope = TestScope()
+        val website = Website()
+        val kit = kit(scope, website)
+        val hold = CompletableDeferred<Unit>()
+        website.holdItems = hold
+        var early: ListMembership? = null
+        kit.fetchListMembership("tt1") { value, error -> assertNull(error); early = value }
+        scope.testScheduler.advanceUntilIdle()
+        assertNull(early)
+
+        answer<ListManagement>(scope) { kit.createLibraryList(LibrarySources.FETCH, "Picks", "", ListPrivacy.PRIVATE, it) }
+        hold.complete(Unit)
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(early!!.lists.none { it.name == "Picks" })
+
+        website.holdItems = null
+        val reads = website.to("GET", "/lists").size
+        assertTrue(answer<ListMembership>(scope) { kit.fetchListMembership("tt1", it) }.lists.any { it.name == "Picks" })
+        assertEquals(reads + 1, website.to("GET", "/lists").size)
     }
 
     @Test

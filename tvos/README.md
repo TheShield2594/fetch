@@ -145,6 +145,12 @@ While connected:
 - A title's page has **Watchlist** and **Lists** buttons to add it or take it off; only the
   profile's own static lists can be changed (dynamic, external and liked lists are filled on
   MDBList). With Trakt connected too, the buttons are named for each service.
+- Playback scrobbles to MDBList, **Mark watched** goes to its history, and Continue Watching
+  takes MDBList's resume points when it is the profile's watch progress source (or the only
+  tracker connected); its watched history always counts. Resume points at 80% or past, and those
+  in a show you dropped on MDBList, stay out. MDBList's history doesn't say when you watched, so
+  Next Up comes from what was watched here rather than from MDBList. Like Trakt and Simkl, only
+  titles with an IMDb id are synced.
 
 The ratings above don't need this: they use the website's MDBList key. The IPA has the MDBList
 sign-in only when it was built with an MDBList client id (`MDBLIST_CLIENT_ID`, below).

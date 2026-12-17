@@ -1,6 +1,7 @@
 package com.fetch.desktop.mdblist
 
 import com.fetch.tv.data.mdblist.MdbListAuth
+import com.fetch.tv.data.mdblist.sync.toProgressEntry
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.data.LibrarySort

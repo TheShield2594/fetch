@@ -68,6 +68,7 @@ import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
+import com.fetch.tv.data.mdblist.sync.MdbListSyncClient
 import com.fetch.tv.data.mdblist.MdbListItem
 import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListRatingsLookup
@@ -233,6 +234,7 @@ class FetchKit internal constructor(
 
     private val mdbList = MdbListLink(
         MdbListAccountClient(mdbListHttp, mdbListClientId),
+        MdbListSyncClient(mdbListHttp),
         available = mdbListClientId.isNotBlank(),
         secrets = secrets,
         clock = now,
@@ -304,7 +306,8 @@ class FetchKit internal constructor(
     /** Each tracker's reads and hand-made marks for the open profile: Trakt's, then Simkl's. */
     private val traktSync = TrackerSync(trakt)
     private val simklSync = TrackerSync(simkl)
-    private val syncs = listOf(traktSync, simklSync)
+    private val mdbListSync = TrackerSync(mdbList)
+    private val syncs = listOf(traktSync, simklSync, mdbListSync)
 
     /** The profile in use; its addons and watch progress are the ones loaded. */
     var currentSlot: Int = account.profilesFile.lastSlot?.takeIf { account.profile(it) != null } ?: DeviceProfile.PRIMARY_SLOT
@@ -583,7 +586,7 @@ class FetchKit internal constructor(
      * Takes the open profile's AniList lists in as watched marks on this Apple TV, as the Android
      * TV's import does: an entry at episode 7 marks episodes 1 to 7 of its anime (by its
      * MyAnimeList id, as anime catalogs know it). Marks are only added. They stay on this Apple
-     * TV: the website, Trakt and Simkl aren't sent them.
+     * TV: the website, Trakt, Simkl and MDBList aren't sent them.
      */
     fun importAniList(completion: (AnimeImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
         importAnime(aniList.service) { slot -> aniList.watchedList(slot) }
@@ -617,16 +620,16 @@ class FetchKit internal constructor(
      * [completion] the account once it was entered. Cancel the request to stop waiting.
      */
     fun signInToMdbList(onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
-        run(completion) {
-            val signedIn = mdbList.signIn(currentSlot) { code -> onCode(TrackerCode(code.userCode, code.verificationUrl, code.expiresInSec)) }
-            TrackerAccountSummary(signedIn.userName)
-        }
+        signIn(mdbListSync, onCode, completion)
 
-    /** Disconnects the open profile from MDBList: its rows leave Home. The sign-in is revoked at MDBList. */
+    /**
+     * Disconnects the open profile from MDBList: its rows leave Home, and its resume points leave
+     * Continue Watching (unless another source still fills it with them). The sign-in is revoked
+     * at MDBList.
+     */
     fun signOutOfMdbList() {
         mdbListShelf.clear()
-        val tokens = mdbList.signOut(currentSlot) ?: return
-        scope.launch { quietly { mdbList.revoke(tokens) } }
+        signOut(mdbListSync)
     }
 
     /** The open profile's MDBList watchlist and lists, as last read. */
@@ -1898,7 +1901,7 @@ class FetchKit internal constructor(
 
     /**
      * Reads the website's watch state for the current profile (at most once a minute unless
-     * [force]) and its Trakt and Simkl (each at most every five minutes, [force] or not, but at
+     * [force]) and its Trakt, Simkl and MDBList (each at most every five minutes, [force] or not, but at
      * once after connecting it or opening the profile) and merges them into
      * Continue Watching, watched marks and Next Up, as the desktop does, by the profile's watch
      * progress source. Completes with whether Continue Watching changed; false with neither.
@@ -1937,8 +1940,8 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Tells the website (when paired), Trakt and Simkl (when the profile is connected) what is
-     * playing. A Trakt or Simkl scrobble that fails is dropped, as the desktop's are; each records
+     * Tells the website (when paired), Trakt, Simkl and MDBList (when the profile is connected) what is
+     * playing. A tracker's scrobble that fails is dropped, as the desktop's are; each records
      * the watch itself from a stop at 80%.
      */
     private fun scrobble(contentId: String, videoId: String, action: WebsiteScrobbleAction, positionMs: Long, durationMs: Long) {
@@ -1965,7 +1968,7 @@ class FetchKit internal constructor(
                 scope.launch { quietly { mal.finished(slot, media, connection) } }
             }
         }
-        // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
+        // The trackers know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return
         val trackerAction = when (action) {
             WebsiteScrobbleAction.START -> ScrobbleAction.START
@@ -2036,7 +2039,7 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Reads the open profile's Trakt or Simkl ([sync]; at most every [TRACKER_PULL_INTERVAL_MS];
+     * Reads the open profile's Trakt, Simkl or MDBList ([sync]; at most every [TRACKER_PULL_INTERVAL_MS];
      * connecting it or opening the profile sets its `pulledAt` back to read it at once) and
      * takes it into Continue Watching as the desktop does: its watched marks always, its resume
      * points by the watch progress source rules, and, while it is the source, its Next Up and
@@ -2187,7 +2190,7 @@ class FetchKit internal constructor(
     /**
      * Marks [videoIds] of [contentId] (a show's episodes; none for a movie) watched or unwatched
      * by hand, as the other apps' "Mark as watched" does: here at once, and on the website (when
-     * paired, which keeps a mark it doesn't take yet and sends it again), Trakt and Simkl (when
+     * paired, which keeps a mark it doesn't take yet and sends it again), Trakt, Simkl and MDBList (when
      * connected). Needs the title's page opened through [meta]; that page with the new marks.
      */
     fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? {
@@ -2205,7 +2208,7 @@ class FetchKit internal constructor(
                 scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
             }
             val slot = currentSlot
-            // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
+            // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
             val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) } }
             for (sync in syncs) {
@@ -2362,7 +2365,7 @@ class FetchKit internal constructor(
 
         const val MAX_LOAD_ATTEMPTS = 3
 
-        /** How often the open profile's Trakt and Simkl are read again, unless asked for at once. */
+        /** How often the open profile's Trakt, Simkl and MDBList are read again, unless asked for at once. */
         const val TRACKER_PULL_INTERVAL_MS = 5 * 60 * 1000L
 
         /** Lists read for Home and the detail page's list menu, in the profile's own order. */

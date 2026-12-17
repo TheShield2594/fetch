@@ -49,6 +49,12 @@ struct EpisodePlayback: View {
                 }
             } else if let blocked {
                 ScreenTimeLimitView(block: blocked, onExit: { dismiss() }) {
+                    // Checked again before anything plays: the added time may not have been
+                    // enough (or saved), and the limit screen then stays.
+                    if let block = store.kit.screenTimeBlock() {
+                        self.blocked = block
+                        return
+                    }
                     self.blocked = nil
                     let resume = afterGrant
                     afterGrant = nil

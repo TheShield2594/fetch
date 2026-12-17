@@ -57,6 +57,11 @@ Once signed in, as on the Android TV app:
   its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
   pick changes once a day, and while focus rests on the row it moves to the next card every ten
   seconds (not with Reduce Motion on).
+- **Ready tonight:** a green dot marks a Continue Watching card whose best source is a cached
+  debrid copy found in the last day, so Play starts it at once. Watchlist movies (Trakt's, else
+  MDBList's, else the website's) that are ready get a **Ready tonight** row under Continue
+  Watching. While Home is open, the Apple TV asks the addons about up to six titles at a time
+  in the background, each at most every twelve hours, so the picks stay fresh.
 - **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
   this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows

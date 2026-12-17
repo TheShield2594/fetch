@@ -823,6 +823,12 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `HomeHero.swift`). `MetaSummary` now carries a catalog's backdrop, logo, plot, genres, runtime
   and rating. Not yet: the hero's trailer, MDBList ratings and age badges in it, the
   full-screen-backdrop switch, and the Simple Home (no Simple profiles on the Apple TV yet).
+- Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
+  shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
+  video in the profile's `best-match.json`, written whenever a video's sources are all in). The
+  ready dot on Continue Watching and the Ready tonight row of watchlist movies. Not yet: the
+  "Check what's ready in the background" setting (always on here, as the Android TV's default),
+  the Best match preview on the title page, and the row's explainer.
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

@@ -20,6 +20,10 @@ struct HomeView: View {
     @State private var filter = HomeFilter.shared.ALL
     /// The title the hero shows: the focused card's.
     @State private var hero: HeroTitle?
+    /// Watchlist movies whose Best match starts at once (the Android TV's Ready tonight row).
+    @State private var readyTonight: [MetaSummary] = []
+    /// The videos whose Best match starts at once, for the dot on Continue Watching.
+    @State private var readyKeys: Set<String> = []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -53,6 +57,10 @@ struct HomeView: View {
         // website's TMDB settings.
         .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)-\(store.continueWatching.map(\.contentId).joined(separator: ","))") {
             await loadSuggestions()
+        }
+        // Ready tonight and the ready dot, again when Continue Watching or the profile changes.
+        .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)-\(store.continueWatching.map(\.videoId).joined(separator: ","))") {
+            await refreshReady()
         }
         // The profile's filter, read again as another device may have changed it on the website.
         .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { filter = store.kit.homeFilter() }
@@ -115,6 +123,7 @@ struct HomeView: View {
                 // With Continue Watching empty, the Spotlight leads, as on the Android TV.
                 spotlightRow(shown: shown)
                 continueWatchingRow(shown: shown)
+                readyTonightRow(shown: shown)
                 approvedRows(approved, shown: shown)
                 // "Because you watched": TMDB's picks for the last titles finished, each with why.
                 suggestionRowsView(shown: shown)
@@ -165,7 +174,9 @@ struct HomeView: View {
         let items: [ProgressSummary] = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         if !items.isEmpty {
             PosterRow(title: tr("Continue Watching"), items: items) { item in
-                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction, onFocus: { show(HeroTitle(item)) }) {
+                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction,
+                           ready: readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
+                           onFocus: { show(HeroTitle(item)) }) {
                     path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                 }
                 .contextMenu {
@@ -174,6 +185,46 @@ struct HomeView: View {
                     Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
                 }
             }
+        }
+    }
+
+    /// Ready tonight: watchlist movies a stream is already found for, so they start at once.
+    @ViewBuilder
+    private func readyTonightRow(shown: String) -> some View {
+        if !readyTonight.isEmpty && HomeFilter.shared.matches(filter: shown, type: "movie") {
+            PosterRow(title: tr("Ready tonight"), items: readyTonight) { meta in
+                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, ready: true, onFocus: { show(HeroTitle(meta)) }) {
+                    path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                }
+            }
+        }
+    }
+
+    /// Reads what's ready, then (once Continue Watching has settled) asks the addons about a few
+    /// titles in the background and reads again; every half hour after, so a pick past its day
+    /// loses its dot. Stops when Home goes.
+    private func refreshReady() async {
+        let watching = store.continueWatching
+        await readReady(watching)
+        try? await Task.sleep(nanoseconds: UInt64(store.kit.readyCheckSettleMs) * 1_000_000)
+        while !Task.isCancelled {
+            if (try? await store.kit.runReadyCheck(continueWatching: watching)) == true, !Task.isCancelled {
+                await readReady(watching)
+            }
+            try? await Task.sleep(nanoseconds: UInt64(store.kit.readyRefreshMs) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            await readReady(watching)
+        }
+    }
+
+    /// What's ready now. When the watchlist can't be read, the row keeps only the movies still ready.
+    private func readReady(_ watching: [ProgressSummary]) async {
+        let keys = Set(store.kit.readyKeys())
+        readyKeys = keys
+        if let movies = try? await store.kit.loadReadyTonight(continueWatching: watching) {
+            readyTonight = movies
+        } else {
+            readyTonight = readyTonight.filter { keys.contains(store.kit.bestMatchKey(type: "movie", videoId: $0.id)) }
         }
     }
 
@@ -261,6 +312,7 @@ struct HomeView: View {
         types += approved.map(\.type)
         // A suggested movie on a Home of shows is a second kind of title too.
         types += suggestionRows.flatMap { row in row.items.map(\.meta.type) }
+        types += readyTonight.map(\.type)
         return HomeFilter.shared.available(types: types)
     }
 

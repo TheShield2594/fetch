@@ -60,6 +60,10 @@ Once signed in, as on the Android TV app:
   Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
   Completed, Dropped) while connected, and its watch history on this Apple TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
   own order or sorted by when added, release year or title, as on the Android TV.
+  **Manage lists** (while Trakt or MDBList is connected) creates the profile's lists there, and
+  edits, deletes or (Trakt's) puts them in order: a name, a description on Trakt, and who can
+  see it (Trakt: private, anyone with the link, friends or public; MDBList: private or public).
+  Only MDBList's own static lists can be changed. Home and the Library show each change at once.
 
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
   from TMDB (photo, biography, their movies and TV shows, most popular first), with the

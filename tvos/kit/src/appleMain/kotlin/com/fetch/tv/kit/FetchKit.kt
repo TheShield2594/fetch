@@ -1566,6 +1566,124 @@ class FetchKit internal constructor(
     }
 
     /**
+     * The lists the open profile can change on [source] (Trakt or MDBList), for Library › Manage
+     * lists, as last read. Fails while it isn't connected.
+     */
+    fun managedLists(source: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        management(source)
+    }
+
+    /** Makes a list on [source] (Trakt or MDBList) and says what the lists are now. */
+    fun createLibraryList(
+        source: String,
+        name: String,
+        description: String,
+        privacy: String,
+        completion: (ListManagement?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val clean = listName(name)
+        when (source) {
+            LibrarySources.TRAKT -> {
+                checkPrivacy(privacy, ListPrivacy.TRAKT)
+                var made: com.fetch.tv.data.tracking.RemoteList? = null
+                traktShelf.edit({ tokens -> made = trakt.client.createList(tokens, clean, description.trim().ifEmpty { null }, privacy); true }, "") { shelf ->
+                    made?.let(shelf::withList) ?: shelf
+                }
+                // Trakt's answer didn't say which list it made: read them again.
+                if (made == null) traktShelf.get(force = true)
+            }
+            LibrarySources.MDBLIST -> {
+                checkPrivacy(privacy, ListPrivacy.MDBLIST)
+                var made: com.fetch.tv.data.mdblist.MdbListList? = null
+                mdbListShelf.edit({ tokens ->
+                    made = mdbList.call(tokens) { auth -> mdbList.client.createList(clean, privacy == ListPrivacy.PRIVATE, auth) }
+                    true
+                }, "") { shelf -> made?.let(shelf::withList) ?: shelf }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /** Renames list [id] on [source], and changes its description (Trakt's) and privacy. */
+    fun updateLibraryList(
+        source: String,
+        id: String,
+        name: String,
+        description: String,
+        privacy: String,
+        completion: (ListManagement?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val clean = listName(name)
+        when (source) {
+            LibrarySources.TRAKT -> {
+                checkPrivacy(privacy, ListPrivacy.TRAKT)
+                val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+                val note = description.trim().ifEmpty { null }
+                traktShelf.edit({ tokens -> trakt.client.updateList(tokens, list.id, clean, note, privacy); true }, "") { shelf ->
+                    shelf.withChanged(list.copy(name = clean, description = note, privacy = privacy))
+                }
+            }
+            LibrarySources.MDBLIST -> {
+                checkPrivacy(privacy, ListPrivacy.MDBLIST)
+                val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
+                val private = privacy == ListPrivacy.PRIVATE
+                mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.updateList(list.id, clean, private, auth) }; true }, "") { shelf ->
+                    shelf.withChanged(list.copy(name = clean, private = private))
+                }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /** Deletes list [id] on [source], with its titles. */
+    fun deleteLibraryList(source: String, id: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        when (source) {
+            LibrarySources.TRAKT -> {
+                val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+                traktShelf.edit({ tokens -> trakt.client.deleteList(tokens, list.id); true }, "") { it.without(list.id) }
+            }
+            LibrarySources.MDBLIST -> {
+                val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
+                mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.deleteList(list.id, auth) }; true }, "") { it.without(list.key) }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /**
+     * Moves Trakt list [id] one place earlier ([up]) or later among all the profile's lists (Home
+     * shows only the first [MAX_TRAKT_LISTS]). MDBList's lists have no order of their own.
+     */
+    fun moveLibraryList(source: String, id: String, up: Boolean, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        if (source != LibrarySources.TRAKT) error("These lists can't be put in order")
+        val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+        var order = emptyList<Long>()
+        traktShelf.edit({ tokens ->
+            // Trakt's order covers every list, not only those read for Home.
+            val all = trakt.client.lists(tokens).map { it.id }
+            order = all.moved(list.id, up)
+            if (order != all) trakt.client.reorderLists(tokens, order)
+            true
+        }, "") { it.ordered(order) }
+        management(source)
+    }
+
+    private suspend fun management(source: String): ListManagement = when (source) {
+        LibrarySources.TRAKT -> traktShelf.require().management()
+        LibrarySources.MDBLIST -> mdbListShelf.require().management()
+        else -> error(LISTS_NOT_EDITABLE)
+    }
+
+    private fun listName(name: String): String = name.trim().ifEmpty { error("Give the list a name") }
+
+    private fun checkPrivacy(privacy: String, options: List<String>) {
+        if (privacy !in options) error("That privacy isn't one this service has")
+    }
+
+    /**
      * The titles of one Library list, in the list's own order (the history: newest first), with
      * what the profile may not see taken out. Put in order and filtered with [arrangeLibrary].
      */
@@ -2379,6 +2497,8 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
+        const val LIST_GONE = "This list is no longer there. Open Library again to see your lists."
         const val IMPORT_PROFILE_CHANGED = "Another profile was opened before the import finished. Try it again from that profile."
         const val ANILIST_REFUSED = "AniList didn't accept that token. Copy all of it from AniList's page and try again."
     }

@@ -577,6 +577,11 @@ exists there.
   - Library tab: website lists (read with `lists`/`listItems`, not through the watch tracker,
     so watch sync is unchanged), Trakt and MDBList shelves, and the watch history from
     `progress.json`; type, watched and the Android TV's sorts (`arrangeLibrary`).
+  - Library › Manage lists, as on the Android TV: the profile's Trakt lists (name, description,
+    privacy, order) and MDBList's own static lists (name, private or public) created, edited and
+    deleted (`managedLists`, `createLibraryList`, `updateLibraryList`, `deleteLibraryList`,
+    `moveLibraryList`), each change edited into the `ShelfKeeper` shelf so Home and the Library
+    show it without reading the service again. Website lists aren't managed here yet.
   - Cast pages: shared `TmdbPeople` (person, combined credits, search by name, a credit's
     IMDb id) on `HttpTransport`; the detail page's cast row and `PersonView`; `tmdb:` ids
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.

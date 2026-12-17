@@ -151,7 +151,7 @@ struct HomeView: View {
         let watching: Bool = store.continueWatching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         let titles: [MetaSummary] = watching ? [] : store.kit.spotlight(rows: shownRows(shown))
         if !titles.isEmpty {
-            SpotlightRow(titles: titles, focus: { show(HeroTitle($0)) }) { meta in
+            SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, focus: { show(HeroTitle($0)) }) { meta in
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
             }
         }

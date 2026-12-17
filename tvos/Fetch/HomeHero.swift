@@ -22,7 +22,7 @@ struct HeroTitle: Equatable {
         name = meta.name
         background = meta.background
         logo = meta.logo
-        description = meta.description
+        description = meta.overview
         facts = Self.facts(releaseInfo: meta.releaseInfo, runtime: meta.runtime, genres: meta.genres, imdbRating: meta.imdbRating)
     }
 
@@ -120,6 +120,8 @@ struct HeroText: View {
 /// rests on it untouched, it moves on to the next card every ten seconds, as on the Android TV.
 struct SpotlightRow: View {
     let titles: [MetaSummary]
+    /// How long a card keeps focus before the row moves on.
+    let advanceMs: Int64
     let focus: (MetaSummary) -> Void
     let open: (MetaSummary) -> Void
     @FocusState private var focused: Int?
@@ -151,7 +153,7 @@ struct SpotlightRow: View {
         // Each move, by the remote or by itself, starts the wait again.
         .task(id: focused) {
             guard let index = focused, !reduceMotion, titles.count > 1 else { return }
-            try? await Task.sleep(nanoseconds: UInt64(SpotlightRules.shared.ADVANCE_MS) * 1_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(advanceMs) * 1_000_000)
             guard !Task.isCancelled, focused == index else { return }
             focused = (index + 1) % titles.count
         }

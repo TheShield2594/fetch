@@ -33,7 +33,7 @@ class CatalogGenres(val options: List<String>, val required: Boolean, val homeGe
 
 /**
  * A title on a catalog page, with what its addon's catalog says of it for Home's hero (a
- * [background] and [logo], its [description], [genres], [runtime] and [imdbRating]) when it does.
+ * [background] and [logo], its [overview], [genres], [runtime] and [imdbRating]) when it does.
  */
 class MetaSummary(
     val id: String,
@@ -43,7 +43,8 @@ class MetaSummary(
     val releaseInfo: String?,
     val background: String? = null,
     val logo: String? = null,
-    val description: String? = null,
+    /** The plot ("description" in the addon protocol; that name clashes with NSObject's in Swift). */
+    val overview: String? = null,
     val genres: List<String> = emptyList(),
     val runtime: String? = null,
     val imdbRating: String? = null
@@ -69,7 +70,7 @@ internal fun MetaPreview.toSummary() = MetaSummary(
     id, rawType, name, poster, releaseInfo,
     background = background?.takeIf { it.isNotBlank() } ?: landscapePoster?.takeIf { it.isNotBlank() },
     logo = logo?.takeIf { it.isNotBlank() },
-    description = description?.takeIf { it.isNotBlank() },
+    overview = description?.takeIf { it.isNotBlank() },
     genres = genres.filter { it.isNotBlank() }.take(3),
     runtime = runtime?.takeIf { it.isNotBlank() },
     imdbRating = imdbRating?.takeIf { it > 0f }?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) }

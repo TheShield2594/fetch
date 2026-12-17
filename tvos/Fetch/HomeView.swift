@@ -79,7 +79,12 @@ struct HomeView: View {
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: store.mediaServersVersion) { await loadServers() }
-        .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)") { await loadCollections() }
+        // The website doesn't version collections for the sync, so they're read again on resume too.
+        .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await loadCollections() }
+        .onChange(of: store.isPaired) { _, paired in
+            // A folder open from the website's collections closes with the sign-out.
+            if !paired { path = NavigationPath() }
+        }
         .onAppear {
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
@@ -128,6 +133,10 @@ struct HomeView: View {
     /// Collections fail quietly: Home still has the rest.
     private func loadCollections() async {
         guard store.phase == .ready else { return }
+        guard store.isPaired else {
+            collections = []
+            return
+        }
         if let loaded = try? await store.kit.loadCollections() {
             collections = loaded
         }

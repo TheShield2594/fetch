@@ -59,3 +59,10 @@ internal fun folderTabs(collection: Collection, folder: CollectionFolder, addons
 
 /** Pinned collections first; otherwise the website's order. */
 internal fun orderCollections(collections: List<Collection>): List<Collection> = collections.sortedByDescending { it.pinToTop }
+
+/**
+ * An addon's address for comparing two of them: its manifest URL or its base, in any case, with
+ * or without a closing slash, are the same addon.
+ */
+internal fun addonAddress(url: String): String =
+    url.trim().trimEnd('/').removeSuffix("/manifest.json").trimEnd('/').lowercase()

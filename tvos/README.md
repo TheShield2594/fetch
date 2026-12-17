@@ -75,7 +75,8 @@ Once signed in, as on the Android TV app:
   you scroll. Sources: addon catalogs (an addon that isn't installed is read from its address),
   website lists, Trakt lists, and TMDB lists, collections, companies, networks, people and
   Discover filters (with the profile's TMDB key). A local list from another device can't be
-  read here.
+  read here, and an addon switched off for the profile isn't read. Home reads the collections
+  again when the app comes back to the foreground, so an edit on the website shows then.
 
 Not yet on Apple TV: a parent adding time, editing collections and lists here, and changing
 the synced settings here.

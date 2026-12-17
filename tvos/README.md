@@ -44,6 +44,8 @@ Once signed in, as on the Android TV app:
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing or reordering them here goes back to the website.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
+  **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
+  narrows it to one of the genres the addon declares, as the Android TV's See all.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
 

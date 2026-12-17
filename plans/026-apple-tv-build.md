@@ -479,7 +479,10 @@ exists there.
   (`DeviceAccount`) and synced with the website; Cinemeta is the default. Lists kept in
   UserDefaults by earlier builds are adopted once. The phone-config QR is #1544.
 - [x] **Home:** Continue Watching (progress bars, Next Up labels), then the first page of each
-  catalog that can be browsed without picking a filter, in addon order.
+  catalog that can be browsed without picking a filter, in addon order. View all under a row
+  pages through the whole catalog, with a Genre menu of the genres the addon declares, loaded
+  as its `genre` extra (`catalogGenres`, `catalog(…, genre:)`), as the Android TV's See all.
+  Not yet: See all's year, rating, sort and hide-watched filters.
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
 - [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
   (specials last) and episodes with watched ticks.
@@ -496,8 +499,10 @@ exists there.
     the defaults while unpaired). Each source shows the image badges its packs match, on their
     fill and outline; the "SIZE 4.2 GB" chip; and the addon's logo and name, each behind its
     switch, with badges above or below the row. Patterns run on RE2 (2e).
-  - Not yet: the source menu's "Prefer this addon" and "Never this group"; and the rules and
-    badge packs can be read but not edited on the Apple TV (edit them on the website).
+  - A source's menu offers "Prefer this addon" and "Never play <group> releases", saved
+    in the profile's rules on the website (`sourceRules`, `addSourceRule`). The rest of the
+    rules and the badge packs can be read but not edited on the Apple TV (edit them on the
+    website).
 - [~] **The player.** Two engines; #1543 confirms the choice on a real Apple TV.
   - AVPlayer for HLS and MP4/MOV (by the address); a source it can't open goes to mpv.
   - mpv through MPVKit 1.1.1 (LGPL product), `vo=gpu-next` with Vulkan over MoltenVK into a

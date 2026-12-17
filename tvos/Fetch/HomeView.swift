@@ -51,8 +51,9 @@ struct HomeView: View {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
                         }
-                        // A media server library's row: its whole library, a page at a time.
-                        if row.catalog.addonId == "mediaserver" {
+                        // An addon catalog's or media server library's row: all of it, a page at
+                        // a time (Trakt's and MDBList's rows already hold their whole list).
+                        if row.catalog.addonId != "trakt" && row.catalog.addonId != "mdblist" {
                             NavigationLink(value: Route.catalog(row.catalog)) {
                                 Text("View all")
                             }

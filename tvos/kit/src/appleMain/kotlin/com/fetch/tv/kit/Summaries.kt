@@ -24,6 +24,13 @@ class CatalogSummary(
     val name: String
 )
 
+/**
+ * The genres a catalog can be narrowed to ([options], in the addon's order). When the addon
+ * requires one ([required]), there is no "All genres": the catalog as Home shows it is
+ * [homeGenre], its default.
+ */
+class CatalogGenres(val options: List<String>, val required: Boolean, val homeGenre: String?)
+
 /** A title on a catalog page. */
 class MetaSummary(
     val id: String,

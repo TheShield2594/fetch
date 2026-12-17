@@ -26,6 +26,7 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.requiredBrowseExtraArgs
+import com.fetch.tv.domain.model.requiresExtra
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
@@ -1208,17 +1209,39 @@ class FetchKit internal constructor(
     /**
      * One page of [catalog]; [skip] is how many titles earlier pages held as the catalog sent
      * them, before the profile's limits hid any: the page's [CatalogPage.fetched] adds to it.
+     * [genre] narrows it to one of its [catalogGenres] (null for the catalog as Home shows it), as
+     * the Android TV's See all loads a genre: the other extras it is browsed with stay, the genre
+     * replaces its own.
      */
-    fun catalog(catalog: CatalogSummary, skip: Int, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
+    fun catalog(catalog: CatalogSummary, skip: Int, genre: String?, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
         val page = if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
         } else {
             val (addon, descriptor) = find(catalog)
-            val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            val base = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            val extra = if (genre == null) base else base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to genre)
             addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
         CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
+    }
+
+    /**
+     * The genres [catalog] can be narrowed to, as its addon declares them (none for a media
+     * server's library, or an addon that declares none), for View all's Genre menu.
+     */
+    fun catalogGenres(catalog: CatalogSummary): CatalogGenres {
+        val none = CatalogGenres(emptyList(), required = false, homeGenre = null)
+        if (catalog.addonId == SERVER_CATALOG) return none
+        val descriptor = runCatching { find(catalog).second }.getOrNull() ?: return none
+        val extra = descriptor.extra.firstOrNull { it.name.equals(GENRE_EXTRA, ignoreCase = true) }
+        val options = extra?.options.orEmpty()
+            .filterNot { it.isBlank() || it.trim().equals("none", ignoreCase = true) }
+            .distinctBy { it.trim().lowercase() }
+        if (options.isEmpty()) return none
+        val required = descriptor.requiresExtra(GENRE_EXTRA)
+        val home = if (required) descriptor.requiredBrowseExtraArgs()?.entries?.firstOrNull { it.key.equals(GENRE_EXTRA, ignoreCase = true) }?.value else null
+        return CatalogGenres(options, required, home)
     }
 
     /**
@@ -2613,6 +2636,9 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        /** The catalog extra an addon narrows to one genre by. */
+        const val GENRE_EXTRA = "genre"
+
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"
         const val LIST_GONE = "This list is no longer there. Open Library again to see your lists."

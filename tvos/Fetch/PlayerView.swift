@@ -283,7 +283,12 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     extras.chooseSource(source, at: seconds.isFinite ? seconds : 0)
                 }
             }
-            return UIMenu(title: tr("Sources"), image: UIImage(systemName: "list.bullet"), options: .singleSelection, children: rows)
+            // The addons that gave nothing to play, and why, below the sources (the Android TV's chips).
+            let notes: [UIMenuElement] = extras.sourceNotes.map { note in
+                UIAction(title: note.name, subtitle: tr(note.status), attributes: .disabled) { _ in }
+            }
+            let children: [UIMenuElement] = notes.isEmpty ? rows : rows + [UIMenu(title: "", options: .displayInline, children: notes)]
+            return UIMenu(title: tr("Sources"), image: UIImage(systemName: "list.bullet"), options: .singleSelection, children: children)
         }
 
         /// The show's episodes, a menu per season: one starts as Up Next would.

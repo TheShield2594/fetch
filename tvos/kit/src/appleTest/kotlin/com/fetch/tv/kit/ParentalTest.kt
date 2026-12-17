@@ -188,9 +188,12 @@ class ParentalTest {
         repeat(7) { clock += 10_000; keeper.report(2, (it + 1) * 10_000L, today) }
         val daily = KidsRules(dailyMinutes = 1)
         assertEquals(KidsScreenTimeStatus.DailyLimitReached, keeper.status(2, daily, today, 600))
-        keeper.grant(2, 15, today)
-        assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, daily, today, 600))
-        assertEquals(15, keeper.day(2, today).extraMinutes)
+        keeper.grant(2, 15, today, daily.dailyMinutes)
+        // 70 s watched of a 1-minute allowance: the minute over is covered, then 15 more.
+        assertEquals(16, keeper.day(2, today).extraMinutes)
+        val remaining = keeper.status(2, daily, today, 600)
+        assertIs<KidsScreenTimeStatus.Allowed>(remaining)
+        assertTrue(remaining.remainingMs!! >= 15 * 60_000L)
 
         val bedtime = KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60)
         assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, bedtime, today, 21 * 60))

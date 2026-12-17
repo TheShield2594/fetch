@@ -453,9 +453,10 @@ class DeviceAccount(
     /**
      * Checks [pin] for [slot]: with the website when it can be reached (and keeps its profile
      * token), else against the hash kept from the last time it was entered here. Wrong PINs lock
-     * the profile for a while ([PinAttemptPolicy]).
+     * the profile for a while ([PinAttemptPolicy]). Without [trust] (a parent's PIN asked for
+     * something else, such as more screen time) the profile doesn't open without its PIN after.
      */
-    suspend fun unlock(slot: Int, pin: String): UnlockResult {
+    suspend fun unlock(slot: Int, pin: String, trust: Boolean = true): UnlockResult {
         val profile = profile(slot) ?: return UnlockResult.WrongPin
         if (!profile.hasPin) return UnlockResult.Opened
         val lockedUntil = profilesFile.pinLockedUntil[slot] ?: 0L
@@ -472,25 +473,25 @@ class DeviceAccount(
             } catch (e: FetchWebsiteException) {
                 if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
                 if (e.status == 429) return UnlockResult.LockedOut(e.retryAfterSec ?: 60)
-                return checkLocally(profile, pin)
+                return checkLocally(profile, pin, trust)
             } catch (_: Exception) {
                 if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
-                return checkLocally(profile, pin)
+                return checkLocally(profile, pin, trust)
             }
             // Another website profile took the slot while the PIN was on its way: the answer
             // was about the one that left, so it changes nothing here.
             if (profile(slot)?.websiteId != id) return UnlockResult.CantCheck
             if (token == null) return wrongPin(slot)
-            rememberToken(id, token)
+            if (trust) rememberToken(id, token)
             return opened(profile, pin)
         }
-        return checkLocally(profile, pin)
+        return checkLocally(profile, pin, trust)
     }
 
-    private fun checkLocally(profile: DeviceProfile, pin: String): UnlockResult = when {
+    private fun checkLocally(profile: DeviceProfile, pin: String, trust: Boolean): UnlockResult = when {
         profile.pinHash == null -> UnlockResult.CantCheck
         ProfilePinHasher.verify(pin, profile.pinHash) -> {
-            localUnlocks[profile.slot] = profile.websiteId to now() + TOKEN_TRUST_MS
+            if (trust) localUnlocks[profile.slot] = profile.websiteId to now() + TOKEN_TRUST_MS
             opened(profile, pin)
         }
         else -> wrongPin(profile.slot)

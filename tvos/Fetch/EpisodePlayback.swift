@@ -29,6 +29,9 @@ struct EpisodePlayback: View {
         let title: String
         let stream: StreamSummary
         let extras: PlayerExtrasModel
+        /// Where to start, when not the title's saved resume point: where a parent's added time
+        /// goes on from.
+        var resumeAt: ResumePoint?
 
         var id: String { videoId }
     }
@@ -76,13 +79,15 @@ struct EpisodePlayback: View {
         PlayerView(
             link: item.stream.url ?? "",
             title: item.title,
-            resume: store.kit.resumePoint(videoId: item.videoId),
+            resume: item.resumeAt ?? store.kit.resumePoint(videoId: item.videoId),
             onProgress: { position, duration in
                 store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                 // A kids profile set to stop at its limit stops now, not at the end of the title.
                 if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
-                    // Time a parent adds goes on from here (the player saved where it got to).
-                    afterGrant = { open(videoId: item.videoId, title: item.title, stream: item.stream) }
+                    // Time a parent adds goes on from exactly here: the saved resume point can be
+                    // gone (near the end, the title counts as watched) or not yet kept (near the start).
+                    let stoppedAt = ResumePoint(seconds: Double(position) / 1000, percent: 0)
+                    afterGrant = { open(videoId: item.videoId, title: item.title, stream: item.stream, resumeAt: stoppedAt) }
                     blocked = block
                     playing = nil
                 }
@@ -105,7 +110,7 @@ struct EpisodePlayback: View {
         )
     }
 
-    private func open(videoId: String, title: String, stream: StreamSummary) {
+    private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
         let extras = PlayerExtrasModel(
             kit: store.kit, contentId: meta.id, videoId: videoId,
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
@@ -116,7 +121,7 @@ struct EpisodePlayback: View {
             Task { await playNext(next, after: stream) }
         }
         finding = nil
-        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras)
+        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: resumeAt)
     }
 
     /// Closes this episode's player (it saves where it got to and reports the stop), then finds
@@ -198,7 +203,7 @@ struct ScreenTimeLimitView: View {
         }
         .padding(80)
         .fullScreenCover(item: $asking) { request in
-            PinEntryView(profile: request.profile) {
+            PinEntryView(profile: request.profile, opensProfile: false) {
                 asking = nil
                 choosing = true
             }

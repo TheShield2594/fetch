@@ -74,6 +74,9 @@ struct ProfileAvatar: View {
 /// on the website before PINs were digits only (4 to 128 characters, still accepted there).
 struct PinEntryView: View {
     let profile: ProfileSummary
+    /// False for a parent's say-so (more screen time): the PIN is checked, but the profile still
+    /// asks for it on the profile picker after.
+    var opensProfile = true
     let onOpened: () -> Void
 
     @EnvironmentObject private var store: AddonStore
@@ -152,7 +155,9 @@ struct PinEntryView: View {
         checking = true
         defer { checking = false }
         do {
-            let result = try await store.kit.unlockProfile(slot: profile.slot, pin: pin)
+            let result = try await opensProfile
+                ? store.kit.unlockProfile(slot: profile.slot, pin: pin)
+                : store.kit.checkParentPinAsync(pin)
             // Left the screen meanwhile: the answer opens nothing.
             guard !Task.isCancelled else { return }
             pin = ""

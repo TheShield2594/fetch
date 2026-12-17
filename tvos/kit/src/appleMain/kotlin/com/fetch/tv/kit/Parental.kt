@@ -266,15 +266,20 @@ internal class ScreenTimeKeeper(private val files: DeviceFiles, private val now:
     }
 
     /**
-     * A parent added [minutes] for [slot]: to today's allowance, and past bedtime (from now, or
-     * from the end of time added before), as on the Android TV.
+     * A parent added [minutes] for [slot]: to today's allowance (of [dailyMinutes]), and past
+     * bedtime (from now, or from the end of time added before), as on the Android TV. Time
+     * watched past the allowance (a title finishing after the limit) doesn't eat into it.
      */
-    fun grant(slot: Int, minutes: Int, today: String) {
+    fun grant(slot: Int, minutes: Int, today: String, dailyMinutes: Int?) {
         val day = day(slot, today)
+        val overrun = if (dailyMinutes == null) 0 else {
+            val watchedMinutes = ((day.watchedMs + 59_999) / 60_000).toInt()
+            maxOf(0, watchedMinutes - dailyMinutes - day.extraMinutes)
+        }
         save(
             slot,
             day.copy(
-                extraMinutes = day.extraMinutes + minutes,
+                extraMinutes = day.extraMinutes + overrun + minutes,
                 bedtimeLiftedUntilMs = maxOf(day.bedtimeLiftedUntilMs, now()) + minutes * 60_000L
             )
         )

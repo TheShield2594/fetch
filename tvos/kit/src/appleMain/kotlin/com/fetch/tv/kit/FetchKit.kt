@@ -772,12 +772,22 @@ class FetchKit internal constructor(
 
     /** Checks [pin] for [slot]; once it opens, [openProfile] it. */
     fun unlock(slot: Int, pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
-        when (val result = account.unlock(slot, pin)) {
-            UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
-            UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
-            is UnlockResult.LockedOut -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = result.retryAfterSeconds, cantCheck = false)
-            UnlockResult.CantCheck -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = 0, cantCheck = true)
-        }
+        account.unlock(slot, pin).toSummary()
+    }
+
+    /**
+     * Checks the main profile's PIN for a parent's say-so (more screen time): [unlock]'s check,
+     * but the main profile still asks for its PIN on the profile picker after.
+     */
+    fun checkParentPin(pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        account.unlock(DeviceProfile.PRIMARY_SLOT, pin, trust = false).toSummary()
+    }
+
+    private fun UnlockResult.toSummary() = when (this) {
+        UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
+        UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
+        is UnlockResult.LockedOut -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = retryAfterSeconds, cantCheck = false)
+        UnlockResult.CantCheck -> UnlockResultSummary(opened = false, wrongPin = false, retryAfterSeconds = 0, cantCheck = true)
     }
 
     /**
@@ -1585,7 +1595,7 @@ class FetchKit internal constructor(
 
     /** A parent added [minutes] to the open profile's screen time today, and past its bedtime. */
     fun addScreenTime(minutes: Int) {
-        screenTime.grant(currentSlot, minutes, today())
+        screenTime.grant(currentSlot, minutes, today(), limits().rules?.dailyMinutes)
     }
 
     /** A parent lifted the open profile's screen-time limits until midnight. */

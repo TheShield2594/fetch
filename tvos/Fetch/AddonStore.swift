@@ -497,35 +497,22 @@ final class AddonStore: ObservableObject {
         kit.addToQueue(item: item) { [weak self] _, _ in self?.queueSaved() }
     }
 
-    func removeFromQueue(_ item: QueueSummary) {
-        kit.removeFromQueue(videoId: item.videoId) { [weak self] _, _ in self?.queueSaved() }
+    /// A video started: out of the queue. [then] runs once the change is in.
+    func queueStarted(videoId: String, then: @escaping @MainActor () -> Void = {}) {
+        kit.queueStarted(videoId: videoId) { [weak self] _, _ in self?.queueSaved(then) }
     }
 
-    func moveInQueue(_ item: QueueSummary, up: Bool) {
-        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] _, _ in self?.queueSaved() }
-    }
-
-    func restoreToQueue(_ item: QueueSummary, at index: Int) {
-        kit.restoreToQueue(item: item, index: Int32(index)) { [weak self] _, _ in self?.queueSaved() }
-    }
-
-    func clearQueue() {
-        kit.clearQueue { [weak self] _, _ in self?.queueSaved() }
-    }
-
-    /// A video started: out of the queue.
-    func queueStarted(videoId: String) {
-        kit.queueStarted(videoId: videoId) { [weak self] _, _ in self?.queueSaved() }
-    }
-
-    /// The episode autoplay plays next leads the queue.
-    func seedQueue(meta: MetaDetail, next: EpisodeSummary) {
+    /// The episode autoplay plays next leads the queue. [then] runs once the change is in.
+    func seedQueue(meta: MetaDetail, next: EpisodeSummary, then: @escaping @MainActor () -> Void = {}) {
         kit.seedQueue(contentId: meta.id, contentType: meta.type, name: meta.name, poster: meta.poster, backdrop: meta.background, next: next) { [weak self] _, _ in
-            self?.queueSaved()
+            self?.queueSaved(then)
         }
     }
 
-    nonisolated private func queueSaved() {
-        Task { @MainActor [weak self] in self?.queueVersion += 1 }
+    nonisolated private func queueSaved(_ then: @escaping @MainActor () -> Void = {}) {
+        Task { @MainActor [weak self] in
+            self?.queueVersion += 1
+            then()
+        }
     }
 }

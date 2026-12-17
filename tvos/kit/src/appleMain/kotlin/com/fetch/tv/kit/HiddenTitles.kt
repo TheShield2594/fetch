@@ -144,15 +144,18 @@ internal object HiddenTitles {
  * applies all of them to the website's copy, so an edit whose save failed goes with the next one
  * instead of being lost, and the last choice made is the one kept.
  */
-internal class PendingHiddenEdits {
-    private val edits = ArrayList<(JsonObject) -> JsonObject>()
+internal typealias PendingHiddenEdits = PendingEdits<JsonObject>
 
-    fun add(edit: (JsonObject) -> JsonObject) {
+/** Edits to a synced value not yet on the website, in the order made. */
+internal class PendingEdits<T> {
+    private val edits = ArrayList<(T) -> T>()
+
+    fun add(edit: (T) -> T) {
         edits += edit
     }
 
     /** The edits to send now, in order. */
-    fun toSend(): List<(JsonObject) -> JsonObject> = edits.toList()
+    fun toSend(): List<(T) -> T> = edits.toList()
 
     /** The first [sent] edits reached the website: true when none are left. */
     fun settled(sent: Int): Boolean {

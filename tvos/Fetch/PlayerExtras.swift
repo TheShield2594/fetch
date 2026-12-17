@@ -296,19 +296,20 @@ final class PlayerExtrasModel: ObservableObject {
         kit.removeFromQueue(videoId: item.videoId) { [weak self] _, _ in self?.queueSaved() }
     }
 
+    /// Clear all: what the queue shows here, so Undo can put back all of it.
     func clearQueue() {
         removedFromQueue = queue.enumerated().map { (item: $0.element, index: $0.offset) }
+        let shown = queue.map(\.videoId)
         queue = []
-        kit.clearQueue { [weak self] _, _ in self?.queueSaved() }
+        kit.clearQueue(videoIds: shown) { [weak self] _, _ in self?.queueSaved() }
     }
 
-    /// Puts back what Remove or Clear all took out.
+    /// Puts back what Remove or Clear all took out, in one change, in its order.
     func undoQueueRemoval() {
-        let removed = removedFromQueue
+        guard let first = removedFromQueue.first else { return }
+        let items = removedFromQueue.map(\.item)
         removedFromQueue = []
-        for entry in removed {
-            kit.restoreToQueue(item: entry.item, index: Int32(entry.index)) { [weak self] _, _ in self?.queueSaved() }
-        }
+        kit.restoreToQueue(items: items, index: Int32(first.index)) { [weak self] _, _ in self?.queueSaved() }
     }
 
     func moveQueued(_ item: QueueSummary, up: Bool) {

@@ -453,6 +453,9 @@ struct DetailView: View {
         let progress = store.continueWatching.first { $0.contentId == meta.id }
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
         let queued = playVideoId.flatMap { id in episodes.first { $0.id == id } }
+        // A queued episode the catalog no longer lists: the page stays, rather than another
+        // episode playing in its place.
+        if playVideoId != nil, queued == nil { return }
         let episode = queued
             ?? shuffled
             ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }

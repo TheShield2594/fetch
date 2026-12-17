@@ -888,6 +888,8 @@ class FetchKit internal constructor(
         airingChecked.clear()
         hiddenBySlot.clear()
         hiddenPending.clear()
+        queueBySlot.clear()
+        queuePending.clear()
         homeFilterBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
@@ -2399,12 +2401,25 @@ class FetchKit internal constructor(
 
     // --- Play queue ---
 
-    /** The queue changed on this device, by profile slot, until the website has it (or a profile opens). */
-    private val queueBySlot = HashMap<Int, List<EpisodeQueueItem>>()
+    /**
+     * The queue as changed on this device, by profile slot, until the website has every change
+     * (or a profile opens), with the website profile it belongs to: a slot whose profile was
+     * replaced doesn't read the old one's queue.
+     */
+    private val queueBySlot = HashMap<Int, Pair<String, List<EpisodeQueueItem>>>()
 
-    private fun queueItems(slot: Int = currentSlot): List<EpisodeQueueItem> = queueBySlot[slot]
-        ?: if (account.knownProfileId(slot) != null) EpisodeQueue.from(account.settings(slot).settings)
-        else EpisodeQueue.decode(files.read(DeviceProfile.folderOf(slot) + QUEUE_FILE))
+    /** Queue edits not yet on the website, by profile slot, in the order made. */
+    private val queuePending = HashMap<Int, PendingEdits<List<EpisodeQueueItem>>>()
+
+    /** One queue save at a time, in the order made, so a Clear can't land after its Undo. */
+    private val queueSaveLock = Mutex()
+
+    private fun queueItems(slot: Int = currentSlot): List<EpisodeQueueItem> {
+        val profileId = account.knownProfileId(slot)
+            ?: return EpisodeQueue.decode(files.read(DeviceProfile.folderOf(slot) + QUEUE_FILE))
+        return queueBySlot[slot]?.takeIf { it.first == profileId }?.second
+            ?: EpisodeQueue.from(account.settings(slot).settings)
+    }
 
     /**
      * The profile's play queue, as the Android TV keeps it: what was added by hand from Continue
@@ -2413,20 +2428,38 @@ class FetchKit internal constructor(
     fun queue(): List<QueueSummary> = queueItems().map { it.toSummary() }
 
     /**
-     * Changes the queue: at once on this device, and in the profile's settings on the website
-     * while paired (applied to the website's own copy, so a change from another device stays).
+     * Changes the queue: at once on this device, and while paired in the profile's settings on the
+     * website, where every edit not yet saved is applied to the website's own copy, in order (so a
+     * change from another device stays, and one whose save failed goes with the next). Unpaired,
+     * in this device's file, read back to be sure it was kept. True once saved.
      */
     private suspend fun editQueue(edit: (List<EpisodeQueueItem>) -> List<EpisodeQueueItem>): Boolean {
         val slot = currentSlot
-        val before = queueItems(slot)
-        val after = edit(before)
-        if (after == before) return true
-        queueBySlot[slot] = after
-        files.write(DeviceProfile.folderOf(slot) + QUEUE_FILE, EpisodeQueue.encode(after).takeIf { after.isNotEmpty() })
-        if (account.knownProfileId(slot) == null) return true
-        val saved = account.editSettings(slot) { settings -> EpisodeQueue.with(settings, edit(EpisodeQueue.from(settings))) }
-        if (saved && queueBySlot[slot] == after) queueBySlot.remove(slot)
-        return saved
+        val profileId = account.knownProfileId(slot)
+        if (profileId == null) {
+            val path = DeviceProfile.folderOf(slot) + QUEUE_FILE
+            val after = edit(queueItems(slot))
+            val text = EpisodeQueue.encode(after).takeIf { after.isNotEmpty() }
+            files.write(path, text)
+            return files.read(path) == text
+        }
+        queueBySlot[slot] = profileId to edit(queueItems(slot))
+        queuePending.getOrPut(slot) { PendingEdits() }.add(edit)
+        return queueSaveLock.withLock {
+            val pending = queuePending[slot] ?: return@withLock true
+            // An earlier save already took this edit with it.
+            if (pending.isEmpty()) return@withLock true
+            val edits = pending.toSend()
+            val generation = profileGeneration
+            val saved = account.editSettings(slot) { settings ->
+                EpisodeQueue.with(settings, edits.fold(EpisodeQueue.from(settings)) { items, step -> step(items) })
+            }
+            if (saved && generation == profileGeneration && queuePending[slot] === pending && pending.settled(edits.size)) {
+                queuePending.remove(slot)
+                queueBySlot.remove(slot)
+            }
+            saved
+        }
     }
 
     /** Puts Continue Watching's [item] (its episode, or the movie) at the end of the queue. True once saved. */
@@ -2455,13 +2488,17 @@ class FetchKit internal constructor(
         editQueue { EpisodeQueue.moved(it, videoId, up) }
     }
 
-    /** Undo: [item] back at [index]. */
-    fun restoreToQueue(item: QueueSummary, index: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        editQueue { EpisodeQueue.restored(it, item.item, index) }
+    /** Undo: [items], in order, back from [index] on, in one change. */
+    fun restoreToQueue(items: List<QueueSummary>, index: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { queue -> items.foldIndexed(queue) { offset, current, item -> EpisodeQueue.restored(current, item.item, index + offset) } }
     }
 
-    fun clearQueue(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        editQueue { emptyList() }
+    /**
+     * Clear all: the entries shown ([videoIds]). One another device added meanwhile stays, so
+     * Undo can put back everything Clear all took.
+     */
+    fun clearQueue(videoIds: List<String>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { queue -> queue.filterNot { it.videoId in videoIds } }
     }
 
     /** A video started playing: out of the queue, as on the Android TV. */

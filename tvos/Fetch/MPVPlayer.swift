@@ -90,6 +90,8 @@ struct MPVPlayer: View {
                         RecommendationCard(title: first)
                     } else if let skip = extras.skipButton {
                         SkipButtonView(button: skip)
+                    } else if let queued = queueCardItem {
+                        QueueUpNextCard(item: queued)
                     }
                 }
                 .padding(.trailing, 80)
@@ -112,6 +114,7 @@ struct MPVPlayer: View {
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
         .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
         .animation(.easeInOut(duration: 0.25), value: extras.recommending)
+        .animation(.easeInOut(duration: 0.25), value: queueCardItem?.videoId)
         .background(Color.black)
         .focusable(!panelOpen)
         .focused($focus, equals: .player)
@@ -202,11 +205,21 @@ struct MPVPlayer: View {
     private var panelOpen: Bool { tracks != nil || switching }
 
     /// Up: the other sources of this video, and the show's episodes.
+    /// The queue's next entry, while the controls show and no other card is up (the Android TV's
+    /// "Up next in queue" card over the scrubber); Up opens the queue on it.
+    private var queueCardItem: QueueSummary? {
+        guard controlsVisible || state.paused, extras.stillWatching == nil, extras.upNext == nil,
+              !extras.recommending, extras.skipButton == nil else { return nil }
+        return extras.queue.first
+    }
+
     private func openSwitcher() {
+        let queued = queueCardItem
         extras.loadSources()
         extras.loadQueue()
         withAnimation { switching = true }
-        let first = extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)"
+        let first = queued.map { Self.queueKey($0.videoId) }
+            ?? (extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)")
         DispatchQueue.main.async { focus = .track(first) }
     }
 

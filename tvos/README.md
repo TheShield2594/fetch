@@ -310,7 +310,9 @@ In mpv:
   play next joins it at the front by itself, and what starts playing leaves it. In mpv it is a
   third column of the Up panel (hold Select on an entry to move or remove it; Undo puts back
   what was removed, Clear all empties it); Apple's player has a Queue menu. Choosing an entry
-  plays it: this show's episode as Up Next would, anything else from its page.
+  plays it: this show's episode as Up Next would, anything else from its page. While mpv's
+  controls show, an **Up next in queue** card over the scrubber names the next entry; Up opens
+  the queue on it.
 - **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
   opens, and what they have is listed under the file's own subtitles, your languages first;
   choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the

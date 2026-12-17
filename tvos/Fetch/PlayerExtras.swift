@@ -544,6 +544,34 @@ struct UpNextCard: View {
     }
 }
 
+/// "Up next in queue": the queue's next entry, over the scrubber while the controls show.
+struct QueueUpNextCard: View {
+    let item: QueueSummary
+
+    var body: some View {
+        HStack(spacing: 24) {
+            AsyncImage(url: (item.backdrop ?? item.poster).flatMap(URL.init(string:))) { image in
+                image.resizable().aspectRatio(16 / 9, contentMode: .fill)
+            } placeholder: {
+                Color.white.opacity(0.1)
+            }
+            .frame(width: 160, height: 90)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Up next in queue").font(.headline).foregroundStyle(.secondary)
+                Text(item.name).font(.title3.bold()).lineLimit(1)
+                if let subtitle = item.subtitle {
+                    Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text("Press Up to see the queue").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 420, alignment: .leading)
+        }
+        .padding(22)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
 /// The recommendation card, as the end of a movie nears: the first title TMDB or Trakt suggests.
 struct RecommendationCard: View {
     let title: PostPlaySummary

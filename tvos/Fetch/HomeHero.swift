@@ -133,6 +133,8 @@ struct SpotlightRow: View {
     /// How long a card keeps focus before the row moves on.
     let advanceMs: Int64
     let focus: (MetaSummary) -> Void
+    /// Called when focus leaves the row's card: Home's hero trailer stops.
+    var unfocus: ((MetaSummary) -> Void)? = nil
     let open: (MetaSummary) -> Void
     @FocusState private var focused: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -155,8 +157,12 @@ struct SpotlightRow: View {
                     withAnimation { proxy.scrollTo(index) }
                 }
                 // The focused card's title, also when the row changes under a resting focus.
-                .onChange(of: focusedTitle) { _, title in
-                    if let title { focus(title) }
+                .onChange(of: focusedTitle) { old, title in
+                    if let title {
+                        focus(title)
+                    } else if let old {
+                        unfocus?(old)
+                    }
                 }
             }
         }
@@ -226,6 +232,13 @@ final class HeroTrailerPlayer: ObservableObject {
                 return
             }
         }
+    }
+
+    /// The profile's mute setting changed: the trailer playing (or about to) follows it.
+    @MainActor
+    func setMuted(_ muted: Bool) {
+        pending?.isMuted = muted
+        player?.isMuted = muted
     }
 
     /// Stops what plays or waits to, and shows the backdrop again.

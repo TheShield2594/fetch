@@ -14,6 +14,8 @@ struct PosterCard: View {
     var shuffle = false
     /// Called when the card takes focus: Home's hero shows its title.
     var onFocus: (() -> Void)? = nil
+    /// Called when the card loses focus: Home's hero trailer stops.
+    var onBlur: (() -> Void)? = nil
     let action: () -> Void
     @FocusState private var focused: Bool
 
@@ -55,7 +57,7 @@ struct PosterCard: View {
             .accessibilityLabel(name)
             .focused($focused)
             .onChange(of: focused) { _, now in
-                if now { onFocus?() }
+                if now { onFocus?() } else { onBlur?() }
             }
             Text(name)
                 .font(.caption)

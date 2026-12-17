@@ -138,22 +138,24 @@ struct EpisodePlayback: View {
         extras.switchSource = { source, position in
             // The player closes (saving where it got to and reporting the stop), then the other
             // source opens from the same point.
-            // Before playback had a position, the point this player opened with still applies.
-            let from = position.map { ResumePoint(seconds: $0, percent: 0) } ?? resumeAt
+            // Before playback had a position, the point this player opened with still applies:
+            // read before the player closes, as closing can save a position of zero.
+            let from = position.map { ResumePoint(seconds: $0, percent: 0) }
+                ?? resumeAt ?? store.kit.resumePoint(videoId: videoId)
             playing = nil
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 100_000_000)
                 let reopen = { open(videoId: videoId, title: title, stream: source, resumeAt: from) }
-                // A kids profile's limit reached by the last save: the limit screen stays, and
-                // time a parent adds plays the chosen source.
-                if blocked != nil {
-                    afterGrant = reopen
-                    return
-                }
                 // The sleep timer ran out during the switch: stop here.
                 if SleepTimer.shared.hasExpired {
                     SleepTimer.shared.set(nil)
                     dismiss()
+                    return
+                }
+                // A kids profile's limit reached by the last save: the limit screen stays, and
+                // time a parent adds plays the chosen source.
+                if blocked != nil {
+                    afterGrant = reopen
                     return
                 }
                 if let block = store.kit.screenTimeBlock() {

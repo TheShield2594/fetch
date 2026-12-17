@@ -15,13 +15,23 @@ struct TrailerPlayer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var url: URL?
     @State private var failure: String?
+    /// The next of [ytIds] to try.
+    @State private var next = 0
+    /// Why the last one tried couldn't play.
+    @State private var reason = "This trailer can't be played."
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let url {
-                TrailerSurface(url: url, title: title) { dismiss() }
-                    .ignoresSafeArea()
+                TrailerSurface(url: url, title: title, onEnded: { dismiss() }, onFailed: {
+                    // Found, but it wouldn't load: the next one, if there is one.
+                    self.url = nil
+                    reason = "This trailer can't be played."
+                    Task { await resolve() }
+                })
+                .id(url)
+                .ignoresSafeArea()
             } else if let failure {
                 VStack(spacing: 30) {
                     Text(tr(failure)).font(.title3).multilineTextAlignment(.center)
@@ -35,10 +45,13 @@ struct TrailerPlayer: View {
         .task { await resolve() }
     }
 
+    /// Plays the first of the trailers not tried yet that YouTube can play; says why the last one
+    /// couldn't once none is left.
     private func resolve() async {
         let locale = Locale.current
-        var reason = "This trailer can't be played."
-        for ytId in ytIds {
+        while next < ytIds.count {
+            let ytId = ytIds[next]
+            next += 1
             do {
                 let trailer = try await store.kit.loadTrailer(
                     ytId: ytId,
@@ -56,7 +69,6 @@ struct TrailerPlayer: View {
                 reason = error.localizedDescription
             }
         }
-        // None of them plays: say why the last one tried couldn't.
         failure = reason
     }
 }
@@ -65,6 +77,8 @@ private struct TrailerSurface: UIViewControllerRepresentable {
     let url: URL
     let title: String
     let onEnded: () -> Void
+    /// The trailer failed before it started playing.
+    let onFailed: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -78,9 +92,22 @@ private struct TrailerSurface: UIViewControllerRepresentable {
         let player = AVPlayer(playerItem: item)
         let controller = AVPlayerViewController()
         controller.player = player
-        context.coordinator.endObserver = NotificationCenter.default.addObserver(
+        let coordinator = context.coordinator
+        coordinator.endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
         ) { _ in onEnded() }
+        coordinator.failureObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main
+        ) { _ in coordinator.failed(onFailed) }
+        coordinator.statusObserver = item.observe(\.status, options: [.new]) { item, _ in
+            DispatchQueue.main.async {
+                switch item.status {
+                case .readyToPlay: coordinator.started = true
+                case .failed: coordinator.failed(onFailed)
+                default: break
+                }
+            }
+        }
         player.play()
         return controller
     }
@@ -90,13 +117,32 @@ private struct TrailerSurface: UIViewControllerRepresentable {
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: Coordinator) {
         controller.player?.pause()
         controller.player = nil
-        if let observer = coordinator.endObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
+        coordinator.release()
     }
 
     final class Coordinator {
         var endObserver: NSObjectProtocol?
+        var failureObserver: NSObjectProtocol?
+        var statusObserver: NSKeyValueObservation?
+        /// It started playing: a failure from here on is the player's to show.
+        var started = false
+        private var reported = false
+
+        /// Tells [onFailed] once, and only before the trailer started.
+        func failed(_ onFailed: () -> Void) {
+            guard !started, !reported else { return }
+            reported = true
+            onFailed()
+        }
+
+        func release() {
+            if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+            if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+            statusObserver?.invalidate()
+            endObserver = nil
+            failureObserver = nil
+            statusObserver = nil
+        }
     }
 }
 
@@ -112,7 +158,8 @@ struct TrailerItem: Identifiable {
 /// in place of the page, or behind it when the profile plays trailers in the background. Pressing
 /// anything stops one playing in place of the page (a background one plays on, paused while the
 /// page is scrolled down if the profile says so). It plays once per visit to the page, and is
-/// never watched: nothing reaches watch progress or a tracker.
+/// never watched: nothing reaches watch progress or a tracker. Of the page's trailers, the first
+/// YouTube can play is played; one that fails before it starts gives way to the next.
 @MainActor
 final class AutoTrailer: ObservableObject {
     enum Mode { case off, inPlace, background }
@@ -123,10 +170,17 @@ final class AutoTrailer: ObservableObject {
     private(set) var player: AVPlayer?
 
     private var waiting: Task<Void, Never>?
+    /// Finding the next trailer YouTube can play.
+    private var lookup: Task<URL?, Never>?
+    private var kit: FetchKit?
+    /// The trailers not tried yet, best first.
+    private var remaining: [String] = []
     private var endObserver: NSObjectProtocol?
     private var failureObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
     private var played = false
+    /// The one playing got as far as playing.
+    private var started = false
     private var pauseOnScroll = true
     private var scrolledDown = false
 
@@ -134,33 +188,36 @@ final class AutoTrailer: ObservableObject {
     /// can play, as [settings] say.
     func focused(kit: FetchKit, ytIds: [String], settings: TrailerAutoplaySummary) {
         waiting?.cancel()
+        lookup?.cancel()
         guard settings.enabled, !played, mode == .off, !ytIds.isEmpty else { return }
         pauseOnScroll = settings.pauseOnScroll
+        self.kit = kit
+        remaining = ytIds
         let background = settings.playInBackground
         let delay = UInt64(max(0, Int(settings.delaySeconds))) * 1_000_000_000
+        // Found while the delay runs, so it starts on time.
+        let lookup = Task { await self.nextPlayable() }
+        self.lookup = lookup
         waiting = Task { [weak self] in
-            let locale = Locale.current
-            let language = locale.language.languageCode?.identifier ?? "en"
-            let region = locale.region?.identifier ?? "US"
-            // Found while the delay runs, so it starts on time.
-            let lookup = Task { () -> String? in
-                for ytId in ytIds {
-                    if Task.isCancelled { return nil }
-                    if let link = try? await kit.loadTrailer(ytId: ytId, language: language, region: region).url { return link }
-                }
-                return nil
-            }
             try? await Task.sleep(nanoseconds: delay)
-            let link = await lookup.value
-            guard !Task.isCancelled, let self, let link, let url = URL(string: link) else { return }
+            let url = await lookup.value
+            guard !Task.isCancelled, let self, let url else { return }
             self.start(url: url, background: background)
         }
     }
 
+    /// The page's trailers changed (TMDB's arrived) while its first button has focus: the wait
+    /// starts again with them, unless one already played on this visit.
+    func candidatesChanged(kit: FetchKit, ytIds: [String], settings: TrailerAutoplaySummary) {
+        guard mode == .off, !played else { return }
+        focused(kit: kit, ytIds: ytIds, settings: settings)
+    }
+
     /// Focus left the first button, or a button was pressed: a trailer not started yet won't
-    /// start, and one playing in place of the page stops.
+    /// start (and no more are looked up), and one playing in place of the page stops.
     func interacted() {
         waiting?.cancel()
+        lookup?.cancel()
         if mode == .inPlace { stop() }
     }
 
@@ -177,15 +234,9 @@ final class AutoTrailer: ObservableObject {
     /// Stops it, and it won't play again on this visit.
     func stop() {
         waiting?.cancel()
+        lookup?.cancel()
         if mode != .off { played = true }
-        player?.pause()
-        player = nil
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = nil
-        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
-        failureObserver = nil
-        statusObserver?.invalidate()
-        statusObserver = nil
+        release()
         paused = false
         mode = .off
     }
@@ -195,24 +246,78 @@ final class AutoTrailer: ObservableObject {
         stop()
     }
 
+    /// The next of the trailers not tried yet that YouTube can play; nil once none is left.
+    private func nextPlayable() async -> URL? {
+        let locale = Locale.current
+        let language = locale.language.languageCode?.identifier ?? "en"
+        let region = locale.region?.identifier ?? "US"
+        while !remaining.isEmpty {
+            if Task.isCancelled { return nil }
+            let ytId = remaining.removeFirst()
+            if let link = try? await kit?.loadTrailer(ytId: ytId, language: language, region: region).url,
+               let url = URL(string: link) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    private func release() {
+        player?.pause()
+        player = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+        failureObserver = nil
+        statusObserver?.invalidate()
+        statusObserver = nil
+    }
+
+    /// The one playing failed. Before it started, the next one is tried (the page shows
+    /// meanwhile); after, or with none left, the page comes back, as on the Android TV
+    /// (`onTrailerPlaybackFailed`).
+    private func failed() {
+        guard mode != .off else { return }
+        guard !started, !remaining.isEmpty else {
+            stop()
+            return
+        }
+        let background = mode == .background
+        release()
+        played = true
+        paused = false
+        mode = .off
+        let lookup = Task { await self.nextPlayable() }
+        self.lookup = lookup
+        waiting = Task { [weak self] in
+            let url = await lookup.value
+            guard !Task.isCancelled, let self, let url else { return }
+            self.start(url: url, background: background)
+        }
+    }
+
     private func start(url: URL, background: Bool) {
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
+        started = false
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.stop() }
         }
-        // A trailer that fails, before it starts or as it plays, gives the page back rather than
-        // leave it hidden behind a blank picture (as the Android TV's onTrailerPlaybackFailed).
+        // A trailer that fails gives the page back rather than leave it hidden behind a blank
+        // picture, or gives way to the next one if it hadn't started.
         failureObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.stop() }
+            Task { @MainActor in self?.failed() }
         }
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            guard item.status == .failed else { return }
-            Task { @MainActor in self?.stop() }
+            let status = item.status
+            Task { @MainActor in
+                if status == .readyToPlay { self?.started = true }
+                if status == .failed { self?.failed() }
+            }
         }
         self.player = player
         mode = background ? .background : .inPlace

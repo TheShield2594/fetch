@@ -24,6 +24,8 @@ class TmdbTrailersKitTest {
     private class Network(val settings: String) : HttpTransport {
         val sent = mutableListOf<HttpRequest>()
         var tmdbUp = true
+        /** Whether TMDB's `find` knows tt1 yet. */
+        var findKnows = true
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
             sent += request
@@ -31,7 +33,8 @@ class TmdbTrailersKitTest {
             if (url.startsWith("https://api.themoviedb.org/")) {
                 if (!tmdbUp) return HttpResponse(500, "")
                 return when {
-                    "find/tt1" in url -> HttpResponse(200, """{"movie_results":[{"id":11}],"tv_results":[]}""")
+                    "find/tt1" in url && findKnows -> HttpResponse(200, """{"movie_results":[{"id":11}],"tv_results":[]}""")
+                    "find/tt1" in url -> HttpResponse(200, """{"movie_results":[],"tv_results":[]}""")
                     "movie/11/videos?language=fr&" in url -> HttpResponse(
                         200,
                         """{"results":[{"iso_639_1":"fr","key":"frTrailer01","site":"YouTube","type":"Trailer","official":true},
@@ -94,6 +97,16 @@ class TmdbTrailersKitTest {
         val asked = network.tmdb().size
         trailerIds(scope, kit)
         assertEquals(asked, network.tmdb().size)
+    }
+
+    @Test
+    fun `a title TMDB doesn't know yet is asked about again next time`() {
+        val scope = TestScope()
+        val network = Network(settings(useTrailers = true)).apply { findKnows = false }
+        val kit = kit(scope, network)
+        assertEquals(listOf("addonTrail1"), trailerIds(scope, kit))
+        network.findKnows = true
+        assertEquals(listOf("frTrailer01", "addonTrail1"), trailerIds(scope, kit))
     }
 
     @Test

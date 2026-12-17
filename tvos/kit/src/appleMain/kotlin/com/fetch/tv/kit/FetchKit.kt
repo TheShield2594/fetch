@@ -1418,19 +1418,22 @@ class FetchKit internal constructor(
         val settings = if (account.isPaired) SyncedTmdbTrailers.of(account.settings(currentSlot).settings) else SyncedTmdbTrailers()
         if (!settings.enabled || !tmdbTrailers.isConfigured) return@run addon.distinct()
         val type = if (TmdbCertifications.isSeries(meta.rawType)) "series" else "movie"
+        // Another profile opened meanwhile reads with its own key: its answer isn't this one's.
+        val generation = profileGeneration
         val tmdb = try {
             val tmdbId = contentId.removePrefix("tmdb:").takeIf { contentId.startsWith("tmdb:") }?.toIntOrNull()
                 ?: (meta.imdbId ?: contentId).substringBefore(':').takeIf { it.startsWith("tt") }?.let { imdb ->
                     val key = approvalTypeKey(type, imdb)
-                    if (key in tmdbIdsOfImdb) tmdbIdsOfImdb[key] else people.tmdbId(imdb, type).also { tmdbIdsOfImdb[key] = it }
+                    // Only ids TMDB found are kept: a miss here mustn't stop a cast page asking again for a parent's approval.
+                    tmdbIdsOfImdb[key] ?: people.tmdbId(imdb, type)?.also { tmdbIdsOfImdb[key] = it }
                 }
-            if (tmdbId == null) {
+            if (tmdbId == null || generation != profileGeneration) {
                 emptyList()
             } else {
                 val key = approvalTypeKey(type, tmdbId.toString()) + "|" + settings.language
                 tmdbTrailerIds[key] ?: tmdbTrailers.youTubeIds(tmdbId, type, settings.language)
                     .filter(YouTubeTrailers::isVideoId)
-                    .also { tmdbTrailerIds[key] = it }
+                    .also { if (generation == profileGeneration) tmdbTrailerIds[key] = it }
             }
         } catch (e: CancellationException) {
             throw e

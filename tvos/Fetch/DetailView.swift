@@ -60,6 +60,12 @@ struct DetailView: View {
                 autoTrailer.interacted()
             }
         }
+        // TMDB's trailers can arrive after the first button got focus: the wait takes them up.
+        .onChange(of: trailerIds) { _, ids in
+            if firstButtonFocused {
+                autoTrailer.candidatesChanged(kit: store.kit, ytIds: ids, settings: store.kit.trailerAutoplay)
+            }
+        }
         // While it plays in place of the page, Back and Play/Pause stop it rather than act.
         .onExitCommand(perform: stopsTrailerInPlace)
         .onPlayPauseCommand(perform: stopsTrailerInPlace)

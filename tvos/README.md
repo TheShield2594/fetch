@@ -258,6 +258,10 @@ In mpv:
   this Apple TV's language. Apple's player doesn't take addon subtitles.
 - A click presses the Skip or Up Next button while one shows (play/pause still pauses).
 - Menu puts away Skip or Up Next, closes the panel, then the player.
+- **Frame rate and dynamic range.** With Match Content on (Settings › Video and Audio on the
+  Apple TV), the TV switches to the video's frame rate and to HDR10, HLG or SDR as the video
+  starts, as with Apple's player, and back when the player closes. mpv still tone-maps HDR to
+  SDR for now; HDR output from mpv needs checking on a device first.
 
 In both players:
 

@@ -33,6 +33,12 @@ class MetaSummary(
     val releaseInfo: String?
 )
 
+/**
+ * A catalog page: the [titles] the profile may see, and how many the catalog sent ([fetched]),
+ * which is where the next page starts. A page can show nothing and still not be the last.
+ */
+class CatalogPage(val titles: List<MetaSummary>, val fetched: Int)
+
 internal fun Addon.toSummary(manifestUrl: String) = AddonSummary(
     id = id,
     name = displayName,

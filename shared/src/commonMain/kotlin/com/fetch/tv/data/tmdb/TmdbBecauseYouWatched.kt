@@ -29,7 +29,10 @@ data class TmdbSuggestion(
     val title: String,
     val poster: String?,
     val year: Int?,
-    val reason: SuggestionReason
+    val reason: SuggestionReason,
+    /** Wide artwork, for the card that ends a movie. */
+    val backdrop: String? = null,
+    val overview: String? = null
 )
 
 /** A person on a title's credits. */
@@ -60,9 +63,10 @@ class TmdbBecauseYouWatched(
 
     /**
      * The row for TMDB's [tmdbId] ([type] `movie` or `series`) in [language], as of [today]
-     * (`yyyy-MM-dd`, for which collection titles are out); null when TMDB can't be asked.
+     * (`yyyy-MM-dd`, for which collection titles are out); null when TMDB can't be asked. Fewer
+     * than [minItems] makes none: Home's row wants [MIN_ITEMS], the card after a movie one.
      */
-    suspend fun suggestions(tmdbId: Int, type: String, language: String, today: String): Result? {
+    suspend fun suggestions(tmdbId: Int, type: String, language: String, today: String, minItems: Int = MIN_ITEMS): Result? {
         val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val isSeries = TmdbCertifications.isSeries(type)
         val kind = if (isSeries) "tv" else "movie"
@@ -112,7 +116,7 @@ class TmdbBecauseYouWatched(
         val items = (fromCollection + checked.mapNotNull { it.second })
             .distinctBy { it.id }
             .take(MAX_ITEMS)
-        return Result(if (items.size < MIN_ITEMS) emptyList() else items, complete)
+        return Result(if (items.size < minItems) emptyList() else items, complete)
     }
 
     private suspend fun credits(key: String, id: Int, isSeries: Boolean, tvDetails: Details?): SuggestionCredits? {
@@ -190,7 +194,8 @@ class TmdbBecauseYouWatched(
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
         @SerialName("release_date") val releaseDate: String? = null,
-        @SerialName("first_air_date") val firstAirDate: String? = null
+        @SerialName("first_air_date") val firstAirDate: String? = null,
+        val overview: String? = null
     ) {
         fun matches(isSeries: Boolean) = when (mediaType?.trim()?.lowercase()) {
             "tv" -> isSeries
@@ -207,7 +212,9 @@ class TmdbBecauseYouWatched(
                 title = name,
                 poster = posterPath?.let { TmdbPeople.IMAGE_BASE + "w500" + it } ?: backdropPath?.let { TmdbPeople.IMAGE_BASE + "w780" + it },
                 year = date?.take(4)?.toIntOrNull(),
-                reason = reason
+                reason = reason,
+                backdrop = backdropPath?.let { TmdbPeople.IMAGE_BASE + "w1280" + it },
+                overview = overview?.takeIf { it.isNotBlank() }
             )
         }
     }

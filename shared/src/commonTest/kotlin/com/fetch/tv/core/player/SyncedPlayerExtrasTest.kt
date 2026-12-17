@@ -28,7 +28,9 @@ class SyncedPlayerExtrasTest {
                     "next_episode_threshold_mode":{"type":"string","value":"PERCENTAGE"},
                     "next_episode_threshold_percent_v2":{"type":"float","value":97.7},
                     "still_watching_enabled":{"type":"boolean","value":false},
-                    "still_watching_episode_threshold":{"type":"int","value":9}
+                    "still_watching_episode_threshold":{"type":"int","value":9},
+                    "post_play_recommendations_enabled":{"type":"boolean","value":false},
+                    "post_play_movie_threshold_percent":{"type":"int","value":60}
                   },
                   "animeskip_settings":{"animeskip_enabled":{"type":"boolean","value":true}}
                 }}"""
@@ -44,6 +46,8 @@ class SyncedPlayerExtrasTest {
                 animeSkipEnabled = true,
                 stillWatching = false,
                 stillWatchingAfter = 6,
+                postPlay = false,
+                postPlayMovieThresholdPercent = 80,
             ),
             read
         )

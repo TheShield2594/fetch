@@ -25,6 +25,9 @@ class PlaybackExtrasSession internal constructor(private val extras: PlaybackExt
     /** How many skippable parts were found (0 when none of the providers knows the title). */
     val segmentCount: Int get() = extras.segments.size
 
+    /** This playback ends on a recommendation: a movie, or a show's last aired episode, with the profile's recommendations on. */
+    val usesPostPlay: Boolean get() = extras.usesPostPlay
+
     fun at(positionSec: Double, durationSec: Double): PlaybackMoment {
         val state = extras.at(positionSec, durationSec)
         val button = state.button
@@ -39,6 +42,8 @@ class PlaybackExtrasSession internal constructor(private val extras: PlaybackExt
             buttonAutoHideMs = button?.autoHideMs ?: 0,
             upNext = state.upNext,
             countdownMayStart = state.countdownMayStart,
+            postPlayPrefetch = state.postPlayPrefetch,
+            postPlay = state.postPlay,
         )
     }
 
@@ -69,6 +74,10 @@ class PlaybackMoment(
     val upNext: Boolean,
     /** Its countdown may run (with autoplay on). */
     val countdownMayStart: Boolean,
+    /** Look up the recommendation that ends a movie now (`FetchKit.postPlay`), so it's ready when it shows. */
+    val postPlayPrefetch: Boolean,
+    /** The recommendation shows. */
+    val postPlay: Boolean,
 )
 
 /** A subtitle an addon offers for the playing video. */

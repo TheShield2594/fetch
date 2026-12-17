@@ -3,20 +3,27 @@ package com.fetch.tv.data.skip
 import com.fetch.tv.core.player.NextEpisodeCardRules
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.player.PostCreditsTarget
+import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.SkipSegmentKind
 import com.fetch.tv.core.player.SkipSegmentRules
 
 /**
  * What the player does at a position, for a player that has no rules of its own (the Apple
- * TV's): skip a segment now, show the Skip button, show Up Next and let its countdown run. The
- * rules are the shared ones the TV and desktop use ([SkipSegmentRules], [NextEpisodeCardRules]).
+ * TV's): skip a segment now, show the Skip button, show Up Next and let its countdown run, look
+ * up and show the recommendation that ends a movie. The rules are the shared ones the TV and
+ * desktop use ([SkipSegmentRules], [NextEpisodeCardRules], [PostPlayRules]).
  */
 class PlaybackExtras(
     val segments: List<SkipSegment>,
     val settings: PlayerExtrasSettings,
     /** There is a next episode to go on to. */
     private val hasNext: Boolean,
+    /** A movie, not an episode: its recommendation is timed by [PostPlayRules.movieTriggerSec]. */
+    private val isMovie: Boolean = false,
 ) {
+    /** This playback ends on a recommendation (see [PostPlayRules.uses]). */
+    val usesPostPlay: Boolean = PostPlayRules.uses(isMovie, hasNext, settings.postPlay)
+
     private val planner = SkipPlanner(segments, settings.autoSkip)
 
     /** The Skip button, for [segment]. */
@@ -32,6 +39,10 @@ class PlaybackExtras(
         val upNext: Boolean,
         /** Its countdown may run (with autoplay on). */
         val countdownMayStart: Boolean,
+        /** Look up the recommendation now, so it's ready when it shows. */
+        val postPlayPrefetch: Boolean = false,
+        /** The recommendation shows. */
+        val postPlay: Boolean = false,
     )
 
     fun at(positionSec: Double, durationSec: Double): State {
@@ -45,8 +56,30 @@ class PlaybackExtras(
         val (credits, scene) = creditsAndScene(durationSec)
         val upNext = hasNext && NextEpisodeCardRules.shouldShow(positionSec, durationSec, credits, scene, settings.threshold)
         val countdown = upNext && NextEpisodeCardRules.countdownMayStart(positionSec, durationSec, credits, scene, settings.threshold, settings.countdownSeconds)
-        return State(skipTo, skipped.takeIf { skipTo != null }, button, upNext, countdown)
+        var prefetch = false
+        var postPlay = false
+        if (usesPostPlay && durationSec > 0.0) {
+            if (isMovie) {
+                val trigger = movieTriggerSec(durationSec)
+                prefetch = PostPlayRules.prefetches(positionSec, durationSec, trigger)
+                postPlay = PostPlayRules.movieShows(positionSec, durationSec, trigger)
+            } else {
+                // A show's last episode: when Up Next would have shown.
+                prefetch = PostPlayRules.prefetches(positionSec, durationSec, null)
+                postPlay = NextEpisodeCardRules.shouldShow(positionSec, durationSec, credits, scene, settings.threshold)
+            }
+        }
+        return State(skipTo, skipped.takeIf { skipTo != null }, button, upNext, countdown, prefetch || postPlay, postPlay)
     }
+
+    /** Where a movie's recommendation shows, from its credits and post-credits scenes when known. */
+    fun movieTriggerSec(durationSec: Double): Double = PostPlayRules.movieTriggerSec(
+        durationSec = durationSec,
+        thresholdPercent = settings.postPlayMovieThresholdPercent,
+        movieCredits = segments.filter { it.kind == SkipSegmentKind.MOVIE_CREDITS }.map { PostPlayRules.Span(it.startSec, it.endSec) },
+        postCredits = segments.filter { it.kind == SkipSegmentKind.POST_CREDITS }.map { PostPlayRules.Span(it.startSec, it.endSec) },
+        episodeThreshold = settings.threshold,
+    )
 
     /** Where skipping [segment] goes: the post-credits scene's start when there is one, else its end. */
     fun target(segment: SkipSegment, durationSec: Double): Double {

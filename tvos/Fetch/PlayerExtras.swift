@@ -59,8 +59,8 @@ final class SleepTimer: ObservableObject {
     }
 }
 
-/// One playback's skip segments, Up Next card and next-episode autoplay, for either engine: the
-/// player reports where it is ([update]) and shows what this says. The rules are the shared ones
+/// One playback's skip segments, Up Next card, next-episode autoplay and the recommendation that
+/// ends a movie, for either engine: the player reports where it is ([update]) and shows what this says. The rules are the shared ones
 /// the Android TV and desktop apps use, with the profile's settings synced from the website.
 @MainActor
 final class PlayerExtrasModel: ObservableObject {
@@ -78,6 +78,10 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var countdown: Int?
     /// Seconds left before the player closes, while "Are you still watching?" asks.
     @Published private(set) var stillWatching: Int?
+    /// What to watch next, for a movie or a show's last aired episode: looked up as the end nears.
+    @Published private(set) var recommendations: [PostPlaySummary] = []
+    /// The recommendation card shows over the player.
+    @Published private(set) var recommending = false
 
     /// The addons' subtitles for this video, the profile's languages first.
     @Published private(set) var addonSubtitles: [AddonSubtitleSummary] = []
@@ -105,6 +109,11 @@ final class PlayerExtrasModel: ObservableObject {
     private var countdownPlayed: Double?
     private var lastPosition: Double?
     private var advancing = false
+    private let kit: FetchKit
+    private let contentId: String
+    private var recommendationsAsked = false
+    /// Menu put the card away: it doesn't come back, nor show at the end (as on the Android TV).
+    private var recommendationsDismissed = false
 
     /// Set by the player: go to a position.
     var seek: (Double) -> Void = { _ in }
@@ -113,11 +122,15 @@ final class PlayerExtrasModel: ObservableObject {
     var playNext: (EpisodeSummary, Bool) -> Void = { _, _ in }
     /// Set by whoever opened the player: close it (the sleep timer ran out).
     var close: () -> Void = {}
+    /// Set by whoever opened the player: close it and show these recommendations in its place.
+    var recommend: ([PostPlaySummary]) -> Void = { _ in }
 
     /// [mayAutoplay] false asks "Are you still watching?" when this episode ends instead of
     /// going on (the synced count of episodes in a row, or a kids profile's cap, was reached).
     init(kit: FetchKit, contentId: String, videoId: String, mayAutoplay: Bool = true) {
         let settings = kit.playerExtras()
+        self.kit = kit
+        self.contentId = contentId
         next = kit.nextEpisode(contentId: contentId, videoId: videoId)
         autoPlay = settings.autoPlayNextEpisode && mayAutoplay
         asksStillWatching = settings.autoPlayNextEpisode && !mayAutoplay
@@ -176,12 +189,44 @@ final class PlayerExtrasModel: ObservableObject {
             show(note: moment.autoSkipNote)
         }
         updateUpNext(moment, played: played)
+        updateRecommendations(moment)
         updateSkipButton(moment, controlsVisible: controlsVisible)
     }
 
+    /// Looks the recommendations up ahead of time, then shows the card when it's due, as on the Android TV.
+    private func updateRecommendations(_ moment: PlaybackMoment) {
+        if moment.postPlayPrefetch, !recommendationsAsked {
+            recommendationsAsked = true
+            let kit = self.kit
+            let contentId = self.contentId
+            Task { [weak self] in
+                let found = (try? await kit.loadPostPlay(contentId: contentId)) ?? []
+                self?.recommendations = found
+            }
+        }
+        // Seeking back before the card's time, or a sleep timer set for the title's end, takes it
+        // away until it's due again; only Menu puts it aside for good.
+        let due = moment.postPlay && !recommendations.isEmpty && !recommendationsDismissed && !SleepTimer.shared.stopsAtEndOfTitle
+        if recommending != due { recommending = due }
+    }
+
+    /// The card was chosen: the player gives way to the recommendations.
+    func openRecommendations() {
+        guard !recommendations.isEmpty, !advancing else { return }
+        advancing = true
+        recommending = false
+        recommend(recommendations)
+    }
+
+    /// Menu on the card: back to the film.
+    func dismissRecommendations() {
+        recommendationsDismissed = true
+        recommending = false
+    }
+
     private func updateSkipButton(_ moment: PlaybackMoment, controlsVisible: Bool) {
-        // The Up Next card takes the place of Skip Ending.
-        guard moment.hasButton, upNext == nil else {
+        // The Up Next card, or the recommendation, takes the place of Skip Ending.
+        guard moment.hasButton, upNext == nil, !recommending else {
             if !moment.hasButton { buttonStart = nil }
             skipButton = nil
             return
@@ -254,6 +299,11 @@ final class PlayerExtrasModel: ObservableObject {
         }
         if next != nil, asksStillWatching {
             askStillWatching()
+            return true
+        }
+        // The end of a movie, or of a show's last aired episode: what to watch next.
+        if next == nil, !recommendations.isEmpty, !recommendationsDismissed {
+            openRecommendations()
             return true
         }
         guard next != nil, autoPlay, !upNextDismissed else { return false }
@@ -372,5 +422,142 @@ struct UpNextCard: View {
         }
         .padding(28)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+/// The recommendation card, as the end of a movie nears: the first title TMDB or Trakt suggests.
+struct RecommendationCard: View {
+    let title: PostPlaySummary
+
+    var body: some View {
+        HStack(spacing: 24) {
+            AsyncImage(url: (title.backdrop ?? title.poster).flatMap(URL.init(string:))) { image in
+                image.resizable().aspectRatio(16 / 9, contentMode: .fill)
+            } placeholder: {
+                Color.white.opacity(0.1)
+            }
+            .frame(width: 240, height: 135)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Watch next").font(.headline).foregroundStyle(.secondary)
+                Text(title.name).font(.title3.bold()).lineLimit(2)
+                Text("Select for more · Menu to keep watching").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+        }
+        .padding(28)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+/// Why TMDB suggests a title, as "Because you watched" and the card that ends a movie say it.
+func suggestionReason(kind: String, name: String) -> String {
+    switch kind {
+    case SuggestionReasons.shared.COLLECTION: return tr("Also in %@", name)
+    case SuggestionReasons.shared.DIRECTOR: return tr("Also directed by %@", name)
+    case SuggestionReasons.shared.CREATOR: return tr("Also created by %@", name)
+    case SuggestionReasons.shared.WRITER: return tr("Also written by %@", name)
+    default: return tr("Also stars %@", name)
+    }
+}
+
+/// What to watch next, full screen, once a movie (or a show's last aired episode) ends or its card
+/// is chosen, as on the Android TV: the title's backdrop, why it's suggested and its plot, with
+/// Play and Details, which open its page (Play starts it there), and the next suggestion. Menu closes.
+struct PostPlayView: View {
+    let titles: [PostPlaySummary]
+    let open: (PostPlaySummary, Bool) -> Void
+    let close: () -> Void
+
+    @State private var index = 0
+    @FocusState private var playFocused: Bool
+
+    var body: some View {
+        let title = titles[min(index, titles.count - 1)]
+        ZStack(alignment: .bottomLeading) {
+            backdrop(title)
+            details(title)
+                .padding(80)
+        }
+        .ignoresSafeArea()
+        .onAppear { playFocused = true }
+        .onExitCommand { close() }
+    }
+
+    private func backdrop(_ title: PostPlaySummary) -> some View {
+        ZStack {
+            Color.black
+            AsyncImage(url: (title.backdrop ?? title.poster).flatMap(URL.init(string:))) { image in
+                image.resizable().aspectRatio(contentMode: .fill)
+            } placeholder: {
+                Color.black
+            }
+            LinearGradient(colors: [.black.opacity(0.9), .black.opacity(0.2)], startPoint: .bottomLeading, endPoint: .topTrailing)
+        }
+        .id(title.id)
+        .transition(.opacity)
+    }
+
+    private func details(_ title: PostPlaySummary) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(caption(title)).font(.headline).foregroundStyle(.secondary)
+            if let logo = title.logo.flatMap(URL.init(string:)) {
+                AsyncImage(url: logo) { image in
+                    image.resizable().aspectRatio(contentMode: .fit)
+                } placeholder: {
+                    Text(title.name).font(.largeTitle.bold())
+                }
+                .frame(maxWidth: 560, maxHeight: 160, alignment: .leading)
+            } else {
+                Text(title.name).font(.largeTitle.bold()).lineLimit(2)
+            }
+            let facts = self.facts(title)
+            if !facts.isEmpty {
+                Text(facts).font(.callout).foregroundStyle(.secondary)
+            }
+            if let overview = title.overview {
+                Text(overview).font(.body).lineLimit(4).frame(maxWidth: 900, alignment: .leading)
+            }
+            buttons(title)
+        }
+    }
+
+    private func buttons(_ title: PostPlaySummary) -> some View {
+        HStack(spacing: 30) {
+            Button {
+                open(title, true)
+            } label: {
+                Label("Play", systemImage: "play.fill")
+            }
+            .focused($playFocused)
+            Button {
+                open(title, false)
+            } label: {
+                Label("Details", systemImage: "list.bullet.rectangle")
+            }
+            if titles.count > 1 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.3)) { index = (index + 1) % titles.count }
+                } label: {
+                    Label("Next suggestion", systemImage: "forward.end.fill")
+                }
+                Text(verbatim: "\(index + 1) / \(titles.count)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    private func caption(_ title: PostPlaySummary) -> String {
+        guard let kind = title.reasonKind, let name = title.reasonName else { return tr("Watch next") }
+        return suggestionReason(kind: kind, name: name)
+    }
+
+    private func facts(_ title: PostPlaySummary) -> String {
+        var parts: [String] = []
+        if let year = title.releaseInfo { parts.append(year) }
+        if let runtime = title.runtime { parts.append(runtime) }
+        if let rating = title.imdbRating { parts.append("IMDb \(rating)") }
+        parts.append(contentsOf: title.genres)
+        return parts.joined(separator: " · ")
     }
 }

@@ -113,6 +113,20 @@ class TmdbBecauseYouWatchedTest {
     }
 
     @Test
+    fun `the card after a title keeps a single suggestion that Home's row would drop`() = runTest {
+        val answers = mapOf(
+            "tv/7" to """{"created_by":[{"id":5,"name":"Gilligan"}]}""",
+            "tv/7/credits" to credits(),
+            "tv/7/recommendations" to """{"results":[{"id":8,"name":"Better Call Saul","media_type":"tv","first_air_date":"2015-02-08"}]}""",
+            "tv/8" to """{"created_by":[{"id":5,"name":"Gilligan"}]}""",
+            "tv/8/credits" to credits()
+        )
+        val result = service(answers).suggestions(7, "series", "en-US", today = "2026-12-17", minItems = 1)!!
+        assertEquals(listOf(8), result.items.map { it.id })
+        assertTrue(result.complete)
+    }
+
+    @Test
     fun `no key - no lookups - and the website's settings gate it`() = runTest {
         assertNull(service(emptyMap(), key = " ").suggestions(10, "movie", "en-US", "2026-12-17"))
         assertTrue(asked.isEmpty())

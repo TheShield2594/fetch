@@ -71,7 +71,7 @@ struct DiscoverView: View {
                 }
                 .padding(.horizontal, 64)
             }
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
         .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await start() }
     }

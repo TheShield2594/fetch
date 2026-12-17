@@ -46,7 +46,7 @@ struct SearchView: View {
                 .padding(.horizontal, 60)
             }
             .searchable(text: $query, prompt: "Movies and shows")
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
         // Waits for typing to pause, and a new query cancels the last search.
         .task(id: query) {

@@ -57,7 +57,7 @@ struct AddonsView: View {
                     }
                 }
             }
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
     }
 

@@ -224,5 +224,27 @@ object SuggestionReasons {
     const val CAST = "cast"
 }
 
+/**
+ * A title the card that ends a movie offers: [id] is its addon's (or TMDB's, `tmdb:`, when no
+ * addon answered); [reasonKind] and [reasonName] say why TMDB suggests it, as on "Because you
+ * watched" (none from Trakt).
+ */
+class PostPlaySummary(
+    val id: String,
+    val type: String,
+    val name: String,
+    val poster: String?,
+    val backdrop: String?,
+    val logo: String?,
+    /** The plot ("description" clashes with NSObject's in Swift). */
+    val overview: String?,
+    val releaseInfo: String?,
+    val runtime: String?,
+    val genres: List<String>,
+    val imdbRating: String?,
+    val reasonKind: String?,
+    val reasonName: String?
+)
+
 /** "Because you watched [seedName]": TMDB's titles like one the profile finished. */
 class SuggestionRow(val seedId: String, val seedName: String, val items: List<SuggestedTitle>)

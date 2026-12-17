@@ -30,6 +30,10 @@ data class PlayerExtrasSettings(
     val stillWatching: Boolean = true,
     /** 2 to 6. */
     val stillWatchingAfter: Int = 3,
+    /** A recommendation shows as a movie ends, or a show's last aired episode does. */
+    val postPlay: Boolean = true,
+    /** How much of a movie plays before it shows without credits known: 80 to 100. */
+    val postPlayMovieThresholdPercent: Int = PostPlayRules.DEFAULT_MOVIE_THRESHOLD_PERCENT,
 )
 
 /**
@@ -66,6 +70,8 @@ object SyncedPlayerExtras {
     const val ANIME_SKIP_ENABLED_KEY = "animeskip_enabled"
     const val STILL_WATCHING_KEY = "still_watching_enabled"
     const val STILL_WATCHING_AFTER_KEY = "still_watching_episode_threshold"
+    const val POST_PLAY_KEY = "post_play_recommendations_enabled"
+    const val POST_PLAY_MOVIE_THRESHOLD_KEY = "post_play_movie_threshold_percent"
 
     const val MIN_COUNTDOWN_SECONDS = 3
     const val MAX_COUNTDOWN_SECONDS = 15
@@ -108,6 +114,9 @@ object SyncedPlayerExtras {
             stillWatching = primitive(STILL_WATCHING_KEY)?.booleanOrNull ?: defaults.stillWatching,
             stillWatchingAfter = (primitive(STILL_WATCHING_AFTER_KEY)?.intOrNull ?: defaults.stillWatchingAfter)
                 .coerceIn(MIN_STILL_WATCHING_AFTER, MAX_STILL_WATCHING_AFTER),
+            postPlay = primitive(POST_PLAY_KEY)?.booleanOrNull ?: defaults.postPlay,
+            postPlayMovieThresholdPercent = (primitive(POST_PLAY_MOVIE_THRESHOLD_KEY)?.intOrNull ?: defaults.postPlayMovieThresholdPercent)
+                .coerceIn(PostPlayRules.MIN_MOVIE_THRESHOLD_PERCENT, PostPlayRules.MAX_MOVIE_THRESHOLD_PERCENT),
         )
     }
 

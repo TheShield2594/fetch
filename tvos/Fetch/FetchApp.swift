@@ -50,6 +50,8 @@ struct FetchApp: App {
 enum Route: Hashable {
     case catalog(CatalogSummary)
     case detail(type: String, id: String, name: String)
+    /// A title's page, which starts it as its Play button would (Play on the card that ends a movie).
+    case play(type: String, id: String, name: String)
     case sources(MetaDetail, videoId: String, title: String)
     /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
     case person(id: Int, name: String)
@@ -60,23 +62,55 @@ enum Route: Hashable {
 }
 
 extension View {
-    /// The destinations every tab shares.
-    func fetchRoutes() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .catalog(let catalog):
-                CatalogView(catalog: catalog)
-            case .detail(let type, let id, let name):
-                DetailView(type: type, id: id, name: name)
-            case .sources(let meta, let videoId, let title):
-                SourcesView(meta: meta, videoId: videoId, title: title)
-            case .person(let id, let name):
-                PersonView(tmdbId: id, name: name)
-            case .folder(let folder):
-                FolderView(folder: folder)
-            case .stats:
-                StatsView()
-            }
+    /// The destinations every tab shares, and [openRoute] for screens over the tab (the player)
+    /// to open one in it.
+    func fetchRoutes(_ path: Binding<NavigationPath>) -> some View {
+        let opener = OpenRoute { path.wrappedValue.append($0) }
+        return navigationDestination(for: Route.self) { route in
+            RouteView(route: route).environment(\.openRoute, opener)
         }
+        .environment(\.openRoute, opener)
+    }
+}
+
+/// A [Route]'s screen.
+private struct RouteView: View {
+    let route: Route
+
+    var body: some View {
+        switch route {
+        case .catalog(let catalog):
+            CatalogView(catalog: catalog)
+        case .detail(let type, let id, let name):
+            DetailView(type: type, id: id, name: name)
+        case .play(let type, let id, let name):
+            DetailView(type: type, id: id, name: name, playOnLoad: true)
+        case .sources(let meta, let videoId, let title):
+            SourcesView(meta: meta, videoId: videoId, title: title)
+        case .person(let id, let name):
+            PersonView(tmdbId: id, name: name)
+        case .folder(let folder):
+            FolderView(folder: folder)
+        case .stats:
+            StatsView()
+        }
+    }
+}
+
+/// Opens a [Route] in the tab's stack, from a screen covering it.
+struct OpenRoute {
+    let open: (Route) -> Void
+
+    func callAsFunction(_ route: Route) { open(route) }
+}
+
+private struct OpenRouteKey: EnvironmentKey {
+    static let defaultValue: OpenRoute? = nil
+}
+
+extension EnvironmentValues {
+    var openRoute: OpenRoute? {
+        get { self[OpenRouteKey.self] }
+        set { self[OpenRouteKey.self] = newValue }
     }
 }

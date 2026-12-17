@@ -40,7 +40,7 @@ struct CalendarView: View {
                 .padding(.horizontal, 64)
                 .padding(.vertical, 40)
             }
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
         .task(id: "\(range)-\(store.currentSlot)-\(store.isPaired)-\(store.addonsVersion)") { await load() }
     }

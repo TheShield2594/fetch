@@ -81,6 +81,11 @@ extension FetchKit {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
     }
 
+    /// How to play a YouTube trailer in Apple's player, or why it can't be (in `error`).
+    func loadTrailer(ytId: String, language: String, region: String) async throws -> TrailerSummary {
+        try await bridge { completion in self.trailer(ytId: ytId, language: language, region: region, completion: completion) }
+    }
+
     /// The addons' subtitles for one video, the profile's languages first.
     func loadAddonSubtitles(contentId: String, videoId: String, session: SubtitleSession) async throws -> [AddonSubtitleSummary] {
         try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }

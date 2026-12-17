@@ -2,7 +2,7 @@ import FetchShared
 import SwiftUI
 
 /// A movie or show: backdrop, details, MDBList ratings when the profile has them on, Play or
-/// Continue, Mark watched, the Trakt and MDBList watchlists and lists when they are connected, a
+/// Continue, Mark watched, the Trailer, the Trakt and MDBList watchlists and lists when they are connected, a
 /// show's seasons and episodes, then More like this and Trakt's comments, as on the Android TV app.
 struct DetailView: View {
     let type: String
@@ -26,6 +26,8 @@ struct DetailView: View {
     @State private var traktError: String?
     /// MDBList's ratings, in the profile's order; none while they load or when they're off.
     @State private var ratings: [RatingBadge] = []
+    /// The trailer playing, full screen.
+    @State private var trailer: TrailerItem?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -64,6 +66,9 @@ struct DetailView: View {
         }
         .sheet(item: Binding(get: { openComment.map(CommentItem.init) }, set: { openComment = $0?.comment })) { item in
             CommentSheet(comment: item.comment)
+        }
+        .fullScreenCover(item: $trailer) { item in
+            TrailerPlayer(ytId: item.ytId, title: meta?.name ?? name)
         }
         .onAppear { store.refreshProgress() }
     }
@@ -132,6 +137,14 @@ struct DetailView: View {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {
                     Label(meta.watched ? "Watched" : "Mark watched", systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
+                }
+            }
+            // The addon's first YouTube trailer, as on the Android TV (Settings > Layout turns it off).
+            if let ytId = meta.trailerIds.first, store.kit.showsTrailerButton {
+                Button {
+                    trailer = TrailerItem(ytId: ytId)
+                } label: {
+                    Label("Trailer", systemImage: "film")
                 }
             }
             if let membership {

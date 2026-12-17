@@ -247,7 +247,17 @@ If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch
 can't tell how far you got in another player, so those don't update Continue Watching.
 
-## Build it
+## Trailers
+
+A title whose addon lists a YouTube trailer (Cinemeta does for most films and shows) has a
+**Trailer** button on its page; it plays full screen in Apple's player and closes itself at the
+end. The trailer comes from YouTube without an account, through YouTube's own Apple clients, as
+on the Android TV. A trailer that's age-restricted, blocked in your country, members-only or gone
+says so; after YouTube refuses too many requests it rests for a few minutes before trying again.
+Settings › Layout › Trailer button on another device (synced through the website) hides it.
+Trailers don't count as watched. Not yet: trailers playing in place of the backdrop, and
+trailers from TMDB for titles whose addon has none.
+
 
 Needs a Mac with Xcode (with the tvOS SDK), JDK 17 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`).

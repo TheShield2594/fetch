@@ -37,7 +37,8 @@ struct EpisodePlayback: View {
         /// goes on from.
         var resumeAt: ResumePoint?
 
-        var id: String { videoId }
+        /// Another source of the same video is another player.
+        var id: String { videoId + "|" + (stream.url ?? "") }
     }
 
     var body: some View {
@@ -125,10 +126,20 @@ struct EpisodePlayback: View {
 
     private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
         let extras = PlayerExtrasModel(
-            kit: store.kit, contentId: meta.id, videoId: videoId,
+            kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId,
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
         )
+        extras.seasons = meta.seasons
         extras.close = { dismiss() }
+        extras.switchSource = { source, position in
+            // The player closes (saving where it got to and reporting the stop), then the other
+            // source opens from the same point.
+            playing = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                open(videoId: videoId, title: title, stream: source, resumeAt: ResumePoint(seconds: position, percent: 0))
+            }
+        }
         extras.recommend = { titles in
             // The player closes (saving where it got to and reporting the stop) for the page.
             recommending = titles

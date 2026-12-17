@@ -74,7 +74,9 @@ class MetaDetail(
     /** The IMDb id Trakt knows it by; null when it has none (Trakt's buttons then don't show). */
     val imdbId: String? = null,
     /** YouTube ids of the addon's trailers, best first; empty when it gave none. See [FetchKit.trailer]. */
-    val trailerIds: List<String> = emptyList()
+    val trailerIds: List<String> = emptyList(),
+    /** Its directors, writers and cast; see [FetchKit.person] for their pages. */
+    val cast: List<CastSummary> = emptyList()
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }
@@ -170,3 +172,12 @@ class ResumePoint(val seconds: Double, val percent: Double)
 
 /** Why a kids profile can't watch now: [bedtime], else today's allowance is used up. */
 class ScreenTimeBlock(val bedtime: Boolean)
+
+/**
+ * Someone on a title's page: [character] for the cast, [job] ("Director", "Writer") for the
+ * crew; [tmdbId] is 0 when the addon gave only the name.
+ */
+class CastSummary(val name: String, val character: String?, val photo: String?, val tmdbId: Int, val job: String?)
+
+/** A cast page: the person and their titles, most popular first (`tmdb:` ids). */
+class PersonSummary(val name: String, val photo: String?, val biography: String?, val credits: List<MetaSummary>)

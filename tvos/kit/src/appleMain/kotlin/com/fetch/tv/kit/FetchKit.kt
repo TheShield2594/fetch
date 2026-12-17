@@ -29,6 +29,7 @@ import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
+import com.fetch.tv.data.tmdb.TmdbPeople
 import com.fetch.tv.core.parental.ScreenTimeStatus
 import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerResult
@@ -1141,7 +1142,11 @@ class FetchKit internal constructor(
         val meta = if (ServerItemRef.isServerId(id)) {
             servers.details(currentSlot, id) ?: error("Its media server is no longer signed in, or doesn't have it any more")
         } else {
-            addons.meta(installed.values.toList(), type, id) ?: error("No addon has details for this title")
+            val addonList = installed.values.toList()
+            addons.meta(addonList, type, id)
+                // A title from a cast page is TMDB's: the addons know it by its IMDb id.
+                ?: tmdbImdbId(type, id)?.let { addons.meta(addonList, type, it) }
+                ?: error("No addon has details for this title")
         }
         val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.country, meta.imdbId)
         if (parental.filter(listOf(ref), limits()) { it }.isEmpty()) error(NOT_ON_PROFILE)
@@ -1314,6 +1319,34 @@ class FetchKit internal constructor(
             ranked.sources.firstOrNull { it.source.url != null && it.source.stream?.behaviorHints?.bingeGroup == g }?.source
         }
         return sameRelease ?: ranked.best
+    }
+
+    // --- Cast pages ---
+
+    private val people = TmdbPeople(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /**
+     * The cast page of [tmdbId] (or, when 0, of the person TMDB finds as [name]), in [language]
+     * ("en", "pt-BR"), with what the profile may not see left out of their titles. The titles
+     * have `tmdb:` ids, which [meta] opens. Needs the profile's TMDB key from the website.
+     */
+    fun person(tmdbId: Int, name: String, language: String, completion: (PersonSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val id = tmdbId.takeIf { it > 0 } ?: people.find(name) ?: error("Something went wrong")
+        val person = people.person(id, language.ifBlank { "en" }) ?: error("Something went wrong")
+        val credits = person.credits.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString()) }
+        PersonSummary(
+            name = person.name.ifBlank { name },
+            photo = person.photo,
+            biography = person.biography,
+            credits = parental.filter(credits, limits()) { it.toRef() }
+        )
+    }
+
+    /** The IMDb id of a `tmdb:` [id] from a cast page; null for any other id, or when TMDB has none. */
+    private suspend fun tmdbImdbId(type: String, id: String): String? {
+        val tmdb = id.removePrefix("tmdb:").takeIf { id.startsWith("tmdb:") }?.toIntOrNull() ?: return null
+        if (!people.isConfigured) return null
+        return people.imdbId(tmdb, type)
     }
 
     // --- Library ---
@@ -2009,9 +2042,25 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         seasons = seasons,
         watched = seasons.isEmpty() && id in watched,
         imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") },
-        trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct()
+        trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct(),
+        cast = castSummaries()
     )
 }
+
+/**
+ * The people on a title's page, as the Android TV lists them: its directors and writers, then
+ * its cast (with their characters and photos when the addon gave them, else by name).
+ */
+internal fun Meta.castSummaries(): List<CastSummary> {
+    val crew = director.map { CastSummary(it, null, null, 0, "Director") } + writer.map { CastSummary(it, null, null, 0, "Writer") }
+    val actors = castMembers.takeIf { it.isNotEmpty() }
+        ?.map { CastSummary(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.photo, it.tmdbId ?: 0, null) }
+        ?: cast.map { CastSummary(it, null, null, 0, null) }
+    val seen = HashSet<String>()
+    return (crew + actors).filter { it.name.isNotBlank() && seen.add("${it.job}|${it.name}") }.take(MAX_CAST)
+}
+
+private const val MAX_CAST = 30
 
 /** The link Fetch's player opens for this stream: a plain http(s) URL; null for anything else. */
 internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }

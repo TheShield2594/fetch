@@ -60,6 +60,10 @@ Once signed in, as on the Android TV app:
   TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
   own order or sorted by when added, release year or title, as on the Android TV.
 
+- **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
+  from TMDB (photo, biography, their movies and TV shows, most popular first), with the
+  profile's TMDB key from the website. A title opened from there is found by its IMDb id.
+
 Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows,
 editing lists from the Library, and changing the synced settings here.
 

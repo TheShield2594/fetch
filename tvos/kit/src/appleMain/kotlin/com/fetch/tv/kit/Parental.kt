@@ -58,8 +58,11 @@ internal data class TitleRef(
     /** The IMDb id TMDB is asked about; null for a title without one. */
     val imdb: String? get() = (imdbId ?: id).trim().substringBefore(':').takeIf { it.startsWith("tt") }
 
+    /** TMDB's own id, for a title from a cast page (`tmdb:123`) without an IMDb id. */
+    val tmdb: Int? get() = if (imdb == null) id.removePrefix("tmdb:").takeIf { id.startsWith("tmdb:") }?.toIntOrNull() else null
+
     /** The cache key: one per movie or show, whatever addon listed it. */
-    val key: String? get() = imdb?.let { "${if (TmdbCertifications.isSeries(type)) "series" else "movie"}:$it" }
+    val key: String? get() = (imdb ?: tmdb?.let { "tmdb:$it" })?.let { "${if (TmdbCertifications.isSeries(type)) "series" else "movie"}:$it" }
 }
 
 internal fun MetaPreview.toRef() = TitleRef(id, rawType, ageRating, country, imdbId)
@@ -156,13 +159,16 @@ internal class ParentalGate(
     /** Starts (or joins) the TMDB lookup for [ref]; null when there is nothing to look up now. */
     private fun lookup(ref: TitleRef): Deferred<CachedCertification?>? {
         val key = ref.key ?: return null
-        val imdb = ref.imdb ?: return null
+        val imdb = ref.imdb
+        val tmdbId = ref.tmdb
         if (!tmdb.isConfigured) return null
         inFlight[key]?.let { return it }
         failedAt[key]?.let { if (now() - it < RETRY_AFTER_MS) return null }
         val job = scope.async {
             val found = try {
-                lookups.withPermit { tmdb.certification(imdb, ref.type) }.toCached()
+                lookups.withPermit {
+                    if (imdb != null) tmdb.certification(imdb, ref.type) else tmdb.certificationByTmdb(tmdbId ?: 0, ref.type)
+                }.toCached()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

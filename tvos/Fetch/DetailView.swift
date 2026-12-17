@@ -91,6 +91,22 @@ struct DetailView: View {
                 if meta.isSeries {
                     seasons(meta)
                 }
+                if !meta.cast.isEmpty {
+                    PosterRow(title: tr("Cast"), items: meta.cast) { person in
+                        NavigationLink(value: Route.person(id: Int(person.tmdbId), name: person.name)) {
+                            VStack(spacing: 10) {
+                                RemoteImage(url: person.photo, placeholder: person.name)
+                                    .frame(width: 160, height: 160)
+                                    .clipShape(Circle())
+                                Text(verbatim: person.name).font(.caption).lineLimit(1)
+                                Text(verbatim: person.job.map { tr($0) } ?? person.character ?? " ")
+                                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(width: 200)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
                 if !related.isEmpty {
                     PosterRow(title: tr("More like this"), items: related) { item in
                         VStack(alignment: .leading, spacing: 10) {

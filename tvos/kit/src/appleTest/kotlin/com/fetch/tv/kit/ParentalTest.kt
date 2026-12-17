@@ -51,6 +51,13 @@ class ParentalTest {
     }
 
     @Test
+    fun `a title from a cast page is rated by its TMDB id`() = runTest {
+        val gate = gate(this, FakeTmdb())
+        val items = listOf(TitleRef("tmdb:1", "movie"), TitleRef("tmdb:2", "movie"))
+        assertEquals(listOf("tmdb:1"), gate.filter(items, pg) { it }.map { it.id })
+    }
+
+    @Test
     fun `an addon's own rating is used without asking TMDB`() = runTest {
         val tmdb = FakeTmdb()
         val gate = gate(this, tmdb)

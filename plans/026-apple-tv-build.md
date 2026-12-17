@@ -516,8 +516,11 @@ exists there.
     forced subtitles" and "Subtitles turn on" (file track first, then an addon's, forced only
     when the audio is in your language). A chosen one is loaded with `sub-add`. Apple's player
     doesn't take them: it can't add a subtitle file to a progressive stream.
-  - Not yet in mpv: thumbnails while scrubbing, swipe-distance scrubbing, frame-rate and dynamic-range
-    matching (`AVDisplayCriteria`).
+  - Frame-rate and dynamic-range matching in mpv: `video-params` and `container-fps` give
+    `AVDisplayCriteria(refreshRate:formatDescription:)` (`DisplayMatch`), reset on close; tvOS
+    applies it when Match Content is on.
+  - Not yet in mpv: thumbnails while scrubbing, swipe-distance scrubbing, HDR output (mpv
+    tone-maps to SDR; `target-colorspace-hint` needs a device check).
 - [x] **Player extras** (#1544, item 8 and the sleep timer from item 9).
   - Skip segments: the desktop's IntroDB, AniSkip and Anime-Skip clients ported to
     `commonMain` on `HttpTransport` (`data/skip`), with Simkl's anime ids (`SimklAnimeIds`, now

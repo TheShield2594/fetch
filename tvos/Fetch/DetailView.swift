@@ -941,7 +941,7 @@ final class BestMatchPreviewLookup: ObservableObject {
     private var hasSaved = false
     private var dwell: Task<Void, Never>?
     private var hold: Task<Void, Never>?
-    private var search: FetchRequest?
+    private var search: FetchShared.FetchRequest?
     private var playFocused = false
 
     /// The video Play starts changed, or the page opened: start over for it.

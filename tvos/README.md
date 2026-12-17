@@ -68,8 +68,8 @@ Once signed in, as on the Android TV app:
   addons after eight seconds, or three with Play focused, so a page you only pass through asks
   nothing. The website's "Show the pick on the Play button" setting turns it off, and with it
   the background check above (as does "Check what's ready in the background").
-- **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
-  this, and choose Not interested to stop the title coming back there. **Settings › Hidden
+- **Not interested:** hold Select on a poster in an addon's row, View all, Discover, Search or
+  More like this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows
   out of Home's addon rows and View all. Continue Watching, the library and your lists keep
   them. Both follow the profile through the website, as the Android TV's do.

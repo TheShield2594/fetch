@@ -38,24 +38,28 @@ struct DiscoverView: View {
                         .pickerStyle(.segmented)
                     }
                     if setup != nil { filterBar }
-                    if showsShelf && !trending.isEmpty {
-                        PosterRow(title: tr("Trending now"), items: trending) { meta in
+                    let shelf = visible(trending)
+                    if showsShelf && !shelf.isEmpty {
+                        PosterRow(title: tr("Trending now"), items: shelf) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
+                            .contextMenu { Button("Not interested") { store.notInterested(meta) } }
                         }
                     }
-                    if !titles.isEmpty {
+                    let shown = visible(titles)
+                    if !shown.isEmpty {
                         Text(gridHeading).font(.title3).foregroundStyle(.secondary)
                     }
                     LazyVGrid(columns: columns, spacing: 56) {
-                        ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, title in
                             NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                                 PosterLabel(name: title.name, poster: title.poster)
                             }
                             .buttonStyle(.card)
+                            .contextMenu { Button("Not interested") { store.notInterested(title) } }
                             .onAppear {
-                                if index >= titles.count - 6 { Task { await loadMore() } }
+                                if index >= shown.count - 6 { Task { await loadMore() } }
                             }
                         }
                     }
@@ -65,8 +69,14 @@ struct DiscoverView: View {
                         MessageView(message: error) { Task { await loadMore() } }
                     } else if types.isEmpty && store.phase == .ready {
                         MessageView(message: tr("Add a source with catalogs to browse them here"))
-                    } else if reachedEnd && titles.isEmpty {
+                    } else if reachedEnd && shown.isEmpty {
                         emptyState
+                    } else if shown.isEmpty && !titles.isEmpty && !reachedEnd {
+                        // Every title loaded is Not interested: no poster is left to load more
+                        // as it shows, so a button does.
+                        Button("Load more") { Task { await loadMore() } }
+                            .frame(maxWidth: .infinity)
+                            .padding()
                     }
                 }
                 .padding(.horizontal, 64)
@@ -192,6 +202,13 @@ struct DiscoverView: View {
     // MARK: - Loading
 
     /// On open, and when the addons, profile or pairing change: the types again, then the grid.
+    /// [items] without the profile's "Not interested" titles, as the Android TV's Discover.
+    /// Reads `hiddenVersion` so a title marked here leaves at once.
+    private func visible(_ items: [MetaSummary]) -> [MetaSummary] {
+        _ = store.hiddenVersion
+        return store.kit.visibleSuggestions(items: items)
+    }
+
     private func start() async {
         guard store.phase == .ready else { return }
         types = store.kit.discoverTypes()
@@ -278,12 +295,21 @@ struct DiscoverView: View {
             hideWatched: hideWatched
         )
         do {
-            let page = try await store.kit.loadDiscover(query, after: cursor)
-            guard started == generation else { return }
-            let known = Set(titles.map(\.id))
-            titles.append(contentsOf: page.titles.filter { !known.contains($0.id) })
-            cursor = page.next
-            if page.next == nil { reachedEnd = true }
+            // A page of only "Not interested" titles shows nothing to load more as it scrolls
+            // in: go on to the next, a few at most.
+            for _ in 0..<3 {
+                let page = try await store.kit.loadDiscover(query, after: cursor)
+                guard started == generation else { return }
+                let known = Set(titles.map(\.id))
+                let fresh = page.titles.filter { !known.contains($0.id) }
+                titles.append(contentsOf: fresh)
+                cursor = page.next
+                if page.next == nil {
+                    reachedEnd = true
+                    return
+                }
+                if !visible(fresh).isEmpty { return }
+            }
         } catch is CancellationError {
             return
         } catch {

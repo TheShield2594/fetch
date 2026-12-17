@@ -57,8 +57,8 @@ Once signed in, as on the Android TV app:
   profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
 
 - **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
-  Trakt and MDBList watchlists and lists while connected, and its watch history on this Apple
-  TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
+  Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
+  Completed, Dropped) while connected, and its watch history on this Apple TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
   own order or sorted by when added, release year or title, as on the Android TV.
 
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
@@ -114,7 +114,13 @@ connects its own Simkl account, alongside Trakt or instead of it. While connecte
 scrobbles to Simkl, Mark watched goes to its history, and Continue Watching takes Simkl's progress
 and Next Up when Simkl is the profile's watch progress source (or the only tracker connected); its
 watched marks always count. Simkl is read on start, after connecting, and every five minutes after
-that. Simkl's lists aren't shown yet (the Android TV app keeps them in its Library).
+that.
+
+Simkl's lists (Watching, Plan to watch, On hold, Completed, Dropped) are in the Library, as on the
+Android TV app. A title's page has a **Simkl** button (named for the list it's on) that moves it to
+another: a movie to Plan to watch or Dropped, a show to any but Completed, which Simkl fills as
+it's watched. **Remove from Simkl** asks first: Simkl takes it off its lists by clearing its watched
+history and rating there too. Titles need an IMDb id for this.
 
 The IPA has Simkl only when it was built with a Simkl client id (`SIMKL_CLIENT_ID`, below).
 

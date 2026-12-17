@@ -3,9 +3,9 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.history.ProgressFile
 
 /**
- * A list on the Library screen: one of the profile's lists on the Fetch website, Trakt or
+ * A list on the Library screen: one of the profile's lists on the Fetch website, Trakt, Simkl or
  * MDBList, or its watch history on this Apple TV. [source] is one of [LibrarySources]; [id] is
- * the list's id there ("watchlist" for a service's watchlist).
+ * the list's id there ("watchlist" for a service's watchlist, the status for Simkl's lists).
  */
 class LibraryListSummary(val source: String, val id: String, val name: String)
 
@@ -27,6 +27,7 @@ class LibraryItemSummary(
 object LibrarySources {
     const val FETCH = "fetch"
     const val TRAKT = "trakt"
+    const val SIMKL = "simkl"
     const val MDBLIST = "mdblist"
     const val HISTORY = "history"
 

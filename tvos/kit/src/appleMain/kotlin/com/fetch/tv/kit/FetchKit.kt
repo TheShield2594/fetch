@@ -461,7 +461,41 @@ class FetchKit internal constructor(
      * Disconnects the open profile from Simkl: its Simkl resume points leave Continue Watching
      * (unless another source still fills it with them). Simkl has nothing to revoke.
      */
-    fun signOutOfSimkl() = signOut(simklSync)
+    fun signOutOfSimkl() {
+        simklShelf.clear()
+        signOut(simklSync)
+    }
+
+    /** The open profile's Simkl lists, by status, as last read. */
+    private val simklShelf = ShelfKeeper(scope, simkl, now, { currentSlot }, { profileGeneration }) { tokens ->
+        SimklShelf(simkl.client.statusLists(tokens))
+    }
+
+    /** Which of Simkl's lists [id] is on, and the lists it can be moved to (titles with an IMDb id only). */
+    fun simklPlacement(type: String, id: String, completion: (SimklPlacement?, String?) -> Unit): FetchRequest = run(completion) {
+        val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
+        simklShelf.require().placement(setOf(id, imdb), type)
+    }
+
+    /**
+     * Moves [id] to Simkl's list [status] (one of [SimklStatuses]), or takes it off Simkl's lists
+     * ([status] ""), which Simkl does by clearing its watch history and rating there too, so the
+     * app asks first. Says where it is now.
+     */
+    fun setSimklStatus(type: String, id: String, name: String, status: String, completion: (SimklPlacement?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val imdb = imdbOf(id) ?: error(SIMKL_NO_IMDB)
+            require(status.isEmpty() || status in SimklStatuses.destinations(type)) { "Simkl can't move this title to $status" }
+            val kind = if (type == "movie") TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES
+            val year = metas[id]?.releaseInfo?.take(4)?.toIntOrNull()
+            val tracked = TrackedItem(imdb, kind, title = name, year = year)
+            val listed = RemoteListItem(imdb, kind, name, year, now())
+            val ids = setOf(id, imdb)
+            simklShelf.edit({ tokens ->
+                if (status.isEmpty()) simkl.client.setWatchlisted(tokens, tracked, on = false) else simkl.client.setStatus(tokens, tracked, status)
+                true
+            }, SIMKL_NO_IMDB) { it.withStatus(listed, ids, status.ifEmpty { null }) }.placement(ids, type)
+        }
 
     private fun accountOf(link: AccountLink<*>): TrackerAccountSummary? =
         link.account(currentSlot)?.let { TrackerAccountSummary(it.userName) }
@@ -816,6 +850,7 @@ class FetchKit internal constructor(
         airingChecked.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
+        simklShelf.clear()
         mdbListShelf.clear()
         sourceApplied = false
         tracker = trackerFor(slot)
@@ -1487,7 +1522,8 @@ class FetchKit internal constructor(
 
     /**
      * The Library's lists, in the Android TV's order of sources: the profile's lists on the Fetch
-     * website (while paired), its Trakt and MDBList watchlists and lists (while connected), then
+     * website (while paired), its Trakt watchlist and lists, Simkl's lists (Watching, Plan to
+     * watch, On hold, Completed, Dropped) and MDBList's watchlist and lists (while connected), then
      * its watch history here. A source that can't be read is left out.
      */
     fun libraryLists(completion: (List<LibraryListSummary>?, String?) -> Unit): FetchRequest = run(completion) {
@@ -1502,6 +1538,11 @@ class FetchKit internal constructor(
             traktShelf.get(force = false)?.let { shelf ->
                 add(LibraryListSummary(LibrarySources.TRAKT, LibrarySources.WATCHLIST, "Trakt Watchlist"))
                 shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.TRAKT, list.id.toString(), "${list.name} · Trakt")) }
+            }
+            // Simkl's lists show while it's connected, even when it couldn't be read just now:
+            // opening one says why.
+            if (simkl.account(slot) != null) {
+                SimklStatuses.ORDER.forEach { status -> add(LibraryListSummary(LibrarySources.SIMKL, status, SimklStatuses.name(status))) }
             }
             mdbListShelf.get(force = false)?.let { shelf ->
                 add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist"))
@@ -1530,6 +1571,12 @@ class FetchKit internal constructor(
                 val shelf = traktShelf.get(force = false) ?: error("Trakt isn't connected")
                 val listed = if (listId == LibrarySources.WATCHLIST) shelf.watchlist else shelf.lists.firstOrNull { it.first.id.toString() == listId }?.second.orEmpty()
                 listed.map {
+                    libraryItem(it.imdbId, if (it.type == TrackedItem.TYPE_MOVIE) "movie" else "series", it.title, it.poster, it.year, it.addedAtEpochMs)
+                }
+            }
+            LibrarySources.SIMKL -> {
+                val shelf = simklShelf.get(force = false) ?: error("Simkl isn't connected")
+                shelf.byStatus[listId].orEmpty().map {
                     libraryItem(it.imdbId, if (it.type == TrackedItem.TYPE_MOVIE) "movie" else "series", it.title, it.poster, it.year, it.addedAtEpochMs)
                 }
             }
@@ -2315,6 +2362,7 @@ class FetchKit internal constructor(
         const val SHELF_RETRY_MS = 60 * 1000L
 
         const val NO_IMDB = "Trakt only knows titles with an IMDb id"
+        const val SIMKL_NO_IMDB = "Simkl's lists here take titles with an IMDb id"
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"

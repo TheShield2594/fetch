@@ -134,6 +134,12 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// Merges the media servers' resume points into Continue Watching; true when it changed.
+    func mergeServerResume() async throws -> Bool {
+        let changed: KotlinBoolean = try await bridge { completion in self.refreshServerResume(completion: completion) }
+        return changed.boolValue
+    }
+
     /// A cast page, in this Apple TV's language.
     func loadPerson(tmdbId: Int, name: String) async throws -> PersonSummary {
         let language = Locale.preferredLanguages.first ?? "en"

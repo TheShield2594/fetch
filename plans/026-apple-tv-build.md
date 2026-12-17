@@ -558,8 +558,9 @@ exists there.
   - Settings › Media servers: Jellyfin and Emby by address, user and password; Plex by a code
     at plex.tv/link; libraries picked per server; off or removed.
   - Home gets "Recently added" for each picked library.
-  - Not yet: the servers' own resume points in Continue Watching, the transcoding quality
-    choice, library filter rows, browsing a whole library, and live TV.
+  - The servers' resume points join Continue Watching (`FetchKit.refreshServerResume`, the
+    desktop's `WatchHistory.mergeRemote`), and View all browses a whole library.
+  - Not yet: the transcoding quality choice, library filter rows, and live TV.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

@@ -211,8 +211,12 @@ on your server open from those rows and play from the server. When you stop, the
 where you got to, and marks it played when you finished. Each profile keeps its own servers; the
 sign-in is kept in the Keychain.
 
-Not yet on the Apple TV: your server's own resume points in Continue Watching, a lower-quality
-(transcoded) choice for slow links, filter rows, browsing a whole library, and live TV.
+What you were watching on your servers joins Continue Watching as Home opens (a server's resume
+point wins when it is newer than this Apple TV's, as on the desktop), and **View all** under a
+library's row browses the whole library.
+
+Not yet on the Apple TV: a lower-quality (transcoded) choice for slow links, filter rows, and live
+TV.
 
 ## Playing sources
 

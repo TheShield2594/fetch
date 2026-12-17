@@ -40,6 +40,7 @@ import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccountStore
 import com.fetch.tv.data.mediaserver.client.ServerClientInfo
 import com.fetch.tv.data.mediaserver.client.ServerKind
+import com.fetch.tv.data.mediaserver.client.ServerResume
 import com.fetch.tv.data.tracking.RemoteListItem
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.tracking.SyncedTrackingOptions
@@ -1091,6 +1092,30 @@ class FetchKit internal constructor(
     }
 
     /**
+     * Merges what the open profile was watching on its media servers into Continue Watching, as
+     * the desktop does (`WatchHistory.mergeRemote`: a server's resume point wins when it is newer
+     * than this Apple TV's, and never brings back something finished here). Titles listed by
+     * IMDb id only, as addons find them. A server that fails adds nothing. Completes with whether
+     * Continue Watching changed.
+     */
+    fun refreshServerResume(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val generation = profileGeneration
+        val resume = coroutineScope {
+            servers.enabled(slot).map { account ->
+                async {
+                    orNone { withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.client(account.kind).resume(account, SERVER_RESUME_LIMIT) }.orEmpty() }
+                        .map { it.toProgressEntry(account.kind.name.lowercase()) }
+                }
+            }.awaitAll().flatten()
+        }
+        if (resume.isEmpty() || generation != profileGeneration || slot != currentSlot) return@run false
+        val before = progress
+        update(WatchHistory.mergeRemote(progress, resume, emptySet()))
+        progress != before
+    }
+
+    /**
      * Tells the media server that [streamUrl] (a source from one) stopped playing at [positionMs]
      * of [durationMs], and marks it played there when it finished. Does nothing for any other source.
      */
@@ -2010,6 +2035,9 @@ class FetchKit internal constructor(
         /** The [CatalogSummary.addonId] of a media server library's row: its id is `<account>|<library>`. */
         const val SERVER_CATALOG = "mediaserver"
 
+        /** Resume points read from each media server, as on the desktop. */
+        const val SERVER_RESUME_LIMIT = 30
+
         /** Titles per page of a media server library. */
         const val SERVER_PAGE = 50
 
@@ -2165,5 +2193,25 @@ internal fun ProgressEntry.toProgressSummary(): ProgressSummary {
         label = label,
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
         else (remotePercent?.toDouble() ?: 0.0) / 100.0
+    )
+}
+
+/** A media server's resume point as a Continue Watching entry, as the desktop's `ServersState.resume` makes it. */
+internal fun ServerResume.toProgressEntry(source: String): ProgressEntry {
+    val episodeId = if (season != null && episode != null) "$imdbId:$season:$episode" else null
+    return ProgressEntry(
+        contentId = imdbId,
+        contentType = type,
+        name = name,
+        poster = poster,
+        backdrop = backdrop,
+        videoId = episodeId ?: imdbId,
+        season = season,
+        episode = episode,
+        episodeTitle = episodeTitle,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        lastWatched = lastPlayedEpochMs,
+        source = source
     )
 }

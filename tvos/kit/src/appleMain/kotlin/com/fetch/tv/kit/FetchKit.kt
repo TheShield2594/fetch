@@ -3207,11 +3207,15 @@ class FetchKit internal constructor(
 
     // --- Watch progress ---
 
-    /** Continue Watching, newest first: titles in progress and Next Up episodes that have aired. */
+    /**
+     * Continue Watching, newest first: titles in progress and Next Up episodes that have aired.
+     * A show that shuffles is marked [ProgressSummary.shuffle]; which entries show is unchanged.
+     */
     fun continueWatching(): List<ProgressSummary> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
         val rows = WatchHistory.continueWatchingRows(progress, today, showUnaired = false, sort = ContinueWatchingSortMode.DEFAULT)
-            .first.map { it.toProgressSummary() }
+            .first.map { it.toProgressSummary(shuffle = it.contentType != "movie" && it.contentId in shuffling) }
         return parental.filterNow(rows, limits())
     }
 
@@ -3891,7 +3895,7 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
     )
 }
 
-internal fun ProgressEntry.toProgressSummary(): ProgressSummary {
+internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): ProgressSummary {
     val tag = episodeTag(season, episode)
     val left = remainingLabel(this)
     val label = when {
@@ -3911,7 +3915,8 @@ internal fun ProgressEntry.toProgressSummary(): ProgressSummary {
         upNext = upNext,
         label = label,
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
-        else (remotePercent?.toDouble() ?: 0.0) / 100.0
+        else (remotePercent?.toDouble() ?: 0.0) / 100.0,
+        shuffle = shuffle
     )
 }
 

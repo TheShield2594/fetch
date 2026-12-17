@@ -32,6 +32,10 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.tmdb.TmdbPeople
+import com.fetch.tv.data.tmdb.SyncedTmdbSuggestions
+import com.fetch.tv.data.tmdb.SuggestionReason
+import com.fetch.tv.data.tmdb.TmdbSuggestion
+import com.fetch.tv.data.tmdb.TmdbBecauseYouWatched
 import com.fetch.tv.data.tmdb.TmdbTrailers
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
@@ -2202,6 +2206,73 @@ class FetchKit internal constructor(
 
     private fun today(): String = localNow().date.toString()
 
+    // --- Because you watched ---
+
+    private val suggestions = TmdbBecauseYouWatched(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /** Complete rows already built, by seed, type and language: TMDB is asked once for each. */
+    private val suggestionCache = HashMap<String, List<TmdbSuggestion>>()
+
+    /**
+     * Home's "Because you watched" rows, as the Android TV's: one for each of the last
+     * [SUGGESTION_ROWS] titles the profile finished, from TMDB's recommendations with a reason
+     * each. Only with the profile's TMDB key and its synced TMDB settings on (TMDB, and its More
+     * like this); titles already in Continue Watching and ones the profile may not see are left
+     * out. Fails quietly: no rows.
+     */
+    fun becauseYouWatched(completion: (List<SuggestionRow>?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
+        if (!settings.enabled || !suggestions.isConfigured) return@run emptyList()
+        val generation = profileGeneration
+        val seeds = progress.finished.filter { it.name.isNotBlank() }.distinctBy { it.contentId.lowercase() }.take(SUGGESTION_ROWS)
+        val language = TmdbTrailers.normalizeLanguage(settings.language)
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        val rows = coroutineScope {
+            seeds.map { seed ->
+                async {
+                    val type = if (TmdbCertifications.isSeries(seed.contentType)) "series" else "movie"
+                    val tmdbId = tmdbIdOf(seed.contentId, type) ?: return@async null
+                    val key = "$type:$tmdbId:$language"
+                    val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today)?.also {
+                        if (it.complete && generation == profileGeneration) suggestionCache[key] = it.items
+                    }?.items ?: return@async null
+                    seed to items
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (generation != profileGeneration) return@run emptyList()
+        // Titles in Continue Watching are one press away there (the Android TV's #815).
+        val watching = continueWatching().mapNotNull { item ->
+            val type = if (TmdbCertifications.isSeries(item.contentType)) "series" else "movie"
+            tmdbIdOf(item.contentId, type)?.let { approvalTypeKey(type, it.toString()) }
+        }.toSet()
+        rows.mapNotNull { (seed, items) ->
+            val kept = items.filter { approvalTypeKey(it.type, it.id.toString()) !in watching }
+            val metas = kept.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString()) }
+            val allowed = parental.filter(metas, limits()) { TitleRef(it.id, it.type) }.map { it.id }.toSet()
+            val shown = kept.zip(metas).filter { it.second.id in allowed }.map { (suggestion, meta) ->
+                val (kind, name) = when (val reason = suggestion.reason) {
+                    is SuggestionReason.SameCollection -> SuggestionReasons.COLLECTION to reason.name
+                    is SuggestionReason.SameDirector -> SuggestionReasons.DIRECTOR to reason.name
+                    is SuggestionReason.SameCreator -> SuggestionReasons.CREATOR to reason.name
+                    is SuggestionReason.SameWriter -> SuggestionReasons.WRITER to reason.name
+                    is SuggestionReason.SameLeadCast -> SuggestionReasons.CAST to reason.name
+                }
+                SuggestedTitle(meta, kind, name)
+            }
+            if (shown.isEmpty()) null else SuggestionRow(seed.contentId, seed.name, shown)
+        }
+    }
+
+    /** TMDB's id for [id] (an IMDb or `tmdb:` id) of [type]; null when TMDB has none. */
+    private suspend fun tmdbIdOf(id: String, type: String): Int? {
+        if (id.startsWith("tmdb:")) return id.removePrefix("tmdb:").toIntOrNull()
+        val imdb = id.takeIf { it.startsWith("tt") } ?: return null
+        val key = approvalTypeKey(type, imdb)
+        if (key in tmdbIdsOfImdb) return tmdbIdsOfImdb[key]
+        return runCatching { people.tmdbId(imdb, type) }.getOrNull().also { tmdbIdsOfImdb[key] = it }
+    }
+
     // --- Watch progress ---
 
     /** Continue Watching, newest first: titles in progress and Next Up episodes that have aired. */
@@ -2709,6 +2780,9 @@ class FetchKit internal constructor(
 
         /** Titles per page of a media server library. */
         const val SERVER_PAGE = 50
+
+        /** "Because you watched" rows: the last title finished, then the one before. */
+        const val SUGGESTION_ROWS = 2
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

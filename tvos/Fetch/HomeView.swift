@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var mdbListRows: [CatalogRow] = []
     @State private var serverRows: [CatalogRow] = []
     @State private var collections: [CollectionSummary] = []
+    @State private var suggestionRows: [SuggestionRow] = []
     @State private var error: String?
     @State private var loading = false
 
@@ -38,6 +39,14 @@ struct HomeView: View {
                                 PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                                 }
+                            }
+                        }
+                    }
+                    // "Because you watched": TMDB's picks for the last titles finished, each with why.
+                    ForEach(suggestionRows, id: \.seedId) { row in
+                        PosterRow(title: tr("Because you watched %@", row.seedName), items: row.items) { item in
+                            PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item)) {
+                                path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
                             }
                         }
                     }
@@ -82,6 +91,11 @@ struct HomeView: View {
         .task(id: store.mediaServersVersion) { await loadServers() }
         // The website doesn't version collections for the sync, so they're read again on resume too.
         .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await loadCollections() }
+        // Again when a title is finished (Continue Watching changes with it) and on resume, for the
+        // website's TMDB settings.
+        .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)-\(store.continueWatching.map(\.contentId).joined(separator: ","))") {
+            await loadSuggestions()
+        }
         .onChange(of: store.isPaired) { _, paired in
             // A folder open from the website's collections closes with the sign-out.
             if !paired { path = NavigationPath() }
@@ -128,6 +142,25 @@ struct HomeView: View {
         // What was playing on the servers joins Continue Watching, as on the desktop.
         if (try? await store.kit.mergeServerResume()) == true {
             store.refreshProgress()
+        }
+    }
+
+    /// "Because you watched" fails quietly: no rows.
+    private func loadSuggestions() async {
+        guard store.phase == .ready else { return }
+        if let loaded = try? await store.kit.loadBecauseYouWatched() {
+            suggestionRows = loaded
+        }
+    }
+
+    /// Why a title is on a "Because you watched" row, as the Android TV says it.
+    private func reason(_ item: SuggestedTitle) -> String {
+        switch item.reasonKind {
+        case SuggestionReasons.shared.COLLECTION: return tr("Also in %@", item.reasonName)
+        case SuggestionReasons.shared.DIRECTOR: return tr("Also directed by %@", item.reasonName)
+        case SuggestionReasons.shared.CREATOR: return tr("Also created by %@", item.reasonName)
+        case SuggestionReasons.shared.WRITER: return tr("Also written by %@", item.reasonName)
+        default: return tr("Also stars %@", item.reasonName)
         }
     }
 

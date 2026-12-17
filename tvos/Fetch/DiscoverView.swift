@@ -183,25 +183,11 @@ struct DiscoverView: View {
         }
     }
 
-    private func yearLabel(_ year: DiscoverYear?) -> String {
-        guard let year else { return tr("Any year") }
-        if year.from > 0 && year.from == year.to { return String(year.from) }
-        if year.from == 0 { return tr("Before %@", String(year.to + 1)) }
-        return tr("%@s", String(year.from))
-    }
+    private func yearLabel(_ year: DiscoverYear?) -> String { FilterLabels.year(year) }
 
-    private func ratingLabel(_ rating: Int) -> String {
-        rating == 0 ? tr("Any rating") : tr("%@+", String(rating))
-    }
+    private func ratingLabel(_ rating: Int) -> String { FilterLabels.rating(rating) }
 
-    private func sortLabel(_ index: Int) -> String {
-        switch index {
-        case 1: tr("Highest rated")
-        case 2: tr("Newest")
-        case 3: tr("Title A–Z")
-        default: tr("Catalog order")
-        }
-    }
+    private func sortLabel(_ index: Int) -> String { FilterLabels.sort(index) }
 
     // MARK: - Loading
 

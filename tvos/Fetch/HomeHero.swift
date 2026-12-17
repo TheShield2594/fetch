@@ -217,8 +217,7 @@ final class HeroTrailerPlayer: ObservableObject {
     func rest(on title: HeroTitle?, kit: FetchKit) async {
         stop()
         guard let title else { return }
-        let settings = kit.heroTrailer
-        guard settings.enabled else { return }
+        guard kit.heroTrailer.enabled else { return }
         try? await Task.sleep(nanoseconds: UInt64(kit.heroTrailerSettleMs) * 1_000_000)
         guard !Task.isCancelled, let ids = try? await kit.loadHeroTrailerIds(type: title.type, id: title.id) else { return }
         let language = Locale.current.language.languageCode?.identifier ?? "en"
@@ -227,7 +226,9 @@ final class HeroTrailerPlayer: ObservableObject {
             guard !Task.isCancelled else { return }
             if let link = try? await kit.loadTrailer(ytId: ytId, language: language, region: region).url,
                let url = URL(string: link) {
-                guard !Task.isCancelled else { return }
+                // Read now, not before the wait: a mute change while looking up must hold.
+                let settings = kit.heroTrailer
+                guard !Task.isCancelled, settings.enabled else { return }
                 start(url: url, muted: settings.muted)
                 return
             }

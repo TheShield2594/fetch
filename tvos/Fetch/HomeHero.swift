@@ -13,8 +13,8 @@ struct HeroTitle: Equatable {
     var facts: String
 
     var key: String { "\(type):\(id)" }
-    /// Missing art or plot the title's page can fill in.
-    var incomplete: Bool { background == nil || description == nil }
+    /// Missing art, logo or plot the title's page can fill in.
+    var incomplete: Bool { background == nil || logo == nil || description == nil }
 
     init(_ meta: MetaSummary) {
         type = meta.type
@@ -140,8 +140,11 @@ struct SpotlightRow: View {
                 }
                 .onChange(of: focused) { _, index in
                     guard let index, titles.indices.contains(index) else { return }
-                    focus(titles[index])
                     withAnimation { proxy.scrollTo(index) }
+                }
+                // The focused card's title, also when the row changes under a resting focus.
+                .onChange(of: focusedTitle) { _, title in
+                    if let title { focus(title) }
                 }
             }
         }
@@ -152,6 +155,11 @@ struct SpotlightRow: View {
             guard !Task.isCancelled, focused == index else { return }
             focused = (index + 1) % titles.count
         }
+    }
+
+    private var focusedTitle: MetaSummary? {
+        guard let index = focused, titles.indices.contains(index) else { return nil }
+        return titles[index]
     }
 
     private func card(_ meta: MetaSummary, index: Int) -> some View {

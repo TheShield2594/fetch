@@ -32,7 +32,7 @@ class TmdbTrailersKitTest {
                 if (!tmdbUp) return HttpResponse(500, "")
                 return when {
                     "find/tt1" in url -> HttpResponse(200, """{"movie_results":[{"id":11}],"tv_results":[]}""")
-                    "movie/11/videos?language=fr-FR" in url -> HttpResponse(
+                    "movie/11/videos?language=fr&" in url -> HttpResponse(
                         200,
                         """{"results":[{"iso_639_1":"fr","key":"frTrailer01","site":"YouTube","type":"Trailer","official":true},
                             {"iso_639_1":"fr","key":"addonTrail1","site":"YouTube","type":"Teaser"}]}"""
@@ -88,7 +88,7 @@ class TmdbTrailersKitTest {
         val network = Network(settings(useTrailers = true))
         val kit = kit(scope, network)
         assertEquals(listOf("frTrailer01", "addonTrail1"), trailerIds(scope, kit))
-        assertTrue(network.tmdb().any { "movie/11/videos?language=fr-FR" in it.url })
+        assertTrue(network.tmdb().any { "movie/11/videos?language=fr&" in it.url })
 
         // Kept for the session.
         val asked = network.tmdb().size

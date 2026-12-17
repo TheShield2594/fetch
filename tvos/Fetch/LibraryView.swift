@@ -50,6 +50,10 @@ struct LibraryView: View {
                         choiceMenu("Sort", Self.sorts, $sort)
                         choiceMenu("Watched", Self.watchedChoices, $watched)
                         manageButton
+                        // The website's stats page, as the Android TV's Library header has it.
+                        if store.isPaired {
+                            NavigationLink(value: Route.stats) { Text("Stats") }
+                        }
                     }
                     let shown = store.kit.arrangeLibrary(items: items, type: type, sort: sort, watched: watched)
                     if loading && items.isEmpty {

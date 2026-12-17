@@ -776,6 +776,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   machine translations, plural forms (counts read "%@ minutes" in every language), messages
   from the kit's Kotlin other than the trailer and skip ones, and an in-app language choice (the
   Apple TV sets one language for every app).
+- Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
+  in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
+  the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,
+  opened from Library). Not yet: stats worked out on the device for a profile that isn't on the
+  website (the Android TV's `LocalStatsSource`).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

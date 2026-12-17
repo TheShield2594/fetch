@@ -103,6 +103,7 @@ import com.fetch.tv.data.tracking.toProgressEntry
 import com.fetch.tv.data.tracking.trackedItem
 import com.fetch.tv.data.tracking.videoIds
 import com.fetch.tv.data.website.PairingHubClient
+import com.fetch.tv.data.website.api.WebsiteRatedTitle
 import com.fetch.tv.data.website.api.FetchWebsiteException
 import com.fetch.tv.data.website.api.FetchWebsiteProgress
 import com.fetch.tv.data.website.api.WebsiteScrobbleAction
@@ -2215,6 +2216,36 @@ class FetchKit internal constructor(
         is LocalListCollectionSource -> error("This list is kept on another device.")
     }
 
+    // --- Stats ---
+
+    /**
+     * The profile's watch statistics as the Fetch website works them out (totals, streaks,
+     * badges, the last twelve months, genres, top-rated titles), as the Android TV's Stats shows
+     * them; top-rated titles the profile may not see are left out. Needs the website.
+     */
+    fun stats(completion: (StatsSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val token = account.profileToken(profileId)
+        val (totals, detailed) = coroutineScope {
+            val totals = async { account.client.watchStats(profileId, token) }
+            val detailed = async { account.client.detailedStats(profileId, token) }
+            totals.await() to detailed.await()
+        }
+        val allowed = statsAllowed(detailed.topRated)
+        statsSummary(totals, detailed, localNow().date.year) { it.imdbId in allowed }
+    }
+
+    /** The profile's year in review for [year], from the Fetch website. */
+    fun yearInReview(year: Int, completion: (YearReviewSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val profileId = account.knownProfileId(currentSlot) ?: error(STATS_NOT_PAIRED)
+        val review = account.client.yearInReview(profileId, account.profileToken(profileId), year)
+        val allowed = statsAllowed(review.topRated)
+        yearReviewSummary(review) { it.imdbId in allowed }
+    }
+
+    private suspend fun statsAllowed(titles: List<WebsiteRatedTitle>): Set<String> =
+        parental.filter(titles, limits()) { TitleRef(it.imdbId, if (it.type == "movie") "movie" else "series") }.map { it.imdbId }.toSet()
+
     // --- Calendar ---
 
     /**
@@ -2793,6 +2824,8 @@ class FetchKit internal constructor(
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
         /** The catalog extra an addon narrows to one genre by. */
         const val GENRE_EXTRA = "genre"
+
+        const val STATS_NOT_PAIRED = "Your stats live on the Fetch website"
 
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"

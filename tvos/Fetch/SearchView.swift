@@ -26,7 +26,7 @@ struct SearchView: View {
                     } else if let error {
                         MessageView(message: error)
                     } else if rows.isEmpty && query.count >= 2 && !searching {
-                        MessageView(message: "Nothing found for “\(query)”.")
+                        MessageView(message: tr("Nothing found for “%@”.", query))
                     }
                 }
                 .padding(.horizontal, 60)

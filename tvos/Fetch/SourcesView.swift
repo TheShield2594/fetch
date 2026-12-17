@@ -27,7 +27,7 @@ struct SourcesView: View {
                 if !finished {
                     HStack(spacing: 16) {
                         ProgressView()
-                        Text("Asking your addons… \(answers.count) answered").foregroundStyle(.secondary)
+                        Text(tr("Asking your addons… %@ answered", String(answers.count))).foregroundStyle(.secondary)
                     }
                 }
                 if let best = ranked?.best {
@@ -58,7 +58,7 @@ struct SourcesView: View {
                 }
             }
             if finished && answers.allSatisfy({ $0.streams.isEmpty }) {
-                Text(answers.isEmpty ? "None of your addons offer sources for this." : "No addon found a source.")
+                Text(answers.isEmpty ? tr("None of your addons offer sources for this.") : tr("No addon found a source."))
                     .foregroundStyle(.secondary)
             }
         }
@@ -114,7 +114,7 @@ extension SourcesView {
         guard let link = stream.url else { return }
         Task {
             if !(await player.open(link)) {
-                openFailed = "\(player.name) didn't open this source."
+                openFailed = tr("%@ didn't open this source.", player.name)
             }
         }
     }
@@ -144,10 +144,10 @@ extension SourcesView {
                         Text(stream.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                     }
                     if let ruledOut = item.ruledOut {
-                        Text("Not auto-played: \(ruledOut)").font(.caption2).foregroundStyle(.secondary)
+                        Text(tr("Not auto-played: %@", ruledOut)).font(.caption2).foregroundStyle(.secondary)
                     }
                     if let reason = stream.unplayableReason {
-                        Text(reason).font(.caption2).foregroundStyle(.orange)
+                        Text(tr(reason)).font(.caption2).foregroundStyle(.orange)
                     }
                     if !onTop { strip }
                 }

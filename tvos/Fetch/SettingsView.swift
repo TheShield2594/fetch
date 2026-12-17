@@ -26,7 +26,7 @@ struct SettingsView: View {
                     if store.isPaired {
                         LabeledContent("Website", value: store.serverAddress ?? "")
                         LabeledContent("This Apple TV", value: store.pairedDeviceName ?? "")
-                        Button(syncing ? "Syncing…" : "Sync now") {
+                        Button(syncing ? tr("Syncing…") : tr("Sync now")) {
                             syncing = true
                             Task {
                                 await store.syncAccount()
@@ -42,14 +42,14 @@ struct SettingsView: View {
                         Button("Sign in to your Fetch website") { pairing = true }
                     }
                     if let error = store.syncError {
-                        Text("Last sync failed: \(error)").foregroundStyle(.secondary)
+                        Text(tr("Last sync failed: %@", error)).foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Fetch website")
                 } footer: {
                     Text(store.isPaired
-                        ? "Profiles, addons, Home layout and watch progress follow your website. Continue Watching checks it every minute."
-                        : "Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website.")
+                        ? tr("Profiles, addons, Home layout and watch progress follow your website. Continue Watching checks it every minute.")
+                        : tr("Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website."))
                 }
                 MediaServersSection()
                 TrackerSection(tracker: .trakt)

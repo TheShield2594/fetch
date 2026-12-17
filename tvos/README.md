@@ -260,12 +260,13 @@ trailers from TMDB for titles whose addon has none.
 
 ## Language
 
-Fetch follows the Apple TV's language (Settings › General › Language). Its translations are the
-Android TV app's: wherever this app says the same thing in English as the Android TV app does
-("Play", "Sources", "Continue Watching", "Skip Intro", the subtitle style names…), it uses that
-translation, in the same 37 languages. The rest is still in English, as are messages from
-addons and servers. Wording the Apple TV app has that the Android TV app doesn't, and text with
-a name or number in it ("Remove Plex?", "Season 2"), isn't translated yet.
+Fetch follows the Apple TV's language (Settings › General › Language), in the Android TV app's
+37 languages. Wherever this app says the same thing in English as the Android TV app does
+("Play", "Sources", "Skip Intro"…), it uses the Android TV app's translation. Its own wording,
+which the Android TV app doesn't have (the sign-in steps, the player's hints, media servers,
+"Remove Plex?"), is machine translated and nobody has checked it yet: corrections are welcome
+in `tvos/strings/<language>.json`. Messages from addons, servers and services stay as they
+come, mostly in English.
 
 ## Build it
 
@@ -302,6 +303,10 @@ tvos/scripts/check-kotlin.sh
 
 The translations are written by `tvos/scripts/make_strings.py`, which `build-ipa.sh` and
 `generate.sh` run before XcodeGen; `--report` lists the app's English it found no translation for.
+New wording the Android TV app doesn't have goes in `tvos/strings/source.json` (with a note for
+translators) and in every language's file there; English built from parts is a key with `%@`
+placeholders, shown with `tr("Remove %@?", name)`. `python3 -m unittest discover -s
+tvos/scripts/tests` checks every language has every string with the same placeholders.
 
 ## How it fits together
 

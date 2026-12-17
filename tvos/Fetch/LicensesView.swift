@@ -31,7 +31,7 @@ struct LicensesView: View {
     var body: some View {
         List {
             Section {
-                Text("Fetch is open source. Its source, with the build script that makes this app (tvos/build-ipa.sh), is at \(Self.fetchSource). To use a changed mpv or FFmpeg, point tvos/project.yml at your own build of MPVKit and run the script.")
+                Text(tr("Fetch is open source. Its source, with the build script that makes this app (tvos/build-ipa.sh), is at %@. To use a changed mpv or FFmpeg, point tvos/project.yml at your own build of MPVKit and run the script.", Self.fetchSource))
                     .focusable()
             }
             Section("Built with") {
@@ -64,7 +64,7 @@ private struct LicenseText: View {
 
     var body: some View {
         let text = Bundle.main.url(forResource: file, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-            ?? "The license text is missing from this build."
+            ?? tr("The license text is missing from this build.")
         let paragraphs = text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         List(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
             Text(paragraph).font(.caption).focusable()

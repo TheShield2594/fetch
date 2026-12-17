@@ -43,7 +43,7 @@ struct AddonsView: View {
                     TextField("https:// or stremio:// link", text: $link)
                         .textContentType(.URL)
                         .autocorrectionDisabled()
-                    Button(installing ? "Installing…" : "Install") {
+                    Button(installing ? tr("Installing…") : tr("Install")) {
                         installing = true
                         Task {
                             await store.install(link)
@@ -96,12 +96,12 @@ struct AddonsView: View {
 
     private var playbackFooter: String {
         let installed = ExternalPlayer.installed.map(\.name)
-        let found = installed.isEmpty ? "Neither Infuse nor VLC is installed." : "Installed: \(installed.joined(separator: ", "))."
-        return "Fetch plays MKV, MP4 and HLS sources itself. Progress in another player isn't saved to Continue Watching. " + found
+        let found = installed.isEmpty ? tr("Neither Infuse nor VLC is installed.") : tr("Installed: %@.", installed.joined(separator: ", "))
+        return tr("Fetch plays MKV, MP4 and HLS sources itself. Progress in another player isn't saved to Continue Watching.") + " " + found
     }
 
     private var versionLine: String {
         let name = Bundle.main.object(forInfoDictionaryKey: "FetchVersionName") as? String
-        return "Version \(name ?? "?") · Apple TV preview"
+        return tr("Version %@ · Apple TV preview", name ?? "?")
     }
 }

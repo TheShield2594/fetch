@@ -315,9 +315,12 @@ can't tell how far you got in another player, so those don't update Continue Wat
 
 ## Trailers
 
-A title whose addon lists a YouTube trailer (Cinemeta does for most films and shows) has a
-**Trailer** button on its page; it plays full screen in Apple's player and closes itself at the
-end. The trailer comes from YouTube without an account, through YouTube's own Apple clients, as
+A title with a YouTube trailer has a **Trailer** button on its page. As on the Android TV, the
+trailers come from TMDB first, in the profile's TMDB language (US English when that has none),
+with the profile's TMDB key from the website, then from the addon (Cinemeta lists one for most
+films and shows). Turning off Trailers in the profile's TMDB settings leaves only the addon's. If
+YouTube can't play the best one, the next is tried. It plays full screen in Apple's player and
+closes itself at the end. The trailer comes from YouTube without an account, through YouTube's own Apple clients, as
 on the Android TV. A trailer that's age-restricted, blocked in your country, members-only or gone
 says so; after YouTube refuses too many requests it rests for a few minutes before trying again.
 Settings › Layout › Trailer button on another device (synced through the website) hides it.
@@ -330,8 +333,6 @@ does too). It plays once per visit to the page. The profile's trailer settings (
 on the website or the Android TV) turn it off, change the delay, or play it behind the page
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
-
-Not yet: trailers from TMDB for titles whose addon has none.
 
 ## Language
 

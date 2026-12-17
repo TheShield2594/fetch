@@ -33,6 +33,8 @@ struct DetailView: View {
     @State private var ratings: [RatingBadge] = []
     /// The trailer playing, full screen.
     @State private var trailer: TrailerItem?
+    /// The trailers to try, best first: TMDB's, then the addon's (the addon's until TMDB answers).
+    @State private var trailerIds: [String] = []
     /// The trailer playing by itself, in place of the page or behind it.
     @StateObject private var autoTrailer = AutoTrailer()
     /// The page's first button (Continue, Play, else the Trailer) has focus: the trailer's
@@ -55,9 +57,15 @@ struct DetailView: View {
         .task { await load() }
         .onChange(of: firstButtonFocused) { _, focused in
             if focused, let meta {
-                autoTrailer.focused(kit: store.kit, ytId: meta.trailerIds.first, settings: store.kit.trailerAutoplay)
+                autoTrailer.focused(kit: store.kit, ytIds: trailerIds, settings: store.kit.trailerAutoplay)
             } else {
                 autoTrailer.interacted()
+            }
+        }
+        // TMDB's trailers can arrive after the first button got focus: the wait takes them up.
+        .onChange(of: trailerIds) { _, ids in
+            if firstButtonFocused {
+                autoTrailer.candidatesChanged(kit: store.kit, ytIds: ids, settings: store.kit.trailerAutoplay)
             }
         }
         // While it plays in place of the page, Back and Play/Pause stop it rather than act.
@@ -99,7 +107,7 @@ struct DetailView: View {
             CommentSheet(comment: item.comment)
         }
         .fullScreenCover(item: $trailer) { item in
-            TrailerPlayer(ytId: item.ytId, title: meta?.name ?? name)
+            TrailerPlayer(ytIds: item.ytIds, title: meta?.name ?? name)
         }
         .onAppear { store.refreshProgress() }
     }
@@ -223,11 +231,11 @@ struct DetailView: View {
                     Label(meta.watched ? tr("Watched") : tr("Mark watched"), systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
                 }
             }
-            // The addon's first YouTube trailer, as on the Android TV (Settings > Layout turns it off).
-            if let ytId = meta.trailerIds.first, store.kit.showsTrailerButton {
+            // TMDB's trailers, then the addon's, as on the Android TV (Settings > Layout turns it off).
+            if !trailerIds.isEmpty, store.kit.showsTrailerButton {
                 Button {
                     autoTrailer.stop()
-                    trailer = TrailerItem(ytId: ytId)
+                    trailer = TrailerItem(ytIds: trailerIds)
                 } label: {
                     Label("Trailer", systemImage: "film")
                 }
@@ -450,6 +458,11 @@ struct DetailView: View {
         do {
             let loaded = try await store.kit.loadMeta(type: type, id: id)
             meta = loaded
+            trailerIds = loaded.trailerIds
+            Task {
+                // Fails quietly: the addon's trailers stay.
+                if let ids = try? await store.kit.loadTrailerIds(contentId: loaded.id) { trailerIds = ids }
+            }
             Task { await loadTrakt(loaded) }
             if store.isPaired {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.

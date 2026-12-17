@@ -86,6 +86,11 @@ extension FetchKit {
         try await bridge { completion in self.trailer(ytId: ytId, language: language, region: region, completion: completion) }
     }
 
+    /// A title's YouTube trailers to try, best first: TMDB's (unless the profile turns them off), then the addon's.
+    func loadTrailerIds(contentId: String) async throws -> [String] {
+        try await bridge { completion in self.trailerIds(contentId: contentId, completion: completion) }
+    }
+
     /// The addons' subtitles for one video, the profile's languages first.
     func loadAddonSubtitles(contentId: String, videoId: String, session: SubtitleSession) async throws -> [AddonSubtitleSummary] {
         try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }

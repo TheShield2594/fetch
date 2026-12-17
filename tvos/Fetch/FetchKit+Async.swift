@@ -195,6 +195,23 @@ extension FetchKit {
         try await bridge { completion in self.traktRows(completion: completion) }
     }
 
+    /// Where the title is on the profile's Fetch website watchlist and lists.
+    func loadFetchMembership(_ meta: MetaDetail) async throws -> ListMembership {
+        try await bridge { completion in self.fetchListMembership(id: meta.id, completion: completion) }
+    }
+
+    func watchlistOnFetch(_ meta: MetaDetail, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setFetchWatchlisted(type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
+    func listOnFetch(_ meta: MetaDetail, listKey: String, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setFetchListed(listKey: listKey, type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
     func loadTraktMembership(id: String) async throws -> ListMembership {
         try await bridge { completion in self.traktMembership(id: id, completion: completion) }
     }

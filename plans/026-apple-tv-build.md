@@ -594,7 +594,11 @@ exists there.
     `make_strings.py` now reuses the TV's translations of `%1$s` strings for `%@` keys.
   - A parent adding screen time at the limit (15 or 30 minutes, or no limit until midnight),
     behind the main profile's PIN, as the Android TV's `ScreenTimeLimitDialog` does.
-  - Not yet: editing collections and lists, editing other synced settings.
+  - A title's page puts it on or off the profile's website watchlist and lists (not smart
+    lists), as the Android TV's list buttons do: the kit's `WebsiteShelf`, read once every five
+    minutes and edited in place (`fetchListMembership`, `setFetchWatchlisted`, `setFetchListed`).
+  - Not yet: editing collections, creating or renaming website lists, editing other synced
+    settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

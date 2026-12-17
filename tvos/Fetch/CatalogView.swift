@@ -12,12 +12,26 @@ struct CatalogView: View {
     @State private var error: String?
     @State private var loading = false
     @State private var reachedEnd = false
+    @State private var genres: CatalogGenres?
+    /// The genre shown; nil for the catalog as Home shows it.
+    @State private var genre: String?
+    /// Bumped when the genre changes, so a page still loading for the old one is dropped.
+    @State private var generation = 0
 
     private static let hiddenPagesPerLoad = 5
     private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
 
     var body: some View {
         ScrollView {
+            if let genres, !genres.options.isEmpty {
+                genreMenu(genres)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 64)
+                    .padding(.bottom, 24)
+            }
+            if !loading && reachedEnd && titles.isEmpty && error == nil {
+                Text("No titles found").foregroundStyle(.secondary).padding()
+            }
             LazyVGrid(columns: columns, spacing: 56) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                     NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
@@ -38,19 +52,60 @@ struct CatalogView: View {
             }
         }
         .navigationTitle(catalog.name)
-        .task { await loadMore() }
+        .task {
+            if genres == nil {
+                let found = store.kit.catalogGenres(catalog: catalog)
+                genres = found
+                if found.required { genre = found.homeGenre }
+            }
+            await loadMore()
+        }
+    }
+
+    /// Genre: All genres (unless the addon needs one) and each the catalog declares, as the
+    /// Android TV's See all.
+    private func genreMenu(_ genres: CatalogGenres) -> some View {
+        Menu {
+            if !genres.required {
+                Button { choose(nil) } label: {
+                    if genre == nil { Label("All genres", systemImage: "checkmark") } else { Text("All genres") }
+                }
+            }
+            ForEach(genres.options, id: \.self) { option in
+                Button { choose(option) } label: {
+                    if option == genre { Label(option, systemImage: "checkmark") } else { Text(verbatim: option) }
+                }
+            }
+        } label: {
+            Label(genre ?? tr("All genres"), systemImage: "line.3.horizontal.decrease.circle")
+        }
+    }
+
+    private func choose(_ option: String?) {
+        guard option != genre else { return }
+        genre = option
+        generation += 1
+        titles = []
+        fetched = 0
+        reachedEnd = false
+        error = nil
+        loading = false
+        Task { await loadMore() }
     }
 
     private func loadMore() async {
         guard !loading, !reachedEnd else { return }
+        let started = generation
         loading = true
         error = nil
-        defer { loading = false }
+        defer { if started == generation { loading = false } }
         do {
             // A page the profile's limits hid entirely isn't the end: go on to the next one,
             // a few at most per scroll.
             for _ in 0..<Self.hiddenPagesPerLoad {
-                let page = try await store.kit.loadCatalog(catalog, skip: fetched)
+                let page = try await store.kit.loadCatalog(catalog, skip: fetched, genre: genre)
+                // Another genre was chosen meanwhile: this page is the old one's.
+                guard started == generation else { return }
                 if page.fetched == 0 {
                     reachedEnd = true
                     return
@@ -70,6 +125,7 @@ struct CatalogView: View {
         } catch is CancellationError {
             return
         } catch {
+            guard started == generation else { return }
             self.error = error.localizedDescription
         }
     }

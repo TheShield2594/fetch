@@ -38,6 +38,9 @@ struct HomeView: View {
             .fetchRoutes($path)
         }
         .task(id: store.addonsVersion) { await load() }
+        .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
+            Button("OK") {}
+        }
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
         .task(id: hero?.key) { await fillHero() }

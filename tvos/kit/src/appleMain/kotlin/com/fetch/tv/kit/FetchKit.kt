@@ -2439,7 +2439,9 @@ class FetchKit internal constructor(
         if (profileId == null) {
             val path = DeviceProfile.folderOf(slot) + QUEUE_FILE
             val after = edit(queueItems(slot))
-            val text = EpisodeQueue.encode(after).takeIf { after.isNotEmpty() }
+            // An empty queue is written as `[]`, not deleted: a failed delete would read back as
+            // the null it wanted, and report a save that didn't happen.
+            val text = EpisodeQueue.encode(after)
             files.write(path, text)
             return files.read(path) == text
         }

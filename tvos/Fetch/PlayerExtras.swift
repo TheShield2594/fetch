@@ -293,7 +293,7 @@ final class PlayerExtrasModel: ObservableObject {
         guard let index = queue.firstIndex(where: { $0.videoId == item.videoId }) else { return }
         removedFromQueue = [(item: item, index: index)]
         queue.remove(at: index)
-        kit.removeFromQueue(videoId: item.videoId) { [weak self] _, _ in self?.queueSaved() }
+        kit.removeFromQueue(videoId: item.videoId) { [weak self] saved, _ in self?.queueSaved(saved) }
     }
 
     /// Clear all: what the queue shows here, so Undo can put back all of it.
@@ -301,7 +301,7 @@ final class PlayerExtrasModel: ObservableObject {
         removedFromQueue = queue.enumerated().map { (item: $0.element, index: $0.offset) }
         let shown = queue.map(\.videoId)
         queue = []
-        kit.clearQueue(videoIds: shown) { [weak self] _, _ in self?.queueSaved() }
+        kit.clearQueue(videoIds: shown) { [weak self] saved, _ in self?.queueSaved(saved) }
     }
 
     /// Puts back what Remove or Clear all took out, in one change, in its order.
@@ -309,15 +309,21 @@ final class PlayerExtrasModel: ObservableObject {
         guard let first = removedFromQueue.first else { return }
         let items = removedFromQueue.map(\.item)
         removedFromQueue = []
-        kit.restoreToQueue(items: items, index: Int32(first.index)) { [weak self] _, _ in self?.queueSaved() }
+        kit.restoreToQueue(items: items, index: Int32(first.index)) { [weak self] saved, _ in self?.queueSaved(saved) }
     }
 
     func moveQueued(_ item: QueueSummary, up: Bool) {
-        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] _, _ in self?.queueSaved() }
+        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] saved, _ in self?.queueSaved(saved) }
     }
 
-    nonisolated private func queueSaved() {
-        Task { @MainActor [weak self] in self?.loadQueue() }
+    /// A queue change finished: read the queue again (a failed save shows what was kept) and
+    /// say so when it wasn't saved.
+    nonisolated private func queueSaved(_ saved: KotlinBoolean?) {
+        let ok = saved?.boolValue == true
+        Task { @MainActor [weak self] in
+            self?.loadQueue()
+            if !ok { self?.show(note: tr("Couldn't save the queue. Try again.")) }
+        }
     }
 
     /// An episode chosen in the Episodes panel: it starts as Up Next would start it, by a button press.

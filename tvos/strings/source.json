@@ -52,6 +52,7 @@
   "Couldn't play the next episode": "",
   "Couldn't reach YouTube.": "Trailer error",
   "Couldn't save that watched mark. Try again.": "Calendar: shown when marking an episode watched or unwatched failed",
+  "Couldn't save the queue. Try again.": "Play queue: shown when adding to, removing from or reordering the queue failed",
   "Dark box": "Subtitle background choice: a dark box behind the text",
   "Didn't answer": "Section heading: addons that didn't answer the search for sources",
   "Disconnect %@": "Button; %@ is a service (Trakt, Simkl, MDBList, AniList, MyAnimeList)",

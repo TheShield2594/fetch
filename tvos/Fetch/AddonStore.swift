@@ -493,8 +493,14 @@ final class AddonStore: ObservableObject {
         return kit.queue()
     }
 
+    /// Adding to the queue from Home didn't save; Home says so.
+    @Published var queueSaveFailed = false
+
     func addToQueue(_ item: ProgressSummary) {
-        kit.addToQueue(item: item) { [weak self] _, _ in self?.queueSaved() }
+        kit.addToQueue(item: item) { [weak self] saved, _ in
+            let ok = saved?.boolValue == true
+            self?.queueSaved { [weak self] in if !ok { self?.queueSaveFailed = true } }
+        }
     }
 
     /// A video started: out of the queue. [then] runs once the change is in.

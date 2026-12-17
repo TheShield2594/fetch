@@ -27,6 +27,8 @@ struct MPVPlayer: View {
     @State private var hideTask: Task<Void, Never>?
     /// The audio and subtitle panel is open, with mpv's tracks (and a choice just made, until mpv's list shows it).
     @State private var tracks: [MPVTrack]?
+    /// The Sources and Episodes panel is open (Up), as the Android TV's side panels.
+    @State private var switching = false
     @FocusState private var focus: Focus?
     /// Scrubbing while paused: where playback will go on, until it is confirmed or cancelled.
     @State private var scrubTarget: Double?
@@ -64,7 +66,7 @@ struct MPVPlayer: View {
             if state.buffering {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if tracks == nil && (controlsVisible || state.paused) {
+            if !panelOpen && (controlsVisible || state.paused) {
                 controls
                     .transition(.opacity)
             }
@@ -72,9 +74,13 @@ struct MPVPlayer: View {
                 trackPanel(tracks)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if switching {
+                switchPanel
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .overlay(alignment: .bottomTrailing) {
-            if tracks == nil && scrubTarget == nil {
+            if !panelOpen && scrubTarget == nil {
                 Group {
                     if let next = extras.next, let left = extras.stillWatching {
                         StillWatchingCard(episode: next, secondsLeft: left)
@@ -107,26 +113,29 @@ struct MPVPlayer: View {
         .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
         .animation(.easeInOut(duration: 0.25), value: extras.recommending)
         .background(Color.black)
-        .focusable(tracks == nil)
+        .focusable(!panelOpen)
         .focused($focus, equals: .player)
         .onPlayPauseCommand {
             playOrConfirm()
         }
         .onMoveCommand { direction in
-            guard tracks == nil else { return }
+            guard !panelOpen else { return }
             switch direction {
             // Paused, left and right scrub (further the faster they come); playing, they skip.
             case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
             case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
-            case .down, .up:
+            case .down:
                 scrubTarget = nil
                 openTracks()
+            case .up:
+                scrubTarget = nil
+                openSwitcher()
             default: break
             }
             poke()
         }
         .onTapGesture {
-            guard tracks == nil else { return }
+            guard !panelOpen else { return }
             // Select presses what's on screen: Up Next, then Skip; otherwise play and pause.
             if extras.stillWatching != nil {
                 extras.keepWatching()
@@ -143,6 +152,8 @@ struct MPVPlayer: View {
         .onExitCommand {
             if tracks != nil {
                 closeTracks()
+            } else if switching {
+                closeSwitcher()
             } else if extras.stillWatching != nil {
                 extras.stopWatching()
             } else if scrubTarget != nil {
@@ -185,6 +196,129 @@ struct MPVPlayer: View {
         withAnimation { tracks = all }
         let selected = all.first { $0.kind == .audio && $0.selected } ?? all.first
         DispatchQueue.main.async { focus = .track(selected?.key ?? MPVTrack.subtitlesOffKey) }
+    }
+
+    /// Whether a panel covers the video and has the remote.
+    private var panelOpen: Bool { tracks != nil || switching }
+
+    /// Up: the other sources of this video, and the show's episodes.
+    private func openSwitcher() {
+        extras.loadSources()
+        withAnimation { switching = true }
+        let first = extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)"
+        DispatchQueue.main.async { focus = .track(first) }
+    }
+
+    /// A source row's focus key.
+    private static func sourceKey(_ index: Int) -> String { "source:\(index)" }
+
+    private func closeSwitcher() {
+        withAnimation { switching = false }
+        DispatchQueue.main.async { focus = .player }
+    }
+
+    /// The Sources column (this video's sources, best first, the playing one ticked; choosing
+    /// another plays it from here) and, for a show, the Episodes column (its seasons in turn;
+    /// choosing one starts it as Up Next would).
+    private var switchPanel: some View {
+        HStack(alignment: .top, spacing: 60) {
+            if !extras.seasons.isEmpty {
+                episodeColumn
+            }
+            sourceColumn
+        }
+        .frame(maxHeight: 620)
+        .padding(.horizontal, 80)
+        .padding(.vertical, 40)
+        .background(.ultraThinMaterial)
+        // A movie's panel has only sources, which come in after it opens: the first takes focus.
+        .onChange(of: extras.sources.isEmpty) { _, empty in
+            if !empty, extras.seasons.isEmpty, focus == nil || focus == .player {
+                focus = .track(Self.sourceKey(0))
+            }
+        }
+    }
+
+    private var episodeColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Episodes").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(extras.seasons, id: \.number) { season in
+                        Text(season.name).font(.subheadline.bold()).foregroundStyle(.secondary).padding(.top, 8)
+                        ForEach(season.episodes, id: \.id) { episode in
+                            episodeButton(episode)
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func episodeButton(_ episode: EpisodeSummary) -> some View {
+        let playing = episode.id == extras.videoId
+        return Button {
+            if playing {
+                closeSwitcher()
+            } else {
+                extras.chooseEpisode(episode)
+            }
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "checkmark").opacity(playing ? 1 : 0)
+                Text(verbatim: "\(episode.episode). \(episode.title)").lineLimit(1)
+                Spacer(minLength: 0)
+                if episode.watched {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track("episode:\(episode.id)"))
+    }
+
+    private var sourceColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sources").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(extras.sources.enumerated()), id: \.offset) { index, ranked in
+                        sourceButton(ranked.source, index: index)
+                    }
+                    if !extras.sourcesLoaded {
+                        ProgressView().padding(.top, 8)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sourceButton(_ source: StreamSummary, index: Int) -> some View {
+        let playing = source.url == url.absoluteString
+        return Button {
+            if playing {
+                closeSwitcher()
+            } else {
+                extras.chooseSource(source, at: state.position)
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 16) {
+                Image(systemName: "checkmark").opacity(playing ? 1 : 0)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: source.addonName + " · " + source.name).lineLimit(1)
+                    let chips = source.chips.prefix(5).joined(separator: " · ")
+                    if !chips.isEmpty {
+                        Text(verbatim: chips).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track(Self.sourceKey(index)))
     }
 
     private func closeTracks() {
@@ -518,7 +652,8 @@ struct MPVPlayer: View {
     private var hint: String {
         if scrubTarget != nil { return tr("Play to go there · Menu to stay") }
         if state.paused { return tr("Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles") }
-        return tr("◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer")
+        let up = extras.seasons.isEmpty ? tr("▲ Sources") : tr("▲ Sources & episodes")
+        return tr("◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer") + "  " + up
     }
 
     // MARK: - Scrubbing

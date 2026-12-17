@@ -805,6 +805,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   title's page in the tab beneath (Play starts it there, `Route.play`). Not yet: the trailer that
   plays by itself in the card, the More like this source choice (Trakt or Simkl) and MDBList
   ratings on the card, and the Simple profile switch (the Apple TV has no Simple profiles yet).
+- Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
+  `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
+  mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
+  from the same point, another episode starts as Up Next would. Not yet: the Queue panel, and
+  the source failure statuses the Android TV shows on its rows.
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

@@ -37,7 +37,8 @@ struct EpisodePlayback: View {
         /// goes on from.
         var resumeAt: ResumePoint?
 
-        var id: String { videoId }
+        /// Another source of the same video is another player.
+        var id: String { videoId + "|" + (stream.url ?? "") }
     }
 
     var body: some View {
@@ -124,11 +125,44 @@ struct EpisodePlayback: View {
     }
 
     private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
+        // The point this player opens at, read once: progress saved while it loads (a zero
+        // before the seek to it lands) can't move it, here or for a source switch.
+        let startAt = resumeAt ?? store.kit.resumePoint(videoId: videoId)
         let extras = PlayerExtrasModel(
-            kit: store.kit, contentId: meta.id, videoId: videoId,
+            kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId,
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
         )
+        extras.seasons = meta.seasons
         extras.close = { dismiss() }
+        extras.switchSource = { source, position in
+            // The player closes (saving where it got to and reporting the stop), then the other
+            // source opens from the same point.
+            // Before playback had a position, the point this player opened at still applies.
+            let from = position.map { ResumePoint(seconds: $0, percent: 0) } ?? startAt
+            playing = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                let reopen = { open(videoId: videoId, title: title, stream: source, resumeAt: from) }
+                // The sleep timer ran out during the switch: stop here.
+                if SleepTimer.shared.hasExpired {
+                    SleepTimer.shared.set(nil)
+                    dismiss()
+                    return
+                }
+                // A kids profile's limit reached by the last save: the limit screen stays, and
+                // time a parent adds plays the chosen source.
+                if blocked != nil {
+                    afterGrant = reopen
+                    return
+                }
+                if let block = store.kit.screenTimeBlock() {
+                    afterGrant = reopen
+                    blocked = block
+                    return
+                }
+                reopen()
+            }
+        }
         extras.recommend = { titles in
             // The player closes (saving where it got to and reporting the stop) for the page.
             recommending = titles
@@ -139,7 +173,7 @@ struct EpisodePlayback: View {
             Task { await playNext(next, after: stream) }
         }
         finding = nil
-        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: resumeAt)
+        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: startAt)
     }
 
     /// Closes the player and opens [title]'s page in the tab beneath; [play] starts it there, as on the Android TV.

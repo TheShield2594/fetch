@@ -294,6 +294,9 @@ In mpv:
   for every video) and timing (earlier or later by a quarter second, for this video), the
   file's chapters when it has them, the playback speed (¼× to 3×, for this video) and the sleep
   timer. ASS subtitles keep their own styling; only their size follows.
+- Up opens **Sources & episodes**, as the Android TV's side panels: this video's sources, best
+  first by your Stream Selection rules (choosing another plays it from where you are), and a
+  show's episodes by season (choosing one starts it as Up Next would). Menu closes it.
 - **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
   opens, and what they have is listed under the file's own subtitles, your languages first;
   choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the
@@ -338,7 +341,8 @@ In both players:
   on episodes in a row asks the same way, even with the setting off.
 - **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
-  transport bar's menu, and Skip and Up Next are buttons over the video.
+  transport bar's menu, beside **Sources** and a show's **Episodes**, and Skip and Up Next are
+  buttons over the video.
 
 If you have [Infuse](https://firecore.com/infuse) or VLC, Fetch can open sources in them too.
 Choose in **Addons › Playback › Play sources in**: Ask each time, Fetch, Infuse or VLC. Fetch

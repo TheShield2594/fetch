@@ -201,7 +201,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         /// Skip and Up Next as Apple's player offers them: buttons over the video (its contextual
-        /// actions), and the sleep timer in the transport bar's menu.
+        /// actions); the sources, the show's episodes and the sleep timer in the transport bar's menus.
         func attach(extras: PlayerExtrasModel, to controller: AVPlayerViewController, onEnded: @escaping () -> Void) {
             self.onEnded = onEnded
             // Built on the main thread (makeUIViewController), as every callback below runs.
@@ -215,6 +215,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                         extras.update(position: Double(now.position) / 1000, duration: Double(now.duration) / 1000, controlsVisible: false)
                     }
                 }
+                // The Sources menu fills in as the addons answer.
+                extras.loadSources()
                 extras.objectWillChange.merge(with: SleepTimer.shared.objectWillChange)
                     .receive(on: DispatchQueue.main)
                     .sink { [weak controller] _ in
@@ -253,7 +255,42 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
                 }
             let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
-            controller.transportBarCustomMenuItems = [menu]
+            var menus: [UIMenuElement] = []
+            if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
+            if let episodes = episodesMenu(extras) { menus.append(episodes) }
+            menus.append(menu)
+            controller.transportBarCustomMenuItems = menus
+        }
+
+        /// This video's other sources, best first: one plays from where this one is.
+        @MainActor
+        private static func sourcesMenu(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) -> UIMenu? {
+            guard !extras.sources.isEmpty else { return nil }
+            let playing = (controller.player?.currentItem?.asset as? AVURLAsset)?.url.absoluteString
+            let rows: [UIAction] = extras.sources.map { ranked in
+                let source = ranked.source
+                return UIAction(title: source.addonName + " · " + source.name, state: source.url == playing ? .on : .off) { [weak controller] _ in
+                    guard source.url != playing else { return }
+                    let seconds = controller?.player?.currentTime().seconds ?? 0
+                    extras.chooseSource(source, at: seconds.isFinite ? seconds : 0)
+                }
+            }
+            return UIMenu(title: tr("Sources"), image: UIImage(systemName: "list.bullet"), options: .singleSelection, children: rows)
+        }
+
+        /// The show's episodes, a menu per season: one starts as Up Next would.
+        @MainActor
+        private static func episodesMenu(_ extras: PlayerExtrasModel) -> UIMenu? {
+            guard !extras.seasons.isEmpty else { return nil }
+            let seasons: [UIMenu] = extras.seasons.map { season in
+                let rows: [UIAction] = season.episodes.map { episode in
+                    UIAction(title: "\(episode.episode). \(episode.title)", state: episode.id == extras.videoId ? .on : .off) { _ in
+                        extras.chooseEpisode(episode)
+                    }
+                }
+                return UIMenu(title: season.name, children: rows)
+            }
+            return UIMenu(title: tr("Episodes"), image: UIImage(systemName: "list.bullet.rectangle"), children: seasons)
         }
 
         func saveNow() {

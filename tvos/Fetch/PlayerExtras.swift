@@ -124,13 +124,32 @@ final class PlayerExtrasModel: ObservableObject {
     var close: () -> Void = {}
     /// Set by whoever opened the player: close it and show these recommendations in its place.
     var recommend: ([PostPlaySummary]) -> Void = { _ in }
+    /// Set by whoever opened the player: play this source of the same video from this position
+    /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
+    /// so the resume point the player opened with still applies.
+    var switchSource: (StreamSummary, Double?) -> Void = { _, _ in }
+    /// Playback of the loaded title has moved on (a zero after this is a real position).
+    private var positioned = false
+
+    /// The show's seasons, for the player's Episodes panel; empty for a movie.
+    var seasons: [SeasonSummary] = []
+    /// The video playing (a movie's id, or the episode's).
+    let videoId: String
+    /// The playing video's sources, best first, for the Sources panel: asked for when it first opens.
+    @Published private(set) var sources: [RankedSource] = []
+    /// Every addon has answered.
+    @Published private(set) var sourcesLoaded = false
+    private var sourcesAsked = false
+    private let type: String
 
     /// [mayAutoplay] false asks "Are you still watching?" when this episode ends instead of
     /// going on (the synced count of episodes in a row, or a kids profile's cap, was reached).
-    init(kit: FetchKit, contentId: String, videoId: String, mayAutoplay: Bool = true) {
+    init(kit: FetchKit, type: String, contentId: String, videoId: String, mayAutoplay: Bool = true) {
         let settings = kit.playerExtras()
         self.kit = kit
+        self.type = type
         self.contentId = contentId
+        self.videoId = videoId
         next = kit.nextEpisode(contentId: contentId, videoId: videoId)
         autoPlay = settings.autoPlayNextEpisode && mayAutoplay
         asksStillWatching = settings.autoPlayNextEpisode && !mayAutoplay
@@ -182,6 +201,8 @@ final class PlayerExtrasModel: ObservableObject {
         // Forward movement small enough to be playback, not a seek.
         let played = lastPosition.map { position - $0 }.flatMap { $0 > 0 && $0 <= 2 ? $0 : nil } ?? 0
         lastPosition = position
+        // Playback moving on means the title loaded and any seek to its resume point is done.
+        if duration > 0, played > 0 { positioned = true }
         guard let session else { return }
         let moment = session.at(positionSec: position, durationSec: duration)
         if moment.autoSkip {
@@ -216,6 +237,38 @@ final class PlayerExtrasModel: ObservableObject {
         advancing = true
         recommending = false
         recommend(recommendations)
+    }
+
+    /// Asks the addons for this video's sources again, for the Sources panel; once per playback.
+    func loadSources() {
+        guard !sourcesAsked else { return }
+        sourcesAsked = true
+        let kit = self.kit
+        let type = self.type
+        let videoId = self.videoId
+        Task { [weak self] in
+            var answers: [AddonStreams] = []
+            for await answer in kit.sources(type: type, videoId: videoId) {
+                answers.append(answer)
+                // Ranked by the profile's Stream Selection rules, as on the sources page.
+                self?.sources = kit.rankSources(answers: answers).sources.filter { $0.source.url != nil }
+            }
+            self?.sourcesLoaded = true
+        }
+    }
+
+    /// A source chosen in the Sources panel: it plays from [position] in place of this one.
+    func chooseSource(_ source: StreamSummary, at position: Double) {
+        guard !advancing, source.url != nil else { return }
+        advancing = true
+        switchSource(source, positioned ? position : nil)
+    }
+
+    /// An episode chosen in the Episodes panel: it starts as Up Next would start it, by a button press.
+    func chooseEpisode(_ episode: EpisodeSummary) {
+        guard !advancing, episode.id != videoId else { return }
+        advancing = true
+        playNext(episode, false)
     }
 
     /// Menu on the card: back to the film.

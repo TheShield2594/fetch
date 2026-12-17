@@ -799,8 +799,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   Hide watched starts on; a Trending row from the first popular or trending addon catalog sits
   over the grid while nothing narrows it. Not interested titles are left out of both, and
   holding Select on a poster offers Not interested (`visibleSuggestions`, as the Android TV's
-  `filterSuggestions`). Not yet: the filters kept per profile, the anime and channel types' TMDB
-  browsing (addons only, as on Android).
+  `filterSuggestions`). The type last browsed and each type's filters are kept per profile on the
+  device (shared `DiscoverMemory`, the Android TV's `DiscoverSelectionDataStore`; `discover.json`
+  in the profile's folder). Not yet: the anime and channel types' TMDB browsing (addons only, as
+  on Android).
 - Recommendations after a movie (done: shared `PostPlayRules`, from the Android TV's
   `PostPlayRecommendationState`, `PostPlayRecommendationTiming` and
   `PostPlayRecommendationController`, timed in `PlaybackExtras` with the synced

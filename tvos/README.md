@@ -409,7 +409,8 @@ shows come from TMDB when the profile has a TMDB key and TMDB is on in its TMDB 
 website), so **Genre**, **Year**, **Rating** and **Sort** cover the whole catalog. Other types,
 or without TMDB, merge the addons' catalogs of the type, a title from each in turn, by **Genre**.
 **Hide watched** starts on. With nothing narrowing the grid, a **Trending now** row from the first
-popular or trending addon catalog sits over it.
+popular or trending addon catalog sits over it. Discover opens on the type last browsed, with
+that type's filters as you left them, kept on this Apple TV for each profile.
 
 ## Stats
 

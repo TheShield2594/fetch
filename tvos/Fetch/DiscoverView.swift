@@ -212,17 +212,18 @@ struct DiscoverView: View {
     private func start() async {
         guard store.phase == .ready else { return }
         types = store.kit.discoverTypes()
-        if type == nil || !types.contains(type ?? "") { type = types.first }
+        // Opens on the type last browsed on this profile, as the Android TV does.
+        if let last = store.kit.discoverLastType(), types.contains(last) {
+            type = last
+        } else if type == nil || !types.contains(type ?? "") {
+            type = types.first
+        }
         await loadSetup()
     }
 
     private func chooseType(_ choice: String) {
         guard choice != type else { return }
         type = choice
-        genre = nil
-        year = nil
-        minRating = 0
-        sort = 0
         Task { await loadSetup() }
     }
 
@@ -233,6 +234,14 @@ struct DiscoverView: View {
             return
         }
         setup = try? await store.kit.loadDiscoverSetup(type: type)
+        // The type's filters as last chosen on this profile, else the defaults (Hide watched on).
+        let saved = store.kit.savedDiscoverQuery(type: type)
+        genre = saved?.genre
+        year = saved?.year.flatMap { year in setup?.years.contains(year) == true ? year : nil }
+        minRating = Int(saved?.minRating ?? 0)
+        sort = Int(saved?.sort ?? 0)
+        hideWatched = saved?.hideWatched ?? true
+        if minRating != 0, !(setup?.ratings.map(\.intValue).contains(minRating) ?? false) { minRating = 0 }
         // A genre or filter the new setup doesn't offer is dropped.
         if let genre, !(setup?.genres.contains(genre) ?? false) { self.genre = nil }
         if setup?.viaTmdb != true {
@@ -245,6 +254,11 @@ struct DiscoverView: View {
 
     /// Starts the grid over for the current type and filters, and the Trending row with it.
     private func restart() {
+        if let type {
+            store.kit.rememberDiscover(query: DiscoverQuery(
+                type: type, genre: genre, year: year, minRating: Int32(minRating), sort: Int32(sort), hideWatched: hideWatched
+            ))
+        }
         generation += 1
         titles = []
         cursor = nil

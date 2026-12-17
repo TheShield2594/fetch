@@ -585,8 +585,12 @@ exists there.
     (`TmdbCollectionSources`, now on a `TmdbRawSource`) and the source helpers it shares
     (`CollectionSources`) moved to shared `data/collections`; the kit reads folder sources as
     the desktop's `CollectionSourceResolver` does, except local lists.
+  - A source's long-press rules (prefer its addon, never its release group): the Android TV's
+    `SourceRules` moved to shared, written to the website with `DeviceAccount.editSettings`
+    (the settings read fresh and the rule applied to them, read again after a 412).
+    `make_strings.py` now reuses the TV's translations of `%1$s` strings for `%@` keys.
   - Not yet: a parent adding time, editing collections and lists, Simkl status lists, editing
-    synced settings.
+    other synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

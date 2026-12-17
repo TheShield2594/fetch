@@ -538,6 +538,37 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun aSettingsEditIsAppliedAgainToWhatChangedMeanwhile() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"}]}"""
+        var remote = """{"settings":{"a":1},"version":4}"""
+        var conflicts = 1
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/settings/tv" -> HttpResponse(200, remote)
+                "PUT /profiles/p1/settings/tv" -> if (conflicts-- > 0) {
+                    // Another device saved first.
+                    remote = """{"settings":{"a":2},"version":5}"""
+                    HttpResponse(412, """{"error":"Changed"}""")
+                } else {
+                    val sent = kotlinx.serialization.json.Json.parseToJsonElement(request.body!!) as kotlinx.serialization.json.JsonObject
+                    HttpResponse(200, """{"settings":${sent["settings"]},"version":6}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+
+        assertTrue(account.editSettings(1) { kotlinx.serialization.json.JsonObject(it + ("b" to kotlinx.serialization.json.JsonPrimitive(true))) })
+        val puts = website.sent("PUT", "/profiles/p1/settings/tv")
+        assertEquals(listOf("\"4\"", "\"5\""), puts.map { it.headers["If-Match"] })
+        assertEquals("""{"settings":{"a":2,"b":true}}""", puts.last().body)
+        assertEquals(DeviceSettings(kotlinx.serialization.json.Json.parseToJsonElement("""{"a":2,"b":true}""") as kotlinx.serialization.json.JsonObject, 6), account.settings(1))
+    }
+
+    @Test
     fun aProfilesApiKeysComeFromTheWebsiteAndLeaveWithTheSignIn() = runTest {
         paired()
         files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""

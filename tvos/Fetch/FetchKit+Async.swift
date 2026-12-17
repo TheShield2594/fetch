@@ -155,6 +155,12 @@ extension FetchKit {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
     }
 
+    /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
+    func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }
+        return saved.boolValue
+    }
+
     /// The profile's collections on the website, pinned ones first.
     func loadCollections() async throws -> [CollectionSummary] {
         try await bridge { completion in self.collections(completion: completion) }

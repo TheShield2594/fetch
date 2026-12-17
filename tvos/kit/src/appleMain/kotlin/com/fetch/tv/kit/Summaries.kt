@@ -130,6 +130,14 @@ class StreamSummary(
     internal val stream: Stream? = null
 )
 
+/** A rule from a source's long-press menu: [kind] [PREFER_ADDON] or [NEVER_GROUP], for [value]. */
+class SourceRuleSummary(val kind: String, val value: String) {
+    companion object {
+        const val PREFER_ADDON = "prefer_addon"
+        const val NEVER_GROUP = "never_group"
+    }
+}
+
 /** One source in [RankedSources.sources]. */
 class RankedSource(
     val source: StreamSummary,

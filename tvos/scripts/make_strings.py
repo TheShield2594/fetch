@@ -18,8 +18,10 @@ language's machine translation. It fills what the TV's translations leave; the T
 built from parts is written as a key with %@ placeholders ("Remove %@?"), which the app fills with
 tr(_:_:); a translation can number them (%1$@) to reorder them. Text in neither stays English.
 
-Literals with an interpolation ("Play \\(name)") and Android translations with a format specifier
-are left out: their arguments can't be matched up from here. Run by tvos/generate.sh and
+Literals with an interpolation ("Play \\(name)") are left out: their arguments can't be matched
+up from here. A literal with %@ placeholders ("Prefer %@") takes the TV's translation of the same
+English said with string or number arguments ("Prefer %1$s", "%d"), read as %@; Android text with
+any other format specifier is left out. Run by tvos/generate.sh and
 tvos/build-ipa.sh before XcodeGen, so the .lproj folders are part of the project; the output isn't
 checked in.
 """
@@ -184,16 +186,60 @@ def has_format(text):
     return re.search(r"%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[a-zA-Z@%]", text) is not None
 
 
+ANDROID_ARGUMENT = re.compile(r"%(\d+\$)?[sd]")
+
+
+def swift_format(text):
+    """Android text with string or number arguments (%s, %1$s, %d) in the app's %@ form
+    (%@, %1$@), or None when it has any other % in it."""
+    converted = ANDROID_ARGUMENT.sub(lambda m: "%" + (m.group(1) or "") + "@", text)
+    return None if re.search(r"%(?!(\d+\$)?@)", converted) else converted
+
+
+def canonical_format(text):
+    """[text] with numbered placeholders that come in order (%1$@ … %2$@) written plainly
+    (%@ … %@), so "Prefer %1$@" is the same English as "Prefer %@"."""
+    numbers = [int(n) for n in re.findall(r"%(\d+)\$@", text)]
+    if numbers and numbers == list(range(1, len(numbers) + 1)) and len(numbers) == len(PLACEHOLDER.findall(text)):
+        return re.sub(r"%\d+\$@", "%@", text)
+    return text
+
+
+def format_translations(literals, english, languages):
+    """The literals with %@ placeholders ("Prefer %@") that the TV says with %s arguments
+    ("Prefer %1$s"), in each language: {language: {literal: text}}. Exact matches only."""
+    wanted = {literal for literal in literals if PLACEHOLDER.search(literal) and swift_format(literal) == literal}
+    keys_by_english = {}
+    for key, value in english.items():
+        converted = swift_format(value) if has_format(value) else None
+        if converted is not None and PLACEHOLDER.search(converted):
+            keys_by_english.setdefault(canonical_format(converted), []).append(key)
+    result = {}
+    for language, strings in languages.items():
+        table = {}
+        for literal in sorted(wanted):
+            keys = keys_by_english.get(canonical_format(literal), [])
+            texts = [t for t in (swift_format(strings[k]) for k in keys if strings.get(k)) if t and check_translation(literal, t) is None]
+            if texts:
+                best = max(texts, key=lambda t: (texts.count(t), -texts.index(t)))
+                if best != literal:
+                    table[literal] = best
+        result[language] = table
+    return result
+
+
 def translations(literals, english, languages):
-    """For each language, the literals it translates: {language: {literal: text}}."""
+    """For each language, the literals it translates: {language: {literal: text}}. Literals
+    with %@ placeholders come from [format_translations]."""
     exact = {}
     by_loose = {}
     for key, value in english.items():
         exact.setdefault(value, []).append(key)
         by_loose.setdefault(loose(value), []).append(key)
+    formatted = format_translations(literals, english, languages)
     result = {}
     for language, strings in languages.items():
-        table = {}
+        table = dict(formatted.get(language, {}))
         for literal in sorted(literals):
             if has_format(literal):
                 continue

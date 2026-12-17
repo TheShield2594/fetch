@@ -203,7 +203,10 @@ both.
 Every addon's sources come in one list, best first by the profile's Stream Selection rules (set
 on your Fetch website; the defaults until you sign in), with **Play best match** on top. Each
 source shows what its release name says (4K, DV P8, HEVC, DD+ Atmos, size, Cached) and why
-auto-play would skip it.
+auto-play would skip it. Hold Select on a source for the Android TV's rules from it: **Prefer**
+its addon, or **Never play** its release group. They are saved in the profile's Stream Selection
+rules on the website, where the phone hub and the Android TV see them, and the list is ranked
+again at once.
 
 Your stream badges come from your Fetch website too, as on the Android TV app: the badge packs
 you imported, the size badge, the addon's logo and name, and whether badges sit above or below

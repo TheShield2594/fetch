@@ -1,11 +1,10 @@
-package com.fetch.tv.ui.screens.stream
+package com.fetch.tv.core.streams.ranking
 
-import com.fetch.tv.core.streams.ranking.StreamRankingRules
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
 import com.fetch.tv.domain.model.Stream
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class SourceRulesTest {
 
@@ -31,7 +30,7 @@ class SourceRulesTest {
     }
 
     @Test
-    fun `rules already held are not offered again, whatever their case`() {
+    fun `rules already held are not offered again - whatever their case`() {
         val rules = StreamRankingRules(preferredAddons = listOf("comet"), excludedReleaseGroups = listOf("grp"))
 
         assertEquals(emptyList<SourceRule>(), sourceRulesFor(stream("Comet", "Show.S01E01.1080p.WEB-DL-GRP"), rules))

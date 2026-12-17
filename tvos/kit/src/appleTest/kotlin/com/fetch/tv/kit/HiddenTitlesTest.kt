@@ -61,6 +61,28 @@ class HiddenTitlesTest {
     }
 
     @Test
+    fun `an edit whose save failed goes with the next and the last choice is kept`() {
+        val pending = PendingHiddenEdits()
+        val dune = title("movie", "tt1")
+        val arrival = title("movie", "tt2")
+        pending.add { HiddenTitles.hide(it, dune) }
+        // That save failed: the next one sends both, on the website's copy.
+        pending.add { HiddenTitles.hide(it, arrival) }
+        pending.add { HiddenTitles.withHideWatched(it, true) }
+        pending.add { HiddenTitles.withHideWatched(it, false) }
+        val sent = pending.toSend()
+        val website = applyHiddenEdits(JsonObject(emptyMap()), sent)
+        val read = HiddenTitles.read(website)
+        assertEquals(setOf("tt1", "tt2"), read.titles.flatMap { it.ids }.toSet())
+        assertFalse(read.hideWatched)
+        // An edit made while that save ran stays for the next one.
+        pending.add { HiddenTitles.restore(it, dune) }
+        assertFalse(pending.settled(sent.size))
+        assertEquals(1, pending.toSend().size)
+        assertTrue(pending.settled(1))
+    }
+
+    @Test
     fun `hide watched off is stored as no key`() {
         val on = HiddenTitles.withHideWatched(JsonObject(emptyMap()), true)
         assertTrue(HiddenTitles.read(on).hideWatched)

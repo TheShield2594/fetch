@@ -128,6 +128,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
@@ -867,6 +869,7 @@ class FetchKit internal constructor(
         progress = progressStore.load()
         airingChecked.clear()
         hiddenBySlot.clear()
+        hiddenPending.clear()
         homeFilterBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
@@ -2042,6 +2045,12 @@ class FetchKit internal constructor(
     /** Hidden titles changed here, by profile slot, until the website has the change (or a profile opens). */
     private val hiddenBySlot = HashMap<Int, JsonObject>()
 
+    /** Hidden-title edits not yet on the website, by profile slot. */
+    private val hiddenPending = HashMap<Int, PendingHiddenEdits>()
+
+    /** One hidden-titles save at a time, in the order made, so a quick on-then-off ends off. */
+    private val hiddenSaveLock = Mutex()
+
     /** The profile's `hidden_titles` feature: the website's while paired, else this device's. */
     private fun hiddenFeature(slot: Int = currentSlot): JsonObject = hiddenBySlot[slot]
         ?: if (account.knownProfileId(slot) != null) HiddenTitles.feature(account.settings(slot).settings)
@@ -2105,14 +2114,28 @@ class FetchKit internal constructor(
             return run(completion) { true }
         }
         hiddenBySlot[slot] = edited
-        return saveHidden(slot, edited, edit, completion)
+        hiddenPending.getOrPut(slot) { PendingHiddenEdits() }.add(edit)
+        return saveHidden(slot, completion)
     }
 
-    private fun saveHidden(slot: Int, edited: JsonObject, edit: (JsonObject) -> JsonObject, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
-        // The same edit on the website's current copy, so a change from another TV meanwhile stays.
-        val saved = account.editSettings(slot) { settings -> HiddenTitles.withFeature(settings, edit(HiddenTitles.feature(settings))) }
-        if (saved && hiddenBySlot[slot] == edited) hiddenBySlot.remove(slot)
-        saved
+    private fun saveHidden(slot: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        hiddenSaveLock.withLock {
+            val pending = hiddenPending[slot] ?: return@withLock true
+            // An earlier save already took this edit with it.
+            if (pending.isEmpty()) return@withLock true
+            val edits = pending.toSend()
+            val generation = profileGeneration
+            // Every edit not yet there, on the website's current copy, so a change from another
+            // TV meanwhile stays and one whose save failed isn't lost.
+            val saved = account.editSettings(slot) { settings ->
+                HiddenTitles.withFeature(settings, applyHiddenEdits(HiddenTitles.feature(settings), edits))
+            }
+            if (saved && generation == profileGeneration && hiddenPending[slot] === pending && pending.settled(edits.size)) {
+                hiddenPending.remove(slot)
+                hiddenBySlot.remove(slot)
+            }
+            saved
+        }
     }
 
     // --- Home filter ---

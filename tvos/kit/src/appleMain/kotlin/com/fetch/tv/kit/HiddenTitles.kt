@@ -138,3 +138,31 @@ internal object HiddenTitles {
         if (hide) JsonObject(feature + (HIDE_WATCHED to buildJsonObject { put("type", "boolean"); put("value", true) }))
         else JsonObject(feature - HIDE_WATCHED)
 }
+
+/**
+ * A profile's hidden-title edits not yet on the website, in the order they were made. A save
+ * applies all of them to the website's copy, so an edit whose save failed goes with the next one
+ * instead of being lost, and the last choice made is the one kept.
+ */
+internal class PendingHiddenEdits {
+    private val edits = ArrayList<(JsonObject) -> JsonObject>()
+
+    fun add(edit: (JsonObject) -> JsonObject) {
+        edits += edit
+    }
+
+    /** The edits to send now, in order. */
+    fun toSend(): List<(JsonObject) -> JsonObject> = edits.toList()
+
+    /** The first [sent] edits reached the website: true when none are left. */
+    fun settled(sent: Int): Boolean {
+        repeat(minOf(sent, edits.size)) { edits.removeAt(0) }
+        return edits.isEmpty()
+    }
+
+    fun isEmpty() = edits.isEmpty()
+}
+
+/** [feature] with every one of [edits] applied, in order. */
+internal fun applyHiddenEdits(feature: JsonObject, edits: List<(JsonObject) -> JsonObject>): JsonObject =
+    edits.fold(feature) { current, edit -> edit(current) }

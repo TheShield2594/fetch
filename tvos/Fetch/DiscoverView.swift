@@ -71,6 +71,12 @@ struct DiscoverView: View {
                         MessageView(message: tr("Add a source with catalogs to browse them here"))
                     } else if reachedEnd && shown.isEmpty {
                         emptyState
+                    } else if shown.isEmpty && !titles.isEmpty && !reachedEnd {
+                        // Every title loaded is Not interested: no poster is left to load more
+                        // as it shows, so a button does.
+                        Button("Load more") { Task { await loadMore() } }
+                            .frame(maxWidth: .infinity)
+                            .padding()
                     }
                 }
                 .padding(.horizontal, 64)

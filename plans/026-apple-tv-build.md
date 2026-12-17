@@ -576,6 +576,9 @@ exists there.
   - Library tab: website lists (read with `lists`/`listItems`, not through the watch tracker,
     so watch sync is unchanged), Trakt and MDBList shelves, and the watch history from
     `progress.json`; type, watched and the Android TV's sorts (`arrangeLibrary`).
+  - Cast pages: shared `TmdbPeople` (person, combined credits, search by name, a credit's
+    IMDb id) on `HttpTransport`; the detail page's cast row and `PersonView`; `tmdb:` ids
+    resolve to IMDb for the addons, and are rated by TMDB id for parental limits.
   - Not yet: a parent adding time, collections, website lists on Home, editing lists from the
     Library, Simkl status lists, editing synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device

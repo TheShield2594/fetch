@@ -41,6 +41,16 @@ class TmdbCertifications(
         val find = get(key, "find/$imdb", "external_source=imdb_id")
             ?.let { json.decodeFromString(FindResponse.serializer(), it) } ?: return null
         val tmdbId = (if (tv) find.tvResults else find.movieResults).firstOrNull()?.id ?: return null
+        return ratingOf(key, tmdbId, tv)
+    }
+
+    /** The certification of TMDB's own [tmdbId] ([type] `movie` or `series`), as [certification] picks it. */
+    suspend fun certificationByTmdb(tmdbId: Int, type: String): Certification? {
+        val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return ratingOf(key, tmdbId, isSeries(type))
+    }
+
+    private suspend fun ratingOf(key: String, tmdbId: Int, tv: Boolean): Certification? {
         val byCountry: Map<String, List<String>> = if (tv) {
             val body = get(key, "tv/$tmdbId/content_ratings") ?: return null
             json.decodeFromString(ContentRatingsResponse.serializer(), body).results
@@ -54,20 +64,7 @@ class TmdbCertifications(
         return pick(byCountry)
     }
 
-    /** GETs a TMDB path; null on 404, throws on other failures. */
-    private suspend fun get(key: String, path: String, query: String? = null): String? {
-        val bearer = isBearerToken(key)
-        val params = listOfNotNull(query, if (bearer) null else "api_key=${encode(key)}").joinToString("&")
-        val url = baseUrl.trimEnd('/') + "/" + path + if (params.isEmpty()) "" else "?$params"
-        val headers = buildMap {
-            put("Accept", "application/json")
-            if (bearer) put("Authorization", "Bearer $key")
-        }
-        val response = http.execute(HttpRequest.get(url, headers))
-        if (response.code == 404) return null
-        if (!response.isSuccessful) throw TmdbException("TMDB ${path.substringBefore('/')} returned HTTP ${response.code}")
-        return response.body
-    }
+    private suspend fun get(key: String, path: String, query: String? = null): String? = tmdbGet(http, baseUrl, key, path, query)
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.themoviedb.org/3"
@@ -82,7 +79,7 @@ class TmdbCertifications(
         /** v4 read access tokens are JWTs: three base64url segments, the header starting `eyJ`. */
         fun isBearerToken(credential: String): Boolean = credential.startsWith("eyJ") && credential.count { it == '.' } == 2
 
-        private fun encode(text: String): String = buildString {
+        internal fun encode(text: String): String = buildString {
             for (byte in text.encodeToByteArray()) {
                 val c = byte.toInt().toChar()
                 if (c.isLetterOrDigit() && c.code < 128 || c in "-._~") append(c)
@@ -140,3 +137,18 @@ private data class ContentRating(
     @SerialName("iso_3166_1") val country: String? = null,
     val rating: String? = null
 )
+
+/** GETs a TMDB [path] with [key] (a v4 token as a Bearer header, else a v3 `api_key`); null on 404, throws on other failures. */
+internal suspend fun tmdbGet(http: HttpTransport, baseUrl: String, key: String, path: String, query: String? = null): String? {
+    val bearer = TmdbCertifications.isBearerToken(key)
+    val params = listOfNotNull(query, if (bearer) null else "api_key=${TmdbCertifications.encode(key)}").joinToString("&")
+    val url = baseUrl.trimEnd('/') + "/" + path + if (params.isEmpty()) "" else "?$params"
+    val headers = buildMap {
+        put("Accept", "application/json")
+        if (bearer) put("Authorization", "Bearer $key")
+    }
+    val response = http.execute(HttpRequest.get(url, headers))
+    if (response.code == 404) return null
+    if (!response.isSuccessful) throw TmdbException("TMDB ${path.substringBefore('/')} returned HTTP ${response.code}")
+    return response.body
+}

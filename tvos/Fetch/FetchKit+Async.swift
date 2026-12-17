@@ -134,6 +134,12 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// A cast page, in this Apple TV's language.
+    func loadPerson(tmdbId: Int, name: String) async throws -> PersonSummary {
+        let language = Locale.preferredLanguages.first ?? "en"
+        return try await bridge { completion in self.person(tmdbId: Int32(tmdbId), name: name, language: language, completion: completion) }
+    }
+
     /// The Library's lists: the website's, Trakt's and MDBList's, then the watch history.
     func loadLibraryLists() async throws -> [LibraryListSummary] {
         try await bridge { completion in self.libraryLists(completion: completion) }

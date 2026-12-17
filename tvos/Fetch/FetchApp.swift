@@ -47,6 +47,8 @@ enum Route: Hashable {
     case catalog(CatalogSummary)
     case detail(type: String, id: String, name: String)
     case sources(MetaDetail, videoId: String, title: String)
+    /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
+    case person(id: Int, name: String)
 }
 
 extension View {
@@ -60,6 +62,8 @@ extension View {
                 DetailView(type: type, id: id, name: name)
             case .sources(let meta, let videoId, let title):
                 SourcesView(meta: meta, videoId: videoId, title: title)
+            case .person(let id, let name):
+                PersonView(tmdbId: id, name: name)
             }
         }
     }

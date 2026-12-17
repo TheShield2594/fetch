@@ -117,6 +117,8 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// Set by the player: go to a position.
     var seek: (Double) -> Void = { _ in }
+    /// Set by Apple's player, which draws no notes: say that a queue change didn't save.
+    var queueSaveFailed: () -> Void = {}
     /// Set by whoever opened the player: start [next]; the Bool is true when it started on its
     /// own (the countdown ran out, or the episode ended), not from a button press.
     var playNext: (EpisodeSummary, Bool) -> Void = { _, _ in }
@@ -262,6 +264,70 @@ final class PlayerExtrasModel: ObservableObject {
         guard !advancing, source.url != nil else { return }
         advancing = true
         switchSource(source, positioned ? position : nil)
+    }
+
+    // MARK: - Queue
+
+    /// The profile's play queue after what plays now (the Android TV's Queue panel).
+    @Published private(set) var queue: [QueueSummary] = []
+    /// What Remove or Clear all took out, with where it was, for Undo.
+    @Published private(set) var removedFromQueue: [(item: QueueSummary, index: Int)] = []
+    /// Set by the opener: another title (or another show's episode) from the queue starts from its page.
+    var playQueued: (QueueSummary) -> Void = { _ in }
+
+    func loadQueue() {
+        queue = kit.queue().filter { $0.videoId != videoId }
+    }
+
+    /// A queue entry chosen: this show's episode starts as Up Next would; anything else from its page.
+    func chooseQueued(_ item: QueueSummary) {
+        guard !advancing else { return }
+        if item.contentId == contentId,
+           let episode = seasons.flatMap({ $0.episodes }).first(where: { $0.id == item.videoId }) {
+            chooseEpisode(episode)
+            return
+        }
+        advancing = true
+        playQueued(item)
+    }
+
+    func removeQueued(_ item: QueueSummary) {
+        guard let index = queue.firstIndex(where: { $0.videoId == item.videoId }) else { return }
+        removedFromQueue = [(item: item, index: index)]
+        queue.remove(at: index)
+        kit.removeFromQueue(videoId: item.videoId) { [weak self] saved, _ in self?.queueSaved(saved) }
+    }
+
+    /// Clear all: what the queue shows here, so Undo can put back all of it.
+    func clearQueue() {
+        removedFromQueue = queue.enumerated().map { (item: $0.element, index: $0.offset) }
+        let shown = queue.map(\.videoId)
+        queue = []
+        kit.clearQueue(videoIds: shown) { [weak self] saved, _ in self?.queueSaved(saved) }
+    }
+
+    /// Puts back what Remove or Clear all took out, in one change, in its order.
+    func undoQueueRemoval() {
+        guard let first = removedFromQueue.first else { return }
+        let items = removedFromQueue.map(\.item)
+        removedFromQueue = []
+        kit.restoreToQueue(items: items, index: Int32(first.index)) { [weak self] saved, _ in self?.queueSaved(saved) }
+    }
+
+    func moveQueued(_ item: QueueSummary, up: Bool) {
+        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] saved, _ in self?.queueSaved(saved) }
+    }
+
+    /// A queue change finished: read the queue again (a failed save shows what was kept) and
+    /// say so when it wasn't saved.
+    nonisolated private func queueSaved(_ saved: KotlinBoolean?) {
+        let ok = saved?.boolValue == true
+        Task { @MainActor [weak self] in
+            self?.loadQueue()
+            guard !ok, let self else { return }
+            self.show(note: tr("Couldn't save the queue. Try again."))
+            self.queueSaveFailed()
+        }
     }
 
     /// An episode chosen in the Episodes panel: it starts as Up Next would start it, by a button press.

@@ -10,6 +10,8 @@ struct DetailView: View {
     let name: String
     /// Opened by Play on the card that ends a movie: the title starts as Play or Continue would.
     var playOnLoad = false
+    /// With [playOnLoad], the episode to start (from the queue) instead of the one Play would pick.
+    var playVideoId: String? = nil
 
     @EnvironmentObject private var store: AddonStore
     /// Handed on to the sources this page opens itself, for the card that ends a movie.
@@ -450,7 +452,12 @@ struct DetailView: View {
         let episodes = meta.seasons.flatMap { $0.episodes }
         let progress = store.continueWatching.first { $0.contentId == meta.id }
         let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
-        let episode = shuffled
+        let queued = playVideoId.flatMap { id in episodes.first { $0.id == id } }
+        // A queued episode the catalog no longer lists: the page stays, rather than another
+        // episode playing in its place.
+        if playVideoId != nil, queued == nil { return }
+        let episode = queued
+            ?? shuffled
             ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }
             ?? meta.seasons.first { $0.number != 0 }?.episodes.first
             ?? episodes.first

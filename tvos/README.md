@@ -305,6 +305,12 @@ In mpv:
 - Up opens **Sources & episodes**, as the Android TV's side panels: this video's sources, best
   first by your Stream Selection rules (choosing another plays it from where you are), and a
   show's episodes by season (choosing one starts it as Up Next would). Menu closes it.
+- **Queue:** the profile's play queue, shared with the Android TV through the website. Hold
+  Select on a Continue Watching card and choose **Add to queue**; the episode autoplay would
+  play next joins it at the front by itself, and what starts playing leaves it. In mpv it is a
+  third column of the Up panel (hold Select on an entry to move or remove it; Undo puts back
+  what was removed, Clear all empties it); Apple's player has a Queue menu. Choosing an entry
+  plays it: this show's episode as Up Next would, anything else from its page.
 - **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
   opens, and what they have is listed under the file's own subtitles, your languages first;
   choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the

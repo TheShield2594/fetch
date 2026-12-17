@@ -74,6 +74,8 @@ import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.SpotlightRules
+import com.fetch.tv.core.player.EpisodeQueue
+import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
@@ -886,6 +888,8 @@ class FetchKit internal constructor(
         airingChecked.clear()
         hiddenBySlot.clear()
         hiddenPending.clear()
+        queueBySlot.clear()
+        queuePending.clear()
         homeFilterBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
@@ -2395,6 +2399,143 @@ class FetchKit internal constructor(
         }
     }
 
+    // --- Play queue ---
+
+    /**
+     * The queue as changed on this device, by profile slot, until the website has every change
+     * (or a profile opens), with the website profile it belongs to: a slot whose profile was
+     * replaced doesn't read the old one's queue.
+     */
+    private val queueBySlot = HashMap<Int, Pair<String, List<EpisodeQueueItem>>>()
+
+    /** Queue edits not yet on the website, by profile slot, in the order made. */
+    private val queuePending = HashMap<Int, PendingEdits<List<EpisodeQueueItem>>>()
+
+    /** One queue save at a time, in the order made, so a Clear can't land after its Undo. */
+    private val queueSaveLock = Mutex()
+
+    private fun queueItems(slot: Int = currentSlot): List<EpisodeQueueItem> {
+        val profileId = account.knownProfileId(slot)
+            ?: return EpisodeQueue.decode(files.read(DeviceProfile.folderOf(slot) + QUEUE_FILE))
+        return queueBySlot[slot]?.takeIf { it.first == profileId }?.second
+            ?: EpisodeQueue.from(account.settings(slot).settings)
+    }
+
+    /**
+     * The profile's play queue, as the Android TV keeps it: what was added by hand from Continue
+     * Watching, and the next episode autoplay would play. Synced through the website while paired.
+     */
+    fun queue(): List<QueueSummary> = queueItems().map { it.toSummary() }
+
+    /**
+     * Changes the queue: at once on this device, and while paired in the profile's settings on the
+     * website, where every edit not yet saved is applied to the website's own copy, in order (so a
+     * change from another device stays, and one whose save failed goes with the next). Unpaired,
+     * in this device's file, read back to be sure it was kept. True once saved.
+     */
+    private suspend fun editQueue(edit: (List<EpisodeQueueItem>) -> List<EpisodeQueueItem>): Boolean {
+        val slot = currentSlot
+        val profileId = account.knownProfileId(slot)
+        if (profileId == null) {
+            val path = DeviceProfile.folderOf(slot) + QUEUE_FILE
+            val after = edit(queueItems(slot))
+            // An empty queue is written as `[]`, not deleted: a failed delete would read back as
+            // the null it wanted, and report a save that didn't happen.
+            val text = EpisodeQueue.encode(after)
+            files.write(path, text)
+            return files.read(path) == text
+        }
+        queueBySlot[slot] = profileId to edit(queueItems(slot))
+        queuePending.getOrPut(slot) { PendingEdits() }.add(edit)
+        return queueSaveLock.withLock {
+            val pending = queuePending[slot] ?: return@withLock true
+            // An earlier save already took this edit with it.
+            if (pending.isEmpty()) return@withLock true
+            val edits = pending.toSend()
+            val generation = profileGeneration
+            val saved = account.editSettings(slot) { settings ->
+                EpisodeQueue.with(settings, edits.fold(EpisodeQueue.from(settings)) { items, step -> step(items) })
+            }
+            if (saved && generation == profileGeneration && queuePending[slot] === pending && pending.settled(edits.size)) {
+                queuePending.remove(slot)
+                queueBySlot.remove(slot)
+            }
+            saved
+        }
+    }
+
+    /** Puts Continue Watching's [item] (its episode, or the movie) at the end of the queue. True once saved. */
+    fun addToQueue(item: ProgressSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val queued = EpisodeQueueItem(
+            contentId = item.contentId,
+            contentType = item.contentType,
+            videoId = item.videoId,
+            name = item.name,
+            season = item.season.takeIf { it > 0 },
+            episode = item.episode.takeIf { item.season > 0 },
+            episodeTitle = item.episodeTitle,
+            poster = item.poster,
+            backdrop = item.background,
+            addedAtMs = now()
+        )
+        editQueue { EpisodeQueue.added(it, queued) }
+    }
+
+    fun removeFromQueue(videoId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.removed(it, videoId) }
+    }
+
+    /** One place sooner ([up]) or later. */
+    fun moveInQueue(videoId: String, up: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.moved(it, videoId, up) }
+    }
+
+    /** Undo: [items], in order, back from [index] on, in one change. */
+    fun restoreToQueue(items: List<QueueSummary>, index: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { queue -> items.foldIndexed(queue) { offset, current, item -> EpisodeQueue.restored(current, item.item, index + offset) } }
+    }
+
+    /**
+     * Clear all: the entries shown ([videoIds]). One another device added meanwhile stays, so
+     * Undo can put back everything Clear all took.
+     */
+    fun clearQueue(videoIds: List<String>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { queue -> queue.filterNot { it.videoId in videoIds } }
+    }
+
+    /** A video started playing: out of the queue, as on the Android TV. */
+    fun queueStarted(videoId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.removed(it, videoId) }
+    }
+
+    /**
+     * The episode autoplay would play after this one ([next] of the show [contentId]) leads the
+     * queue, replacing autoplay's older pick for the show, as on the Android TV.
+     */
+    fun seedQueue(
+        contentId: String,
+        contentType: String,
+        name: String,
+        poster: String?,
+        backdrop: String?,
+        next: EpisodeSummary,
+        completion: (Boolean?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val seed = EpisodeQueueItem(
+            contentId = contentId,
+            contentType = contentType,
+            videoId = next.id,
+            name = name,
+            season = next.season,
+            episode = next.episode,
+            episodeTitle = next.title.takeIf { it.isNotBlank() },
+            poster = poster,
+            backdrop = backdrop,
+            addedAtMs = now()
+        )
+        editQueue { EpisodeQueue.seeded(it, seed) }
+    }
+
     // --- Home filter ---
 
     /** Home's filter chosen on this device, by profile slot, until the website has it (or a profile opens). */
@@ -3409,6 +3550,7 @@ class FetchKit internal constructor(
         const val HIDDEN_TITLES_FILE = "hidden-titles.json"
         /** Home's filter, on this device, for a profile the website doesn't have. */
         const val HOME_FILTER_FILE = "home-filter.txt"
+        const val QUEUE_FILE = "episode-queue.json"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

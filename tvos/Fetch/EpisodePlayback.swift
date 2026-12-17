@@ -24,6 +24,8 @@ struct EpisodePlayback: View {
     @State private var blocked: ScreenTimeBlock?
     /// What a parent adding time goes back to: the title, or the next episode, that was stopped.
     @State private var afterGrant: (() -> Void)?
+    /// Episodes whose start already updated the queue.
+    @State private var queueSeeded: Set<String> = []
     /// Episodes that started on their own in a row, for a kids profile's autoplay cap.
     @State private var autoplayed = 0
 
@@ -109,6 +111,15 @@ struct EpisodePlayback: View {
                 switch event {
                 case .started:
                     store.kit.playbackStarted(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    // As on the Android TV: what starts leaves the queue, and the episode autoplay
+                    // would play next leads it.
+                    // Once per episode: playing on after a pause doesn't put back a next
+                    // episode the viewer took out of the queue.
+                    guard !queueSeeded.contains(item.videoId) else { break }
+                    queueSeeded.insert(item.videoId)
+                    let extras = item.extras
+                    store.queueStarted(videoId: item.videoId) { extras.loadQueue() }
+                    if let next = extras.next { store.seedQueue(meta: meta, next: next) { extras.loadQueue() } }
                 case .paused:
                     store.kit.playbackPaused(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                 case .stopped:
@@ -167,6 +178,16 @@ struct EpisodePlayback: View {
             // The player closes (saving where it got to and reporting the stop) for the page.
             recommending = titles
             playing = nil
+        }
+        extras.playQueued = { queued in
+            let route: Route = .playVideo(type: queued.contentType, id: queued.contentId, name: queued.name, videoId: queued.videoId)
+            let opener = openRoute
+            dismiss()
+            // Once the player's cover has gone, as for a recommendation.
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                opener?.callAsFunction(route)
+            }
         }
         extras.playNext = { next, automatic in
             autoplayed = automatic ? autoplayed + 1 : 0

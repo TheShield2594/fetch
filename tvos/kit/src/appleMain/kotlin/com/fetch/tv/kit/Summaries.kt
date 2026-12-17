@@ -124,6 +124,27 @@ class TrailerAutoplaySummary(val enabled: Boolean, val delaySeconds: Int, val pl
 
 class SeasonSummary(val number: Int, val name: String, val episodes: List<EpisodeSummary>)
 
+/**
+ * A title or episode in the profile's play queue (the Android TV's, synced through the website):
+ * [subtitle] is "S2 E5 · The Title" for an episode; [season] and [episode] are 0 for a movie.
+ */
+class QueueSummary internal constructor(
+    val videoId: String,
+    val contentId: String,
+    val contentType: String,
+    val name: String,
+    val subtitle: String?,
+    val poster: String?,
+    val backdrop: String?,
+    val season: Int,
+    val episode: Int,
+    internal val item: com.fetch.tv.core.player.EpisodeQueueItem
+)
+
+internal fun com.fetch.tv.core.player.EpisodeQueueItem.toSummary() = QueueSummary(
+    videoId, contentId, contentType, name, subtitle, poster, backdrop, season ?: 0, episode ?: 0, this
+)
+
 class EpisodeSummary(
     /** The video id to ask for streams with. */
     val id: String,

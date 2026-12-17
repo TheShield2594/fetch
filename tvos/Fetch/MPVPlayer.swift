@@ -204,10 +204,16 @@ struct MPVPlayer: View {
     /// Up: the other sources of this video, and the show's episodes.
     private func openSwitcher() {
         extras.loadSources()
+        extras.loadQueue()
         withAnimation { switching = true }
         let first = extras.seasons.isEmpty ? Self.sourceKey(0) : "episode:\(extras.videoId)"
         DispatchQueue.main.async { focus = .track(first) }
     }
+
+    /// A queue row's focus key.
+    private static func queueKey(_ id: String) -> String { "queue:\(id)" }
+    /// Undo's (0) and Clear all's (1) focus keys.
+    private static func queueActionKey(_ action: Int) -> String { "queue-action:\(action)" }
 
     /// A source row's focus key.
     private static func sourceKey(_ index: Int) -> String { "source:\(index)" }
@@ -226,6 +232,9 @@ struct MPVPlayer: View {
                 episodeColumn
             }
             sourceColumn
+            if !extras.queue.isEmpty || !extras.removedFromQueue.isEmpty {
+                queueColumn
+            }
         }
         .frame(maxHeight: 620)
         .padding(.horizontal, 80)
@@ -277,6 +286,54 @@ struct MPVPlayer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .focused($focus, equals: .track("episode:\(episode.id)"))
+    }
+
+    /// The profile's play queue: Select plays an entry; holding Select moves or removes it.
+    private var queueColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Queue").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    if !extras.removedFromQueue.isEmpty {
+                        Button("Undo") { extras.undoQueueRemoval() }
+                            .focused($focus, equals: .track(Self.queueActionKey(0)))
+                    }
+                    ForEach(Array(extras.queue.enumerated()), id: \.element.videoId) { index, item in
+                        queueButton(item, index: index)
+                    }
+                    if extras.queue.count > 1 {
+                        Button("Clear all", role: .destructive) { extras.clearQueue() }
+                            .focused($focus, equals: .track(Self.queueActionKey(1)))
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func queueButton(_ item: QueueSummary, index: Int) -> some View {
+        Button {
+            extras.chooseQueued(item)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: item.name).lineLimit(1)
+                if let subtitle = item.subtitle {
+                    Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .focused($focus, equals: .track(Self.queueKey(item.videoId)))
+        .contextMenu {
+            if index > 0 {
+                Button("Move up") { extras.moveQueued(item, up: true) }
+            }
+            if index < extras.queue.count - 1 {
+                Button("Move down") { extras.moveQueued(item, up: false) }
+            }
+            Button("Remove", role: .destructive) { extras.removeQueued(item) }
+        }
     }
 
     private var sourceColumn: some View {

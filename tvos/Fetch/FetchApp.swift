@@ -52,6 +52,8 @@ enum Route: Hashable {
     case detail(type: String, id: String, name: String)
     /// A title's page, which starts it as its Play button would (Play on the card that ends a movie).
     case play(type: String, id: String, name: String)
+    /// A title's page, which starts [videoId] (an episode from the queue) as soon as it's read.
+    case playVideo(type: String, id: String, name: String, videoId: String)
     case sources(MetaDetail, videoId: String, title: String)
     /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
     case person(id: Int, name: String)
@@ -85,6 +87,8 @@ private struct RouteView: View {
             DetailView(type: type, id: id, name: name)
         case .play(let type, let id, let name):
             DetailView(type: type, id: id, name: name, playOnLoad: true)
+        case .playVideo(let type, let id, let name, let videoId):
+            DetailView(type: type, id: id, name: name, playOnLoad: true, playVideoId: videoId)
         case .sources(let meta, let videoId, let title):
             SourcesView(meta: meta, videoId: videoId, title: title)
         case .person(let id, let name):

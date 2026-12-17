@@ -265,6 +265,26 @@ internal class ScreenTimeKeeper(private val files: DeviceFiles, private val now:
         lastReport = null
     }
 
+    /**
+     * A parent added [minutes] for [slot]: to today's allowance, and past bedtime (from now, or
+     * from the end of time added before), as on the Android TV.
+     */
+    fun grant(slot: Int, minutes: Int, today: String) {
+        val day = day(slot, today)
+        save(
+            slot,
+            day.copy(
+                extraMinutes = day.extraMinutes + minutes,
+                bedtimeLiftedUntilMs = maxOf(day.bedtimeLiftedUntilMs, now()) + minutes * 60_000L
+            )
+        )
+    }
+
+    /** A parent lifted [slot]'s limits until midnight. */
+    fun unlockForDay(slot: Int, today: String) {
+        save(slot, day(slot, today).copy(unlockedForDay = true))
+    }
+
     private fun save(slot: Int, day: KidsScreenTimeDay) =
         files.write(path(slot), json.encodeToString(KidsScreenTimeDay.serializer(), day))
 

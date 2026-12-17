@@ -1576,6 +1576,23 @@ class FetchKit internal constructor(
         }
     }
 
+    /**
+     * The profile whose PIN a parent enters to add screen time, as on the Android TV: the main
+     * profile, when it has a PIN and isn't the one open. Null when no PIN is asked.
+     */
+    fun parentProfile(): ProfileSummary? =
+        account.profile(DeviceProfile.PRIMARY_SLOT)?.takeIf { it.hasPin && currentSlot != it.slot }?.toSummary()
+
+    /** A parent added [minutes] to the open profile's screen time today, and past its bedtime. */
+    fun addScreenTime(minutes: Int) {
+        screenTime.grant(currentSlot, minutes, today())
+    }
+
+    /** A parent lifted the open profile's screen-time limits until midnight. */
+    fun liftScreenTimeForToday() {
+        screenTime.unlockForDay(currentSlot, today())
+    }
+
     /** A kids profile set to stop at the limit at once, not at the end of what is playing. */
     val screenTimeHardStop: Boolean
         get() = limits().rules?.hardStop == true

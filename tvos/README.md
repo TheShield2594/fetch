@@ -53,7 +53,8 @@ Once signed in, as on the Android TV app:
   as unrated, which the profile's "allow unrated" decides. A kids profile follows its rules from
   the website: approved titles (their own rows, and the only titles with "approved titles only"),
   the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
-  the title, and the cap on episodes autoplayed in a row.
+  the title, and the cap on episodes autoplayed in a row. At the limit, a parent (with the main
+  profile's PIN, when it has one) can add 15 or 30 minutes or lift the limits until midnight.
 
 - **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
   Trakt and MDBList watchlists and lists while connected, and its watch history on this Apple
@@ -78,7 +79,7 @@ Once signed in, as on the Android TV app:
   read here, and an addon switched off for the profile isn't read. Home reads the collections
   again when the app comes back to the foreground, so an edit on the website shows then.
 
-Not yet on Apple TV: a parent adding time, editing collections and lists here, and changing
+Not yet on Apple TV: editing collections and lists here, and changing
 the synced settings here.
 
 ## Trakt

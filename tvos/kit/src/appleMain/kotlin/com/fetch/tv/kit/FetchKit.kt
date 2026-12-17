@@ -73,6 +73,7 @@ import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
+import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
@@ -1641,6 +1642,34 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    // --- Home's hero and Spotlight ---
+
+    private val isKidsProfile: Boolean
+        get() = account.profiles.firstOrNull { it.slot == currentSlot }?.isKidsProfile == true
+
+    /**
+     * Home shows the hero above its rows: the focused title's backdrop, logo and details, as on
+     * the Android TV (synced from the website; on while unpaired, off for a kids profile).
+     */
+    val showsHomeHero: Boolean
+        get() = !isKidsProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
+
+    /**
+     * The Spotlight row's titles from Home's [rows] (in their order), as on the Android TV: for
+     * when Continue Watching is empty, none for a kids profile, and none when fewer than
+     * [SpotlightRules.MIN_ITEMS] titles qualify. Changes once a day.
+     */
+    fun spotlight(rows: List<CatalogRow>): List<MetaSummary> {
+        if (isKidsProfile) return emptyList()
+        val day = Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays().toLong()
+        val candidates = rows.map { row ->
+            row.items.map { meta ->
+                SpotlightRules.Candidate(meta, "${meta.type}:${meta.id}", meta.id.startsWith("__placeholder_"), meta.background != null, meta.logo != null)
+            }
+        }
+        return SpotlightRules.pick(candidates, { isWatched(progress, it.id, it.type) }, day)
+    }
 
     // --- Episode shuffle ---
 

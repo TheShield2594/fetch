@@ -18,40 +18,29 @@ struct HomeView: View {
     @State private var loading = false
     /// Home's filter, a `HomeFilter` name.
     @State private var filter = HomeFilter.shared.ALL
+    /// The title the hero shows: the focused card's.
+    @State private var hero: HeroTitle?
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 40) {
-                    let approved: [MetaSummary] = store.kit.approvedTitles()
-                    let filters: [String] = availableFilters(approved: approved)
-                    let shown: String = filters.contains(filter) ? filter : HomeFilter.shared.ALL
-                    if !filters.isEmpty {
-                        filterPicker(filters, shown: shown)
-                    }
-                    continueWatchingRow(shown: shown)
-                    approvedRows(approved, shown: shown)
-                    // "Because you watched": TMDB's picks for the last titles finished, each with why.
-                    suggestionRowsView(shown: shown)
-                    // The profile's collections from the website: pinned ones above the catalogs.
-                    // Like the Android TV's, they show under All only.
-                    let shownCollections: [CollectionSummary] = shown == HomeFilter.shared.ALL ? collections : []
-                    ForEach(shownCollections.filter(\.pinned), id: \.id) { collection in
-                        CollectionRow(collection: collection)
-                    }
-                    ForEach(shownRows(shown), id: \.catalog) { row in
-                        catalogRow(row)
-                    }
-                    ForEach(shownCollections.filter { !$0.pinned }, id: \.id) { collection in
-                        CollectionRow(collection: collection)
-                    }
-                    statusMessage
+            let showsHero: Bool = store.kit.showsHomeHero
+            VStack(alignment: .leading, spacing: 0) {
+                if showsHero {
+                    heroText
                 }
-                .padding(.horizontal, 60)
+                rowsView
+            }
+            .background {
+                if showsHero {
+                    HeroBackdrop(title: hero ?? firstTitle)
+                }
             }
             .fetchRoutes($path)
         }
         .task(id: store.addonsVersion) { await load() }
+        // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
+        // once focus has rested on it a moment.
+        .task(id: hero?.key) { await fillHero() }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: store.mediaServersVersion) { await loadServers() }
@@ -76,6 +65,74 @@ struct HomeView: View {
         }
     }
 
+    /// The hero's words, in a band of their own so the rows don't move as they change.
+    @ViewBuilder
+    private var heroText: some View {
+        ZStack(alignment: .bottomLeading) {
+            if let shown = hero ?? firstTitle {
+                HeroText(title: shown)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 300, maxHeight: 300, alignment: .bottomLeading)
+        .padding(.horizontal, 60)
+        .padding(.bottom, 10)
+        .animation(.easeInOut(duration: 0.3), value: hero?.key)
+    }
+
+    /// Before any card has focus: Continue Watching's first title, else the Spotlight's, else the first row's.
+    private var firstTitle: HeroTitle? {
+        if let item = store.continueWatching.first { return HeroTitle(item) }
+        if let meta = store.kit.spotlight(rows: allRows).first ?? allRows.first?.items.first { return HeroTitle(meta) }
+        return nil
+    }
+
+    private func show(_ title: HeroTitle) {
+        guard store.kit.showsHomeHero, hero?.key != title.key else { return }
+        hero = title
+    }
+
+    private func fillHero() async {
+        guard let shown = hero, shown.incomplete else { return }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        guard !Task.isCancelled, let meta = try? await store.kit.loadMeta(type: shown.type, id: shown.id) else { return }
+        guard hero?.key == shown.key else { return }
+        hero?.fill(from: meta)
+    }
+
+    /// Home's rows, under the hero when it shows.
+    private var rowsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 40) {
+                let approved: [MetaSummary] = store.kit.approvedTitles()
+                let filters: [String] = availableFilters(approved: approved)
+                let shown: String = filters.contains(filter) ? filter : HomeFilter.shared.ALL
+                if !filters.isEmpty {
+                    filterPicker(filters, shown: shown)
+                }
+                // With Continue Watching empty, the Spotlight leads, as on the Android TV.
+                spotlightRow(shown: shown)
+                continueWatchingRow(shown: shown)
+                approvedRows(approved, shown: shown)
+                // "Because you watched": TMDB's picks for the last titles finished, each with why.
+                suggestionRowsView(shown: shown)
+                // The profile's collections from the website: pinned ones above the catalogs.
+                // Like the Android TV's, they show under All only.
+                let shownCollections: [CollectionSummary] = shown == HomeFilter.shared.ALL ? collections : []
+                ForEach(shownCollections.filter(\.pinned), id: \.id) { collection in
+                    CollectionRow(collection: collection)
+                }
+                ForEach(shownRows(shown), id: \.catalog) { row in
+                    catalogRow(row)
+                }
+                ForEach(shownCollections.filter { !$0.pinned }, id: \.id) { collection in
+                    CollectionRow(collection: collection)
+                }
+                statusMessage
+            }
+            .padding(.horizontal, 60)
+        }
+    }
+
     // MARK: - Sections (separate, so the body stays quick to type-check)
 
     private func filterPicker(_ filters: [String], shown: String) -> some View {
@@ -88,12 +145,24 @@ struct HomeView: View {
         .frame(maxWidth: 900)
     }
 
+    /// Wide cards from the first catalog rows, while Continue Watching (under the filter) is empty.
+    @ViewBuilder
+    private func spotlightRow(shown: String) -> some View {
+        let watching: Bool = store.continueWatching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+        let titles: [MetaSummary] = watching ? [] : store.kit.spotlight(rows: shownRows(shown))
+        if !titles.isEmpty {
+            SpotlightRow(titles: titles, focus: { show(HeroTitle($0)) }) { meta in
+                path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+            }
+        }
+    }
+
     @ViewBuilder
     private func continueWatchingRow(shown: String) -> some View {
         let items: [ProgressSummary] = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         if !items.isEmpty {
             PosterRow(title: tr("Continue Watching"), items: items) { item in
-                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction) {
+                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction, onFocus: { show(HeroTitle(item)) }) {
                     path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                 }
                 .contextMenu {
@@ -126,7 +195,7 @@ struct HomeView: View {
     private func catalogRow(_ row: CatalogRow) -> some View {
         let suggests = rows.contains { $0.catalog == row.catalog }
         PosterRow(title: row.title, items: row.items) { meta in
-            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, onFocus: { show(HeroTitle(meta)) }) {
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
             }
             .contextMenu {
@@ -245,7 +314,7 @@ struct HomeView: View {
         let kept: [SuggestionRow] = suggestionRows.filter { HomeFilter.shared.matches(filter: shown, type: $0.items.first?.meta.type) }
         ForEach(kept, id: \.seedId) { row in
             PosterRow(title: tr("Because you watched %@", row.seedName), items: row.items) { item in
-                PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item)) {
+                PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item), onFocus: { show(HeroTitle(item.meta)) }) {
                     path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
                 }
             }

@@ -810,6 +810,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
   from the same point, another episode starts as Up Next would. Not yet: the Queue panel, and
   the source failure statuses the Android TV shows on its rows.
+- Home hero and Spotlight (done: the Android TV's `HomeSpotlight.kt` as shared `SpotlightRules`,
+  and its hero over `hero_section_enabled`; `FetchKit.spotlight` and `showsHomeHero`;
+  `HomeHero.swift`). `MetaSummary` now carries a catalog's backdrop, logo, plot, genres, runtime
+  and rating. Not yet: the hero's trailer, MDBList ratings and age badges in it, the
+  full-screen-backdrop switch, and the Simple Home (no Simple profiles on the Apple TV yet).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

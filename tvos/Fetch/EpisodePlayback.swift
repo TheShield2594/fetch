@@ -129,6 +129,9 @@ struct EpisodePlayback: View {
     }
 
     private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
+        // The point this player opens at, read once: progress saved while it loads (a zero
+        // before the seek to it lands) can't move it, here or for a source switch.
+        let startAt = resumeAt ?? store.kit.resumePoint(videoId: videoId)
         let extras = PlayerExtrasModel(
             kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId,
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
@@ -138,10 +141,8 @@ struct EpisodePlayback: View {
         extras.switchSource = { source, position in
             // The player closes (saving where it got to and reporting the stop), then the other
             // source opens from the same point.
-            // Before playback had a position, the point this player opened with still applies:
-            // read before the player closes, as closing can save a position of zero.
-            let from = position.map { ResumePoint(seconds: $0, percent: 0) }
-                ?? resumeAt ?? store.kit.resumePoint(videoId: videoId)
+            // Before playback had a position, the point this player opened at still applies.
+            let from = position.map { ResumePoint(seconds: $0, percent: 0) } ?? startAt
             playing = nil
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 100_000_000)
@@ -186,7 +187,7 @@ struct EpisodePlayback: View {
             Task { await playNext(next, after: stream) }
         }
         finding = nil
-        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: resumeAt)
+        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: startAt)
     }
 
     /// Closes the player and opens [title]'s page in the tab beneath; [play] starts it there, as on the Android TV.

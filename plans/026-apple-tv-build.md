@@ -695,8 +695,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
   ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
   optional in `project.yml` so the default IPA stays one target.
-- Translations from `app/src/main/res/values-*/strings.xml`, converted to a String Catalog at
-  build time, as the desktop build copies them.
+- Translations from `app/src/main/res/values-*/strings.xml` (done: "Language" in
+  `tvos/README.md`). `tvos/scripts/make_strings.py` runs before XcodeGen and writes
+  `Fetch/Localization/<lang>.lproj/Localizable.strings`: each English literal in the Swift app
+  (and in the kit's and shared Kotlin) that the TV app has, exactly or loosely as the desktop's
+  StringCatalog matches, mapped to that language's translation; `tr()` covers English that
+  reaches a view as a `String`. Plain `.strings` rather than a String Catalog: nothing is
+  checked in, so the catalog's editing features buy nothing. Not yet: text with interpolations
+  (`%@` and `%lld` against Android's `%s`/`%d`), translations of Apple-TV-only wording, and an
+  in-app language choice (the Apple TV sets one language for every app).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

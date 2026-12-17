@@ -63,7 +63,8 @@ struct RemoteImage: View {
     }
 }
 
-/// A titled horizontal row of posters, as on the Android TV home screen.
+/// A titled horizontal row of posters, as on the Android TV home screen. [title] is shown as
+/// given: a catalog's or the profile's own name stays as it is; pass the app's own through `tr`.
 struct PosterRow<Item, Card: View>: View {
     let title: String
     let items: [Item]
@@ -71,7 +72,7 @@ struct PosterRow<Item, Card: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(title).font(.headline)
+            Text(verbatim: title).font(.headline)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -91,7 +92,7 @@ struct MessageView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if let retry {
                 Button("Try again", action: retry)
             }

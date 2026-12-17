@@ -258,6 +258,16 @@ Settings › Layout › Trailer button on another device (synced through the web
 Trailers don't count as watched. Not yet: trailers playing in place of the backdrop, and
 trailers from TMDB for titles whose addon has none.
 
+## Language
+
+Fetch follows the Apple TV's language (Settings › General › Language). Its translations are the
+Android TV app's: wherever this app says the same thing in English as the Android TV app does
+("Play", "Sources", "Continue Watching", "Skip Intro", the subtitle style names…), it uses that
+translation, in the same 37 languages. The rest is still in English, as are messages from
+addons and servers. Wording the Apple TV app has that the Android TV app doesn't, and text with
+a name or number in it ("Remove Plex?", "Season 2"), isn't translated yet.
+
+## Build it
 
 Needs a Mac with Xcode (with the tvOS SDK), JDK 17 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`).
@@ -289,6 +299,9 @@ tests or build the Swift:
 ```bash
 tvos/scripts/check-kotlin.sh
 ```
+
+The translations are written by `tvos/scripts/make_strings.py`, which `build-ipa.sh` and
+`generate.sh` run before XcodeGen; `--report` lists the app's English it found no translation for.
 
 ## How it fits together
 

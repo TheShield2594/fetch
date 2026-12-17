@@ -23,7 +23,7 @@ struct TrailerPlayer: View {
                     .ignoresSafeArea()
             } else if let failure {
                 VStack(spacing: 30) {
-                    Text(failure).font(.title3).multilineTextAlignment(.center)
+                    Text(tr(failure)).font(.title3).multilineTextAlignment(.center)
                     Button("Close") { dismiss() }
                 }
                 .padding(80)

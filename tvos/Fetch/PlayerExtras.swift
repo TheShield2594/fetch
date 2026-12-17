@@ -266,7 +266,7 @@ struct SkipButtonView: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "forward.end.fill")
-            Text(button.label).bold()
+            Text(tr(button.label)).bold()
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 18)

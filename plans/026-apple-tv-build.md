@@ -797,7 +797,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   series browse TMDB's discover endpoint with the profile's TMDB on (Genre, Year, Rating, Sort);
   other types, or no TMDB, merge the type's addon catalogs a title from each at a time (Genre).
   Hide watched starts on; a Trending row from the first popular or trending addon catalog sits
-  over the grid while nothing narrows it. Not yet: the filters kept per profile, Not interested
+  over the grid while nothing narrows it. The type last browsed and each type's filters are kept
+  per profile on the device (shared `DiscoverMemory`, the Android TV's `DiscoverSelectionDataStore`;
+  `discover.json` in the profile's folder). Not yet: Not interested
   titles left out (with #1591), the anime and channel types' TMDB browsing (addons only, as on
   Android).
 - Recommendations after a movie (done: shared `PostPlayRules`, from the Android TV's

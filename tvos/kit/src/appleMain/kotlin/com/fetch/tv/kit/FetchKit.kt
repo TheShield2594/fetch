@@ -43,6 +43,8 @@ import com.fetch.tv.data.tmdb.SuggestionReason
 import com.fetch.tv.data.tmdb.TmdbSuggestion
 import com.fetch.tv.data.tmdb.TmdbBecauseYouWatched
 import com.fetch.tv.data.tmdb.DiscoverFilters
+import com.fetch.tv.data.tmdb.DiscoverMemory
+import com.fetch.tv.data.tmdb.SavedDiscoverFilters
 import com.fetch.tv.data.tmdb.DiscoverSort
 import com.fetch.tv.data.tmdb.DiscoverRules
 import com.fetch.tv.data.tmdb.SyncedTmdbDiscover
@@ -1298,6 +1300,37 @@ class FetchKit internal constructor(
     /** Every catalog Discover can page through (not search-only ones), with its addon. */
     private fun discoverCatalogs(): List<Pair<Addon, CatalogDescriptor>> = installed.values.flatMap { addon ->
         addon.catalogs.filter { !it.isSearchOnlyCatalog() }.map { addon to it }
+    }
+
+    private fun discoverMemory(): DiscoverMemory =
+        DiscoverMemory.decode(files.read(DeviceProfile.folderOf(currentSlot) + DISCOVER_FILE), bestMatchOwner(currentSlot))
+
+    /** The type Discover last browsed on this profile, as the Android TV opens on it; null at first. */
+    fun discoverLastType(): String? = discoverMemory().type
+
+    /**
+     * [type]'s Discover filters as last chosen on this profile (Hide watched on when never
+     * chosen), as the Android TV keeps them per type; null when none were saved for it. The
+     * caller drops a genre or filter the type's setup no longer offers.
+     */
+    fun savedDiscoverQuery(type: String): DiscoverQuery? {
+        val saved = discoverMemory().filtersOf(type) ?: return null
+        return DiscoverQuery(
+            type = type,
+            genre = saved.genre,
+            year = saved.year?.let { DiscoverYear.of(it) },
+            minRating = saved.minRating ?: 0,
+            sort = saved.sortValue.ordinal,
+            hideWatched = saved.hideWatched ?: true
+        )
+    }
+
+    /** Keeps [query] as Discover's view on this profile: its type, and that type's filters. */
+    fun rememberDiscover(query: DiscoverQuery) {
+        if (query.type.isBlank()) return
+        val filters = DiscoverFilters(query.year?.toRange(), query.minRating.takeIf { it > 0 }, query.sortValue, query.hideWatched)
+        val memory = discoverMemory().with(query.type, SavedDiscoverFilters.of(query.genre, filters))
+        files.write(DeviceProfile.folderOf(currentSlot) + DISCOVER_FILE, DiscoverMemory.encode(memory, bestMatchOwner(currentSlot)))
     }
 
     /** The content types Discover can browse: movies and series first, then the rest as the addons list them. */
@@ -3736,6 +3769,7 @@ class FetchKit internal constructor(
         const val QUEUE_FILE = "episode-queue.json"
         /** The Best match kept per video (the Android TV's Best match cache), for Ready tonight. */
         const val BEST_MATCH_FILE = "best-match.json"
+        const val DISCOVER_FILE = "discover.json"
         private const val CACHED_CHIP = "Cached"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */

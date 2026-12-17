@@ -59,7 +59,12 @@ class ListManagementTest {
                         """{"name":"$name","description":${body["description"]},"privacy":${body["privacy"]},"ids":{"trakt":8,"slug":"new"}}"""
                     )
                 }
-                url.endsWith("users/me/lists/reorder") -> HttpResponse(200, """{"updated":2}""")
+                url.endsWith("users/me/lists/reorder") -> {
+                    // Trakt keeps the order it's sent.
+                    val rank = Json.parseToJsonElement(request.body!!).jsonObject["rank"]!!.jsonArray.map { it.jsonPrimitive.long }
+                    traktLists.sortBy { rank.indexOf(it.first) }
+                    HttpResponse(200, """{"updated":2}""")
+                }
                 "users/me/lists/" in url && "/items" in url -> HttpResponse(200, "[]")
                 url.endsWith("users/me/lists/7") || url.endsWith("users/me/lists/8") -> {
                     if (request.method == "DELETE") traktLists.removeAll { url.endsWith("/${it.first}") }

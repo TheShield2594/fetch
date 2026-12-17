@@ -168,9 +168,9 @@ shown at once from the local record (Next Up included); the
 merge only adds the website's state to it, so a read landing before the stop can't take it back.
 Both take the website's resume points and Next Up by the profile's watch progress source
 (shared `effectiveProgressSource` and `playbackForSource` in `data/tracking/TrackingProgress.kt`):
-with Trakt (or Simkl) connected and chosen, only its resume points and Next Up count, as on the
+with Trakt (or Simkl, or MDBList) connected and chosen, only its resume points and Next Up count, as on the
 TV; the website's watched marks always do, and so do those of every connected tracker. Without a
-tracker (or with the website chosen) the website is the source, as before. A Trakt or Simkl
+tracker (or with the website chosen) the website is the source, as before. A Trakt, Simkl or MDBList
 scrobble from the Apple TV that fails is dropped, as the desktop's are; it goes by the IMDb id the
 title's page gave, so a title an addon knows by its own id (`kitsu:`) scrobbles too. AniList and
 MyAnimeList on the Apple TV, as on the TV, only hear a finished episode (a stop at 80%) and are
@@ -183,11 +183,16 @@ Both merge their media servers' resume points (Jellyfin, Emby, Plex) into Contin
 server's resume point wins only when newer, never brings back something finished here, and is
 kept by `dropRemoteSources`, as the website's rules above don't cover servers.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
-but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
+but the one in use (they may have been kept under another choice), and a tracker's read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points
-leave. The Apple TV reads Trakt and Simkl the same way (`FetchKit.pullTracker`, one
+leave. The Apple TV reads Trakt, Simkl and MDBList the same way (`FetchKit.pullTracker`, one
 `TrackerSync` each, at most every five minutes); Simkl has no refresh token, so a 401 from it
-signs the profile out of Simkl at once. The source is worked out when a read is applied, from the
+signs the profile out of Simkl at once. MDBList is read through the desktop's sync client, moved
+to shared code (`data/mdblist/sync/MdbListSync.kt`) for both: its resume points at 80% or past
+(`MDBLIST_COMPLETION_PERCENT`, as on TV and the desktop) and those in a show or season dropped on
+MDBList stay out, and only titles with an IMDb id are taken in. Its history doesn't say when each
+was watched, so it seeds no Next Up of its own, as on the desktop; the Apple TV doesn't keep the
+desktop's journal cache and reads the whole history each time. The source is worked out when a read is applied, from the
 profile's choices as they are then (a sync during the read may have changed them), and again for
 a tracker found signed out (a refused scrobble or mark signs it out between refreshes), so its
 resume points leave at the next refresh. A tracker that has just become the source (the chosen
@@ -217,10 +222,11 @@ On the Apple TV a mark or unmark made by hand (a movie, an episode, a season, or
 to one) goes through `FetchKit.setWatched`: it shows at once from `WatchHistory.setWatched` (Next
 Up steps on as after a finish), then only the titles whose mark changed go to the website through
 the tracker of the profile that made it, the same `WebsiteWatchTracker.setWatched` as the desktop
-(and so its queue), and, with Trakt or Simkl connected, to its history (`sync/history` or
-`sync/history/remove` on each), by the IMDb id the title's page gave. Each tracker's writes go one
+(and so its queue), and, with Trakt, Simkl or MDBList connected, to its history (`sync/history` or
+`sync/history/remove` on Trakt and Simkl, `sync/watched` or `sync/watched/remove` on MDBList), by
+the IMDb id the title's page gave. Each tracker's writes go one
 batch at a time in the order the marks were made (so a quick mark then unmark can't land the other
-way round), each title on its own (one that fails doesn't stop the rest). A Trakt or Simkl write
+way round), each title on its own (one that fails doesn't stop the rest). A tracker's write
 that fails is dropped, as the desktop's is, and one still queued when its tracker is signed out
 (or connected to another account) is dropped unsent rather than written to the account connected
 now. While one is queued or on its way that tracker's read
@@ -268,7 +274,8 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's
   `tvos/kit/src/appleMain/kotlin/com/fetch/tv/kit/FetchKit.kt` (playback hooks, `refreshWatchState`,
-  `pullTracker`, `TrackerSync`) with `Trackers.kt`, `Trakt.kt` and `Simkl.kt` beside it,
+  `pullTracker`, `TrackerSync`) with `Trackers.kt`, `Trakt.kt`, `Simkl.kt` and `MdbList.kt` beside it,
+  MDBList's sync client shared with the desktop, `shared/src/commonMain/kotlin/com/fetch/tv/data/mdblist/sync/MdbListSync.kt`,
   and the progress-source rules they share, `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingProgress.kt`
 
 ## Tests that guard it (run all of them after any change here)

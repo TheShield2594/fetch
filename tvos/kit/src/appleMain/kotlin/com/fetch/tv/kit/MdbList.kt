@@ -7,10 +7,21 @@ import com.fetch.tv.data.mdblist.MdbListException
 import com.fetch.tv.data.mdblist.MdbListItem
 import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListPoll
+import com.fetch.tv.data.mdblist.sync.MDBLIST_COMPLETION_PERCENT
+import com.fetch.tv.data.mdblist.sync.MdbListDropped
+import com.fetch.tv.data.mdblist.sync.MdbListIds
+import com.fetch.tv.data.mdblist.sync.MdbListPlayback
+import com.fetch.tv.data.mdblist.sync.MdbListSyncClient
+import com.fetch.tv.data.mdblist.sync.MdbListTarget
+import com.fetch.tv.data.tracking.RemotePlayback
+import com.fetch.tv.data.tracking.RemoteWatched
+import com.fetch.tv.data.tracking.ScrobbleAction
+import com.fetch.tv.data.tracking.TrackedItem
 import com.fetch.tv.data.tracking.DeviceCode
 import com.fetch.tv.data.tracking.TokenPoll
 import com.fetch.tv.data.tracking.TrackingAuthException
 import com.fetch.tv.data.tracking.TrackingTokens
+import com.fetch.tv.data.tracking.WatchProgressSourceOption
 import com.fetch.tv.data.website.device.DeviceSecrets
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.RottenTomatoesStatus
@@ -42,14 +53,19 @@ internal fun MDBListRatings.statusOf(provider: String): String? = when (provider
  * when the app was built) kept as `mdblist.<slot>`, refreshed before it expires. MDBList's 401s
  * become [TrackingAuthException], so a token it refuses is refreshed once, and a refresh it
  * refuses signs the profile out.
+ *
+ * It is a tracker too, as on the desktop: scrobbles, watched history and resume points by
+ * MDBList's sync API ([sync]), for titles with an IMDb id. Resume points at 80% or past, and
+ * those in a show (or season) dropped on MDBList, stay out of Continue Watching, as on TV.
  */
 internal class MdbListLink(
     client: MdbListAccountClient,
+    private val sync: MdbListSyncClient,
     available: Boolean,
     secrets: DeviceSecrets,
     private val clock: () -> Long,
     profileIdOf: (Int) -> String?
-) : AccountLink<MdbListAccountClient>(client, "mdblist", "MDBList", available, secrets, clock, profileIdOf) {
+) : TrackerLink<MdbListAccountClient>(client, WatchProgressSourceOption.MDBLIST, available, secrets, clock, profileIdOf) {
     /** A minute, as the Android TV and desktop apps: MDBList's access tokens are short-lived. */
     override val refreshMarginSec: Long = 60L
 
@@ -76,6 +92,37 @@ internal class MdbListLink(
 
     override suspend fun revoke(tokens: TrackingTokens) = client.revoke(MdbListAccount(0, refreshToken = tokens.refreshToken))
 
+    override suspend fun scrobble(tokens: TrackingTokens, action: ScrobbleAction, item: TrackedItem, percent: Float) {
+        val target = item.toTarget() ?: return
+        call(tokens) { auth -> sync.scrobble(auth, action, target, percent.toDouble()) }
+    }
+
+    override suspend fun playback(tokens: TrackingTokens): List<RemotePlayback> = call(tokens) { auth ->
+        val points = sync.playback(auth).filter { it.ids.imdb != null && it.progress < MDBLIST_COMPLETION_PERCENT }
+        // Dropped shows are only read when there is a show's resume point they could hide.
+        val dropped = if (points.any { !it.isMovie }) sync.dropped(auth) else emptyList()
+        points.filterNot { !it.isMovie && it.isDropped(dropped) }.mapNotNull { it.toRemote() }
+    }
+
+    override suspend fun watched(tokens: TrackingTokens): RemoteWatched = call(tokens) { auth ->
+        val movies = linkedSetOf<String>()
+        val episodes = linkedMapOf<String, MutableSet<Pair<Int, Int>>>()
+        for (item in sync.watched(auth).items) {
+            val imdb = item.ids.imdb ?: continue
+            val season = item.season
+            val episode = item.episode
+            if (item.isMovie) movies += imdb
+            else if (season != null && episode != null) episodes.getOrPut(imdb) { linkedSetOf() } += season to episode
+        }
+        // MDBList's history doesn't say when each was watched: no Next Up from it, as on the desktop.
+        RemoteWatched(movies, episodes)
+    }
+
+    override suspend fun setHistory(tokens: TrackingTokens, item: TrackedItem, watched: Boolean) {
+        val target = item.toTarget() ?: return
+        call(tokens) { auth -> sync.setWatched(auth, listOf(target), watched, clock()) }
+    }
+
     /** [block] with [tokens] as MDBList takes them. */
     suspend fun <T> call(tokens: TrackingTokens, block: suspend (MdbListAuth) -> T): T = mdb { block(MdbListAuth.Bearer(tokens.accessToken)) }
 
@@ -84,6 +131,27 @@ internal class MdbListLink(
     } catch (e: MdbListException) {
         if (e.status == 401) throw TrackingAuthException("MDBList signed this profile out") else throw e
     }
+}
+
+/** A movie or one episode, by its IMDb id; null for a whole show (MDBList's calls name episodes). */
+internal fun TrackedItem.toTarget(): MdbListTarget? {
+    if (!isMovie && !isEpisode) return null
+    return MdbListTarget(MdbListIds(imdb = imdbId), isMovie, season.takeIf { !isMovie }, episode.takeIf { !isMovie }, title)
+}
+
+private fun MdbListPlayback.isDropped(dropped: List<MdbListDropped>): Boolean =
+    dropped.any { it.ids.matches(ids) && (it.season == null || it.season == season) }
+
+private fun MdbListPlayback.toRemote(): RemotePlayback? {
+    val imdb = ids.imdb ?: return null
+    if (!isMovie && (season == null || episode == null)) return null
+    return RemotePlayback(
+        item = TrackedItem(imdb, if (isMovie) TrackedItem.TYPE_MOVIE else TrackedItem.TYPE_SERIES, season, episode, title),
+        progressPercent = progress,
+        pausedAtEpochMs = updatedAtMs,
+        showTitle = title.takeIf { !isMovie },
+        episodeTitle = episodeTitle
+    )
 }
 
 /**

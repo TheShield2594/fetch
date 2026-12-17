@@ -15,6 +15,8 @@ struct LibraryView: View {
     @State private var type = "all"
     @State private var sort = "default"
     @State private var watched = "all"
+    /// The service whose lists Manage lists is open for ("trakt", "mdblist").
+    @State private var managing: ManagedSource?
 
     private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
 
@@ -47,6 +49,7 @@ struct LibraryView: View {
                         choiceMenu("Type", Self.types, $type)
                         choiceMenu("Sort", Self.sorts, $sort)
                         choiceMenu("Watched", Self.watchedChoices, $watched)
+                        manageButton
                     }
                     let shown = store.kit.arrangeLibrary(items: items, type: type, sort: sort, watched: watched)
                     if loading && items.isEmpty {
@@ -71,6 +74,39 @@ struct LibraryView: View {
             .fetchRoutes()
         }
         .task(id: "\(store.addonsVersion)-\(store.traktConnected)-\(store.mdbListConnected)") { await loadLists() }
+        .sheet(item: $managing) { managed in
+            ManageListsView(source: managed.id) { Task { await loadLists() } }
+        }
+    }
+
+    /// Manage lists, as on the Android TV: for Trakt or MDBList, whichever is connected (a menu
+    /// of both when both are).
+    @ViewBuilder
+    private var manageButton: some View {
+        let services = manageableSources
+        if services.count == 1, let only = services.first {
+            Button("Manage lists") { managing = ManagedSource(id: only) }
+        } else if services.count > 1 {
+            Menu {
+                ForEach(services, id: \.self) { source in
+                    Button {
+                        managing = ManagedSource(id: source)
+                    } label: {
+                        Text(verbatim: source == "trakt" ? "Trakt" : "MDBList")
+                    }
+                }
+            } label: {
+                Text("Manage lists")
+            }
+        }
+    }
+
+    /// The Library sources whose lists can be managed now: Trakt and MDBList, while connected.
+    private var manageableSources: [String] {
+        var sources: [String] = []
+        if store.traktConnected { sources.append("trakt") }
+        if store.mdbListConnected { sources.append("mdblist") }
+        return sources
     }
 
     private func choiceMenu(_ title: String, _ choices: [(String, String)], _ value: Binding<String>) -> some View {
@@ -134,6 +170,11 @@ struct LibraryView: View {
             self.error = error.localizedDescription
         }
     }
+}
+
+/// A service whose lists Manage lists shows, by its Library source ("trakt", "mdblist").
+private struct ManagedSource: Identifiable {
+    let id: String
 }
 
 extension LibraryListSummary {

@@ -160,6 +160,30 @@ extension FetchKit {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
     }
 
+    func loadManagedLists(source: String) async throws -> ListManagement {
+        try await bridge { completion in self.managedLists(source: source, completion: completion) }
+    }
+
+    func createList(source: String, name: String, description: String, privacy: String) async throws -> ListManagement {
+        try await bridge { completion in
+            self.createLibraryList(source: source, name: name, description: description, privacy: privacy, completion: completion)
+        }
+    }
+
+    func updateList(source: String, id: String, name: String, description: String, privacy: String) async throws -> ListManagement {
+        try await bridge { completion in
+            self.updateLibraryList(source: source, id: id, name: name, description: description, privacy: privacy, completion: completion)
+        }
+    }
+
+    func deleteList(source: String, id: String) async throws -> ListManagement {
+        try await bridge { completion in self.deleteLibraryList(source: source, id: id, completion: completion) }
+    }
+
+    func moveList(source: String, id: String, up: Bool) async throws -> ListManagement {
+        try await bridge { completion in self.moveLibraryList(source: source, id: id, up: up, completion: completion) }
+    }
+
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }
@@ -198,6 +222,23 @@ extension FetchKit {
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
     func loadTraktRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.traktRows(completion: completion) }
+    }
+
+    /// Where the title is on the profile's Fetch website watchlist and lists.
+    func loadFetchMembership(_ meta: MetaDetail) async throws -> ListMembership {
+        try await bridge { completion in self.fetchListMembership(id: meta.id, completion: completion) }
+    }
+
+    func watchlistOnFetch(_ meta: MetaDetail, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setFetchWatchlisted(type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
+    }
+
+    func listOnFetch(_ meta: MetaDetail, listKey: String, on: Bool) async throws -> ListMembership {
+        try await bridge { completion in
+            self.setFetchListed(listKey: listKey, type: meta.type, id: meta.id, name: meta.name, on: on, completion: completion)
+        }
     }
 
     func loadTraktMembership(id: String) async throws -> ListMembership {

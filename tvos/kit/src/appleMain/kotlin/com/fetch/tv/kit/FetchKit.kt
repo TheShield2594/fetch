@@ -70,6 +70,7 @@ import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.mdblist.MdbListHttp
+import com.fetch.tv.data.mdblist.sync.MdbListSyncClient
 import com.fetch.tv.data.mdblist.MdbListItem
 import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListRatingsLookup
@@ -79,6 +80,9 @@ import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
 import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.data.tracking.SimklClient
 import com.fetch.tv.data.website.FetchProviderKeys
+import com.fetch.tv.data.website.WebsiteListItem
+import com.fetch.tv.data.website.fetchWebsiteContentId
+import com.fetch.tv.data.website.isFetchWebsiteImdbId
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.MDBListSettings
 import com.fetch.tv.data.tracking.SimklConfig
@@ -235,6 +239,7 @@ class FetchKit internal constructor(
 
     private val mdbList = MdbListLink(
         MdbListAccountClient(mdbListHttp, mdbListClientId),
+        MdbListSyncClient(mdbListHttp),
         available = mdbListClientId.isNotBlank(),
         secrets = secrets,
         clock = now,
@@ -306,7 +311,8 @@ class FetchKit internal constructor(
     /** Each tracker's reads and hand-made marks for the open profile: Trakt's, then Simkl's. */
     private val traktSync = TrackerSync(trakt)
     private val simklSync = TrackerSync(simkl)
-    private val syncs = listOf(traktSync, simklSync)
+    private val mdbListSync = TrackerSync(mdbList)
+    private val syncs = listOf(traktSync, simklSync, mdbListSync)
 
     /** The profile in use; its addons and watch progress are the ones loaded. */
     var currentSlot: Int = account.profilesFile.lastSlot?.takeIf { account.profile(it) != null } ?: DeviceProfile.PRIMARY_SLOT
@@ -585,7 +591,7 @@ class FetchKit internal constructor(
      * Takes the open profile's AniList lists in as watched marks on this Apple TV, as the Android
      * TV's import does: an entry at episode 7 marks episodes 1 to 7 of its anime (by its
      * MyAnimeList id, as anime catalogs know it). Marks are only added. They stay on this Apple
-     * TV: the website, Trakt and Simkl aren't sent them.
+     * TV: the website, Trakt, Simkl and MDBList aren't sent them.
      */
     fun importAniList(completion: (AnimeImportSummary?, String?) -> Unit): FetchRequest = run(completion) {
         importAnime(aniList.service) { slot -> aniList.watchedList(slot) }
@@ -619,16 +625,16 @@ class FetchKit internal constructor(
      * [completion] the account once it was entered. Cancel the request to stop waiting.
      */
     fun signInToMdbList(onCode: (TrackerCode) -> Unit, completion: (TrackerAccountSummary?, String?) -> Unit): FetchRequest =
-        run(completion) {
-            val signedIn = mdbList.signIn(currentSlot) { code -> onCode(TrackerCode(code.userCode, code.verificationUrl, code.expiresInSec)) }
-            TrackerAccountSummary(signedIn.userName)
-        }
+        signIn(mdbListSync, onCode, completion)
 
-    /** Disconnects the open profile from MDBList: its rows leave Home. The sign-in is revoked at MDBList. */
+    /**
+     * Disconnects the open profile from MDBList: its rows leave Home, and its resume points leave
+     * Continue Watching (unless another source still fills it with them). The sign-in is revoked
+     * at MDBList.
+     */
     fun signOutOfMdbList() {
         mdbListShelf.clear()
-        val tokens = mdbList.signOut(currentSlot) ?: return
-        scope.launch { quietly { mdbList.revoke(tokens) } }
+        signOut(mdbListSync)
     }
 
     /** The open profile's MDBList watchlist and lists, as last read. */
@@ -1575,6 +1581,72 @@ class FetchKit internal constructor(
         return people.imdbId(tmdb, type)
     }
 
+    // --- Fetch website lists on the title page ---
+
+    /** The website shelf as last read, for one profile while it stays open. */
+    private class WebsiteShelfRead(val profileId: String, val generation: Int, val at: Long, val shelf: WebsiteShelf)
+
+    private var websiteShelfRead: WebsiteShelfRead? = null
+
+    /**
+     * Where [id] is on the open profile's Fetch website lists: its watchlist, and each list titles
+     * can be added to (smart lists can't). Fails while unpaired.
+     */
+    fun fetchListMembership(id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
+        val contentId = websiteContentIdOf(id)
+        websiteShelf().second.membership(contentId)
+    }
+
+    /** Puts the title on the profile's website watchlist ([on]) or takes it off; says where it is now. */
+    fun setFetchWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val watchlist = websiteShelf().second.watchlist ?: error("Your Fetch website profile has no watchlist")
+            setFetchListedIn(watchlist.id, type, id, name, on)
+        }
+
+    /** Puts the title on website list [listKey] (its [ListChoice.key]) or takes it off; says where it is now. */
+    fun setFetchListed(listKey: String, type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) { setFetchListedIn(listKey, type, id, name, on) }
+
+    private suspend fun setFetchListedIn(listId: String, type: String, id: String, name: String, on: Boolean): ListMembership {
+        val contentId = websiteContentIdOf(id)
+        val (profileId, shelf) = websiteShelf()
+        if (!shelf.has(listId)) error(LIST_GONE)
+        val generation = profileGeneration
+        val itemType = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+        val token = account.profileToken(profileId)
+        if (on) account.client.addListItem(profileId, token, listId, itemType, contentId, name.ifBlank { null })
+        else account.client.removeListItem(profileId, token, listId, itemType, contentId)
+        if (generation != profileGeneration) error("Another profile was opened while this was saved")
+        // Laid over the shelf as it is now: another change may have landed meanwhile.
+        val current = websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation }
+        val edited = (current?.shelf ?: shelf).withListed(listId, WebsiteListItem(itemType, contentId, title = name.ifBlank { null }), on)
+        websiteShelfRead = WebsiteShelfRead(profileId, generation, current?.at ?: now(), edited)
+        return edited.membership(contentId)
+    }
+
+    /** The website's id for [id]: its IMDb id when it has one, else a TMDB or anime catalog id the website knows. */
+    private fun websiteContentIdOf(id: String): String =
+        imdbOf(id)?.let(::fetchWebsiteContentId)?.takeIf(::isFetchWebsiteImdbId) ?: fetchWebsiteContentId(id) ?: error(FETCH_NO_ID)
+
+    /**
+     * The open profile's website lists with their titles: as last read within five minutes, else
+     * read now (every list but the smart ones, up to [MAX_WEBSITE_LISTS]). With its profile id.
+     */
+    private suspend fun websiteShelf(): Pair<String, WebsiteShelf> {
+        val profileId = account.knownProfileId(currentSlot) ?: error("Pair with your Fetch website to use its lists")
+        val generation = profileGeneration
+        websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation && now() - it.at < TRACKER_PULL_INTERVAL_MS }
+            ?.let { return profileId to it.shelf }
+        val token = account.profileToken(profileId)
+        val shelf = coroutineScope {
+            val lists = account.client.lists(profileId, token).filterNot { it.isReadOnly }.take(MAX_WEBSITE_LISTS)
+            WebsiteShelf(lists.map { list -> async { list to account.client.listItems(profileId, token, list.id) } }.awaitAll())
+        }
+        if (generation == profileGeneration) websiteShelfRead = WebsiteShelfRead(profileId, generation, now(), shelf)
+        return profileId to shelf
+    }
+
     // --- Library ---
 
     /**
@@ -1607,6 +1679,124 @@ class FetchKit internal constructor(
             }
             add(LibraryListSummary(LibrarySources.HISTORY, LibrarySources.HISTORY, ""))
         }
+    }
+
+    /**
+     * The lists the open profile can change on [source] (Trakt or MDBList), for Library › Manage
+     * lists, as last read. Fails while it isn't connected.
+     */
+    fun managedLists(source: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        management(source)
+    }
+
+    /** Makes a list on [source] (Trakt or MDBList) and says what the lists are now. */
+    fun createLibraryList(
+        source: String,
+        name: String,
+        description: String,
+        privacy: String,
+        completion: (ListManagement?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val clean = listName(name)
+        when (source) {
+            LibrarySources.TRAKT -> {
+                checkPrivacy(privacy, ListPrivacy.TRAKT)
+                var made: com.fetch.tv.data.tracking.RemoteList? = null
+                traktShelf.edit({ tokens -> made = trakt.client.createList(tokens, clean, description.trim().ifEmpty { null }, privacy); true }, "") { shelf ->
+                    made?.let(shelf::withList) ?: shelf
+                }
+                // Trakt's answer didn't say which list it made: read them again.
+                if (made == null) traktShelf.get(force = true)
+            }
+            LibrarySources.MDBLIST -> {
+                checkPrivacy(privacy, ListPrivacy.MDBLIST)
+                var made: com.fetch.tv.data.mdblist.MdbListList? = null
+                mdbListShelf.edit({ tokens ->
+                    made = mdbList.call(tokens) { auth -> mdbList.client.createList(clean, privacy == ListPrivacy.PRIVATE, auth) }
+                    true
+                }, "") { shelf -> made?.let(shelf::withList) ?: shelf }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /** Renames list [id] on [source], and changes its description (Trakt's) and privacy. */
+    fun updateLibraryList(
+        source: String,
+        id: String,
+        name: String,
+        description: String,
+        privacy: String,
+        completion: (ListManagement?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val clean = listName(name)
+        when (source) {
+            LibrarySources.TRAKT -> {
+                checkPrivacy(privacy, ListPrivacy.TRAKT)
+                val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+                val note = description.trim().ifEmpty { null }
+                traktShelf.edit({ tokens -> trakt.client.updateList(tokens, list.id, clean, note, privacy); true }, "") { shelf ->
+                    shelf.withChanged(list.copy(name = clean, description = note, privacy = privacy))
+                }
+            }
+            LibrarySources.MDBLIST -> {
+                checkPrivacy(privacy, ListPrivacy.MDBLIST)
+                val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
+                val private = privacy == ListPrivacy.PRIVATE
+                mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.updateList(list.id, clean, private, auth) }; true }, "") { shelf ->
+                    shelf.withChanged(list.copy(name = clean, private = private))
+                }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /** Deletes list [id] on [source], with its titles. */
+    fun deleteLibraryList(source: String, id: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        when (source) {
+            LibrarySources.TRAKT -> {
+                val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+                traktShelf.edit({ tokens -> trakt.client.deleteList(tokens, list.id); true }, "") { it.without(list.id) }
+            }
+            LibrarySources.MDBLIST -> {
+                val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
+                mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.deleteList(list.id, auth) }; true }, "") { it.without(list.key) }
+            }
+            else -> error(LISTS_NOT_EDITABLE)
+        }
+        management(source)
+    }
+
+    /**
+     * Moves Trakt list [id] one place earlier ([up]) or later among all the profile's lists (Home
+     * shows only the first [MAX_TRAKT_LISTS]). MDBList's lists have no order of their own.
+     */
+    fun moveLibraryList(source: String, id: String, up: Boolean, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
+        if (source != LibrarySources.TRAKT) error("These lists can't be put in order")
+        val list = traktShelf.require().list(id) ?: error(LIST_GONE)
+        var order = emptyList<Long>()
+        traktShelf.edit({ tokens ->
+            // Trakt's order covers every list, not only those read for Home.
+            val all = trakt.client.lists(tokens).map { it.id }
+            order = all.moved(list.id, up)
+            if (order != all) trakt.client.reorderLists(tokens, order)
+            true
+        }, "") { it.ordered(order) }
+        management(source)
+    }
+
+    private suspend fun management(source: String): ListManagement = when (source) {
+        LibrarySources.TRAKT -> traktShelf.require().management()
+        LibrarySources.MDBLIST -> mdbListShelf.require().management()
+        else -> error(LISTS_NOT_EDITABLE)
+    }
+
+    private fun listName(name: String): String = name.trim().ifEmpty { error("Give the list a name") }
+
+    private fun checkPrivacy(privacy: String, options: List<String>) {
+        if (privacy !in options) error("That privacy isn't one this service has")
     }
 
     /**
@@ -1942,7 +2132,7 @@ class FetchKit internal constructor(
 
     /**
      * Reads the website's watch state for the current profile (at most once a minute unless
-     * [force]) and its Trakt and Simkl (each at most every five minutes, [force] or not, but at
+     * [force]) and its Trakt, Simkl and MDBList (each at most every five minutes, [force] or not, but at
      * once after connecting it or opening the profile) and merges them into
      * Continue Watching, watched marks and Next Up, as the desktop does, by the profile's watch
      * progress source. Completes with whether Continue Watching changed; false with neither.
@@ -1981,8 +2171,8 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Tells the website (when paired), Trakt and Simkl (when the profile is connected) what is
-     * playing. A Trakt or Simkl scrobble that fails is dropped, as the desktop's are; each records
+     * Tells the website (when paired), Trakt, Simkl and MDBList (when the profile is connected) what is
+     * playing. A tracker's scrobble that fails is dropped, as the desktop's are; each records
      * the watch itself from a stop at 80%.
      */
     private fun scrobble(contentId: String, videoId: String, action: WebsiteScrobbleAction, positionMs: Long, durationMs: Long) {
@@ -2009,7 +2199,7 @@ class FetchKit internal constructor(
                 scope.launch { quietly { mal.finished(slot, media, connection) } }
             }
         }
-        // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
+        // The trackers know the title by its IMDb id, which an addon's own id may not be.
         val item = imdbOf(contentId)?.let { trackedItem(target.copy(contentId = it)) } ?: return
         val trackerAction = when (action) {
             WebsiteScrobbleAction.START -> ScrobbleAction.START
@@ -2080,7 +2270,7 @@ class FetchKit internal constructor(
     }
 
     /**
-     * Reads the open profile's Trakt or Simkl ([sync]; at most every [TRACKER_PULL_INTERVAL_MS];
+     * Reads the open profile's Trakt, Simkl or MDBList ([sync]; at most every [TRACKER_PULL_INTERVAL_MS];
      * connecting it or opening the profile sets its `pulledAt` back to read it at once) and
      * takes it into Continue Watching as the desktop does: its watched marks always, its resume
      * points by the watch progress source rules, and, while it is the source, its Next Up and
@@ -2231,7 +2421,7 @@ class FetchKit internal constructor(
     /**
      * Marks [videoIds] of [contentId] (a show's episodes; none for a movie) watched or unwatched
      * by hand, as the other apps' "Mark as watched" does: here at once, and on the website (when
-     * paired, which keeps a mark it doesn't take yet and sends it again), Trakt and Simkl (when
+     * paired, which keeps a mark it doesn't take yet and sends it again), Trakt, Simkl and MDBList (when
      * connected). Needs the title's page opened through [meta]; that page with the new marks.
      */
     fun setWatched(contentId: String, videoIds: List<String>, watched: Boolean): MetaDetail? {
@@ -2249,7 +2439,7 @@ class FetchKit internal constructor(
                 scope.launch { changed.forEach { quietly { active.setWatched(it, watched) } } }
             }
             val slot = currentSlot
-            // Trakt and Simkl know the title by its IMDb id, which an addon's own id may not be.
+            // The trackers know the title by its IMDb id, which an addon's own id may not be.
             val imdb = imdbOf(contentId)
             val items = changed.mapNotNull { target -> imdb?.let { trackedItem(target.copy(contentId = it)) } }
             for (sync in syncs) {
@@ -2406,7 +2596,7 @@ class FetchKit internal constructor(
 
         const val MAX_LOAD_ATTEMPTS = 3
 
-        /** How often the open profile's Trakt and Simkl are read again, unless asked for at once. */
+        /** How often the open profile's Trakt, Simkl and MDBList are read again, unless asked for at once. */
         const val TRACKER_PULL_INTERVAL_MS = 5 * 60 * 1000L
 
         /** Lists read for Home and the detail page's list menu, in the profile's own order. */
@@ -2423,6 +2613,12 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
+        const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"
+        const val LIST_GONE = "This list is no longer there. Open Library again to see your lists."
+
+        /** As many of the profile's website lists as the title page offers. */
+        const val MAX_WEBSITE_LISTS = 50
         const val IMPORT_PROFILE_CHANGED = "Another profile was opened before the import finished. Try it again from that profile."
         const val ANILIST_REFUSED = "AniList didn't accept that token. Copy all of it from AniList's page and try again."
     }

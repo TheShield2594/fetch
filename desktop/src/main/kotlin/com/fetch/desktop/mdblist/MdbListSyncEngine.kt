@@ -3,6 +3,7 @@ package com.fetch.desktop.mdblist
 import com.fetch.tv.data.mdblist.MdbListAccountClient
 import com.fetch.tv.data.mdblist.MdbListAuth
 import com.fetch.tv.data.history.ProgressEntry
+import com.fetch.tv.data.mdblist.sync.toProgressEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -126,11 +127,11 @@ class MdbListSyncEngine(private val client: MdbListSyncClient, private val now: 
             val items = watched.toMutableList()
             journal.sortedBy { it.actionAtMs }.forEach { change ->
                 // TMDB and Trakt number movies and shows separately, so only match the same kind.
-                val isMovieKind = change.kind == MdbListJournalEntry.Kind.MOVIE
+                val isMovieKind = change.kind == com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.MOVIE
                 val known = items.firstOrNull { it.isMovie == isMovieKind && it.ids.matches(change.ids) }?.ids
                 val ids = known?.merged(change.ids) ?: change.ids
                 when (change.kind) {
-                    MdbListJournalEntry.Kind.MOVIE, MdbListJournalEntry.Kind.EPISODE -> {
+                    com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.MOVIE, com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.EPISODE -> {
                         val isMovie = isMovieKind
                         val same: (MdbListWatchedItem) -> Boolean = {
                             it.isMovie == isMovie && it.ids.matches(change.ids) && it.season == change.season && it.episode == change.episode
@@ -138,11 +139,11 @@ class MdbListSyncEngine(private val client: MdbListSyncClient, private val now: 
                         items.removeAll(same)
                         if (!change.removed) items += MdbListWatchedItem(ids, isMovie, change.season, change.episode)
                     }
-                    MdbListJournalEntry.Kind.SHOW, MdbListJournalEntry.Kind.SEASON -> {
+                    com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.SHOW, com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.SEASON -> {
                         if (!change.removed) throw MdbListJournalExpired()
                         items.removeAll {
                             !it.isMovie && it.ids.matches(change.ids) &&
-                                (change.kind == MdbListJournalEntry.Kind.SHOW || it.season == change.season)
+                                (change.kind == com.fetch.tv.data.mdblist.sync.MdbListJournalEntry.Kind.SHOW || it.season == change.season)
                         }
                     }
                 }

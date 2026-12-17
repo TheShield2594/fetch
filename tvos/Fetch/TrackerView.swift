@@ -37,18 +37,24 @@ enum Tracker: String, Identifiable {
     func footer(connected: Bool) -> String {
         switch self {
         case .trakt, .simkl:
-            connected
-                ? tr("What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).", name)
-                : tr("Connect %1$@ to scrobble what you watch and bring your %1$@ progress into Continue Watching.", name)
+            trackerFooter(connected: connected)
         case .mdblist:
-            connected
+            // A tracker too, as on the desktop: what Trakt's and Simkl's say, then its lists.
+            trackerFooter(connected: connected) + " " + (connected
                 ? tr("Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website.")
-                : tr("Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages.")
+                : tr("Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."))
         case .anilist, .mal:
             connected
                 ? tr("Finishing an anime episode on this profile moves its %1$@ entry forward. Import marks the episodes your %1$@ list says you've watched as watched on this Apple TV; %1$@ never changes Continue Watching.", name)
                 : tr("Connect %@ to keep your anime list up to date as you watch.", name)
         }
+    }
+
+    /// What a watch-sync tracker (Trakt, Simkl, MDBList) does, connected or not.
+    private func trackerFooter(connected: Bool) -> String {
+        connected
+            ? tr("What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).", name)
+            : tr("Connect %1$@ to scrobble what you watch and bring your %1$@ progress into Continue Watching.", name)
     }
 
     /// AniList and MyAnimeList have no code to enter on a TV: the viewer signs in on their phone
@@ -62,16 +68,19 @@ enum Tracker: String, Identifiable {
     var disconnectMessage: String {
         switch self {
         case .trakt, .simkl: tr("This profile stops scrobbling to %1$@, and %1$@'s progress leaves Continue Watching.", name)
-        case .mdblist: tr("Your MDBList watchlist and lists leave Home on this profile.")
+        case .mdblist:
+            tr("This profile stops scrobbling to %1$@, and %1$@'s progress leaves Continue Watching.", name)
+                + " " + tr("Your MDBList watchlist and lists leave Home on this profile.")
         case .anilist, .mal: tr("What this profile watches stops updating your %@ list.", name)
         }
     }
 }
 
 /// Settings › Trakt, Simkl or MDBList: connect the open profile, as on the Android TV app. While
-/// Trakt or Simkl is connected, what you watch scrobbles to it, "Mark watched" goes to its
-/// history, and its resume points and Next Up fill Continue Watching when it is the profile's
-/// watch progress source; MDBList brings its watchlist and lists to Home and the title pages.
+/// one is connected, what you watch scrobbles to it, "Mark watched" goes to its history, and its
+/// resume points (and Trakt's and Simkl's Next Up) fill Continue Watching when it is the
+/// profile's watch progress source; MDBList also brings its watchlist and lists to Home and the
+/// title pages.
 struct TrackerSection: View {
     let tracker: Tracker
 

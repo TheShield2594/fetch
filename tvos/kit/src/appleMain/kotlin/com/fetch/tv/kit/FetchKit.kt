@@ -43,6 +43,7 @@ import com.fetch.tv.data.tmdb.SuggestionReason
 import com.fetch.tv.data.tmdb.TmdbSuggestion
 import com.fetch.tv.data.tmdb.TmdbBecauseYouWatched
 import com.fetch.tv.data.tmdb.DiscoverFilters
+import com.fetch.tv.data.tmdb.DiscoverSort
 import com.fetch.tv.data.tmdb.DiscoverRules
 import com.fetch.tv.data.tmdb.SyncedTmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbDiscover
@@ -2484,6 +2485,35 @@ class FetchKit internal constructor(
         val titles = hiddenState().titles
         if (titles.isEmpty()) return items
         return items.filterNot { item -> titles.any { HiddenTitles.matches(it, item.id, item.type) } }
+    }
+
+    /** See all's Year choices: this year, the last decades, then everything before them. */
+    fun seeAllYears(): List<DiscoverYear> =
+        DiscoverRules.yearRanges(Clock.System.todayIn(TimeZone.currentSystemDefault()).year).map { DiscoverYear.of(it) }
+
+    /** See all's Rating choices (lowest IMDb rating kept). */
+    fun seeAllRatings(): List<Int> = DiscoverRules.RATING_THRESHOLDS
+
+    /**
+     * See all's filters on the titles already loaded, as the Android TV's (#651): [year] (null for
+     * any), [minRating] (0 for any), [sort] (0 catalog order, 1 highest rated, 2 newest, 3 title)
+     * and [hideWatched], which leaves out watched movies and caught-up shows.
+     */
+    fun seeAllFilter(items: List<MetaSummary>, year: DiscoverYear?, minRating: Int, sort: Int, hideWatched: Boolean): List<MetaSummary> {
+        val filters = DiscoverFilters(
+            yearRange = year?.toRange(),
+            minRating = minRating.takeIf { it > 0 },
+            sort = DiscoverSort.entries.getOrElse(sort) { DiscoverSort.CATALOG },
+            hideWatched = hideWatched
+        )
+        return DiscoverRules.filterLoaded(
+            items,
+            filters,
+            year = { DiscoverRules.firstYear(it.releaseInfo) },
+            rating = { it.imdbRating?.trim()?.toDoubleOrNull() },
+            title = { it.name },
+            isWatched = { isWatched(progress, it.id, if (it.type == "movie") "movie" else "series") }
+        )
     }
 
     /**

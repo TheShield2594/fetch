@@ -70,7 +70,9 @@ struct MPVPlayer: View {
         .overlay(alignment: .bottomTrailing) {
             if tracks == nil && scrubTarget == nil {
                 Group {
-                    if let next = extras.upNext {
+                    if let next = extras.next, let left = extras.stillWatching {
+                        StillWatchingCard(episode: next, secondsLeft: left)
+                    } else if let next = extras.upNext {
                         UpNextCard(episode: next, countdown: extras.countdown)
                     } else if let skip = extras.skipButton {
                         SkipButtonView(button: skip)
@@ -94,6 +96,7 @@ struct MPVPlayer: View {
         }
         .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
+        .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
         .background(Color.black)
         .focusable(tracks == nil)
         .focused($focus, equals: .player)
@@ -116,7 +119,9 @@ struct MPVPlayer: View {
         .onTapGesture {
             guard tracks == nil else { return }
             // Select presses what's on screen: Up Next, then Skip; otherwise play and pause.
-            if scrubTarget == nil, extras.upNext != nil {
+            if extras.stillWatching != nil {
+                extras.keepWatching()
+            } else if scrubTarget == nil, extras.upNext != nil {
                 extras.playNextNow()
             } else if scrubTarget == nil, extras.skipButton != nil {
                 extras.skip()
@@ -127,6 +132,8 @@ struct MPVPlayer: View {
         .onExitCommand {
             if tracks != nil {
                 closeTracks()
+            } else if extras.stillWatching != nil {
+                extras.stopWatching()
             } else if scrubTarget != nil {
                 scrubTarget = nil
             } else if extras.upNext != nil {

@@ -304,6 +304,10 @@ In both players:
   at the threshold set on the website (a percentage, or minutes before the end). With autoplay
   on, its countdown starts the next episode, from the same release when the addon groups its
   sources (its binge group), else from the best match; Menu keeps watching instead.
+- **Are you still watching?** After three episodes in a row play on their own (2 to 6, set on
+  the website; off there turns it off), the episode plays to its end and then asks: Select plays
+  the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap
+  on episodes in a row asks the same way, even with the setting off.
 - **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
   transport bar's menu, and Skip and Up Next are buttons over the video.

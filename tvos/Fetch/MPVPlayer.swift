@@ -1,3 +1,5 @@
+import AVKit
+import CoreMedia
 import FetchShared
 import Libmpv
 import SwiftUI
@@ -704,6 +706,8 @@ final class MPVEngine {
         case fileLoaded([MPVTrack])
         /// A subtitle file from [url] was loaded as track [trackId], or failed (nil).
         case subtitleAdded(url: String, trackId: Int?)
+        /// The video's frame rate and colour, once its first frame is decoded.
+        case videoFormat(DisplayMatch.Format)
         case ended
         case failed(String)
     }
@@ -762,6 +766,8 @@ final class MPVEngine {
         mpv_observe_property(mpv, 0, "eof-reached", MPV_FORMAT_FLAG)
         // A change notice only: the list is read on mpv's queue when it comes ([convert]).
         mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
+        // Known once a frame is decoded; read on mpv's queue when it comes ([convert]).
+        mpv_observe_property(mpv, 0, "video-params", MPV_FORMAT_NONE)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             Unmanaged<MPVEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
@@ -822,6 +828,18 @@ final class MPVEngine {
         guard let handle, let value = mpv_get_property_string(handle, name) else { return nil }
         defer { mpv_free(value) }
         return String(cString: value)
+    }
+
+    /// The video's frame rate and colour, from the file and its decoded frames; nil before the
+    /// first frame. Only on [queue].
+    private func videoFormat() -> DisplayMatch.Format? {
+        guard let width = Int(get("video-params/w") ?? ""), width > 0,
+              let height = Int(get("video-params/h") ?? ""), height > 0 else { return nil }
+        let fps = Double(get("container-fps") ?? "") ?? Double(get("estimated-vf-fps") ?? "") ?? 0
+        return DisplayMatch.Format(
+            width: width, height: height, fps: fps,
+            gamma: get("video-params/gamma"), primaries: get("video-params/primaries")
+        )
     }
 
     /// The file's audio and subtitle tracks, in mpv's order. Only on [queue].
@@ -905,6 +923,7 @@ final class MPVEngine {
         let property = data.assumingMemoryBound(to: mpv_event_property.self).pointee
         let name = String(cString: property.name)
         if name == "track-list" { return .tracks(tracks()) }
+        if name == "video-params" { return videoFormat().map(Event.videoFormat) }
         guard let value = property.data else { return nil }
         if property.format == MPV_FORMAT_DOUBLE {
             let number = value.assumingMemoryBound(to: Double.self).pointee
@@ -943,6 +962,10 @@ final class MPVViewController: UIViewController {
     /// mpv has said where playback is: until then a save would write 0 over the resume point.
     private var hasPosition = false
     private var observers: [NSObjectProtocol] = []
+    /// The window whose display mode was asked for this file: once is enough, and it is put
+    /// back on close (the view may have left the window by then).
+    private weak var matchedWindow: UIWindow?
+    private var matchedDisplay = false
 
     init(
         state: MPVState, url: URL, title: String, resume: ResumePoint,
@@ -1028,6 +1051,10 @@ final class MPVViewController: UIViewController {
         observers = []
         engine?.stop()
         engine = nil
+        if matchedDisplay {
+            (matchedWindow ?? view.window)?.avDisplayManager.preferredDisplayCriteria = nil
+            matchedWindow = nil
+        }
     }
 
     private func handle(_ event: MPVEngine.Event) {
@@ -1052,6 +1079,12 @@ final class MPVViewController: UIViewController {
         case .subtitleAdded(let url, let trackId):
             state.subtitleLoads += 1
             state.lastSubtitleLoad = MPVState.SubtitleLoad(id: state.subtitleLoads, url: url, trackId: trackId)
+        case .videoFormat(let format):
+            guard !matchedDisplay, let criteria = DisplayMatch.criteria(for: format), let window = view.window else { return }
+            // Switches only when Match Content is on (Settings › Video and Audio), as for Apple's player.
+            window.avDisplayManager.preferredDisplayCriteria = criteria
+            matchedWindow = window
+            matchedDisplay = true
         case .ended:
             // The end: recorded as finished, and the player closes.
             saveProgress()
@@ -1081,5 +1114,80 @@ final class MPVViewController: UIViewController {
         let position = state.position
         guard duration.isFinite, duration > 0, position.isFinite else { return nil }
         return (position: Int64(position * 1000), duration: Int64(duration * 1000))
+    }
+}
+
+/// The TV's frame rate and dynamic range for a video mpv plays, as Apple's player asks for its
+/// own: tvOS switches to them when the viewer turned on Match Content (Settings › Video and
+/// Audio), and the app puts the TV back when the player closes. The Android TV's frame-rate
+/// matching, which on Apple TV the system setting turns on and off.
+enum DisplayMatch {
+    struct Format: Equatable {
+        let width: Int
+        let height: Int
+        /// Frames per second; 0 when the file doesn't say.
+        let fps: Double
+        /// mpv's `video-params/gamma`: "pq" (HDR10, Dolby Vision's base), "hlg", "bt.1886"...
+        let gamma: String?
+        /// mpv's `video-params/primaries`: "bt.2020", "bt.709"...
+        let primaries: String?
+    }
+
+    enum DynamicRange: Equatable {
+        case sdr, hdr10, hlg
+    }
+
+    static func dynamicRange(of format: Format) -> DynamicRange {
+        switch format.gamma?.lowercased() {
+        case "pq": return .hdr10
+        case "hlg": return .hlg
+        default: return .sdr
+        }
+    }
+
+    /// The refresh rate to ask for: the file's frame rate when it is a real one (a TV has
+    /// nothing below 23.976 or above 60), else nil, leaving the rate as it is.
+    static func refreshRate(of format: Format) -> Float? {
+        guard format.fps.isFinite, format.fps >= 23, format.fps <= 61 else { return nil }
+        return Float(format.fps)
+    }
+
+    static func criteria(for format: Format) -> AVDisplayCriteria? {
+        let range = dynamicRange(of: format)
+        guard let rate = refreshRate(of: format) else { return nil }
+        let transfer: CFString
+        let primaries: CFString
+        let matrix: CFString
+        switch range {
+        case .hdr10:
+            transfer = kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ
+            primaries = kCMFormatDescriptionColorPrimaries_ITU_R_2020
+            matrix = kCMFormatDescriptionYCbCrMatrix_ITU_R_2020
+        case .hlg:
+            transfer = kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG
+            primaries = kCMFormatDescriptionColorPrimaries_ITU_R_2020
+            matrix = kCMFormatDescriptionYCbCrMatrix_ITU_R_2020
+        case .sdr:
+            transfer = kCMFormatDescriptionTransferFunction_ITU_R_709_2
+            primaries = format.primaries?.lowercased() == "bt.2020"
+                ? kCMFormatDescriptionColorPrimaries_ITU_R_2020 : kCMFormatDescriptionColorPrimaries_ITU_R_709_2
+            matrix = kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2
+        }
+        let extensions: [CFString: Any] = [
+            kCMFormatDescriptionExtension_TransferFunction: transfer,
+            kCMFormatDescriptionExtension_ColorPrimaries: primaries,
+            kCMFormatDescriptionExtension_YCbCrMatrix: matrix,
+        ]
+        var description: CMVideoFormatDescription?
+        let status = CMVideoFormatDescriptionCreate(
+            allocator: kCFAllocatorDefault,
+            codecType: range == .sdr ? kCMVideoCodecType_H264 : kCMVideoCodecType_HEVC,
+            width: Int32(clamping: format.width),
+            height: Int32(clamping: format.height),
+            extensions: extensions as CFDictionary,
+            formatDescriptionOut: &description
+        )
+        guard status == noErr, let description else { return nil }
+        return AVDisplayCriteria(refreshRate: rate, formatDescription: description)
     }
 }

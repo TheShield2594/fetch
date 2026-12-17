@@ -1125,16 +1125,20 @@ class FetchKit internal constructor(
 
     // --- Browsing ---
 
-    /** One page of [catalog]; [skip] is how many titles earlier pages held. */
-    fun catalog(catalog: CatalogSummary, skip: Int, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (catalog.addonId == SERVER_CATALOG) {
+    /**
+     * One page of [catalog]; [skip] is how many titles earlier pages held as the catalog sent
+     * them, before the profile's limits hid any: the page's [CatalogPage.fetched] adds to it.
+     */
+    fun catalog(catalog: CatalogSummary, skip: Int, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
+        val page = if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-            val page = servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
-            return@run parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }
+            servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
+        } else {
+            val (addon, descriptor) = find(catalog)
+            val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
-        val (addon, descriptor) = find(catalog)
-        val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
-        parental.filter(addons.catalog(addon, descriptor, skip = skip, extra = extra), limits()) { it.toRef() }.map { it.toSummary() }
+        CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
     }
 
     /**
@@ -1173,7 +1177,7 @@ class FetchKit internal constructor(
                 ?: tmdbImdbId(type, id)?.let { addons.meta(addonList, type, it) }
                 ?: error("No addon has details for this title")
         }
-        val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.country, meta.imdbId)
+        val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.imdbId)
         if (parental.filter(listOf(ref), limits()) { it }.isEmpty()) error(NOT_ON_PROFILE)
         metas[meta.id] = meta
         meta.toDetail(progress.watched.toSet())

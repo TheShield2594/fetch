@@ -13,7 +13,7 @@ extension FetchKit {
         try await bridge { completion in self.install(link: link, completion: completion) }
     }
 
-    func loadCatalog(_ catalog: CatalogSummary, skip: Int) async throws -> [MetaSummary] {
+    func loadCatalog(_ catalog: CatalogSummary, skip: Int) async throws -> CatalogPage {
         try await bridge { completion in self.catalog(catalog: catalog, skip: Int32(skip), completion: completion) }
     }
 

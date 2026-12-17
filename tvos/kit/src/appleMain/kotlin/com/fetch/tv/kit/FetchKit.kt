@@ -865,6 +865,7 @@ class FetchKit internal constructor(
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
+        homeFilterBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
         simklShelf.clear()
@@ -2034,6 +2035,35 @@ class FetchKit internal constructor(
 
     // --- Parental: kids rules and screen time ---
 
+    // --- Home filter ---
+
+    /** Home's filter chosen on this device, by profile slot, until the website has it (or a profile opens). */
+    private val homeFilterBySlot = HashMap<Int, String>()
+
+    /**
+     * Home's filter for the profile (a `HomeFilter` name): the one chosen here, else the
+     * profile's synced one while paired, else the one kept on this device.
+     */
+    fun homeFilter(): String = homeFilterBySlot[currentSlot]
+        ?: if (account.knownProfileId(currentSlot) != null) HomeFilter.from(account.settings(currentSlot).settings)
+        else HomeFilter.fromStored(files.read(DeviceProfile.folderOf(currentSlot) + HOME_FILTER_FILE)?.trim())
+
+    /**
+     * Chooses Home's filter: kept on this device straight away, and saved in the profile's
+     * settings on the website while paired, where the Android TV reads it too. True once saved.
+     */
+    fun setHomeFilter(filter: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val stored = HomeFilter.fromStored(filter)
+        homeFilterBySlot[slot] = stored
+        files.write(DeviceProfile.folderOf(slot) + HOME_FILTER_FILE, stored.takeIf { it != HomeFilter.ALL })
+        if (account.knownProfileId(slot) == null) return@run true
+        val saved = account.editSettings(slot) { settings -> HomeFilter.with(settings, stored) }
+        // Saved, the website's copy is the one to follow (the Android TV may change it later).
+        if (saved && homeFilterBySlot[slot] == stored) homeFilterBySlot.remove(slot)
+        saved
+    }
+
     /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
@@ -2768,6 +2798,9 @@ class FetchKit internal constructor(
 
         /** Titles per page of a media server library. */
         const val SERVER_PAGE = 50
+
+        /** Home's filter, on this device, for a profile the website doesn't have. */
+        const val HOME_FILTER_FILE = "home-filter.txt"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

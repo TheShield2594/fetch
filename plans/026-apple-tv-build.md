@@ -483,6 +483,8 @@ exists there.
   pages through the whole catalog, with a Genre menu of the genres the addon declares, loaded
   as its `genre` extra (`catalogGenres`, `catalog(…, genre:)`), as the Android TV's See all.
   Not yet: See all's year, rating, sort and hide-watched filters.
+  Home's All · Movies · Shows (· Anime) filter (done: kit `HomeFilter`, the Android TV's
+  HomeContentFilter, kept in the synced `layout_settings.home_content_filter`).
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
 - [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
   (specials last) and episodes with watched ticks.

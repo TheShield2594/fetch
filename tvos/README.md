@@ -46,6 +46,9 @@ Once signed in, as on the Android TV app:
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all.
+  With more than one kind of title on Home, a filter above the rows shows All, Movies, Shows (and
+  Anime, with anime catalogs). The choice is saved to the profile on the website, where the
+  Android TV reads it too; collections show under All only.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
 

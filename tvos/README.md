@@ -64,6 +64,11 @@ Once signed in, as on the Android TV app:
   from TMDB (photo, biography, their movies and TV shows, most popular first), with the
   profile's TMDB key from the website. A title opened from there is found by its IMDb id.
 
+- **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
+  the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
+  Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a
+  button to mark what has aired watched or not, as the title's page would.
+
 Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows,
 editing lists from the Library, and changing the synced settings here.
 

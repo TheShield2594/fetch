@@ -155,6 +155,22 @@ extension FetchKit {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
     }
 
+    /// The calendar: [days] days ahead, then the past week, by local day.
+    func loadCalendar(days: Int) async throws -> [CalendarDaySummary] {
+        try await bridge { completion in self.calendar(days: Int32(days), completion: completion) }
+    }
+
+    /// Marks a calendar entry watched, or not; false when no addon lists the episode.
+    func markCalendarEntry(_ entry: CalendarEntrySummary, watched: Bool) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in
+            self.setCalendarWatched(
+                seriesId: entry.seriesId, isMovie: entry.isMovie, season: entry.season, episode: entry.episode,
+                watched: watched, completion: completion
+            )
+        }
+        return saved.boolValue
+    }
+
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
     func loadTraktRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.traktRows(completion: completion) }

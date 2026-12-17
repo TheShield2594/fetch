@@ -30,6 +30,19 @@ class AndroidStringsTest(unittest.TestCase):
             os.unlink(f.name)
         self.assertEqual({}, m.android_strings("/no/such/strings.xml"))
 
+    def test_a_folder_reads_every_strings_file_but_not_others(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = {
+                "strings.xml": '<resources><string name="play">Play</string></resources>',
+                "strings_stats_calendar.xml": '<resources><string name="calendar_title">Calendar</string></resources>',
+                "colors.xml": '<resources><string name="not_text">Nope</string></resources>',
+            }
+            for name, text in files.items():
+                with open(os.path.join(folder, name), "w") as f:
+                    f.write(text)
+            self.assertEqual({"play": "Play", "calendar_title": "Calendar"}, m.android_folder_strings(folder))
+        self.assertEqual({}, m.android_folder_strings("/no/such/values"))
+
 
 class LiteralsTest(unittest.TestCase):
     def test_swift_literals_skip_interpolation_comments_and_multiline(self):

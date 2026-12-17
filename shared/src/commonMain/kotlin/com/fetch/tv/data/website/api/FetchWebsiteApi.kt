@@ -171,6 +171,36 @@ data class WebsiteTvSettings(val settings: JsonObject = JsonObject(emptyMap()), 
  * A profile's API keys as the website keeps them, by name, with their version for `If-Match`.
  * [readable] is false when the website couldn't decrypt what it holds.
  */
+/**
+ * One entry of the website's calendar: an episode of a series the profile follows, or a film's
+ * release (no season or episode). [airDate] is `YYYY-MM-DD`; [airsAt], when known, the instant.
+ */
+@Serializable
+data class WebsiteCalendarEntry(
+    val seriesImdbId: String,
+    val seriesName: String,
+    val poster: String? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val episodeName: String? = null,
+    val airDate: String,
+    val overview: String? = null,
+    val kind: String? = null,
+    val still: String? = null,
+    val backdrop: String? = null,
+    val airsAt: String? = null,
+    val watched: Boolean = false,
+    /** `season`, `series` or `mid_season` for a finale. */
+    val finale: String? = null
+) {
+    /** A film's release rather than an episode. */
+    val isMovie: Boolean
+        get() = kind == "movie" || (season == null && episode == null)
+}
+
+@Serializable
+data class WebsiteCalendarBody(val calendar: List<WebsiteCalendarEntry> = emptyList())
+
 @Serializable
 data class WebsiteProviderKeys(val keys: Map<String, String> = emptyMap(), val readable: Boolean = true, val version: Int = 0)
 
@@ -481,6 +511,15 @@ class FetchWebsiteClient(
         authedText("series/${encode(imdbId)}/season/$season/episode/$episode/watch", "DELETE", profileId = profileId, profileToken = profileToken)
     }
 
+    /**
+     * The profile's calendar: [days] days from [start] (`YYYY-MM-DD`; the website's today when
+     * null), at most [MAX_CALENDAR_DAYS].
+     */
+    suspend fun calendar(profileId: String, profileToken: String?, days: Int, start: String? = null): List<WebsiteCalendarEntry> {
+        val path = "calendar?days=${days.coerceIn(1, MAX_CALENDAR_DAYS)}" + (start?.let { "&start=${encode(it)}" } ?: "")
+        return json.decodeFromString(WebsiteCalendarBody.serializer(), authedText(path, profileId = profileId, profileToken = profileToken)).calendar
+    }
+
     /** Every item of one list, a page at a time, in the website's own order. */
     suspend fun listItems(profileId: String, profileToken: String?, listId: String): List<WebsiteListItem> {
         val items = mutableListOf<WebsiteListItem>()
@@ -627,6 +666,9 @@ class FetchWebsiteClient(
         /** The website's largest list page; a list longer than [MAX_LIST_PAGES] of them is cut off, as on TV. */
         private const val LIST_PAGE_SIZE = 500
         private const val MAX_LIST_PAGES = 20
+
+        /** The longest calendar the website reads at once. */
+        const val MAX_CALENDAR_DAYS = 90
 
         /**
          * An address someone typed, tidied: a scheme added when missing (`http://` for a host

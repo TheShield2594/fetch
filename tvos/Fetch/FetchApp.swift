@@ -53,6 +53,8 @@ enum Route: Hashable {
     case person(id: Int, name: String)
     /// A collection's folder.
     case folder(FolderSummary)
+    /// The profile's watch statistics, from the Fetch website.
+    case stats
 }
 
 extension View {
@@ -70,6 +72,8 @@ extension View {
                 PersonView(tmdbId: id, name: name)
             case .folder(let folder):
                 FolderView(folder: folder)
+            case .stats:
+                StatsView()
             }
         }
     }

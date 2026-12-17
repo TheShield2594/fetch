@@ -198,6 +198,62 @@ data class WebsiteCalendarEntry(
         get() = kind == "movie" || (season == null && episode == null)
 }
 
+// The website's own stats page, read as it is, so the TV shows the numbers the website does.
+
+/** `/watch/stats`: totals over the profile's whole history. */
+@Serializable
+data class WebsiteWatchStats(
+    val totalMovies: Int = 0,
+    val totalEpisodes: Int = 0,
+    val totalPlays: Int = 0,
+    val playsThisWeek: Int = 0
+)
+
+/** One calendar month of plays; [month] is `YYYY-MM`. */
+@Serializable
+data class WebsiteMonthlyCount(val month: String, val movies: Int = 0, val episodes: Int = 0) {
+    val total: Int get() = movies + episodes
+}
+
+@Serializable
+data class WebsiteGenreCount(val genre: String, val count: Int = 0)
+
+/**
+ * A watched or rated title. [rating] is out of ten: the community score in the detailed stats,
+ * the profile's own rating in a year in review.
+ */
+@Serializable
+data class WebsiteRatedTitle(
+    val imdbId: String,
+    val name: String? = null,
+    val type: String = "movie",
+    val rating: Double? = null,
+    val poster: String? = null
+)
+
+/** `/watch/stats/detailed`: the last twelve months, streaks, genres and top-rated titles. */
+@Serializable
+data class WebsiteDetailedStats(
+    val monthly: List<WebsiteMonthlyCount> = emptyList(),
+    val genreDistribution: List<WebsiteGenreCount> = emptyList(),
+    val currentStreak: Int = 0,
+    val longestStreak: Int = 0,
+    val topRated: List<WebsiteRatedTitle> = emptyList()
+)
+
+/** `/watch/stats/year/:year`. [busiestMonth] is 0-based, January being 0. */
+@Serializable
+data class WebsiteYearInReview(
+    val year: Int,
+    val totalMovies: Int = 0,
+    val totalEpisodes: Int = 0,
+    val totalRuntimeMinutes: Int = 0,
+    val topGenres: List<WebsiteGenreCount> = emptyList(),
+    val topRated: List<WebsiteRatedTitle> = emptyList(),
+    val busiestMonth: Int? = null,
+    val busiestMonthCount: Int = 0
+)
+
 @Serializable
 data class WebsiteCalendarBody(val calendar: List<WebsiteCalendarEntry> = emptyList())
 
@@ -519,6 +575,15 @@ class FetchWebsiteClient(
         val path = "calendar?days=${days.coerceIn(1, MAX_CALENDAR_DAYS)}" + (start?.let { "&start=${encode(it)}" } ?: "")
         return json.decodeFromString(WebsiteCalendarBody.serializer(), authedText(path, profileId = profileId, profileToken = profileToken)).calendar
     }
+
+    suspend fun watchStats(profileId: String, profileToken: String?): WebsiteWatchStats =
+        json.decodeFromString(WebsiteWatchStats.serializer(), authedText("watch/stats", profileId = profileId, profileToken = profileToken))
+
+    suspend fun detailedStats(profileId: String, profileToken: String?): WebsiteDetailedStats =
+        json.decodeFromString(WebsiteDetailedStats.serializer(), authedText("watch/stats/detailed", profileId = profileId, profileToken = profileToken))
+
+    suspend fun yearInReview(profileId: String, profileToken: String?, year: Int): WebsiteYearInReview =
+        json.decodeFromString(WebsiteYearInReview.serializer(), authedText("watch/stats/year/$year", profileId = profileId, profileToken = profileToken))
 
     /** Every item of one list, a page at a time, in the website's own order. */
     suspend fun listItems(profileId: String, profileToken: String?, listId: String): List<WebsiteListItem> {

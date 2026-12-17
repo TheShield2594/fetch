@@ -8,7 +8,10 @@ struct PosterCard: View {
     var caption: String? = nil
     var progress: Double? = nil
     var width: CGFloat = 220
+    /// Called when the card takes focus: Home's hero shows its title.
+    var onFocus: (() -> Void)? = nil
     let action: () -> Void
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -26,6 +29,10 @@ struct PosterCard: View {
             }
             .buttonStyle(.card)
             .accessibilityLabel(name)
+            .focused($focused)
+            .onChange(of: focused) { _, now in
+                if now { onFocus?() }
+            }
             Text(name)
                 .font(.caption)
                 .lineLimit(1)

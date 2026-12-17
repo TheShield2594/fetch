@@ -31,13 +31,23 @@ class CatalogSummary(
  */
 class CatalogGenres(val options: List<String>, val required: Boolean, val homeGenre: String?)
 
-/** A title on a catalog page. */
+/**
+ * A title on a catalog page, with what its addon's catalog says of it for Home's hero (a
+ * [background] and [logo], its [overview], [genres], [runtime] and [imdbRating]) when it does.
+ */
 class MetaSummary(
     val id: String,
     val type: String,
     val name: String,
     val poster: String?,
-    val releaseInfo: String?
+    val releaseInfo: String?,
+    val background: String? = null,
+    val logo: String? = null,
+    /** The plot ("description" in the addon protocol; that name clashes with NSObject's in Swift). */
+    val overview: String? = null,
+    val genres: List<String> = emptyList(),
+    val runtime: String? = null,
+    val imdbRating: String? = null
 )
 
 /**
@@ -56,7 +66,15 @@ internal fun Addon.toSummary(manifestUrl: String) = AddonSummary(
 
 internal fun CatalogDescriptor.toSummary(addonId: String) = CatalogSummary(addonId, apiType, id, name)
 
-internal fun MetaPreview.toSummary() = MetaSummary(id, rawType, name, poster, releaseInfo)
+internal fun MetaPreview.toSummary() = MetaSummary(
+    id, rawType, name, poster, releaseInfo,
+    background = background?.takeIf { it.isNotBlank() } ?: landscapePoster?.takeIf { it.isNotBlank() },
+    logo = logo?.takeIf { it.isNotBlank() },
+    overview = description?.takeIf { it.isNotBlank() },
+    genres = genres.filter { it.isNotBlank() }.take(3),
+    runtime = runtime?.takeIf { it.isNotBlank() },
+    imdbRating = imdbRating?.takeIf { it > 0f }?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) }
+)
 
 /** A row on Home or in search results: a catalog's first page. */
 class CatalogRow(

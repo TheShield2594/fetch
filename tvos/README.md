@@ -49,6 +49,14 @@ Once signed in, as on the Android TV app:
   With more than one kind of title on Home, a filter above the rows shows All, Movies, Shows (and
   Anime, with anime catalogs). The choice is saved to the profile on the website, where the
   Android TV reads it too; collections show under All only.
+- **The hero** above Home's rows shows the focused title as the Android TV does: its backdrop
+  behind the whole screen, its logo (or name), year, runtime, genres, IMDb rating and plot. A
+  card whose catalog has no backdrop or plot gets them from the title's page once focus rests on
+  it. **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
+- **Spotlight:** while Continue Watching is empty, Home opens on a row of six wide cards from
+  its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
+  pick changes once a day, and while focus rests on the row it moves to the next card every ten
+  seconds (not with Reduce Motion on).
 - **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
   this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows

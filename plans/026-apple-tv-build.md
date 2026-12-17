@@ -783,6 +783,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   recommendations each with a reason (same collection, director or creator, writer, or lead
   actor), released collection titles first; gated on the profile's TMDB key and the synced
   `tmdb_settings` TMDB and More like this switches; `FetchKit.becauseYouWatched`).
+- Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
+  in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
+  the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,
+  opened from Library). Not yet: stats worked out on the device for a profile that isn't on the
+  website (the Android TV's `LocalStatsSource`).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

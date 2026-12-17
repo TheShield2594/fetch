@@ -359,6 +359,14 @@ ones, first), the same director or creator, the same writer, or one of the same 
 in Continue Watching and ones the profile may not see are left out; a row with fewer than three
 titles isn't shown.
 
+## Stats
+
+Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android
+TV and the website's own stats page: movies and episodes watched, the current and longest streak,
+badges earned and the next of each, the last twelve months, top genres, top-rated titles watched,
+and a year in review for this year and the five before it. It needs the Apple TV signed in to the
+website.
+
 ## Language
 
 Fetch follows the Apple TV's language (Settings › General › Language), in the Android TV app's

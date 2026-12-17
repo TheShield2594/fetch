@@ -31,6 +31,14 @@ extension FetchKit {
         try await bridge { completion in self.becauseYouWatched(completion: completion) }
     }
 
+    func loadStats() async throws -> StatsSummary {
+        try await bridge { completion in self.stats(completion: completion) }
+    }
+
+    func loadYearInReview(_ year: Int) async throws -> YearReviewSummary {
+        try await bridge { completion in self.yearInReview(year: Int32(year), completion: completion) }
+    }
+
     func searchCatalogs(_ query: String) async throws -> [CatalogRow] {
         try await bridge { completion in self.search(query: query, completion: completion) }
     }

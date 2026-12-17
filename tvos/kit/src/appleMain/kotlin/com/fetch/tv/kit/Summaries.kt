@@ -128,7 +128,7 @@ class SeasonSummary(val number: Int, val name: String, val episodes: List<Episod
  * A title or episode in the profile's play queue (the Android TV's, synced through the website):
  * [subtitle] is "S2 E5 · The Title" for an episode; [season] and [episode] are 0 for a movie.
  */
-class QueueSummary(
+class QueueSummary internal constructor(
     val videoId: String,
     val contentId: String,
     val contentType: String,

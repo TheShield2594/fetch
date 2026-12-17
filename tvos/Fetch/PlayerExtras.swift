@@ -103,15 +103,18 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// Set by the player: go to a position.
     var seek: (Double) -> Void = { _ in }
-    /// Set by whoever opened the player: start [next].
-    var playNext: (EpisodeSummary) -> Void = { _ in }
+    /// Set by whoever opened the player: start [next]; the Bool is true when it started on its
+    /// own (the countdown ran out, or the episode ended), not from a button press.
+    var playNext: (EpisodeSummary, Bool) -> Void = { _, _ in }
     /// Set by whoever opened the player: close it (the sleep timer ran out).
     var close: () -> Void = {}
 
-    init(kit: FetchKit, contentId: String, videoId: String) {
+    /// [mayAutoplay] false holds the next episode for a button press (a kids profile's cap on
+    /// episodes in a row was reached).
+    init(kit: FetchKit, contentId: String, videoId: String, mayAutoplay: Bool = true) {
         let settings = kit.playerExtras()
         next = kit.nextEpisode(contentId: contentId, videoId: videoId)
-        autoPlay = settings.autoPlayNextEpisode
+        autoPlay = settings.autoPlayNextEpisode && mayAutoplay
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         SleepTimer.shared.clearIfExpired()
@@ -208,7 +211,7 @@ final class PlayerExtrasModel: ObservableObject {
         countdownPlayed = total
         let left = max(Int((Double(countdownSeconds) - total).rounded(.up)), 0)
         if countdown != left { countdown = left }
-        if left == 0 { playNextNow() }
+        if left == 0 { playNextNow(automatic: true) }
     }
 
     func skip() {
@@ -223,10 +226,10 @@ final class PlayerExtrasModel: ObservableObject {
         skipButton = nil
     }
 
-    func playNextNow() {
+    func playNextNow(automatic: Bool = false) {
         guard let next, !advancing else { return }
         advancing = true
-        playNext(next)
+        playNext(next, automatic)
     }
 
     func dismissUpNext() {
@@ -243,7 +246,7 @@ final class PlayerExtrasModel: ObservableObject {
             return false
         }
         guard next != nil, autoPlay, !upNextDismissed else { return false }
-        playNextNow()
+        playNextNow(automatic: true)
         return true
     }
 

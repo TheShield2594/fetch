@@ -16,6 +16,10 @@ struct EpisodePlayback: View {
     @State private var playing: Playing?
     @State private var finding: EpisodeSummary?
     @State private var failure: String?
+    /// A kids profile's bedtime or daily limit stopped playback.
+    @State private var blocked: ScreenTimeBlock?
+    /// Episodes that started on their own in a row, for a kids profile's autoplay cap.
+    @State private var autoplayed = 0
 
     /// What is open in the player.
     private struct Playing: Identifiable {
@@ -38,6 +42,13 @@ struct EpisodePlayback: View {
                     ProgressView()
                     Text(tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)")).font(.title3)
                 }
+            } else if let blocked {
+                VStack(spacing: 24) {
+                    Text("That’s all for today").font(.title2.bold())
+                    Text(Self.message(for: blocked)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button("Back") { dismiss() }
+                }
+                .padding(80)
             } else if let failure {
                 VStack(spacing: 24) {
                     Text("Couldn't play the next episode").font(.title2.bold())
@@ -48,8 +59,12 @@ struct EpisodePlayback: View {
             }
         }
         .onAppear {
-            if playing == nil && finding == nil && failure == nil {
-                open(videoId: videoId, title: title, stream: stream)
+            if playing == nil && finding == nil && failure == nil && blocked == nil {
+                if let block = store.kit.screenTimeBlock() {
+                    blocked = block
+                } else {
+                    open(videoId: videoId, title: title, stream: stream)
+                }
             }
         }
     }
@@ -61,6 +76,11 @@ struct EpisodePlayback: View {
             resume: store.kit.resumePoint(videoId: item.videoId),
             onProgress: { position, duration in
                 store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                // A kids profile set to stop at its limit stops now, not at the end of the title.
+                if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
+                    blocked = block
+                    playing = nil
+                }
             },
             onPlayback: { event, position, duration in
                 switch event {
@@ -81,9 +101,13 @@ struct EpisodePlayback: View {
     }
 
     private func open(videoId: String, title: String, stream: StreamSummary) {
-        let extras = PlayerExtrasModel(kit: store.kit, contentId: meta.id, videoId: videoId)
+        let extras = PlayerExtrasModel(
+            kit: store.kit, contentId: meta.id, videoId: videoId,
+            mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
+        )
         extras.close = { dismiss() }
-        extras.playNext = { next in
+        extras.playNext = { next, automatic in
+            autoplayed = automatic ? autoplayed + 1 : 0
             Task { await playNext(next, after: stream) }
         }
         finding = nil
@@ -106,11 +130,21 @@ struct EpisodePlayback: View {
             dismiss()
             return
         }
+        // A kids profile's bedtime or daily limit came while the last episode played.
+        if let block = store.kit.screenTimeBlock() {
+            finding = nil
+            blocked = block
+            return
+        }
         guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
             finding = nil
             failure = tr("None of your addons had a source Fetch can play for %@.", "S\(next.season) E\(next.episode)")
             return
         }
         open(videoId: next.id, title: "\(meta.name) · S\(next.season) E\(next.episode) · \(next.title)", stream: source)
+    }
+
+    static func message(for block: ScreenTimeBlock) -> String {
+        block.bedtime ? tr("It’s bedtime. See you tomorrow!") : tr("Today’s screen time is used up. See you tomorrow!")
     }
 }

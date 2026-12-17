@@ -1,5 +1,6 @@
 package com.fetch.tv.data.website.device
 
+import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.parental.PinAttemptPolicy
 import com.fetch.tv.core.parental.ProfilePinHasher
 import com.fetch.tv.core.util.currentTimeMillis
@@ -70,7 +71,9 @@ data class DeviceProfile(
     val usesPrimaryAddons: Boolean = false,
     val isKidsProfile: Boolean = false,
     val maxRating: String? = null,
-    val allowUnrated: Boolean = true
+    val allowUnrated: Boolean = true,
+    /** The website's kids rules for it; null when it has none (a kids profile then follows [KidsRules.Default]). */
+    val kidsRules: KidsRules? = null
 ) {
     val isPrimary: Boolean get() = slot == PRIMARY_SLOT
 
@@ -390,7 +393,8 @@ class DeviceAccount(
                 usesPrimaryAddons = site.usesPrimaryAddons && site.slot != DeviceProfile.PRIMARY_SLOT,
                 isKidsProfile = site.parental.isKidsProfile,
                 maxRating = site.parental.maxRating,
-                allowUnrated = site.parental.allowUnrated
+                allowUnrated = site.parental.allowUnrated,
+                kidsRules = site.parental.kidsRules
             )
         }
         val kept = merged.map { it.slot }.toSet()

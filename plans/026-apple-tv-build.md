@@ -567,8 +567,10 @@ exists there.
   - Each profile's addons (the TV's sync rules, in shared `DeviceAccount`), Home layout, and
     watch state through the desktop's tracker, now shared (`WebsiteWatchTracker`);
     `docs/architecture/watch-sync.md` covers the Apple TV.
-  - Not yet: kids-profile rating filters, collections, website lists on Home, editing synced
-    settings.
+  - Parental controls: the profile's age limit with TMDB's ratings (cached for 30 days) and the
+    kids rules (approved titles, screen time, bedtime, hard stop, autoplay cap), in the kit's
+    `Parental.kt` on shared `KidsRules` and `TmdbCertifications`.
+  - Not yet: a parent adding time, collections, website lists on Home, editing synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

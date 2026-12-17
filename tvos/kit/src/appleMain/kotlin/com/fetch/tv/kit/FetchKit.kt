@@ -27,6 +27,8 @@ import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
+import com.fetch.tv.data.tmdb.TmdbCertifications
+import com.fetch.tv.core.parental.ScreenTimeStatus
 import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
@@ -108,8 +110,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A request in flight; cancel it when its screen goes away. (Not "Cancellable": Combine has one.) */
 class FetchRequest internal constructor(private val job: Job) {
@@ -244,6 +248,27 @@ class FetchKit internal constructor(
         ServerAccountStore(secrets) { slot -> account.profile(slot)?.websiteId },
         now
     )
+
+    /** Hides what the open profile may not see, with TMDB's ratings (the profile's TMDB key). */
+    private val parental = ParentalGate(
+        scope, files, TmdbCertifications(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) }), now
+    )
+
+    /** A kids profile's daily allowance and bedtime on this Apple TV. */
+    private val screenTime = ScreenTimeKeeper(files, now)
+
+    /** The open profile's age limit and kids rules, from the website; none while unpaired. */
+    private fun limits(): ProfileLimits = if (account.isPaired) ProfileLimits.of(account.profile(currentSlot)) else ProfileLimits.None
+
+    /** [rows] with what the profile may not see taken out; a row left empty goes. */
+    private suspend fun allowedRows(rows: List<CatalogRow>): List<CatalogRow> {
+        val limits = limits()
+        if (!limits.filters) return rows
+        return coroutineScope {
+            rows.map { row -> async { CatalogRow(row.catalog, row.title, parental.filter(row.items, limits) { it.toRef() }) } }
+                .awaitAll().filter { it.items.isNotEmpty() }
+        }
+    }
 
     /** MDBList ratings read this session, by `type:imdb`; an empty one when MDBList had none. */
     private val ratingsRead = HashMap<String, MDBListRatings>()
@@ -567,10 +592,10 @@ class FetchKit internal constructor(
      */
     fun mdbListRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
         val shelf = mdbListShelf.get(force = false) ?: return@run emptyList()
-        buildList {
+        allowedRows(buildList {
             mdbListRow("watchlist", "MDBList Watchlist", shelf.watchlist)?.let(::add)
             shelf.lists.forEach { (list, items) -> mdbListRow(list.key, "${list.name} · MDBList", items)?.let(::add) }
-        }
+        })
     }
 
     /** Whether [id] is on the open profile's MDBList watchlist and each of its own static lists. */
@@ -639,12 +664,12 @@ class FetchKit internal constructor(
      */
     fun traktRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
         val shelf = traktShelf.get(force = false) ?: return@run emptyList()
-        buildList {
+        allowedRows(buildList {
             if (shelf.watchlist.isNotEmpty()) add(traktRow("watchlist", "Trakt Watchlist", shelf.watchlist))
             shelf.lists.forEach { (list, items) ->
                 if (items.isNotEmpty()) add(traktRow("list:${list.id}", "${list.name} · Trakt", items))
             }
-        }
+        })
     }
 
     /** Whether [id] is on the open profile's Trakt watchlist and each of its lists. */
@@ -678,9 +703,10 @@ class FetchKit internal constructor(
     /** More like this, from Trakt (titles with an IMDb id only); needs no sign-in, only a build with a client id. */
     fun traktRelated(type: String, id: String, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
-        trakt.client.related(null, imdb, isShow = type != "movie")
+        val related = trakt.client.related(null, imdb, isShow = type != "movie")
             .filter { it.id.startsWith("tt") }
             .map { MetaSummary(it.id, if (it.isShow) "series" else "movie", it.title, it.poster ?: metahubPoster(it.id), it.year?.toString()) }
+        parental.filter(related, limits()) { it.toRef() }
     }
 
     private fun traktItem(type: String, id: String, name: String): Pair<TrackedItem, RemoteListItem> {
@@ -1037,6 +1063,7 @@ class FetchKit internal constructor(
      */
     fun mediaServerRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
+        val limits = limits()
         coroutineScope {
             servers.enabled(slot).flatMap { account ->
                 account.libraries.filter { it.selected }.map { lib ->
@@ -1047,7 +1074,7 @@ class FetchKit internal constructor(
                             throw e
                         } catch (_: Exception) {
                             emptyList()
-                        }
+                        }.let { parental.filter(it, limits) { item -> item.toRef() } }
                         if (items.isEmpty()) null
                         else CatalogRow(
                             CatalogSummary(SERVER_CATALOG, lib.type, "${account.id}|${lib.id}", lib.name),
@@ -1075,12 +1102,12 @@ class FetchKit internal constructor(
     fun catalog(catalog: CatalogSummary, skip: Int, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-            return@run (servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked"))
-                .map { it.toSummary() }
+            val page = servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
+            return@run parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }
         }
         val (addon, descriptor) = find(catalog)
         val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
-        addons.catalog(addon, descriptor, skip = skip, extra = extra).map { it.toSummary() }
+        parental.filter(addons.catalog(addon, descriptor, skip = skip, extra = extra), limits()) { it.toRef() }.map { it.toSummary() }
     }
 
     /**
@@ -1115,6 +1142,8 @@ class FetchKit internal constructor(
         } else {
             addons.meta(installed.values.toList(), type, id) ?: error("No addon has details for this title")
         }
+        val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.country, meta.imdbId)
+        if (parental.filter(listOf(ref), limits()) { it }.isEmpty()) error(NOT_ON_PROFILE)
         metas[meta.id] = meta
         meta.toDetail(progress.watched.toSet())
     }
@@ -1286,13 +1315,57 @@ class FetchKit internal constructor(
         return sameRelease ?: ranked.best
     }
 
+    // --- Parental: kids rules and screen time ---
+
+    /**
+     * A kids profile's approved titles, for their own row on Home (none for any other profile).
+     * With "approved titles only", they are all it sees.
+     */
+    fun approvedTitles(): List<MetaSummary> = limits().rules?.approvedTitles.orEmpty().mapNotNull { title ->
+        val id = title.ids.firstOrNull { it.startsWith("tt") } ?: title.ids.firstOrNull() ?: return@mapNotNull null
+        MetaSummary(id, if (TmdbCertifications.isSeries(title.type)) "series" else "movie", title.name, title.poster ?: metahubPoster(id).takeIf { id.startsWith("tt") }, null)
+    }
+
+    /**
+     * Why a kids profile can't start watching now (bedtime, or today's time used up); null when
+     * it can, and always for other profiles. Checked before each title and episode plays.
+     */
+    fun screenTimeBlock(): ScreenTimeBlock? {
+        val rules = limits().rules ?: return null
+        val local = localNow()
+        val minute = local.hour * 60 + local.minute
+        return when (screenTime.status(currentSlot, rules, local.date.toString(), minute)) {
+            is ScreenTimeStatus.Allowed -> null
+            ScreenTimeStatus.Bedtime -> ScreenTimeBlock(bedtime = true)
+            ScreenTimeStatus.DailyLimitReached -> ScreenTimeBlock(bedtime = false)
+        }
+    }
+
+    /** A kids profile set to stop at the limit at once, not at the end of what is playing. */
+    val screenTimeHardStop: Boolean
+        get() = limits().rules?.hardStop == true
+
+    /**
+     * Whether the next episode may start on its own after [inARow] episodes did: a kids profile's
+     * cap on episodes in a row then needs a button press. Up Next's own setting still applies.
+     */
+    fun mayAutoplay(inARow: Int): Boolean {
+        val cap = limits().rules?.autoplayEpisodeCap ?: return true
+        return inARow < cap
+    }
+
+    private fun localNow() = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault())
+
+    private fun today(): String = localNow().date.toString()
+
     // --- Watch progress ---
 
     /** Continue Watching, newest first: titles in progress and Next Up episodes that have aired. */
     fun continueWatching(): List<ProgressSummary> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        return WatchHistory.continueWatchingRows(progress, today, showUnaired = false, sort = ContinueWatchingSortMode.DEFAULT)
+        val rows = WatchHistory.continueWatchingRows(progress, today, showUnaired = false, sort = ContinueWatchingSortMode.DEFAULT)
             .first.map { it.toProgressSummary() }
+        return parental.filterNow(rows, limits())
     }
 
     /**
@@ -1301,6 +1374,7 @@ class FetchKit internal constructor(
      * Next Up, as on the other apps.
      */
     fun recordProgress(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
+        if (limits().rules != null) screenTime.report(currentSlot, positionMs, today())
         val target = targetFor(contentId, videoId) ?: return
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
         // The website's resume point follows, at most every 30 s, between started and 80%.
@@ -1327,6 +1401,7 @@ class FetchKit internal constructor(
      */
     fun playbackStopped(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
         recordProgress(contentId, videoId, positionMs, durationMs)
+        screenTime.stopped()
         scrobble(contentId, videoId, WebsiteScrobbleAction.STOP, positionMs, durationMs)
     }
 
@@ -1737,6 +1812,7 @@ class FetchKit internal constructor(
         titles: Map<Pair<Addon, CatalogDescriptor>, String?> = emptyMap(),
         load: suspend (Addon, CatalogDescriptor) -> List<com.fetch.tv.domain.model.MetaPreview>
     ): List<CatalogRow> = coroutineScope {
+        val limits = limits()
         catalogs.map { (addon, descriptor) ->
             async {
                 val items = try {
@@ -1745,7 +1821,7 @@ class FetchKit internal constructor(
                     throw e
                 } catch (_: Exception) {
                     emptyList()
-                }
+                }.let { parental.filter(it, limits) { item -> item.toRef() } }
                 if (items.isEmpty()) null
                 else CatalogRow(
                     descriptor.toSummary(addon.id),
@@ -1771,6 +1847,9 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** [meta]'s error for a title the open profile may not see. */
+        const val NOT_ON_PROFILE = "This title isn't available on this profile."
 
         /** The [CatalogSummary.addonId] of a media server library's row: its id is `<account>|<library>`. */
         const val SERVER_CATALOG = "mediaserver"

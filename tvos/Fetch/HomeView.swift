@@ -28,6 +28,18 @@ struct HomeView: View {
                             }
                         }
                     }
+                    // A kids profile's approved titles, from the website, as on the Android TV.
+                    let approved = store.kit.approvedTitles()
+                    ForEach([("movie", tr("Movies for you")), ("series", tr("Shows for you"))], id: \.0) { row in
+                        let items = approved.filter { ($0.type == "movie") == (row.0 == "movie") }
+                        if !items.isEmpty {
+                            PosterRow(title: row.1, items: items) { meta in
+                                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                                    path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                                }
+                            }
+                        }
+                    }
                     ForEach(traktRows + mdbListRows + serverRows + rows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {

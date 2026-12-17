@@ -167,3 +167,6 @@ class ProgressSummary(
  * resume points, which have no length) once the stream's length is known. Both 0: the beginning.
  */
 class ResumePoint(val seconds: Double, val percent: Double)
+
+/** Why a kids profile can't watch now: [bedtime], else today's allowance is used up. */
+class ScreenTimeBlock(val bedtime: Boolean)

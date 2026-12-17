@@ -1654,6 +1654,9 @@ class FetchKit internal constructor(
      * Home shows the hero above its rows: the focused title's backdrop, logo and details, as on
      * the Android TV (synced from the website; on while unpaired, off for a kids profile).
      */
+    /** How long the Spotlight row rests on a card before it moves on, in milliseconds. */
+    val spotlightAdvanceMs: Long get() = SpotlightRules.ADVANCE_MS
+
     val showsHomeHero: Boolean
         get() = !isKidsProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
 

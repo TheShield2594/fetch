@@ -1,8 +1,8 @@
 import FetchShared
 import SwiftUI
 
-/// Library › Manage lists, as on the Android TV: the profile's own lists on Trakt or MDBList
-/// ([source]), to create, edit (name, Trakt's description, privacy), put in order (Trakt's) or
+/// Library › Manage lists, as on the Android TV: the profile's own lists on the Fetch website,
+/// Trakt or MDBList ([source]), to create, edit (name, description, privacy), put in order (Trakt's) or
 /// delete. [changed] runs after each change, so the Library shows the lists as they are now.
 struct ManageListsView: View {
     let source: String
@@ -107,7 +107,7 @@ private struct ListEditing: Identifiable {
     var id: String { list?.id ?? "" }
 }
 
-/// Create list / Edit list: its name, description (Trakt's) and privacy.
+/// Create list / Edit list: its name, description (the website's and Trakt's) and privacy.
 private struct ListEditorView: View {
     let management: ListManagement
     let list: ManagedList?

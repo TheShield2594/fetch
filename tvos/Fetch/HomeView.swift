@@ -22,72 +22,27 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 40) {
-                    let approved = store.kit.approvedTitles()
-                    let filters = availableFilters(approved: approved)
-                    let shown = filters.contains(filter) ? filter : HomeFilter.shared.ALL
+                    let approved: [MetaSummary] = store.kit.approvedTitles()
+                    let filters: [String] = availableFilters(approved: approved)
+                    let shown: String = filters.contains(filter) ? filter : HomeFilter.shared.ALL
                     if !filters.isEmpty {
-                        Picker("Show on Home", selection: Binding(get: { shown }, set: choose)) {
-                            ForEach(filters, id: \.self) { name in
-                                Text(label(name)).tag(name)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 900)
+                        filterPicker(filters, shown: shown)
                     }
-                    let continueWatching = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
-                    if !continueWatching.isEmpty {
-                        PosterRow(title: tr("Continue Watching"), items: continueWatching) { item in
-                            PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction) {
-                                path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
-                            }
-                            .contextMenu {
-                                Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
-                            }
-                        }
-                    }
-                    // A kids profile's approved titles, from the website, as on the Android TV.
-                    ForEach([("movie", tr("Movies for you")), ("series", tr("Shows for you"))], id: \.0) { row in
-                        let items = approved.filter { ($0.type == "movie") == (row.0 == "movie") }
-                        if !items.isEmpty && HomeFilter.shared.matches(filter: shown, type: row.0) {
-                            PosterRow(title: row.1, items: items) { meta in
-                                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
-                                    path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
-                                }
-                            }
-                        }
-                    }
+                    continueWatchingRow(shown: shown)
+                    approvedRows(approved, shown: shown)
                     // The profile's collections from the website: pinned ones above the catalogs.
                     // Like the Android TV's, they show under All only.
-                    let shownCollections = shown == HomeFilter.shared.ALL ? collections : []
+                    let shownCollections: [CollectionSummary] = shown == HomeFilter.shared.ALL ? collections : []
                     ForEach(shownCollections.filter(\.pinned), id: \.id) { collection in
                         CollectionRow(collection: collection)
                     }
-                    ForEach(allRows.compactMap { HomeFilter.shared.row(filter: shown, row: $0) }, id: \.catalog) { row in
-                        PosterRow(title: row.title, items: row.items) { meta in
-                            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
-                                path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
-                            }
-                        }
-                        // An addon catalog's or media server library's row: all of it, a page at
-                        // a time (Trakt's and MDBList's rows already hold their whole list).
-                        if row.catalog.addonId != "trakt" && row.catalog.addonId != "mdblist" {
-                            NavigationLink(value: Route.catalog(row.catalog)) {
-                                Text("View all")
-                            }
-                        }
+                    ForEach(shownRows(shown), id: \.catalog) { row in
+                        catalogRow(row)
                     }
                     ForEach(shownCollections.filter { !$0.pinned }, id: \.id) { collection in
                         CollectionRow(collection: collection)
                     }
-                    if loading && rows.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(60)
-                    } else if let error {
-                        MessageView(message: error) { Task { await load() } }
-                    } else if rows.isEmpty && store.phase == .ready {
-                        MessageView(message: store.addons.isEmpty
-                            ? "Install an addon in Addons to fill Home."
-                            : "Your addons have no catalogs to show.")
-                    }
+                    statusMessage
                 }
                 .padding(.horizontal, 60)
             }
@@ -113,7 +68,105 @@ struct HomeView: View {
         }
     }
 
-    private var allRows: [CatalogRow] { traktRows + mdbListRows + serverRows + rows }
+    // MARK: - Sections (separate, so the body stays quick to type-check)
+
+    private func filterPicker(_ filters: [String], shown: String) -> some View {
+        Picker("Show on Home", selection: Binding(get: { shown }, set: choose)) {
+            ForEach(filters, id: \.self) { name in
+                Text(label(name)).tag(name)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 900)
+    }
+
+    @ViewBuilder
+    private func continueWatchingRow(shown: String) -> some View {
+        let items: [ProgressSummary] = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+        if !items.isEmpty {
+            PosterRow(title: tr("Continue Watching"), items: items) { item in
+                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction) {
+                    path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+                }
+                .contextMenu {
+                    Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
+                }
+            }
+        }
+    }
+
+    /// A kids profile's approved titles, from the website, as on the Android TV.
+    @ViewBuilder
+    private func approvedRows(_ approved: [MetaSummary], shown: String) -> some View {
+        approvedRow(approved.filter { $0.type == "movie" }, type: "movie", title: tr("Movies for you"), shown: shown)
+        approvedRow(approved.filter { $0.type != "movie" }, type: "series", title: tr("Shows for you"), shown: shown)
+    }
+
+    @ViewBuilder
+    private func approvedRow(_ items: [MetaSummary], type: String, title: String, shown: String) -> some View {
+        if !items.isEmpty && HomeFilter.shared.matches(filter: shown, type: type) {
+            PosterRow(title: title, items: items) { meta in
+                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                    path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                }
+            }
+        }
+    }
+
+    /// One catalog's row; an addon's suggestions offer Not interested.
+    @ViewBuilder
+    private func catalogRow(_ row: CatalogRow) -> some View {
+        let suggests = rows.contains { $0.catalog == row.catalog }
+        PosterRow(title: row.title, items: row.items) { meta in
+            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+            }
+            .contextMenu {
+                // The addons' suggestions, not the profile's own lists or library.
+                if suggests {
+                    Button("Not interested") { store.notInterested(meta) }
+                }
+            }
+        }
+        // An addon catalog's or media server library's row: all of it, a page at
+        // a time (Trakt's and MDBList's rows already hold their whole list).
+        if row.catalog.addonId != "trakt" && row.catalog.addonId != "mdblist" {
+            NavigationLink(value: Route.catalog(row.catalog)) {
+                Text("View all")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusMessage: some View {
+        if loading && rows.isEmpty {
+            ProgressView().frame(maxWidth: .infinity).padding(60)
+        } else if let error {
+            MessageView(message: error) { Task { await load() } }
+        } else if rows.isEmpty && store.phase == .ready {
+            MessageView(message: store.addons.isEmpty
+                ? "Install an addon in Addons to fill Home."
+                : "Your addons have no catalogs to show.")
+        }
+    }
+
+    /// The addons' rows without the profile's "Not interested" titles and, with Hide watched,
+    /// watched ones; a row left empty goes. Reads `hiddenVersion` so a change shows at once.
+    private var visibleRows: [CatalogRow] {
+        _ = store.hiddenVersion
+        return rows.compactMap { row in
+            let items = store.kit.visibleCatalogTitles(items: row.items)
+            if items.isEmpty { return nil }
+            return items.count == row.items.count ? row : CatalogRow(catalog: row.catalog, title: row.title, items: items)
+        }
+    }
+
+    /// The rows the filter keeps.
+    private func shownRows(_ shown: String) -> [CatalogRow] {
+        allRows.compactMap { HomeFilter.shared.row(filter: shown, row: $0) }
+    }
+
+    private var allRows: [CatalogRow] { traktRows + mdbListRows + serverRows + visibleRows }
 
     /// The filters worth offering for what Home holds (none with only one kind of title).
     private func availableFilters(approved: [MetaSummary]) -> [String] {

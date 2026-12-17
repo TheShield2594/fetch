@@ -17,6 +17,12 @@ extension FetchKit {
         try await bridge { completion in self.catalog(catalog: catalog, skip: Int32(skip), genre: genre, completion: completion) }
     }
 
+    func loadShufflePick(type: String, id: String, includeWatched: Bool, again: Bool) async throws -> ShufflePick {
+        try await bridge { completion in
+            self.shufflePick(type: type, id: id, includeWatched: includeWatched, again: again, completion: completion)
+        }
+    }
+
     func loadHome() async throws -> [CatalogRow] {
         try await bridge { completion in self.home(completion: completion) }
     }
@@ -191,6 +197,12 @@ extension FetchKit {
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// Chooses Home's filter (see `FetchKit.setHomeFilter`): true once the website has it.
+    func saveHomeFilter(_ filter: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.setHomeFilter(filter: filter, completion: completion) }
         return saved.boolValue
     }
 

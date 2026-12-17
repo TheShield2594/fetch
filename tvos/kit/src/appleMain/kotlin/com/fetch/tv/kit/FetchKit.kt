@@ -26,6 +26,9 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.requiredBrowseExtraArgs
+import com.fetch.tv.domain.model.EpisodeShuffle
+import com.fetch.tv.domain.model.RandomEpisodePicker
+import com.fetch.tv.domain.model.ShuffleSurface
 import com.fetch.tv.domain.model.requiresExtra
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
@@ -866,6 +869,7 @@ class FetchKit internal constructor(
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
+        homeFilterBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
         simklShelf.clear()
@@ -1411,6 +1415,62 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    // --- Episode shuffle ---
+
+    private val shuffleShows = ShuffleShows(files)
+    private val episodeShuffle = EpisodeShuffle()
+
+    /** Whether shows offer Shuffle: the profile's synced Layout setting, off while unpaired, as on the Android TV. */
+    val shuffleAvailable: Boolean
+        get() = account.isPaired && SyncedShuffle.available(account.settings(currentSlot).settings)
+
+    private val shuffleProfile: String get() = loadedProfileId ?: "slot$currentSlot"
+
+    /** Whether show [contentId] shuffles, and from which episodes; off while Shuffle isn't offered. */
+    fun shuffleSettings(contentId: String): ShuffleSummary {
+        val saved = shuffleShows.of(shuffleProfile)[contentId] ?: SavedShuffle()
+        return ShuffleSummary(enabled = saved.enabled && shuffleAvailable, includeWatched = saved.includeWatched)
+    }
+
+    /** Turns shuffle on or off for show [contentId], from every episode ([includeWatched]) or the unwatched ones. */
+    fun setShuffle(contentId: String, enabled: Boolean, includeWatched: Boolean) {
+        if (contentId.isBlank()) return
+        shuffleShows.save(shuffleProfile, contentId, SavedShuffle(enabled, includeWatched))
+        if (!enabled) episodeShuffle.clearSelection(currentSlot, contentId, ShuffleSurface.DETAIL)
+    }
+
+    /**
+     * A shuffled episode of show [id], as the Android TV's: never the one picked before until
+     * every other has been, and each visit's pick kept until [again] asks for another. From every
+     * episode ([includeWatched]) or those not watched yet.
+     */
+    fun shufflePick(type: String, id: String, includeWatched: Boolean, again: Boolean, completion: (ShufflePick?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val meta = loadMeta(type, id)
+            val watchedIds = progress.watched.toSet()
+            val watched = meta.videos.filter { it.id in watchedIds && it.season != null && it.episode != null }
+                .map { it.season!! to it.episode!! }.toSet()
+            if (again) episodeShuffle.clearSelection(currentSlot, meta.id, ShuffleSurface.DETAIL)
+            val picked = episodeShuffle.select(currentSlot, meta.id, meta.videos, includeWatched, watched, surface = ShuffleSurface.DETAIL)
+            val counts = RandomEpisodePicker(meta.id, meta.videos, watched, emptyMap())
+            ShufflePick(
+                episode = picked?.let { video ->
+                    EpisodeSummary(
+                        id = video.id,
+                        season = video.season ?: 0,
+                        episode = video.episode ?: 0,
+                        title = video.title.ifBlank { "Episode ${video.episode}" },
+                        overview = video.overview,
+                        thumbnail = video.thumbnail,
+                        released = video.released?.take(10),
+                        watched = video.id in watchedIds
+                    )
+                },
+                unwatched = counts.count(false),
+                all = counts.count(true)
+            )
+        }
 
     /**
      * Whether and how a title page plays its trailer by itself, as the profile's synced trailer
@@ -1978,6 +2038,35 @@ class FetchKit internal constructor(
     )
 
     // --- Parental: kids rules and screen time ---
+
+    // --- Home filter ---
+
+    /** Home's filter chosen on this device, by profile slot, until the website has it (or a profile opens). */
+    private val homeFilterBySlot = HashMap<Int, String>()
+
+    /**
+     * Home's filter for the profile (a `HomeFilter` name): the one chosen here, else the
+     * profile's synced one while paired, else the one kept on this device.
+     */
+    fun homeFilter(): String = homeFilterBySlot[currentSlot]
+        ?: if (account.knownProfileId(currentSlot) != null) HomeFilter.from(account.settings(currentSlot).settings)
+        else HomeFilter.fromStored(files.read(DeviceProfile.folderOf(currentSlot) + HOME_FILTER_FILE)?.trim())
+
+    /**
+     * Chooses Home's filter: kept on this device straight away, and saved in the profile's
+     * settings on the website while paired, where the Android TV reads it too. True once saved.
+     */
+    fun setHomeFilter(filter: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val stored = HomeFilter.fromStored(filter)
+        homeFilterBySlot[slot] = stored
+        files.write(DeviceProfile.folderOf(slot) + HOME_FILTER_FILE, stored.takeIf { it != HomeFilter.ALL })
+        if (account.knownProfileId(slot) == null) return@run true
+        val saved = account.editSettings(slot) { settings -> HomeFilter.with(settings, stored) }
+        // Saved, the website's copy is the one to follow (the Android TV may change it later).
+        if (saved && homeFilterBySlot[slot] == stored) homeFilterBySlot.remove(slot)
+        saved
+    }
 
     /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
@@ -2784,6 +2873,9 @@ class FetchKit internal constructor(
         /** "Because you watched" rows: the last title finished, then the one before. */
         const val SUGGESTION_ROWS = 2
 
+        /** Home's filter, on this device, for a profile the website doesn't have. */
+        const val HOME_FILTER_FILE = "home-filter.txt"
+
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L
 
@@ -2921,6 +3013,7 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
         badges = badgesFor(this, badgeFilters),
         sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
         addonLogo = addonLogo?.takeIf { it.isNotBlank() },
+        audioDelayMs = behaviorHints?.audioDelayMs ?: 0,
         stream = this
     )
 }

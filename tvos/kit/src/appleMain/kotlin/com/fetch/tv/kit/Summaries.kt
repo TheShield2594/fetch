@@ -146,6 +146,8 @@ class StreamSummary(
     val sizeBadge: String? = null,
     /** The addon's logo; shown when [BadgeDisplay.showAddonLogo]. */
     val addonLogo: String? = null,
+    /** The addon's `behaviorHints.audioDelayMs` for this file (later audio above 0), added to the device's own. */
+    val audioDelayMs: Int = 0,
     /** The addon's stream, kept for [FetchKit.rankSources]. */
     internal val stream: Stream? = null
 )

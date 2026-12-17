@@ -112,7 +112,8 @@ struct EpisodePlayback: View {
                     }
                 }
             },
-            extras: item.extras
+            extras: item.extras,
+            audioDelayMs: Int(item.stream.audioDelayMs)
         )
     }
 

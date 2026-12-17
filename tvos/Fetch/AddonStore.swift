@@ -305,7 +305,8 @@ final class AddonStore: ObservableObject {
 
     // MARK: - Trakt, Simkl, MDBList, AniList and MyAnimeList
 
-    private var anyTrackerConnected: Bool { traktConnected || simklConnected }
+    /// A tracker whose watch state Continue Watching reads (AniList and MyAnimeList only hear plays).
+    private var anyTrackerConnected: Bool { traktConnected || simklConnected || mdbListConnected }
 
     /// This build was made with the tracker's client id.
     func isAvailable(_ tracker: Tracker) -> Bool {

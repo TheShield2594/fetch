@@ -599,7 +599,11 @@ exists there.
     `make_strings.py` now reuses the TV's translations of `%1$s` strings for `%@` keys.
   - A parent adding screen time at the limit (15 or 30 minutes, or no limit until midnight),
     behind the main profile's PIN, as the Android TV's `ScreenTimeLimitDialog` does.
-  - Not yet: editing collections and lists, editing other synced settings.
+  - A title's page puts it on or off the profile's website watchlist and lists (not smart
+    lists), as the Android TV's list buttons do: the kit's `WebsiteShelf`, read once every five
+    minutes and edited in place (`fetchListMembership`, `setFetchWatchlisted`, `setFetchListed`).
+  - Not yet: editing collections, creating or renaming website lists, editing other synced
+    settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.
@@ -650,8 +654,14 @@ exists there.
     and Simkl's keep the day's margin.
   - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
     detail page's `ListMembership` and lists sheet serve both.
-  - Not yet: MDBList's watch sync (scrobbles, history, Continue Watching), creating, renaming or
-    deleting lists, and choosing which lists Home shows.
+  - Library › Manage lists creates, renames and deletes the profile's own static lists (see
+    the Library item). Not yet: choosing which lists Home shows.
+- [x] **MDBList watch sync** (#1544, item 6). Scrobbles, Mark watched and Continue Watching, as
+  the desktop does: the desktop's MDBList sync client and models moved to `:shared`
+  (`data/mdblist/sync`, the desktop keeping its names by typealias and its journal cache), and
+  `MdbListLink` became a `TrackerLink`, read and written by the same `TrackerSync` as Trakt and
+  Simkl. Resume points at 80% or past, in a dropped show or season, or without an IMDb id stay
+  out; no Next Up of its own (its history has no times), as on the desktop.
 - [x] **AniList** (#1544, item 6). Settings connects AniList with the token AniList shows after
   signing in on a phone (QR code; pasted from the iPhone's Apple TV keyboard), as the Android TV's
   phone page takes it (`ANILIST_CLIENT_ID`). Finishing an anime episode moves the entry forward.

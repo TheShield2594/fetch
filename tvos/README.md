@@ -60,10 +60,17 @@ Once signed in, as on the Android TV app:
   Trakt and MDBList watchlists and lists and Simkl's lists (Watching, Plan to watch, On hold,
   Completed, Dropped) while connected, and its watch history on this Apple TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
   own order or sorted by when added, release year or title, as on the Android TV.
+<<<<<<< HEAD
   **Manage lists** (while Trakt or MDBList is connected) creates the profile's lists there, and
   edits, deletes or (Trakt's) puts them in order: a name, a description on Trakt, and who can
   see it (Trakt: private, anyone with the link, friends or public; MDBList: private or public).
   Only MDBList's own static lists can be changed. Home and the Library show each change at once.
+=======
+  While paired, a title's page has **Watchlist** and **Lists** buttons for the website's own
+  watchlist and lists too (named "Fetch Watchlist", "Fetch Lists" when Trakt or MDBList show
+  theirs): titles go on and off them as on the Android TV. Smart lists fill themselves on the
+  website, so they aren't offered.
+>>>>>>> origin/main
 
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
   from TMDB (photo, biography, their movies and TV shows, most popular first), with the
@@ -149,6 +156,12 @@ While connected:
 - A title's page has **Watchlist** and **Lists** buttons to add it or take it off; only the
   profile's own static lists can be changed (dynamic, external and liked lists are filled on
   MDBList). With Trakt connected too, the buttons are named for each service.
+- Playback scrobbles to MDBList, **Mark watched** goes to its history, and Continue Watching
+  takes MDBList's resume points when it is the profile's watch progress source (or the only
+  tracker connected); its watched history always counts. Resume points at 80% or past, and those
+  in a show you dropped on MDBList, stay out. MDBList's history doesn't say when you watched, so
+  Next Up comes from what was watched here rather than from MDBList. Like Trakt and Simkl, only
+  titles with an IMDb id are synced.
 
 The ratings above don't need this: they use the website's MDBList key. The IPA has the MDBList
 sign-in only when it was built with an MDBList client id (`MDBLIST_CLIENT_ID`, below).

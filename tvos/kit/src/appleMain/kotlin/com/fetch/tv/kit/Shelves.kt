@@ -6,8 +6,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 
-/** One of the open profile's lists on a service, and whether the title asked about is on it. */
-class ListChoice(val id: Long, val name: String, val contains: Boolean)
+/**
+ * One of the open profile's lists on a service, and whether the title asked about is on it.
+ * [key] is the service's own id for it: [id] as text for Trakt and MDBList, the list's id on the
+ * Fetch website (where [id] only tells the lists apart).
+ */
+class ListChoice(val id: Long, val name: String, val contains: Boolean, val key: String = id.toString())
 
 /** Where a title is on the open profile's service (Trakt, MDBList): its watchlist, and each of its lists. */
 class ListMembership(val watchlisted: Boolean, val lists: List<ListChoice>)

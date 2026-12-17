@@ -20,6 +20,8 @@ import com.fetch.tv.domain.model.CollectionFolder
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.FetchListCollectionSource
 import com.fetch.tv.domain.model.LocalListCollectionSource
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.TmdbCollectionFilters
 import com.fetch.tv.domain.model.TmdbCollectionMediaType
 import com.fetch.tv.domain.model.TmdbCollectionSort
@@ -350,5 +352,17 @@ class CollectionSourcesTest {
         assertEquals("my-list", CollectionEditing.parseTraktList("https://trakt.tv/users/sam/lists/my-list?sort=rank"))
         assertEquals("456", CollectionEditing.parseTraktList("https://trakt.tv/lists/456"))
         assertNull(CollectionEditing.parseTraktList("not a list!"))
+    }
+
+    @Test
+    fun allTabKeepsAMovieAndASeriesThatShareAnId() {
+        fun preview(id: String, type: ContentType) = MetaPreview(
+            id = id, type = type, name = id, poster = null, posterShape = PosterShape.POSTER, background = null,
+            logo = null, description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+        )
+        val movie = preview("tmdb:42", ContentType.MOVIE)
+        val series = preview("tmdb:42", ContentType.SERIES)
+        val merged = CollectionSourceResolver.roundRobin(listOf(listOf(movie, movie), listOf(series)))
+        assertEquals(listOf(movie, series), merged)
     }
 }

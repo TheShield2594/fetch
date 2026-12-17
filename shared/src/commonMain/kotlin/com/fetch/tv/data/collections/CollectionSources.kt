@@ -90,14 +90,17 @@ object CollectionSources {
         is LocalListCollectionSource -> source.title to "Local list"
     }
 
-    /** The TV's "All" tab: each source's titles in turn, first come first kept. */
+    /**
+     * The TV's "All" tab: each source's titles in turn, first come first kept. A title is its type
+     * and id, so a movie and a series that share an id (`tmdb:42`) both stay.
+     */
     fun roundRobin(lists: List<List<MetaPreview>>): List<MetaPreview> {
         val result = mutableListOf<MetaPreview>()
         val seen = mutableSetOf<String>()
         val max = lists.maxOfOrNull { it.size } ?: 0
         for (i in 0 until max) for (list in lists) {
             val item = list.getOrNull(i) ?: continue
-            if (seen.add(item.id)) result += item
+            if (seen.add("${item.apiType}:${item.id}")) result += item
         }
         return result
     }

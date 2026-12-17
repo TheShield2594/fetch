@@ -26,6 +26,9 @@ import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.requiredBrowseExtraArgs
+import com.fetch.tv.domain.model.EpisodeShuffle
+import com.fetch.tv.domain.model.RandomEpisodePicker
+import com.fetch.tv.domain.model.ShuffleSurface
 import com.fetch.tv.domain.model.requiresExtra
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
@@ -1407,6 +1410,62 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    // --- Episode shuffle ---
+
+    private val shuffleShows = ShuffleShows(files)
+    private val episodeShuffle = EpisodeShuffle()
+
+    /** Whether shows offer Shuffle: the profile's synced Layout setting, off while unpaired, as on the Android TV. */
+    val shuffleAvailable: Boolean
+        get() = account.isPaired && SyncedShuffle.available(account.settings(currentSlot).settings)
+
+    private val shuffleProfile: String get() = loadedProfileId ?: "slot$currentSlot"
+
+    /** Whether show [contentId] shuffles, and from which episodes; off while Shuffle isn't offered. */
+    fun shuffleSettings(contentId: String): ShuffleSummary {
+        val saved = shuffleShows.of(shuffleProfile)[contentId] ?: SavedShuffle()
+        return ShuffleSummary(enabled = saved.enabled && shuffleAvailable, includeWatched = saved.includeWatched)
+    }
+
+    /** Turns shuffle on or off for show [contentId], from every episode ([includeWatched]) or the unwatched ones. */
+    fun setShuffle(contentId: String, enabled: Boolean, includeWatched: Boolean) {
+        if (contentId.isBlank()) return
+        shuffleShows.save(shuffleProfile, contentId, SavedShuffle(enabled, includeWatched))
+        if (!enabled) episodeShuffle.clearSelection(currentSlot, contentId, ShuffleSurface.DETAIL)
+    }
+
+    /**
+     * A shuffled episode of show [id], as the Android TV's: never the one picked before until
+     * every other has been, and each visit's pick kept until [again] asks for another. From every
+     * episode ([includeWatched]) or those not watched yet.
+     */
+    fun shufflePick(type: String, id: String, includeWatched: Boolean, again: Boolean, completion: (ShufflePick?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val meta = loadMeta(type, id)
+            val watchedIds = progress.watched.toSet()
+            val watched = meta.videos.filter { it.id in watchedIds && it.season != null && it.episode != null }
+                .map { it.season!! to it.episode!! }.toSet()
+            if (again) episodeShuffle.clearSelection(currentSlot, meta.id, ShuffleSurface.DETAIL)
+            val picked = episodeShuffle.select(currentSlot, meta.id, meta.videos, includeWatched, watched, surface = ShuffleSurface.DETAIL)
+            val counts = RandomEpisodePicker(meta.id, meta.videos, watched, emptyMap())
+            ShufflePick(
+                episode = picked?.let { video ->
+                    EpisodeSummary(
+                        id = video.id,
+                        season = video.season ?: 0,
+                        episode = video.episode ?: 0,
+                        title = video.title.ifBlank { "Episode ${video.episode}" },
+                        overview = video.overview,
+                        thumbnail = video.thumbnail,
+                        released = video.released?.take(10),
+                        watched = video.id in watchedIds
+                    )
+                },
+                unwatched = counts.count(false),
+                all = counts.count(true)
+            )
+        }
 
     /**
      * Whether and how a title page plays its trailer by itself, as the profile's synced trailer

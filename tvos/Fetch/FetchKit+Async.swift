@@ -17,6 +17,12 @@ extension FetchKit {
         try await bridge { completion in self.catalog(catalog: catalog, skip: Int32(skip), genre: genre, completion: completion) }
     }
 
+    func loadShufflePick(type: String, id: String, includeWatched: Bool, again: Bool) async throws -> ShufflePick {
+        try await bridge { completion in
+            self.shufflePick(type: type, id: id, includeWatched: includeWatched, again: again, completion: completion)
+        }
+    }
+
     func loadHome() async throws -> [CatalogRow] {
         try await bridge { completion in self.home(completion: completion) }
     }

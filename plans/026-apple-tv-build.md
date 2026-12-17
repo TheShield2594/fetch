@@ -486,6 +486,11 @@ exists there.
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
 - [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
   (specials last) and episodes with watched ticks.
+  - Shuffle for shows, as the Android TV's, while the profile's synced
+    `layout_settings.random_episode_enabled` is on: the shared `EpisodeShuffle` and
+    `RandomEpisodePicker` pick (`shufflePick`), and each show's choice is kept per profile in
+    `shuffle/<profile>.json` (`shuffleSettings`, `setShuffle`). While on, Play is the visit's
+    shuffled episode unless one is part-watched. Not yet: Home's shuffle and the player's.
 - [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
   shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
   defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,

@@ -34,6 +34,10 @@ data class PlayerExtrasSettings(
     val postPlay: Boolean = true,
     /** How much of a movie plays before it shows without credits known: 80 to 100. */
     val postPlayMovieThresholdPercent: Int = PostPlayRules.DEFAULT_MOVIE_THRESHOLD_PERCENT,
+    /** The title page asks the addons, after a stay, which file Play would start, and names it. */
+    val bestMatchPreview: Boolean = true,
+    /** Home asks the addons in the background whether its titles start at once (needs [bestMatchPreview]). */
+    val readyCheck: Boolean = true,
 )
 
 /**
@@ -72,6 +76,8 @@ object SyncedPlayerExtras {
     const val STILL_WATCHING_AFTER_KEY = "still_watching_episode_threshold"
     const val POST_PLAY_KEY = "post_play_recommendations_enabled"
     const val POST_PLAY_MOVIE_THRESHOLD_KEY = "post_play_movie_threshold_percent"
+    const val BEST_MATCH_PREVIEW_KEY = "best_match_preview_enabled"
+    const val READY_CHECK_KEY = "ready_check_enabled"
 
     const val MIN_COUNTDOWN_SECONDS = 3
     const val MAX_COUNTDOWN_SECONDS = 15
@@ -117,6 +123,8 @@ object SyncedPlayerExtras {
             postPlay = primitive(POST_PLAY_KEY)?.booleanOrNull ?: defaults.postPlay,
             postPlayMovieThresholdPercent = (primitive(POST_PLAY_MOVIE_THRESHOLD_KEY)?.intOrNull ?: defaults.postPlayMovieThresholdPercent)
                 .coerceIn(PostPlayRules.MIN_MOVIE_THRESHOLD_PERCENT, PostPlayRules.MAX_MOVIE_THRESHOLD_PERCENT),
+            bestMatchPreview = primitive(BEST_MATCH_PREVIEW_KEY)?.booleanOrNull ?: defaults.bestMatchPreview,
+            readyCheck = primitive(READY_CHECK_KEY)?.booleanOrNull ?: defaults.readyCheck,
         )
     }
 

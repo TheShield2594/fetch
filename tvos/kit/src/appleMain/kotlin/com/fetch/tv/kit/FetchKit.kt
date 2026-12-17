@@ -77,6 +77,9 @@ import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
 import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.data.tracking.SimklClient
 import com.fetch.tv.data.website.FetchProviderKeys
+import com.fetch.tv.data.website.WebsiteListItem
+import com.fetch.tv.data.website.fetchWebsiteContentId
+import com.fetch.tv.data.website.isFetchWebsiteImdbId
 import com.fetch.tv.domain.model.MDBListRatings
 import com.fetch.tv.domain.model.MDBListSettings
 import com.fetch.tv.data.tracking.SimklConfig
@@ -1531,6 +1534,72 @@ class FetchKit internal constructor(
         return people.imdbId(tmdb, type)
     }
 
+    // --- Fetch website lists on the title page ---
+
+    /** The website shelf as last read, for one profile while it stays open. */
+    private class WebsiteShelfRead(val profileId: String, val generation: Int, val at: Long, val shelf: WebsiteShelf)
+
+    private var websiteShelfRead: WebsiteShelfRead? = null
+
+    /**
+     * Where [id] is on the open profile's Fetch website lists: its watchlist, and each list titles
+     * can be added to (smart lists can't). Fails while unpaired.
+     */
+    fun fetchListMembership(id: String, completion: (ListMembership?, String?) -> Unit): FetchRequest = run(completion) {
+        val contentId = websiteContentIdOf(id)
+        websiteShelf().second.membership(contentId)
+    }
+
+    /** Puts the title on the profile's website watchlist ([on]) or takes it off; says where it is now. */
+    fun setFetchWatchlisted(type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            val watchlist = websiteShelf().second.watchlist ?: error("Your Fetch website profile has no watchlist")
+            setFetchListedIn(watchlist.id, type, id, name, on)
+        }
+
+    /** Puts the title on website list [listKey] (its [ListChoice.key]) or takes it off; says where it is now. */
+    fun setFetchListed(listKey: String, type: String, id: String, name: String, on: Boolean, completion: (ListMembership?, String?) -> Unit): FetchRequest =
+        run(completion) { setFetchListedIn(listKey, type, id, name, on) }
+
+    private suspend fun setFetchListedIn(listId: String, type: String, id: String, name: String, on: Boolean): ListMembership {
+        val contentId = websiteContentIdOf(id)
+        val (profileId, shelf) = websiteShelf()
+        if (!shelf.has(listId)) error(LIST_GONE)
+        val generation = profileGeneration
+        val itemType = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+        val token = account.profileToken(profileId)
+        if (on) account.client.addListItem(profileId, token, listId, itemType, contentId, name.ifBlank { null })
+        else account.client.removeListItem(profileId, token, listId, itemType, contentId)
+        if (generation != profileGeneration) error("Another profile was opened while this was saved")
+        // Laid over the shelf as it is now: another change may have landed meanwhile.
+        val current = websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation }
+        val edited = (current?.shelf ?: shelf).withListed(listId, WebsiteListItem(itemType, contentId, title = name.ifBlank { null }), on)
+        websiteShelfRead = WebsiteShelfRead(profileId, generation, current?.at ?: now(), edited)
+        return edited.membership(contentId)
+    }
+
+    /** The website's id for [id]: its IMDb id when it has one, else a TMDB or anime catalog id the website knows. */
+    private fun websiteContentIdOf(id: String): String =
+        imdbOf(id)?.let(::fetchWebsiteContentId)?.takeIf(::isFetchWebsiteImdbId) ?: fetchWebsiteContentId(id) ?: error(FETCH_NO_ID)
+
+    /**
+     * The open profile's website lists with their titles: as last read within five minutes, else
+     * read now (every list but the smart ones, up to [MAX_WEBSITE_LISTS]). With its profile id.
+     */
+    private suspend fun websiteShelf(): Pair<String, WebsiteShelf> {
+        val profileId = account.knownProfileId(currentSlot) ?: error("Pair with your Fetch website to use its lists")
+        val generation = profileGeneration
+        websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation && now() - it.at < TRACKER_PULL_INTERVAL_MS }
+            ?.let { return profileId to it.shelf }
+        val token = account.profileToken(profileId)
+        val shelf = coroutineScope {
+            val lists = account.client.lists(profileId, token).filterNot { it.isReadOnly }.take(MAX_WEBSITE_LISTS)
+            WebsiteShelf(lists.map { list -> async { list to account.client.listItems(profileId, token, list.id) } }.awaitAll())
+        }
+        if (generation == profileGeneration) websiteShelfRead = WebsiteShelfRead(profileId, generation, now(), shelf)
+        return profileId to shelf
+    }
+
     // --- Library ---
 
     /**
@@ -2379,6 +2448,11 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"
+        const val LIST_GONE = "This list is no longer there. Open Library again to see your lists."
+
+        /** As many of the profile's website lists as the title page offers. */
+        const val MAX_WEBSITE_LISTS = 50
         const val IMPORT_PROFILE_CHANGED = "Another profile was opened before the import finished. Try it again from that profile."
         const val ANILIST_REFUSED = "AniList didn't accept that token. Copy all of it from AniList's page and try again."
     }

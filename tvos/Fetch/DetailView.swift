@@ -19,6 +19,8 @@ struct DetailView: View {
     @State private var comments: [TraktCommentSummary] = []
     /// Where it is on MDBList: the watchlist and each of the profile's own lists.
     @State private var mdbListMembership: ListMembership?
+    /// Where the title is on the Fetch website's watchlist and lists, while paired.
+    @State private var fetchMembership: ListMembership?
     /// Which of Simkl's lists it's on (Watching, Plan to watch, ...), while Simkl is connected.
     @State private var simklPlacement: SimklPlacement?
     @State private var choosingSimkl = false
@@ -65,6 +67,12 @@ struct DetailView: View {
         .sheet(item: $choosingLists) { service in
             if let meta {
                 switch service {
+                case .fetch:
+                    if let fetchMembership {
+                        ListsSheet(title: tr("%@ Lists", service.name), membership: fetchMembership, apply: { list in
+                            try await store.kit.listOnFetch(meta, listKey: list.key, on: !list.contains)
+                        }) { self.fetchMembership = $0 }
+                    }
                 case .trakt:
                     if let membership {
                         ListsSheet(title: tr("Trakt lists"), membership: membership, apply: { list in
@@ -225,6 +233,9 @@ struct DetailView: View {
                 }
                 .firstButton(progress == nil && meta.isSeries, $firstButtonFocused)
             }
+            if let fetchMembership {
+                listButtons(meta, service: .fetch, membership: fetchMembership)
+            }
             if let membership {
                 listButtons(meta, service: .trakt, membership: membership)
             }
@@ -249,7 +260,8 @@ struct DetailView: View {
     /// service when both Trakt and MDBList are connected.
     @ViewBuilder
     private func listButtons(_ meta: MetaDetail, service: ListService, membership: ListMembership) -> some View {
-        let named = self.membership != nil && mdbListMembership != nil
+        // Named for each service when more than one shows its buttons.
+        let named = [fetchMembership, self.membership, mdbListMembership].compactMap { $0 }.count > 1
         Button {
             Task { await watchlist(meta, service: service, on: !membership.watchlisted) }
         } label: {
@@ -408,6 +420,7 @@ struct DetailView: View {
         traktError = nil
         do {
             switch service {
+            case .fetch: fetchMembership = try await store.kit.watchlistOnFetch(meta, on: on)
             case .trakt: membership = try await store.kit.watchlistOnTrakt(meta, on: on)
             case .mdblist: mdbListMembership = try await store.kit.watchlistOnMdbList(meta, on: on)
             }
@@ -438,6 +451,10 @@ struct DetailView: View {
             let loaded = try await store.kit.loadMeta(type: type, id: id)
             meta = loaded
             Task { await loadTrakt(loaded) }
+            if store.isPaired {
+                // Fails quietly, as Trakt's: the page doesn't depend on it.
+                Task { fetchMembership = try? await store.kit.loadFetchMembership(loaded) }
+            }
             if store.mdbListConnected, loaded.imdbId != nil {
                 // Fails quietly, as Trakt's: the page doesn't depend on it.
                 Task { mdbListMembership = try? await store.kit.loadMdbListMembership(loaded) }
@@ -482,12 +499,13 @@ private struct CommentSheet: View {
 
 /// A service whose watchlist and lists a title page shows.
 enum ListService: String, Identifiable {
-    case trakt, mdblist
+    case fetch, trakt, mdblist
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .fetch: "Fetch"
         case .trakt: "Trakt"
         case .mdblist: "MDBList"
         }

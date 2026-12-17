@@ -1,8 +1,6 @@
 package com.fetch.tv.core.home
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -70,7 +68,8 @@ object ReadyRules {
     fun merge(current: Map<String, BestMatchPick>, key: String, pick: BestMatchPick): Map<String, BestMatchPick>? {
         val existing = current[key]
         val unchanged = existing != null && existing.labels == pick.labels && existing.isCached == pick.isCached
-        if (unchanged && pick.savedAtMs - existing!!.savedAtMs < RECHECK_TOUCH_MS) return null
+        // A pick saved "in the future" (the clock was set back) is replaced, not kept: it wouldn't read as fresh.
+        if (unchanged && pick.savedAtMs - existing!!.savedAtMs in 0 until RECHECK_TOUCH_MS) return null
         return current + (key to pick)
     }
 
@@ -106,14 +105,22 @@ object ReadyRules {
     fun <T> readyTonight(movies: List<T>, movieKey: (T) -> String, readyKeys: Set<String>, exceptKeys: Set<String>): List<T> =
         movies.filter { movieKey(it).let { key -> key in readyKeys && key !in exceptKeys } }
 
+    /** The picks as kept on the device, with the profile they belong to ([owner]). */
+    @Serializable
+    private data class Saved(val owner: String, val picks: Map<String, BestMatchPick> = emptyMap())
+
     private val json = Json { ignoreUnknownKeys = true }
-    private val serializer = MapSerializer(String.serializer(), BestMatchPick.serializer())
 
-    fun encode(picks: Map<String, BestMatchPick>): String = json.encodeToString(serializer, picks)
+    /** [picks] as [owner]'s (the website profile's id, or a name for a profile only on this device). */
+    fun encode(picks: Map<String, BestMatchPick>, owner: String): String = json.encodeToString(Saved.serializer(), Saved(owner, picks))
 
-    /** The picks in [raw], or none when it is missing or can't be read. */
-    fun decode(raw: String?): Map<String, BestMatchPick> {
+    /**
+     * The picks in [raw] when they are [owner]'s; none when they belong to another profile (one
+     * the website replaced in the same place), are missing or can't be read.
+     */
+    fun decode(raw: String?, owner: String): Map<String, BestMatchPick> {
         if (raw.isNullOrBlank()) return emptyMap()
-        return runCatching { json.decodeFromString(serializer, raw) }.getOrNull() ?: emptyMap()
+        val saved = runCatching { json.decodeFromString(Saved.serializer(), raw) }.getOrNull() ?: return emptyMap()
+        return if (saved.owner == owner) saved.picks else emptyMap()
     }
 }

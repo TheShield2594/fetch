@@ -1543,14 +1543,24 @@ class FetchKit internal constructor(
     fun streams(type: String, videoId: String, onAnswer: (AddonStreams) -> Unit, onDone: () -> Unit): FetchRequest =
         FetchRequest(scope.launch {
             val slot = currentSlot
-            val answers = askStreams(slot, type, videoId, onAnswer)
+            val owner = bestMatchOwner(slot)
+            val answers = askStreams(slot, type, videoId, onAnswer = onAnswer)
             // What Play best match would start, kept for Home's ready dot and Ready tonight.
-            if (slot == currentSlot && !ServerItemRef.isServerId(videoId)) rememberBestMatch(slot, type, videoId, rankSources(answers).best)
+            if (slot == currentSlot && !ServerItemRef.isServerId(videoId)) rememberBestMatch(slot, owner, type, videoId, rankSources(answers).best)
             onDone()
         })
 
-    /** Asks the addons (and the profile's servers) for [videoId]'s sources, passing each answer on; all of them once done. */
-    private suspend fun askStreams(slot: Int, type: String, videoId: String, onAnswer: (AddonStreams) -> Unit): List<AddonStreams> {
+    /**
+     * Asks the addons (and, with [withServers], the profile's media servers) for [videoId]'s
+     * sources, passing each answer on; all of them once done.
+     */
+    private suspend fun askStreams(
+        slot: Int,
+        type: String,
+        videoId: String,
+        withServers: Boolean = true,
+        onAnswer: (AddonStreams) -> Unit
+    ): List<AddonStreams> {
         val answers = mutableListOf<AddonStreams>()
         val answer: (AddonStreams) -> Unit = { answers += it; onAnswer(it) }
         val filters = badgeMatcher.filtersFor(badgeSettings().rules)
@@ -1571,7 +1581,7 @@ class FetchKit internal constructor(
         val meta = metas[videoId.substringBefore(':')] ?: metas.values.firstOrNull { m -> m.videos.any { it.id == videoId } }
         val year = meta?.releaseInfo?.take(4)?.toIntOrNull()
         coroutineScope {
-            launch {
+            if (withServers) launch {
                 servers.streams(slot, type, videoId, meta?.name, year) { account, streams, error ->
                     answer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
                 }
@@ -1585,15 +1595,24 @@ class FetchKit internal constructor(
 
     // --- Ready tonight: the Best match kept per video ---
 
-    private fun bestMatchPicks(slot: Int): Map<String, BestMatchPick> =
-        ReadyRules.decode(files.read(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE))
+    /**
+     * Whose picks [slot]'s file holds: the website profile's id while paired, else the device's
+     * own profile. A profile the website puts in the same place starts with none of its picks.
+     */
+    private fun bestMatchOwner(slot: Int): String = account.knownProfileId(slot)?.let { "website:$it" } ?: "device"
 
-    /** Keeps [best] as [videoId]'s Best match (a playable source only), as the Android TV does after a lookup. */
-    private fun rememberBestMatch(slot: Int, type: String, videoId: String, best: StreamSummary?) {
-        if (best?.url == null) return
+    private fun bestMatchPicks(slot: Int): Map<String, BestMatchPick> =
+        ReadyRules.decode(files.read(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE), bestMatchOwner(slot))
+
+    /**
+     * Keeps [best] as [videoId]'s Best match (a playable source only), as the Android TV does
+     * after a lookup; not when [slot] now holds another profile than [owner], who asked.
+     */
+    private fun rememberBestMatch(slot: Int, owner: String, type: String, videoId: String, best: StreamSummary?) {
+        if (best?.url == null || bestMatchOwner(slot) != owner) return
         val pick = BestMatchPick(best.chips.filter { it != CACHED_CHIP }.take(4), CACHED_CHIP in best.chips, now())
         val merged = ReadyRules.merge(bestMatchPicks(slot), ReadyRules.key(type, videoId), pick) ?: return
-        files.write(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE, ReadyRules.encode(merged))
+        files.write(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE, ReadyRules.encode(merged, owner))
     }
 
     /** How long Continue Watching must stay unchanged before Home's background ready check starts. */
@@ -1633,15 +1652,20 @@ class FetchKit internal constructor(
         if (!readyCheckLock.tryLock()) return@run false
         try {
             val slot = currentSlot
-            val prefix = "$slot|${account.knownProfileId(slot)}|"
+            val owner = bestMatchOwner(slot)
+            val prefix = "$slot|$owner|"
             val requests = continueWatching.map { ReadyRules.Request(ReadyRules.key(it.contentType, it.videoId), it.contentType, it.videoId) } +
                 readyWatchlistMovies().map { ReadyRules.Request(ReadyRules.key("movie", it.id), "movie", it.id) }
             val attempts = readyAttempts.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
             val due = ReadyRules.candidates(requests.filterNot { ServerItemRef.isServerId(it.videoId) }, bestMatchPicks(slot), attempts, now())
             for (request in due) {
-                if (slot != currentSlot) break
-                val answers = withTimeoutOrNull(ReadyRules.LOOKUP_TIMEOUT_MS) { askStreams(slot, request.type, request.videoId) {} }
-                if (answers != null && slot == currentSlot) rememberBestMatch(slot, request.type, request.videoId, rankSources(answers).best)
+                if (slot != currentSlot || bestMatchOwner(slot) != owner) break
+                // The addons only, as on the Android TV: the profile's media servers aren't asked
+                // about titles in the background.
+                val answers = withTimeoutOrNull(ReadyRules.LOOKUP_TIMEOUT_MS) {
+                    askStreams(slot, request.type, request.videoId, withServers = false) {}
+                }
+                if (answers != null && slot == currentSlot) rememberBestMatch(slot, owner, request.type, request.videoId, rankSources(answers).best)
                 // Counted once the lookup ends, found or not: leaving Home mid-lookup doesn't skip the title.
                 readyAttempts[prefix + request.key] = now()
             }

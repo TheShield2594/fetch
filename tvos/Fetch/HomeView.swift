@@ -205,18 +205,26 @@ struct HomeView: View {
     /// loses its dot. Stops when Home goes.
     private func refreshReady() async {
         let watching = store.continueWatching
-        readyKeys = Set(store.kit.readyKeys())
-        readyTonight = (try? await store.kit.loadReadyTonight(continueWatching: watching)) ?? readyTonight
+        await readReady(watching)
         try? await Task.sleep(nanoseconds: UInt64(store.kit.readyCheckSettleMs) * 1_000_000)
         while !Task.isCancelled {
             if (try? await store.kit.runReadyCheck(continueWatching: watching)) == true, !Task.isCancelled {
-                readyKeys = Set(store.kit.readyKeys())
-                readyTonight = (try? await store.kit.loadReadyTonight(continueWatching: watching)) ?? readyTonight
+                await readReady(watching)
             }
             try? await Task.sleep(nanoseconds: UInt64(store.kit.readyRefreshMs) * 1_000_000)
             guard !Task.isCancelled else { return }
-            readyKeys = Set(store.kit.readyKeys())
-            readyTonight = (try? await store.kit.loadReadyTonight(continueWatching: watching)) ?? readyTonight
+            await readReady(watching)
+        }
+    }
+
+    /// What's ready now. When the watchlist can't be read, the row keeps only the movies still ready.
+    private func readReady(_ watching: [ProgressSummary]) async {
+        let keys = Set(store.kit.readyKeys())
+        readyKeys = keys
+        if let movies = try? await store.kit.loadReadyTonight(continueWatching: watching) {
+            readyTonight = movies
+        } else {
+            readyTonight = readyTonight.filter { keys.contains(store.kit.bestMatchKey(type: "movie", videoId: $0.id)) }
         }
     }
 

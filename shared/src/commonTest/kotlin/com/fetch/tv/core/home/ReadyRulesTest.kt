@@ -31,6 +31,13 @@ class ReadyRulesTest {
     }
 
     @Test
+    fun `a confirmation replaces a pick saved in the future - after the clock was set back`() {
+        val key = ReadyRules.key("movie", "tt1")
+        val future = mapOf(key to BestMatchPick(listOf("4K"), true, now + 5 * hour))
+        assertEquals(now, ReadyRules.merge(future, key, BestMatchPick(listOf("4K"), true, now))?.get(key)?.savedAtMs)
+    }
+
+    @Test
     fun `candidates skip titles confirmed or asked about in the last twelve hours - in order - at most six`() {
         val requests = (1..10).map { ReadyRules.Request("movie|$it", "movie", "$it") } + ReadyRules.Request("movie|1", "movie", "1")
         val picks = mapOf("movie|1" to BestMatchPick(isCached = true, savedAtMs = now - hour), "movie|2" to BestMatchPick(savedAtMs = now - 13 * hour))
@@ -46,10 +53,12 @@ class ReadyRulesTest {
     }
 
     @Test
-    fun `picks round-trip and unreadable text reads as none`() {
+    fun `picks round-trip for their profile - another profile's or unreadable text reads as none`() {
         val picks = mapOf("movie|tt1" to BestMatchPick(listOf("4K", "DV"), true, now))
-        assertEquals(picks, ReadyRules.decode(ReadyRules.encode(picks)))
-        assertEquals(emptyMap(), ReadyRules.decode("not json"))
-        assertEquals(emptyMap(), ReadyRules.decode(null))
+        assertEquals(picks, ReadyRules.decode(ReadyRules.encode(picks, "p1"), "p1"))
+        // Another profile's picks (one replaced in the same place) aren't read as this one's.
+        assertEquals(emptyMap(), ReadyRules.decode(ReadyRules.encode(picks, "p1"), "p2"))
+        assertEquals(emptyMap(), ReadyRules.decode("not json", "p1"))
+        assertEquals(emptyMap(), ReadyRules.decode(null, "p1"))
     }
 }

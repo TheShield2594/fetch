@@ -55,6 +55,10 @@ jobs:
           xcodebuild -version
           brew install xcodegen
 
+      # The generator that brings the Android TV app's translations to this app (make_strings.py).
+      - name: Translation generator tests
+        run: python3 -m unittest discover -s tvos/scripts/tests
+
       # commonTest and the framework's own tests, on Kotlin/Native in the tvOS simulator.
       - name: Tests on the tvOS simulator
         run: ./gradlew --no-daemon -Pfetch.desktopOnly=true :shared:tvosSimulatorArm64Test :tvos-kit:tvosSimulatorArm64Test

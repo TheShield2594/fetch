@@ -41,7 +41,7 @@ struct EpisodePlayback: View {
             } else if let failure {
                 VStack(spacing: 24) {
                     Text("Couldn't play the next episode").font(.title2.bold())
-                    Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(tr(failure)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Back") { dismiss() }
                 }
                 .padding(80)

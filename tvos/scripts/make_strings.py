@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Translate the Apple TV app with the Android TV app's string resources.
+
+    tvos/scripts/make_strings.py            # writes tvos/Fetch/Localization/<lang>.lproj/Localizable.strings
+    tvos/scripts/make_strings.py --report   # also lists the app's English text no language translates
+
+The Apple TV app has no string keys of its own, as the desktop app doesn't: its English is the key
+(SwiftUI looks `Text("Play")` up in Localizable.strings under "Play"). Each string literal in
+tvos/Fetch/*.swift (and in the kit's and shared Kotlin, whose English reaches the screen as
+text) is looked up among the TV's English values (app/src/main/res/values), exactly
+first, then loosely (ignoring case, curly apostrophes, "..." against "…" and a closing full stop or
+colon), as the desktop's StringCatalog does; where several keys have that English, the
+translation most of them use wins. Text the TV doesn't have, or hasn't translated, stays English.
+
+Literals with an interpolation ("Play \\(name)") and translations with a format specifier are left
+out: their arguments can't be matched up from here. Run by tvos/generate.sh and tvos/build-ipa.sh
+before XcodeGen, so the .lproj folders are part of the project; the output isn't checked in.
+"""
+
+import argparse
+import glob
+import os
+import re
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RES = os.path.join(ROOT, "app", "src", "main", "res")
+SWIFT = os.path.join(ROOT, "tvos", "Fetch")
+OUT = os.path.join(SWIFT, "Localization")
+# English the app shows that its Kotlin gives it: the kit's, and the shared code's (the Skip
+# button's "Skip Intro", a trailer's reason). Only what the TV has the same English for is kept.
+KOTLIN = [os.path.join(ROOT, "tvos", "kit", "src", "appleMain"), os.path.join(ROOT, "shared", "src", "commonMain")]
+
+# Android's resource folders to Apple's language codes. Apple writes Chinese by script, Norwegian
+# Bokmål as nb, and Hebrew and Indonesian with their current ISO 639 codes.
+LPROJ = {
+    "values-ar": "ar", "values-b+es+419": "es-419", "values-b+sr+Latn": "sr-Latn", "values-bg": "bg",
+    "values-bn": "bn", "values-bs": "bs", "values-cs": "cs", "values-da": "da", "values-de": "de",
+    "values-el": "el", "values-es": "es", "values-fr": "fr", "values-hi": "hi", "values-hr": "hr",
+    "values-hu": "hu", "values-in": "id", "values-it": "it", "values-iw": "he", "values-ja": "ja",
+    "values-lt": "lt", "values-nl": "nl", "values-no": "nb", "values-pl": "pl", "values-pt-rBR": "pt-BR",
+    "values-pt-rPT": "pt-PT", "values-ro": "ro", "values-ru": "ru", "values-sk": "sk", "values-sl": "sl",
+    "values-sq": "sq", "values-sv": "sv", "values-ta": "ta", "values-tr": "tr", "values-uk": "uk",
+    "values-vi": "vi", "values-zh-rCN": "zh-Hans", "values-zh-rTW": "zh-Hant",
+}
+
+
+def unescape_android(raw):
+    """Android's string-resource unescaping (the desktop's AndroidStrings.unescape)."""
+    out = []
+    quoted = False
+    pending_space = False
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c == "\\" and i + 1 < len(raw):
+            if pending_space:
+                out.append(" ")
+                pending_space = False
+            n = raw[i + 1]
+            i += 2
+            if n == "n":
+                out.append("\n")
+            elif n == "t":
+                out.append("\t")
+            elif n == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", raw[i:i + 4] or ""):
+                out.append(chr(int(raw[i:i + 4], 16)))
+                i += 4
+            else:
+                out.append(n)
+            continue
+        if c == '"':
+            quoted = not quoted
+        elif not quoted and c in " \n\r\t":
+            pending_space = bool(out)
+        else:
+            if pending_space:
+                out.append(" ")
+                pending_space = False
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def android_strings(path):
+    """A strings.xml's <string> resources, name to text, in file order. Missing file: none."""
+    if not os.path.exists(path):
+        return {}
+    strings = {}
+    for element in ET.parse(path).getroot():
+        name = element.get("name")
+        if element.tag == "string" and name:
+            strings[name] = unescape_android("".join(element.itertext()))
+    return strings
+
+
+SWIFT_LITERAL = re.compile(r'(?<!")"((?:[^"\\\n]|\\.)*)"(?!")')
+
+
+def unescape_swift(body):
+    """A Swift string literal's text; None when it interpolates."""
+    if "\\(" in body:
+        return None
+
+    def replace(match):
+        escape = match.group(1)
+        if escape.startswith("u{"):
+            return chr(int(escape[2:-1], 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "0": "\0"}.get(escape, escape)
+
+    return re.sub(r"\\(u\{[0-9a-fA-F]+\}|.)", replace, body)
+
+
+def unescape_kotlin(body):
+    """A Kotlin string literal's text; None when it has a template ($name, ${…})."""
+    if re.search(r"(?<!\\)\$[A-Za-z_{]", body):
+        return None
+
+    def replace(match):
+        escape = match.group(1)
+        if len(escape) == 5:
+            return chr(int(escape[1:], 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "b": "\b"}.get(escape, escape)
+
+    return re.sub(r"\\(u[0-9a-fA-F]{4}|.)", replace, body)
+
+
+def literals_in(directory, extension, unescape):
+    """Every plain string literal with a word in it in the [extension] files under [directory]."""
+    found = set()
+    for path in sorted(glob.glob(os.path.join(directory, "**", f"*.{extension}"), recursive=True)):
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        # Multi-line and raw literals and comments aren't UI text here.
+        source = re.sub(r'"""[\s\S]*?"""', "", source)
+        source = re.sub(r"(?m)//.*$", "", source)
+        for match in SWIFT_LITERAL.finditer(source):
+            text = unescape(match.group(1))
+            if text and re.search(r"[A-Za-z]{2}", text):
+                found.add(text)
+    return found
+
+
+def swift_literals(directory):
+    return literals_in(directory, "swift", unescape_swift)
+
+
+def app_literals():
+    """The Swift app's literals and the Kotlin ones that can reach its screens."""
+    found = swift_literals(SWIFT)
+    for directory in KOTLIN:
+        found |= literals_in(directory, "kt", unescape_kotlin)
+    return found
+
+
+def loose(text):
+    """The desktop's loose match: case, curly apostrophes, "..." for "…", a closing . or :."""
+    text = text.replace("\u2019", "'").replace("...", "\u2026").strip()
+    return re.sub(r"[.:]$", "", text).lower()
+
+
+def has_format(text):
+    return re.search(r"%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[a-zA-Z@%]", text) is not None
+
+
+def translations(literals, english, languages):
+    """For each language, the literals it translates: {language: {literal: text}}."""
+    exact = {}
+    by_loose = {}
+    for key, value in english.items():
+        exact.setdefault(value, []).append(key)
+        by_loose.setdefault(loose(value), []).append(key)
+    result = {}
+    for language, strings in languages.items():
+        table = {}
+        for literal in sorted(literals):
+            if has_format(literal):
+                continue
+            # Exact matches first, loose ones only without them. Where the TV says the same English
+            # in several places, the translation most of them use (a section header in capitals
+            # shouldn't decide a button), the first one on a tie.
+            # Loosely only for text that reads as a label (a capital first), not an identifier
+            # such as "audio:"; its closing full stop or colon is kept.
+            candidates = [(exact.get(literal, []), "")]
+            if literal[:1].isupper():
+                candidates.append((by_loose.get(loose(literal), []), literal[-1] if literal[-1] in ".:" else ""))
+            for keys, ending in candidates:
+                texts = [strings[k] for k in keys if strings.get(k) and not has_format(strings[k])]
+                if texts:
+                    best = max(texts, key=lambda t: (texts.count(t), -texts.index(t)))
+                    if ending and not best.endswith(ending):
+                        best += ending
+                    if best != literal:
+                        table[literal] = best
+                    break
+        result[language] = table
+    return result
+
+
+def escape_strings(text):
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t")
+
+
+def strings_file(table):
+    lines = ["/* Generated by tvos/scripts/make_strings.py from the Android TV app's strings. */", ""]
+    for key in sorted(table):
+        lines.append(f'"{escape_strings(key)}" = "{escape_strings(table[key])}";')
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--report", action="store_true", help="list the text no language translates")
+    args = parser.parse_args(argv)
+
+    english = android_strings(os.path.join(RES, "values", "strings.xml"))
+    languages = {
+        lproj: android_strings(os.path.join(RES, folder, "strings.xml")) for folder, lproj in LPROJ.items()
+    }
+    literals = app_literals()
+    tables = translations(literals, english, languages)
+
+    shutil.rmtree(OUT, ignore_errors=True)
+    # English too, so a TV set to English first and another language second stays in English.
+    for lproj, table in [("en", {})] + sorted(tables.items()):
+        folder = os.path.join(OUT, f"{lproj}.lproj")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "Localizable.strings"), "w", encoding="utf-8") as f:
+            f.write(strings_file(table))
+
+    translated = set().union(*(t.keys() for t in tables.values())) if tables else set()
+    german = len(tables.get("de", {}))
+    print(f"make_strings: {len(tables)} languages; {len(translated)} of the app's text strings translated "
+          f"(German: {german}). Written to {os.path.relpath(OUT, ROOT)}.")
+    if args.report:
+        for text in sorted(swift_literals(SWIFT) - translated):
+            print(f"  untranslated: {text!r}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

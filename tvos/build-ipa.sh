@@ -9,6 +9,8 @@ export FETCH_VERSION_NAME FETCH_MARKETING_VERSION FETCH_VERSION_CODE
 export TRAKT_CLIENT_ID="${TRAKT_CLIENT_ID:-}" TRAKT_CLIENT_SECRET="${TRAKT_CLIENT_SECRET:-}" SIMKL_CLIENT_ID="${SIMKL_CLIENT_ID:-}" MDBLIST_CLIENT_ID="${MDBLIST_CLIENT_ID:-}" ANILIST_CLIENT_ID="${ANILIST_CLIENT_ID:-}" MAL_CLIENT_ID="${MAL_CLIENT_ID:-}" MAL_REDIRECT_URI="${MAL_REDIRECT_URI:-}"
 
 (cd .. && ./gradlew --no-daemon -Pfetch.desktopOnly=true :tvos-kit:assembleFetchSharedReleaseXCFramework)
+# The Android TV app's translations of this app's English (Fetch/Localization, not checked in).
+python3 scripts/make_strings.py
 xcodegen generate --spec project.yml
 
 rm -rf build/Fetch.xcarchive build/Payload

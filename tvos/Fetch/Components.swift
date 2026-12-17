@@ -71,7 +71,7 @@ struct PosterRow<Item, Card: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(title).font(.headline)
+            Text(tr(title)).font(.headline)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -91,7 +91,7 @@ struct MessageView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if let retry {
                 Button("Try again", action: retry)
             }

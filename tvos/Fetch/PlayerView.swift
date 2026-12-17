@@ -36,7 +36,7 @@ struct PlayerView: View {
             if let failure = failure ?? (URL(string: link) == nil ? "The link isn't a valid address." : nil) {
                 VStack(spacing: 24) {
                     Text("This source can't be played").font(.title2.bold())
-                    Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(tr(failure)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     HStack(spacing: 30) {
                         ForEach(ExternalPlayer.installed) { player in
                             Button("Open in \(player.name)") {

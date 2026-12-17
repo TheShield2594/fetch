@@ -338,9 +338,9 @@ struct MPVPlayer: View {
             state.controller?.apply(subtitleStyle)
         } label: {
             HStack {
-                Text(name)
+                Text(tr(name))
                 Spacer()
-                Text(value).foregroundStyle(.secondary)
+                Text(tr(value)).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
         }
@@ -354,9 +354,9 @@ struct MPVPlayer: View {
 
     private func trackColumn(_ heading: String, tracks: [MPVTrack], empty: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(heading).font(.headline).foregroundStyle(.secondary)
+            Text(tr(heading)).font(.headline).foregroundStyle(.secondary)
             if tracks.isEmpty {
-                Text(empty).foregroundStyle(.secondary)
+                Text(tr(empty)).foregroundStyle(.secondary)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {

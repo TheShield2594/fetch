@@ -31,7 +31,7 @@ struct AddonsView: View {
                 Section {
                     Picker("Play sources in", selection: $sourcePlayer) {
                         ForEach(SourcePlayerChoice.all, id: \.rawValue) { choice in
-                            Text(choice.label).tag(choice.rawValue)
+                            Text(tr(choice.label)).tag(choice.rawValue)
                         }
                     }
                 } header: {

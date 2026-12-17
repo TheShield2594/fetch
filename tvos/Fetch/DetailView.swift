@@ -2,7 +2,7 @@ import FetchShared
 import SwiftUI
 
 /// A movie or show: backdrop, details, MDBList ratings when the profile has them on, Play or
-/// Continue, Mark watched, the Trailer, the Trakt and MDBList watchlists and lists when they are connected, a
+/// Continue, Mark watched, the Trailer, the Trakt and MDBList watchlists and lists and Simkl's lists when they are connected, a
 /// show's seasons and episodes, then More like this and Trakt's comments, as on the Android TV app.
 struct DetailView: View {
     let type: String
@@ -19,6 +19,9 @@ struct DetailView: View {
     @State private var comments: [TraktCommentSummary] = []
     /// Where it is on MDBList: the watchlist and each of the profile's own lists.
     @State private var mdbListMembership: ListMembership?
+    /// Which of Simkl's lists it's on (Watching, Plan to watch, ...), while Simkl is connected.
+    @State private var simklPlacement: SimklPlacement?
+    @State private var choosingSimkl = false
     /// The service whose lists sheet is open.
     @State private var choosingLists: ListService?
     @State private var openComment: TraktCommentSummary?
@@ -62,6 +65,13 @@ struct DetailView: View {
                         }) { self.mdbListMembership = $0 }
                     }
                 }
+            }
+        }
+        .sheet(isPresented: $choosingSimkl) {
+            if let meta, let simklPlacement {
+                SimklSheet(name: meta.name, placement: simklPlacement, move: { status in
+                    try await store.kit.moveOnSimkl(meta, status: status)
+                }) { self.simklPlacement = $0 }
             }
         }
         .sheet(item: Binding(get: { openComment.map(CommentItem.init) }, set: { openComment = $0?.comment })) { item in
@@ -168,6 +178,17 @@ struct DetailView: View {
             }
             if let mdbListMembership {
                 listButtons(meta, service: .mdblist, membership: mdbListMembership)
+            }
+            if let simklPlacement {
+                Button {
+                    choosingSimkl = true
+                } label: {
+                    if simklPlacement.status.isEmpty {
+                        Label { Text(verbatim: "Simkl") } icon: { Image(systemName: "plus.rectangle.on.rectangle") }
+                    } else {
+                        Label { Text(verbatim: "Simkl · \(tr(simklPlacement.name))") } icon: { Image(systemName: "rectangle.stack.fill") }
+                    }
+                }
             }
         }
     }
@@ -352,6 +373,9 @@ struct DetailView: View {
         if store.traktConnected {
             membership = try? await store.kit.loadTraktMembership(id: meta.id)
         }
+        if store.simklConnected {
+            simklPlacement = try? await store.kit.loadSimklPlacement(meta)
+        }
         related = (try? await store.kit.loadTraktRelated(meta)) ?? []
         comments = (try? await store.kit.loadTraktComments(meta)) ?? []
     }
@@ -414,6 +438,75 @@ enum ListService: String, Identifiable {
         switch self {
         case .trakt: "Trakt"
         case .mdblist: "MDBList"
+        }
+    }
+}
+
+/// Moves the title between Simkl's lists, or takes it off them (Simkl clears its watched history
+/// and rating with it, so that's asked first), as the Android TV app's list choice does.
+private struct SimklSheet: View {
+    let name: String
+    @State var placement: SimklPlacement
+    let move: (String) async throws -> SimklPlacement
+    let changed: (SimklPlacement) -> Void
+
+    @State private var error: String?
+    @State private var busy = false
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if placement.status == "completed" {
+                    Text(tr(placement.name)).foregroundStyle(.secondary)
+                }
+                ForEach(placement.choices, id: \.status) { choice in
+                    Button {
+                        Task { await apply(choice.status) }
+                    } label: {
+                        HStack {
+                            Text(tr(choice.name))
+                            Spacer()
+                            if choice.selected {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                    .disabled(busy || choice.selected)
+                }
+                if !placement.status.isEmpty {
+                    Button(role: .destructive) {
+                        confirmingRemoval = true
+                    } label: {
+                        Text(tr("Remove from %@", "Simkl"))
+                    }
+                    .disabled(busy)
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+            .navigationTitle(Text(verbatim: "Simkl"))
+            .alert(tr("Remove from %@?", "Simkl"), isPresented: $confirmingRemoval) {
+                Button(tr("Remove"), role: .destructive) { Task { await apply("") } }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("Removing “%@” from %@ will also clear its %@ there. This can’t be undone.", name, "Simkl", tr("watched history and rating")))
+            }
+        }
+    }
+
+    private func apply(_ status: String) async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            placement = try await move(status)
+            changed(placement)
+        } catch is CancellationError {
+            return
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }

@@ -594,8 +594,7 @@ exists there.
     `make_strings.py` now reuses the TV's translations of `%1$s` strings for `%@` keys.
   - A parent adding screen time at the limit (15 or 30 minutes, or no limit until midnight),
     behind the main profile's PIN, as the Android TV's `ScreenTimeLimitDialog` does.
-  - Not yet: editing collections and lists, Simkl status lists, editing
-    other synced settings.
+  - Not yet: editing collections and lists, editing other synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.
@@ -622,8 +621,11 @@ exists there.
     Keychain key and format unchanged); `FetchKit` keeps one `TrackerSync` per tracker, so Simkl
     scrobbles, takes hand-made marks and fills Continue Watching by the same rules as Trakt.
   - `SIMKL_CLIENT_ID` reaches Info.plist like Trakt's id.
-  - Not yet: Simkl's status lists (Plan to Watch and the rest), which the Android TV app shows in
-    its Library.
+  - Simkl's status lists (Watching, Plan to watch, On hold, Completed, Dropped) are Library
+    lists, and a title's page moves it between them (`SimklShelf` on the kit's `ShelfKeeper`, read
+    with the shared `SimklClient.statusLists`). Removing asks first, as Simkl clears the watched
+    history and rating with it; the Android TV app asks only when there is some, which the
+    Apple TV doesn't read.
 - [x] **MDBList ratings** (#1544, item 6). A title's page shows MDBList's ratings by the
   profile's synced `mdblist_settings` (on or off, which providers, their order), as on the
   Android TV app.

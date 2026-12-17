@@ -211,6 +211,18 @@ extension FetchKit {
         }
     }
 
+    /// Which of Simkl's lists the title is on, and the lists it can move to.
+    func loadSimklPlacement(_ meta: MetaDetail) async throws -> SimklPlacement {
+        try await bridge { completion in self.simklPlacement(type: meta.type, id: meta.id, completion: completion) }
+    }
+
+    /// Moves the title to Simkl's list `status`, or off Simkl's lists ("").
+    func moveOnSimkl(_ meta: MetaDetail, status: String) async throws -> SimklPlacement {
+        try await bridge { completion in
+            self.setSimklStatus(type: meta.type, id: meta.id, name: meta.name, status: status, completion: completion)
+        }
+    }
+
     /// MDBList's ratings for the title, as the profile shows them; none when they're off.
     func loadRatings(_ meta: MetaDetail) async throws -> [RatingBadge] {
         try await bridge { completion in self.ratings(type: meta.type, id: meta.id, completion: completion) }

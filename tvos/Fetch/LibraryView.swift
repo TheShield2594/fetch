@@ -93,7 +93,12 @@ struct LibraryView: View {
     }
 
     private func name(of list: LibraryListSummary) -> String {
-        list.source == "history" ? tr("Watch history") : list.name
+        switch list.source {
+        case "history": tr("Watch history")
+        // Simkl's lists are named by status ("Plan to watch"), in the app's language.
+        case "simkl": "\(tr(list.name)) · Simkl"
+        default: list.name
+        }
     }
 
     private func select(_ list: LibraryListSummary) {

@@ -398,4 +398,70 @@ class SimklTest {
         assertNull(kit.simklAccount())
         assertNull(secrets.values["simkl.1"])
     }
+
+    @Test
+    fun `Simkl's lists show in the Library and a title moves between them`() {
+        val scope = TestScope()
+        val http = FakeTrackers(withHistory(signInAnswers()))
+        val kit = kit(scope, http)
+        signInToSimkl(scope, kit)
+
+        var lists: List<LibraryListSummary>? = null
+        kit.libraryLists { result, error -> assertNull(error); lists = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(
+            listOf("watching", "plantowatch", "hold", "completed", "dropped"),
+            lists!!.filter { it.source == LibrarySources.SIMKL }.map { it.id }
+        )
+        assertEquals("Plan to watch", lists!!.first { it.id == SimklStatuses.PLAN_TO_WATCH }.name)
+
+        var placement: SimklPlacement? = null
+        kit.simklPlacement("series", "tt9") { result, error -> assertNull(error); placement = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(SimklStatuses.WATCHING, placement!!.status)
+        assertEquals("Watching", placement!!.name)
+        assertEquals(listOf("watching", "plantowatch", "hold", "dropped"), placement!!.choices.map { it.status })
+        assertEquals(listOf(true, false, false, false), placement!!.choices.map { it.selected })
+
+        // A movie can only be planned or dropped here; Completed is Simkl's to fill.
+        kit.simklPlacement("movie", "tt1") { result, error -> assertNull(error); placement = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("", placement!!.status)
+        assertEquals(listOf("plantowatch", "dropped"), placement!!.choices.map { it.status })
+        var refused: String? = null
+        kit.setSimklStatus("movie", "tt1", "A Film", SimklStatuses.WATCHING) { _, error -> refused = error }
+        scope.testScheduler.advanceUntilIdle()
+        assertNotNull(refused)
+        assertTrue(http.simkl("sync/add-to-list").isEmpty())
+
+        val reads = http.sent.count { it.url.startsWith("https://api.simkl.com/sync/all-items/") }
+        kit.setSimklStatus("series", "tt9", "The Show", SimklStatuses.HOLD) { result, error -> assertNull(error); placement = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(SimklStatuses.HOLD, placement!!.status)
+        val moved = http.simkl("sync/add-to-list").single().json()["shows"]!!.jsonArray.single().jsonObject
+        assertEquals("hold", moved["to"]!!.jsonPrimitive.content)
+        assertEquals("tt9", moved["ids"]!!.jsonObject["imdb"]!!.jsonPrimitive.content)
+
+        // The Library shows the move at once, without reading Simkl again.
+        var held: List<LibraryItemSummary>? = null
+        kit.libraryItems(LibrarySources.SIMKL, SimklStatuses.HOLD) { result, error -> assertNull(error); held = result }
+        var watching: List<LibraryItemSummary>? = null
+        kit.libraryItems(LibrarySources.SIMKL, SimklStatuses.WATCHING) { result, error -> assertNull(error); watching = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("tt9"), held!!.map { it.id })
+        assertEquals(emptyList<String>(), watching!!.map { it.id })
+        assertEquals(reads, http.sent.count { it.url.startsWith("https://api.simkl.com/sync/all-items/") })
+
+        // Off Simkl's lists altogether.
+        kit.setSimklStatus("series", "tt9", "The Show", "") { result, error -> assertNull(error); placement = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals("", placement!!.status)
+        assertEquals(1, http.simkl("sync/history/remove").size)
+
+        // Signed out, the lists leave the Library.
+        kit.signOutOfSimkl()
+        kit.libraryLists { result, error -> assertNull(error); lists = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertTrue(lists!!.none { it.source == LibrarySources.SIMKL })
+    }
 }

@@ -49,6 +49,11 @@ Once signed in, as on the Android TV app:
   With more than one kind of title on Home, a filter above the rows shows All, Movies, Shows (and
   Anime, with anime catalogs). The choice is saved to the profile on the website, where the
   Android TV reads it too; collections show under All only.
+- **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
+  this, and choose Not interested to stop the title coming back there. **Settings › Hidden
+  titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows
+  out of Home's addon rows and View all. Continue Watching, the library and your lists keep
+  them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
 

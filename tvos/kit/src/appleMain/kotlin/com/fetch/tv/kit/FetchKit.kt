@@ -21,6 +21,9 @@ import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
+import com.fetch.tv.domain.model.ContentType
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
@@ -35,6 +38,10 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.tmdb.TmdbPeople
+import com.fetch.tv.data.tmdb.DiscoverFilters
+import com.fetch.tv.data.tmdb.DiscoverRules
+import com.fetch.tv.data.tmdb.SyncedTmdbDiscover
+import com.fetch.tv.data.tmdb.TmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbTrailers
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
@@ -128,6 +135,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -1248,6 +1257,216 @@ class FetchKit internal constructor(
         val required = descriptor.requiresExtra(GENRE_EXTRA)
         val home = if (required) descriptor.requiredBrowseExtraArgs()?.entries?.firstOrNull { it.key.equals(GENRE_EXTRA, ignoreCase = true) }?.value else null
         return CatalogGenres(options, required, home)
+    }
+
+    // --- Discover ---
+
+    private val tmdbDiscover = TmdbDiscover(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /** IMDb ids of TMDB titles, by [approvalTypeKey] of the TMDB id; null when TMDB has none. */
+    private val imdbIdsOfTmdb = HashMap<String, String?>()
+
+    /** The TMDB language Discover browses movies and series in, or null while it uses the addons' catalogs. */
+    private fun discoverTmdbLanguage(): String? {
+        if (!account.isPaired || !tmdbDiscover.isConfigured) return null
+        val synced = SyncedTmdbDiscover.of(account.settings(currentSlot).settings)
+        return if (synced.enabled) TmdbTrailers.normalizeLanguage(synced.language) else null
+    }
+
+    private fun viaTmdb(type: String) = type in DISCOVER_TMDB_TYPES && discoverTmdbLanguage() != null
+
+    /** Every catalog Discover can page through (not search-only ones), with its addon. */
+    private fun discoverCatalogs(): List<Pair<Addon, CatalogDescriptor>> = installed.values.flatMap { addon ->
+        addon.catalogs.filter { !it.isSearchOnlyCatalog() }.map { addon to it }
+    }
+
+    /** The content types Discover can browse: movies and series first, then the rest as the addons list them. */
+    fun discoverTypes(): List<String> {
+        val types = discoverCatalogs().map { it.second.apiType }.distinct() +
+            (if (discoverTmdbLanguage() != null) DISCOVER_TMDB_TYPES else emptyList())
+        val preferred = DISCOVER_TMDB_TYPES.filter { it in types }
+        return (preferred + types).distinct()
+    }
+
+    private fun genresOf(descriptor: CatalogDescriptor): List<String> =
+        descriptor.extra.firstOrNull { it.name.equals(GENRE_EXTRA, ignoreCase = true) }?.options.orEmpty()
+            .filterNot { it.isBlank() || it.trim().equals("none", ignoreCase = true) }
+
+    /**
+     * What Discover offers for [type]: TMDB's genres, years, ratings and sorts for movies and
+     * series with TMDB on, else every genre the type's catalogs list. A TMDB that doesn't answer
+     * in a few seconds leaves the addons' catalogs, as on the Android TV.
+     */
+    fun discoverSetup(type: String, completion: (DiscoverSetup?, String?) -> Unit): FetchRequest = run(completion) {
+        val language = discoverTmdbLanguage()
+        if (type in DISCOVER_TMDB_TYPES && language != null) {
+            val genres = withTimeoutOrNull(DISCOVER_GENRES_TIMEOUT_MS) { tmdbDiscover.genres(type, language) }
+            if (genres != null) {
+                val year = Clock.System.todayIn(TimeZone.currentSystemDefault()).year
+                return@run DiscoverSetup(
+                    viaTmdb = true,
+                    genres = genres.map { it.first },
+                    years = DiscoverRules.yearRanges(year).map { DiscoverYear.of(it) },
+                    ratings = DiscoverRules.RATING_THRESHOLDS
+                )
+            }
+        }
+        val genres = discoverCatalogs().filter { it.second.apiType == type }
+            .flatMap { genresOf(it.second) }
+            .distinctBy { it.trim().lowercase() }
+        DiscoverSetup(viaTmdb = false, genres = genres, years = emptyList(), ratings = emptyList())
+    }
+
+    /**
+     * The next Discover page for [query] after [cursor] (null for the first). Movies and series go
+     * to TMDB when [discoverSetup] said so; otherwise every catalog of the type that has the genre
+     * (or, with none, every one that needs none) is paged at once and merged a title from each at
+     * a time. Titles the profile may not see, and watched ones under Hide watched, are left out;
+     * a page that loses every title to those is read past, a few at most.
+     */
+    fun discover(query: DiscoverQuery, cursor: DiscoverCursor?, completion: (DiscoverPage?, String?) -> Unit): FetchRequest = run(completion) {
+        val limits = limits()
+        val language = discoverTmdbLanguage()
+        var next: DiscoverCursor? = cursor
+        val shown = ArrayList<MetaSummary>()
+        var rounds = 0
+        val first = cursor == null
+        while (rounds < DISCOVER_FILL_ROUNDS && shown.size < DISCOVER_MIN_RESULTS) {
+            val (titles, after) = if (query.type in DISCOVER_TMDB_TYPES && language != null) {
+                discoverTmdbRound(query, next, language) ?: if (first && rounds == 0) error("TMDB didn't answer") else break
+            } else {
+                discoverAddonRound(query, next) ?: break
+            }
+            rounds++
+            val allowed = parental.filter(titles, limits) { it.toRef() }
+            shown += allowed
+                .filter { !query.hideWatched || !isWatched(progress, it.id, it.rawType) }
+                .map { it.toSummary() }
+            next = after
+            if (after == null) break
+        }
+        DiscoverPage(shown.distinctBy { it.id }, next)
+    }
+
+    private suspend fun discoverTmdbRound(query: DiscoverQuery, cursor: DiscoverCursor?, language: String): Pair<List<MetaPreview>, DiscoverCursor?>? {
+        val page = cursor?.tmdbPage ?: 1
+        val genreId = query.genre?.let { genre ->
+            (tmdbDiscover.genres(query.type, language) ?: return null)
+                .firstOrNull { it.first.equals(genre, ignoreCase = true) }?.second
+                // A genre TMDB doesn't list would silently browse everything instead.
+                ?: return emptyList<MetaPreview>() to null
+        }
+        val filters = DiscoverFilters(query.year?.toRange(), query.minRating.takeIf { it > 0 }, query.sortValue, query.hideWatched)
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        val result = tmdbDiscover.page(query.type, genreId, filters, page, language, today) ?: return null
+        val semaphore = Semaphore(DISCOVER_LOOKUPS)
+        val titles = coroutineScope {
+            result.titles.map { title ->
+                async {
+                    // Titles go by their IMDb id when TMDB has one, as the addons' do, so watched
+                    // and progress find them; a failed lookup keeps the TMDB id, which the page opens.
+                    val imdb = semaphore.withPermit { imdbOfTmdb(title.id, title.type) }
+                    MetaPreview(
+                        id = imdb ?: "tmdb:${title.id}",
+                        type = ContentType.fromString(title.type),
+                        rawType = title.type,
+                        name = title.title,
+                        poster = title.poster,
+                        posterShape = PosterShape.POSTER,
+                        background = null,
+                        logo = null,
+                        description = null,
+                        releaseInfo = title.year?.toString(),
+                        imdbRating = null,
+                        genres = emptyList(),
+                        imdbId = imdb
+                    )
+                }
+            }.awaitAll()
+        }
+        return titles to (if (result.hasMore) DiscoverCursor(page + 1, emptyList()) else null)
+    }
+
+    private suspend fun imdbOfTmdb(id: Int, type: String): String? {
+        val key = approvalTypeKey(type, id.toString())
+        if (key in imdbIdsOfTmdb) return imdbIdsOfTmdb[key]
+        return try {
+            people.imdbId(id, type).also { imdbIdsOfTmdb[key] = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** One page from each addon catalog still paging, merged; null when none has more. */
+    private suspend fun discoverAddonRound(query: DiscoverQuery, cursor: DiscoverCursor?): Pair<List<MetaPreview>, DiscoverCursor?>? {
+        val sources = cursor?.sources ?: discoverSources(query.type, query.genre).map { (addon, descriptor) ->
+            DiscoverSource(addon.id, descriptor.apiType, descriptor.id, 0, true)
+        }
+        val active = sources.filter { it.hasMore }
+        if (active.isEmpty()) return null
+        val pages = coroutineScope {
+            active.map { source ->
+                async {
+                    val addon = installed[source.addonId]
+                    val descriptor = addon?.catalogs?.firstOrNull { it.apiType == source.type && it.id == source.catalogId }
+                    if (addon == null || descriptor == null) return@async null
+                    try {
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) {
+                            addons.catalog(addon, descriptor, skip = source.skip, extra = discoverExtra(descriptor, query.genre))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.awaitAll()
+        }
+        val after = sources.map { source ->
+            val index = active.indexOf(source)
+            if (index < 0) return@map source
+            val page = pages[index]
+            // A catalog that fails, or sends an empty page, is done.
+            DiscoverSource(source.addonId, source.type, source.catalogId, source.skip + (page?.size ?: 0), !page.isNullOrEmpty())
+        }
+        val merged = DiscoverRules.interleave(pages.map { it.orEmpty() })
+        return merged to (if (after.any { it.hasMore }) DiscoverCursor(0, after) else null)
+    }
+
+    /**
+     * The catalogs a Discover query asks: with a genre, those that list it; without one, every
+     * catalog that needs no genre, and only when there are none, the others on their own default.
+     */
+    private fun discoverSources(type: String, genre: String?): List<Pair<Addon, CatalogDescriptor>> {
+        val ofType = discoverCatalogs().filter { it.second.apiType == type }
+        if (!genre.isNullOrBlank()) return ofType.filter { (_, d) -> genresOf(d).any { it.equals(genre, ignoreCase = true) } }
+        val browsable = ofType.filter { it.second.requiredBrowseExtraArgs()?.isEmpty() == true }
+        return browsable.ifEmpty { ofType.filter { it.second.requiredBrowseExtraArgs() != null } }
+    }
+
+    private fun discoverExtra(descriptor: CatalogDescriptor, genre: String?): Map<String, String> {
+        val base = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+        if (genre.isNullOrBlank()) return base
+        val spelled = genresOf(descriptor).firstOrNull { it.equals(genre, ignoreCase = true) } ?: genre
+        return base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to spelled)
+    }
+
+    /**
+     * Discover's Trending shelf for [type]: the first page of the first addon catalog of the type
+     * whose id or name says popular or trending and that needs no genre; none when no addon has one.
+     */
+    fun discoverTrending(type: String, hideWatched: Boolean, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val (addon, descriptor) = discoverCatalogs().firstOrNull { (_, d) ->
+            d.apiType == type && d.requiredBrowseExtraArgs()?.isEmpty() == true && DiscoverRules.isTrending(d.id, d.name)
+        } ?: return@run emptyList()
+        val page = withTimeoutOrNull(ROW_TIMEOUT_MS) { addons.catalog(addon, descriptor, extra = emptyMap()) }.orEmpty()
+        parental.filter(page, limits()) { it.toRef() }
+            .filter { !hideWatched || !isWatched(progress, it.id, it.rawType) }
+            .distinctBy { it.id }
+            .take(DiscoverRules.SHELF_SIZE)
+            .map { it.toSummary() }
     }
 
     /**
@@ -2793,6 +3012,19 @@ class FetchKit internal constructor(
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
         /** The catalog extra an addon narrows to one genre by. */
         const val GENRE_EXTRA = "genre"
+
+        /** The types Discover browses through TMDB when it can. */
+        val DISCOVER_TMDB_TYPES = listOf("movie", "series")
+
+        /** How long Discover waits for TMDB's genres before using the addons' catalogs instead. */
+        const val DISCOVER_GENRES_TIMEOUT_MS = 5_000L
+
+        /** Below this many titles a Discover page reads on, at most [DISCOVER_FILL_ROUNDS] pages. */
+        const val DISCOVER_MIN_RESULTS = 12
+        const val DISCOVER_FILL_ROUNDS = 3
+
+        /** TMDB-to-IMDb lookups at once for a Discover page. */
+        const val DISCOVER_LOOKUPS = 6
 
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"

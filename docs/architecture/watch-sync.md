@@ -178,6 +178,10 @@ never a watch progress source: they change nothing above. Importing either list 
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
 Up or anything on the website.
+Both merge their media servers' resume points (Jellyfin, Emby, Plex) into Continue Watching with
+`WatchHistory.mergeRemote` (the Apple TV with `FetchKit.refreshServerResume`, as Home opens): a
+server's resume point wins only when newer, never brings back something finished here, and is
+kept by `dropRemoteSources`, as the website's rules above don't cover servers.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a Trakt or Simkl read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points

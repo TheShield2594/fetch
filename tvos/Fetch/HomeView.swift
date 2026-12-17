@@ -46,6 +46,12 @@ struct HomeView: View {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
                         }
+                        // A media server library's row: its whole library, a page at a time.
+                        if row.catalog.addonId == "mediaserver" {
+                            NavigationLink(value: Route.catalog(row.catalog)) {
+                                Text("View all")
+                            }
+                        }
                     }
                     if loading && rows.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(60)
@@ -103,6 +109,10 @@ struct HomeView: View {
         }
         if let loaded = try? await store.kit.loadMediaServerRows() {
             serverRows = loaded
+        }
+        // What was playing on the servers joins Continue Watching, as on the desktop.
+        if (try? await store.kit.mergeServerResume()) == true {
+            store.refreshProgress()
         }
     }
 

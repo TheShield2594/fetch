@@ -63,6 +63,11 @@ Once signed in, as on the Android TV app:
   MDBList's, else the website's) that are ready get a **Ready tonight** row under Continue
   Watching. While Home is open, the Apple TV asks the addons about up to six titles at a time
   in the background, each at most every twelve hours, so the picks stay fresh.
+- **Best match preview:** a title page names the file Play starts under its buttons ("4K · DV ·
+  Atmos · Cached"). A pick found in the last day shows at once; otherwise the page asks the
+  addons after eight seconds, or three with Play focused, so a page you only pass through asks
+  nothing. The website's "Show the pick on the Play button" setting turns it off, and with it
+  the background check above (as does "Check what's ready in the background").
 - **Not interested:** hold Select on a poster in an addon's row, View all, Discover, Search or
   More like this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows

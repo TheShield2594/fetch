@@ -47,6 +47,12 @@ object ReadyRules {
     /** How often Home reads readiness again, so a pick past its window loses its dot. */
     const val REFRESH_MS = 30L * 60L * 1000L
 
+    /** How long a title page stays open before it asks the addons what Play would start (the Android TV's DWELL_MS). */
+    const val PREVIEW_DWELL_MS = 8_000L
+
+    /** How long Play keeps focus before the title page asks anyway (the Android TV's PLAY_HOLD_MS). */
+    const val PREVIEW_PLAY_HOLD_MS = 3_000L
+
     /** The key a pick is kept under: the type (lowercase) and the video id. */
     fun key(type: String, videoId: String): String = "${type.lowercase()}|$videoId"
 

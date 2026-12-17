@@ -1663,6 +1663,63 @@ class FetchKit internal constructor(
     /** The videos whose Best match is a cached copy confirmed in the last day: they start at once. */
     fun readyKeys(): List<String> = ReadyRules.readyKeys(bestMatchPicks(currentSlot), now()).toList()
 
+    // --- Best match preview: the title page names what Play would start ---
+
+    /** The profile's "Show the pick on the Play button", synced from the website (on while unpaired). */
+    val bestMatchPreviewEnabled: Boolean get() = playerExtrasSettings().bestMatchPreview
+
+    /** How long the title page stays open before it asks the addons. */
+    val bestMatchPreviewDwellMs: Long get() = ReadyRules.PREVIEW_DWELL_MS
+
+    /** How long Play keeps focus before the title page asks. */
+    val bestMatchPreviewPlayHoldMs: Long get() = ReadyRules.PREVIEW_PLAY_HOLD_MS
+
+    /**
+     * [videoId]'s Best match saved in the last day, shown at once without asking any addon; null
+     * when there's none or the preview is off.
+     */
+    fun cachedBestMatchPreview(type: String, videoId: String): BestMatchPreviewSummary? {
+        if (!bestMatchPreviewEnabled || ServerItemRef.isServerId(videoId)) return null
+        val pick = bestMatchPicks(currentSlot)[ReadyRules.key(type, videoId)]?.takeIf { ReadyRules.isFresh(it, now()) } ?: return null
+        return BestMatchPreviewSummary(videoId, pick.labels, pick.isCached, hasPick = true, isFinal = true)
+    }
+
+    /**
+     * Asks the addons (and the profile's media servers) what Play would start for [videoId], as
+     * the Android TV's `BestMatchPreviewer` does: [onUpdate] gets the best pick so far as each
+     * answers, then a final one (with no pick when nothing can play); the pick is kept for Home's
+     * ready dot. Asks nothing while the preview is off. [onDone] runs last either way.
+     */
+    fun previewBestMatch(
+        type: String,
+        videoId: String,
+        onUpdate: (BestMatchPreviewSummary) -> Unit,
+        onDone: () -> Unit
+    ): FetchRequest = FetchRequest(scope.launch {
+        if (!bestMatchPreviewEnabled) {
+            onDone()
+            return@launch
+        }
+        val slot = currentSlot
+        val owner = bestMatchOwner(slot)
+        val sofar = mutableListOf<AddonStreams>()
+        fun summary(best: StreamSummary?, isFinal: Boolean) = BestMatchPreviewSummary(
+            videoId,
+            best?.chips?.filter { it != CACHED_CHIP }?.take(4).orEmpty(),
+            best?.chips?.contains(CACHED_CHIP) == true,
+            hasPick = best != null,
+            isFinal = isFinal
+        )
+        val answers = askStreams(slot, type, videoId) { answer ->
+            sofar += answer
+            rankSources(sofar).best?.takeIf { it.url != null }?.let { onUpdate(summary(it, isFinal = false)) }
+        }
+        val best = rankSources(answers).best?.takeIf { it.url != null }
+        if (slot == currentSlot && !ServerItemRef.isServerId(videoId)) rememberBestMatch(slot, owner, type, videoId, best)
+        if (slot == currentSlot) onUpdate(summary(best, isFinal = true))
+        onDone()
+    })
+
     /** When each "slot|profile|key" was last asked about in the background, found or not; kept while the app runs. */
     private val readyAttempts = HashMap<String, Long>()
     private val readyCheckLock = Mutex()
@@ -1685,6 +1742,8 @@ class FetchKit internal constructor(
      * given a minute. True when it asked about any. Only one check runs at a time.
      */
     fun checkReady(continueWatching: List<ProgressSummary>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        // Off with either setting, as on the Android TV (HomeReadyChecker).
+        if (!playerExtrasSettings().let { it.readyCheck && it.bestMatchPreview }) return@run false
         if (!readyCheckLock.tryLock()) return@run false
         try {
             val slot = currentSlot

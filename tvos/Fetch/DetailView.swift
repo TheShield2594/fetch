@@ -48,6 +48,8 @@ struct DetailView: View {
     @State private var trailerIds: [String] = []
     /// The trailer playing by itself, in place of the page or behind it.
     @StateObject private var autoTrailer = AutoTrailer()
+    /// What Play would start, named under the buttons (the Android TV's Best match preview).
+    @StateObject private var bestMatch = BestMatchPreviewLookup()
     /// The show's shuffle, while the profile offers Shuffle (nil otherwise, and for a movie).
     @State private var shuffle: ShuffleSummary?
     /// The episode shuffle picked for this visit, while it's on.
@@ -79,7 +81,16 @@ struct DetailView: View {
             }
         }
         .task { await load() }
+        // Asks again whenever the video Play starts changes (Continue Watching or shuffle moved on).
+        .onChange(of: meta.flatMap { playVideoId($0) }) { _, videoId in
+            if let meta, let videoId {
+                bestMatch.show(kit: store.kit, type: meta.type, videoId: videoId)
+                bestMatch.playFocusChanged(firstButtonFocused)
+            }
+        }
         .onChange(of: firstButtonFocused) { _, focused in
+            // Play holding focus is a sign the viewer means to play: the lookup asks sooner.
+            bestMatch.playFocusChanged(focused && meta.flatMap { playVideoId($0) } != nil)
             if focused, let meta {
                 autoTrailer.focused(kit: store.kit, ytIds: trailerIds, settings: store.kit.trailerAutoplay)
             } else {
@@ -95,7 +106,16 @@ struct DetailView: View {
         // While it plays in place of the page, Back and Play/Pause stop it rather than act.
         .onExitCommand(perform: stopsTrailerInPlace)
         .onPlayPauseCommand(perform: stopsTrailerInPlace)
-        .onDisappear { autoTrailer.pageClosed() }
+        .onDisappear {
+            autoTrailer.pageClosed()
+            bestMatch.pause()
+        }
+        .onAppear {
+            // Back from the sources or a title further on: wait again for this page's video.
+            if let meta, let videoId = playVideoId(meta) {
+                bestMatch.show(kit: store.kit, type: meta.type, videoId: videoId)
+            }
+        }
         .sheet(item: $choosingLists) { service in
             if let meta {
                 switch service {
@@ -222,6 +242,9 @@ struct DetailView: View {
                     Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
                 }
                 actions(meta)
+                if let line = bestMatchLine(meta) {
+                    Text(line).font(.callout).foregroundStyle(.secondary)
+                }
                 if let traktError {
                     Text(traktError).font(.caption).foregroundStyle(.red)
                 }
@@ -281,6 +304,24 @@ struct DetailView: View {
         if let rating = meta.imdbRating { parts.append("IMDb \(rating)") }
         parts.append(contentsOf: meta.genres.prefix(3))
         return parts.joined(separator: " · ")
+    }
+
+    /// The video Play (or Continue) starts: the shuffled episode, the one Continue Watching
+    /// names, or the movie; none for a show with nothing to continue, whose episodes play from the list.
+    private func playVideoId(_ meta: MetaDetail) -> String? {
+        let progress = store.continueWatching.first { $0.contentId == meta.id }
+        if progress == nil || progress?.upNext == true, let episode = shufflePick?.episode { return episode.id }
+        if let progress { return progress.videoId }
+        return meta.isSeries ? nil : meta.id
+    }
+
+    /// "4K · DV · Atmos · Cached" under the buttons once the pick for Play's video is known, or
+    /// "No sources found" once the addons have answered with nothing to play.
+    private func bestMatchLine(_ meta: MetaDetail) -> String? {
+        guard let preview = bestMatch.preview, preview.videoId == playVideoId(meta) else { return nil }
+        if !preview.hasPick { return preview.isFinal ? tr("No sources found") : nil }
+        let parts = preview.labels + (preview.isCached ? [tr("Cached")] : [])
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Play, or Continue where Continue Watching says, as on the TV.
@@ -884,5 +925,105 @@ private struct ShuffleSheet: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// When the title page asks the addons what Play would start, as the Android TV's
+/// `BestMatchPreviewLookup` decides it. Each search tells every addon which title is open and can
+/// cost debrid requests, so a page only passed through never asks: a pick saved in the last day
+/// shows at once, and otherwise the search waits for a long stay on the page or for Play to keep focus.
+final class BestMatchPreviewLookup: ObservableObject {
+    @Published private(set) var preview: BestMatchPreviewSummary?
+
+    private var kit: FetchKit?
+    private var type: String?
+    private var videoId: String?
+    private var hasSaved = false
+    private var dwell: Task<Void, Never>?
+    private var hold: Task<Void, Never>?
+    private var search: FetchShared.FetchRequest?
+    private var playFocused = false
+
+    /// The video Play starts changed, or the page opened: start over for it.
+    func show(kit: FetchKit, type: String, videoId: String) {
+        guard videoId != self.videoId || type != self.type else { return }
+        cancelAll()
+        self.kit = kit
+        self.type = type
+        self.videoId = videoId
+        if preview?.videoId != videoId { preview = nil }
+        guard kit.bestMatchPreviewEnabled else { return }
+        if let saved = kit.cachedBestMatchPreview(type: type, videoId: videoId) {
+            preview = saved
+            hasSaved = true
+            return
+        }
+        dwell = after(ms: kit.bestMatchPreviewDwellMs, for: videoId)
+        if playFocused { hold = after(ms: kit.bestMatchPreviewPlayHoldMs, for: videoId) }
+    }
+
+    /// Play holding focus for a moment is a sign the viewer means to play, so it asks then.
+    func playFocusChanged(_ focused: Bool) {
+        guard focused != playFocused else { return }
+        playFocused = focused
+        hold?.cancel()
+        hold = nil
+        if focused, let kit, let videoId, !hasSaved, search == nil, kit.bestMatchPreviewEnabled {
+            hold = after(ms: kit.bestMatchPreviewPlayHoldMs, for: videoId)
+        }
+    }
+
+    /// The page left the screen. A search that hasn't started is dropped, so a page kept behind
+    /// another never asks; one already asking finishes. Coming back waits again.
+    func pause() {
+        playFocused = false
+        hold?.cancel()
+        hold = nil
+        let waiting = dwell != nil
+        dwell?.cancel()
+        dwell = nil
+        if waiting && search == nil { videoId = nil }
+    }
+
+    private func after(ms: Int64, for videoId: String) -> Task<Void, Never> {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            self?.startSearch(for: videoId)
+        }
+    }
+
+    /// Whichever of the stay and the hold ends first asks; the other finds it started.
+    private func startSearch(for videoId: String) {
+        guard let kit, let type, videoId == self.videoId, !hasSaved, search == nil else { return }
+        dwell?.cancel()
+        dwell = nil
+        hold?.cancel()
+        hold = nil
+        search = kit.previewBestMatch(
+            type: type,
+            videoId: videoId,
+            onUpdate: { [weak self] update in
+                guard let self, update.videoId == self.videoId else { return }
+                self.preview = update
+            },
+            onDone: {}
+        )
+    }
+
+    private func cancelAll() {
+        dwell?.cancel()
+        dwell = nil
+        hold?.cancel()
+        hold = nil
+        search?.cancel()
+        search = nil
+        hasSaved = false
+    }
+
+    deinit {
+        dwell?.cancel()
+        hold?.cancel()
+        search?.cancel()
     }
 }

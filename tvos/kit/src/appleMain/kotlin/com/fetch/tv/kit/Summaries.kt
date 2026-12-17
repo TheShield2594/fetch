@@ -214,6 +214,19 @@ class RankedSources(
     val sources: List<RankedSource>
 )
 
+/** What Play would start for one video, named on the title page before it is pressed. */
+class BestMatchPreviewSummary(
+    val videoId: String,
+    /** Picture, HDR, sound, most important first ("4K", "DV", "Atmos"). */
+    val labels: List<String>,
+    /** On a debrid service already, so it starts at once. */
+    val isCached: Boolean,
+    /** False when the addons answered and nothing can play. */
+    val hasPick: Boolean,
+    /** False while addons are still answering: the pick can still change. */
+    val isFinal: Boolean
+)
+
 /** How one source answered a sources search: the Android TV's status chip. */
 class SourceStatusSummary(
     val name: String,

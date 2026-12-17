@@ -839,9 +839,13 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The
-  ready dot on Continue Watching and the Ready tonight row of watchlist movies. Not yet: the
-  "Check what's ready in the background" setting (always on here, as the Android TV's default),
-  the Best match preview on the title page, and the row's explainer.
+  ready dot on Continue Watching and the Ready tonight row of watchlist movies. The Best match
+  preview (the Android TV's `BestMatchPreviewLookup`): the title page names what Play starts
+  ("4K · DV · Atmos · Cached") from a pick saved in the last day, else after 8 seconds on the
+  page or 3 with Play focused (`FetchKit.previewBestMatch`). `best_match_preview_enabled` and
+  `ready_check_enabled` are read from the synced `player_settings` (no Apple TV switch for them
+  yet; the website's). Not yet: the source count on Sources, the pick's "decided by" note (no
+  reused link or binge group on the Apple TV), and the row's explainer.
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

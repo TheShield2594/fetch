@@ -570,7 +570,11 @@ exists there.
   - Parental controls: the profile's age limit with TMDB's ratings (cached for 30 days) and the
     kids rules (approved titles, screen time, bedtime, hard stop, autoplay cap), in the kit's
     `Parental.kt` on shared `KidsRules` and `TmdbCertifications`.
-  - Not yet: a parent adding time, collections, website lists on Home, editing synced settings.
+  - Library tab: website lists (read with `lists`/`listItems`, not through the watch tracker,
+    so watch sync is unchanged), Trakt and MDBList shelves, and the watch history from
+    `progress.json`; type, watched and the Android TV's sorts (`arrangeLibrary`).
+  - Not yet: a parent adding time, collections, website lists on Home, editing lists from the
+    Library, Simkl status lists, editing synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

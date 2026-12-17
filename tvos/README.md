@@ -55,8 +55,13 @@ Once signed in, as on the Android TV app:
   the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
   the title, and the cap on episodes autoplayed in a row.
 
-Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows, and
-changing the synced settings here.
+- **Library** (its own tab) has the profile's lists on the website (its watchlist first), its
+  Trakt and MDBList watchlists and lists while connected, and its watch history on this Apple
+  TV. A list shows as a poster grid, by type (all, movies, shows), watched or not, in the list's
+  own order or sorted by when added, release year or title, as on the Android TV.
+
+Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows,
+editing lists from the Library, and changing the synced settings here.
 
 ## Trakt
 

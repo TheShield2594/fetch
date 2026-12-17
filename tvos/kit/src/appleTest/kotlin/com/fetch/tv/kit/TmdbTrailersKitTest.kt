@@ -64,6 +64,9 @@ class TmdbTrailersKitTest {
         // Paired, the addon comes from the profile; unpaired, it's installed here.
         if (paired) kit.sync("test") { _, error -> assertNull(error) } else kit.install("https://addon.example/manifest.json") { _, _ -> }
         scope.testScheduler.advanceUntilIdle()
+        // A paired profile's addons load from its synced list.
+        if (paired) kit.loadAddons { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
         kit.meta("movie", "tt1") { _, error -> assertNull(error) }
         scope.testScheduler.advanceUntilIdle()
         return kit

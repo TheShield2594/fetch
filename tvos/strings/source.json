@@ -257,5 +257,6 @@
   "YouTube only plays this trailer when signed in.": "",
   "▲ Sources": "Player hint: Up opens the panel of this video's sources (a movie)",
   "▲ Sources & episodes": "Player hint: Up opens the panel of sources and the show's episodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing",
+  "No sources found": "Under a title page's Play button once the addons have answered and nothing can play"
 }

@@ -31,6 +31,8 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.tmdb.TmdbPeople
+import com.fetch.tv.data.tmdb.TmdbTrailers
+import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.data.youtube.SyncedTrailerAutoplay
 import com.fetch.tv.data.youtube.SyncedTrailerButton
@@ -1398,6 +1400,45 @@ class FetchKit internal constructor(
                 is TrailerResult.Failed -> TrailerSummary(null, false, result.reason.message)
             }
         }
+
+    private val tmdbTrailers = TmdbTrailers(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /** TMDB's trailers for a title, by [approvalTypeKey] of its id and the language asked in. */
+    private val tmdbTrailerIds = HashMap<String, List<String>>()
+
+    /**
+     * The YouTube trailers of [contentId] (a title [meta] opened) to try, best first, as the
+     * Android TV picks them: TMDB's in the profile's TMDB language unless its synced TMDB settings
+     * turn trailers off (and only with the profile's TMDB key from the website), then the addon's.
+     * TMDB failing leaves the addon's.
+     */
+    fun trailerIds(contentId: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[contentId] ?: return@run emptyList()
+        val addon = meta.trailerYtIds.filter(YouTubeTrailers::isVideoId)
+        val settings = if (account.isPaired) SyncedTmdbTrailers.of(account.settings(currentSlot).settings) else SyncedTmdbTrailers()
+        if (!settings.enabled || !tmdbTrailers.isConfigured) return@run addon.distinct()
+        val type = if (TmdbCertifications.isSeries(meta.rawType)) "series" else "movie"
+        val tmdb = try {
+            val tmdbId = contentId.removePrefix("tmdb:").takeIf { contentId.startsWith("tmdb:") }?.toIntOrNull()
+                ?: (meta.imdbId ?: contentId).substringBefore(':').takeIf { it.startsWith("tt") }?.let { imdb ->
+                    val key = approvalTypeKey(type, imdb)
+                    if (key in tmdbIdsOfImdb) tmdbIdsOfImdb[key] else people.tmdbId(imdb, type).also { tmdbIdsOfImdb[key] = it }
+                }
+            if (tmdbId == null) {
+                emptyList()
+            } else {
+                val key = approvalTypeKey(type, tmdbId.toString()) + "|" + settings.language
+                tmdbTrailerIds[key] ?: tmdbTrailers.youTubeIds(tmdbId, type, settings.language)
+                    .filter(YouTubeTrailers::isVideoId)
+                    .also { tmdbTrailerIds[key] = it }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList() // Not kept: asked again next time.
+        }
+        (tmdb + addon).distinct()
+    }
 
     /**
      * The episode after [videoId] in season and episode order (specials aside), once it has aired;

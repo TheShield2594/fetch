@@ -721,8 +721,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest
   AVPlayer plays. Autoplay in place of the page or behind it follows the profile's synced
   `trailer_settings` (shared `SyncedTrailerAutoplay`; `AutoTrailer` in `TrailerPlayer.swift`, as
-  the Android TV's `MetaDetailsViewModel` idle timer). Not yet: TMDB trailers for titles whose
-  addon gives none (the Apple TV has no TMDB client), and a 4K cap.
+  the Android TV's `MetaDetailsViewModel` idle timer). TMDB's trailers come first, as the Android
+  TV's `TrailerService` picks them (shared `TmdbTrailers`: the synced `tmdb_settings` language
+  and Trailers switch, its best three, then the addon's; `FetchKit.trailerIds`). The Android TV's
+  4K cap is a setting of that device alone, so it isn't followed here.
 - Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
   ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
   optional in `project.yml` so the default IPA stays one target.

@@ -3,11 +3,12 @@ import FetchShared
 import SwiftUI
 
 /// A title's YouTube trailer, full screen in Apple's player: found through YouTube's own Apple
-/// clients (`FetchKit.trailer`), which answer with an HLS stream AVPlayer plays as it is. A
+/// clients (`FetchKit.trailer`), which answer with an HLS stream AVPlayer plays as it is. The
+/// first of [ytIds] YouTube can play is the one played (TMDB's best few, then the addon's). A
 /// trailer is not watched: nothing here reaches watch progress, Continue Watching or a tracker.
 /// It closes by itself at the end, or with Back.
 struct TrailerPlayer: View {
-    let ytId: String
+    let ytIds: [String]
     let title: String
 
     @EnvironmentObject private var store: AddonStore
@@ -36,20 +37,27 @@ struct TrailerPlayer: View {
 
     private func resolve() async {
         let locale = Locale.current
-        do {
-            let trailer = try await store.kit.loadTrailer(
-                ytId: ytId,
-                language: locale.language.languageCode?.identifier ?? "en",
-                region: locale.region?.identifier ?? "US"
-            )
-            if let link = trailer.url, let resolved = URL(string: link) {
-                url = resolved
-            } else {
-                failure = trailer.error ?? "This trailer can't be played."
+        var reason = "This trailer can't be played."
+        for ytId in ytIds {
+            do {
+                let trailer = try await store.kit.loadTrailer(
+                    ytId: ytId,
+                    language: locale.language.languageCode?.identifier ?? "en",
+                    region: locale.region?.identifier ?? "US"
+                )
+                if let link = trailer.url, let resolved = URL(string: link) {
+                    url = resolved
+                    return
+                }
+                reason = trailer.error ?? reason
+            } catch is CancellationError {
+                return
+            } catch {
+                reason = error.localizedDescription
             }
-        } catch {
-            failure = error.localizedDescription
         }
+        // None of them plays: say why the last one tried couldn't.
+        failure = reason
     }
 }
 
@@ -94,8 +102,9 @@ private struct TrailerSurface: UIViewControllerRepresentable {
 
 /// The trailer to play, for `fullScreenCover(item:)`.
 struct TrailerItem: Identifiable {
-    let ytId: String
-    var id: String { ytId }
+    /// The trailers to try, best first.
+    let ytIds: [String]
+    var id: String { ytIds.joined(separator: ",") }
 }
 
 /// A title page's trailer playing by itself, as on the Android TV (`MetaDetailsViewModel`'s idle
@@ -121,10 +130,11 @@ final class AutoTrailer: ObservableObject {
     private var pauseOnScroll = true
     private var scrolledDown = false
 
-    /// The page's first button got focus: after the delay, play [ytId] as [settings] say.
-    func focused(kit: FetchKit, ytId: String?, settings: TrailerAutoplaySummary) {
+    /// The page's first button got focus: after the delay, play the first of [ytIds] that YouTube
+    /// can play, as [settings] say.
+    func focused(kit: FetchKit, ytIds: [String], settings: TrailerAutoplaySummary) {
         waiting?.cancel()
-        guard settings.enabled, !played, mode == .off, let ytId else { return }
+        guard settings.enabled, !played, mode == .off, !ytIds.isEmpty else { return }
         pauseOnScroll = settings.pauseOnScroll
         let background = settings.playInBackground
         let delay = UInt64(max(0, Int(settings.delaySeconds))) * 1_000_000_000
@@ -133,10 +143,16 @@ final class AutoTrailer: ObservableObject {
             let language = locale.language.languageCode?.identifier ?? "en"
             let region = locale.region?.identifier ?? "US"
             // Found while the delay runs, so it starts on time.
-            let lookup = Task { try? await kit.loadTrailer(ytId: ytId, language: language, region: region) }
+            let lookup = Task { () -> String? in
+                for ytId in ytIds {
+                    if Task.isCancelled { return nil }
+                    if let link = try? await kit.loadTrailer(ytId: ytId, language: language, region: region).url { return link }
+                }
+                return nil
+            }
             try? await Task.sleep(nanoseconds: delay)
-            let trailer = await lookup.value
-            guard !Task.isCancelled, let self, let link = trailer?.url, let url = URL(string: link) else { return }
+            let link = await lookup.value
+            guard !Task.isCancelled, let self, let link, let url = URL(string: link) else { return }
             self.start(url: url, background: background)
         }
     }

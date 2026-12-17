@@ -141,6 +141,8 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var sources: [RankedSource] = []
     /// Every addon has answered.
     @Published private(set) var sourcesLoaded = false
+    /// The sources that gave nothing to play, or haven't answered yet, with why ("timed out").
+    @Published private(set) var sourceNotes: [SourceStatusSummary] = []
     private var sourcesAsked = false
     private let type: String
 
@@ -248,13 +250,16 @@ final class PlayerExtrasModel: ObservableObject {
         let kit = self.kit
         let type = self.type
         let videoId = self.videoId
+        sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: [], finished: false).filter(\.isNoted)
         Task { [weak self] in
             var answers: [AddonStreams] = []
             for await answer in kit.sources(type: type, videoId: videoId) {
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, as on the sources page.
                 self?.sources = kit.rankSources(answers: answers).sources.filter { $0.source.url != nil }
+                self?.sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: false).filter(\.isNoted)
             }
+            self?.sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: true).filter(\.isNoted)
             self?.sourcesLoaded = true
         }
     }

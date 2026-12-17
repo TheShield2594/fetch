@@ -78,6 +78,8 @@ import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
+import com.fetch.tv.core.streams.SourceStatus
+import com.fetch.tv.core.streams.SourceStatusRules
 import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
@@ -1749,6 +1751,22 @@ class FetchKit internal constructor(
     fun rankSources(answers: List<AddonStreams>): RankedSources =
         // Signing out keeps the settings file, so its rules must not outlive the pairing.
         rankSources(answers, if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules())
+
+    /**
+     * How each source answered a search for [videoId]'s sources so far ([answers]; [finished] once
+     * all have answered or timed out): the addons asked, in order, then any media server that
+     * answered. The Android TV's status chips on its player's Sources panel.
+     */
+    fun sourceStatuses(type: String, videoId: String, answers: List<AddonStreams>, finished: Boolean): List<SourceStatusSummary> {
+        val expected = if (ServerItemRef.isServerId(videoId)) emptyList()
+        else installed.values.filter { it.supportsResource("stream", type, videoId) }.map { it.displayName }
+        val read = answers.map { answer ->
+            SourceStatusRules.Answer(answer.addonName, answer.streams.size, answer.streams.count { it.url != null }, answer.error)
+        }
+        return SourceStatusRules.statuses(expected, read, finished).map { (name, status) ->
+            SourceStatusSummary(name, status.label, isLoading = status == SourceStatus.LOADING, isNoted = status.isNoted)
+        }
+    }
 
     /** How the profile shows badges on the source list: synced from the website, the defaults while unpaired. */
     fun badgeDisplay(): BadgeDisplay = badgeSettings().toDisplay()

@@ -818,8 +818,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
-  from the same point, another episode starts as Up Next would. Not yet: the source failure
-  statuses the Android TV shows on its rows.
+  from the same point, another episode starts as Up Next would. Each addon's status (the
+  Android TV's `SourceChipStatus` as shared `SourceStatusRules`, `FetchKit.sourceStatuses`): the
+  addons still loading, failed, timed out, with torrents only or no results are named under the
+  sources ("Torrentio · timed out"), in mpv's panel and in Apple's Sources menu. Not yet: the
+  chips as filters (the Android TV narrows the list to one addon) and a Refresh.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).

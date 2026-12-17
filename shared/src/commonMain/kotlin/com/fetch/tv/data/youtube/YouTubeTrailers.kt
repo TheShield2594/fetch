@@ -1,5 +1,6 @@
 package com.fetch.tv.data.youtube
 
+import com.fetch.tv.core.sync.TvSyncDefaults
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -322,5 +324,35 @@ object SyncedTrailerButton {
         val layout = (settings["features"] as? JsonObject)?.get(FEATURE) as? JsonObject
         val value = (layout?.get(KEY) as? JsonObject)?.get("value") as? JsonPrimitive
         return value?.booleanOrNull ?: true
+    }
+}
+
+/**
+ * A title page's trailer autoplay, as the profile's synced `trailer_settings` have it and the
+ * Android TV's `TrailerSettingsDataStore` reads them: on unless turned off, after [delaySeconds]
+ * of the Play button keeping focus; [playInBackground] plays it behind the page instead of in
+ * place of it; [pauseOnScroll] pauses one playing behind the page once it's scrolled down.
+ */
+data class TrailerAutoplay(
+    val enabled: Boolean = TvSyncDefaults.TrailerSettings.TRAILER_ENABLED,
+    val delaySeconds: Int = TvSyncDefaults.TrailerSettings.TRAILER_DELAY_SECONDS,
+    val playInBackground: Boolean = TvSyncDefaults.TrailerSettings.TRAILER_PLAY_IN_BACKGROUND,
+    val pauseOnScroll: Boolean = TvSyncDefaults.TrailerSettings.TRAILER_PAUSE_ON_SCROLL,
+)
+
+object SyncedTrailerAutoplay {
+    const val FEATURE = "trailer_settings"
+
+    /** From a profile's synced settings (`{"features":{...}}`); the defaults for what isn't there. */
+    fun of(settings: JsonObject): TrailerAutoplay {
+        val feature = (settings["features"] as? JsonObject)?.get(FEATURE) as? JsonObject
+        fun value(key: String) = (feature?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
+        val defaults = TrailerAutoplay()
+        return TrailerAutoplay(
+            enabled = value("trailer_enabled")?.booleanOrNull ?: defaults.enabled,
+            delaySeconds = value("trailer_delay_seconds")?.intOrNull?.coerceAtLeast(0) ?: defaults.delaySeconds,
+            playInBackground = value("trailer_play_in_background")?.booleanOrNull ?: defaults.playInBackground,
+            pauseOnScroll = value("trailer_pause_on_scroll")?.booleanOrNull ?: defaults.pauseOnScroll,
+        )
     }
 }

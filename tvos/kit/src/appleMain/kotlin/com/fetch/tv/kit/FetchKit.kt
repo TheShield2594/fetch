@@ -32,7 +32,9 @@ import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.tmdb.TmdbPeople
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
+import com.fetch.tv.data.youtube.SyncedTrailerAutoplay
 import com.fetch.tv.data.youtube.SyncedTrailerButton
+import com.fetch.tv.data.youtube.TrailerAutoplay
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
 import com.fetch.tv.data.mediaserver.ServerItemRef
@@ -1371,6 +1373,17 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    /**
+     * Whether and how a title page plays its trailer by itself, as the profile's synced trailer
+     * settings have it (Settings › Layout on the website or the Android TV): the TV's defaults
+     * while unpaired.
+     */
+    val trailerAutoplay: TrailerAutoplaySummary
+        get() {
+            val synced = if (!account.isPaired) TrailerAutoplay() else SyncedTrailerAutoplay.of(account.settings(currentSlot).settings)
+            return TrailerAutoplaySummary(synced.enabled, synced.delaySeconds, synced.playInBackground, synced.pauseOnScroll)
+        }
 
     /**
      * Finds how to play the YouTube trailer [ytId] (from [MetaDetail.trailerIds]) in Apple's

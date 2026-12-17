@@ -31,17 +31,19 @@ struct DetailView: View {
     @State private var ratings: [RatingBadge] = []
     /// The trailer playing, full screen.
     @State private var trailer: TrailerItem?
+    /// The trailer playing by itself, in place of the page or behind it.
+    @StateObject private var autoTrailer = AutoTrailer()
+    /// The page's first button (Continue, Play, else the Trailer) has focus: the trailer's
+    /// autoplay timer runs while it keeps it.
+    @FocusState private var firstButtonFocused: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let background = meta?.background {
-                RemoteImage(url: background, placeholder: "")
-                    .ignoresSafeArea()
-                    .overlay(LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
-                    .ignoresSafeArea()
-            }
+            backdrop
             if let meta {
                 content(meta)
+                    .opacity(autoTrailer.mode == .inPlace ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.4), value: autoTrailer.mode)
             } else if let error {
                 MessageView(message: error) { Task { await load() } }
             } else {
@@ -49,6 +51,17 @@ struct DetailView: View {
             }
         }
         .task { await load() }
+        .onChange(of: firstButtonFocused) { _, focused in
+            if focused, let meta {
+                autoTrailer.focused(kit: store.kit, ytId: meta.trailerIds.first, settings: store.kit.trailerAutoplay)
+            } else {
+                autoTrailer.interacted()
+            }
+        }
+        // While it plays in place of the page, Back and Play/Pause stop it rather than act.
+        .onExitCommand(perform: stopsTrailerInPlace)
+        .onPlayPauseCommand(perform: stopsTrailerInPlace)
+        .onDisappear { autoTrailer.pageClosed() }
         .sheet(item: $choosingLists) { service in
             if let meta {
                 switch service {
@@ -83,10 +96,38 @@ struct DetailView: View {
         .onAppear { store.refreshProgress() }
     }
 
+    /// Stops the trailer playing in place of the page; nil (the command acts as usual) otherwise.
+    private var stopsTrailerInPlace: (() -> Void)? {
+        guard autoTrailer.mode == .inPlace else { return nil }
+        return { autoTrailer.interacted() }
+    }
+
+    /// The backdrop, or the trailer playing by itself in its place (shaded as the backdrop is
+    /// when it plays behind the page).
+    @ViewBuilder
+    private var backdrop: some View {
+        let shade = LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+        if let player = autoTrailer.player, autoTrailer.mode != .off, !autoTrailer.paused {
+            TrailerVideoLayer(player: player)
+                .ignoresSafeArea()
+                .overlay(autoTrailer.mode == .background ? shade : nil)
+                .ignoresSafeArea()
+                .transition(.opacity)
+        } else if let background = meta?.background {
+            RemoteImage(url: background, placeholder: "")
+                .ignoresSafeArea()
+                .overlay(shade)
+                .ignoresSafeArea()
+        }
+    }
+
     private func content(_ meta: MetaDetail) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 Text(meta.name).font(.largeTitle.bold())
+                    .background(GeometryReader { geometry in
+                        Color.clear.preference(key: TitleOffsetKey.self, value: geometry.frame(in: .named(Self.scrollSpace)).minY)
+                    })
                 Text(facts(meta)).foregroundStyle(.secondary)
                 if !ratings.isEmpty {
                     ratingsRow
@@ -134,7 +175,14 @@ struct DetailView: View {
             }
             .padding(60)
         }
+        .coordinateSpace(name: Self.scrollSpace)
+        // Scrolled down past the top: a trailer playing behind the page pauses, if the profile says so.
+        .onPreferenceChange(TitleOffsetKey.self) { offset in
+            autoTrailer.scrolled(down: offset < -200)
+        }
     }
+
+    private static let scrollSpace = "detail"
 
     private func facts(_ meta: MetaDetail) -> String {
         var parts: [String] = []
@@ -154,11 +202,13 @@ struct DetailView: View {
                 NavigationLink(value: Route.sources(meta, videoId: progress.videoId, title: title(meta, progress))) {
                     Label(resumeLabel(progress), systemImage: "play.fill")
                 }
+                .focused($firstButtonFocused)
             }
             if !meta.isSeries {
                 NavigationLink(value: Route.sources(meta, videoId: meta.id, title: meta.name)) {
                     Label(progress == nil ? tr("Play") : tr("Sources"), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
+                .firstButton(progress == nil, $firstButtonFocused)
                 Button {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {
@@ -168,10 +218,12 @@ struct DetailView: View {
             // The addon's first YouTube trailer, as on the Android TV (Settings > Layout turns it off).
             if let ytId = meta.trailerIds.first, store.kit.showsTrailerButton {
                 Button {
+                    autoTrailer.stop()
                     trailer = TrailerItem(ytId: ytId)
                 } label: {
                     Label("Trailer", systemImage: "film")
                 }
+                .firstButton(progress == nil && meta.isSeries, $firstButtonFocused)
             }
             if let membership {
                 listButtons(meta, service: .trakt, membership: membership)
@@ -559,5 +611,19 @@ private struct ListsSheet: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// Where the title page's title is in its scroll view, to tell when the page is scrolled down.
+private struct TitleOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private extension View {
+    /// Ties [focus] to this button when it's the page's first.
+    @ViewBuilder
+    func firstButton(_ first: Bool, _ focus: FocusState<Bool>.Binding) -> some View {
+        if first { focused(focus) } else { self }
     }
 }

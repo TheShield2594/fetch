@@ -304,8 +304,17 @@ end. The trailer comes from YouTube without an account, through YouTube's own Ap
 on the Android TV. A trailer that's age-restricted, blocked in your country, members-only or gone
 says so; after YouTube refuses too many requests it rests for a few minutes before trying again.
 Settings › Layout › Trailer button on another device (synced through the website) hides it.
-Trailers don't count as watched. Not yet: trailers playing in place of the backdrop, and
-trailers from TMDB for titles whose addon has none.
+Trailers don't count as watched.
+
+The trailer also plays by itself, as on the Android TV: once the page's first button (Continue,
+Play, or the Trailer on a show not started) has kept focus for 7 seconds, it plays in place of the
+page until you press something (Back or Play/Pause stop it without acting; moving off the button
+does too). It plays once per visit to the page. The profile's trailer settings (Settings › Layout
+on the website or the Android TV) turn it off, change the delay, or play it behind the page
+instead, where it keeps playing as you move about and pauses while the page is scrolled down
+(unless that's turned off too).
+
+Not yet: trailers from TMDB for titles whose addon has none.
 
 ## Language
 

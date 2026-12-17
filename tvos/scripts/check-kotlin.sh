@@ -10,10 +10,20 @@
 # always come out unresolved here (six errors). Exactly those are expected and ignored; any other
 # error, or any other count of them, fails the check.
 #
+# It also checks the names of tests that run on Apple (commonTest, appleTest): Kotlin/Native
+# refuses a backticked name with any of , . ; : / < > [ ] \ in it, which the JVM accepts.
+#
 # Usage: tvos/scripts/check-kotlin.sh
 set -uo pipefail
 
 cd "$(dirname "$0")/../.."
+
+bad_names="$(grep -rnE 'fun `[^`]*[],.;:/<>[\\][^`]*`' shared/src/commonTest shared/src/appleTest tvos/kit/src/appleTest 2>/dev/null)"
+if [ -n "$bad_names" ]; then
+  echo "$bad_names"
+  echo "check-kotlin: these test names have characters Kotlin/Native refuses (, . ; : / < > [ ] \\)." >&2
+  exit 1
+fi
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 

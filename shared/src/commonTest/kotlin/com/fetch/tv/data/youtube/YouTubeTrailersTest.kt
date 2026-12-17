@@ -31,7 +31,7 @@ class YouTubeTrailersTest {
     private fun trailers(http: HttpTransport) = YouTubeTrailers(http, locale = { "de" to "DE" }, now = { clock })
 
     @Test
-    fun `the visionOS client's HLS manifest plays, asked with the watch page's key and visitor id`() = runTest {
+    fun `the visionOS client's HLS manifest plays - asked with the watch page's key and visitor id`() = runTest {
         val http = Fake(
             HttpResponse(200, watchPage),
             listOf(HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://manifest.googlevideo.com/hls.m3u8"}"""))),
@@ -50,7 +50,7 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `the iOS client is asked when visionOS refuses, and the watch page is read once`() = runTest {
+    fun `the iOS client is asked when visionOS refuses - and the watch page is read once`() = runTest {
         val http = Fake(
             HttpResponse(200, watchPage),
             listOf(
@@ -66,7 +66,7 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `without HLS, the tallest plain MP4 plays, never a ciphered one or one needing the n transform`() = runTest {
+    fun `without HLS the tallest plain MP4 plays - never a ciphered one or one needing the n transform`() = runTest {
         val formats = """"streamingData":{"formats":[
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":360,"url":"https://v/360.mp4"},
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":720,"url":"https://v/720.mp4?x=1&n=abc"},
@@ -120,7 +120,7 @@ class YouTubeTrailersTest {
     }
 
     @Test
-    fun `refusals are classified by status first, then the reason's words`() {
+    fun `refusals are classified by status first - then the reason's words`() {
         fun failure(body: String) = YouTubeTrailers.failureFor(Json.parseToJsonElement(body).jsonObject, "US")
         assertEquals(null, failure(ok()))
         assertEquals(TrailerFailure.LIVE_NOT_STARTED, failure(ok("LIVE_STREAM_OFFLINE")))

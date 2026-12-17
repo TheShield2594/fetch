@@ -1938,6 +1938,9 @@ class FetchKit internal constructor(
     /**
      * The episode after [videoId] in season and episode order (specials aside), once it has aired;
      * null for a movie, the last episode, or a title whose page wasn't opened through [meta].
+     * While the show shuffles, a shuffled episode instead, as the Android TV's
+     * `EpisodeShufflePlayback`: never the one playing, and the same one each time it's asked
+     * during an episode.
      */
     fun nextEpisode(contentId: String, videoId: String): EpisodeSummary? {
         val next = nextVideo(contentId, videoId) ?: return null
@@ -1956,6 +1959,18 @@ class FetchKit internal constructor(
     private fun nextVideo(contentId: String, videoId: String): com.fetch.tv.domain.model.Video? {
         val meta = metas[contentId] ?: return null
         val current = meta.videos.firstOrNull { it.id == videoId } ?: return null
+        val shuffle = shuffleSettings(meta.id)
+        if (shuffle.enabled) {
+            val episode = current.episode ?: return null
+            val watchedIds = progress.watched.toSet()
+            val watched = meta.videos.filter { it.id in watchedIds && it.season != null && it.episode != null }
+                .map { it.season!! to it.episode!! }.toSet()
+            return episodeShuffle.select(
+                currentSlot, meta.id, meta.videos, shuffle.includeWatched, watched,
+                surface = ShuffleSurface.PLAYBACK, current = (current.season ?: 0) to episode
+            )
+        }
+        episodeShuffle.clearSelection(currentSlot, meta.id, ShuffleSurface.PLAYBACK)
         val next = WatchHistory.nextEpisode(meta.videos, current) ?: return null
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
         // Not out yet: nothing to go on to.

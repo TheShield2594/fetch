@@ -492,7 +492,9 @@ exists there.
     `layout_settings.random_episode_enabled` is on: the shared `EpisodeShuffle` and
     `RandomEpisodePicker` pick (`shufflePick`), and each show's choice is kept per profile in
     `shuffle/<profile>.json` (`shuffleSettings`, `setShuffle`). While on, Play is the visit's
-    shuffled episode unless one is part-watched. Not yet: Home's shuffle and the player's.
+    shuffled episode unless one is part-watched. In the player, Up Next and autoplay go on to a
+    shuffled episode while the show shuffles (`nextEpisode`, the `PLAYBACK` surface), as the
+    Android TV's `EpisodeShufflePlayback`. Not yet: Home's shuffle.
 - [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
   shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
   defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,

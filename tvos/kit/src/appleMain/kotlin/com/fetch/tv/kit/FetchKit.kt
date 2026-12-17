@@ -2790,6 +2790,7 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
         badges = badgesFor(this, badgeFilters),
         sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
         addonLogo = addonLogo?.takeIf { it.isNotBlank() },
+        audioDelayMs = behaviorHints?.audioDelayMs ?: 0,
         stream = this
     )
 }

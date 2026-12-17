@@ -274,10 +274,12 @@ In mpv:
 - Playing, left and right skip back 10 s and forward 30 s. Paused, they **scrub**: each press
   or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
   Menu stays put.
-- Down (or up) opens **Audio & subtitles**: the audio track, subtitles (or off), the
-  subtitle style (size, colour, outline or a dark box, position; kept for every video) and
-  timing (earlier or later by a quarter second, for this video), and the sleep timer. ASS
-  subtitles keep their own styling; only their size follows.
+- Down (or up) opens **Audio & subtitles**: the audio track and its timing (earlier or later in
+  25 ms steps, kept for this Apple TV's sound system, plus any delay the addon gives the file),
+  subtitles (or off), the subtitle style (size, colour, outline or a dark box, position; kept
+  for every video) and timing (earlier or later by a quarter second, for this video), the
+  file's chapters when it has them, the playback speed (¼× to 3×, for this video) and the sleep
+  timer. ASS subtitles keep their own styling; only their size follows.
 - **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
   opens, and what they have is listed under the file's own subtitles, your languages first;
   choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the

@@ -76,6 +76,12 @@ Once signed in, as on the Android TV app:
   from TMDB (photo, biography, their movies and TV shows, most popular first), with the
   profile's TMDB key from the website. A title opened from there is found by its IMDb id.
 
+- **Shuffle.** When the profile's Layout settings turn on the Shuffle button for shows, a show's
+  page has **Shuffle**: it picks an episode from those not watched yet, or from all of them,
+  never the same one twice until every other has come up. Playing it keeps shuffle on for that
+  show, so its Play button is a new shuffled episode on every visit (a part-watched one is
+  continued first), until **Stop shuffle**. As on the Android TV.
+
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
   Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a

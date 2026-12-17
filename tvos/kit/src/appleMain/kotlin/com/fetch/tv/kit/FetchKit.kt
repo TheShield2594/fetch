@@ -80,6 +80,7 @@ import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
 import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.data.tracking.SimklClient
 import com.fetch.tv.data.website.FetchProviderKeys
+import com.fetch.tv.data.website.WebsiteList
 import com.fetch.tv.data.website.WebsiteListItem
 import com.fetch.tv.data.website.fetchWebsiteContentId
 import com.fetch.tv.data.website.isFetchWebsiteImdbId
@@ -1682,14 +1683,15 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The lists the open profile can change on [source] (Trakt or MDBList), for Library › Manage
-     * lists, as last read. Fails while it isn't connected.
+     * The lists the open profile can change on [source] (the Fetch website, Trakt or MDBList), for
+     * Library › Manage lists: Trakt's and MDBList's as last read, the website's read now. Fails
+     * while it isn't connected.
      */
     fun managedLists(source: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
         management(source)
     }
 
-    /** Makes a list on [source] (Trakt or MDBList) and says what the lists are now. */
+    /** Makes a list on [source] (the Fetch website, Trakt or MDBList) and says what the lists are now. */
     fun createLibraryList(
         source: String,
         name: String,
@@ -1716,12 +1718,16 @@ class FetchKit internal constructor(
                     true
                 }, "") { shelf -> made?.let(shelf::withList) ?: shelf }
             }
+            LibrarySources.FETCH -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                websiteListChange { profileId, token -> account.client.createList(profileId, token, clean, description.trim().ifEmpty { null }) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         management(source)
     }
 
-    /** Renames list [id] on [source], and changes its description (Trakt's) and privacy. */
+    /** Renames list [id] on [source], and changes its description (the website's and Trakt's) and privacy. */
     fun updateLibraryList(
         source: String,
         id: String,
@@ -1748,6 +1754,13 @@ class FetchKit internal constructor(
                     shelf.withChanged(list.copy(name = clean, private = private))
                 }
             }
+            LibrarySources.FETCH -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                websiteListChange { profileId, token ->
+                    val list = ownWebsiteList(profileId, token, id)
+                    account.client.updateList(profileId, token, list.id, clean, description.trim().ifEmpty { null })
+                }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         management(source)
@@ -1763,6 +1776,10 @@ class FetchKit internal constructor(
             LibrarySources.MDBLIST -> {
                 val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
                 mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.deleteList(list.id, auth) }; true }, "") { it.without(list.key) }
+            }
+            LibrarySources.FETCH -> websiteListChange { profileId, token ->
+                // The profile's collection can't be deleted: the website says why.
+                account.client.deleteList(profileId, token, ownWebsiteList(profileId, token, id).id)
             }
             else -> error(LISTS_NOT_EDITABLE)
         }
@@ -1790,8 +1807,30 @@ class FetchKit internal constructor(
     private suspend fun management(source: String): ListManagement = when (source) {
         LibrarySources.TRAKT -> traktShelf.require().management()
         LibrarySources.MDBLIST -> mdbListShelf.require().management()
+        LibrarySources.FETCH -> {
+            val profileId = websiteProfileId()
+            websiteManagement(account.client.lists(profileId, account.profileToken(profileId)))
+        }
         else -> error(LISTS_NOT_EDITABLE)
     }
+
+    private fun websiteProfileId(): String = account.knownProfileId(currentSlot) ?: error("Pair with your Fetch website to use its lists")
+
+    /**
+     * Changes the open profile's website lists with [change]. The title page's copy of them is
+     * dropped, so it reads them again; a profile opened meanwhile is said to have been.
+     */
+    private suspend fun websiteListChange(change: suspend (profileId: String, token: String?) -> Unit) {
+        val profileId = websiteProfileId()
+        val generation = profileGeneration
+        change(profileId, account.profileToken(profileId))
+        websiteShelfRead = null
+        if (generation != profileGeneration) error("Another profile was opened while this was saved")
+    }
+
+    /** List [id] among the profile's own website lists (not its watchlist), read now. */
+    private suspend fun ownWebsiteList(profileId: String, token: String?, id: String): WebsiteList =
+        account.client.lists(profileId, token).firstOrNull { it.id == id && it.kind != WebsiteShelf.WATCHLIST } ?: error(LIST_GONE)
 
     private fun listName(name: String): String = name.trim().ifEmpty { error("Give the list a name") }
 

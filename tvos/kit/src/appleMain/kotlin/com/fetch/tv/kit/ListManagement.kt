@@ -3,9 +3,10 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.mdblist.MdbListList
 import com.fetch.tv.data.mdblist.MdbListListKind
 import com.fetch.tv.data.tracking.RemoteList
+import com.fetch.tv.data.website.WebsiteList
 
 /**
- * One of the profile's own lists on Trakt or MDBList, as Library › Manage lists shows it: [id] is
+ * One of the profile's own lists on Trakt, MDBList or the Fetch website, as Library › Manage lists shows it: [id] is
  * the same as its [LibraryListSummary.id], and [privacy] one of [ListPrivacy].
  */
 class ManagedList(
@@ -17,7 +18,8 @@ class ManagedList(
 )
 
 /**
- * The lists the open profile can change on [source] (a [LibrarySources] value: Trakt or MDBList),
+ * The lists the open profile can change on [source] (a [LibrarySources] value: Trakt, MDBList or
+ * the Fetch website),
  * as the Android TV's Library › Manage lists: the privacy each can have, whether a list has a
  * description (Trakt's), and whether they can be put in order (Trakt's). MDBList's are its own
  * static lists; dynamic, mirrored and liked ones are filled on MDBList.
@@ -41,6 +43,9 @@ object ListPrivacy {
 
     internal val TRAKT = listOf(PRIVATE, LINK, FRIENDS, PUBLIC)
     internal val MDBLIST = listOf(PRIVATE, PUBLIC)
+
+    /** The website's lists belong to the profile and are never shared. */
+    internal val WEBSITE = listOf(PRIVATE)
 
     /** Its name, in the Android TV app's English. */
     fun name(privacy: String): String = when (privacy) {
@@ -79,6 +84,16 @@ internal fun <T> List<T>.moved(id: T, up: Boolean): List<T> {
     if (from < 0 || to !in indices) return this
     return toMutableList().apply { add(to, removeAt(from)) }
 }
+
+/**
+ * The profile's lists on the Fetch website, as the Android TV manages them: every one but its
+ * watchlist (the website refuses to delete its collection, and says so), in the website's order.
+ */
+internal fun websiteManagement(lists: List<WebsiteList>) = ListManagement(
+    LibrarySources.FETCH, "the Fetch website", ListPrivacy.WEBSITE, supportsDescription = true, supportsReordering = false,
+    lists = lists.filter { it.kind != WebsiteShelf.WATCHLIST }
+        .map { ManagedList(it.id, it.name, it.description.orEmpty(), ListPrivacy.PRIVATE) }
+)
 
 internal fun MdbListShelf.management() = ListManagement(
     LibrarySources.MDBLIST, "MDBList", ListPrivacy.MDBLIST, supportsDescription = false, supportsReordering = false,

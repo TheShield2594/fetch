@@ -581,7 +581,9 @@ exists there.
     privacy, order) and MDBList's own static lists (name, private or public) created, edited and
     deleted (`managedLists`, `createLibraryList`, `updateLibraryList`, `deleteLibraryList`,
     `moveLibraryList`), each change edited into the `ShelfKeeper` shelf so Home and the Library
-    show it without reading the service again. Website lists aren't managed here yet.
+    show it without reading the service again. The website's lists (all but its watchlist;
+    name and description) are created, renamed and deleted the same way, read from the website
+    each time, and the title page's copy of them is dropped after each change.
   - Cast pages: shared `TmdbPeople` (person, combined credits, search by name, a credit's
     IMDb id) on `HttpTransport`; the detail page's cast row and `PersonView`; `tmdb:` ids
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.

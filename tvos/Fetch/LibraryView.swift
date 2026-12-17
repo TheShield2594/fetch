@@ -92,7 +92,7 @@ struct LibraryView: View {
                     Button {
                         managing = ManagedSource(id: source)
                     } label: {
-                        Text(verbatim: source == "trakt" ? "Trakt" : "MDBList")
+                        Text(verbatim: source == "fetch" ? "Fetch" : source == "trakt" ? "Trakt" : "MDBList")
                     }
                 }
             } label: {
@@ -104,6 +104,7 @@ struct LibraryView: View {
     /// The Library sources whose lists can be managed now: Trakt and MDBList, while connected.
     private var manageableSources: [String] {
         var sources: [String] = []
+        if store.isPaired { sources.append("fetch") }
         if store.traktConnected { sources.append("trakt") }
         if store.mdbListConnected { sources.append("mdblist") }
         return sources

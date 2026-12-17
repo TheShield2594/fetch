@@ -793,6 +793,18 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   over the grid while nothing narrows it. Not yet: the filters kept per profile, Not interested
   titles left out (with #1591), the anime and channel types' TMDB browsing (addons only, as on
   Android).
+- Recommendations after a movie (done: shared `PostPlayRules`, from the Android TV's
+  `PostPlayRecommendationState`, `PostPlayRecommendationTiming` and
+  `PostPlayRecommendationController`, timed in `PlaybackExtras` with the synced
+  `post_play_recommendations_enabled` and `post_play_movie_threshold_percent`;
+  `FetchKit.postPlay`; `RecommendationCard` and `PostPlayView` in `PlayerExtras.swift`). A movie,
+  or a show's last aired episode, looks up to four titles ahead of the end (TMDB's
+  recommendations as "Because you watched" gets them, else Trakt's related titles; watched, Not
+  interested and blocked titles left out, a title with a backdrop first) and shows a card at the
+  credits, after a post-credits scene, or at the movie threshold. Play and Details open the
+  title's page in the tab beneath (Play starts it there, `Route.play`). Not yet: the trailer that
+  plays by itself in the card, the More like this source choice (Trakt or Simkl) and MDBList
+  ratings on the card, and the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

@@ -80,6 +80,8 @@ struct MPVPlayer: View {
                         StillWatchingCard(episode: next, secondsLeft: left)
                     } else if let next = extras.upNext {
                         UpNextCard(episode: next, countdown: extras.countdown)
+                    } else if extras.recommending, let first = extras.recommendations.first {
+                        RecommendationCard(title: first)
                     } else if let skip = extras.skipButton {
                         SkipButtonView(button: skip)
                     }
@@ -103,6 +105,7 @@ struct MPVPlayer: View {
         .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
         .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
+        .animation(.easeInOut(duration: 0.25), value: extras.recommending)
         .background(Color.black)
         .focusable(tracks == nil)
         .focused($focus, equals: .player)
@@ -129,6 +132,8 @@ struct MPVPlayer: View {
                 extras.keepWatching()
             } else if scrubTarget == nil, extras.upNext != nil {
                 extras.playNextNow()
+            } else if scrubTarget == nil, extras.recommending {
+                extras.openRecommendations()
             } else if scrubTarget == nil, extras.skipButton != nil {
                 extras.skip()
             } else {
@@ -144,6 +149,8 @@ struct MPVPlayer: View {
                 scrubTarget = nil
             } else if extras.upNext != nil {
                 extras.dismissUpNext()
+            } else if extras.recommending {
+                extras.dismissRecommendations()
             } else if extras.skipButton != nil {
                 extras.dismissSkip()
             } else {

@@ -73,6 +73,7 @@ import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
+import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -1608,7 +1609,7 @@ class FetchKit internal constructor(
         val segments = if (meta == null) emptyList() else withTimeoutOrNull(ROW_TIMEOUT_MS) {
             skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId, imdbId = meta.imdbId)
         }.orEmpty()
-        PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null))
+        PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null, isMovie = isMovie))
     }
 
     /**
@@ -2700,18 +2701,114 @@ class FetchKit internal constructor(
                 TitleRef(meta.id, meta.type, aliases = listOfNotNull(approvedByImdb[approvalTypeKey(meta.type, meta.id.removePrefix("tmdb:"))]))
             }.map { it.id }.toSet()
             val shown = kept.zip(metas).filter { it.second.id in allowed }.map { (suggestion, meta) ->
-                val (kind, name) = when (val reason = suggestion.reason) {
-                    is SuggestionReason.SameCollection -> SuggestionReasons.COLLECTION to reason.name
-                    is SuggestionReason.SameDirector -> SuggestionReasons.DIRECTOR to reason.name
-                    is SuggestionReason.SameCreator -> SuggestionReasons.CREATOR to reason.name
-                    is SuggestionReason.SameWriter -> SuggestionReasons.WRITER to reason.name
-                    is SuggestionReason.SameLeadCast -> SuggestionReasons.CAST to reason.name
-                }
+                val (kind, name) = reasonOf(suggestion.reason)
                 SuggestedTitle(meta, kind, name)
             }
             // As few as Home would show after these filters makes no row, as before them.
             if (shown.size < TmdbBecauseYouWatched.MIN_ITEMS) null else SuggestionRow(seed.contentId, seed.name, shown)
         }
+    }
+
+    // --- After a movie: the recommendation card ---
+
+    /**
+     * What to watch next, for the card that ends [contentId] (a movie, or a show's last aired
+     * episode), as on the Android TV: TMDB's recommendations with the profile's TMDB and More
+     * like this on (the same lookup "Because you watched" makes), else Trakt's related titles.
+     * Up to [PostPlayRules.MAX_RECOMMENDATIONS] the profile may see and hasn't watched or put
+     * aside as Not interested, each with its addon's artwork and plot; empty when there's none.
+     */
+    fun postPlay(contentId: String, completion: (List<PostPlaySummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = metas[contentId] ?: return@run emptyList()
+        val type = if (meta.rawType == "movie") "movie" else "series"
+        val generation = profileGeneration
+        val limits = limits()
+        val imdb = (meta.imdbId ?: contentId).takeIf { it.startsWith("tt") }
+        val tmdbId = tmdbIdOf(imdb ?: contentId, type)
+        val excluded = setOfNotNull("$type:$contentId", "$type:${meta.id}", imdb?.let { "$type:$it" }, tmdbId?.let { "$type:tmdb:$it" })
+        val candidates = withTimeoutOrNull(POST_PLAY_LOOKUP_MS) {
+            tmdbPostPlay(tmdbId, type) ?: traktPostPlay(imdb, type)
+        }.orEmpty()
+        if (generation != profileGeneration) return@run emptyList()
+        val approvedByImdb = approvedTmdbIds(limits)
+        val allowed = parental.filter(candidates.map { it.meta }, limits) { m ->
+            TitleRef(m.id, m.type, aliases = listOfNotNull(approvedByImdb[approvalTypeKey(m.type, m.id.removePrefix("tmdb:"))]))
+        }.map { it.id }.toSet()
+        val visible = visibleSuggestions(candidates.map { it.meta }).map { it.id }.toSet()
+        val pool = candidates
+            .filter { it.meta.id in allowed && it.meta.id in visible && !isWatched(progress, it.meta.id, it.meta.type) }
+            .filter { "${it.meta.type}:${it.meta.id}".lowercase() !in excluded.map(String::lowercase) }
+            .distinctBy { "${it.meta.type}:${it.meta.id}".lowercase() }
+            .take(POST_PLAY_POOL)
+        // Each from its addon: the artwork, plot and id the title's page and sources use.
+        val resolved = coroutineScope {
+            pool.map { candidate -> async { postPlaySummary(candidate) } }.awaitAll().filterNotNull()
+        }
+        if (generation != profileGeneration) return@run emptyList()
+        val unwatched = resolved.filter { !isWatched(progress, it.id, it.type) }
+        PostPlayRules.choose(unwatched, { "${it.type}:${it.id}" }, excluded) { it.backdrop != null }
+    }
+
+    /** A title the card may offer, before its addon fills it in. */
+    private class PostPlayCandidate(val meta: MetaSummary, val backdrop: String?, val overview: String?, val reasonKind: String?, val reasonName: String?)
+
+    private suspend fun tmdbPostPlay(tmdbId: Int?, type: String): List<PostPlayCandidate>? {
+        val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
+        if (!settings.enabled || !suggestions.isConfigured || tmdbId == null) return null
+        val language = TmdbTrailers.normalizeLanguage(settings.language)
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        val key = "$type:$tmdbId:$language"
+        val generation = profileGeneration
+        val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today)?.also {
+            if (it.complete && generation == profileGeneration) suggestionCache[key] = it.items
+        }?.items ?: return null
+        return items.map { item ->
+            val (kind, name) = reasonOf(item.reason)
+            PostPlayCandidate(MetaSummary("tmdb:${item.id}", item.type, item.title, item.poster, item.year?.toString()), item.backdrop, item.overview, kind, name)
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun traktPostPlay(imdb: String?, type: String): List<PostPlayCandidate> {
+        if (imdb == null || !trakt.available) return emptyList()
+        return trakt.client.related(null, imdb, isShow = type != "movie")
+            .filter { it.id.startsWith("tt") }
+            .map { PostPlayCandidate(MetaSummary(it.id, if (it.isShow) "series" else "movie", it.title, it.poster ?: metahubPoster(it.id), it.year?.toString()), null, null, null, null) }
+    }
+
+    /** [candidate] with its addon's details; as TMDB or Trakt gave it when no addon answers in time, none when the profile may not see it. */
+    private suspend fun postPlaySummary(candidate: PostPlayCandidate): PostPlaySummary? {
+        val c = candidate.meta
+        val meta = try {
+            withTimeoutOrNull(POST_PLAY_META_MS) { loadMeta(c.type, c.id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.message == NOT_ON_PROFILE) return null
+            null
+        }
+        return PostPlaySummary(
+            id = meta?.id ?: c.id,
+            type = c.type,
+            name = meta?.name?.takeIf { it.isNotBlank() } ?: c.name,
+            poster = meta?.poster ?: c.poster,
+            backdrop = meta?.background ?: candidate.backdrop,
+            logo = meta?.logo,
+            overview = meta?.description?.takeIf { it.isNotBlank() } ?: candidate.overview,
+            releaseInfo = meta?.releaseInfo ?: c.releaseInfo,
+            runtime = meta?.runtime,
+            genres = meta?.genres.orEmpty().take(3),
+            imdbRating = meta?.imdbRating?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) },
+            reasonKind = candidate.reasonKind,
+            reasonName = candidate.reasonName,
+        )
+    }
+
+    private fun reasonOf(reason: SuggestionReason): Pair<String, String> = when (reason) {
+        is SuggestionReason.SameCollection -> SuggestionReasons.COLLECTION to reason.name
+        is SuggestionReason.SameDirector -> SuggestionReasons.DIRECTOR to reason.name
+        is SuggestionReason.SameCreator -> SuggestionReasons.CREATOR to reason.name
+        is SuggestionReason.SameWriter -> SuggestionReasons.WRITER to reason.name
+        is SuggestionReason.SameLeadCast -> SuggestionReasons.CAST to reason.name
     }
 
     /** TMDB's id for [id] (an IMDb or `tmdb:` id) of [type]; null when TMDB has none. */
@@ -3239,6 +3336,15 @@ class FetchKit internal constructor(
 
         /** "Because you watched" rows: the last title finished, then the one before. */
         const val SUGGESTION_ROWS = 2
+
+        /** How long TMDB or Trakt have to answer for the card that ends a movie. */
+        const val POST_PLAY_LOOKUP_MS = 10_000L
+
+        /** How long each title's addon has to fill it in for the card. */
+        const val POST_PLAY_META_MS = 8_000L
+
+        /** How many titles are filled in for the card: more than it shows, since some turn out watched. */
+        const val POST_PLAY_POOL = 8
 
         /** The profile's hidden titles, on this device, for a profile the website doesn't have. */
         const val HIDDEN_TITLES_FILE = "hidden-titles.json"

@@ -72,4 +72,35 @@ class PlaybackExtrasTest {
         val extras = PlaybackExtras(emptyList(), PlayerExtrasSettings(), hasNext = false)
         assertFalse(extras.at(1399.0, 1400.0).upNext)
     }
+
+    @Test
+    fun `a movie looks up its recommendation ahead of the card and shows it at the credits`() {
+        val movieCredits = SkipSegment(SkipSegmentKind.MOVIE_CREDITS, 5500.0, 5950.0, "introdb")
+        val extras = PlaybackExtras(listOf(movieCredits), PlayerExtrasSettings(), hasNext = false, isMovie = true)
+        assertTrue(extras.usesPostPlay)
+        assertFalse(extras.at(1000.0, 6000.0).postPlayPrefetch)
+        val ahead = extras.at(5300.0, 6000.0)
+        assertTrue(ahead.postPlayPrefetch)
+        assertFalse(ahead.postPlay)
+        assertTrue(extras.at(5500.0, 6000.0).postPlay)
+        assertFalse(extras.at(5500.0, 6000.0).upNext)
+    }
+
+    @Test
+    fun `a show's last episode ends on a recommendation where Up Next would show`() {
+        val last = PlaybackExtras(listOf(credits), PlayerExtrasSettings(), hasNext = false)
+        assertFalse(last.at(1200.0, 1385.0).postPlay)
+        assertTrue(last.at(1301.0, 1385.0).postPlay)
+        val more = PlaybackExtras(listOf(credits), PlayerExtrasSettings(), hasNext = true)
+        assertFalse(more.usesPostPlay)
+        assertFalse(more.at(1301.0, 1385.0).postPlay)
+        assertFalse(more.at(1301.0, 1385.0).postPlayPrefetch)
+    }
+
+    @Test
+    fun `turning recommendations off keeps them away`() {
+        val extras = PlaybackExtras(emptyList(), PlayerExtrasSettings(postPlay = false), hasNext = false, isMovie = true)
+        assertFalse(extras.usesPostPlay)
+        assertFalse(extras.at(5990.0, 6000.0).postPlay)
+    }
 }

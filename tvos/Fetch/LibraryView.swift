@@ -75,7 +75,7 @@ struct LibraryView: View {
                 }
                 .padding(.horizontal, 64)
             }
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
         .task(id: "\(store.addonsVersion)-\(store.traktConnected)-\(store.mdbListConnected)") { await loadLists() }
         .sheet(item: $managing) { managed in

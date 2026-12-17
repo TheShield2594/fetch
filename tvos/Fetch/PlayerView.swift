@@ -238,6 +238,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 actions.append(UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { _ in extras.playNextNow() })
                 // Menu leaves Apple's player, so keeping on watching is a button of its own.
                 actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissUpNext() })
+            } else if extras.recommending, let first = extras.recommendations.first {
+                actions.append(UIAction(title: tr("Watch next: %@", first.name), image: UIImage(systemName: "sparkles")) { _ in extras.openRecommendations() })
+                actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissRecommendations() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
             }

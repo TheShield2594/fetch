@@ -4,7 +4,8 @@ import SwiftUI
 /// Plays one source of a movie or episode with the player extras (skip segments, Up Next, the
 /// sleep timer), and goes on to the next episode when Up Next starts it: its sources are asked
 /// for, the same release is picked when an addon groups them (its binge group), else Play best
-/// match's, and the next player opens in place of this one.
+/// match's, and the next player opens in place of this one. A movie, or a show's last aired
+/// episode, ends on what to watch next, whose page opens in the tab beneath.
 struct EpisodePlayback: View {
     let meta: MetaDetail
     let stream: StreamSummary
@@ -13,7 +14,10 @@ struct EpisodePlayback: View {
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openRoute) private var openRoute
     @State private var playing: Playing?
+    /// What to watch next, in the player's place.
+    @State private var recommending: [PostPlaySummary]?
     @State private var finding: EpisodeSummary?
     @State private var failure: String?
     /// A kids profile's bedtime or daily limit stopped playback.
@@ -42,6 +46,8 @@ struct EpisodePlayback: View {
             if let playing {
                 player(for: playing)
                     .id(playing.id)
+            } else if let recommending {
+                PostPlayView(titles: recommending, open: { title, play in openRecommended(title, play: play) }, close: { dismiss() })
             } else if let finding {
                 VStack(spacing: 24) {
                     ProgressView()
@@ -123,12 +129,31 @@ struct EpisodePlayback: View {
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
         )
         extras.close = { dismiss() }
+        extras.recommend = { titles in
+            // The player closes (saving where it got to and reporting the stop) for the page.
+            recommending = titles
+            playing = nil
+        }
         extras.playNext = { next, automatic in
             autoplayed = automatic ? autoplayed + 1 : 0
             Task { await playNext(next, after: stream) }
         }
         finding = nil
         playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: resumeAt)
+    }
+
+    /// Closes the player and opens [title]'s page in the tab beneath; [play] starts it there, as on the Android TV.
+    private func openRecommended(_ title: PostPlaySummary, play: Bool) {
+        let route: Route = play
+            ? .play(type: title.type, id: title.id, name: title.name)
+            : .detail(type: title.type, id: title.id, name: title.name)
+        let opener = openRoute
+        dismiss()
+        // Once the player's cover has gone: a page pushed under a closing cover can be lost.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            opener?.callAsFunction(route)
+        }
     }
 
     /// Closes this episode's player (it saves where it got to and reports the stop), then finds

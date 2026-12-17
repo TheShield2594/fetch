@@ -301,8 +301,8 @@ In mpv:
   Subtitles turn on, List only these languages): the file's track in your language first, else
   an addon's; only forced ones when the audio is already in your language. "Same as the TV" is
   this Apple TV's language. Apple's player doesn't take addon subtitles.
-- A click presses the Skip or Up Next button while one shows (play/pause still pauses).
-- Menu puts away Skip or Up Next, closes the panel, then the player.
+- A click presses the Skip, Up Next or Watch next button while one shows (play/pause still pauses).
+- Menu puts away Skip, Up Next or Watch next, closes the panel, then the player.
 - **Frame rate and dynamic range.** With Match Content on (Settings › Video and Audio on the
   Apple TV), the TV switches to the video's frame rate and to HDR10, HLG or SDR as the video
   starts, as with Apple's player, and back when the player closes. mpv still tone-maps HDR to
@@ -322,6 +322,15 @@ In both players:
   at the threshold set on the website (a percentage, or minutes before the end). With autoplay
   on, its countdown starts the next episode, from the same release when the addon groups its
   sources (its binge group), else from the best match; Menu keeps watching instead.
+- **What to watch next.** As a movie ends (or a show's last aired episode), a card suggests a
+  title, from TMDB's recommendations with TMDB and More like this on for the profile (on the
+  website), else Trakt's related titles: none you've watched or marked Not interested, and none
+  the profile may not see. It shows when the credits start, after a post-credits scene, or at the
+  percentage set on the website (Movie recommendation timing, 96% unless changed; Post-play
+  recommendations turns it off).
+  Select opens the suggestions full screen (they open by themselves when the movie ends): Play
+  starts the title from its page, Details opens the page, and Next suggestion steps through up to
+  four. Menu on the card keeps watching, and the movie then just ends.
 - **Are you still watching?** After three episodes in a row play on their own (2 to 6, set on
   the website; off there turns it off), the episode plays to its end and then asks: Select plays
   the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap

@@ -8,9 +8,16 @@ struct DetailView: View {
     let type: String
     let id: String
     let name: String
+    /// Opened by Play on the card that ends a movie: the title starts as Play or Continue would.
+    var playOnLoad = false
 
     @EnvironmentObject private var store: AddonStore
+    /// Handed on to the sources this page opens itself, for the card that ends a movie.
+    @Environment(\.openRoute) private var openRoute
     @State private var meta: MetaDetail?
+    /// What [playOnLoad] opened, once the title was read.
+    @State private var started: ShuffleTarget?
+    @State private var startedMovie: MetaDetail?
     @State private var error: String?
     @State private var season = 0
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
@@ -134,6 +141,15 @@ struct DetailView: View {
         }
         .navigationDestination(item: $shuffleTarget) { target in
             SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title)
+                .environment(\.openRoute, openRoute)
+        }
+        .navigationDestination(item: $started) { target in
+            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title)
+                .environment(\.openRoute, openRoute)
+        }
+        .navigationDestination(item: $startedMovie) { movie in
+            SourcesView(meta: movie, videoId: movie.id, title: movie.name)
+                .environment(\.openRoute, openRoute)
         }
         .fullScreenCover(item: $trailer) { item in
             TrailerPlayer(ytIds: item.ytIds, title: meta?.name ?? name)
@@ -422,6 +438,21 @@ struct DetailView: View {
         return on ? tr("On %@ Watchlist", service.name) : tr("%@ Watchlist", service.name)
     }
 
+    /// Play, as the page's first button would: a movie's sources; a show's episode in Continue
+    /// Watching, else its first.
+    private func start(_ meta: MetaDetail) {
+        guard meta.isSeries else {
+            startedMovie = meta
+            return
+        }
+        let episodes = meta.seasons.flatMap { $0.episodes }
+        let progress = store.continueWatching.first { $0.contentId == meta.id }
+        let episode = progress.flatMap { p in episodes.first { $0.id == p.videoId } }
+            ?? meta.seasons.first { $0.number != 0 }?.episodes.first
+            ?? episodes.first
+        if let episode { started = ShuffleTarget(meta: meta, episode: episode) }
+    }
+
     private func episodeTag(_ item: ProgressSummary) -> String {
         item.season > 0 ? "S\(item.season) E\(item.episode)" : ""
     }
@@ -552,6 +583,7 @@ struct DetailView: View {
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {
                 season = index
             }
+            if playOnLoad, started == nil, startedMovie == nil { start(loaded) }
         } catch is CancellationError {
             return
         } catch {

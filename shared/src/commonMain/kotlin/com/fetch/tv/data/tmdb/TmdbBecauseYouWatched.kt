@@ -29,7 +29,10 @@ data class TmdbSuggestion(
     val title: String,
     val poster: String?,
     val year: Int?,
-    val reason: SuggestionReason
+    val reason: SuggestionReason,
+    /** Wide artwork, for the card that ends a movie. */
+    val backdrop: String? = null,
+    val overview: String? = null
 )
 
 /** A person on a title's credits. */
@@ -190,7 +193,8 @@ class TmdbBecauseYouWatched(
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
         @SerialName("release_date") val releaseDate: String? = null,
-        @SerialName("first_air_date") val firstAirDate: String? = null
+        @SerialName("first_air_date") val firstAirDate: String? = null,
+        val overview: String? = null
     ) {
         fun matches(isSeries: Boolean) = when (mediaType?.trim()?.lowercase()) {
             "tv" -> isSeries
@@ -207,7 +211,9 @@ class TmdbBecauseYouWatched(
                 title = name,
                 poster = posterPath?.let { TmdbPeople.IMAGE_BASE + "w500" + it } ?: backdropPath?.let { TmdbPeople.IMAGE_BASE + "w780" + it },
                 year = date?.take(4)?.toIntOrNull(),
-                reason = reason
+                reason = reason,
+                backdrop = backdropPath?.let { TmdbPeople.IMAGE_BASE + "w1280" + it },
+                overview = overview?.takeIf { it.isNotBlank() }
             )
         }
     }

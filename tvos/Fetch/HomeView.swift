@@ -49,7 +49,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 60)
             }
-            .fetchRoutes()
+            .fetchRoutes($path)
         }
         .task(id: store.addonsVersion) { await load() }
         .task(id: store.traktConnected) { await loadTrakt() }
@@ -262,13 +262,7 @@ struct HomeView: View {
 
     /// Why a title is on a "Because you watched" row, as the Android TV says it.
     private func reason(_ item: SuggestedTitle) -> String {
-        switch item.reasonKind {
-        case SuggestionReasons.shared.COLLECTION: return tr("Also in %@", item.reasonName)
-        case SuggestionReasons.shared.DIRECTOR: return tr("Also directed by %@", item.reasonName)
-        case SuggestionReasons.shared.CREATOR: return tr("Also created by %@", item.reasonName)
-        case SuggestionReasons.shared.WRITER: return tr("Also written by %@", item.reasonName)
-        default: return tr("Also stars %@", item.reasonName)
-        }
+        suggestionReason(kind: item.reasonKind, name: item.reasonName)
     }
 
     /// Collections fail quietly: Home still has the rest.

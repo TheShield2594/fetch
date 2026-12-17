@@ -97,3 +97,114 @@ struct TrailerItem: Identifiable {
     let ytId: String
     var id: String { ytId }
 }
+
+/// A title page's trailer playing by itself, as on the Android TV (`MetaDetailsViewModel`'s idle
+/// timer): once the page's first button has kept focus for the profile's delay, the trailer plays
+/// in place of the page, or behind it when the profile plays trailers in the background. Pressing
+/// anything stops one playing in place of the page (a background one plays on, paused while the
+/// page is scrolled down if the profile says so). It plays once per visit to the page, and is
+/// never watched: nothing reaches watch progress or a tracker.
+@MainActor
+final class AutoTrailer: ObservableObject {
+    enum Mode { case off, inPlace, background }
+
+    @Published private(set) var mode: Mode = .off
+    /// A background trailer paused while the page is scrolled down.
+    @Published private(set) var paused = false
+    private(set) var player: AVPlayer?
+
+    private var waiting: Task<Void, Never>?
+    private var endObserver: NSObjectProtocol?
+    private var played = false
+    private var pauseOnScroll = true
+    private var scrolledDown = false
+
+    /// The page's first button got focus: after the delay, play [ytId] as [settings] say.
+    func focused(kit: FetchKit, ytId: String?, settings: TrailerAutoplaySummary) {
+        waiting?.cancel()
+        guard settings.enabled, !played, mode == .off, let ytId else { return }
+        pauseOnScroll = settings.pauseOnScroll
+        let background = settings.playInBackground
+        let delay = UInt64(max(0, Int(settings.delaySeconds))) * 1_000_000_000
+        waiting = Task { [weak self] in
+            let locale = Locale.current
+            let language = locale.language.languageCode?.identifier ?? "en"
+            let region = locale.region?.identifier ?? "US"
+            // Found while the delay runs, so it starts on time.
+            let lookup = Task { try? await kit.loadTrailer(ytId: ytId, language: language, region: region) }
+            try? await Task.sleep(nanoseconds: delay)
+            let trailer = await lookup.value
+            guard !Task.isCancelled, let self, let link = trailer?.url, let url = URL(string: link) else { return }
+            self.start(url: url, background: background)
+        }
+    }
+
+    /// Focus left the first button, or a button was pressed: a trailer not started yet won't
+    /// start, and one playing in place of the page stops.
+    func interacted() {
+        waiting?.cancel()
+        if mode == .inPlace { stop() }
+    }
+
+    /// The page is scrolled down past its top (or back up).
+    func scrolled(down: Bool) {
+        scrolledDown = down
+        guard mode == .background else { return }
+        let pause = down && pauseOnScroll
+        guard pause != paused else { return }
+        paused = pause
+        if pause { player?.pause() } else { player?.play() }
+    }
+
+    /// Stops it, and it won't play again on this visit.
+    func stop() {
+        waiting?.cancel()
+        if mode != .off { played = true }
+        player?.pause()
+        player = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+        paused = false
+        mode = .off
+    }
+
+    /// The page closed: a timer waiting stops, and so does what plays.
+    func pageClosed() {
+        stop()
+    }
+
+    private func start(url: URL, background: Bool) {
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        }
+        self.player = player
+        mode = background ? .background : .inPlace
+        paused = background && scrolledDown && pauseOnScroll
+        if !paused { player.play() }
+    }
+}
+
+/// A playing trailer's picture, filling its frame, without controls.
+struct TrailerVideoLayer: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.player = player
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}

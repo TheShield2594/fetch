@@ -90,6 +90,13 @@ class MetaDetail(
 /** A trailer to play ([url], an HLS manifest when [isHls]), or [error], why not, worded for the screen. */
 class TrailerSummary(val url: String?, val isHls: Boolean, val error: String?)
 
+/**
+ * A title page's trailer autoplay ([FetchKit.trailerAutoplay]): [enabled], after [delaySeconds]
+ * with the page's first button focused; behind the page when [playInBackground] (paused while
+ * it's scrolled down when [pauseOnScroll]), else in place of it until a button is pressed.
+ */
+class TrailerAutoplaySummary(val enabled: Boolean, val delaySeconds: Int, val playInBackground: Boolean, val pauseOnScroll: Boolean)
+
 class SeasonSummary(val number: Int, val name: String, val episodes: List<EpisodeSummary>)
 
 class EpisodeSummary(

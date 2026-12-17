@@ -189,4 +189,17 @@ class YouTubeTrailersTest {
         assertTrue(enabled("""{"features":{"layout_settings":{"detail_page_trailer_button_enabled":{"value":true}}}}"""))
         assertFalse(enabled("""{"features":{"layout_settings":{"detail_page_trailer_button_enabled":{"value":false}}}}"""))
     }
+
+    @Test
+    fun `trailer autoplay follows the profile's trailer settings - and the TV's defaults without them`() {
+        fun of(body: String) = SyncedTrailerAutoplay.of(Json.parseToJsonElement(body).jsonObject)
+        assertEquals(TrailerAutoplay(enabled = true, delaySeconds = 7, playInBackground = false, pauseOnScroll = true), of("{}"))
+        val set = of(
+            """{"features":{"trailer_settings":{"trailer_enabled":{"type":"boolean","value":false},
+               "trailer_delay_seconds":{"type":"int","value":10},"trailer_play_in_background":{"type":"boolean","value":true},
+               "trailer_pause_on_scroll":{"type":"boolean","value":false}}}}"""
+        )
+        assertEquals(TrailerAutoplay(enabled = false, delaySeconds = 10, playInBackground = true, pauseOnScroll = false), set)
+        assertEquals(0, of("""{"features":{"trailer_settings":{"trailer_delay_seconds":{"value":-4}}}}""").delaySeconds)
+    }
 }

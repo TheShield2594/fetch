@@ -174,8 +174,12 @@ struct HomeView: View {
         let items: [ProgressSummary] = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         if !items.isEmpty {
             PosterRow(title: tr("Continue Watching"), items: items) { item in
-                PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction,
-                           ready: readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
+                // A show that shuffles plays a shuffled episode from its page: its Next Up card
+                // says Shuffle rather than naming the next episode, as on the Android TV.
+                PosterCard(name: item.name, poster: item.poster, caption: item.shuffle && item.upNext ? tr("Shuffle") : item.label,
+                           progress: item.upNext ? nil : item.fraction,
+                           ready: !(item.shuffle && item.upNext) && readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
+                           shuffle: item.shuffle,
                            onFocus: { show(HeroTitle(item)) }) {
                     path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                 }
@@ -204,7 +208,8 @@ struct HomeView: View {
     /// titles in the background and reads again; every half hour after, so a pick past its day
     /// loses its dot. Stops when Home goes.
     private func refreshReady() async {
-        let watching = store.continueWatching
+        // A shuffling show's Next Up isn't the episode its page will play: not checked.
+        let watching = store.continueWatching.filter { !($0.shuffle && $0.upNext) }
         await readReady(watching)
         try? await Task.sleep(nanoseconds: UInt64(store.kit.readyCheckSettleMs) * 1_000_000)
         while !Task.isCancelled {

@@ -494,7 +494,11 @@ exists there.
     `shuffle/<profile>.json` (`shuffleSettings`, `setShuffle`). While on, Play is the visit's
     shuffled episode unless one is part-watched. In the player, Up Next and autoplay go on to a
     shuffled episode while the show shuffles (`nextEpisode`, the `PLAYBACK` surface), as the
-    Android TV's `EpisodeShufflePlayback`. Not yet: Home's shuffle.
+    Android TV's `EpisodeShufflePlayback`. On Home, a shuffling show's Continue Watching card
+    has the shuffle badge, and its Next Up card says Shuffle rather than the next episode
+    (`ProgressSummary.shuffle`): the card opens the show's page, which plays the shuffled
+    episode. Not yet: Home's own shuffled pick on the card, and a caught-up show staying in
+    Continue Watching while it shuffles.
 - [~] **Sources.** Every addon's sources in one list, ranked as each answer arrives by the
   shared `StreamRanker` with the profile's Stream Selection rules (synced from the website;
   defaults while unpaired). "Play best match" on top; each source has its parsed chips (4K,

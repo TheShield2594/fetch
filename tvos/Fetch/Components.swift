@@ -10,6 +10,8 @@ struct PosterCard: View {
     var width: CGFloat = 220
     /// Its Best match starts at once: a dot in the corner, as on the Android TV.
     var ready = false
+    /// The show shuffles: a shuffle badge in the corner, as on the Android TV.
+    var shuffle = false
     /// Called when the card takes focus: Home's hero shows its title.
     var onFocus: (() -> Void)? = nil
     let action: () -> Void
@@ -26,6 +28,16 @@ struct PosterCard: View {
                         ProgressView(value: progress)
                             .tint(.red)
                             .padding(10)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if shuffle {
+                        Image(systemName: "shuffle")
+                            .font(.caption.bold())
+                            .padding(8)
+                            .background(.black.opacity(0.6), in: Circle())
+                            .padding(10)
+                            .accessibilityLabel(Text("Shuffle"))
                     }
                 }
                 .overlay(alignment: .topTrailing) {

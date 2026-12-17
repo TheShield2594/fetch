@@ -230,7 +230,12 @@ class ProgressSummary(
     /** "38m left", "Next Up", "S2 E5 · 12m left" and so on. */
     val label: String,
     /** 0–1, how far through; 0 for Next Up. */
-    val fraction: Double
+    val fraction: Double,
+    /**
+     * The show shuffles (its page plays a shuffled episode): Home marks the card, and a Next Up
+     * card says Shuffle rather than the next episode, as the Android TV's shuffle badge.
+     */
+    val shuffle: Boolean = false
 )
 
 /**

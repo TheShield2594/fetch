@@ -33,7 +33,7 @@ struct HeroTitle: Equatable {
         background = item.background
         logo = nil
         description = nil
-        facts = item.label
+        facts = item.shuffle && item.upNext ? tr("Shuffle") : item.label
     }
 
     /// The page's details, keeping what the card already had.

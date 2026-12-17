@@ -35,7 +35,7 @@ class FetchKitTest {
         assertEquals(listOf("Popular"), addon!!.catalogs.map { it.name })
 
         var page: CatalogPage? = null
-        kit.catalog(addon!!.catalogs.single(), skip = 0) { result, error -> assertNull(error); page = result }
+        kit.catalog(addon!!.catalogs.single(), skip = 0, genre = null) { result, error -> assertNull(error); page = result }
         scope.testScheduler.advanceUntilIdle()
         assertEquals(listOf("One"), page!!.titles.map { it.name })
         assertEquals("2024", page!!.titles.single().releaseInfo)
@@ -57,7 +57,7 @@ class FetchKitTest {
         assertEquals(false, completed)
 
         var missing: String? = null
-        kit.catalog(CatalogSummary("gone", "movie", "top", "Popular"), 0) { _, error -> missing = error }
+        kit.catalog(CatalogSummary("gone", "movie", "top", "Popular"), 0, null) { _, error -> missing = error }
         scope.testScheduler.advanceUntilIdle()
         assertEquals("That addon isn't installed", missing)
     }

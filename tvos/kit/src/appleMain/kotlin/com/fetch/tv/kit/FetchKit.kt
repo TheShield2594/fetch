@@ -29,6 +29,7 @@ import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.EpisodeShuffle
 import com.fetch.tv.domain.model.RandomEpisodePicker
 import com.fetch.tv.domain.model.ShuffleSurface
+import com.fetch.tv.domain.model.requiresExtra
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
@@ -83,6 +84,7 @@ import com.fetch.tv.data.mdblist.mdbListSettingsFromSynced
 import com.fetch.tv.data.mdblist.valueOf
 import com.fetch.tv.data.tracking.SimklClient
 import com.fetch.tv.data.website.FetchProviderKeys
+import com.fetch.tv.data.website.WebsiteList
 import com.fetch.tv.data.website.WebsiteListItem
 import com.fetch.tv.data.website.fetchWebsiteContentId
 import com.fetch.tv.data.website.isFetchWebsiteImdbId
@@ -1211,17 +1213,39 @@ class FetchKit internal constructor(
     /**
      * One page of [catalog]; [skip] is how many titles earlier pages held as the catalog sent
      * them, before the profile's limits hid any: the page's [CatalogPage.fetched] adds to it.
+     * [genre] narrows it to one of its [catalogGenres] (null for the catalog as Home shows it), as
+     * the Android TV's See all loads a genre: the other extras it is browsed with stay, the genre
+     * replaces its own.
      */
-    fun catalog(catalog: CatalogSummary, skip: Int, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
+    fun catalog(catalog: CatalogSummary, skip: Int, genre: String?, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
         val page = if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
         } else {
             val (addon, descriptor) = find(catalog)
-            val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            val base = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            val extra = if (genre == null) base else base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to genre)
             addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
         CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
+    }
+
+    /**
+     * The genres [catalog] can be narrowed to, as its addon declares them (none for a media
+     * server's library, or an addon that declares none), for View all's Genre menu.
+     */
+    fun catalogGenres(catalog: CatalogSummary): CatalogGenres {
+        val none = CatalogGenres(emptyList(), required = false, homeGenre = null)
+        if (catalog.addonId == SERVER_CATALOG) return none
+        val descriptor = runCatching { find(catalog).second }.getOrNull() ?: return none
+        val extra = descriptor.extra.firstOrNull { it.name.equals(GENRE_EXTRA, ignoreCase = true) }
+        val options = extra?.options.orEmpty()
+            .filterNot { it.isBlank() || it.trim().equals("none", ignoreCase = true) }
+            .distinctBy { it.trim().lowercase() }
+        if (options.isEmpty()) return none
+        val required = descriptor.requiresExtra(GENRE_EXTRA)
+        val home = if (required) descriptor.requiredBrowseExtraArgs()?.entries?.firstOrNull { it.key.equals(GENRE_EXTRA, ignoreCase = true) }?.value else null
+        return CatalogGenres(options, required, home)
     }
 
     /**
@@ -1741,14 +1765,15 @@ class FetchKit internal constructor(
     }
 
     /**
-     * The lists the open profile can change on [source] (Trakt or MDBList), for Library › Manage
-     * lists, as last read. Fails while it isn't connected.
+     * The lists the open profile can change on [source] (the Fetch website, Trakt or MDBList), for
+     * Library › Manage lists: Trakt's and MDBList's as last read, the website's read now. Fails
+     * while it isn't connected.
      */
     fun managedLists(source: String, completion: (ListManagement?, String?) -> Unit): FetchRequest = run(completion) {
         management(source)
     }
 
-    /** Makes a list on [source] (Trakt or MDBList) and says what the lists are now. */
+    /** Makes a list on [source] (the Fetch website, Trakt or MDBList) and says what the lists are now. */
     fun createLibraryList(
         source: String,
         name: String,
@@ -1775,12 +1800,16 @@ class FetchKit internal constructor(
                     true
                 }, "") { shelf -> made?.let(shelf::withList) ?: shelf }
             }
+            LibrarySources.FETCH -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                websiteListChange { profileId, token -> account.client.createList(profileId, token, clean, description.trim().ifEmpty { null }) }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         management(source)
     }
 
-    /** Renames list [id] on [source], and changes its description (Trakt's) and privacy. */
+    /** Renames list [id] on [source], and changes its description (the website's and Trakt's) and privacy. */
     fun updateLibraryList(
         source: String,
         id: String,
@@ -1807,6 +1836,13 @@ class FetchKit internal constructor(
                     shelf.withChanged(list.copy(name = clean, private = private))
                 }
             }
+            LibrarySources.FETCH -> {
+                checkPrivacy(privacy, ListPrivacy.WEBSITE)
+                websiteListChange { profileId, token ->
+                    val list = ownWebsiteList(profileId, token, id)
+                    account.client.updateList(profileId, token, list.id, clean, description.trim().ifEmpty { null })
+                }
+            }
             else -> error(LISTS_NOT_EDITABLE)
         }
         management(source)
@@ -1822,6 +1858,10 @@ class FetchKit internal constructor(
             LibrarySources.MDBLIST -> {
                 val list = mdbListShelf.require().ownList(id) ?: error(LIST_GONE)
                 mdbListShelf.edit({ tokens -> mdbList.call(tokens) { auth -> mdbList.client.deleteList(list.id, auth) }; true }, "") { it.without(list.key) }
+            }
+            LibrarySources.FETCH -> websiteListChange { profileId, token ->
+                // The profile's collection can't be deleted: the website says why.
+                account.client.deleteList(profileId, token, ownWebsiteList(profileId, token, id).id)
             }
             else -> error(LISTS_NOT_EDITABLE)
         }
@@ -1849,8 +1889,30 @@ class FetchKit internal constructor(
     private suspend fun management(source: String): ListManagement = when (source) {
         LibrarySources.TRAKT -> traktShelf.require().management()
         LibrarySources.MDBLIST -> mdbListShelf.require().management()
+        LibrarySources.FETCH -> {
+            val profileId = websiteProfileId()
+            websiteManagement(account.client.lists(profileId, account.profileToken(profileId)))
+        }
         else -> error(LISTS_NOT_EDITABLE)
     }
+
+    private fun websiteProfileId(): String = account.knownProfileId(currentSlot) ?: error("Pair with your Fetch website to use its lists")
+
+    /**
+     * Changes the open profile's website lists with [change]. The title page's copy of them is
+     * dropped, so it reads them again; a profile opened meanwhile is said to have been.
+     */
+    private suspend fun websiteListChange(change: suspend (profileId: String, token: String?) -> Unit) {
+        val profileId = websiteProfileId()
+        val generation = profileGeneration
+        change(profileId, account.profileToken(profileId))
+        websiteShelfRead = null
+        if (generation != profileGeneration) error("Another profile was opened while this was saved")
+    }
+
+    /** List [id] among the profile's own website lists (not its watchlist), read now. */
+    private suspend fun ownWebsiteList(profileId: String, token: String?, id: String): WebsiteList =
+        account.client.lists(profileId, token).firstOrNull { it.id == id && it.kind != WebsiteShelf.WATCHLIST } ?: error(LIST_GONE)
 
     private fun listName(name: String): String = name.trim().ifEmpty { error("Give the list a name") }
 
@@ -2672,6 +2734,9 @@ class FetchKit internal constructor(
         const val TRAKT_UNKNOWN_TITLE = "Trakt doesn't know this title"
         const val MDBLIST_UNKNOWN_TITLE = "MDBList doesn't know this title"
         const val MDBLIST_NO_IMDB = "MDBList lists here take titles with an IMDb id"
+        /** The catalog extra an addon narrows to one genre by. */
+        const val GENRE_EXTRA = "genre"
+
         const val LISTS_NOT_EDITABLE = "These lists can't be changed here"
         const val FETCH_NO_ID = "The Fetch website can't keep this title in a list: it has no id the website knows"
         const val LIST_GONE = "This list is no longer there. Open Library again to see your lists."

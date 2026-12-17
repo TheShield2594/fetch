@@ -58,14 +58,7 @@ struct HomeView: View {
                         }
                     }
                     // "Because you watched": TMDB's picks for the last titles finished, each with why.
-                    // Under a filter, only the rows of its kind, as the addons' movie and series rows.
-                    ForEach(suggestionRows.filter { HomeFilter.shared.matches(filter: shown, type: $0.items.first?.meta.type) }, id: \.seedId) { row in
-                        PosterRow(title: tr("Because you watched %@", row.seedName), items: row.items) { item in
-                            PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item)) {
-                                path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
-                            }
-                        }
-                    }
+                    suggestionRowsView(shown: shown)
                     // The profile's collections from the website: pinned ones above the catalogs.
                     // Like the Android TV's, they show under All only.
                     let shownCollections = shown == HomeFilter.shared.ALL ? collections : []
@@ -187,6 +180,20 @@ struct HomeView: View {
         // What was playing on the servers joins Continue Watching, as on the desktop.
         if (try? await store.kit.mergeServerResume()) == true {
             store.refreshProgress()
+        }
+    }
+
+    /// Under a filter, only the rows of its kind, as the addons' movie and series rows. A
+    /// function of its own, so the body stays quick to type-check.
+    @ViewBuilder
+    private func suggestionRowsView(shown: String) -> some View {
+        let kept: [SuggestionRow] = suggestionRows.filter { HomeFilter.shared.matches(filter: shown, type: $0.items.first?.meta.type) }
+        ForEach(kept, id: \.seedId) { row in
+            PosterRow(title: tr("Because you watched %@", row.seedName), items: row.items) { item in
+                PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item)) {
+                    path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
+                }
+            }
         }
     }
 

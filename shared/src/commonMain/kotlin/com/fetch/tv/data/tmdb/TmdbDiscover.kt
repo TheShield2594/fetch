@@ -124,6 +124,78 @@ object DiscoverRules {
         return false
     }
 
+    /**
+     * The first release year in [texts] ("2019", "2019–2022", "2019-05-01"): four digits from
+     * 1800 to 2999 with no digit either side, as the Android TV's `discoverYear`. String search,
+     * no regex (#1541).
+     */
+    fun firstYear(vararg texts: String?): Int? {
+        for (text in texts) {
+            if (text == null) continue
+            var start = 0
+            while (start < text.length) {
+                if (!text[start].isAsciiDigit()) {
+                    start++
+                    continue
+                }
+                var end = start
+                while (end < text.length && text[end].isAsciiDigit()) end++
+                if (end - start == 4) {
+                    val year = text.substring(start, end).toInt()
+                    if (year in 1800..2999) return year
+                }
+                start = end
+            }
+        }
+        return null
+    }
+
+    private fun Char.isAsciiDigit() = this in '0'..'9'
+
+    /** [title] as the title sort reads it: trimmed, lowercased, without a leading "the", "an" or "a". */
+    fun titleSortKey(title: String): String {
+        val trimmed = title.trim().lowercase()
+        for (article in listOf("the", "an", "a")) {
+            if (trimmed.length > article.length && trimmed.startsWith(article) && trimmed[article.length].isWhitespace()) {
+                return trimmed.substring(article.length).trimStart()
+            }
+        }
+        return trimmed
+    }
+
+    /**
+     * See all's filters on the titles already loaded, as the Android TV's `applyDiscoverFilters`:
+     * a year range and a lowest rating keep the titles that have them; Hide watched leaves out
+     * watched ones; the sort reorders what is left (titles without a rating or year last), and
+     * catalog order keeps the catalog's.
+     */
+    fun <T> filterLoaded(
+        items: List<T>,
+        filters: DiscoverFilters,
+        year: (T) -> Int?,
+        rating: (T) -> Double?,
+        title: (T) -> String,
+        isWatched: (T) -> Boolean
+    ): List<T> {
+        val range = filters.yearRange
+        val minRating = filters.minRating
+        val filtered = if (range == null && minRating == null && !filters.hideWatched) {
+            items
+        } else {
+            items.filter { item ->
+                (range == null || year(item)?.let { it in range } == true) &&
+                    (minRating == null || (rating(item) ?: -1.0) >= minRating) &&
+                    (!filters.hideWatched || !isWatched(item))
+            }
+        }
+        return when (filters.sort) {
+            DiscoverSort.CATALOG -> filtered
+            DiscoverSort.RATING -> filtered.sortedWith(compareBy<T> { rating(it) == null }.thenByDescending { rating(it) ?: 0.0 })
+            DiscoverSort.NEWEST -> filtered.sortedWith(compareBy<T> { year(it) == null }.thenByDescending { year(it) ?: 0 })
+            DiscoverSort.TITLE -> filtered.sortedBy { titleSortKey(title(it)) }
+        }
+    }
+
     /** Round-robin merge: the first title of each page, then the second of each, and so on. */
     fun <T> interleave(pages: List<List<T>>): List<T> {
         val longest = pages.maxOfOrNull { it.size } ?: 0

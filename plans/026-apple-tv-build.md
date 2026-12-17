@@ -482,7 +482,8 @@ exists there.
   catalog that can be browsed without picking a filter, in addon order. View all under a row
   pages through the whole catalog, with a Genre menu of the genres the addon declares, loaded
   as its `genre` extra (`catalogGenres`, `catalog(…, genre:)`), as the Android TV's See all.
-  Not yet: See all's year, rating, sort and hide-watched filters.
+  Year, Rating, Sort and Hide watched work on the titles loaded, as the Android TV's
+  `applyDiscoverFilters` (`DiscoverRules.filterLoaded`, JVM-tested; kit `seeAllFilter`).
   Home's All · Movies · Shows (· Anime) filter (done: kit `HomeFilter`, the Android TV's
   HomeContentFilter, kept in the synced `layout_settings.home_content_filter`).
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.

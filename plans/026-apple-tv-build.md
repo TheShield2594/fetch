@@ -577,6 +577,11 @@ exists there.
   - Library tab: website lists (read with `lists`/`listItems`, not through the watch tracker,
     so watch sync is unchanged), Trakt and MDBList shelves, and the watch history from
     `progress.json`; type, watched and the Android TV's sorts (`arrangeLibrary`).
+  - Library › Manage lists, as on the Android TV: the profile's Trakt lists (name, description,
+    privacy, order) and MDBList's own static lists (name, private or public) created, edited and
+    deleted (`managedLists`, `createLibraryList`, `updateLibraryList`, `deleteLibraryList`,
+    `moveLibraryList`), each change edited into the `ShelfKeeper` shelf so Home and the Library
+    show it without reading the service again. Website lists aren't managed here yet.
   - Cast pages: shared `TmdbPeople` (person, combined credits, search by name, a credit's
     IMDb id) on `HttpTransport`; the detail page's cast row and `PersonView`; `tmdb:` ids
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.
@@ -649,7 +654,8 @@ exists there.
     and Simkl's keep the day's margin.
   - The Trakt watchlist and lists cache became `ShelfKeeper`, which MDBList's uses too, and the
     detail page's `ListMembership` and lists sheet serve both.
-  - Not yet: creating, renaming or deleting lists, and choosing which lists Home shows.
+  - Library › Manage lists creates, renames and deletes the profile's own static lists (see
+    the Library item). Not yet: choosing which lists Home shows.
 - [x] **MDBList watch sync** (#1544, item 6). Scrobbles, Mark watched and Continue Watching, as
   the desktop does: the desktop's MDBList sync client and models moved to `:shared`
   (`data/mdblist/sync`, the desktop keeping its names by typealias and its journal cache), and

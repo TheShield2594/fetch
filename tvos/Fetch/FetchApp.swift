@@ -26,6 +26,8 @@ struct FetchApp: App {
                             .tabItem { Label("Search", systemImage: "magnifyingglass") }
                         LibraryView()
                             .tabItem { Label("Library", systemImage: "books.vertical") }
+                        CalendarView()
+                            .tabItem { Label("Calendar", systemImage: "calendar") }
                         AddonsView()
                             .tabItem { Label("Addons", systemImage: "puzzlepiece.extension") }
                         SettingsView()

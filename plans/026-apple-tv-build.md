@@ -580,6 +580,10 @@ exists there.
   - Cast pages: shared `TmdbPeople` (person, combined credits, search by name, a credit's
     IMDb id) on `HttpTransport`; the detail page's cast row and `PersonView`; `tmdb:` ids
     resolve to IMDb for the addons, and are rated by TMDB id for parental limits.
+  - Calendar tab: the website's calendar (shared `FetchWebsiteClient.calendar`) for the days
+    ahead and the past week, grouped by local air day as on the Android TV (`groupCalendar`);
+    a mark goes through the detail page's `setWatched`. A profile only on this Apple TV has
+    none (the Android TV's watch-history calendar from TMDB isn't here yet).
   - Not yet: a parent adding time, collections, website lists on Home, editing lists from the
     Library, Simkl status lists, editing synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device

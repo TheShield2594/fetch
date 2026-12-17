@@ -113,7 +113,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -1169,6 +1171,11 @@ class FetchKit internal constructor(
 
     /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
+        loadMeta(type, id).toDetail(progress.watched.toSet())
+    }
+
+    /** [meta]'s title, kept for marks and sources; an error when no addon has it or the profile may not see it. */
+    private suspend fun loadMeta(type: String, id: String): Meta {
         val meta = if (ServerItemRef.isServerId(id)) {
             servers.details(currentSlot, id) ?: error("Its media server is no longer signed in, or doesn't have it any more")
         } else {
@@ -1182,7 +1189,7 @@ class FetchKit internal constructor(
         val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.imdbId, aliases = listOf(id).filter { it != meta.id })
         if (parental.filter(listOf(ref), limits()) { it }.isEmpty()) error(NOT_ON_PROFILE)
         metas[meta.id] = meta
-        meta.toDetail(progress.watched.toSet())
+        return meta
     }
 
     /**
@@ -1533,6 +1540,48 @@ class FetchKit internal constructor(
     fun mayAutoplay(inARow: Int): Boolean {
         val cap = limits().rules?.autoplayEpisodeCap ?: return true
         return inARow < cap
+    }
+
+    // --- Calendar ---
+
+    /**
+     * The calendar the Android TV shows: upcoming episodes of the series this profile follows,
+     * [days] days ahead, and the past week's for what aired recently and whether it was watched,
+     * from the Fetch website as it builds them. Grouped by local day ([groupCalendar]); what the
+     * profile may not see is left out.
+     */
+    fun calendar(days: Int, completion: (List<CalendarDaySummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val profileId = account.knownProfileId(currentSlot) ?: error(CALENDAR_NOT_PAIRED)
+        val token = account.profileToken(profileId)
+        val today = localNow().date
+        val upcoming = account.client.calendar(profileId, token, days)
+        // Extra: if the past week can't be read, the days ahead still show.
+        val recent = orNone {
+            account.client.calendar(profileId, token, CALENDAR_PAST_DAYS, today.minus(CALENDAR_PAST_DAYS, DateTimeUnit.DAY).toString())
+        }
+        val entries = parental.filter(recent + upcoming, limits()) { TitleRef(it.seriesImdbId, if (it.isMovie) "movie" else "series") }
+        groupCalendar(entries, today, TimeZone.currentSystemDefault())
+    }
+
+    /**
+     * Marks a calendar entry watched, or not, as its detail page would: the same trackers hear
+     * of it. False when no addon lists the episode.
+     */
+    fun setCalendarWatched(
+        seriesId: String,
+        isMovie: Boolean,
+        season: Int,
+        episode: Int,
+        watched: Boolean,
+        completion: (Boolean?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val meta = metas[seriesId] ?: loadMeta(if (isMovie) "movie" else "series", seriesId)
+        val videoIds = if (isMovie) {
+            emptyList()
+        } else {
+            listOf(meta.videos.firstOrNull { it.season == season && it.episode == episode }?.id ?: return@run false)
+        }
+        setWatched(meta.id, videoIds, watched) != null
     }
 
     private fun localNow() = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault())
@@ -2030,6 +2079,9 @@ class FetchKit internal constructor(
         const val ROW_TIMEOUT_MS = 15_000L
 
         /** [meta]'s error for a title the open profile may not see. */
+        /** Shown where the calendar would be, for a profile the Fetch website doesn't have. */
+        const val CALENDAR_NOT_PAIRED = "Your calendar lives on the Fetch website"
+
         const val NOT_ON_PROFILE = "This title isn't available on this profile."
 
         /** The [CatalogSummary.addonId] of a media server library's row: its id is `<account>|<library>`. */

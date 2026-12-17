@@ -7,7 +7,7 @@
 The Apple TV app has no string keys of its own, as the desktop app doesn't: its English is the key
 (SwiftUI looks `Text("Play")` up in Localizable.strings under "Play"). Each string literal in
 tvos/Fetch/*.swift (and in the kit's and shared Kotlin, whose English reaches the screen as
-text) is looked up among the TV's English values (app/src/main/res/values), exactly
+text) is looked up among the TV's English values (app/src/main/res/values/strings*.xml), exactly
 first, then loosely (ignoring case, curly apostrophes, "..." against "…" and a closing full stop or
 colon), as the desktop's StringCatalog does; where several keys have that English, the
 translation most of them use wins.
@@ -102,6 +102,16 @@ def android_strings(path):
         name = element.get("name")
         if element.tag == "string" and name:
             strings[name] = unescape_android("".join(element.itertext()))
+    return strings
+
+
+def android_folder_strings(folder):
+    """Every <string> resource in a values folder's XML files (strings.xml and the topic files
+    beside it, such as strings_stats_calendar.xml), name to text. Missing folder: none."""
+    strings = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*.xml"))):
+        if os.path.basename(path).startswith("strings"):
+            strings.update(android_strings(path))
     return strings
 
 
@@ -278,9 +288,9 @@ def main(argv=None):
     parser.add_argument("--report", action="store_true", help="list the text no language translates")
     args = parser.parse_args(argv)
 
-    english = android_strings(os.path.join(RES, "values", "strings.xml"))
+    english = android_folder_strings(os.path.join(RES, "values"))
     languages = {
-        lproj: android_strings(os.path.join(RES, folder, "strings.xml")) for folder, lproj in LPROJ.items()
+        lproj: android_folder_strings(os.path.join(RES, folder)) for folder, lproj in LPROJ.items()
     }
     literals = app_literals()
     tables = merge(translations(literals, english, languages), own_translations())

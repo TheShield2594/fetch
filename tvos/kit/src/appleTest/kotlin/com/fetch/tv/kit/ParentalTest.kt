@@ -178,6 +178,34 @@ class ParentalTest {
         assertEquals(KidsScreenTimeStatus.Bedtime, keeper.status(2, KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60), "2026-12-18", 21 * 60))
     }
 
+    @Test
+    fun `a parent adds time to today and past bedtime - or lifts the limits until midnight`() {
+        var clock = 1_000_000L
+        val files = MemoryFiles()
+        val keeper = ScreenTimeKeeper(files) { clock }
+        val today = "2026-12-17"
+        keeper.report(2, 0, today)
+        repeat(7) { clock += 10_000; keeper.report(2, (it + 1) * 10_000L, today) }
+        val daily = KidsRules(dailyMinutes = 1)
+        assertEquals(KidsScreenTimeStatus.DailyLimitReached, keeper.status(2, daily, today, 600))
+        keeper.grant(2, 15, today, daily.dailyMinutes)
+        // 70 s watched of a 1-minute allowance: the minute over is covered, then 15 more.
+        assertEquals(16, keeper.day(2, today).extraMinutes)
+        val remaining = keeper.status(2, daily, today, 600)
+        assertIs<KidsScreenTimeStatus.Allowed>(remaining)
+        assertTrue(remaining.remainingMs!! >= 15 * 60_000L)
+
+        val bedtime = KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60)
+        assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, bedtime, today, 21 * 60))
+        clock += 15 * 60_000L
+        assertEquals(KidsScreenTimeStatus.Bedtime, keeper.status(2, bedtime, today, 21 * 60))
+
+        keeper.unlockForDay(2, today)
+        assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, bedtime, today, 21 * 60))
+        // Only for that day.
+        assertEquals(KidsScreenTimeStatus.Bedtime, keeper.status(2, bedtime, "2026-12-18", 21 * 60))
+    }
+
     private fun progress(id: String) = ProgressSummary(
         contentId = id, contentType = "movie", name = id, poster = null, background = null, videoId = id,
         season = 0, episode = 0, episodeTitle = null, upNext = false, label = "", fraction = 0.5

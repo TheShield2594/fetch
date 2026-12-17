@@ -228,6 +228,10 @@ extension FetchKit {
         try await bridge { completion in self.unlock(slot: slot, pin: pin, completion: completion) }
     }
 
+    func checkParentPinAsync(_ pin: String) async throws -> UnlockResultSummary {
+        try await bridge { completion in self.checkParentPin(pin: pin, completion: completion) }
+    }
+
     func syncWithWebsite(appVersion: String) async throws -> SyncSummary {
         try await bridge { completion in self.sync(appVersion: appVersion, completion: completion) }
     }

@@ -277,6 +277,11 @@ class DeviceAccountTest {
         assertFalse(account.canOpenWithoutPin(2))
         assertTrue(account.canOpenWithoutPin(1))
 
+        // A PIN checked for something else (a parent adding screen time) opens nothing after.
+        assertEquals(UnlockResult.Opened, account.unlock(2, "1234", trust = false))
+        assertNull(account.profileToken("p2"))
+        assertFalse(account.canOpenWithoutPin(2))
+
         assertEquals(UnlockResult.WrongPin, account.unlock(2, "0000"))
         assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
         assertEquals("pt2", account.profileToken("p2"))
@@ -289,6 +294,8 @@ class DeviceAccountTest {
         online = false
         assertFalse(account.canOpenWithoutPin(2))
         assertEquals(UnlockResult.WrongPin, account.unlock(2, "9999"))
+        assertEquals(UnlockResult.Opened, account.unlock(2, "1234", trust = false))
+        assertFalse(account.canOpenWithoutPin(2))
         assertEquals(UnlockResult.Opened, account.unlock(2, "1234"))
         // Checked here, it opens without a website token; the website asks again once it's back.
         assertTrue(account.canOpenWithoutPin(2))

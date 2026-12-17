@@ -18,6 +18,8 @@ struct EpisodePlayback: View {
     @State private var failure: String?
     /// A kids profile's bedtime or daily limit stopped playback.
     @State private var blocked: ScreenTimeBlock?
+    /// What a parent adding time goes back to: the title, or the next episode, that was stopped.
+    @State private var afterGrant: (() -> Void)?
     /// Episodes that started on their own in a row, for a kids profile's autoplay cap.
     @State private var autoplayed = 0
 
@@ -27,6 +29,9 @@ struct EpisodePlayback: View {
         let title: String
         let stream: StreamSummary
         let extras: PlayerExtrasModel
+        /// Where to start, when not the title's saved resume point: where a parent's added time
+        /// goes on from.
+        var resumeAt: ResumePoint?
 
         var id: String { videoId }
     }
@@ -43,12 +48,18 @@ struct EpisodePlayback: View {
                     Text(tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)")).font(.title3)
                 }
             } else if let blocked {
-                VStack(spacing: 24) {
-                    Text("That’s all for today").font(.title2.bold())
-                    Text(Self.message(for: blocked)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Back") { dismiss() }
+                ScreenTimeLimitView(block: blocked, onExit: { dismiss() }) {
+                    // Checked again before anything plays: the added time may not have been
+                    // enough (or saved), and the limit screen then stays.
+                    if let block = store.kit.screenTimeBlock() {
+                        self.blocked = block
+                        return
+                    }
+                    self.blocked = nil
+                    let resume = afterGrant
+                    afterGrant = nil
+                    resume?()
                 }
-                .padding(80)
             } else if let failure {
                 VStack(spacing: 24) {
                     Text("Couldn't play the next episode").font(.title2.bold())
@@ -61,6 +72,7 @@ struct EpisodePlayback: View {
         .onAppear {
             if playing == nil && finding == nil && failure == nil && blocked == nil {
                 if let block = store.kit.screenTimeBlock() {
+                    afterGrant = { open(videoId: videoId, title: title, stream: stream) }
                     blocked = block
                 } else {
                     open(videoId: videoId, title: title, stream: stream)
@@ -73,11 +85,15 @@ struct EpisodePlayback: View {
         PlayerView(
             link: item.stream.url ?? "",
             title: item.title,
-            resume: store.kit.resumePoint(videoId: item.videoId),
+            resume: item.resumeAt ?? store.kit.resumePoint(videoId: item.videoId),
             onProgress: { position, duration in
                 store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                 // A kids profile set to stop at its limit stops now, not at the end of the title.
                 if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
+                    // Time a parent adds goes on from exactly here: the saved resume point can be
+                    // gone (near the end, the title counts as watched) or not yet kept (near the start).
+                    let stoppedAt = ResumePoint(seconds: Double(position) / 1000, percent: 0)
+                    afterGrant = { open(videoId: item.videoId, title: item.title, stream: item.stream, resumeAt: stoppedAt) }
                     blocked = block
                     playing = nil
                 }
@@ -100,7 +116,7 @@ struct EpisodePlayback: View {
         )
     }
 
-    private func open(videoId: String, title: String, stream: StreamSummary) {
+    private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
         let extras = PlayerExtrasModel(
             kit: store.kit, contentId: meta.id, videoId: videoId,
             mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
@@ -111,7 +127,7 @@ struct EpisodePlayback: View {
             Task { await playNext(next, after: stream) }
         }
         finding = nil
-        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras)
+        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: resumeAt)
     }
 
     /// Closes this episode's player (it saves where it got to and reports the stop), then finds
@@ -133,6 +149,7 @@ struct EpisodePlayback: View {
         // A kids profile's bedtime or daily limit came while the last episode played.
         if let block = store.kit.screenTimeBlock() {
             finding = nil
+            afterGrant = { Task { await playNext(next, after: previous) } }
             blocked = block
             return
         }
@@ -146,5 +163,56 @@ struct EpisodePlayback: View {
 
     static func message(for block: ScreenTimeBlock) -> String {
         block.bedtime ? tr("It’s bedtime. See you tomorrow!") : tr("Today’s screen time is used up. See you tomorrow!")
+    }
+}
+
+/// "That's all for today", as on the Android TV: a kids profile reached its daily screen time or
+/// bedtime. A parent, with the main profile's PIN when it has one, adds 15 or 30 minutes or lifts
+/// the limits until midnight ([onGranted]); otherwise [onExit].
+struct ScreenTimeLimitView: View {
+    let block: ScreenTimeBlock
+    let onExit: () -> Void
+    let onGranted: () -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @State private var choosing = false
+    @State private var asking: PinRequest?
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Text("That’s all for today").font(.title2.bold())
+            Text(choosing ? tr("How much more time?") : EpisodePlayback.message(for: block))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if choosing {
+                ForEach([15, 30], id: \.self) { minutes in
+                    Button(tr("+%@ min", String(minutes))) {
+                        store.kit.addScreenTime(minutes: Int32(minutes))
+                        onGranted()
+                    }
+                }
+                Button("No limit for the rest of today") {
+                    store.kit.liftScreenTimeForToday()
+                    onGranted()
+                }
+                Button("Back") { choosing = false }
+            } else {
+                Button("OK", action: onExit)
+                Button("More time (parent)") {
+                    if let parent = store.kit.parentProfile() {
+                        asking = PinRequest(profile: parent)
+                    } else {
+                        choosing = true
+                    }
+                }
+            }
+        }
+        .padding(80)
+        .fullScreenCover(item: $asking) { request in
+            PinEntryView(profile: request.profile, opensProfile: false) {
+                asking = nil
+                choosing = true
+            }
+        }
     }
 }

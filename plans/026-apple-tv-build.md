@@ -592,7 +592,9 @@ exists there.
     `SourceRules` moved to shared, written to the website with `DeviceAccount.editSettings`
     (the settings read fresh and the rule applied to them, read again after a 412).
     `make_strings.py` now reuses the TV's translations of `%1$s` strings for `%@` keys.
-  - Not yet: a parent adding time, editing collections and lists, Simkl status lists, editing
+  - A parent adding screen time at the limit (15 or 30 minutes, or no limit until midnight),
+    behind the main profile's PIN, as the Android TV's `ScreenTimeLimitDialog` does.
+  - Not yet: editing collections and lists, Simkl status lists, editing
     other synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile

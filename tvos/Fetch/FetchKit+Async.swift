@@ -31,6 +31,18 @@ extension FetchKit {
         try await bridge { completion in self.becauseYouWatched(completion: completion) }
     }
 
+    func loadDiscoverSetup(type: String) async throws -> DiscoverSetup {
+        try await bridge { completion in self.discoverSetup(type: type, completion: completion) }
+    }
+
+    func loadDiscover(_ query: DiscoverQuery, after cursor: DiscoverCursor?) async throws -> DiscoverPage {
+        try await bridge { completion in self.discover(query: query, cursor: cursor, completion: completion) }
+    }
+
+    func loadDiscoverTrending(type: String, hideWatched: Bool) async throws -> [MetaSummary] {
+        try await bridge { completion in self.discoverTrending(type: type, hideWatched: hideWatched, completion: completion) }
+    }
+
     func loadStats() async throws -> StatsSummary {
         try await bridge { completion in self.stats(completion: completion) }
     }

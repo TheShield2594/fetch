@@ -364,6 +364,15 @@ ones, first), the same director or creator, the same writer, or one of the same 
 in Continue Watching and ones the profile may not see are left out; a row with fewer than three
 titles isn't shown.
 
+## Discover
+
+The **Discover** tab browses every catalog of one type at once, as on the Android TV. Movies and
+shows come from TMDB when the profile has a TMDB key and TMDB is on in its TMDB settings (on the
+website), so **Genre**, **Year**, **Rating** and **Sort** cover the whole catalog. Other types,
+or without TMDB, merge the addons' catalogs of the type, a title from each in turn, by **Genre**.
+**Hide watched** starts on. With nothing narrowing the grid, a **Trending now** row from the first
+popular or trending addon catalog sits over it.
+
 ## Stats
 
 Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android

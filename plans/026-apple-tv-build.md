@@ -785,6 +785,14 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   recommendations each with a reason (same collection, director or creator, writer, or lead
   actor), released collection titles first; gated on the profile's TMDB key and the synced
   `tmdb_settings` TMDB and More like this switches; `FetchKit.becauseYouWatched`).
+- Discover tab (done: shared `TmdbDiscover` and `DiscoverRules`, from the Android TV's
+  `DiscoverTmdb.kt` and `DiscoverBrowse.kt`; `FetchKit.discover`, `DiscoverView.swift`). Movies and
+  series browse TMDB's discover endpoint with the profile's TMDB on (Genre, Year, Rating, Sort);
+  other types, or no TMDB, merge the type's addon catalogs a title from each at a time (Genre).
+  Hide watched starts on; a Trending row from the first popular or trending addon catalog sits
+  over the grid while nothing narrows it. Not yet: the filters kept per profile, Not interested
+  titles left out (with #1591), the anime and channel types' TMDB browsing (addons only, as on
+  Android).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

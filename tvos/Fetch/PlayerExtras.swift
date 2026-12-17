@@ -125,8 +125,11 @@ final class PlayerExtrasModel: ObservableObject {
     /// Set by whoever opened the player: close it and show these recommendations in its place.
     var recommend: ([PostPlaySummary]) -> Void = { _ in }
     /// Set by whoever opened the player: play this source of the same video from this position
-    /// (in seconds), chosen in the player's Sources panel.
-    var switchSource: (StreamSummary, Double) -> Void = { _, _ in }
+    /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
+    /// so the resume point the player opened with still applies.
+    var switchSource: (StreamSummary, Double?) -> Void = { _, _ in }
+    /// The engine has reported a position of a loaded title (a zero after this is a real one).
+    private var positioned = false
 
     /// The show's seasons, for the player's Episodes panel; empty for a movie.
     var seasons: [SeasonSummary] = []
@@ -190,6 +193,7 @@ final class PlayerExtrasModel: ObservableObject {
     /// which brings back a Skip button that was dismissed or hid itself.
     func update(position: Double, duration: Double, controlsVisible: Bool) {
         guard !advancing, position.isFinite, duration.isFinite else { return }
+        if duration > 0 { positioned = true }
         if SleepTimer.shared.hasExpired {
             SleepTimer.shared.set(nil)
             close()
@@ -256,7 +260,7 @@ final class PlayerExtrasModel: ObservableObject {
     func chooseSource(_ source: StreamSummary, at position: Double) {
         guard !advancing, source.url != nil else { return }
         advancing = true
-        switchSource(source, position)
+        switchSource(source, positioned ? position : nil)
     }
 
     /// An episode chosen in the Episodes panel: it starts as Up Next would start it, by a button press.

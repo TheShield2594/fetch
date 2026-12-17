@@ -10,6 +10,7 @@ import com.fetch.tv.core.streams.ranking.StreamTitleParser
 import com.fetch.tv.core.streams.ranking.SyncedRankingRules
 import com.fetch.tv.core.streams.supportsResource
 import com.fetch.tv.core.util.currentTimeMillis
+import com.fetch.tv.core.util.parseIsoInstantMillis
 import com.fetch.tv.data.history.PlaybackTarget
 import com.fetch.tv.data.history.ProgressEntry
 import com.fetch.tv.data.history.ProgressFile
@@ -1314,6 +1315,83 @@ class FetchKit internal constructor(
         }
         return sameRelease ?: ranked.best
     }
+
+    // --- Library ---
+
+    /**
+     * The Library's lists, in the Android TV's order of sources: the profile's lists on the Fetch
+     * website (while paired), its Trakt and MDBList watchlists and lists (while connected), then
+     * its watch history here. A source that can't be read is left out.
+     */
+    fun libraryLists(completion: (List<LibraryListSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        buildList {
+            val profileId = account.knownProfileId(slot)
+            if (profileId != null) {
+                orNone { account.client.lists(profileId, account.profileToken(profileId)) }
+                    .sortedBy { if (it.kind == "watchlist") 0 else 1 }
+                    .forEach { add(LibraryListSummary(LibrarySources.FETCH, it.id, it.name)) }
+            }
+            traktShelf.get(force = false)?.let { shelf ->
+                add(LibraryListSummary(LibrarySources.TRAKT, LibrarySources.WATCHLIST, "Trakt Watchlist"))
+                shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.TRAKT, list.id.toString(), "${list.name} · Trakt")) }
+            }
+            mdbListShelf.get(force = false)?.let { shelf ->
+                add(LibraryListSummary(LibrarySources.MDBLIST, LibrarySources.WATCHLIST, "MDBList Watchlist"))
+                shelf.lists.forEach { (list, _) -> add(LibraryListSummary(LibrarySources.MDBLIST, list.key, "${list.name} · MDBList")) }
+            }
+            add(LibraryListSummary(LibrarySources.HISTORY, LibrarySources.HISTORY, ""))
+        }
+    }
+
+    /**
+     * The titles of one Library list, in the list's own order (the history: newest first), with
+     * what the profile may not see taken out. Put in order and filtered with [arrangeLibrary].
+     */
+    fun libraryItems(source: String, listId: String, completion: (List<LibraryItemSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val items: List<LibraryItemSummary> = when (source) {
+            LibrarySources.FETCH -> {
+                val profileId = account.knownProfileId(slot) ?: error("Pair with your Fetch website to see its lists")
+                account.client.listItems(profileId, account.profileToken(profileId), listId).map { item ->
+                    val type = if (TmdbCertifications.isSeries(item.type)) "series" else "movie"
+                    libraryItem(item.imdbId, type, item.title ?: item.metadata?.name, item.metadata?.poster, item.metadata?.year,
+                        item.addedAt?.let(::parseIsoInstantMillis))
+                }
+            }
+            LibrarySources.TRAKT -> {
+                val shelf = traktShelf.get(force = false) ?: error("Trakt isn't connected")
+                val listed = if (listId == LibrarySources.WATCHLIST) shelf.watchlist else shelf.lists.firstOrNull { it.first.id.toString() == listId }?.second.orEmpty()
+                listed.map {
+                    libraryItem(it.imdbId, if (it.type == TrackedItem.TYPE_MOVIE) "movie" else "series", it.title, it.poster, it.year, it.addedAtEpochMs)
+                }
+            }
+            LibrarySources.MDBLIST -> {
+                val shelf = mdbListShelf.get(force = false) ?: error("MDBList isn't connected")
+                val listed = if (listId == LibrarySources.WATCHLIST) shelf.watchlist else shelf.lists.firstOrNull { it.first.key == listId }?.second.orEmpty()
+                listed.mapNotNull { item ->
+                    val imdb = item.imdb ?: return@mapNotNull null
+                    libraryItem(imdb, if (item.type == "movie") "movie" else "series", item.title, item.poster, item.year, item.listedAt.takeIf { it > 0 })
+                }
+            }
+            else -> watchHistory(progress) { id -> metahubPoster(id).takeIf { id.startsWith("tt") } }
+        }
+        parental.filter(items, limits()) { TitleRef(it.id, it.type) }
+    }
+
+    /** [items] of [type] ("all", "movie", "series"), [watched] ("all", "watched", "unwatched"), sorted by [sort] ([LibrarySorts]). */
+    fun arrangeLibrary(items: List<LibraryItemSummary>, type: String, sort: String, watched: String): List<LibraryItemSummary> =
+        com.fetch.tv.kit.arrangeLibrary(items, type, sort, watched)
+
+    private fun libraryItem(id: String, type: String, name: String?, poster: String?, year: Int?, addedAt: Long?) = LibraryItemSummary(
+        id = id,
+        type = type,
+        name = name ?: "",
+        poster = poster ?: metahubPoster(id).takeIf { id.startsWith("tt") },
+        year = year ?: 0,
+        addedAt = addedAt ?: 0L,
+        watched = isWatched(progress, id, type)
+    )
 
     // --- Parental: kids rules and screen time ---
 

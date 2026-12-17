@@ -134,6 +134,15 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// The Library's lists: the website's, Trakt's and MDBList's, then the watch history.
+    func loadLibraryLists() async throws -> [LibraryListSummary] {
+        try await bridge { completion in self.libraryLists(completion: completion) }
+    }
+
+    func loadLibraryItems(source: String, listId: String) async throws -> [LibraryItemSummary] {
+        try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
+    }
+
     /// Home's Trakt rows: the watchlist, then each list. None while Trakt isn't connected.
     func loadTraktRows() async throws -> [CatalogRow] {
         try await bridge { completion in self.traktRows(completion: completion) }

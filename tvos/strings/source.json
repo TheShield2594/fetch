@@ -196,6 +196,7 @@
   "User name": "",
   "Version": "",
   "Version %@ · Apple TV preview": "%@ is a version number",
+  "Watch history": "The Library list of titles watched on this profile, newest first",
   "Watched": "Button state: the title is watched",
   "watchfetch.tv couldn't be reached. Enter your website's address instead.": "",
   "Watchlist": "Button adding the title to the watchlist",

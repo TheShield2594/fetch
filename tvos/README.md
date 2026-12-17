@@ -63,8 +63,8 @@ Once signed in, as on the Android TV app:
   MDBList's, else the website's) that are ready get a **Ready tonight** row under Continue
   Watching. While Home is open, the Apple TV asks the addons about up to six titles at a time
   in the background, each at most every twelve hours, so the picks stay fresh.
-- **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
-  this, and choose Not interested to stop the title coming back there. **Settings › Hidden
+- **Not interested:** hold Select on a poster in an addon's row, View all, Discover, Search or
+  More like this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows
   out of Home's addon rows and View all. Continue Watching, the library and your lists keep
   them. Both follow the profile through the website, as the Android TV's do.

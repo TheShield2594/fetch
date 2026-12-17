@@ -813,7 +813,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
-  Not yet: the "Up next in queue" card over the scrubber, and the desktop moving its own
+  The "Up next in queue" card (the Android TV's `UpNextQueueCard`) shows the queue's next entry
+  over mpv's scrubber while the controls show and no other card is up; Up opens the queue on it.
+  Apple's player keeps its Queue menu: it has no controls-shown moment to hang a card on (its
+  contextual actions stay on screen the whole time). Not yet: the desktop moving its own
   `PlaybackQueue` onto the shared copy.
 - Home hero and Spotlight (done: the Android TV's `HomeSpotlight.kt` as shared `SpotlightRules`,
   and its hero over `hero_section_enabled`; `FetchKit.spotlight` and `showsHomeHero`;

@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import java.util.UUID
+import com.fetch.tv.data.collections.CollectionsCodec
 
 /** One tab of a folder's page: a source, or "All" of them together. */
 data class FolderTab(

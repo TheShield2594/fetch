@@ -551,7 +551,7 @@ class AppState(
             addons = { activeAddons },
             disabledAddons = { addons.filter { !it.enabled } },
             addonClient = client,
-            tmdb = com.fetch.desktop.tmdb.TmdbCollectionSources(tmdb.client),
+            tmdb = com.fetch.tv.data.collections.TmdbCollectionSources(tmdb.client),
             tmdbLanguage = { settings.tmdb.language },
             trakt = { id, type, page, limit, sortBy, sortHow ->
                 tracking.withTraktPublic { publicListItems(it, id.toString(), type, page, limit, sortBy, sortHow) }

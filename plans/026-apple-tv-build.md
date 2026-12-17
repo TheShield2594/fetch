@@ -581,8 +581,12 @@ exists there.
     ahead and the past week, grouped by local air day as on the Android TV (`groupCalendar`);
     a mark goes through the detail page's `setWatched`. A profile only on this Apple TV has
     none (the Android TV's watch-history calendar from TMDB isn't here yet).
-  - Not yet: a parent adding time, collections, website lists on Home, editing lists from the
-    Library, Simkl status lists, editing synced settings.
+  - Collections on Home (read-only): the desktop's `CollectionsCodec`, its TMDB sources
+    (`TmdbCollectionSources`, now on a `TmdbRawSource`) and the source helpers it shares
+    (`CollectionSources`) moved to shared `data/collections`; the kit reads folder sources as
+    the desktop's `CollectionSourceResolver` does, except local lists.
+  - Not yet: a parent adding time, editing collections and lists, Simkl status lists, editing
+    synced settings.
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

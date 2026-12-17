@@ -9,7 +9,7 @@ import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.tmdb.TmdbClient
-import com.fetch.desktop.tmdb.TmdbCollectionSources
+import com.fetch.tv.data.collections.TmdbCollectionSources
 import com.fetch.desktop.tracking.TrackingCredentials
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
@@ -37,12 +37,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.nio.file.Files
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class CollectionSourcesTest {
 
     private fun tmdb(http: CollectionsFakeHttp, key: String? = "key") =
-        TmdbCollectionSources(TmdbClient(http.client, apiKey = { key }, baseUrl = "https://tmdb.test/3/".toHttpUrl()), today = { LocalDate.of(2026, 11, 3) })
+        TmdbCollectionSources(TmdbClient(http.client, apiKey = { key }, baseUrl = "https://tmdb.test/3/".toHttpUrl()), today = { LocalDate(2026, 11, 3) })
 
     private fun ok(body: String) = FakeAnswer(200, body)
 
@@ -92,7 +92,7 @@ class CollectionSourcesTest {
         assertFalse(page.hasMore)
 
         val company = TmdbCollectionSources.discoverQuery(
-            TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, "Pixar", 3, TmdbCollectionMediaType.TV), TmdbCollectionMediaType.TV, 1, "en", LocalDate.of(2026, 1, 1)
+            TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, "Pixar", 3, TmdbCollectionMediaType.TV), TmdbCollectionMediaType.TV, 1, "en", LocalDate(2026, 1, 1)
         ).toMap()
         assertEquals("3", company["with_companies"])
         assertNull(company["first_air_date.lte"])

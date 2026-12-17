@@ -1,4 +1,4 @@
-package com.fetch.desktop.collections
+package com.fetch.tv.data.collections
 
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.Collection

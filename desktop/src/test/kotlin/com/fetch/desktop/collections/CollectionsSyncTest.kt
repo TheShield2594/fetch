@@ -3,7 +3,7 @@ package com.fetch.desktop.collections
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.tmdb.TmdbClient
-import com.fetch.desktop.tmdb.TmdbCollectionSources
+import com.fetch.tv.data.collections.TmdbCollectionSources
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.CollectionFolder
@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.nio.file.Files
+import com.fetch.tv.data.collections.CollectionsCodec
 
 class CollectionsSyncTest {
 

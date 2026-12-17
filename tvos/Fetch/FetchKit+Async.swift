@@ -155,6 +155,19 @@ extension FetchKit {
         try await bridge { completion in self.libraryItems(source: source, listId: listId, completion: completion) }
     }
 
+    /// The profile's collections on the website, pinned ones first.
+    func loadCollections() async throws -> [CollectionSummary] {
+        try await bridge { completion in self.collections(completion: completion) }
+    }
+
+    /// A page (from 1) of a folder tab's titles; TMDB sources in this Apple TV's language.
+    func loadFolderPage(_ folder: FolderSummary, tab: Int32, page: Int32) async throws -> FolderPage {
+        let language = Locale.preferredLanguages.first ?? "en"
+        return try await bridge { completion in
+            self.folderPage(collectionId: folder.collectionId, folderId: folder.id, tab: tab, page: page, language: language, completion: completion)
+        }
+    }
+
     /// The calendar: [days] days ahead, then the past week, by local day.
     func loadCalendar(days: Int) async throws -> [CalendarDaySummary] {
         try await bridge { completion in self.calendar(days: Int32(days), completion: completion) }

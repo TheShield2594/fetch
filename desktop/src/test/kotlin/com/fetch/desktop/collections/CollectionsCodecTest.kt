@@ -25,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import com.fetch.tv.data.collections.CollectionsCodec
 
 class CollectionsCodecTest {
 

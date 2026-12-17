@@ -20,6 +20,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import com.fetch.tv.data.collections.TmdbRawSource
+import com.fetch.tv.data.collections.normalizeTmdbLanguage
+import com.fetch.tv.data.collections.tmdbImage
 
 /** A title's details from TMDB, as the TV app's `TmdbEnrichment` carries them. */
 data class TmdbTitle(
@@ -99,7 +102,7 @@ class TmdbClient(
     private val http: OkHttpClient,
     private val apiKey: () -> String?,
     private val baseUrl: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl()
-) {
+) : TmdbRawSource {
     val isConfigured: Boolean get() = !apiKey().isNullOrBlank()
 
     private val tmdbIds = ConcurrentHashMap<String, Int>()
@@ -295,10 +298,10 @@ class TmdbClient(
     // --- HTTP ---
 
     /** Whether a key is set (from Settings › TMDB or the build). */
-    val hasKey: Boolean get() = !apiKey()?.trim().isNullOrEmpty()
+    override val hasKey: Boolean get() = !apiKey()?.trim().isNullOrEmpty()
 
     /** Any TMDB GET with the key, for [TmdbCollectionSources]; null on 404 or with no key. */
-    internal suspend fun rawGet(segments: List<String>, query: List<Pair<String, String>>): String? = get(segments, *query.toTypedArray())
+    override suspend fun rawGet(segments: List<String>, query: List<Pair<String, String>>): String? = get(segments, *query.toTypedArray())
 
     private suspend fun get(segments: List<String>, vararg query: Pair<String, String>): String? = withContext(Dispatchers.IO) {
         val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return@withContext null
@@ -406,25 +409,19 @@ class TmdbClient(
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
-        private const val IMAGE_BASE = "https://image.tmdb.org/t/p/"
         private val TRAILER_TYPES = listOf("Trailer", "Teaser", "Clip", "Featurette")
         /** TMDB genre ids for talk shows and news. */
         private val TALK_GENRES = setOf(10767, 10763)
 
         fun type(isSeries: Boolean) = if (isSeries) "tv" else "movie"
 
-        fun image(path: String?, size: String): String? = path?.takeIf { it.isNotBlank() }?.let { IMAGE_BASE + size + it }
+        fun image(path: String?, size: String): String? = tmdbImage(path, size)
 
         /** `tmdb:123` (also `tmdb:123:1:2` for an episode) → 123. */
         fun parseTmdbId(id: String): Int? = id.takeIf { it.startsWith("tmdb:") }?.removePrefix("tmdb:")?.substringBefore(':')?.toIntOrNull()
 
         /** The TV's normalization: `pt-br` → `pt-BR`, `es-419` (unknown to TMDB) → `es-MX`. */
-        fun normalizeLanguage(language: String?): String {
-            val raw = language?.trim()?.takeIf { it.isNotBlank() }?.replace('_', '-') ?: return "en"
-            val parts = raw.split('-')
-            val normalized = if (parts.size == 2) "${parts[0].lowercase()}-${parts[1].uppercase()}" else raw.lowercase()
-            return if (normalized == "es-419") "es-MX" else normalized
-        }
+        fun normalizeLanguage(language: String?): String = normalizeTmdbLanguage(language)
 
         private fun imageLanguages(lang: String) = "${lang.substringBefore('-')},en,null"
 

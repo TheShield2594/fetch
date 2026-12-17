@@ -51,6 +51,8 @@ enum Route: Hashable {
     case sources(MetaDetail, videoId: String, title: String)
     /// A cast page: TMDB's id for the person (0 when the addon gave only the name).
     case person(id: Int, name: String)
+    /// A collection's folder.
+    case folder(FolderSummary)
 }
 
 extension View {
@@ -66,6 +68,8 @@ extension View {
                 SourcesView(meta: meta, videoId: videoId, title: title)
             case .person(let id, let name):
                 PersonView(tmdbId: id, name: name)
+            case .folder(let folder):
+                FolderView(folder: folder)
             }
         }
     }

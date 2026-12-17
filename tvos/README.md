@@ -69,8 +69,16 @@ Once signed in, as on the Android TV app:
   Fetch website's calendar as on the Android TV: air times, premiere and finale badges, and a
   button to mark what has aired watched or not, as the title's page would.
 
-Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows,
-editing lists from the Library, and changing the synced settings here.
+- **Collections** from the website show on Home as the Android TV shows them: each a row of
+  its folders' tiles (cover, emoji or name, in the folder's shape), pinned ones above the
+  catalogs. A folder opens to a tab for each source, and "All" for them together, paging as
+  you scroll. Sources: addon catalogs (an addon that isn't installed is read from its address),
+  website lists, Trakt lists, and TMDB lists, collections, companies, networks, people and
+  Discover filters (with the profile's TMDB key). A local list from another device can't be
+  read here.
+
+Not yet on Apple TV: a parent adding time, editing collections and lists here, and changing
+the synced settings here.
 
 ## Trakt
 

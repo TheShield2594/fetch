@@ -51,13 +51,13 @@ struct DetailView: View {
                 switch service {
                 case .trakt:
                     if let membership {
-                        ListsSheet(title: "Trakt lists", membership: membership, apply: { list in
+                        ListsSheet(title: tr("Trakt lists"), membership: membership, apply: { list in
                             try await store.kit.listOnTrakt(meta, listId: list.id, on: !list.contains)
                         }) { self.membership = $0 }
                     }
                 case .mdblist:
                     if let mdbListMembership {
-                        ListsSheet(title: "MDBList lists", membership: mdbListMembership, apply: { list in
+                        ListsSheet(title: tr("MDBList lists"), membership: mdbListMembership, apply: { list in
                             try await store.kit.listOnMdbList(meta, listId: list.id, on: !list.contains)
                         }) { self.mdbListMembership = $0 }
                     }
@@ -126,17 +126,17 @@ struct DetailView: View {
         HStack(spacing: 30) {
             if let progress {
                 NavigationLink(value: Route.sources(meta, videoId: progress.videoId, title: title(meta, progress))) {
-                    Label(progress.upNext ? "Play \(episodeTag(progress))" : "Continue \(episodeTag(progress))".trimmingCharacters(in: .whitespaces), systemImage: "play.fill")
+                    Label(resumeLabel(progress), systemImage: "play.fill")
                 }
             }
             if !meta.isSeries {
                 NavigationLink(value: Route.sources(meta, videoId: meta.id, title: meta.name)) {
-                    Label(progress == nil ? "Play" : "Sources", systemImage: progress == nil ? "play.fill" : "list.bullet")
+                    Label(progress == nil ? tr("Play") : tr("Sources"), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
                 Button {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {
-                    Label(meta.watched ? "Watched" : "Mark watched", systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
+                    Label(meta.watched ? tr("Watched") : tr("Mark watched"), systemImage: meta.watched ? "checkmark.circle.fill" : "checkmark.circle")
                 }
             }
             // The addon's first YouTube trailer, as on the Android TV (Settings > Layout turns it off).
@@ -160,17 +160,17 @@ struct DetailView: View {
     /// service when both Trakt and MDBList are connected.
     @ViewBuilder
     private func listButtons(_ meta: MetaDetail, service: ListService, membership: ListMembership) -> some View {
-        let prefix = self.membership != nil && mdbListMembership != nil ? "\(service.name) " : ""
+        let named = self.membership != nil && mdbListMembership != nil
         Button {
             Task { await watchlist(meta, service: service, on: !membership.watchlisted) }
         } label: {
-            Label(membership.watchlisted ? "On \(prefix)Watchlist" : "\(prefix)Watchlist", systemImage: membership.watchlisted ? "bookmark.fill" : "bookmark")
+            Label(watchlistLabel(service: named ? service : nil, on: membership.watchlisted), systemImage: membership.watchlisted ? "bookmark.fill" : "bookmark")
         }
         if !membership.lists.isEmpty {
             Button {
                 choosingLists = service
             } label: {
-                Label("\(prefix)Lists", systemImage: "list.bullet.rectangle")
+                Label(named ? tr("%@ Lists", service.name) : tr("Lists"), systemImage: "list.bullet.rectangle")
             }
         }
     }
@@ -209,7 +209,7 @@ struct DetailView: View {
                                         Label("\(comment.rating)/10", systemImage: "star.fill").font(.caption)
                                     }
                                 }
-                                Text(comment.spoiler ? "Contains spoilers. Open to read." : comment.text)
+                                Text(comment.spoiler ? tr("Contains spoilers. Open to read.") : comment.text)
                                     .font(.callout)
                                     .foregroundStyle(comment.spoiler ? .secondary : .primary)
                                     .lineLimit(5)
@@ -225,6 +225,19 @@ struct DetailView: View {
                 .padding(.vertical, 24)
             }
         }
+    }
+
+    /// Play S1 E2 for Up Next, else Continue (with the episode for a series).
+    private func resumeLabel(_ item: ProgressSummary) -> String {
+        let tag = episodeTag(item)
+        if tag.isEmpty { return item.upNext ? tr("Play") : tr("Continue") }
+        return item.upNext ? tr("Play %@", tag) : tr("Continue %@", tag)
+    }
+
+    /// The watchlist button's label, with the service's name when both are connected.
+    private func watchlistLabel(service: ListService?, on: Bool) -> String {
+        guard let service else { return on ? tr("On Watchlist") : tr("Watchlist") }
+        return on ? tr("On %@ Watchlist", service.name) : tr("%@ Watchlist", service.name)
     }
 
     private func episodeTag(_ item: ProgressSummary) -> String {
@@ -251,7 +264,7 @@ struct DetailView: View {
                 .padding(.vertical, 12)
             }
             let seasonWatched = current.episodes.allSatisfy(\.watched)
-            Button(seasonWatched ? "Mark \(current.name) unwatched" : "Mark \(current.name) watched") {
+            Button(seasonWatched ? tr("Mark %@ unwatched", current.name) : tr("Mark %@ watched", current.name)) {
                 setWatched(meta, videoIds: current.episodes.map(\.id), watched: !seasonWatched)
             }
             LazyVStack(alignment: .leading, spacing: 16) {
@@ -279,7 +292,7 @@ struct DetailView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(episode.watched ? "Mark unwatched" : "Mark watched") {
+                        Button(episode.watched ? tr("Mark unwatched") : tr("Mark watched")) {
                             setWatched(meta, videoIds: [episode.id], watched: !episode.watched)
                         }
                         Button("Mark watched up to here") {
@@ -364,7 +377,7 @@ private struct CommentSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(comment.author).font(.title2.bold())
-                Text([comment.date, comment.rating > 0 ? "\(comment.rating)/10" : nil, comment.review ? "Review" : nil]
+                Text([comment.date, comment.rating > 0 ? "\(comment.rating)/10" : nil, comment.review ? tr("Review") : nil]
                     .compactMap { $0 }.joined(separator: " · "))
                     .foregroundStyle(.secondary)
                 Text(comment.text)

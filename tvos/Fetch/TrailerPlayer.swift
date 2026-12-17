@@ -64,7 +64,7 @@ private struct TrailerSurface: UIViewControllerRepresentable {
         let item = AVPlayerItem(url: url)
         let titleItem = AVMutableMetadataItem()
         titleItem.identifier = .commonIdentifierTitle
-        titleItem.value = "\(title) · Trailer" as NSString
+        titleItem.value = "\(title) · \(tr("Trailer"))" as NSString
         item.externalMetadata = [titleItem]
 
         let player = AVPlayer(playerItem: item)

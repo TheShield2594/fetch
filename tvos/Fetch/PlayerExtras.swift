@@ -13,8 +13,8 @@ final class SleepTimer: ObservableObject {
 
         var label: String {
             switch self {
-            case .minutes(let minutes): return "\(minutes) minutes"
-            case .endOfTitle: return "End of this title"
+            case .minutes(let minutes): return tr("%@ minutes", String(minutes))
+            case .endOfTitle: return tr("End of this title")
             }
         }
     }
@@ -50,11 +50,11 @@ final class SleepTimer: ObservableObject {
     var status: String? {
         switch choice {
         case nil: return nil
-        case .endOfTitle: return "Sleep at the end"
+        case .endOfTitle: return tr("Sleep at the end")
         case .minutes:
             // Rounded up, so it never reads 0 while running.
             let left = max((endsAt ?? Self.now) - Self.now, 0)
-            return "Sleep in \(Int((left / 60).rounded(.up))) min"
+            return tr("Sleep in %@ min", String(Int((left / 60).rounded(.up))))
         }
     }
 }
@@ -292,7 +292,7 @@ struct UpNextCard: View {
             .frame(width: 240, height: 135)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 8) {
-                Text(countdown.map { "Next episode in \($0)" } ?? "Up Next").font(.headline).foregroundStyle(.secondary)
+                Text(countdown.map { tr("Next episode in %@", String($0)) } ?? tr("Up Next")).font(.headline).foregroundStyle(.secondary)
                 Text("S\(episode.season) E\(episode.episode) · \(episode.title)").font(.title3.bold()).lineLimit(2)
                 Text("Select to play now · Menu to keep watching").font(.caption).foregroundStyle(.secondary)
             }

@@ -701,9 +701,13 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   (and in the kit's and shared Kotlin) that the TV app has, exactly or loosely as the desktop's
   StringCatalog matches, mapped to that language's translation; `tr()` covers English that
   reaches a view as a `String`. Plain `.strings` rather than a String Catalog: nothing is
-  checked in, so the catalog's editing features buy nothing. Not yet: text with interpolations
-  (`%@` and `%lld` against Android's `%s`/`%d`), translations of Apple-TV-only wording, and an
-  in-app language choice (the Apple TV sets one language for every app).
+  checked in, so the catalog's editing features buy nothing. The Apple-TV-only wording is
+  machine translated in `tvos/strings` (`source.json` plus one file per language, merged after
+  the Android matches); text with names or numbers in it is a `%@` key filled by
+  `tr(_:_:)`, numbered (`%1$@`) where a language reorders it. Not yet: a human check of those
+  machine translations, plural forms (counts read "%@ minutes" in every language), messages
+  from the kit's Kotlin other than the trailer and skip ones, and an in-app language choice (the
+  Apple TV sets one language for every app).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

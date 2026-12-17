@@ -38,16 +38,16 @@ enum Tracker: String, Identifiable {
         switch self {
         case .trakt, .simkl:
             connected
-                ? "What you watch on this profile scrobbles to \(name). Continue Watching takes \(name)'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV)."
-                : "Connect \(name) to scrobble what you watch and bring your \(name) progress into Continue Watching."
+                ? tr("What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).", name)
+                : tr("Connect %1$@ to scrobble what you watch and bring your %1$@ progress into Continue Watching.", name)
         case .mdblist:
             connected
-                ? "Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website."
-                : "Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages."
+                ? tr("Your MDBList watchlist and lists show on Home, and a title's page puts it on or off them. Ratings use the MDBList key from your Fetch website.")
+                : tr("Connect MDBList to see your watchlist and lists on Home, and add titles to them from their pages.")
         case .anilist, .mal:
             connected
-                ? "Finishing an anime episode on this profile moves its \(name) entry forward. Import marks the episodes your \(name) list says you've watched as watched on this Apple TV; \(name) never changes Continue Watching."
-                : "Connect \(name) to keep your anime list up to date as you watch."
+                ? tr("Finishing an anime episode on this profile moves its %1$@ entry forward. Import marks the episodes your %1$@ list says you've watched as watched on this Apple TV; %1$@ never changes Continue Watching.", name)
+                : tr("Connect %@ to keep your anime list up to date as you watch.", name)
         }
     }
 
@@ -61,9 +61,9 @@ enum Tracker: String, Identifiable {
     /// What disconnecting stops.
     var disconnectMessage: String {
         switch self {
-        case .trakt, .simkl: "This profile stops scrobbling to \(name), and \(name)'s progress leaves Continue Watching."
-        case .mdblist: "Your MDBList watchlist and lists leave Home on this profile."
-        case .anilist, .mal: "What this profile watches stops updating your \(name) list."
+        case .trakt, .simkl: tr("This profile stops scrobbling to %1$@, and %1$@'s progress leaves Continue Watching.", name)
+        case .mdblist: tr("Your MDBList watchlist and lists leave Home on this profile.")
+        case .anilist, .mal: tr("What this profile watches stops updating your %@ list.", name)
         }
     }
 }
@@ -86,15 +86,15 @@ struct TrackerSection: View {
         let connected = store.isConnected(tracker)
         Section {
             if !store.isAvailable(tracker) {
-                Text("This build of Fetch has no \(name) client id.").foregroundStyle(.secondary)
+                Text(tr("This build of Fetch has no %@ client id.", name)).foregroundStyle(.secondary)
             } else if connected {
-                LabeledContent("Account", value: store.userName(tracker) ?? "Connected")
+                LabeledContent("Account", value: store.userName(tracker) ?? tr("Connected"))
                 if tracker.importsList {
                     Button {
                         Task { await importList() }
                     } label: {
                         HStack {
-                            Text("Import watched episodes from \(name)")
+                            Text(tr("Import watched episodes from %@", name))
                             if importing {
                                 Spacer()
                                 ProgressView()
@@ -103,23 +103,23 @@ struct TrackerSection: View {
                     }
                     .disabled(importing)
                 }
-                Button("Disconnect \(name)", role: .destructive) { confirmSignOut = true }
+                Button(tr("Disconnect %@", name), role: .destructive) { confirmSignOut = true }
             } else {
-                Button("Connect \(name)") { connecting = true }
+                Button(tr("Connect %@", name)) { connecting = true }
             }
         } header: {
             Text(name)
         } footer: {
             Text(tracker.footer(connected: connected))
         }
-        .alert("Disconnect \(name)?", isPresented: $confirmSignOut) {
+        .alert(tr("Disconnect %@?", name), isPresented: $confirmSignOut) {
             Button("Disconnect", role: .destructive) { store.signOut(of: tracker) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(tracker.disconnectMessage)
         }
         .alert(
-            "Import from \(name)",
+            tr("Import from %@", name),
             isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } })
         ) {
             Button("OK", role: .cancel) {}
@@ -149,8 +149,10 @@ extension TrackerSection {
                 summary = try await store.kit.importMal()
             }
             importResult = summary.added == 0
-                ? "Everything on your \(tracker.name) list was already marked watched here."
-                : "Marked \(summary.added) \(summary.added == 1 ? "episode or film" : "episodes and films") watched from your \(tracker.name) list."
+                ? tr("Everything on your %@ list was already marked watched here.", tracker.name)
+                : summary.added == 1
+                ? tr("Marked %1$@ episode or film watched from your %2$@ list.", String(summary.added), tracker.name)
+                : tr("Marked %1$@ episodes and films watched from your %2$@ list.", String(summary.added), tracker.name)
             store.didImport()
         } catch is CancellationError {
             return
@@ -176,14 +178,14 @@ struct TrackerSignInView: View {
 
     var body: some View {
         VStack(spacing: 40) {
-            Text("Connect \(tracker.name)").font(.title.bold())
+            Text(tr("Connect %@", tracker.name)).font(.title.bold())
             if let code {
                 codePanel(code)
             } else if running {
                 ProgressView()
             }
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
                 if !running {
@@ -235,13 +237,13 @@ struct TrackerSignInView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             VStack(alignment: .leading, spacing: 24) {
-                Text("Scan the code, or open \(displayAddress(code.verificationUrl)) on your phone or computer and enter:")
+                Text(tr("Scan the code, or open %@ on your phone or computer and enter:", displayAddress(code.verificationUrl)))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 800, alignment: .leading)
                 Text(code.userCode)
                     .font(.system(size: 96, weight: .bold, design: .monospaced))
                     .tracking(12)
-                Text("The code works for about \(max(1, Int(code.expiresInSeconds) / 60)) minutes.")
+                Text(tr("The code works for about %@ minutes.", String(max(1, Int(code.expiresInSeconds) / 60))))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -272,7 +274,7 @@ struct PasteSignInView: View {
 
     var body: some View {
         VStack(spacing: 40) {
-            Text("Connect \(tracker.name)").font(.title.bold())
+            Text(tr("Connect %@", tracker.name)).font(.title.bold())
             HStack(spacing: 80) {
                 if let address, let image = QRCode.image(for: address) {
                     Image(uiImage: image)
@@ -285,7 +287,7 @@ struct PasteSignInView: View {
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        Text("\(index + 1). \(step)")
+                        Text(verbatim: "\(index + 1). \(tr(step))")
                     }
                     TextField(fieldLabel, text: $pasted)
                         .textInputAutocapitalization(.never)
@@ -296,10 +298,10 @@ struct PasteSignInView: View {
                 .frame(maxWidth: 900, alignment: .leading)
             }
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
-                Button(connecting ? "Connecting…" : "Connect") {
+                Button(connecting ? tr("Connecting…") : tr("Connect")) {
                     connectTask?.cancel()
                     connectTask = Task { await connect() }
                 }
@@ -316,7 +318,7 @@ struct PasteSignInView: View {
     }
 
     private var fieldLabel: String {
-        tracker == .mal ? "Code from the sign-in page" : "Token from AniList"
+        tracker == .mal ? tr("Code from the sign-in page") : tr("Token from AniList")
     }
 
     private var steps: [String] {

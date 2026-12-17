@@ -15,21 +15,21 @@ struct MediaServersSection: View {
                 NavigationLink {
                     MediaServerDetailView(serverId: server.id)
                 } label: {
-                    LabeledContent(server.label, value: server.enabled ? server.userName : "Off")
+                    LabeledContent(server.label, value: server.enabled ? server.userName : tr("Off"))
                 }
             }
             Button("Add Jellyfin server") { adding = .jellyfin }
             Button("Add Emby server") { adding = .emby }
             Button("Connect Plex") { adding = .plex }
             if let error = store.mediaServerError {
-                Text(error).foregroundStyle(.secondary)
+                Text(tr(error)).foregroundStyle(.secondary)
             }
         } header: {
             Text("Media servers")
         } footer: {
             Text(store.mediaServers.isEmpty
-                ? "Sign in to your own Jellyfin, Emby or Plex server to play its files and see what was added lately on Home."
-                : "Your servers' copies of a title are listed first among its sources. Kept for this profile on this Apple TV.")
+                ? tr("Sign in to your own Jellyfin, Emby or Plex server to play its files and see what was added lately on Home.")
+                : tr("Your servers' copies of a title are listed first among its sources. Kept for this profile on this Apple TV."))
         }
         .fullScreenCover(item: $adding) { kind in
             switch kind {
@@ -73,7 +73,7 @@ struct MediaServerSignInView: View {
 
     var body: some View {
         VStack(spacing: 40) {
-            Text("Add \(kind.name) server").font(.title.bold())
+            Text(tr("Add %@ server", kind.name)).font(.title.bold())
             VStack(spacing: 24) {
                 TextField("Address, like 192.168.1.20:8096", text: $address)
                     .keyboardType(.URL)
@@ -90,10 +90,10 @@ struct MediaServerSignInView: View {
             .disabled(connecting)
             .frame(maxWidth: 1000)
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
-                Button(connecting ? "Signing in…" : "Sign in") {
+                Button(connecting ? tr("Signing in…") : tr("Sign in")) {
                     connectTask?.cancel()
                     connectTask = Task { await connect() }
                 }
@@ -162,7 +162,7 @@ struct PlexLinkView: View {
                         Text(code.code)
                             .font(.system(size: 96, weight: .bold, design: .monospaced))
                             .tracking(12)
-                        Text("The code works for about \(max(1, Int(code.expiresInSeconds) / 60)) minutes.")
+                        Text(tr("The code works for about %@ minutes.", String(max(1, Int(code.expiresInSeconds) / 60))))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -170,7 +170,7 @@ struct PlexLinkView: View {
                 ProgressView()
             }
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
                 if !running {
@@ -226,7 +226,7 @@ struct MediaServerDetailView: View {
                         set: { store.setMediaServer(server, enabled: $0) }
                     ))
                     if let error = store.mediaServerError {
-                        Text(error).foregroundStyle(.secondary)
+                        Text(tr(error)).foregroundStyle(.secondary)
                     }
                 }
                 Section {
@@ -236,12 +236,12 @@ struct MediaServerDetailView: View {
                             set: { store.setLibrary(library, of: server, picked: $0) }
                         ))
                     }
-                    Button(reloading ? "Reading libraries…" : "Read libraries again") {
+                    Button(reloading ? tr("Reading libraries…") : tr("Read libraries again")) {
                         Task { await reload(server) }
                     }
                     .disabled(reloading)
                     if let message {
-                        Text(message).foregroundStyle(.secondary)
+                        Text(tr(message)).foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Libraries")
@@ -249,11 +249,11 @@ struct MediaServerDetailView: View {
                     Text("Picked libraries are searched for sources and get a Recently added row on Home.")
                 }
                 Section {
-                    Button("Remove \(server.name)", role: .destructive) { confirmRemove = true }
+                    Button(tr("Remove %@", server.name), role: .destructive) { confirmRemove = true }
                 }
             }
             .navigationTitle(server.label)
-            .alert("Remove \(server.name)?", isPresented: $confirmRemove) {
+            .alert(tr("Remove %@?", server.name), isPresented: $confirmRemove) {
                 Button("Remove", role: .destructive) {
                     store.removeMediaServer(server)
                     if store.mediaServerError == nil { dismiss() }

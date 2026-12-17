@@ -36,7 +36,7 @@ struct EpisodePlayback: View {
             } else if let finding {
                 VStack(spacing: 24) {
                     ProgressView()
-                    Text("Finding a source for S\(finding.season) E\(finding.episode)…").font(.title3)
+                    Text(tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)")).font(.title3)
                 }
             } else if let failure {
                 VStack(spacing: 24) {
@@ -108,7 +108,7 @@ struct EpisodePlayback: View {
         }
         guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
             finding = nil
-            failure = "None of your addons had a source Fetch can play for S\(next.season) E\(next.episode)."
+            failure = tr("None of your addons had a source Fetch can play for %@.", "S\(next.season) E\(next.episode)")
             return
         }
         open(videoId: next.id, title: "\(meta.name) · S\(next.season) E\(next.episode) · \(next.title)", stream: source)

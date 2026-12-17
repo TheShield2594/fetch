@@ -91,7 +91,7 @@ struct PinEntryView: View {
     var body: some View {
         VStack(spacing: 40) {
             ProfileAvatar(profile: profile, size: 140)
-            Text("Enter \(profile.name)'s PIN").font(.title2.bold())
+            Text(tr("Enter %@'s PIN", profile.name)).font(.title2.bold())
             if useKeyboard {
                 SecureField("PIN", text: $pin)
                     .frame(maxWidth: 700)
@@ -103,7 +103,7 @@ struct PinEntryView: View {
                     .tracking(16)
             }
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             if useKeyboard {
                 Button("OK") { press("OK") }
@@ -114,14 +114,14 @@ struct PinEntryView: View {
                         Button {
                             press(key)
                         } label: {
-                            Text(key).font(.title2).frame(width: 120, height: 70)
+                            Text(key == "OK" ? tr("OK") : key).font(.title2).frame(width: 120, height: 70)
                         }
                         .disabled(checking || (key == "OK" && pin.count < 4))
                     }
                 }
             }
             HStack(spacing: 40) {
-                Button(useKeyboard ? "Use the number pad" : "PIN has letters? Use the keyboard") {
+                Button(useKeyboard ? tr("Use the number pad") : tr("PIN has letters? Use the keyboard")) {
                     pin = ""
                     useKeyboard.toggle()
                 }
@@ -159,7 +159,7 @@ struct PinEntryView: View {
             if result.opened {
                 onOpened()
             } else if result.retryAfterSeconds > 0 {
-                message = "Too many wrong PINs. Try again in \(result.retryAfterSeconds) seconds."
+                message = tr("Too many wrong PINs. Try again in %@ seconds.", String(result.retryAfterSeconds))
             } else if result.cantCheck {
                 message = "The Fetch website can't be reached to check the PIN. Try again when it's back."
             } else {

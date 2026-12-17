@@ -61,7 +61,7 @@ struct PairingView: View {
                 ProgressView()
             }
             if let message {
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
+                Text(tr(message)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 1100)
             }
             HStack(spacing: 40) {
                 if byAddress {
@@ -101,7 +101,7 @@ struct PairingView: View {
                 .textInputAutocapitalization(.never)
                 .frame(maxWidth: 900)
                 .onSubmit(startPairingWithAddress)
-            Button(addressTask == nil ? "Continue" : "Connecting…", action: startPairingWithAddress)
+            Button(addressTask == nil ? tr("Continue") : tr("Connecting…"), action: startPairingWithAddress)
                 .disabled(addressTask != nil || address.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
@@ -119,18 +119,18 @@ struct PairingView: View {
             }
             VStack(alignment: .leading, spacing: 24) {
                 if let server = code.connectingTo {
-                    Text("Confirmed. Signing in to \(server)…").font(.title3)
+                    Text(tr("Confirmed. Signing in to %@…", server)).font(.title3)
                     ProgressView()
                 } else {
                     Text(code.viaHub
-                        ? "Scan the code, or open watchfetch.tv/link on your phone or computer, sign in to your Fetch website and enter:"
-                        : "Scan the code, or open Devices on your Fetch website and enter:")
+                        ? tr("Scan the code, or open watchfetch.tv/link on your phone or computer, sign in to your Fetch website and enter:")
+                        : tr("Scan the code, or open Devices on your Fetch website and enter:"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: 800, alignment: .leading)
                     Text(code.code)
                         .font(.system(size: 96, weight: .bold, design: .monospaced))
                         .tracking(12)
-                    Text("The code works for about \(max(1, Int(code.expiresInSeconds) / 60)) minutes.")
+                    Text(tr("The code works for about %@ minutes.", String(max(1, Int(code.expiresInSeconds) / 60))))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

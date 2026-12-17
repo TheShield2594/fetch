@@ -179,7 +179,7 @@ struct MPVPlayer: View {
                 Text("Subtitles").font(.headline).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        trackButton(label: "Off", selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
+                        trackButton(label: tr("Off"), selected: !subtitles.contains { $0.selected }, key: MPVTrack.subtitlesOffKey) {
                             subtitlesChosen = true
                             wantedAddonSubtitle = nil
                             state.controller?.selectSubtitles(nil)
@@ -241,7 +241,7 @@ struct MPVPlayer: View {
         guard let trackId = load.trackId else {
             addedAddonSubtitles.remove(load.url)
             if let subtitle = extras.addonSubtitles.first(where: { $0.url == load.url }) {
-                failedAddonSubtitle = "Couldn't load \(subtitle.languageName) from \(subtitle.addonName)."
+                failedAddonSubtitle = tr("Couldn't load %@ from %@.", subtitle.languageName, subtitle.addonName)
             }
             return
         }
@@ -289,7 +289,7 @@ struct MPVPlayer: View {
                         Button("Later") { shiftSubtitles(by: 0.25) }
                             .focused($focus, equals: .track("style:later"))
                     }
-                    Text(subtitleDelay == 0 ? "In time with the video" : String(format: "%+.2f s", subtitleDelay))
+                    Text(subtitleDelay == 0 ? tr("In time with the video") : String(format: "%+.2f s", subtitleDelay))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 8)
@@ -324,7 +324,7 @@ struct MPVPlayer: View {
         } label: {
             HStack(spacing: 16) {
                 Image(systemName: "checkmark").opacity(sleepTimer.choice == choice ? 1 : 0)
-                Text(choice?.label ?? "Off").lineLimit(1)
+                Text(choice?.label ?? tr("Off")).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -413,9 +413,9 @@ struct MPVPlayer: View {
     }
 
     private var hint: String {
-        if scrubTarget != nil { return "Play to go there · Menu to stay" }
-        if state.paused { return "Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles" }
-        return "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer"
+        if scrubTarget != nil { return tr("Play to go there · Menu to stay") }
+        if state.paused { return tr("Paused · ◀︎ ▶︎ scrub  ▼ Audio & subtitles") }
+        return tr("◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer")
     }
 
     // MARK: - Scrubbing
@@ -610,9 +610,9 @@ struct MPVTrack: Equatable {
             if let channels, channels > 0 { format += " " + Self.layout(channels) }
             parts.append(format)
         }
-        if isForced { parts.append("Forced") }
-        if isExternal { parts.append("External") }
-        return parts.isEmpty ? "Track \(id)" : parts.joined(separator: " · ")
+        if isForced { parts.append(tr("Forced")) }
+        if isExternal { parts.append(tr("External")) }
+        return parts.isEmpty ? tr("Track %@", String(id)) : parts.joined(separator: " · ")
     }
 
     /// The same track with [key]'s choice applied in its own column.
@@ -644,8 +644,8 @@ struct MPVTrack: Equatable {
 
     private static func layout(_ channels: Int) -> String {
         switch channels {
-        case 1: return "Mono"
-        case 2: return "Stereo"
+        case 1: return tr("Mono")
+        case 2: return tr("Stereo")
         case 6: return "5.1"
         case 8: return "7.1"
         default: return "\(channels) ch"

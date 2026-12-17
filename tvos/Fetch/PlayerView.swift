@@ -39,7 +39,7 @@ struct PlayerView: View {
                     Text(tr(failure)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     HStack(spacing: 30) {
                         ForEach(ExternalPlayer.installed) { player in
-                            Button("Open in \(player.name)") {
+                            Button(tr("Open in %@", player.name)) {
                                 Task {
                                     if await player.open(link) { dismiss() }
                                 }
@@ -228,10 +228,10 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private static func showExtras(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) {
             var actions: [UIAction] = []
             if let next = extras.upNext {
-                let title = extras.countdown.map { "Next Episode in \($0)" } ?? "Next Episode · S\(next.season) E\(next.episode)"
+                let title = extras.countdown.map { tr("Next Episode in %@", String($0)) } ?? tr("Next Episode · %@", "S\(next.season) E\(next.episode)")
                 actions.append(UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { _ in extras.playNextNow() })
                 // Menu leaves Apple's player, so keeping on watching is a button of its own.
-                actions.append(UIAction(title: "Keep Watching") { _ in extras.dismissUpNext() })
+                actions.append(UIAction(title: tr("Keep Watching")) { _ in extras.dismissUpNext() })
             } else if let skip = extras.skipButton {
                 actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
             }
@@ -239,11 +239,11 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 controller.contextualActions = actions
             }
             let timer = SleepTimer.shared
-            let rows: [UIAction] = [UIAction(title: "Off", state: timer.choice == nil ? .on : .off) { _ in timer.set(nil) }] +
+            let rows: [UIAction] = [UIAction(title: tr("Off"), state: timer.choice == nil ? .on : .off) { _ in timer.set(nil) }] +
                 SleepTimer.choices.map { choice in
                     UIAction(title: choice.label, state: timer.choice == choice ? .on : .off) { _ in timer.set(choice) }
                 }
-            let menu = UIMenu(title: timer.status ?? "Sleep timer", image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
+            let menu = UIMenu(title: timer.status ?? tr("Sleep timer"), image: UIImage(systemName: "moon.zzz"), options: .singleSelection, children: rows)
             controller.transportBarCustomMenuItems = [menu]
         }
 

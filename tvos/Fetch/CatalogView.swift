@@ -12,6 +12,9 @@ struct CatalogView: View {
     @State private var error: String?
     @State private var loading = false
     @State private var reachedEnd = false
+    /// The last load stopped after its few pages of only hidden titles, before the catalog's end:
+    /// no poster is left to load more as it shows, so a button does.
+    @State private var stalled = false
     @State private var genres: CatalogGenres?
     /// The genre shown; nil for the catalog as Home shows it.
     @State private var genre: String?
@@ -55,6 +58,9 @@ struct CatalogView: View {
             }
             if let error {
                 MessageView(message: error) { Task { await loadMore() } }
+            } else if stalled && !loading && !reachedEnd {
+                Button("Load more") { Task { await loadMore() } }
+                    .padding()
             }
         }
         .navigationTitle(catalog.name)
@@ -104,6 +110,7 @@ struct CatalogView: View {
         titles = []
         fetched = 0
         reachedEnd = false
+        stalled = false
         error = nil
         loading = false
         Task { await loadMore() }
@@ -114,6 +121,7 @@ struct CatalogView: View {
         let started = generation
         loading = true
         error = nil
+        stalled = false
         defer { if started == generation { loading = false } }
         do {
             // A page the profile's limits hid entirely isn't the end: go on to the next one,
@@ -139,6 +147,7 @@ struct CatalogView: View {
                 // A page of only hidden titles goes on to the next, as one the limits hid.
                 if !visible(fresh).isEmpty { return }
             }
+            stalled = true
         } catch is CancellationError {
             return
         } catch {

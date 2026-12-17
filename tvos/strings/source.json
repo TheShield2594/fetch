@@ -77,6 +77,7 @@
   "Libraries": "Section heading: a media server's libraries",
   "License texts": "Section heading",
   "Lists": "Button opening the profile's lists",
+  "Load more": "A button under a catalog's grid when a few pages in a row held only hidden titles",
   "Loading tracks…": "",
   "Loading your addons…": "",
   "Mark %@ unwatched": "Button; %@ is a season's name, such as \"Season 1\"",

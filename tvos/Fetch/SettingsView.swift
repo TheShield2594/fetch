@@ -89,7 +89,8 @@ private struct HiddenTitlesSection: View {
             if titles.isEmpty {
                 Text("Nothing hidden").foregroundStyle(.secondary)
             }
-            ForEach(titles, id: \.ids) { title in
+            // A movie and a series can share ids: the kind keeps their rows apart.
+            ForEach(titles.map { ($0.type + " " + $0.ids.joined(separator: ","), $0) }, id: \.0) { _, title in
                 Button {
                     store.restore(title)
                 } label: {

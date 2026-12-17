@@ -125,9 +125,11 @@ struct HomeView: View {
 
     /// The filters worth offering for what Home holds (none with only one kind of title).
     private func availableFilters(approved: [MetaSummary]) -> [String] {
-        let types = HomeFilter.shared.rowTypes(rows: allRows)
-            + store.continueWatching.map(\.contentType)
-            + approved.map(\.type)
+        var types: [String] = HomeFilter.shared.rowTypes(rows: allRows)
+        types += store.continueWatching.map(\.contentType)
+        types += approved.map(\.type)
+        // A suggested movie on a Home of shows is a second kind of title too.
+        types += suggestionRows.flatMap { row in row.items.map(\.meta.type) }
         return HomeFilter.shared.available(types: types)
     }
 

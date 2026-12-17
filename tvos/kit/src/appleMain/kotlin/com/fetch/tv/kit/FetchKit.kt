@@ -2387,7 +2387,8 @@ class FetchKit internal constructor(
                 }
                 SuggestedTitle(meta, kind, name)
             }
-            if (shown.isEmpty()) null else SuggestionRow(seed.contentId, seed.name, shown)
+            // As few as Home would show after these filters makes no row, as before them.
+            if (shown.size < TmdbBecauseYouWatched.MIN_ITEMS) null else SuggestionRow(seed.contentId, seed.name, shown)
         }
     }
 

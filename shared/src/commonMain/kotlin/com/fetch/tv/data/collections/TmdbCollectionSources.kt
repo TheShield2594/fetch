@@ -1,6 +1,8 @@
-package com.fetch.desktop.tmdb
+package com.fetch.tv.data.collections
 
-import com.fetch.desktop.collections.SourcePage
+import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.tmdb.TmdbCertifications
+import com.fetch.tv.data.tmdb.tmdbGet
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
@@ -8,10 +10,55 @@ import com.fetch.tv.domain.model.TmdbCollectionMediaType
 import com.fetch.tv.domain.model.TmdbCollectionSort
 import com.fetch.tv.domain.model.TmdbCollectionSource
 import com.fetch.tv.domain.model.TmdbCollectionSourceType
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.time.LocalDate
+
+/** One page of a collection folder source's titles. */
+data class SourcePage(val items: List<MetaPreview>, val hasMore: Boolean)
+
+/** TMDB as [TmdbCollectionSources] reads it: any GET with the key; null on 404 or with no key. */
+interface TmdbRawSource {
+    val hasKey: Boolean
+
+    suspend fun rawGet(segments: List<String>, query: List<Pair<String, String>>): String?
+}
+
+/**
+ * [TmdbRawSource] over [HttpTransport], with the profile's TMDB key ([apiKey]: an API key or a
+ * read access token), as the Apple TV reads it.
+ */
+class TmdbHttpSource(
+    private val http: HttpTransport,
+    private val apiKey: () -> String?,
+    private val baseUrl: String = TmdbCertifications.DEFAULT_BASE_URL
+) : TmdbRawSource {
+    override val hasKey: Boolean get() = !apiKey()?.trim().isNullOrEmpty()
+
+    override suspend fun rawGet(segments: List<String>, query: List<Pair<String, String>>): String? {
+        val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val path = segments.joinToString("/") { TmdbCertifications.encode(it) }
+        val params = query.joinToString("&") { (name, value) -> "${TmdbCertifications.encode(name)}=${TmdbCertifications.encode(value)}" }
+        return tmdbGet(http, baseUrl, key, path, params.takeIf { it.isNotEmpty() })
+    }
+}
+
+/** A TMDB image at [size] (`w500`, `original`…); null without a path. */
+fun tmdbImage(path: String?, size: String): String? = path?.takeIf { it.isNotBlank() }?.let { TMDB_IMAGE_BASE + size + it }
+
+private const val TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/"
+
+/** The TV's normalization of a language for TMDB: `pt-br` → `pt-BR`, `es-419` (unknown to TMDB) → `es-MX`. */
+fun normalizeTmdbLanguage(language: String?): String {
+    val raw = language?.trim()?.takeIf { it.isNotBlank() }?.replace('_', '-') ?: return "en"
+    val parts = raw.split('-')
+    val normalized = if (parts.size == 2) "${parts[0].lowercase()}-${parts[1].uppercase()}" else raw.lowercase()
+    return if (normalized == "es-419") "es-MX" else normalized
+}
 
 /** A search hit in the collection editor's TMDB pickers. */
 data class TmdbSearchHit(val id: Int, val name: String, val subtitle: String? = null, val image: String? = null)
@@ -24,11 +71,14 @@ data class TmdbSourceMetadata(val title: String?, val coverImageUrl: String?)
  * lists and discover (company, network, filters) page through TMDB; a movie collection and a
  * person's or director's credits come whole. Items carry `tmdb:<id>` ids, as on TV.
  */
-class TmdbCollectionSources(private val client: TmdbClient, private val today: () -> LocalDate = LocalDate::now) {
+class TmdbCollectionSources(
+    private val client: TmdbRawSource,
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+) {
 
     suspend fun resolve(source: TmdbCollectionSource, page: Int, language: String): SourcePage {
         if (!client.hasKey) error("Add a TMDB API key in Settings › TMDB to load TMDB sources.")
-        val lang = TmdbClient.normalizeLanguage(language)
+        val lang = normalizeTmdbLanguage(language)
         return when (source.sourceType) {
             TmdbCollectionSourceType.LIST -> list(source, page, lang)
             TmdbCollectionSourceType.COLLECTION -> collection(source, lang)
@@ -84,17 +134,17 @@ class TmdbCollectionSources(private val client: TmdbClient, private val today: (
     // --- The editor's pickers ---
 
     suspend fun searchCompanies(query: String): List<TmdbSearchHit> = search("company", query) {
-        it.name?.let { n -> TmdbSearchHit(it.id, n, it.originCountry, TmdbClient.image(it.logoPath, "w300")) }
+        it.name?.let { n -> TmdbSearchHit(it.id, n, it.originCountry, tmdbImage(it.logoPath, "w300")) }
     }
 
     suspend fun searchCollections(query: String, language: String): List<TmdbSearchHit> =
-        search("collection", query, "language" to TmdbClient.normalizeLanguage(language)) {
-            it.name?.let { n -> TmdbSearchHit(it.id, n, null, TmdbClient.image(it.posterPath, "w185")) }
+        search("collection", query, "language" to normalizeTmdbLanguage(language)) {
+            it.name?.let { n -> TmdbSearchHit(it.id, n, null, tmdbImage(it.posterPath, "w185")) }
         }
 
     suspend fun searchPeople(query: String, language: String): List<TmdbSearchHit> =
-        search("person", query, "language" to TmdbClient.normalizeLanguage(language)) {
-            it.name?.let { n -> TmdbSearchHit(it.id, n, it.knownForDepartment, TmdbClient.image(it.profilePath, "w185")) }
+        search("person", query, "language" to normalizeTmdbLanguage(language)) {
+            it.name?.let { n -> TmdbSearchHit(it.id, n, it.knownForDepartment, tmdbImage(it.profilePath, "w185")) }
         }
 
     suspend fun searchKeywords(query: String): List<TmdbSearchHit> = search("keyword", query) {
@@ -103,23 +153,23 @@ class TmdbCollectionSources(private val client: TmdbClient, private val today: (
 
     /** TMDB's genres for movies or shows, id to name. */
     suspend fun genres(mediaType: TmdbCollectionMediaType, language: String): Map<Int, String> =
-        get(listOf("genre", mediaType.value, "list"), "language" to TmdbClient.normalizeLanguage(language))
+        get(listOf("genre", mediaType.value, "list"), "language" to normalizeTmdbLanguage(language))
             ?.decode<CsGenresDto>()?.genres.orEmpty().filter { it.name != null }.associate { it.id to it.name!! }
 
     /** The title and cover a source of [type] with [id] brings to its folder. */
     suspend fun metadata(type: TmdbCollectionSourceType, id: Int, language: String): TmdbSourceMetadata? {
-        val lang = TmdbClient.normalizeLanguage(language)
+        val lang = normalizeTmdbLanguage(language)
         return when (type) {
             TmdbCollectionSourceType.LIST -> get(listOf("list", id.toString()), "language" to lang)?.decode<CsListDto>()
                 ?.let { TmdbSourceMetadata(it.name?.takeIf { n -> n.isNotBlank() }, null) }
             TmdbCollectionSourceType.COLLECTION -> get(listOf("collection", id.toString()), "language" to lang)?.decode<CsCollectionDto>()
-                ?.let { TmdbSourceMetadata(it.name, TmdbClient.image(it.posterPath, "w500") ?: TmdbClient.image(it.backdropPath, "w1280")) }
+                ?.let { TmdbSourceMetadata(it.name, tmdbImage(it.posterPath, "w500") ?: tmdbImage(it.backdropPath, "w1280")) }
             TmdbCollectionSourceType.COMPANY -> get(listOf("company", id.toString()))?.decode<CsNamedDto>()
-                ?.let { TmdbSourceMetadata(it.name, TmdbClient.image(it.logoPath, "w500")) }
+                ?.let { TmdbSourceMetadata(it.name, tmdbImage(it.logoPath, "w500")) }
             TmdbCollectionSourceType.NETWORK -> get(listOf("network", id.toString()))?.decode<CsNamedDto>()
-                ?.let { TmdbSourceMetadata(it.name, TmdbClient.image(it.logoPath, "w500")) }
+                ?.let { TmdbSourceMetadata(it.name, tmdbImage(it.logoPath, "w500")) }
             TmdbCollectionSourceType.PERSON, TmdbCollectionSourceType.DIRECTOR -> get(listOf("person", id.toString()), "language" to lang)?.decode<CsNamedDto>()
-                ?.let { TmdbSourceMetadata(it.name, TmdbClient.image(it.profilePath, "w500")) }
+                ?.let { TmdbSourceMetadata(it.name, tmdbImage(it.profilePath, "w500")) }
             TmdbCollectionSourceType.DISCOVER -> null
         }
     }
@@ -138,7 +188,7 @@ class TmdbCollectionSources(private val client: TmdbClient, private val today: (
         if (id <= 0) return null
         val series = mediaType == TmdbCollectionMediaType.TV
         val date = (if (series) firstAirDate ?: releaseDate else releaseDate ?: firstAirDate)?.takeIf { it.isNotBlank() }
-        val poster = TmdbClient.image(posterPath, "w500") ?: TmdbClient.image(backdropPath, "w780")
+        val poster = tmdbImage(posterPath, "w500") ?: tmdbImage(backdropPath, "w780")
         return MetaPreview(
             id = "tmdb:$id",
             type = if (series) ContentType.SERIES else ContentType.MOVIE,
@@ -146,7 +196,7 @@ class TmdbCollectionSources(private val client: TmdbClient, private val today: (
             name = name,
             poster = poster,
             posterShape = PosterShape.POSTER,
-            background = TmdbClient.image(backdropPath, "w1280"),
+            background = tmdbImage(backdropPath, "w1280"),
             logo = null,
             description = overview?.takeIf { it.isNotBlank() },
             releaseInfo = date?.take(4),
@@ -154,7 +204,7 @@ class TmdbCollectionSources(private val client: TmdbClient, private val today: (
             genres = emptyList(),
             released = date,
             voteCount = voteCount,
-            landscapePoster = TmdbClient.image(backdropPath, "w780"),
+            landscapePoster = tmdbImage(backdropPath, "w780"),
             rawPosterUrl = poster
         )
     }

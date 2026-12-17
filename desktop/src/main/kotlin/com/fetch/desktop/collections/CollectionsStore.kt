@@ -4,6 +4,7 @@ import com.fetch.tv.domain.model.Collection
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import com.fetch.tv.data.collections.CollectionsCodec
 
 /** A profile's collections, kept in `collections.json` in the TV's JSON format. */
 class CollectionsStore(private val file: File) {

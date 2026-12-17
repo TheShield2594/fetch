@@ -120,6 +120,24 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.time.Instant
+import com.fetch.tv.data.collections.CollectionSources
+import com.fetch.tv.data.collections.CollectionsCodec
+import com.fetch.tv.data.collections.SourcePage
+import com.fetch.tv.data.collections.TmdbCollectionSources
+import com.fetch.tv.data.collections.TmdbHttpSource
+import com.fetch.tv.data.tracking.TraktListPage
+import com.fetch.tv.domain.model.AddonCatalogCollectionSource
+import com.fetch.tv.domain.model.Collection as FetchCollection
+import com.fetch.tv.domain.model.CollectionFolder
+import com.fetch.tv.domain.model.CollectionSource
+import com.fetch.tv.domain.model.FetchListCollectionSource
+import com.fetch.tv.domain.model.LocalListCollectionSource
+import com.fetch.tv.domain.model.TmdbCollectionMediaType
+import com.fetch.tv.domain.model.TmdbCollectionSource
+import com.fetch.tv.domain.model.TraktCollectionSource
+import com.fetch.tv.domain.model.TraktListSort
+import com.fetch.tv.domain.model.TraktSortHow
+import com.fetch.tv.domain.model.skipStep
 
 /** A request in flight; cancel it when its screen goes away. (Not "Cancellable": Combine has one.) */
 class FetchRequest internal constructor(private val job: Job) {
@@ -1542,6 +1560,117 @@ class FetchKit internal constructor(
         return inARow < cap
     }
 
+    // --- Collections ---
+
+    /** The collections last read for each profile slot, for their folders' tabs and titles. */
+    private val collectionsBySlot = HashMap<Int, List<FetchCollection>>()
+
+    /** Addons a collection names by address that aren't installed, read once. */
+    private val collectionAddons = HashMap<String, Addon>()
+
+    private val tmdbCollections = TmdbCollectionSources(TmdbHttpSource(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) }))
+
+    /**
+     * The profile's collections on the Fetch website, as the Android TV shows them on Home:
+     * pinned ones first. None while unpaired.
+     */
+    fun collections(completion: (List<CollectionSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val profileId = account.knownProfileId(slot) ?: return@run emptyList()
+        val body = account.client.collections(profileId, account.profileToken(profileId))
+        val list = orderCollections(CollectionsCodec.parse(body.collections))
+        collectionsBySlot[slot] = list
+        list.map { it.toSummary() }
+    }
+
+    private fun folder(collectionId: String, folderId: String): Pair<FetchCollection, CollectionFolder>? {
+        val collection = collectionsBySlot[currentSlot]?.firstOrNull { it.id == collectionId } ?: return null
+        return collection.folders.firstOrNull { it.id == folderId }?.let { collection to it }
+    }
+
+    /** A folder's tabs, from the collections last read; none when it's gone. */
+    fun folderTabs(collectionId: String, folderId: String): List<FolderTabSummary> {
+        val (collection, folder) = folder(collectionId, folderId) ?: return emptyList()
+        return folderTabs(collection, folder, installed.values.toList())
+    }
+
+    /**
+     * A page ([page] from 1) of a folder tab's titles ([tab] a source's index, or -1 for "All":
+     * each source's first page in turn, as on TV), with what the profile may not see left out.
+     * TMDB sources come in [language].
+     */
+    fun folderPage(
+        collectionId: String,
+        folderId: String,
+        tab: Int,
+        page: Int,
+        language: String,
+        completion: (FolderPage?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val (_, folder) = folder(collectionId, folderId) ?: error("This folder is no longer in your collections.")
+        val loaded = if (tab < 0) {
+            if (page > 1) return@run FolderPage(emptyList(), false)
+            val pages = coroutineScope {
+                folder.sources.map { source -> async { orNone { loadSource(slot, source, 1, language).items } } }.awaitAll()
+            }
+            SourcePage(CollectionSources.roundRobin(pages), hasMore = false)
+        } else {
+            val source = folder.sources.getOrNull(tab) ?: error("This folder is no longer in your collections.")
+            loadSource(slot, source, page, language)
+        }
+        FolderPage(parental.filter(loaded.items, limits()) { it.toRef() }.map { it.toSummary() }, loaded.hasMore)
+    }
+
+    /** One page of a folder source, read as the desktop's `CollectionSourceResolver` reads it. */
+    private suspend fun loadSource(slot: Int, source: CollectionSource, page: Int, language: String): SourcePage = when (source) {
+        is AddonCatalogCollectionSource -> {
+            val (addon, catalog) = CollectionSources.findCatalog(installed.values.toList(), source) ?: run {
+                val url = source.addonUrl ?: error(COLLECTION_ADDON_MISSING)
+                val remote = collectionAddons[url] ?: addons.fetchAddon(url).also { collectionAddons[url] = it }
+                CollectionSources.findCatalog(listOf(remote), source) ?: error("The addon no longer has this catalog.")
+            }
+            val canPage = catalog.supportsExtra("skip")
+            if (page > 1 && !canPage) {
+                SourcePage(emptyList(), false)
+            } else {
+                val items = addons.catalog(addon, catalog, skip = (page - 1) * catalog.skipStep(), extra = CollectionSources.genreExtra(source))
+                SourcePage(items, hasMore = canPage && items.isNotEmpty())
+            }
+        }
+        is TmdbCollectionSource -> tmdbCollections.resolve(source, page, language)
+        is TraktCollectionSource -> {
+            check(trakt.available) { "This build has no Trakt client id" }
+            val series = source.mediaType == TmdbCollectionMediaType.TV
+            val read: suspend (TrackingTokens?) -> TraktListPage = { tokens ->
+                trakt.client.publicListItems(
+                    tokens, source.traktListId.toString(), if (series) "show" else "movie", page, CollectionSources.TRAKT_PAGE_LIMIT,
+                    TraktListSort.normalize(source.sortBy), TraktSortHow.normalize(source.sortHow)
+                )
+            }
+            // A private list of the profile's own needs its sign-in; a public one doesn't.
+            val result = trakt.withTokens(slot) { read(it) } ?: read(null)
+            val items = CollectionSources.traktPreviews(result, series)
+            SourcePage(items, hasMore = page < result.pageCount && items.isNotEmpty())
+        }
+        is FetchListCollectionSource -> {
+            if (page > 1) {
+                SourcePage(emptyList(), false)
+            } else {
+                val profileId = account.knownProfileId(slot) ?: error("Pair with your Fetch website to see its lists")
+                val types = when (source.mediaType) {
+                    TmdbCollectionMediaType.MOVIE -> listOf("movie")
+                    TmdbCollectionMediaType.TV -> listOf("series")
+                    null -> listOf("movie", "series")
+                }
+                val token = account.profileToken(profileId)
+                val items = types.flatMap { account.client.listMetas(profileId, source.listId, it, token) }
+                SourcePage(items.distinctBy { "${it.apiType}:${it.id}" }, hasMore = false)
+            }
+        }
+        is LocalListCollectionSource -> error("This list is kept on another device.")
+    }
+
     // --- Calendar ---
 
     /**
@@ -2079,6 +2208,9 @@ class FetchKit internal constructor(
         const val ROW_TIMEOUT_MS = 15_000L
 
         /** [meta]'s error for a title the open profile may not see. */
+        const val COLLECTION_ADDON_MISSING =
+            "This catalog's addon isn't installed. Install it from Addons, or remove this source from the folder."
+
         /** Shown where the calendar would be, for a profile the Fetch website doesn't have. */
         const val CALENDAR_NOT_PAIRED = "Your calendar lives on the Fetch website"
 

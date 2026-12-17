@@ -9,7 +9,7 @@ import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.desktop.data.LibraryEntry
 import com.fetch.desktop.tmdb.TmdbClient
-import com.fetch.desktop.tmdb.TmdbCollectionSources
+import com.fetch.tv.data.collections.TmdbCollectionSources
 import com.fetch.desktop.tracking.TrackingCredentials
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
@@ -20,6 +20,8 @@ import com.fetch.tv.domain.model.CollectionFolder
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.FetchListCollectionSource
 import com.fetch.tv.domain.model.LocalListCollectionSource
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.TmdbCollectionFilters
 import com.fetch.tv.domain.model.TmdbCollectionMediaType
 import com.fetch.tv.domain.model.TmdbCollectionSort
@@ -37,12 +39,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.nio.file.Files
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class CollectionSourcesTest {
 
     private fun tmdb(http: CollectionsFakeHttp, key: String? = "key") =
-        TmdbCollectionSources(TmdbClient(http.client, apiKey = { key }, baseUrl = "https://tmdb.test/3/".toHttpUrl()), today = { LocalDate.of(2026, 11, 3) })
+        TmdbCollectionSources(TmdbClient(http.client, apiKey = { key }, baseUrl = "https://tmdb.test/3/".toHttpUrl()), today = { LocalDate(2026, 11, 3) })
 
     private fun ok(body: String) = FakeAnswer(200, body)
 
@@ -92,7 +94,7 @@ class CollectionSourcesTest {
         assertFalse(page.hasMore)
 
         val company = TmdbCollectionSources.discoverQuery(
-            TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, "Pixar", 3, TmdbCollectionMediaType.TV), TmdbCollectionMediaType.TV, 1, "en", LocalDate.of(2026, 1, 1)
+            TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, "Pixar", 3, TmdbCollectionMediaType.TV), TmdbCollectionMediaType.TV, 1, "en", LocalDate(2026, 1, 1)
         ).toMap()
         assertEquals("3", company["with_companies"])
         assertNull(company["first_air_date.lte"])
@@ -350,5 +352,17 @@ class CollectionSourcesTest {
         assertEquals("my-list", CollectionEditing.parseTraktList("https://trakt.tv/users/sam/lists/my-list?sort=rank"))
         assertEquals("456", CollectionEditing.parseTraktList("https://trakt.tv/lists/456"))
         assertNull(CollectionEditing.parseTraktList("not a list!"))
+    }
+
+    @Test
+    fun allTabKeepsAMovieAndASeriesThatShareAnId() {
+        fun preview(id: String, type: ContentType) = MetaPreview(
+            id = id, type = type, name = id, poster = null, posterShape = PosterShape.POSTER, background = null,
+            logo = null, description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+        )
+        val movie = preview("tmdb:42", ContentType.MOVIE)
+        val series = preview("tmdb:42", ContentType.SERIES)
+        val merged = CollectionSourceResolver.roundRobin(listOf(listOf(movie, movie), listOf(series)))
+        assertEquals(listOf(movie, series), merged)
     }
 }

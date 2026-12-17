@@ -54,8 +54,8 @@ import com.fetch.desktop.collections.CollectionEditing
 import com.fetch.desktop.collections.CollectionSourceResolver
 import com.fetch.desktop.collections.MediaChoice
 import com.fetch.desktop.collections.PickableCatalog
-import com.fetch.desktop.tmdb.TmdbCollectionSources
-import com.fetch.desktop.tmdb.TmdbSearchHit
+import com.fetch.tv.data.collections.TmdbCollectionSources
+import com.fetch.tv.data.collections.TmdbSearchHit
 import com.fetch.tv.domain.model.AddonCatalogCollectionSource
 import com.fetch.tv.domain.model.Collection
 import com.fetch.tv.domain.model.CollectionFolder

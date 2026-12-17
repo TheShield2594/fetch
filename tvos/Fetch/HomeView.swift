@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var traktRows: [CatalogRow] = []
     @State private var mdbListRows: [CatalogRow] = []
     @State private var serverRows: [CatalogRow] = []
+    @State private var collections: [CollectionSummary] = []
     @State private var error: String?
     @State private var loading = false
 
@@ -40,6 +41,10 @@ struct HomeView: View {
                             }
                         }
                     }
+                    // The profile's collections from the website: pinned ones above the catalogs.
+                    ForEach(collections.filter(\.pinned), id: \.id) { collection in
+                        CollectionRow(collection: collection)
+                    }
                     ForEach(traktRows + mdbListRows + serverRows + rows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
@@ -52,6 +57,9 @@ struct HomeView: View {
                                 Text("View all")
                             }
                         }
+                    }
+                    ForEach(collections.filter { !$0.pinned }, id: \.id) { collection in
+                        CollectionRow(collection: collection)
                     }
                     if loading && rows.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(60)
@@ -71,6 +79,7 @@ struct HomeView: View {
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: store.mediaServersVersion) { await loadServers() }
+        .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)") { await loadCollections() }
         .onAppear {
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
@@ -113,6 +122,14 @@ struct HomeView: View {
         // What was playing on the servers joins Continue Watching, as on the desktop.
         if (try? await store.kit.mergeServerResume()) == true {
             store.refreshProgress()
+        }
+    }
+
+    /// Collections fail quietly: Home still has the rest.
+    private func loadCollections() async {
+        guard store.phase == .ready else { return }
+        if let loaded = try? await store.kit.loadCollections() {
+            collections = loaded
         }
     }
 

@@ -224,6 +224,17 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Home's Ready tonight row: watchlist movies whose Best match starts at once.
+    func loadReadyTonight(continueWatching: [ProgressSummary]) async throws -> [MetaSummary] {
+        try await bridge { completion in self.readyTonight(continueWatching: continueWatching, completion: completion) }
+    }
+
+    /// Asks the addons about a few titles in the background (see `FetchKit.checkReady`); true when it asked about any.
+    func runReadyCheck(continueWatching: [ProgressSummary]) async throws -> Bool {
+        let asked: KotlinBoolean = try await bridge { completion in self.checkReady(continueWatching: continueWatching, completion: completion) }
+        return asked.boolValue
+    }
+
     /// Chooses Home's filter (see `FetchKit.setHomeFilter`): true once the website has it.
     func saveHomeFilter(_ filter: String) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.setHomeFilter(filter: filter, completion: completion) }

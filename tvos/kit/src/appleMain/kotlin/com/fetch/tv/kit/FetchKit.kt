@@ -73,6 +73,8 @@ import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
+import com.fetch.tv.core.home.BestMatchPick
+import com.fetch.tv.core.home.ReadyRules
 import com.fetch.tv.core.home.SpotlightRules
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
@@ -1541,37 +1543,137 @@ class FetchKit internal constructor(
     fun streams(type: String, videoId: String, onAnswer: (AddonStreams) -> Unit, onDone: () -> Unit): FetchRequest =
         FetchRequest(scope.launch {
             val slot = currentSlot
-            val filters = badgeMatcher.filtersFor(badgeSettings().rules)
-            // A title only on a media server plays from there alone.
-            if (ServerItemRef.isServerId(videoId)) {
-                val answer = try {
-                    servers.streamsForItem(slot, videoId)?.let { (label, streams) -> AddonStreams(label, streams.map { it.toSummary(filters) }, null) }
-                        ?: AddonStreams("Media server", emptyList(), "Its media server is no longer signed in")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    AddonStreams("Media server", emptyList(), e.message ?: "Couldn't reach the server")
-                }
-                onAnswer(answer)
-                onDone()
-                return@launch
-            }
-            val askable = installed.values.filter { it.supportsResource("stream", type, videoId) }
-            // The profile's own servers are asked at once with the addons; each answers as one.
-            val meta = metas[videoId.substringBefore(':')] ?: metas.values.firstOrNull { m -> m.videos.any { it.id == videoId } }
-            val year = meta?.releaseInfo?.take(4)?.toIntOrNull()
-            coroutineScope {
-                launch {
-                    servers.streams(slot, type, videoId, meta?.name, year) { account, streams, error ->
-                        onAnswer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
-                    }
-                }
-                addons.streamsAsAnswered(askable, type, videoId).collect { result ->
-                    onAnswer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
-                }
-            }
+            val answers = askStreams(slot, type, videoId, onAnswer)
+            // What Play best match would start, kept for Home's ready dot and Ready tonight.
+            if (slot == currentSlot && !ServerItemRef.isServerId(videoId)) rememberBestMatch(slot, type, videoId, rankSources(answers).best)
             onDone()
         })
+
+    /** Asks the addons (and the profile's servers) for [videoId]'s sources, passing each answer on; all of them once done. */
+    private suspend fun askStreams(slot: Int, type: String, videoId: String, onAnswer: (AddonStreams) -> Unit): List<AddonStreams> {
+        val answers = mutableListOf<AddonStreams>()
+        val answer: (AddonStreams) -> Unit = { answers += it; onAnswer(it) }
+        val filters = badgeMatcher.filtersFor(badgeSettings().rules)
+        // A title only on a media server plays from there alone.
+        if (ServerItemRef.isServerId(videoId)) {
+            answer(try {
+                servers.streamsForItem(slot, videoId)?.let { (label, streams) -> AddonStreams(label, streams.map { it.toSummary(filters) }, null) }
+                    ?: AddonStreams("Media server", emptyList(), "Its media server is no longer signed in")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AddonStreams("Media server", emptyList(), e.message ?: "Couldn't reach the server")
+            })
+            return answers
+        }
+        val askable = installed.values.filter { it.supportsResource("stream", type, videoId) }
+        // The profile's own servers are asked at once with the addons; each answers as one.
+        val meta = metas[videoId.substringBefore(':')] ?: metas.values.firstOrNull { m -> m.videos.any { it.id == videoId } }
+        val year = meta?.releaseInfo?.take(4)?.toIntOrNull()
+        coroutineScope {
+            launch {
+                servers.streams(slot, type, videoId, meta?.name, year) { account, streams, error ->
+                    answer(AddonStreams(servers.label(account), streams.map { it.toSummary(filters) }, error))
+                }
+            }
+            addons.streamsAsAnswered(askable, type, videoId).collect { result ->
+                answer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
+            }
+        }
+        return answers
+    }
+
+    // --- Ready tonight: the Best match kept per video ---
+
+    private fun bestMatchPicks(slot: Int): Map<String, BestMatchPick> =
+        ReadyRules.decode(files.read(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE))
+
+    /** Keeps [best] as [videoId]'s Best match (a playable source only), as the Android TV does after a lookup. */
+    private fun rememberBestMatch(slot: Int, type: String, videoId: String, best: StreamSummary?) {
+        if (best?.url == null) return
+        val pick = BestMatchPick(best.chips.filter { it != CACHED_CHIP }.take(4), CACHED_CHIP in best.chips, now())
+        val merged = ReadyRules.merge(bestMatchPicks(slot), ReadyRules.key(type, videoId), pick) ?: return
+        files.write(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE, ReadyRules.encode(merged))
+    }
+
+    /** How long Continue Watching must stay unchanged before Home's background ready check starts. */
+    val readyCheckSettleMs: Long get() = ReadyRules.CHECK_SETTLE_MS
+
+    /** How often Home reads readiness again, so a pick past its day loses its dot. */
+    val readyRefreshMs: Long get() = ReadyRules.REFRESH_MS
+
+    /** The key Home matches a card against [readyKeys] with. */
+    fun bestMatchKey(type: String, videoId: String): String = ReadyRules.key(type, videoId)
+
+    /** The videos whose Best match is a cached copy confirmed in the last day: they start at once. */
+    fun readyKeys(): List<String> = ReadyRules.readyKeys(bestMatchPicks(currentSlot), now()).toList()
+
+    /** When each "slot|profile|key" was last asked about in the background, found or not; kept while the app runs. */
+    private val readyAttempts = HashMap<String, Long>()
+    private val readyCheckLock = Mutex()
+
+    /**
+     * The Ready tonight row: the profile's watchlist movies (newest first) whose Best match is
+     * ready, without those in [continueWatching], which carry the dot instead.
+     */
+    fun readyTonight(continueWatching: List<ProgressSummary>, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val ready = ReadyRules.readyKeys(bestMatchPicks(slot), now())
+        val except = continueWatching.map { ReadyRules.key(it.contentType, it.videoId) }.toSet()
+        ReadyRules.readyTonight(readyWatchlistMovies(), { ReadyRules.key("movie", it.id) }, ready, except)
+    }
+
+    /**
+     * Asks the addons, one title at a time, about a few of [continueWatching] and then the
+     * watchlist movies, so their Best match stays fresh (the Android TV's `HomeReadyChecker`).
+     * Titles confirmed or asked about in the last twelve hours wait; at most six a call, each
+     * given a minute. True when it asked about any. Only one check runs at a time.
+     */
+    fun checkReady(continueWatching: List<ProgressSummary>, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!readyCheckLock.tryLock()) return@run false
+        try {
+            val slot = currentSlot
+            val prefix = "$slot|${account.knownProfileId(slot)}|"
+            val requests = continueWatching.map { ReadyRules.Request(ReadyRules.key(it.contentType, it.videoId), it.contentType, it.videoId) } +
+                readyWatchlistMovies().map { ReadyRules.Request(ReadyRules.key("movie", it.id), "movie", it.id) }
+            val attempts = readyAttempts.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+            val due = ReadyRules.candidates(requests.filterNot { ServerItemRef.isServerId(it.videoId) }, bestMatchPicks(slot), attempts, now())
+            for (request in due) {
+                if (slot != currentSlot) break
+                val answers = withTimeoutOrNull(ReadyRules.LOOKUP_TIMEOUT_MS) { askStreams(slot, request.type, request.videoId) {} }
+                if (answers != null && slot == currentSlot) rememberBestMatch(slot, request.type, request.videoId, rankSources(answers).best)
+                // Counted once the lookup ends, found or not: leaving Home mid-lookup doesn't skip the title.
+                readyAttempts[prefix + request.key] = now()
+            }
+            due.isNotEmpty()
+        } finally {
+            readyCheckLock.unlock()
+        }
+    }
+
+    /**
+     * Movies on the profile's watchlist, newest first, at most twenty: Trakt's while connected,
+     * else MDBList's, else the Fetch website's watchlist. Shows are left out: which episode to
+     * start isn't known until they're in Continue Watching.
+     */
+    private suspend fun readyWatchlistMovies(): List<MetaSummary> {
+        val slot = currentSlot
+        val movies: List<MetaSummary> = traktShelf.get(force = false)?.let { shelf ->
+            shelf.watchlist.filter { it.type == TrackedItem.TYPE_MOVIE }.sortedByDescending { it.addedAtEpochMs ?: 0L }
+                .map { MetaSummary(it.imdbId, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdbId), it.year?.toString()) }
+        } ?: mdbListShelf.get(force = false)?.let { shelf ->
+            shelf.watchlist.filter { it.type == "movie" && it.imdb != null }.sortedByDescending { it.listedAt }
+                .map { MetaSummary(it.imdb!!, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdb!!), it.year?.toString()) }
+        } ?: account.knownProfileId(slot)?.let { profileId ->
+            val token = account.profileToken(profileId)
+            val watchlist = orNone { account.client.lists(profileId, token) }.firstOrNull { it.kind == "watchlist" } ?: return@let null
+            orNone { account.client.listItems(profileId, token, watchlist.id) }
+                .filterNot { TmdbCertifications.isSeries(it.type) }
+                .sortedByDescending { it.addedAt?.let(::parseIsoInstantMillis) ?: 0L }
+                .map { MetaSummary(it.imdbId, "movie", it.title ?: it.metadata?.name ?: "", it.metadata?.poster ?: metahubPoster(it.imdbId), it.metadata?.year?.toString()) }
+        } ?: emptyList()
+        return parental.filter(movies.filter { it.id.isNotBlank() }.take(ReadyRules.WATCHLIST_MAX_MOVIES), limits()) { TitleRef(it.id, it.type) }
+    }
 
     /**
      * [answers] (what [streams] has passed on so far) in one list, best first by the profile's
@@ -3551,6 +3653,9 @@ class FetchKit internal constructor(
         /** Home's filter, on this device, for a profile the website doesn't have. */
         const val HOME_FILTER_FILE = "home-filter.txt"
         const val QUEUE_FILE = "episode-queue.json"
+        /** The Best match kept per video (the Android TV's Best match cache), for Ready tonight. */
+        const val BEST_MATCH_FILE = "best-match.json"
+        private const val CACHED_CHIP = "Cached"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

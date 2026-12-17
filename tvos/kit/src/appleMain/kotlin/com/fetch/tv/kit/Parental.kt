@@ -47,12 +47,15 @@ internal class ProfileLimits(val restriction: ContentRestriction, val rules: Kid
     }
 }
 
-/** A title to check: its own [rating] and [country] when its source gave them, and its IMDb id. */
+/**
+ * A title to check: its own [rating] when its source gave one, and its IMDb id. The rating is
+ * read by its label alone, as the Android TV reads it: the `country` an addon lists is where
+ * the title was made, not whose rating it is.
+ */
 internal data class TitleRef(
     val id: String,
     val type: String,
     val rating: String? = null,
-    val country: String? = null,
     val imdbId: String? = null
 ) {
     /** The IMDb id TMDB is asked about; null for a title without one. */
@@ -62,7 +65,7 @@ internal data class TitleRef(
     val key: String? get() = imdb?.let { "${if (TmdbCertifications.isSeries(type)) "series" else "movie"}:$it" }
 }
 
-internal fun MetaPreview.toRef() = TitleRef(id, rawType, ageRating, country, imdbId)
+internal fun MetaPreview.toRef() = TitleRef(id, rawType, ageRating, imdbId)
 
 internal fun MetaSummary.toRef() = TitleRef(id, type)
 
@@ -115,8 +118,8 @@ internal class ParentalGate(
         if (rules?.approvedTitlesOnly == true) return false
         val restriction = limits.restriction
         if (!restriction.isRestricted) return true
-        if (ContentCertifications.levelOf(ref.rating, ref.country) != null) {
-            return restriction.allowsCertification(ref.rating, ref.country)
+        if (ContentCertifications.levelOf(ref.rating) != null) {
+            return restriction.allowsCertification(ref.rating)
         }
         val known = known(ref) ?: return null
         return restriction.allowsCertification(known.rating, known.country)
@@ -145,12 +148,18 @@ internal class ParentalGate(
         }
     }
 
-    /** The rating known for [ref]: TMDB's, or unrated for a title TMDB can't be asked about. */
+    /**
+     * The rating known for [ref]: TMDB's, or unrated for a title TMDB can't be asked about. One
+     * kept longer than [CACHE_TTL_MS] isn't known any more: it is looked up again, and until
+     * then the title is treated as one not yet looked up.
+     */
     private fun known(ref: TitleRef): CachedCertification? {
         val key = ref.key ?: return UNRATED
         if (!tmdb.isConfigured) return UNRATED
         val cached = cache[key] ?: return null
-        return cached.takeIf { now() - it.savedAt < CACHE_TTL_MS } ?: cached.also { lookup(ref) }
+        if (now() - cached.savedAt < CACHE_TTL_MS) return cached
+        lookup(ref)
+        return null
     }
 
     /** Starts (or joins) the TMDB lookup for [ref]; null when there is nothing to look up now. */

@@ -37,8 +37,8 @@ class ParentalTest {
         }
     }
 
-    private fun gate(scope: TestScope, tmdb: FakeTmdb, files: MemoryFiles = MemoryFiles(), key: String? = "key") =
-        ParentalGate(scope, files, TmdbCertifications(tmdb.transport, { key }), now = { 1_000L })
+    private fun gate(scope: TestScope, tmdb: FakeTmdb, files: MemoryFiles = MemoryFiles(), key: String? = "key", now: () -> Long = { 1_000L }) =
+        ParentalGate(scope, files, TmdbCertifications(tmdb.transport, { key }), now = now)
 
     @Test
     fun `titles over the limit are hidden by TMDB's rating - and unrated ones by the profile's choice`() = runTest {
@@ -57,6 +57,37 @@ class ParentalTest {
         val items = listOf(TitleRef("tt9", "movie", rating = "G"), TitleRef("tt8", "movie", rating = "R"))
         assertEquals(listOf("tt9"), gate.filter(items, pg) { it }.map { it.id })
         assertEquals(0, tmdb.calls)
+    }
+
+    @Test
+    fun `an addon's rating counts whatever country the addon lists`() = runTest {
+        val tmdb = FakeTmdb()
+        val gate = gate(this, tmdb)
+        val preview = com.fetch.tv.domain.model.MetaPreview(
+            id = "tt9", type = com.fetch.tv.domain.model.ContentType.MOVIE, name = "Nine", poster = null,
+            posterShape = com.fetch.tv.domain.model.PosterShape.POSTER, background = null, logo = null,
+            description = null, releaseInfo = null, imdbRating = null, genres = emptyList(),
+            ageRating = "R", country = "United States"
+        )
+        assertEquals(false, gate.decide(preview.toRef(), pg))
+        assertEquals(0, tmdb.calls)
+    }
+
+    @Test
+    fun `a rating kept past its time is looked up again - and isn't trusted meanwhile`() = runTest {
+        var clock = 1_000L
+        val tmdb = FakeTmdb()
+        val files = MemoryFiles()
+        val cached = """{"titles":{"movie:tt1":{"rating":"G","country":"US","savedAt":1000}}}"""
+        files.write(ParentalGate.CACHE_FILE, cached)
+        val gate = gate(this, tmdb, files, now = { clock })
+        assertEquals(true, gate.decide(TitleRef("tt1", "movie"), pg))
+        clock += ParentalGate.CACHE_TTL_MS
+        assertNull(gate.decide(TitleRef("tt1", "movie"), pg))
+        testScheduler.advanceUntilIdle()
+        // TMDB now rates it PG, which the limit still allows; the fresh rating is what counts.
+        assertEquals(true, gate.decide(TitleRef("tt1", "movie"), pg))
+        assertTrue(tmdb.calls > 0)
     }
 
     @Test

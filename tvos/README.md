@@ -326,8 +326,9 @@ In both players:
   title, from TMDB's recommendations with TMDB and More like this on for the profile (on the
   website), else Trakt's related titles: none you've watched or marked Not interested, and none
   the profile may not see. It shows when the credits start, after a post-credits scene, or at the
-  percentage set on the website (Movie recommendation timing, 96% unless changed; Post-play
-  recommendations turns it off).
+  time set on the website: for a movie, Movie recommendation timing (96% unless changed); for a
+  show's last episode, the next episode threshold, as the Up Next card's. Post-play
+  recommendations turns it off.
   Select opens the suggestions full screen (they open by themselves when the movie ends): Play
   starts the title from its page, Details opens the page, and Next suggestion steps through up to
   four. Menu on the card keeps watching, and the movie then just ends.

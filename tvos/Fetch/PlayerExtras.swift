@@ -204,8 +204,10 @@ final class PlayerExtrasModel: ObservableObject {
                 self?.recommendations = found
             }
         }
+        // Seeking back before the card's time, or a sleep timer set for the title's end, takes it
+        // away until it's due again; only Menu puts it aside for good.
         let due = moment.postPlay && !recommendations.isEmpty && !recommendationsDismissed && !SleepTimer.shared.stopsAtEndOfTitle
-        if due, !recommending { recommending = true }
+        if recommending != due { recommending = due }
     }
 
     /// The card was chosen: the player gives way to the recommendations.

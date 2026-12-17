@@ -18,6 +18,8 @@ struct DetailView: View {
     /// What [playOnLoad] opened, once the title was read.
     @State private var started: ShuffleTarget?
     @State private var startedMovie: MetaDetail?
+    /// [playOnLoad] ran: coming back from the sources page doesn't open them again.
+    @State private var autoStarted = false
     @State private var error: String?
     @State private var season = 0
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
@@ -438,8 +440,8 @@ struct DetailView: View {
         return on ? tr("On %@ Watchlist", service.name) : tr("%@ Watchlist", service.name)
     }
 
-    /// Play, as the page's first button would: a movie's sources; a show's episode in Continue
-    /// Watching, else its first.
+    /// Play, as the page's first button would: a movie's sources; a show's shuffle pick unless
+    /// an episode is part-watched, else its episode in Continue Watching, else its first.
     private func start(_ meta: MetaDetail) {
         guard meta.isSeries else {
             startedMovie = meta
@@ -447,7 +449,9 @@ struct DetailView: View {
         }
         let episodes = meta.seasons.flatMap { $0.episodes }
         let progress = store.continueWatching.first { $0.contentId == meta.id }
-        let episode = progress.flatMap { p in episodes.first { $0.id == p.videoId } }
+        let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
+        let episode = shuffled
+            ?? progress.flatMap { p in episodes.first { $0.id == p.videoId } }
             ?? meta.seasons.first { $0.number != 0 }?.episodes.first
             ?? episodes.first
         if let episode { started = ShuffleTarget(meta: meta, episode: episode) }
@@ -583,7 +587,10 @@ struct DetailView: View {
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {
                 season = index
             }
-            if playOnLoad, started == nil, startedMovie == nil { start(loaded) }
+            if playOnLoad, !autoStarted {
+                autoStarted = true
+                start(loaded)
+            }
         } catch is CancellationError {
             return
         } catch {

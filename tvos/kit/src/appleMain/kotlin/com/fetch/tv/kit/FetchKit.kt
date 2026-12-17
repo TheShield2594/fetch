@@ -2679,7 +2679,7 @@ class FetchKit internal constructor(
                     val type = if (TmdbCertifications.isSeries(seed.contentType)) "series" else "movie"
                     val tmdbId = tmdbIdOf(seed.contentId, type) ?: return@async null
                     val key = "$type:$tmdbId:$language"
-                    val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today)?.also {
+                    val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today, minItems = 1)?.also {
                         if (it.complete && generation == profileGeneration) suggestionCache[key] = it.items
                     }?.items ?: return@async null
                     seed to items
@@ -2724,11 +2724,13 @@ class FetchKit internal constructor(
         val generation = profileGeneration
         val limits = limits()
         val imdb = (meta.imdbId ?: contentId).takeIf { it.startsWith("tt") }
-        val tmdbId = tmdbIdOf(imdb ?: contentId, type)
-        val excluded = setOfNotNull("$type:$contentId", "$type:${meta.id}", imdb?.let { "$type:$it" }, tmdbId?.let { "$type:tmdb:$it" })
+        var tmdbId: Int? = null
+        // The seed's TMDB id is looked up inside the budget, and only when TMDB is asked at all.
         val candidates = withTimeoutOrNull(POST_PLAY_LOOKUP_MS) {
-            tmdbPostPlay(tmdbId, type) ?: traktPostPlay(imdb, type)
+            tmdbPostPlay(imdb ?: contentId, type) { tmdbId = it } ?: traktPostPlay(imdb, type)
         }.orEmpty()
+        val seedTmdb = tmdbId ?: contentId.removePrefix("tmdb:").takeIf { contentId.startsWith("tmdb:") }?.toIntOrNull()
+        val excluded = setOfNotNull("$type:$contentId", "$type:${meta.id}", imdb?.let { "$type:$it" }, seedTmdb?.let { "$type:tmdb:$it" })
         if (generation != profileGeneration) return@run emptyList()
         val approvedByImdb = approvedTmdbIds(limits)
         val allowed = parental.filter(candidates.map { it.meta }, limits) { m ->
@@ -2745,21 +2747,30 @@ class FetchKit internal constructor(
             pool.map { candidate -> async { postPlaySummary(candidate) } }.awaitAll().filterNotNull()
         }
         if (generation != profileGeneration) return@run emptyList()
-        val unwatched = resolved.filter { !isWatched(progress, it.id, it.type) }
+        // Watched or Not interested under any of the title's ids: the addon's, TMDB's or IMDb's.
+        val unwatched = resolved.filter { found ->
+            val ids = found.aliases.map { MetaSummary(it, found.summary.type, found.summary.name, null, null) }
+            ids.none { isWatched(progress, it.id, it.type) } && visibleSuggestions(ids).size == ids.size &&
+                ids.none { "${it.type}:${it.id}".lowercase() in excluded.map(String::lowercase) }
+        }.map { it.summary }
         PostPlayRules.choose(unwatched, { "${it.type}:${it.id}" }, excluded) { it.backdrop != null }
     }
+
+    /** A title for the card, and every id it is known by. */
+    private class PostPlayFound(val summary: PostPlaySummary, val aliases: List<String>)
 
     /** A title the card may offer, before its addon fills it in. */
     private class PostPlayCandidate(val meta: MetaSummary, val backdrop: String?, val overview: String?, val reasonKind: String?, val reasonName: String?)
 
-    private suspend fun tmdbPostPlay(tmdbId: Int?, type: String): List<PostPlayCandidate>? {
+    private suspend fun tmdbPostPlay(seed: String, type: String, seedTmdb: (Int?) -> Unit): List<PostPlayCandidate>? {
         val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
-        if (!settings.enabled || !suggestions.isConfigured || tmdbId == null) return null
+        if (!settings.enabled || !suggestions.isConfigured) return null
+        val tmdbId = tmdbIdOf(seed, type).also(seedTmdb) ?: return null
         val language = TmdbTrailers.normalizeLanguage(settings.language)
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
         val key = "$type:$tmdbId:$language"
         val generation = profileGeneration
-        val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today)?.also {
+        val items = suggestionCache[key] ?: suggestions.suggestions(tmdbId, type, language, today, minItems = 1)?.also {
             if (it.complete && generation == profileGeneration) suggestionCache[key] = it.items
         }?.items ?: return null
         return items.map { item ->
@@ -2776,7 +2787,7 @@ class FetchKit internal constructor(
     }
 
     /** [candidate] with its addon's details; as TMDB or Trakt gave it when no addon answers in time, none when the profile may not see it. */
-    private suspend fun postPlaySummary(candidate: PostPlayCandidate): PostPlaySummary? {
+    private suspend fun postPlaySummary(candidate: PostPlayCandidate): PostPlayFound? {
         val c = candidate.meta
         val meta = try {
             withTimeoutOrNull(POST_PLAY_META_MS) { loadMeta(c.type, c.id) }
@@ -2786,7 +2797,10 @@ class FetchKit internal constructor(
             if (e.message == NOT_ON_PROFILE) return null
             null
         }
-        return PostPlaySummary(
+        // A TMDB title no addon answered for is still checked against its IMDb id.
+        val imdbAlias = meta?.imdbId?.takeIf { it.startsWith("tt") }
+            ?: if (meta?.id?.startsWith("tt") == true) null else imdbOfTmdb(c.id, c.type)
+        val summary = PostPlaySummary(
             id = meta?.id ?: c.id,
             type = c.type,
             name = meta?.name?.takeIf { it.isNotBlank() } ?: c.name,
@@ -2801,6 +2815,19 @@ class FetchKit internal constructor(
             reasonKind = candidate.reasonKind,
             reasonName = candidate.reasonName,
         )
+        return PostPlayFound(summary, listOfNotNull(summary.id, c.id, imdbAlias).distinct())
+    }
+
+    /** IMDb's id for a `tmdb:` [id], in time for the card; null for any other id, or none in time. */
+    private suspend fun imdbOfTmdb(id: String, type: String): String? {
+        val tmdb = id.takeIf { it.startsWith("tmdb:") }?.removePrefix("tmdb:")?.toIntOrNull() ?: return null
+        return try {
+            withTimeoutOrNull(POST_PLAY_META_MS) { people.imdbId(tmdb, type) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun reasonOf(reason: SuggestionReason): Pair<String, String> = when (reason) {

@@ -128,7 +128,7 @@ final class PlayerExtrasModel: ObservableObject {
     /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
     /// so the resume point the player opened with still applies.
     var switchSource: (StreamSummary, Double?) -> Void = { _, _ in }
-    /// The engine has reported a position of a loaded title (a zero after this is a real one).
+    /// Playback of the loaded title has moved on (a zero after this is a real position).
     private var positioned = false
 
     /// The show's seasons, for the player's Episodes panel; empty for a movie.
@@ -193,7 +193,6 @@ final class PlayerExtrasModel: ObservableObject {
     /// which brings back a Skip button that was dismissed or hid itself.
     func update(position: Double, duration: Double, controlsVisible: Bool) {
         guard !advancing, position.isFinite, duration.isFinite else { return }
-        if duration > 0 { positioned = true }
         if SleepTimer.shared.hasExpired {
             SleepTimer.shared.set(nil)
             close()
@@ -202,6 +201,8 @@ final class PlayerExtrasModel: ObservableObject {
         // Forward movement small enough to be playback, not a seek.
         let played = lastPosition.map { position - $0 }.flatMap { $0 > 0 && $0 <= 2 ? $0 : nil } ?? 0
         lastPosition = position
+        // Playback moving on means the title loaded and any seek to its resume point is done.
+        if duration > 0, played > 0 { positioned = true }
         guard let session else { return }
         let moment = session.at(positionSec: position, durationSec: duration)
         if moment.autoSkip {

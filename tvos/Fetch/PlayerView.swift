@@ -233,7 +233,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 // Menu leaves Apple's player, so keeping on watching is a button of its own.
                 actions.append(UIAction(title: "Keep Watching") { _ in extras.dismissUpNext() })
             } else if let skip = extras.skipButton {
-                actions.append(UIAction(title: skip.label, image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
+                actions.append(UIAction(title: tr(skip.label), image: UIImage(systemName: "forward.end.fill")) { _ in extras.skip() })
             }
             if controller.contextualActions.map(\.title) != actions.map(\.title) {
                 controller.contextualActions = actions

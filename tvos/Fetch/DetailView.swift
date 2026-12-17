@@ -92,7 +92,7 @@ struct DetailView: View {
                     seasons(meta)
                 }
                 if !related.isEmpty {
-                    PosterRow(title: "More like this", items: related) { item in
+                    PosterRow(title: tr("More like this"), items: related) { item in
                         VStack(alignment: .leading, spacing: 10) {
                             NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
                                 PosterLabel(name: item.name, poster: item.poster)

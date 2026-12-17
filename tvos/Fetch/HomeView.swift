@@ -19,7 +19,7 @@ struct HomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 40) {
                     if !store.continueWatching.isEmpty {
-                        PosterRow(title: "Continue Watching", items: store.continueWatching) { item in
+                        PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
                             PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction) {
                                 path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                             }

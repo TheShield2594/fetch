@@ -218,6 +218,12 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 // The Sources menu fills in as the addons answer.
                 extras.loadSources()
                 extras.loadQueue()
+                extras.queueSaveFailed = { [weak controller] in
+                    guard let controller, controller.presentedViewController == nil else { return }
+                    let alert = UIAlertController(title: tr("Couldn't save the queue. Try again."), message: nil, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: tr("OK"), style: .default))
+                    controller.present(alert, animated: true)
+                }
                 extras.objectWillChange.merge(with: SleepTimer.shared.objectWillChange)
                     .receive(on: DispatchQueue.main)
                     .sink { [weak controller] _ in

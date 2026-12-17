@@ -117,6 +117,8 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// Set by the player: go to a position.
     var seek: (Double) -> Void = { _ in }
+    /// Set by Apple's player, which draws no notes: say that a queue change didn't save.
+    var queueSaveFailed: () -> Void = {}
     /// Set by whoever opened the player: start [next]; the Bool is true when it started on its
     /// own (the countdown ran out, or the episode ended), not from a button press.
     var playNext: (EpisodeSummary, Bool) -> Void = { _, _ in }
@@ -322,7 +324,9 @@ final class PlayerExtrasModel: ObservableObject {
         let ok = saved?.boolValue == true
         Task { @MainActor [weak self] in
             self?.loadQueue()
-            if !ok { self?.show(note: tr("Couldn't save the queue. Try again.")) }
+            guard !ok, let self else { return }
+            self.show(note: tr("Couldn't save the queue. Try again."))
+            self.queueSaveFailed()
         }
     }
 

@@ -129,6 +129,9 @@ class ParentalTest {
         val only = ProfileLimits(ContentRestriction.Unrestricted, rules.copy(approvedTitlesOnly = true))
         assertEquals(false, gate.decide(TitleRef("tt1", "movie"), only))
         assertEquals(true, gate.decide(TitleRef("tt2", "movie"), only))
+        // A cast page's credit, known to be tt2.
+        assertEquals(true, gate.decide(TitleRef("tmdb:5", "movie", aliases = listOf("tt2")), only))
+        assertEquals(false, gate.decide(TitleRef("tmdb:5", "movie"), only))
     }
 
     @Test

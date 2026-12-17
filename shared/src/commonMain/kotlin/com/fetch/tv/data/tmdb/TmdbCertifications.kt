@@ -109,13 +109,13 @@ class TmdbCertifications(
 }
 
 @Serializable
-private data class FindResponse(
+internal data class FindResponse(
     @SerialName("movie_results") val movieResults: List<FindResult> = emptyList(),
     @SerialName("tv_results") val tvResults: List<FindResult> = emptyList()
 )
 
 @Serializable
-private data class FindResult(val id: Int)
+internal data class FindResult(val id: Int)
 
 @Serializable
 private data class ReleaseDatesResponse(val results: List<ReleaseDatesCountry> = emptyList())

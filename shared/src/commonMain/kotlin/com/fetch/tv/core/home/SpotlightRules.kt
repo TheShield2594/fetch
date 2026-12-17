@@ -29,7 +29,7 @@ object SpotlightRules {
     const val FEATURE = "layout_settings"
     const val HERO_KEY = "hero_section_enabled"
 
-    /** One title a row offers: its [key] (type and id), and the art the hero would show. */
+    /** One title a row offers: its [key] (lowercase type and the id as given), and the art the hero would show. */
     data class Candidate<T>(val item: T, val key: String, val placeholder: Boolean, val hasBackdrop: Boolean, val hasLogo: Boolean)
 
     /**
@@ -46,7 +46,7 @@ object SpotlightRules {
             .take(SOURCE_ROWS)
             .flatMap { it.take(ITEMS_PER_SOURCE_ROW) }
             .filter { !it.placeholder }
-            .filter { seen.add(it.key.lowercase()) }
+            .filter { seen.add(it.key) }
             .filterNot { watched(it.item) }
         val random = Random(day)
         val (featured, rest) = candidates.partition { it.hasBackdrop && it.hasLogo }

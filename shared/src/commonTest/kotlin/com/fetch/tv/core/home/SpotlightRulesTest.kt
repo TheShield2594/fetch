@@ -29,6 +29,13 @@ class SpotlightRulesTest {
     }
 
     @Test
+    fun `ids differing only in case are different titles - an exact repeat is not`() {
+        val rows = listOf(listOf(c("NewsA"), c("newsa"), c("third")), listOf(c("NewsA")))
+        assertEquals(setOf("NewsA", "newsa", "third"), SpotlightRules.pick(rows, { false }, day = 3).toSet())
+        assertEquals(3, SpotlightRules.pick(rows, { false }, day = 3).size)
+    }
+
+    @Test
     fun `the same day picks the same - another day can differ`() {
         val rows = listOf((1..15).map { c("t$it") })
         val today = SpotlightRules.pick(rows, { false }, day = 20_000)

@@ -203,7 +203,11 @@ struct HomeView: View {
             .contextMenu {
                 // The addons' suggestions, not the profile's own lists or library.
                 if suggests {
-                    Button("Not interested") { store.notInterested(meta) }
+                    Button("Not interested") {
+                        store.notInterested(meta)
+                        // The hero lets go of a title the row no longer offers.
+                        if hero?.key == HeroTitle(meta).key { hero = nil }
+                    }
                 }
             }
         }

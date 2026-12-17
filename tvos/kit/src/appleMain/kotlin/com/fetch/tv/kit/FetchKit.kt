@@ -1667,7 +1667,7 @@ class FetchKit internal constructor(
         val day = Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays().toLong()
         val candidates = rows.map { row ->
             row.items.map { meta ->
-                SpotlightRules.Candidate(meta, "${meta.type}:${meta.id}", meta.id.startsWith("__placeholder_"), meta.background != null, meta.logo != null)
+                SpotlightRules.Candidate(meta, "${meta.type.lowercase()}:${meta.id}", meta.id.startsWith("__placeholder_"), meta.background != null, meta.logo != null)
             }
         }
         return SpotlightRules.pick(candidates, { isWatched(progress, it.id, it.type) }, day)

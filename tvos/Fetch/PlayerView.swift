@@ -21,6 +21,8 @@ struct PlayerView: View {
     var onPlayback: (PlaybackEvent, Int64, Int64) -> Void = { _, _, _ in }
     /// Skip segments, Up Next and the sleep timer, for both engines.
     let extras: PlayerExtrasModel
+    /// The addon's audio delay for this file, in milliseconds (mpv only).
+    var audioDelayMs = 0
 
     enum Engine {
         case apple, mpv
@@ -64,7 +66,7 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: onProgress, onPlayback: onPlayback) { message in
                         failure = message
                     }
                 }

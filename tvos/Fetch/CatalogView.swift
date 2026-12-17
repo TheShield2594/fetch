@@ -7,10 +7,13 @@ struct CatalogView: View {
 
     @EnvironmentObject private var store: AddonStore
     @State private var titles: [MetaSummary] = []
+    /// How many titles the catalog has sent, counting ones the profile's limits hid.
+    @State private var fetched = 0
     @State private var error: String?
     @State private var loading = false
     @State private var reachedEnd = false
 
+    private static let hiddenPagesPerLoad = 5
     private let columns = Array(repeating: GridItem(.fixed(220), spacing: 48), count: 6)
 
     var body: some View {
@@ -44,12 +47,26 @@ struct CatalogView: View {
         error = nil
         defer { loading = false }
         do {
-            let page = try await store.kit.loadCatalog(catalog, skip: titles.count)
-            // A page that adds nothing new is the end (some addons repeat their last page).
-            let known = Set(titles.map(\.id))
-            let fresh = page.filter { !known.contains($0.id) }
-            if fresh.isEmpty { reachedEnd = true }
-            titles.append(contentsOf: fresh)
+            // A page the profile's limits hid entirely isn't the end: go on to the next one,
+            // a few at most per scroll.
+            for _ in 0..<Self.hiddenPagesPerLoad {
+                let page = try await store.kit.loadCatalog(catalog, skip: fetched)
+                if page.fetched == 0 {
+                    reachedEnd = true
+                    return
+                }
+                fetched += Int(page.fetched)
+                // A page that shows titles but none new is the end (some addons repeat their
+                // last page).
+                let known = Set(titles.map(\.id))
+                let fresh = page.titles.filter { !known.contains($0.id) }
+                if fresh.isEmpty && !page.titles.isEmpty {
+                    reachedEnd = true
+                    return
+                }
+                titles.append(contentsOf: fresh)
+                if !fresh.isEmpty { return }
+            }
         } catch is CancellationError {
             return
         } catch {

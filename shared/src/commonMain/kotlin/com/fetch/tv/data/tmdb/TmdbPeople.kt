@@ -80,6 +80,13 @@ class TmdbPeople(
         return json.decodeFromString(ExternalIds.serializer(), body).imdbId?.takeIf { it.startsWith("tt") }
     }
 
+    /** TMDB's id for IMDb's [imdbId] ([type] `movie` or `series`); null when TMDB has none. */
+    suspend fun tmdbId(imdbId: String, type: String): Int? {
+        val body = tmdbGet(http, baseUrl, key(), "find/$imdbId", "external_source=imdb_id") ?: return null
+        val found = json.decodeFromString(FindResponse.serializer(), body)
+        return (if (TmdbCertifications.isSeries(type)) found.tvResults else found.movieResults).firstOrNull()?.id
+    }
+
     companion object {
         const val IMAGE_BASE = "https://image.tmdb.org/t/p/"
         const val NO_KEY = "Cast pages need a TMDB key. Add one in your Fetch website's settings."
@@ -90,16 +97,26 @@ class TmdbPeople(
         private val SKIPPED_GENRES = setOf(10763, 10767)
 
         /**
-         * One credit per title, most popular first: the acting credits, or with [preferCrew]
-         * (a director, say) the crew ones when there are any. Appearances on talk shows and news
-         * are left out, as on the Android TV.
+         * One credit per title, most popular first. For movies and for TV apart, as on the
+         * Android TV: the acting credits, or with [preferCrew] (a director, say) the crew ones
+         * when there are any, else whichever there are. Appearances on talk shows and news are
+         * left out.
          */
         internal fun creditsOf(credits: CreditsResponse, preferCrew: Boolean): List<TmdbCredit> {
-            val primary = if (preferCrew && credits.crew.isNotEmpty()) credits.crew else credits.cast.ifEmpty { credits.crew }
-            val seen = HashSet<String>()
-            return primary
-                .filter { it.mediaType == "movie" || it.mediaType == "tv" }
+            fun usable(list: List<CreditResponse>, mediaType: String) = list
+                .filter { it.mediaType == mediaType }
                 .filter { credit -> credit.genreIds.none { it in SKIPPED_GENRES } }
+            fun choose(mediaType: String): List<CreditResponse> {
+                val cast = usable(credits.cast, mediaType)
+                val crew = usable(credits.crew, mediaType)
+                return when {
+                    preferCrew && crew.isNotEmpty() -> crew
+                    cast.isNotEmpty() -> cast
+                    else -> crew
+                }
+            }
+            val seen = HashSet<String>()
+            return (choose("movie") + choose("tv"))
                 .sortedByDescending { it.popularity }
                 .filter { seen.add("${it.mediaType}:${it.id}") }
                 .map { credit ->

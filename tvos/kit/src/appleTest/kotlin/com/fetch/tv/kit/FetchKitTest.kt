@@ -34,11 +34,12 @@ class FetchKitTest {
         assertEquals("https://addon.example/manifest.json", addon!!.manifestUrl)
         assertEquals(listOf("Popular"), addon!!.catalogs.map { it.name })
 
-        var titles: List<MetaSummary>? = null
-        kit.catalog(addon!!.catalogs.single(), skip = 0) { result, error -> assertNull(error); titles = result }
+        var page: CatalogPage? = null
+        kit.catalog(addon!!.catalogs.single(), skip = 0) { result, error -> assertNull(error); page = result }
         scope.testScheduler.advanceUntilIdle()
-        assertEquals(listOf("One"), titles!!.map { it.name })
-        assertEquals("2024", titles!!.single().releaseInfo)
+        assertEquals(listOf("One"), page!!.titles.map { it.name })
+        assertEquals("2024", page!!.titles.single().releaseInfo)
+        assertEquals(1, page!!.fetched)
     }
 
     @Test

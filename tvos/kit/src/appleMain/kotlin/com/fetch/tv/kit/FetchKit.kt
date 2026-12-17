@@ -23,6 +23,7 @@ import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Meta
+import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.supportsExtra
@@ -1147,16 +1148,20 @@ class FetchKit internal constructor(
 
     // --- Browsing ---
 
-    /** One page of [catalog]; [skip] is how many titles earlier pages held. */
-    fun catalog(catalog: CatalogSummary, skip: Int, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        if (catalog.addonId == SERVER_CATALOG) {
+    /**
+     * One page of [catalog]; [skip] is how many titles earlier pages held as the catalog sent
+     * them, before the profile's limits hid any: the page's [CatalogPage.fetched] adds to it.
+     */
+    fun catalog(catalog: CatalogSummary, skip: Int, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
+        val page = if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-            val page = servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
-            return@run parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }
+            servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
+        } else {
+            val (addon, descriptor) = find(catalog)
+            val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+            addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
-        val (addon, descriptor) = find(catalog)
-        val extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
-        parental.filter(addons.catalog(addon, descriptor, skip = skip, extra = extra), limits()) { it.toRef() }.map { it.toSummary() }
+        CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
     }
 
     /**
@@ -1200,7 +1205,8 @@ class FetchKit internal constructor(
                 ?: tmdbImdbId(type, id)?.let { addons.meta(addonList, type, it) }
                 ?: error("No addon has details for this title")
         }
-        val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.country, meta.imdbId)
+        // Opened by a cast page's `tmdb:` id: a parent's approval of that id counts too.
+        val ref = TitleRef(meta.id, meta.rawType, meta.ageRating, meta.imdbId, aliases = listOf(id).filter { it != meta.id })
         if (parental.filter(listOf(ref), limits()) { it }.isEmpty()) error(NOT_ON_PROFILE)
         metas[meta.id] = meta
         return meta
@@ -1411,13 +1417,52 @@ class FetchKit internal constructor(
         val id = tmdbId.takeIf { it > 0 } ?: people.find(name) ?: error("Something went wrong")
         val person = people.person(id, language.ifBlank { "en" }) ?: error("Something went wrong")
         val credits = person.credits.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString()) }
+        val limits = limits()
+        val approvedByImdb = approvedTmdbIds(limits)
         PersonSummary(
             name = person.name.ifBlank { name },
             photo = person.photo,
             biography = person.biography,
-            credits = parental.filter(credits, limits()) { it.toRef() }
+            credits = parental.filter(credits, limits) { credit ->
+                credit.toRef().copy(aliases = listOfNotNull(approvedByImdb[approvalTypeKey(credit.type, credit.id.removePrefix("tmdb:"))]))
+            }
         )
     }
+
+    /** TMDB ids found for IMDb ids, by [approvalTypeKey] of the IMDb id; null when TMDB has none. */
+    private val tmdbIdsOfImdb = HashMap<String, Int?>()
+
+    /**
+     * The profile's titles a parent approved by IMDb id, by [approvalTypeKey] of their TMDB id:
+     * a cast page lists titles by TMDB id, so this is how an approval carries over. A handful of
+     * lookups (one per approved title, kept), and none for a profile without approvals.
+     */
+    private suspend fun approvedTmdbIds(limits: ProfileLimits): Map<String, String> {
+        val approved = limits.rules?.approvedTitles.orEmpty()
+        if (approved.isEmpty() || !people.isConfigured) return emptyMap()
+        val found = HashMap<String, String>()
+        for (title in approved) {
+            val type = if (TmdbCertifications.isSeries(title.type)) "series" else "movie"
+            for (imdb in title.ids.map { it.trim().substringBefore(':') }.filter { it.startsWith("tt") }.distinct()) {
+                val key = approvalTypeKey(type, imdb)
+                val tmdb = if (key in tmdbIdsOfImdb) {
+                    tmdbIdsOfImdb[key]
+                } else {
+                    try {
+                        people.tmdbId(imdb, type).also { tmdbIdsOfImdb[key] = it }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null // Not kept: asked again next time.
+                    }
+                }
+                if (tmdb != null) found[approvalTypeKey(type, tmdb.toString())] = imdb
+            }
+        }
+        return found
+    }
+
+    private fun approvalTypeKey(type: String, id: String) = "${if (TmdbCertifications.isSeries(type)) "series" else "movie"}:$id"
 
     /** The IMDb id of a `tmdb:` [id] from a cast page; null for any other id, or when TMDB has none. */
     private suspend fun tmdbImdbId(type: String, id: String): String? {
@@ -2289,12 +2334,23 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
 /**
  * The people on a title's page, as the Android TV lists them: its directors and writers, then
  * its cast (with their characters and photos when the addon gave them, else by name).
+ * [Meta.castMembers] holds the addon's detailed directors and writers too (their role as the
+ * character): those give the crew entries their photos and TMDB ids, and aren't listed again
+ * as cast; a name in [Meta.cast] the detailed list lacks is still listed.
  */
 internal fun Meta.castSummaries(): List<CastSummary> {
-    val crew = director.map { CastSummary(it, null, null, 0, "Director") } + writer.map { CastSummary(it, null, null, 0, "Writer") }
-    val actors = castMembers.takeIf { it.isNotEmpty() }
-        ?.map { CastSummary(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.photo, it.tmdbId ?: 0, null) }
-        ?: cast.map { CastSummary(it, null, null, 0, null) }
+    fun crewRecord(member: MetaCastMember): Boolean =
+        (member.character == "Director" || member.character == "Writer") && (member.name in director || member.name in writer || member.name !in cast)
+    val detailedCrew = castMembers.filter(::crewRecord)
+    fun crewEntry(name: String, job: String): CastSummary {
+        val detail = detailedCrew.firstOrNull { it.name == name && it.character == job }
+        return CastSummary(name, null, detail?.photo, detail?.tmdbId ?: 0, job)
+    }
+    val crew = director.map { crewEntry(it, "Director") } + writer.map { crewEntry(it, "Writer") }
+    val detailedActors = castMembers.filterNot(::crewRecord)
+        .map { CastSummary(it.name, it.character?.takeIf { c -> c.isNotBlank() }, it.photo, it.tmdbId ?: 0, null) }
+    val named = detailedActors.mapTo(HashSet()) { it.name }
+    val actors = detailedActors + cast.filter { it !in named }.map { CastSummary(it, null, null, 0, null) }
     val seen = HashSet<String>()
     return (crew + actors).filter { it.name.isNotBlank() && seen.add("${it.job}|${it.name}") }.take(MAX_CAST)
 }

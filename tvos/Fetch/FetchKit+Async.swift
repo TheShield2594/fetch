@@ -190,6 +190,12 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Chooses Home's filter (see `FetchKit.setHomeFilter`): true once the website has it.
+    func saveHomeFilter(_ filter: String) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.setHomeFilter(filter: filter, completion: completion) }
+        return saved.boolValue
+    }
+
     /// The profile's collections on the website, pinned ones first.
     func loadCollections() async throws -> [CollectionSummary] {
         try await bridge { completion in self.collections(completion: completion) }

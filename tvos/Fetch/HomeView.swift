@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Continue Watching, the profile's Trakt and MDBList watchlists and lists when they are
 /// connected, "Recently added" from its media servers, then a row for each catalog of the
-/// installed addons.
+/// installed addons. Above them, with more than one kind of title on Home, the Android TV's
+/// filter: All · Movies · Shows (· Anime).
 struct HomeView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var path = NavigationPath()
@@ -14,13 +15,28 @@ struct HomeView: View {
     @State private var collections: [CollectionSummary] = []
     @State private var error: String?
     @State private var loading = false
+    /// Home's filter, a `HomeFilter` name.
+    @State private var filter = HomeFilter.shared.ALL
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 40) {
-                    if !store.continueWatching.isEmpty {
-                        PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
+                    let approved = store.kit.approvedTitles()
+                    let filters = availableFilters(approved: approved)
+                    let shown = filters.contains(filter) ? filter : HomeFilter.shared.ALL
+                    if !filters.isEmpty {
+                        Picker("Show on Home", selection: Binding(get: { shown }, set: choose)) {
+                            ForEach(filters, id: \.self) { name in
+                                Text(label(name)).tag(name)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 900)
+                    }
+                    let continueWatching = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+                    if !continueWatching.isEmpty {
+                        PosterRow(title: tr("Continue Watching"), items: continueWatching) { item in
                             PosterCard(name: item.name, poster: item.poster, caption: item.label, progress: item.upNext ? nil : item.fraction) {
                                 path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                             }
@@ -30,10 +46,9 @@ struct HomeView: View {
                         }
                     }
                     // A kids profile's approved titles, from the website, as on the Android TV.
-                    let approved = store.kit.approvedTitles()
                     ForEach([("movie", tr("Movies for you")), ("series", tr("Shows for you"))], id: \.0) { row in
                         let items = approved.filter { ($0.type == "movie") == (row.0 == "movie") }
-                        if !items.isEmpty {
+                        if !items.isEmpty && HomeFilter.shared.matches(filter: shown, type: row.0) {
                             PosterRow(title: row.1, items: items) { meta in
                                 PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
@@ -42,10 +57,12 @@ struct HomeView: View {
                         }
                     }
                     // The profile's collections from the website: pinned ones above the catalogs.
-                    ForEach(collections.filter(\.pinned), id: \.id) { collection in
+                    // Like the Android TV's, they show under All only.
+                    let shownCollections = shown == HomeFilter.shared.ALL ? collections : []
+                    ForEach(shownCollections.filter(\.pinned), id: \.id) { collection in
                         CollectionRow(collection: collection)
                     }
-                    ForEach(traktRows + mdbListRows + serverRows + rows, id: \.catalog) { row in
+                    ForEach(allRows.compactMap { HomeFilter.shared.row(filter: shown, row: $0) }, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
@@ -59,7 +76,7 @@ struct HomeView: View {
                             }
                         }
                     }
-                    ForEach(collections.filter { !$0.pinned }, id: \.id) { collection in
+                    ForEach(shownCollections.filter { !$0.pinned }, id: \.id) { collection in
                         CollectionRow(collection: collection)
                     }
                     if loading && rows.isEmpty {
@@ -82,6 +99,8 @@ struct HomeView: View {
         .task(id: store.mediaServersVersion) { await loadServers() }
         // The website doesn't version collections for the sync, so they're read again on resume too.
         .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await loadCollections() }
+        // The profile's filter, read again as another device may have changed it on the website.
+        .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { filter = store.kit.homeFilter() }
         .onChange(of: store.isPaired) { _, paired in
             // A folder open from the website's collections closes with the sign-out.
             if !paired { path = NavigationPath() }
@@ -92,6 +111,31 @@ struct HomeView: View {
             Task { await loadTrakt() }
             Task { await loadMdbList() }
         }
+    }
+
+    private var allRows: [CatalogRow] { traktRows + mdbListRows + serverRows + rows }
+
+    /// The filters worth offering for what Home holds (none with only one kind of title).
+    private func availableFilters(approved: [MetaSummary]) -> [String] {
+        let types = HomeFilter.shared.rowTypes(rows: allRows)
+            + store.continueWatching.map(\.contentType)
+            + approved.map(\.type)
+        return HomeFilter.shared.available(types: types)
+    }
+
+    private func label(_ filter: String) -> String {
+        switch filter {
+        case HomeFilter.shared.MOVIES: return tr("Movies")
+        case HomeFilter.shared.SHOWS: return tr("Shows")
+        case HomeFilter.shared.ANIME: return tr("Anime")
+        default: return tr("All")
+        }
+    }
+
+    /// Saved quietly: the choice holds on this device even when the website can't be reached.
+    private func choose(_ chosen: String) {
+        filter = chosen
+        Task { _ = try? await store.kit.saveHomeFilter(chosen) }
     }
 
     /// The Trakt rows fail quietly: Home still has the addons' rows.

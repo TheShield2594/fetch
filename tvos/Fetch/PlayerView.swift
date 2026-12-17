@@ -217,6 +217,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 }
                 // The Sources menu fills in as the addons answer.
                 extras.loadSources()
+                extras.loadQueue()
                 extras.objectWillChange.merge(with: SleepTimer.shared.objectWillChange)
                     .receive(on: DispatchQueue.main)
                     .sink { [weak controller] _ in
@@ -258,6 +259,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             var menus: [UIMenuElement] = []
             if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
+            if let queue = queueMenu(extras) { menus.append(queue) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
         }
@@ -291,6 +293,18 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 return UIMenu(title: season.name, children: rows)
             }
             return UIMenu(title: tr("Episodes"), image: UIImage(systemName: "list.bullet.rectangle"), children: seasons)
+        }
+
+        /// The profile's play queue: an entry plays, as the Android TV's Queue panel plays it.
+        @MainActor
+        private static func queueMenu(_ extras: PlayerExtrasModel) -> UIMenu? {
+            guard !extras.queue.isEmpty else { return nil }
+            let rows: [UIAction] = extras.queue.map { item in
+                let title = [item.name, item.subtitle].compactMap { $0 }.joined(separator: " · ")
+                return UIAction(title: title) { _ in extras.chooseQueued(item) }
+            }
+            let clear = UIAction(title: tr("Clear all"), attributes: .destructive) { _ in extras.clearQueue() }
+            return UIMenu(title: tr("Queue"), image: UIImage(systemName: "forward.end.fill"), children: rows + [clear])
         }
 
         func saveNow() {

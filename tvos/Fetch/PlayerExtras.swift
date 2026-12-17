@@ -259,6 +259,61 @@ final class PlayerExtrasModel: ObservableObject {
         switchSource(source, position)
     }
 
+    // MARK: - Queue
+
+    /// The profile's play queue after what plays now (the Android TV's Queue panel).
+    @Published private(set) var queue: [QueueSummary] = []
+    /// What Remove or Clear all took out, with where it was, for Undo.
+    @Published private(set) var removedFromQueue: [(item: QueueSummary, index: Int)] = []
+    /// Set by the opener: another title (or another show's episode) from the queue starts from its page.
+    var playQueued: (QueueSummary) -> Void = { _ in }
+
+    func loadQueue() {
+        queue = kit.queue().filter { $0.videoId != videoId }
+    }
+
+    /// A queue entry chosen: this show's episode starts as Up Next would; anything else from its page.
+    func chooseQueued(_ item: QueueSummary) {
+        guard !advancing else { return }
+        if item.contentId == contentId,
+           let episode = seasons.flatMap({ $0.episodes }).first(where: { $0.id == item.videoId }) {
+            chooseEpisode(episode)
+            return
+        }
+        advancing = true
+        playQueued(item)
+    }
+
+    func removeQueued(_ item: QueueSummary) {
+        guard let index = queue.firstIndex(where: { $0.videoId == item.videoId }) else { return }
+        removedFromQueue = [(item: item, index: index)]
+        queue.remove(at: index)
+        kit.removeFromQueue(videoId: item.videoId) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    func clearQueue() {
+        removedFromQueue = queue.enumerated().map { (item: $0.element, index: $0.offset) }
+        queue = []
+        kit.clearQueue { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    /// Puts back what Remove or Clear all took out.
+    func undoQueueRemoval() {
+        let removed = removedFromQueue
+        removedFromQueue = []
+        for entry in removed {
+            kit.restoreToQueue(item: entry.item, index: Int32(entry.index)) { [weak self] _, _ in self?.queueSaved() }
+        }
+    }
+
+    func moveQueued(_ item: QueueSummary, up: Bool) {
+        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    nonisolated private func queueSaved() {
+        Task { @MainActor [weak self] in self?.loadQueue() }
+    }
+
     /// An episode chosen in the Episodes panel: it starts as Up Next would start it, by a button press.
     func chooseEpisode(_ episode: EpisodeSummary) {
         guard !advancing, episode.id != videoId else { return }

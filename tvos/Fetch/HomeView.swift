@@ -166,6 +166,8 @@ struct HomeView: View {
                     path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                 }
                 .contextMenu {
+                    // As on the Android TV: the episode (or movie) waits in the player's Queue.
+                    Button("Add to queue") { store.addToQueue(item) }
                     Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
                 }
             }

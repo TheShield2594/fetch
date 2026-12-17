@@ -482,4 +482,50 @@ final class AddonStore: ObservableObject {
     nonisolated private func hiddenSaved() {
         Task { @MainActor [weak self] in self?.hiddenVersion += 1 }
     }
+    // MARK: - Play queue
+
+    /// Bumped when the profile's play queue changes here, so the player's Queue reads it again.
+    @Published private(set) var queueVersion = 0
+
+    /// The profile's play queue, as the Android TV keeps it (synced through the website).
+    var queue: [QueueSummary] {
+        _ = queueVersion
+        return kit.queue()
+    }
+
+    func addToQueue(_ item: ProgressSummary) {
+        kit.addToQueue(item: item) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    func removeFromQueue(_ item: QueueSummary) {
+        kit.removeFromQueue(videoId: item.videoId) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    func moveInQueue(_ item: QueueSummary, up: Bool) {
+        kit.moveInQueue(videoId: item.videoId, up: up) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    func restoreToQueue(_ item: QueueSummary, at index: Int) {
+        kit.restoreToQueue(item: item, index: Int32(index)) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    func clearQueue() {
+        kit.clearQueue { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    /// A video started: out of the queue.
+    func queueStarted(videoId: String) {
+        kit.queueStarted(videoId: videoId) { [weak self] _, _ in self?.queueSaved() }
+    }
+
+    /// The episode autoplay plays next leads the queue.
+    func seedQueue(meta: MetaDetail, next: EpisodeSummary) {
+        kit.seedQueue(contentId: meta.id, contentType: meta.type, name: meta.name, poster: meta.poster, backdrop: meta.background, next: next) { [weak self] _, _ in
+            self?.queueSaved()
+        }
+    }
+
+    nonisolated private func queueSaved() {
+        Task { @MainActor [weak self] in self?.queueVersion += 1 }
+    }
 }

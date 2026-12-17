@@ -74,6 +74,8 @@ import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.SpotlightRules
+import com.fetch.tv.core.player.EpisodeQueue
+import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
@@ -2392,6 +2394,106 @@ class FetchKit internal constructor(
         }
     }
 
+    // --- Play queue ---
+
+    /** The queue changed on this device, by profile slot, until the website has it (or a profile opens). */
+    private val queueBySlot = HashMap<Int, List<EpisodeQueueItem>>()
+
+    private fun queueItems(slot: Int = currentSlot): List<EpisodeQueueItem> = queueBySlot[slot]
+        ?: if (account.knownProfileId(slot) != null) EpisodeQueue.from(account.settings(slot).settings)
+        else EpisodeQueue.decode(files.read(DeviceProfile.folderOf(slot) + QUEUE_FILE))
+
+    /**
+     * The profile's play queue, as the Android TV keeps it: what was added by hand from Continue
+     * Watching, and the next episode autoplay would play. Synced through the website while paired.
+     */
+    fun queue(): List<QueueSummary> = queueItems().map { it.toSummary() }
+
+    /**
+     * Changes the queue: at once on this device, and in the profile's settings on the website
+     * while paired (applied to the website's own copy, so a change from another device stays).
+     */
+    private suspend fun editQueue(edit: (List<EpisodeQueueItem>) -> List<EpisodeQueueItem>): Boolean {
+        val slot = currentSlot
+        val before = queueItems(slot)
+        val after = edit(before)
+        if (after == before) return true
+        queueBySlot[slot] = after
+        files.write(DeviceProfile.folderOf(slot) + QUEUE_FILE, EpisodeQueue.encode(after).takeIf { after.isNotEmpty() })
+        if (account.knownProfileId(slot) == null) return true
+        val saved = account.editSettings(slot) { settings -> EpisodeQueue.with(settings, edit(EpisodeQueue.from(settings))) }
+        if (saved && queueBySlot[slot] == after) queueBySlot.remove(slot)
+        return saved
+    }
+
+    /** Puts Continue Watching's [item] (its episode, or the movie) at the end of the queue. True once saved. */
+    fun addToQueue(item: ProgressSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val queued = EpisodeQueueItem(
+            contentId = item.contentId,
+            contentType = item.contentType,
+            videoId = item.videoId,
+            name = item.name,
+            season = item.season.takeIf { it > 0 },
+            episode = item.episode.takeIf { item.season > 0 },
+            episodeTitle = item.episodeTitle,
+            poster = item.poster,
+            backdrop = item.background,
+            addedAtMs = now()
+        )
+        editQueue { EpisodeQueue.added(it, queued) }
+    }
+
+    fun removeFromQueue(videoId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.removed(it, videoId) }
+    }
+
+    /** One place sooner ([up]) or later. */
+    fun moveInQueue(videoId: String, up: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.moved(it, videoId, up) }
+    }
+
+    /** Undo: [item] back at [index]. */
+    fun restoreToQueue(item: QueueSummary, index: Int, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.restored(it, item.item, index) }
+    }
+
+    fun clearQueue(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { emptyList() }
+    }
+
+    /** A video started playing: out of the queue, as on the Android TV. */
+    fun queueStarted(videoId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        editQueue { EpisodeQueue.removed(it, videoId) }
+    }
+
+    /**
+     * The episode autoplay would play after this one ([next] of the show [contentId]) leads the
+     * queue, replacing autoplay's older pick for the show, as on the Android TV.
+     */
+    fun seedQueue(
+        contentId: String,
+        contentType: String,
+        name: String,
+        poster: String?,
+        backdrop: String?,
+        next: EpisodeSummary,
+        completion: (Boolean?, String?) -> Unit
+    ): FetchRequest = run(completion) {
+        val seed = EpisodeQueueItem(
+            contentId = contentId,
+            contentType = contentType,
+            videoId = next.id,
+            name = name,
+            season = next.season,
+            episode = next.episode,
+            episodeTitle = next.title.takeIf { it.isNotBlank() },
+            poster = poster,
+            backdrop = backdrop,
+            addedAtMs = now()
+        )
+        editQueue { EpisodeQueue.seeded(it, seed) }
+    }
+
     // --- Home filter ---
 
     /** Home's filter chosen on this device, by profile slot, until the website has it (or a profile opens). */
@@ -3406,6 +3508,7 @@ class FetchKit internal constructor(
         const val HIDDEN_TITLES_FILE = "hidden-titles.json"
         /** Home's filter, on this device, for a profile the website doesn't have. */
         const val HOME_FILTER_FILE = "home-filter.txt"
+        const val QUEUE_FILE = "episode-queue.json"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

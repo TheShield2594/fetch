@@ -2344,7 +2344,10 @@ class FetchKit internal constructor(
         val settings = if (account.isPaired) SyncedTmdbSuggestions.of(account.settings(currentSlot).settings) else SyncedTmdbSuggestions()
         if (!settings.enabled || !suggestions.isConfigured) return@run emptyList()
         val generation = profileGeneration
-        val seeds = progress.finished.filter { it.name.isNotBlank() }.distinctBy { it.contentId.lowercase() }.take(SUGGESTION_ROWS)
+        val limits = limits()
+        // A title the profile may no longer see isn't a seed: its name would head the row.
+        val finished = progress.finished.filter { it.name.isNotBlank() }.distinctBy { it.contentId.lowercase() }
+        val seeds = parental.filter(finished, limits) { TitleRef(it.contentId, it.contentType) }.take(SUGGESTION_ROWS)
         val language = TmdbTrailers.normalizeLanguage(settings.language)
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
         val rows = coroutineScope {
@@ -2360,7 +2363,9 @@ class FetchKit internal constructor(
                 }
             }.awaitAll().filterNotNull()
         }
-        if (generation != profileGeneration) return@run emptyList()
+        if (generation != profileGeneration || rows.isEmpty()) return@run emptyList()
+        // A title a parent approved by IMDb id stays approved when TMDB suggests it.
+        val approvedByImdb = approvedTmdbIds(limits)
         // Titles in Continue Watching are one press away there (the Android TV's #815).
         val watching = continueWatching().mapNotNull { item ->
             val type = if (TmdbCertifications.isSeries(item.contentType)) "series" else "movie"
@@ -2369,7 +2374,9 @@ class FetchKit internal constructor(
         rows.mapNotNull { (seed, items) ->
             val kept = items.filter { approvalTypeKey(it.type, it.id.toString()) !in watching }
             val metas = kept.map { MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString()) }
-            val allowed = parental.filter(metas, limits()) { TitleRef(it.id, it.type) }.map { it.id }.toSet()
+            val allowed = parental.filter(metas, limits) { meta ->
+                TitleRef(meta.id, meta.type, aliases = listOfNotNull(approvedByImdb[approvalTypeKey(meta.type, meta.id.removePrefix("tmdb:"))]))
+            }.map { it.id }.toSet()
             val shown = kept.zip(metas).filter { it.second.id in allowed }.map { (suggestion, meta) ->
                 val (kind, name) = when (val reason = suggestion.reason) {
                     is SuggestionReason.SameCollection -> SuggestionReasons.COLLECTION to reason.name
@@ -2390,7 +2397,13 @@ class FetchKit internal constructor(
         val imdb = id.takeIf { it.startsWith("tt") } ?: return null
         val key = approvalTypeKey(type, imdb)
         if (key in tmdbIdsOfImdb) return tmdbIdsOfImdb[key]
-        return runCatching { people.tmdbId(imdb, type) }.getOrNull().also { tmdbIdsOfImdb[key] = it }
+        return try {
+            people.tmdbId(imdb, type).also { tmdbIdsOfImdb[key] = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // Not kept: asked again next time.
+        }
     }
 
     // --- Watch progress ---

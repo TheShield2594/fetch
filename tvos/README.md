@@ -46,6 +46,9 @@ Once signed in, as on the Android TV app:
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all.
+  With more than one kind of title on Home, a filter above the rows shows All, Movies, Shows (and
+  Anime, with anime catalogs). The choice is saved to the profile on the website, where the
+  Android TV reads it too; collections show under All only.
 - **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
   this, and choose Not interested to stop the title coming back there. **Settings › Hidden
   titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows
@@ -81,6 +84,12 @@ Once signed in, as on the Android TV app:
 - **Cast pages.** A title's page lists its directors, writers and cast; each opens their page
   from TMDB (photo, biography, their movies and TV shows, most popular first), with the
   profile's TMDB key from the website. A title opened from there is found by its IMDb id.
+
+- **Shuffle.** When the profile's Layout settings turn on the Shuffle button for shows, a show's
+  page has **Shuffle**: it picks an episode from those not watched yet, or from all of them,
+  never the same one twice until every other has come up. Playing it keeps shuffle on for that
+  show, so its Play button is a new shuffled episode on every visit (a part-watched one is
+  continued first), until **Stop shuffle**. As on the Android TV.
 
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the
@@ -279,10 +288,12 @@ In mpv:
 - Playing, left and right skip back 10 s and forward 30 s. Paused, they **scrub**: each press
   or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
   Menu stays put.
-- Down (or up) opens **Audio & subtitles**: the audio track, subtitles (or off), the
-  subtitle style (size, colour, outline or a dark box, position; kept for every video) and
-  timing (earlier or later by a quarter second, for this video), and the sleep timer. ASS
-  subtitles keep their own styling; only their size follows.
+- Down (or up) opens **Audio & subtitles**: the audio track and its timing (earlier or later in
+  25 ms steps, kept for this Apple TV's sound system, plus any delay the addon gives the file),
+  subtitles (or off), the subtitle style (size, colour, outline or a dark box, position; kept
+  for every video) and timing (earlier or later by a quarter second, for this video), the
+  file's chapters when it has them, the playback speed (¼× to 3×, for this video) and the sleep
+  timer. ASS subtitles keep their own styling; only their size follows.
 - **Addon subtitles.** Subtitle addons (OpenSubtitles and the like) are asked as the video
   opens, and what they have is listed under the file's own subtitles, your languages first;
   choosing one loads it. Subtitles also turn on by themselves as on the Android TV, from the
@@ -311,6 +322,10 @@ In both players:
   at the threshold set on the website (a percentage, or minutes before the end). With autoplay
   on, its countdown starts the next episode, from the same release when the addon groups its
   sources (its binge group), else from the best match; Menu keeps watching instead.
+- **Are you still watching?** After three episodes in a row play on their own (2 to 6, set on
+  the website; off there turns it off), the episode plays to its end and then asks: Select plays
+  the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap
+  on episodes in a row asks the same way, even with the setting off.
 - **Sleep timer**: 15 to 90 minutes, or the end of what's playing, and it carries on into the
   next episode. It closes the player when it runs out. In Apple's player it is in the
   transport bar's menu, and Skip and Up Next are buttons over the video.

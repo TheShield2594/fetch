@@ -26,7 +26,9 @@ class SyncedPlayerExtrasTest {
                     "stream_auto_play_next_episode_enabled":{"type":"boolean","value":false},
                     "auto_play_countdown_seconds":{"type":"int","value":40},
                     "next_episode_threshold_mode":{"type":"string","value":"PERCENTAGE"},
-                    "next_episode_threshold_percent_v2":{"type":"float","value":97.7}
+                    "next_episode_threshold_percent_v2":{"type":"float","value":97.7},
+                    "still_watching_enabled":{"type":"boolean","value":false},
+                    "still_watching_episode_threshold":{"type":"int","value":9}
                   },
                   "animeskip_settings":{"animeskip_enabled":{"type":"boolean","value":true}}
                 }}"""
@@ -40,6 +42,8 @@ class SyncedPlayerExtrasTest {
                 countdownSeconds = 15,
                 threshold = NextEpisodeCardRules.Threshold.Percent(97.5f),
                 animeSkipEnabled = true,
+                stillWatching = false,
+                stillWatchingAfter = 6,
             ),
             read
         )
@@ -56,5 +60,27 @@ class SyncedPlayerExtrasTest {
             )
         )
         assertEquals(NextEpisodeCardRules.Threshold.MinutesBeforeEnd(3f), read.threshold)
+    }
+
+    @Test
+    fun `still watching asks after the set number of episodes in a row`() {
+        val on = PlayerExtrasSettings(stillWatching = true, stillWatchingAfter = 3)
+        assertEquals(3, StillWatching.askAfter(on, kidsAutoplayCap = null))
+        assertEquals(true, StillWatching.mayAutoplay(2, on, kidsAutoplayCap = null))
+        assertEquals(false, StillWatching.mayAutoplay(3, on, kidsAutoplayCap = null))
+    }
+
+    @Test
+    fun `still watching turned off never asks without a kids cap`() {
+        val off = PlayerExtrasSettings(stillWatching = false)
+        assertEquals(null, StillWatching.askAfter(off, kidsAutoplayCap = null))
+        assertEquals(true, StillWatching.mayAutoplay(50, off, kidsAutoplayCap = null))
+    }
+
+    @Test
+    fun `a kids cap asks even with the setting off and at whichever comes first`() {
+        assertEquals(2, StillWatching.askAfter(PlayerExtrasSettings(stillWatching = false), kidsAutoplayCap = 2))
+        assertEquals(2, StillWatching.askAfter(PlayerExtrasSettings(stillWatchingAfter = 4), kidsAutoplayCap = 2))
+        assertEquals(3, StillWatching.askAfter(PlayerExtrasSettings(stillWatchingAfter = 3), kidsAutoplayCap = 5))
     }
 }

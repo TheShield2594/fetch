@@ -37,6 +37,13 @@ struct DetailView: View {
     @State private var trailerIds: [String] = []
     /// The trailer playing by itself, in place of the page or behind it.
     @StateObject private var autoTrailer = AutoTrailer()
+    /// The show's shuffle, while the profile offers Shuffle (nil otherwise, and for a movie).
+    @State private var shuffle: ShuffleSummary?
+    /// The episode shuffle picked for this visit, while it's on.
+    @State private var shufflePick: ShufflePick?
+    @State private var choosingShuffle = false
+    /// The shuffled episode chosen in the Shuffle sheet, opened once the sheet has closed.
+    @State private var shuffleTarget: ShuffleTarget?
     /// The page's first button (Continue, Play, else the Trailer) has focus: the trailer's
     /// autoplay timer runs while it keeps it.
     @FocusState private var firstButtonFocused: Bool
@@ -112,10 +119,47 @@ struct DetailView: View {
         .sheet(item: Binding(get: { openComment.map(CommentItem.init) }, set: { openComment = $0?.comment })) { item in
             CommentSheet(comment: item.comment)
         }
+        .sheet(isPresented: $choosingShuffle) {
+            if let meta, let shuffle {
+                ShuffleSheet(meta: meta, settings: shuffle, play: { episode, includeWatched in
+                    store.kit.setShuffle(contentId: meta.id, enabled: true, includeWatched: includeWatched)
+                    self.shuffle = store.kit.shuffleSettings(contentId: meta.id)
+                    shuffleTarget = ShuffleTarget(meta: meta, episode: episode)
+                }, stop: {
+                    store.kit.setShuffle(contentId: meta.id, enabled: false, includeWatched: shuffle.includeWatched)
+                    self.shuffle = store.kit.shuffleSettings(contentId: meta.id)
+                    shufflePick = nil
+                })
+            }
+        }
+        .navigationDestination(item: $shuffleTarget) { target in
+            SourcesView(meta: target.meta, videoId: target.episode.id, title: target.title)
+        }
         .fullScreenCover(item: $trailer) { item in
             TrailerPlayer(ytIds: item.ytIds, title: meta?.name ?? name)
         }
-        .onAppear { store.refreshProgress() }
+        .onAppear {
+            store.refreshProgress()
+            // Back from an episode: shuffle picks the next one, as on the Android TV.
+            if meta != nil { Task { await pickShuffled(again: true) } }
+        }
+    }
+
+    /// The show's shuffle as saved, and this visit's episode while it's on.
+    private func pickShuffled(again: Bool) async {
+        guard let meta, meta.isSeries, store.kit.shuffleAvailable else {
+            shuffle = nil
+            shufflePick = nil
+            return
+        }
+        let settings = store.kit.shuffleSettings(contentId: meta.id)
+        shuffle = settings
+        guard settings.enabled else {
+            shufflePick = nil
+            return
+        }
+        // Fails quietly: Play falls back to Continue Watching's episode.
+        shufflePick = try? await store.kit.loadShufflePick(type: meta.type, id: meta.id, includeWatched: settings.includeWatched, again: again)
     }
 
     /// Stops the trailer playing in place of the page; nil (the command acts as usual) otherwise.
@@ -223,8 +267,15 @@ struct DetailView: View {
     @ViewBuilder
     private func actions(_ meta: MetaDetail) -> some View {
         let progress = store.continueWatching.first { $0.contentId == meta.id }
+        // While shuffle is on, Play is its episode, unless one is part-watched (as on the Android TV).
+        let shuffled = (progress == nil || progress?.upNext == true) ? shufflePick?.episode : nil
         HStack(spacing: 30) {
-            if let progress {
+            if let shuffled {
+                NavigationLink(value: Route.sources(meta, videoId: shuffled.id, title: ShuffleTarget(meta: meta, episode: shuffled).title)) {
+                    Label(tr("Play %@", "S\(shuffled.season) E\(shuffled.episode)"), systemImage: "shuffle")
+                }
+                .focused($firstButtonFocused)
+            } else if let progress {
                 NavigationLink(value: Route.sources(meta, videoId: progress.videoId, title: title(meta, progress))) {
                     Label(resumeLabel(progress), systemImage: "play.fill")
                 }
@@ -249,7 +300,14 @@ struct DetailView: View {
                 } label: {
                     Label("Trailer", systemImage: "film")
                 }
-                .firstButton(progress == nil && meta.isSeries, $firstButtonFocused)
+                .firstButton(progress == nil && shuffled == nil && meta.isSeries, $firstButtonFocused)
+            }
+            if meta.isSeries, let shuffle {
+                Button {
+                    choosingShuffle = true
+                } label: {
+                    Label(shuffleLabel(shuffle), systemImage: "shuffle")
+                }
             }
             if let fetchMembership {
                 listButtons(meta, service: .fetch, membership: fetchMembership)
@@ -351,6 +409,11 @@ struct DetailView: View {
         let tag = episodeTag(item)
         if tag.isEmpty { return item.upNext ? tr("Play") : tr("Continue") }
         return item.upNext ? tr("Play %@", tag) : tr("Continue %@", tag)
+    }
+
+    private func shuffleLabel(_ shuffle: ShuffleSummary) -> String {
+        guard shuffle.enabled else { return tr("Shuffle") }
+        return shuffle.includeWatched ? tr("Shuffle on · All episodes") : tr("Shuffle on · Unwatched episodes")
     }
 
     /// The watchlist button's label, with the service's name when both are connected.
@@ -483,6 +546,7 @@ struct DetailView: View {
                 Task { mdbListMembership = try? await store.kit.loadMdbListMembership(loaded) }
             }
             Task { ratings = (try? await store.kit.loadRatings(loaded)) ?? [] }
+            await pickShuffled(again: true)
             // Open on the season Continue Watching is in.
             if let progress = store.continueWatching.first(where: { $0.contentId == loaded.id }),
                let index = loaded.seasons.firstIndex(where: { $0.number == progress.season }) {
@@ -666,5 +730,113 @@ private extension View {
     @ViewBuilder
     func firstButton(_ first: Bool, _ focus: FocusState<Bool>.Binding) -> some View {
         if first { focused(focus) } else { self }
+    }
+}
+
+/// A shuffled episode to open the sources of.
+struct ShuffleTarget: Hashable {
+    let meta: MetaDetail
+    let episode: EpisodeSummary
+
+    var title: String { "\(meta.name) · S\(episode.season) E\(episode.episode) · \(episode.title)" }
+}
+
+/// Shuffle, as the Android TV's: which episodes to shuffle (those not watched yet, or all),
+/// the episode it picked, another pick, and playing it, which keeps shuffle on for the show.
+private struct ShuffleSheet: View {
+    let meta: MetaDetail
+    let settings: ShuffleSummary
+    let play: (EpisodeSummary, Bool) -> Void
+    let stop: () -> Void
+
+    @EnvironmentObject private var store: AddonStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var includeWatched: Bool
+    @State private var pick: ShufflePick?
+    @State private var error: String?
+
+    init(meta: MetaDetail, settings: ShuffleSummary, play: @escaping (EpisodeSummary, Bool) -> Void, stop: @escaping () -> Void) {
+        self.meta = meta
+        self.settings = settings
+        self.play = play
+        self.stop = stop
+        _includeWatched = State(initialValue: settings.includeWatched)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    choice(tr("Unwatched episodes"), count: pick?.unwatched, all: false)
+                    choice(tr("All episodes"), count: pick?.all, all: true)
+                } header: {
+                    Text("Choose which episodes to shuffle.")
+                }
+                if let pick {
+                    if let episode = pick.episode {
+                        Section {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(verbatim: "S\(episode.season) E\(episode.episode) · \(episode.title)").font(.headline)
+                                if let overview = episode.overview {
+                                    Text(verbatim: overview).font(.caption).foregroundStyle(.secondary).lineLimit(4)
+                                }
+                            }
+                            Button("Play episode") {
+                                play(episode, includeWatched)
+                                dismiss()
+                            }
+                            Button("Shuffle again") { Task { await load(again: true) } }
+                                .disabled((includeWatched ? pick.all : pick.unwatched) <= 1)
+                        } header: {
+                            Text("Your episode")
+                        }
+                    } else {
+                        Text(includeWatched || pick.all == 0
+                            ? tr("No episodes are available to shuffle.")
+                            : tr("You have watched every episode. Choose All episodes to watch again."))
+                            .foregroundStyle(.secondary)
+                    }
+                } else if error == nil {
+                    ProgressView()
+                }
+                if settings.enabled {
+                    Button("Stop shuffle", role: .destructive) {
+                        stop()
+                        dismiss()
+                    }
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+            .navigationTitle(Text("Shuffle"))
+        }
+        .task { await load(again: false) }
+    }
+
+    private func choice(_ label: String, count: Int32?, all: Bool) -> some View {
+        Button {
+            guard includeWatched != all else { return }
+            includeWatched = all
+            Task { await load(again: false) }
+        } label: {
+            HStack {
+                Text(verbatim: label)
+                Spacer()
+                if let count { Text(verbatim: "\(count)").foregroundStyle(.secondary) }
+                if includeWatched == all { Image(systemName: "checkmark") }
+            }
+        }
+    }
+
+    private func load(again: Bool) async {
+        error = nil
+        do {
+            pick = try await store.kit.loadShufflePick(type: meta.type, id: meta.id, includeWatched: includeWatched, again: again)
+        } catch is CancellationError {
+            return
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }

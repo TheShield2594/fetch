@@ -14,6 +14,8 @@ struct MPVPlayer: View {
     let resume: ResumePoint
     /// Skip segments, Up Next and the sleep timer.
     @ObservedObject var extras: PlayerExtrasModel
+    /// The addon's audio delay for this file, in milliseconds, on top of the device's own.
+    var streamAudioDelayMs = 0
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -32,6 +34,9 @@ struct MPVPlayer: View {
     @State private var scrubStreak = 0
     @State private var subtitleStyle = SubtitleStyle.load()
     @State private var subtitleDelay = 0.0
+    /// This Apple TV's audio delay (its sound system's), kept for every video, in milliseconds.
+    @State private var deviceAudioDelayMs = AudioDelay.device
+    @State private var speed = 1.0
     /// Addon subtitles already handed to mpv, by link: they show among the file's tracks from then on.
     @State private var addedAddonSubtitles: Set<String> = []
     /// Subtitles were chosen, automatically or by you: the automatic choice isn't made again.
@@ -50,6 +55,7 @@ struct MPVPlayer: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             MPVSurface(state: state, url: url, title: title, resume: resume,
+                       audioDelayMs: AudioDelay.device + streamAudioDelayMs,
                        onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure) {
                 // The end: the next episode, or close.
                 if !extras.ended() { dismiss() }
@@ -70,7 +76,9 @@ struct MPVPlayer: View {
         .overlay(alignment: .bottomTrailing) {
             if tracks == nil && scrubTarget == nil {
                 Group {
-                    if let next = extras.upNext {
+                    if let next = extras.next, let left = extras.stillWatching {
+                        StillWatchingCard(episode: next, secondsLeft: left)
+                    } else if let next = extras.upNext {
                         UpNextCard(episode: next, countdown: extras.countdown)
                     } else if let skip = extras.skipButton {
                         SkipButtonView(button: skip)
@@ -94,6 +102,7 @@ struct MPVPlayer: View {
         }
         .animation(.easeInOut(duration: 0.25), value: extras.skipButton)
         .animation(.easeInOut(duration: 0.25), value: extras.upNext?.id)
+        .animation(.easeInOut(duration: 0.25), value: extras.stillWatching == nil)
         .background(Color.black)
         .focusable(tracks == nil)
         .focused($focus, equals: .player)
@@ -116,7 +125,9 @@ struct MPVPlayer: View {
         .onTapGesture {
             guard tracks == nil else { return }
             // Select presses what's on screen: Up Next, then Skip; otherwise play and pause.
-            if scrubTarget == nil, extras.upNext != nil {
+            if extras.stillWatching != nil {
+                extras.keepWatching()
+            } else if scrubTarget == nil, extras.upNext != nil {
                 extras.playNextNow()
             } else if scrubTarget == nil, extras.skipButton != nil {
                 extras.skip()
@@ -127,6 +138,8 @@ struct MPVPlayer: View {
         .onExitCommand {
             if tracks != nil {
                 closeTracks()
+            } else if extras.stillWatching != nil {
+                extras.stopWatching()
             } else if scrubTarget != nil {
                 scrubTarget = nil
             } else if extras.upNext != nil {
@@ -176,7 +189,11 @@ struct MPVPlayer: View {
         let audio = tracks.filter { $0.kind == .audio }
         let subtitles = tracks.filter { $0.kind == .subtitle }
         return HStack(alignment: .top, spacing: 60) {
-            trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
+            VStack(alignment: .leading, spacing: 12) {
+                trackColumn("Audio", tracks: audio, empty: state.tracksLoaded ? "No audio tracks" : "Loading tracks…")
+                audioDelayControls
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Subtitles").font(.headline).foregroundStyle(.secondary)
                 ScrollView {
@@ -200,6 +217,9 @@ struct MPVPlayer: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             styleColumn
+            if !state.chapters.isEmpty {
+                chapterColumn
+            }
             sleepColumn
         }
         .frame(maxHeight: 520)
@@ -300,18 +320,92 @@ struct MPVPlayer: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The sleep timer: it carries on into the next episode.
+    /// Playback speed, for this video; and the sleep timer, which carries on into the next episode.
     private var sleepColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Sleep timer").font(.headline).foregroundStyle(.secondary)
+            Text("Playback speed").font(.headline).foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Self.speeds, id: \.self) { choice in
+                        Button {
+                            speed = choice
+                            state.controller?.setSpeed(choice)
+                        } label: {
+                            HStack(spacing: 16) {
+                                Image(systemName: "checkmark").opacity(speed == choice ? 1 : 0)
+                                Text(choice == 1 ? tr("Normal") : Self.speedLabel(choice)).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .focused($focus, equals: .track("speed:\(choice)"))
+                    }
+                    Text("Sleep timer").font(.headline).foregroundStyle(.secondary).padding(.top, 12)
                     sleepButton(nil, key: "sleep:off")
                     ForEach(SleepTimer.choices, id: \.self) { choice in
                         sleepButton(choice, key: "sleep:\(choice.label)")
                     }
                     if let status = sleepTimer.status {
                         Text(status).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The Android TV's speeds.
+    static let speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    static func speedLabel(_ speed: Double) -> String {
+        (speed == speed.rounded() ? String(Int(speed)) : String(speed)) + "×"
+    }
+
+    /// Audio earlier or later, as on the Android TV: in 25 ms steps, kept for this Apple TV, with
+    /// the addon's delay for the file on top.
+    private var audioDelayControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Audio timing").font(.headline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button("Earlier") { shiftAudio(byMs: -AudioDelay.stepMs) }
+                    .focused($focus, equals: .track("audio:earlier"))
+                Button("Later") { shiftAudio(byMs: AudioDelay.stepMs) }
+                    .focused($focus, equals: .track("audio:later"))
+            }
+            let total = deviceAudioDelayMs + streamAudioDelayMs
+            Text(total == 0 ? tr("In time with the video") : String(format: "%+d ms", total))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func shiftAudio(byMs step: Int) {
+        deviceAudioDelayMs = AudioDelay.clamped(deviceAudioDelayMs + step)
+        AudioDelay.device = deviceAudioDelayMs
+        state.controller?.setAudioDelay(ms: deviceAudioDelayMs + streamAudioDelayMs)
+    }
+
+    /// The file's chapters: choosing one goes there and closes the panel.
+    private var chapterColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Chapters").font(.headline).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(state.chapters.enumerated()), id: \.offset) { index, chapter in
+                        let current = state.chapters.lastIndex { $0.time <= state.position + 0.5 } == index
+                        Button {
+                            state.seek(to: chapter.time)
+                            closeTracks()
+                        } label: {
+                            HStack(spacing: 16) {
+                                Image(systemName: "checkmark").opacity(current ? 1 : 0)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(chapter.title ?? tr("Chapter %@", String(index + 1))).lineLimit(1)
+                                    Text(Self.clock(chapter.time)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .focused($focus, equals: .track("chapter:\(index)"))
                     }
                 }
                 .padding(.vertical, 8)
@@ -488,6 +582,8 @@ final class MPVState: ObservableObject {
     }
     @Published var lastSubtitleLoad: SubtitleLoad?
     var subtitleLoads = 0
+    /// The file's chapters, as mpv lists them; empty without any.
+    @Published var chapters: [MPVChapter] = []
     weak var controller: MPVViewController?
 
     func togglePause() { controller?.setPaused(!paused) }
@@ -577,6 +673,27 @@ extension Double {
 }
 
 /// An audio or subtitle track in the playing file, as mpv lists it.
+/// A chapter of the file: its name, when it has one, and where it starts in seconds.
+struct MPVChapter: Equatable {
+    let title: String?
+    let time: Double
+}
+
+/// This Apple TV's audio delay, for its sound system, kept for every video.
+enum AudioDelay {
+    static let stepMs = 25
+    /// mpv's and the Android TV's limit for an addon's delay, ±60 s, is far past any sound system's.
+    static let limitMs = 10_000
+    private static let key = "mpvAudioDelayMs"
+
+    static var device: Int {
+        get { clamped(UserDefaults.standard.integer(forKey: key)) }
+        set { UserDefaults.standard.set(clamped(newValue), forKey: key) }
+    }
+
+    static func clamped(_ ms: Int) -> Int { min(max(ms, -limitMs), limitMs) }
+}
+
 struct MPVTrack: Equatable {
     enum Kind {
         case audio, subtitle
@@ -660,6 +777,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
     let url: URL
     let title: String
     let resume: ResumePoint
+    let audioDelayMs: Int
     let onProgress: (Int64, Int64) -> Void
     let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     let onFailure: (String) -> Void
@@ -667,7 +785,7 @@ private struct MPVSurface: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> MPVViewController {
         let controller = MPVViewController(
-            state: state, url: url, title: title, resume: resume,
+            state: state, url: url, title: title, resume: resume, audioDelayMs: audioDelayMs,
             onProgress: onProgress, onPlayback: onPlayback, onFailure: onFailure, onFinished: onFinished
         )
         state.controller = controller
@@ -708,6 +826,7 @@ final class MPVEngine {
         case subtitleAdded(url: String, trackId: Int?)
         /// The video's frame rate and colour, once its first frame is decoded.
         case videoFormat(DisplayMatch.Format)
+        case chapters([MPVChapter])
         case ended
         case failed(String)
     }
@@ -729,7 +848,7 @@ final class MPVEngine {
 
     /// Starts mpv drawing into [layer] and loads [url], from [resume]: its seconds, else its
     /// percentage (mpv turns "42%" into a time once it knows the length).
-    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle) -> Bool {
+    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle, audioDelayMs: Int) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -745,6 +864,9 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "subs-fallback", "yes")
         for (name, value) in style.properties {
             mpv_set_option_string(mpv, name, value)
+        }
+        if audioDelayMs != 0 {
+            mpv_set_option_string(mpv, "audio-delay", String(format: "%.3f", Double(audioDelayMs) / 1000))
         }
         mpv_set_option_string(mpv, "cache", "yes")
         mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB")
@@ -768,6 +890,7 @@ final class MPVEngine {
         mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
         // Known once a frame is decoded; read on mpv's queue when it comes ([convert]).
         mpv_observe_property(mpv, 0, "video-params", MPV_FORMAT_NONE)
+        mpv_observe_property(mpv, 0, "chapter-list", MPV_FORMAT_NONE)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
             Unmanaged<MPVEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
@@ -840,6 +963,17 @@ final class MPVEngine {
             width: width, height: height, fps: fps,
             gamma: get("video-params/gamma"), primaries: get("video-params/primaries")
         )
+    }
+
+    /// The file's chapters, in order. Only on [queue].
+    private func chapters() -> [MPVChapter] {
+        let count = Int(get("chapter-list/count") ?? "") ?? 0
+        return (0..<count).compactMap { index in
+            let prefix = "chapter-list/\(index)/"
+            guard let time = Double(get(prefix + "time") ?? ""), time.isFinite else { return nil }
+            let title = get(prefix + "title")?.trimmingCharacters(in: .whitespaces)
+            return MPVChapter(title: title?.isEmpty == false ? title : nil, time: max(time, 0))
+        }
     }
 
     /// The file's audio and subtitle tracks, in mpv's order. Only on [queue].
@@ -924,6 +1058,7 @@ final class MPVEngine {
         let name = String(cString: property.name)
         if name == "track-list" { return .tracks(tracks()) }
         if name == "video-params" { return videoFormat().map(Event.videoFormat) }
+        if name == "chapter-list" { return .chapters(chapters()) }
         guard let value = property.data else { return nil }
         if property.format == MPV_FORMAT_DOUBLE {
             let number = value.assumingMemoryBound(to: Double.self).pointee
@@ -950,6 +1085,8 @@ final class MPVViewController: UIViewController {
     private let url: URL
     private let titleText: String
     private let resume: ResumePoint
+    /// Where the audio starts, in milliseconds: the device's delay and the file's.
+    private let audioDelayMs: Int
     private let onProgress: (Int64, Int64) -> Void
     private let onPlayback: (PlaybackEvent, Int64, Int64) -> Void
     private let onFailure: (String) -> Void
@@ -968,7 +1105,7 @@ final class MPVViewController: UIViewController {
     private var matchedDisplay = false
 
     init(
-        state: MPVState, url: URL, title: String, resume: ResumePoint,
+        state: MPVState, url: URL, title: String, resume: ResumePoint, audioDelayMs: Int,
         onProgress: @escaping (Int64, Int64) -> Void,
         onPlayback: @escaping (PlaybackEvent, Int64, Int64) -> Void,
         onFailure: @escaping (String) -> Void,
@@ -978,6 +1115,7 @@ final class MPVViewController: UIViewController {
         self.url = url
         self.titleText = title
         self.resume = resume
+        self.audioDelayMs = audioDelayMs
         self.onProgress = onProgress
         self.onPlayback = onPlayback
         self.onFailure = onFailure
@@ -999,7 +1137,7 @@ final class MPVViewController: UIViewController {
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
-        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load()) else {
+        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load(), audioDelayMs: audioDelayMs) else {
             onFailure("The player couldn't start.")
             return
         }
@@ -1035,6 +1173,11 @@ final class MPVViewController: UIViewController {
     }
 
     func setSubtitleDelay(_ seconds: Double) { engine?.set("sub-delay", String(format: "%.2f", seconds)) }
+
+    /// Audio [ms] milliseconds later (earlier below 0).
+    func setAudioDelay(ms: Int) { engine?.set("audio-delay", String(format: "%.3f", Double(ms) / 1000)) }
+
+    func setSpeed(_ speed: Double) { engine?.set("speed", String(format: "%.2f", speed)) }
 
     /// Loads a subtitle file from [url]; [MPVState.lastSubtitleLoad] says how it went.
     func addSubtitle(url: String, title: String, language: String) {
@@ -1079,6 +1222,8 @@ final class MPVViewController: UIViewController {
         case .subtitleAdded(let url, let trackId):
             state.subtitleLoads += 1
             state.lastSubtitleLoad = MPVState.SubtitleLoad(id: state.subtitleLoads, url: url, trackId: trackId)
+        case .chapters(let chapters):
+            state.chapters = chapters
         case .videoFormat(let format):
             guard !matchedDisplay, let criteria = DisplayMatch.criteria(for: format), let window = view.window else { return }
             // Switches only when Match Content is on (Settings › Video and Audio), as for Apple's player.

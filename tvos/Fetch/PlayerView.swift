@@ -21,6 +21,8 @@ struct PlayerView: View {
     var onPlayback: (PlaybackEvent, Int64, Int64) -> Void = { _, _, _ in }
     /// Skip segments, Up Next and the sleep timer, for both engines.
     let extras: PlayerExtrasModel
+    /// The addon's audio delay for this file, in milliseconds (mpv only).
+    var audioDelayMs = 0
 
     enum Engine {
         case apple, mpv
@@ -64,7 +66,7 @@ struct PlayerView: View {
                     }
                     .ignoresSafeArea()
                 case .mpv:
-                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, onProgress: onProgress, onPlayback: onPlayback) { message in
+                    MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: onProgress, onPlayback: onPlayback) { message in
                         failure = message
                     }
                 }
@@ -227,7 +229,11 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         @MainActor
         private static func showExtras(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) {
             var actions: [UIAction] = []
-            if let next = extras.upNext {
+            if let left = extras.stillWatching {
+                // "Are you still watching?": Menu leaves Apple's player, so both answers are buttons.
+                actions.append(UIAction(title: tr("Keep Watching"), image: UIImage(systemName: "play.fill")) { _ in extras.keepWatching() })
+                actions.append(UIAction(title: tr("Stopping in %@", String(left))) { _ in extras.stopWatching() })
+            } else if let next = extras.upNext {
                 let title = extras.countdown.map { tr("Next Episode in %@", String($0)) } ?? tr("Next Episode · %@", "S\(next.season) E\(next.episode)")
                 actions.append(UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { _ in extras.playNextNow() })
                 // Menu leaves Apple's player, so keeping on watching is a button of its own.

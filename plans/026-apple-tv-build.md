@@ -780,6 +780,14 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   machine translations, plural forms (counts read "%@ minutes" in every language), messages
   from the kit's Kotlin other than the trailer and skip ones, and an in-app language choice (the
   Apple TV sets one language for every app).
+- Discover tab (done: shared `TmdbDiscover` and `DiscoverRules`, from the Android TV's
+  `DiscoverTmdb.kt` and `DiscoverBrowse.kt`; `FetchKit.discover`, `DiscoverView.swift`). Movies and
+  series browse TMDB's discover endpoint with the profile's TMDB on (Genre, Year, Rating, Sort);
+  other types, or no TMDB, merge the type's addon catalogs a title from each at a time (Genre).
+  Hide watched starts on; a Trending row from the first popular or trending addon catalog sits
+  over the grid while nothing narrows it. Not yet: the filters kept per profile, Not interested
+  titles left out (with #1591), the anime and channel types' TMDB browsing (addons only, as on
+  Android).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

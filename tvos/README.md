@@ -355,6 +355,15 @@ on the website or the Android TV) turn it off, change the delay, or play it behi
 instead, where it keeps playing as you move about and pauses while the page is scrolled down
 (unless that's turned off too).
 
+## Discover
+
+The **Discover** tab browses every catalog of one type at once, as on the Android TV. Movies and
+shows come from TMDB when the profile has a TMDB key and TMDB is on in its TMDB settings (on the
+website), so **Genre**, **Year**, **Rating** and **Sort** cover the whole catalog. Other types,
+or without TMDB, merge the addons' catalogs of the type, a title from each in turn, by **Genre**.
+**Hide watched** starts on. With nothing narrowing the grid, a **Trending now** row from the first
+popular or trending addon catalog sits over it.
+
 ## Stats
 
 Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android

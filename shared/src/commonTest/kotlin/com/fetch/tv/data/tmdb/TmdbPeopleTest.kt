@@ -51,12 +51,27 @@ class TmdbPeopleTest {
     }
 
     @Test
+    fun `movies and TV each fall back to crew work on their own`() = runTest {
+        val tmdb = people(answers = mapOf(
+            "person/7/combined_credits" to """{"cast":[{"id":1,"media_type":"movie","title":"Acted","popularity":2.0}],
+                "crew":[{"id":5,"media_type":"tv","name":"Produced","popularity":1.0,"job":"Producer"},
+                {"id":6,"media_type":"movie","title":"Wrote","popularity":3.0,"job":"Writer"}]}""",
+            "person/7" to """{"name":"Ann Actor","known_for_department":"Acting"}"""
+        ))
+        assertEquals(listOf("Acted", "Produced"), tmdb.person(7)!!.credits.map { it.title })
+    }
+
+    @Test
     fun `a person is found by name - and a credit's IMDb id is looked up`() = runTest {
         val tmdb = people(answers = mapOf(
             "search/person" to """{"results":[{"id":42},{"id":7}]}""",
             "tv/9/external_ids" to """{"imdb_id":"tt0009"}""",
-            "movie/8/external_ids" to """{"imdb_id":null}"""
+            "movie/8/external_ids" to """{"imdb_id":null}""",
+            "find/tt0003" to """{"movie_results":[{"id":3}],"tv_results":[{"id":30}]}"""
         ))
+        assertEquals(30, tmdb.tmdbId("tt0003", "series"))
+        assertEquals(3, tmdb.tmdbId("tt0003", "movie"))
+        asked.clear()
         assertEquals(42, tmdb.find("Ann Actor"))
         assertEquals("query=Ann%20Actor", asked.single().substringAfter('?').substringBefore('&'))
         assertEquals("tt0009", tmdb.imdbId(9, "series"))

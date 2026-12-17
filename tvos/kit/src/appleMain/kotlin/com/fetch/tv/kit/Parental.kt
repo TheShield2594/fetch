@@ -56,7 +56,9 @@ internal data class TitleRef(
     val id: String,
     val type: String,
     val rating: String? = null,
-    val imdbId: String? = null
+    val imdbId: String? = null,
+    /** Other ids known to be the same title (the `tmdb:` id a cast page opened it by, say), for a parent's approvals. */
+    val aliases: List<String> = emptyList()
 ) {
     /** The IMDb id TMDB is asked about; null for a title without one. */
     val imdb: String? get() = (imdbId ?: id).trim().substringBefore(':').takeIf { it.startsWith("tt") }
@@ -117,7 +119,7 @@ internal class ParentalGate(
      */
     fun decide(ref: TitleRef, limits: ProfileLimits): Boolean? {
         val rules = limits.rules
-        if (rules != null && rules.isApproved(listOfNotNull(ref.id, ref.imdbId))) return true
+        if (rules != null && rules.isApproved(listOfNotNull(ref.id, ref.imdbId) + ref.aliases)) return true
         if (rules?.approvedTitlesOnly == true) return false
         val restriction = limits.restriction
         if (!restriction.isRestricted) return true

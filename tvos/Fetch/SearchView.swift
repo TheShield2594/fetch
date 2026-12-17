@@ -10,14 +10,28 @@ struct SearchView: View {
     @State private var searching = false
     @State private var error: String?
 
+    /// Without the profile's "Not interested" titles (a search keeps watched ones: someone who
+    /// types a title wants to find it).
+    private var visibleRows: [CatalogRow] {
+        _ = store.hiddenVersion
+        return rows.compactMap { row in
+            let items = store.kit.visibleSuggestions(items: row.items)
+            if items.isEmpty { return nil }
+            return items.count == row.items.count ? row : CatalogRow(catalog: row.catalog, title: row.title, items: items)
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 40) {
-                    ForEach(rows, id: \.catalog) { row in
+                    ForEach(visibleRows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                            }
+                            .contextMenu {
+                                Button("Not interested") { store.notInterested(meta) }
                             }
                         }
                     }

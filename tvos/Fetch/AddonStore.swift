@@ -455,4 +455,25 @@ final class AddonStore: ObservableObject {
         kit.hideFromContinueWatching(contentId: item.contentId)
         refreshProgress()
     }
+
+    // MARK: - Not interested and Hide watched
+
+    /// Bumped when the profile's hidden titles change: rows filtered by them show it at once (the
+    /// kit has the change before the website does).
+    @Published private(set) var hiddenVersion = 0
+
+    func notInterested(_ meta: MetaSummary) {
+        kit.notInterested(meta: meta) { _, _ in }
+        hiddenVersion += 1
+    }
+
+    func restore(_ title: HiddenTitleSummary) {
+        kit.restoreHiddenTitle(title: title) { _, _ in }
+        hiddenVersion += 1
+    }
+
+    func setHideWatched(_ hide: Bool) {
+        kit.setHideWatched(hide: hide) { _, _ in }
+        hiddenVersion += 1
+    }
 }

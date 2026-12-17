@@ -60,6 +60,7 @@ import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.player.SubtitlePreferences
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import com.fetch.tv.core.player.SyncedPlayerExtras
 import com.fetch.tv.data.skip.AniSkipSegments
@@ -861,6 +862,7 @@ class FetchKit internal constructor(
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
+        hiddenBySlot.clear()
         syncs.forEach { it.pulledAt = 0L }
         traktShelf.clear()
         simklShelf.clear()
@@ -1974,6 +1976,84 @@ class FetchKit internal constructor(
 
     // --- Parental: kids rules and screen time ---
 
+    // --- Not interested and Hide watched ---
+
+    /** Hidden titles changed here, by profile slot, until the website has the change (or a profile opens). */
+    private val hiddenBySlot = HashMap<Int, JsonObject>()
+
+    /** The profile's `hidden_titles` feature: the website's while paired, else this device's. */
+    private fun hiddenFeature(slot: Int = currentSlot): JsonObject = hiddenBySlot[slot]
+        ?: if (account.knownProfileId(slot) != null) HiddenTitles.feature(account.settings(slot).settings)
+        else files.read(DeviceProfile.folderOf(slot) + HIDDEN_TITLES_FILE)
+            ?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+        ?: JsonObject(emptyMap())
+
+    private fun hiddenState() = HiddenTitles.read(hiddenFeature())
+
+    /** The profile's "Not interested" titles, newest first, for Settings to restore. */
+    fun hiddenTitles(): List<HiddenTitleSummary> = hiddenState().titles
+
+    /** Watched movies and finished shows leave Home's addon rows and View all. */
+    fun hideWatched(): Boolean = hiddenState().hideWatched
+
+    /**
+     * [items] without the profile's "Not interested" titles: for Search and More like this, as
+     * on the Android TV (someone who searches for a title wants to find it, watched or not).
+     */
+    fun visibleSuggestions(items: List<MetaSummary>): List<MetaSummary> {
+        val titles = hiddenState().titles
+        if (titles.isEmpty()) return items
+        return items.filterNot { item -> titles.any { HiddenTitles.matches(it, item.id, item.type) } }
+    }
+
+    /**
+     * [items] without "Not interested" titles and, with Hide watched, watched movies and caught-up
+     * shows: for Home's addon rows and View all. Continue Watching, the library and the
+     * profile's own lists keep them, as on the Android TV.
+     */
+    fun visibleCatalogTitles(items: List<MetaSummary>): List<MetaSummary> {
+        val state = hiddenState()
+        if (state.titles.isEmpty() && !state.hideWatched) return items
+        return items.filterNot { item ->
+            state.titles.any { HiddenTitles.matches(it, item.id, item.type) } ||
+                (state.hideWatched && isWatched(progress, item.id, if (item.type == "movie") "movie" else "series"))
+        }
+    }
+
+    /** Hides [meta] from suggestions. True once the website has it (always, unpaired). */
+    fun notInterested(meta: MetaSummary, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        editHidden(completion) { HiddenTitles.hide(it, HiddenTitleSummary(listOf(meta.id), meta.type, meta.name, meta.poster, now())) }
+
+    /** Brings [title] back. */
+    fun restoreHiddenTitle(title: HiddenTitleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        editHidden(completion) { HiddenTitles.restore(it, title) }
+
+    fun setHideWatched(hide: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        editHidden(completion) { HiddenTitles.withHideWatched(it, hide) }
+
+    /**
+     * Changes the profile's hidden titles: here at once, and on the website while paired, where
+     * the Android TV reads them too; unpaired, in this device's file.
+     */
+    private fun editHidden(completion: (Boolean?, String?) -> Unit, edit: (JsonObject) -> JsonObject): FetchRequest {
+        // Here at once, before this returns: the screens filter by it straight away.
+        val slot = currentSlot
+        val edited = edit(hiddenFeature(slot))
+        if (account.knownProfileId(slot) == null) {
+            files.write(DeviceProfile.folderOf(slot) + HIDDEN_TITLES_FILE, edited.toString())
+            return run(completion) { true }
+        }
+        hiddenBySlot[slot] = edited
+        return saveHidden(slot, edited, edit, completion)
+    }
+
+    private fun saveHidden(slot: Int, edited: JsonObject, edit: (JsonObject) -> JsonObject, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        // The same edit on the website's current copy, so a change from another TV meanwhile stays.
+        val saved = account.editSettings(slot) { settings -> HiddenTitles.withFeature(settings, edit(HiddenTitles.feature(settings))) }
+        if (saved && hiddenBySlot[slot] == edited) hiddenBySlot.remove(slot)
+        saved
+    }
+
     /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
@@ -2708,6 +2788,9 @@ class FetchKit internal constructor(
 
         /** Titles per page of a media server library. */
         const val SERVER_PAGE = 50
+
+        /** The profile's hidden titles, on this device, for a profile the website doesn't have. */
+        const val HIDDEN_TITLES_FILE = "hidden-titles.json"
 
         /** How often a show's episode list is looked up again for Next Up, as on the desktop. */
         const val AIRING_RECHECK_MS = 6 * 60 * 60 * 1000L

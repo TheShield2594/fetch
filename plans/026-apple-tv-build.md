@@ -742,6 +742,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
 - Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles (done in mpv).
+- Not interested and Hide watched (done: kit `HiddenTitles`, the Android TV's synced
+  `hidden_titles` feature, one `title:<kind>:<id>` key per title; on the device unpaired).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest

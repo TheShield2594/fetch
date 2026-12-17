@@ -45,10 +45,17 @@ struct HomeView: View {
                     ForEach(collections.filter(\.pinned), id: \.id) { collection in
                         CollectionRow(collection: collection)
                     }
-                    ForEach(traktRows + mdbListRows + serverRows + rows, id: \.catalog) { row in
+                    ForEach(traktRows + mdbListRows + serverRows + visibleRows, id: \.catalog) { row in
+                        let suggests = rows.contains { $0.catalog == row.catalog }
                         PosterRow(title: row.title, items: row.items) { meta in
                             PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                            }
+                            .contextMenu {
+                                // The addons' suggestions, not the profile's own lists or library.
+                                if suggests {
+                                    Button("Not interested") { store.notInterested(meta) }
+                                }
                             }
                         }
                         // An addon catalog's or media server library's row: all of it, a page at
@@ -91,6 +98,17 @@ struct HomeView: View {
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }
             Task { await loadMdbList() }
+        }
+    }
+
+    /// The addons' rows without the profile's "Not interested" titles and, with Hide watched,
+    /// watched ones; a row left empty goes. Reads `hiddenVersion` so a change shows at once.
+    private var visibleRows: [CatalogRow] {
+        _ = store.hiddenVersion
+        return rows.compactMap { row in
+            let items = store.kit.visibleCatalogTitles(items: row.items)
+            if items.isEmpty { return nil }
+            return items.count == row.items.count ? row : CatalogRow(catalog: row.catalog, title: row.title, items: items)
         }
     }
 

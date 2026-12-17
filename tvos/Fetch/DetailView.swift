@@ -41,6 +41,12 @@ struct DetailView: View {
     /// autoplay timer runs while it keeps it.
     @FocusState private var firstButtonFocused: Bool
 
+    /// More like this without the profile's "Not interested" titles.
+    private var visibleRelated: [MetaSummary] {
+        _ = store.hiddenVersion
+        return store.kit.visibleSuggestions(items: related)
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             backdrop
@@ -174,13 +180,17 @@ struct DetailView: View {
                         .buttonStyle(.borderless)
                     }
                 }
-                if !related.isEmpty {
-                    PosterRow(title: tr("More like this"), items: related) { item in
+                let suggested = visibleRelated
+                if !suggested.isEmpty {
+                    PosterRow(title: tr("More like this"), items: suggested) { item in
                         VStack(alignment: .leading, spacing: 10) {
                             NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
                                 PosterLabel(name: item.name, poster: item.poster)
                             }
                             .buttonStyle(.card)
+                            .contextMenu {
+                                Button("Not interested") { store.notInterested(item) }
+                            }
                             Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
                         }
                     }

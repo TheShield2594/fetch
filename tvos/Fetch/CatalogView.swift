@@ -29,17 +29,23 @@ struct CatalogView: View {
                     .padding(.horizontal, 64)
                     .padding(.bottom, 24)
             }
-            if !loading && reachedEnd && titles.isEmpty && error == nil {
+            let shown = visible(titles)
+            if !loading && reachedEnd && shown.isEmpty && error == nil {
                 Text("No titles found").foregroundStyle(.secondary).padding()
             }
             LazyVGrid(columns: columns, spacing: 56) {
-                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                ForEach(Array(shown.enumerated()), id: \.offset) { index, title in
                     NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
                         PosterLabel(name: title.name, poster: title.poster)
                     }
                     .buttonStyle(.card)
+                    .contextMenu {
+                        if !isServerLibrary {
+                            Button("Not interested") { store.notInterested(title) }
+                        }
+                    }
                     .onAppear {
-                        if index >= titles.count - 6 { Task { await loadMore() } }
+                        if index >= shown.count - 6 { Task { await loadMore() } }
                     }
                 }
             }
@@ -60,6 +66,16 @@ struct CatalogView: View {
             }
             await loadMore()
         }
+    }
+
+    /// A media server's library is the profile's own: it keeps every title.
+    private var isServerLibrary: Bool { catalog.addonId == "mediaserver" }
+
+    /// [items] without the profile's "Not interested" titles and, with Hide watched, watched
+    /// ones, as the Android TV's See all. Reads `hiddenVersion` so a change shows at once.
+    private func visible(_ items: [MetaSummary]) -> [MetaSummary] {
+        _ = store.hiddenVersion
+        return isServerLibrary ? items : store.kit.visibleCatalogTitles(items: items)
     }
 
     /// Genre: All genres (unless the addon needs one) and each the catalog declares, as the
@@ -120,7 +136,8 @@ struct CatalogView: View {
                     return
                 }
                 titles.append(contentsOf: fresh)
-                if !fresh.isEmpty { return }
+                // A page of only hidden titles goes on to the next, as one the limits hid.
+                if !visible(fresh).isEmpty { return }
             }
         } catch is CancellationError {
             return

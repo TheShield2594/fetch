@@ -51,6 +51,7 @@ struct SettingsView: View {
                         ? tr("Profiles, addons, Home layout and watch progress follow your website. Continue Watching checks it every minute.")
                         : tr("Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website."))
                 }
+                HiddenTitlesSection()
                 MediaServersSection()
                 TrackerSection(tracker: .trakt)
                 TrackerSection(tracker: .simkl)
@@ -71,6 +72,40 @@ struct SettingsView: View {
             .fullScreenCover(isPresented: $pairing) {
                 PairingView { Task { await store.didPair() } }
             }
+        }
+    }
+}
+
+/// The profile's "Not interested" titles and its Hide watched choice, as the Android TV's
+/// Hidden titles setting: they follow the profile through the website.
+private struct HiddenTitlesSection: View {
+    @EnvironmentObject private var store: AddonStore
+
+    var body: some View {
+        let _ = store.hiddenVersion
+        let titles = store.kit.hiddenTitles()
+        Section {
+            Toggle("Hide watched titles", isOn: Binding(get: { store.kit.hideWatched() }, set: store.setHideWatched))
+            if titles.isEmpty {
+                Text("Nothing hidden").foregroundStyle(.secondary)
+            }
+            ForEach(titles, id: \.ids) { title in
+                Button {
+                    store.restore(title)
+                } label: {
+                    HStack(spacing: 24) {
+                        Text(verbatim: title.name)
+                        Spacer()
+                        Text(title.type == "movie" ? tr("Movie") : tr("Series")).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Hidden titles")
+        } footer: {
+            Text(titles.isEmpty
+                ? tr("Hold OK on a poster and choose Not interested to stop a title coming back")
+                : tr("Select a title to bring it back"))
         }
     }
 }

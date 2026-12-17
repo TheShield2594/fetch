@@ -46,6 +46,11 @@ Once signed in, as on the Android TV app:
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all.
+- **Not interested:** hold Select on a poster in an addon's row, View all, Search or More like
+  this, and choose Not interested to stop the title coming back there. **Settings › Hidden
+  titles** brings one back, and **Hide watched titles** leaves watched movies and finished shows
+  out of Home's addon rows and View all. Continue Watching, the library and your lists keep
+  them. Both follow the profile through the website, as the Android TV's do.
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
 

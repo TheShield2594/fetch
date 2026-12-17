@@ -227,6 +227,16 @@ class BestMatchPreviewSummary(
     val isFinal: Boolean
 )
 
+/** How one source answered a sources search: the Android TV's status chip. */
+class SourceStatusSummary(
+    val name: String,
+    /** "timed out", "failed", "torrents only", "no results", "loading"; empty when it gave a source to play. */
+    val status: String,
+    val isLoading: Boolean,
+    /** It gave nothing to play, or hasn't answered yet: the Sources panel names it. */
+    val isNoted: Boolean
+)
+
 /** A Continue Watching card. */
 class ProgressSummary(
     val contentId: String,

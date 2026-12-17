@@ -317,7 +317,10 @@ In mpv:
   timer. ASS subtitles keep their own styling; only their size follows.
 - Up opens **Sources & episodes**, as the Android TV's side panels: this video's sources, best
   first by your Stream Selection rules (choosing another plays it from where you are), and a
-  show's episodes by season (choosing one starts it as Up Next would). Menu closes it.
+  show's episodes by season (choosing one starts it as Up Next would). Menu closes it. Under
+  the sources, the addons that gave nothing to play say why ("Torrentio · timed out", "failed",
+  "torrents only", "no results"), and those still answering say "loading"; Apple's player lists
+  them at the end of its Sources menu.
 - **Queue:** the profile's play queue, shared with the Android TV through the website. Hold
   Select on a Continue Watching card and choose **Add to queue**; the episode autoplay would
   play next joins it at the front by itself, and what starts playing leaves it. In mpv it is a

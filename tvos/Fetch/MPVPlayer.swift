@@ -360,6 +360,13 @@ struct MPVPlayer: View {
                     if !extras.sourcesLoaded {
                         ProgressView().padding(.top, 8)
                     }
+                    // The addons that gave nothing to play, and why, as the Android TV's chips say.
+                    if !extras.sourceNotes.isEmpty {
+                        Text(verbatim: extras.sourceNotes.map { "\($0.name) · \(tr($0.status))" }.joined(separator: "   "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    }
                 }
                 .padding(.vertical, 8)
             }

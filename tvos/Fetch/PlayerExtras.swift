@@ -76,6 +76,8 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var upNext: EpisodeSummary?
     /// Seconds left before the next episode starts, while the countdown runs.
     @Published private(set) var countdown: Int?
+    /// Seconds left before the player closes, while "Are you still watching?" asks.
+    @Published private(set) var stillWatching: Int?
 
     /// The addons' subtitles for this video, the profile's languages first.
     @Published private(set) var addonSubtitles: [AddonSubtitleSummary] = []
@@ -86,6 +88,9 @@ final class PlayerExtrasModel: ObservableObject {
 
     let next: EpisodeSummary?
     private let autoPlay: Bool
+    /// Autoplay is on but this many episodes in a row ask first (see `FetchKit.mayAutoplay`).
+    private let asksStillWatching: Bool
+    private var stillWatchingTask: Task<Void, Never>?
     private let countdownSeconds: Int
     private var session: PlaybackExtrasSession?
     private var noteTask: Task<Void, Never>?
@@ -109,12 +114,13 @@ final class PlayerExtrasModel: ObservableObject {
     /// Set by whoever opened the player: close it (the sleep timer ran out).
     var close: () -> Void = {}
 
-    /// [mayAutoplay] false holds the next episode for a button press (a kids profile's cap on
-    /// episodes in a row was reached).
+    /// [mayAutoplay] false asks "Are you still watching?" when this episode ends instead of
+    /// going on (the synced count of episodes in a row, or a kids profile's cap, was reached).
     init(kit: FetchKit, contentId: String, videoId: String, mayAutoplay: Bool = true) {
         let settings = kit.playerExtras()
         next = kit.nextEpisode(contentId: contentId, videoId: videoId)
         autoPlay = settings.autoPlayNextEpisode && mayAutoplay
+        asksStillWatching = settings.autoPlayNextEpisode && !mayAutoplay
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
         SleepTimer.shared.clearIfExpired()
@@ -193,7 +199,8 @@ final class PlayerExtrasModel: ObservableObject {
     }
 
     private func updateUpNext(_ moment: PlaybackMoment, played: Double) {
-        guard moment.upNext, let next, !upNextDismissed else {
+        // As on the Android TV, the episode plays out and the question comes at its end.
+        guard moment.upNext, let next, !upNextDismissed, !asksStillWatching else {
             // Seeking back before the card's time brings it back next time round.
             if !moment.upNext { upNextDismissed = false }
             if upNext != nil { upNext = nil }
@@ -245,9 +252,52 @@ final class PlayerExtrasModel: ObservableObject {
             SleepTimer.shared.set(nil)
             return false
         }
+        if next != nil, asksStillWatching {
+            askStillWatching()
+            return true
+        }
         guard next != nil, autoPlay, !upNextDismissed else { return false }
         playNextNow(automatic: true)
         return true
+    }
+
+    /// How long "Are you still watching?" waits before closing the player, as on the Android TV.
+    static let stillWatchingSeconds = 60
+
+    private func askStillWatching() {
+        guard stillWatchingTask == nil else { return }
+        stillWatching = Self.stillWatchingSeconds
+        // Counted against a deadline, not by adding up sleeps, which can run late.
+        let deadline = Date().addingTimeInterval(TimeInterval(Self.stillWatchingSeconds))
+        stillWatchingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let left = deadline.timeIntervalSinceNow
+                if left <= 0 { break }
+                let wait = left - left.rounded(.down)
+                try? await Task.sleep(nanoseconds: UInt64((wait > 0 ? wait : 1) * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                let shown = max(Int(deadline.timeIntervalSinceNow.rounded(.up)), 0)
+                if self.stillWatching != shown { self.stillWatching = shown }
+            }
+            guard !Task.isCancelled else { return }
+            self?.stopWatching()
+        }
+    }
+
+    /// "Are you still watching?" was answered yes: the next episode starts, as a button press.
+    func keepWatching() {
+        guard stillWatching != nil else { return }
+        stillWatchingTask?.cancel()
+        stillWatching = nil
+        playNextNow(automatic: false)
+    }
+
+    /// "Are you still watching?" was answered no, or went unanswered: the player closes.
+    func stopWatching() {
+        guard stillWatching != nil else { return }
+        stillWatchingTask?.cancel()
+        stillWatching = nil
+        close()
     }
 
     private func show(note text: String) {
@@ -277,6 +327,25 @@ struct SkipButtonView: View {
         .overlay(alignment: .bottom) {
             Text("Select to skip").font(.caption2).foregroundStyle(.secondary).offset(y: 34)
         }
+    }
+}
+
+/// "Are you still watching?", as the mpv player draws it: Select plays the next episode, Menu
+/// closes the player, and it closes by itself when the countdown runs out.
+struct StillWatchingCard: View {
+    let episode: EpisodeSummary
+    let secondsLeft: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Are you still watching?").font(.title2.bold())
+            Text("S\(episode.season) E\(episode.episode) · \(episode.title)").font(.headline).lineLimit(2)
+            Text(tr("Stopping in %@", String(secondsLeft))).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Text("Select to play · Menu to stop").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: 620, alignment: .leading)
+        .padding(32)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
     }
 }
 

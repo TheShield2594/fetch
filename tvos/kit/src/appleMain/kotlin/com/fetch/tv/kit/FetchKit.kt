@@ -61,6 +61,7 @@ import com.fetch.tv.data.anime.SimklAnimeIds
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.JsonObject
+import com.fetch.tv.core.player.StillWatching
 import com.fetch.tv.core.player.SyncedPlayerExtras
 import com.fetch.tv.data.skip.AniSkipSegments
 import com.fetch.tv.data.skip.AnimeSkipSegments
@@ -2020,13 +2021,13 @@ class FetchKit internal constructor(
         get() = limits().rules?.hardStop == true
 
     /**
-     * Whether the next episode may start on its own after [inARow] episodes did: a kids profile's
-     * cap on episodes in a row then needs a button press. Up Next's own setting still applies.
+     * Whether the next episode may start on its own after [inARow] episodes did. Past the synced
+     * "Are you still watching?" count, or a kids profile's cap on episodes in a row, it waits for
+     * a button press (StillWatching, as the Android TV decides it). Up Next's own setting still
+     * applies.
      */
-    fun mayAutoplay(inARow: Int): Boolean {
-        val cap = limits().rules?.autoplayEpisodeCap ?: return true
-        return inARow < cap
-    }
+    fun mayAutoplay(inARow: Int): Boolean =
+        StillWatching.mayAutoplay(inARow, playerExtrasSettings(), limits().rules?.autoplayEpisodeCap)
 
     // --- Collections ---
 

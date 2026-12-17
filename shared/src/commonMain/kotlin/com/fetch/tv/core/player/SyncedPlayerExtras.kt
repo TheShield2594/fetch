@@ -26,7 +26,29 @@ data class PlayerExtrasSettings(
     val threshold: NextEpisodeCardRules.Threshold = NextEpisodeCardRules.Threshold.MinutesBeforeEnd(2f),
     /** Anime-Skip is on (its client id is synced as a provider key). */
     val animeSkipEnabled: Boolean = false,
+    /** "Are you still watching?" holds the next episode after [stillWatchingAfter] in a row. */
+    val stillWatching: Boolean = true,
+    /** 2 to 6. */
+    val stillWatchingAfter: Int = 3,
 )
+
+/**
+ * When autoplay stops to ask "Are you still watching?", as the Android TV decides it
+ * (effectiveStillWatching): a kids profile's cap on episodes in a row asks even with the
+ * setting off, and asks at whichever of the two comes first.
+ */
+object StillWatching {
+    /** How many episodes in a row play on their own before the next one asks, or null for never. */
+    fun askAfter(settings: PlayerExtrasSettings, kidsAutoplayCap: Int?): Int? = when {
+        kidsAutoplayCap == null -> settings.stillWatchingAfter.takeIf { settings.stillWatching }
+        settings.stillWatching -> minOf(settings.stillWatchingAfter, kidsAutoplayCap)
+        else -> kidsAutoplayCap
+    }
+
+    /** Whether the next episode may start on its own after [inARow] did. */
+    fun mayAutoplay(inARow: Int, settings: PlayerExtrasSettings, kidsAutoplayCap: Int?): Boolean =
+        askAfter(settings, kidsAutoplayCap)?.let { inARow < it } ?: true
+}
 
 object SyncedPlayerExtras {
     const val PLAYER_FEATURE = "player_settings"
@@ -42,9 +64,13 @@ object SyncedPlayerExtras {
     const val THRESHOLD_PERCENT_LEGACY_KEY = "next_episode_threshold_percent"
     const val THRESHOLD_MINUTES_LEGACY_KEY = "next_episode_threshold_minutes_before_end"
     const val ANIME_SKIP_ENABLED_KEY = "animeskip_enabled"
+    const val STILL_WATCHING_KEY = "still_watching_enabled"
+    const val STILL_WATCHING_AFTER_KEY = "still_watching_episode_threshold"
 
     const val MIN_COUNTDOWN_SECONDS = 3
     const val MAX_COUNTDOWN_SECONDS = 15
+    const val MIN_STILL_WATCHING_AFTER = 2
+    const val MAX_STILL_WATCHING_AFTER = 6
 
     /** The Android TV's stored names for the auto-skipped kinds (AutoSkipSegmentType). */
     private val autoSkipNames = mapOf(
@@ -79,6 +105,9 @@ object SyncedPlayerExtras {
                 .coerceIn(MIN_COUNTDOWN_SECONDS, MAX_COUNTDOWN_SECONDS),
             threshold = threshold,
             animeSkipEnabled = (value(animeSkip, ANIME_SKIP_ENABLED_KEY) as? JsonPrimitive)?.booleanOrNull ?: false,
+            stillWatching = primitive(STILL_WATCHING_KEY)?.booleanOrNull ?: defaults.stillWatching,
+            stillWatchingAfter = (primitive(STILL_WATCHING_AFTER_KEY)?.intOrNull ?: defaults.stillWatchingAfter)
+                .coerceIn(MIN_STILL_WATCHING_AFTER, MAX_STILL_WATCHING_AFTER),
         )
     }
 

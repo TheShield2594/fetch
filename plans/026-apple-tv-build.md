@@ -741,6 +741,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
+- "Are you still watching?" (done: the synced `still_watching_*` settings and a kids profile's
+  autoplay cap, by the shared `StillWatching`, the Android TV's effectiveStillWatching).
 - Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles (done in mpv).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients

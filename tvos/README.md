@@ -359,6 +359,14 @@ or without TMDB, merge the addons' catalogs of the type, a title from each in tu
 **Hide watched** starts on. With nothing narrowing the grid, a **Trending now** row from the first
 popular or trending addon catalog sits over it.
 
+## Stats
+
+Library's **Stats** opens the profile's watch statistics from the Fetch website, as on the Android
+TV and the website's own stats page: movies and episodes watched, the current and longest streak,
+badges earned and the next of each, the last twelve months, top genres, top-rated titles watched,
+and a year in review for this year and the five before it. It needs the Apple TV signed in to the
+website.
+
 ## Language
 
 Fetch follows the Apple TV's language (Settings › General › Language), in the Android TV app's

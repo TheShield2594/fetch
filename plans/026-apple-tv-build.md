@@ -786,6 +786,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   over the grid while nothing narrows it. Not yet: the filters kept per profile, Not interested
   titles left out (with #1591), the anime and channel types' TMDB browsing (addons only, as on
   Android).
+- Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
+  in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
+  the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,
+  opened from Library). Not yet: stats worked out on the device for a profile that isn't on the
+  website (the Android TV's `LocalStatsSource`).
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

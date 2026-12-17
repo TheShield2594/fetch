@@ -4,7 +4,7 @@ import com.fetch.tv.core.parental.ApprovedTitle
 import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.parental.ContentRestriction
 import com.fetch.tv.core.parental.KidsRules
-import com.fetch.tv.core.parental.ScreenTimeStatus
+import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.website.device.DeviceProfile
@@ -126,15 +126,15 @@ class ParentalTest {
         clock += 10_000; keeper.report(2, 600_000, "2026-12-17")
         assertEquals(20_000, keeper.day(2, "2026-12-17").watchedMs)
         val rules = KidsRules(dailyMinutes = 1)
-        assertIs<ScreenTimeStatus.Allowed>(keeper.status(2, rules, "2026-12-17", 600))
+        assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, rules, "2026-12-17", 600))
         clock += 10_000; keeper.report(2, 610_000, "2026-12-17")
         clock += 10_000; keeper.report(2, 620_000, "2026-12-17")
         clock += 10_000; keeper.report(2, 630_000, "2026-12-17")
         clock += 10_000; keeper.report(2, 640_000, "2026-12-17")
-        assertEquals(ScreenTimeStatus.DailyLimitReached, keeper.status(2, rules, "2026-12-17", 600))
+        assertEquals(KidsScreenTimeStatus.DailyLimitReached, keeper.status(2, rules, "2026-12-17", 600))
         // A new day starts afresh.
-        assertIs<ScreenTimeStatus.Allowed>(keeper.status(2, rules, "2026-12-18", 600))
-        assertEquals(ScreenTimeStatus.Bedtime, keeper.status(2, KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60), "2026-12-18", 21 * 60))
+        assertIs<KidsScreenTimeStatus.Allowed>(keeper.status(2, rules, "2026-12-18", 600))
+        assertEquals(KidsScreenTimeStatus.Bedtime, keeper.status(2, KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60), "2026-12-18", 21 * 60))
     }
 
     private fun progress(id: String) = ProgressSummary(

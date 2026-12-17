@@ -29,29 +29,29 @@ class KidsRulesTest {
     @Test
     fun `screen time counts the daily allowance with extra minutes`() {
         val rules = KidsRules(dailyMinutes = 60)
-        val fresh = ScreenTimeDay("2026-12-17")
-        assertEquals(ScreenTimeStatus.Allowed(3_600_000), screenTimeStatus(rules, fresh, 600, 0))
+        val fresh = KidsScreenTimeDay("2026-12-17")
+        assertEquals(KidsScreenTimeStatus.Allowed(3_600_000), kidsScreenTimeStatus(rules, fresh, 600, 0))
         val used = fresh.copy(watchedMs = 3_600_000)
-        assertEquals(ScreenTimeStatus.DailyLimitReached, screenTimeStatus(rules, used, 600, 0))
-        assertEquals(ScreenTimeStatus.Allowed(600_000), screenTimeStatus(rules, used.copy(extraMinutes = 10), 600, 0))
-        assertEquals(ScreenTimeStatus.Allowed(null), screenTimeStatus(rules, used.copy(unlockedForDay = true), 600, 0))
-        assertEquals(ScreenTimeStatus.Allowed(null), screenTimeStatus(null, used, 600, 0))
+        assertEquals(KidsScreenTimeStatus.DailyLimitReached, kidsScreenTimeStatus(rules, used, 600, 0))
+        assertEquals(KidsScreenTimeStatus.Allowed(600_000), kidsScreenTimeStatus(rules, used.copy(extraMinutes = 10), 600, 0))
+        assertEquals(KidsScreenTimeStatus.Allowed(null), kidsScreenTimeStatus(rules, used.copy(unlockedForDay = true), 600, 0))
+        assertEquals(KidsScreenTimeStatus.Allowed(null), kidsScreenTimeStatus(null, used, 600, 0))
     }
 
     @Test
     fun `bedtime blocks until a parent lifts it`() {
         val rules = KidsRules(bedtimeStartMinute = 20 * 60, bedtimeEndMinute = 7 * 60)
-        val day = ScreenTimeDay("2026-12-17")
-        assertIs<ScreenTimeStatus.Bedtime>(screenTimeStatus(rules, day, 21 * 60, 1_000))
+        val day = KidsScreenTimeDay("2026-12-17")
+        assertIs<KidsScreenTimeStatus.Bedtime>(kidsScreenTimeStatus(rules, day, 21 * 60, 1_000))
         val lifted = day.copy(bedtimeLiftedUntilMs = 2_000)
-        assertEquals(ScreenTimeStatus.Allowed(null), screenTimeStatus(rules, lifted, 21 * 60, 1_000))
-        assertIs<ScreenTimeStatus.Bedtime>(screenTimeStatus(rules, lifted, 21 * 60, 2_000))
+        assertEquals(KidsScreenTimeStatus.Allowed(null), kidsScreenTimeStatus(rules, lifted, 21 * 60, 1_000))
+        assertIs<KidsScreenTimeStatus.Bedtime>(kidsScreenTimeStatus(rules, lifted, 21 * 60, 2_000))
     }
 
     @Test
     fun `a new day starts fresh but a clock set back keeps the later day`() {
-        val day = ScreenTimeDay("2026-12-17", watchedMs = 5)
-        assertEquals(ScreenTimeDay("2026-12-18"), day.forDate("2026-12-18"))
+        val day = KidsScreenTimeDay("2026-12-17", watchedMs = 5)
+        assertEquals(KidsScreenTimeDay("2026-12-18"), day.forDate("2026-12-18"))
         assertEquals(day, day.forDate("2026-12-17"))
         assertEquals(day, day.forDate("2026-12-16"))
     }

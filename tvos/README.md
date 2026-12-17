@@ -97,7 +97,8 @@ Once signed in, as on the Android TV app:
   page has **Shuffle**: it picks an episode from those not watched yet, or from all of them,
   never the same one twice until every other has come up. Playing it keeps shuffle on for that
   show, so its Play button is a new shuffled episode on every visit (a part-watched one is
-  continued first), until **Stop shuffle**. As on the Android TV.
+  continued first), until **Stop shuffle**. In the player, Up Next goes on to another shuffled
+  episode rather than the next one. As on the Android TV.
 
 - **Calendar** (its own tab) shows the upcoming episodes of the series the profile follows, by
   the day they air (14, 30, 60 or 90 days ahead), and what aired in the past week, from the

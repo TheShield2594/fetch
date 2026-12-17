@@ -71,7 +71,7 @@ data class KidsRules(
 
 /** One profile's screen time for one local day. A new day starts from nothing. */
 @Serializable
-data class ScreenTimeDay(
+data class KidsScreenTimeDay(
     /** Local date, as `yyyy-MM-dd`. */
     val date: String,
     val watchedMs: Long = 0L,
@@ -86,23 +86,23 @@ data class ScreenTimeDay(
      * Today's record, or a fresh one when this is from an earlier day. A record from a later day
      * means the clock went backwards; it is kept, so setting the clock back gives no new allowance.
      */
-    fun forDate(today: String): ScreenTimeDay = takeIf { it.date >= today } ?: ScreenTimeDay(today)
+    fun forDate(today: String): KidsScreenTimeDay = takeIf { it.date >= today } ?: KidsScreenTimeDay(today)
 }
 
-sealed interface ScreenTimeStatus {
+sealed interface KidsScreenTimeStatus {
     /** Watching is allowed; [remainingMs] is what's left of today's allowance, if there is one. */
-    data class Allowed(val remainingMs: Long?) : ScreenTimeStatus
-    data object DailyLimitReached : ScreenTimeStatus
-    data object Bedtime : ScreenTimeStatus
+    data class Allowed(val remainingMs: Long?) : KidsScreenTimeStatus
+    data object DailyLimitReached : KidsScreenTimeStatus
+    data object Bedtime : KidsScreenTimeStatus
 
     val isBlocked: Boolean get() = this !is Allowed
 }
 
 /** The Android TV's rule: whether a kids profile with [rules] may watch at [minuteOfDay], given [day]'s use. */
-fun screenTimeStatus(rules: KidsRules?, day: ScreenTimeDay, minuteOfDay: Int, nowMs: Long): ScreenTimeStatus {
-    if (rules == null || day.unlockedForDay) return ScreenTimeStatus.Allowed(null)
-    if (rules.isBedtime(minuteOfDay) && nowMs >= day.bedtimeLiftedUntilMs) return ScreenTimeStatus.Bedtime
-    val daily = rules.dailyMinutes ?: return ScreenTimeStatus.Allowed(null)
+fun kidsScreenTimeStatus(rules: KidsRules?, day: KidsScreenTimeDay, minuteOfDay: Int, nowMs: Long): KidsScreenTimeStatus {
+    if (rules == null || day.unlockedForDay) return KidsScreenTimeStatus.Allowed(null)
+    if (rules.isBedtime(minuteOfDay) && nowMs >= day.bedtimeLiftedUntilMs) return KidsScreenTimeStatus.Bedtime
+    val daily = rules.dailyMinutes ?: return KidsScreenTimeStatus.Allowed(null)
     val remaining = (daily + day.extraMinutes) * 60_000L - day.watchedMs
-    return if (remaining > 0) ScreenTimeStatus.Allowed(remaining) else ScreenTimeStatus.DailyLimitReached
+    return if (remaining > 0) KidsScreenTimeStatus.Allowed(remaining) else KidsScreenTimeStatus.DailyLimitReached
 }

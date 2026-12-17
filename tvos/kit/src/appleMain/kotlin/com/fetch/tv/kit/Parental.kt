@@ -4,9 +4,9 @@ import com.fetch.tv.core.parental.CertificationLevel
 import com.fetch.tv.core.parental.ContentCertifications
 import com.fetch.tv.core.parental.ContentRestriction
 import com.fetch.tv.core.parental.KidsRules
-import com.fetch.tv.core.parental.ScreenTimeDay
-import com.fetch.tv.core.parental.ScreenTimeStatus
-import com.fetch.tv.core.parental.screenTimeStatus
+import com.fetch.tv.core.parental.KidsScreenTimeDay
+import com.fetch.tv.core.parental.KidsScreenTimeStatus
+import com.fetch.tv.core.parental.kidsScreenTimeStatus
 import com.fetch.tv.data.tmdb.Certification
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.website.device.DeviceFiles
@@ -219,19 +219,19 @@ internal class ScreenTimeKeeper(private val files: DeviceFiles, private val now:
     /** The last report: slot, wall-clock time and position. */
     private var lastReport: Triple<Int, Long, Long>? = null
 
-    fun day(slot: Int, today: String): ScreenTimeDay {
+    fun day(slot: Int, today: String): KidsScreenTimeDay {
         val saved = files.read(path(slot))?.let {
             try {
-                json.decodeFromString(ScreenTimeDay.serializer(), it)
+                json.decodeFromString(KidsScreenTimeDay.serializer(), it)
             } catch (_: Exception) {
                 null
             }
         }
-        return (saved ?: ScreenTimeDay(today)).forDate(today)
+        return (saved ?: KidsScreenTimeDay(today)).forDate(today)
     }
 
-    fun status(slot: Int, rules: KidsRules?, today: String, minuteOfDay: Int): ScreenTimeStatus =
-        if (rules == null) ScreenTimeStatus.Allowed(null) else screenTimeStatus(rules, day(slot, today), minuteOfDay, now())
+    fun status(slot: Int, rules: KidsRules?, today: String, minuteOfDay: Int): KidsScreenTimeStatus =
+        if (rules == null) KidsScreenTimeStatus.Allowed(null) else kidsScreenTimeStatus(rules, day(slot, today), minuteOfDay, now())
 
     /**
      * The player of [slot] is at [positionMs]: adds what played since its last report, the
@@ -254,8 +254,8 @@ internal class ScreenTimeKeeper(private val files: DeviceFiles, private val now:
         lastReport = null
     }
 
-    private fun save(slot: Int, day: ScreenTimeDay) =
-        files.write(path(slot), json.encodeToString(ScreenTimeDay.serializer(), day))
+    private fun save(slot: Int, day: KidsScreenTimeDay) =
+        files.write(path(slot), json.encodeToString(KidsScreenTimeDay.serializer(), day))
 
     private fun path(slot: Int) = DeviceProfile.folderOf(slot) + FILE
 

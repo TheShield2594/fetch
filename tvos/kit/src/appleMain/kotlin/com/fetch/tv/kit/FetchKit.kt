@@ -30,7 +30,7 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
 import com.fetch.tv.data.tmdb.TmdbPeople
-import com.fetch.tv.core.parental.ScreenTimeStatus
+import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
@@ -1446,9 +1446,9 @@ class FetchKit internal constructor(
         val local = localNow()
         val minute = local.hour * 60 + local.minute
         return when (screenTime.status(currentSlot, rules, local.date.toString(), minute)) {
-            is ScreenTimeStatus.Allowed -> null
-            ScreenTimeStatus.Bedtime -> ScreenTimeBlock(bedtime = true)
-            ScreenTimeStatus.DailyLimitReached -> ScreenTimeBlock(bedtime = false)
+            is KidsScreenTimeStatus.Allowed -> null
+            KidsScreenTimeStatus.Bedtime -> ScreenTimeBlock(bedtime = true)
+            KidsScreenTimeStatus.DailyLimitReached -> ScreenTimeBlock(bedtime = false)
         }
     }
 

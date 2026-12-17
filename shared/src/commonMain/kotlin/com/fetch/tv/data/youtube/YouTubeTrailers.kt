@@ -51,8 +51,6 @@ sealed interface TrailerResult {
  */
 class YouTubeTrailers(
     private val http: HttpTransport,
-    /** The device's language and country ("en", "US"), read per request. */
-    private val locale: () -> Pair<String, String>,
     private val now: () -> Long,
 ) {
     private class Client(val key: String, val id: String, val version: String, val userAgent: String, val context: Map<String, String>)
@@ -66,20 +64,26 @@ class YouTubeTrailers(
     private var strikes = 0
     private var blockedUntil = 0L
 
-    /** Plays [ytId], or says why it can't. Never throws but for cancellation. */
-    suspend fun resolve(ytId: String): TrailerResult {
+    /**
+     * Plays [ytId], or says why it can't, as YouTube answers a device in [language] and [country]
+     * ("en", "US"). Never throws but for cancellation.
+     */
+    suspend fun resolve(ytId: String, language: String, country: String): TrailerResult {
         if (!isVideoId(ytId)) return TrailerResult.Failed(TrailerFailure.UNAVAILABLE)
         if (now() < blockedUntil) return TrailerResult.Failed(TrailerFailure.RATE_LIMITED)
+        val locale = language to country
+        // A pause set while this call was out (another call's 429) outlives this call's success.
+        val strikesWhenAdmitted = strikes
         return try {
             val result = withTimeout(TIMEOUT_MS) {
-                attempt(ytId, refresh = false).let { first ->
+                attempt(ytId, locale, refresh = false).let { first ->
                     // Every client asking to sign in is what a stale visitor id looks like: one fresh try.
-                    if (first is Attempt.Stale) attempt(ytId, refresh = true) else first
+                    if (first is Attempt.Stale) attempt(ytId, locale, refresh = true) else first
                 }
             }
             when (result) {
                 is Attempt.Done -> {
-                    if (result.result is TrailerResult.Playable) {
+                    if (result.result is TrailerResult.Playable && strikes == strikesWhenAdmitted) {
                         strikes = 0
                         blockedUntil = 0L
                     }
@@ -105,17 +109,33 @@ class YouTubeTrailers(
         data object Stale : Attempt
     }
 
-    private suspend fun attempt(ytId: String, refresh: Boolean): Attempt {
+    private suspend fun attempt(ytId: String, locale: Pair<String, String>, refresh: Boolean): Attempt {
         val config = config(refresh)
         val refusals = mutableListOf<TrailerFailure>()
         var loginRequired = 0
         var progressive: String? = null
         var ciphered = 0
+        // A client that fails (an error status, a broken answer) or turns the request away as a
+        // bot leaves the other client to try; a 429 stops at once.
+        var failedRequest: Exception? = null
+        var botRefused = false
         for (client in CLIENTS) {
-            val response = player(config, ytId, client)
-            val failure = failureFor(response, locale().second)
+            val response = try {
+                player(config, ytId, client, locale)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RateLimited) {
+                throw e
+            } catch (e: Exception) {
+                failedRequest = e
+                continue
+            }
+            val failure = failureFor(response, locale.second)
             if (failure != null) {
-                if (failure == TrailerFailure.RATE_LIMITED) throw RateLimited()
+                if (failure == TrailerFailure.RATE_LIMITED) {
+                    botRefused = true
+                    continue
+                }
                 if (statusOf(response) == "LOGIN_REQUIRED") loginRequired++
                 refusals += failure
                 continue
@@ -135,7 +155,10 @@ class YouTubeTrailers(
             }
         }
         progressive?.let { return Attempt.Done(TrailerResult.Playable(it, isHls = false)) }
+        if (botRefused) throw RateLimited()
         if (loginRequired == CLIENTS.size && !refresh) return Attempt.Stale
+        // Nothing but failed requests: the network's fault, not the video's.
+        if (refusals.isEmpty() && ciphered == 0) failedRequest?.let { throw it }
         val reason = mostSpecific(if (ciphered > 0) refusals + TrailerFailure.NO_PLAYABLE_STREAM else refusals)
             ?: TrailerFailure.NO_PLAYABLE_STREAM
         return Attempt.Done(TrailerResult.Failed(reason))
@@ -162,8 +185,8 @@ class YouTubeTrailers(
         fresh
     }
 
-    private suspend fun player(config: Config, ytId: String, client: Client): JsonObject {
-        val (hl, gl) = locale()
+    private suspend fun player(config: Config, ytId: String, client: Client, locale: Pair<String, String>): JsonObject {
+        val (hl, gl) = locale
         val body = buildJsonObject {
             put("videoId", ytId)
             put("contentCheckOk", true)

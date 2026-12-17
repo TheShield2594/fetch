@@ -28,7 +28,7 @@ class YouTubeTrailersTest {
     }
 
     private var clock = 1_000_000L
-    private fun trailers(http: HttpTransport) = YouTubeTrailers(http, locale = { "de" to "DE" }, now = { clock })
+    private fun trailers(http: HttpTransport) = YouTubeTrailers(http, now = { clock })
 
     @Test
     fun `the visionOS client's HLS manifest plays - asked with the watch page's key and visitor id`() = runTest {
@@ -36,7 +36,7 @@ class YouTubeTrailersTest {
             HttpResponse(200, watchPage),
             listOf(HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://manifest.googlevideo.com/hls.m3u8"}"""))),
         )
-        assertEquals(TrailerResult.Playable("https://manifest.googlevideo.com/hls.m3u8", isHls = true), trailers(http).resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Playable("https://manifest.googlevideo.com/hls.m3u8", isHls = true), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
         val player = http.sent.last()
         assertEquals("https://www.youtube.com/youtubei/v1/player?key=KEY123", player.url)
         assertEquals("VIS456", player.headers["x-goog-visitor-id"])
@@ -60,8 +60,8 @@ class YouTubeTrailersTest {
             ),
         )
         val trailers = trailers(http)
-        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ"))
-        assertEquals(TrailerResult.Playable("https://second/hls.m3u8", true), trailers.resolve("aaaaaaaaaaa"))
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(TrailerResult.Playable("https://second/hls.m3u8", true), trailers.resolve("aaaaaaaaaaa", "de", "DE"))
         assertEquals(1, http.sent.count { it.method == "GET" })
     }
 
@@ -72,21 +72,21 @@ class YouTubeTrailersTest {
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":720,"url":"https://v/720.mp4?x=1&n=abc"},
             {"mimeType":"video/mp4; codecs=\"avc1\"","height":1080,"signatureCipher":"s=1"}]}"""
         val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, ok(extra = ",$formats")), HttpResponse(200, ok("UNPLAYABLE"))))
-        assertEquals(TrailerResult.Playable("https://v/360.mp4", isHls = false), trailers(http).resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Playable("https://v/360.mp4", isHls = false), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
     }
 
     @Test
     fun `the most specific refusal is reported`() = runTest {
         val region = ""","microformat":{"playerMicroformatRenderer":{"availableCountries":["US","CA"]}}"""
         val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, ok("UNPLAYABLE")), HttpResponse(200, ok("UNPLAYABLE", region))))
-        assertEquals(TrailerResult.Failed(TrailerFailure.REGION_BLOCKED), trailers(http).resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.REGION_BLOCKED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
     }
 
     @Test
     fun `every client asking to sign in reads a fresh watch page once`() = runTest {
         val login = HttpResponse(200, ok("LOGIN_REQUIRED"))
         val http = Fake(HttpResponse(200, watchPage), listOf(login, login, login, login))
-        assertEquals(TrailerResult.Failed(TrailerFailure.SIGN_IN_REQUIRED), trailers(http).resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.SIGN_IN_REQUIRED), trailers(http).resolve("dQw4w9WgXcQ", "de", "DE"))
         assertEquals(2, http.sent.count { it.method == "GET" })
     }
 
@@ -94,28 +94,68 @@ class YouTubeTrailersTest {
     fun `a 429 pauses YouTube for a while without asking again`() = runTest {
         val http = Fake(HttpResponse(200, watchPage), listOf(HttpResponse(429, "")))
         val trailers = trailers(http)
-        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
         val asked = http.sent.size
-        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
         assertEquals(asked, http.sent.size)
         clock += YouTubeTrailers.BASE_COOLDOWN_MS
         // Paused no more: it asks again (and the fake has nothing left to answer: a failed attempt).
-        assertEquals(TrailerResult.Failed(TrailerFailure.FAILED), trailers.resolve("dQw4w9WgXcQ"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.FAILED), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
         assertTrue(http.sent.size > asked)
     }
 
     @Test
     fun `a watch page that can't be read falls back to the published key`() = runTest {
         val http = Fake(HttpResponse(503, ""), listOf(HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://h"}"""))))
-        trailers(http).resolve("dQw4w9WgXcQ")
+        trailers(http).resolve("dQw4w9WgXcQ", "de", "DE")
         assertEquals("https://www.youtube.com/youtubei/v1/player?key=${YouTubeTrailers.FALLBACK_API_KEY}", http.sent.last().url)
         assertEquals(null, http.sent.last().headers["x-goog-visitor-id"])
     }
 
     @Test
+    fun `a client that fails leaves the other to try - and a plain MP4 already found still plays`() = runTest {
+        val hls = HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}"""))
+        assertEquals(
+            TrailerResult.Playable("https://ios/hls.m3u8", true),
+            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(500, ""), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
+        )
+        assertEquals(
+            TrailerResult.Playable("https://ios/hls.m3u8", true),
+            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(200, "not json"), hls))).resolve("dQw4w9WgXcQ", "de", "DE"),
+        )
+        val mp4 = HttpResponse(200, ok(extra = ""","streamingData":{"formats":[{"mimeType":"video/mp4","height":360,"url":"https://v/360.mp4"}]}"""))
+        assertEquals(
+            TrailerResult.Playable("https://v/360.mp4", false),
+            trailers(Fake(HttpResponse(200, watchPage), listOf(mp4, HttpResponse(500, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
+        )
+        // Both failing is the network's fault.
+        assertEquals(
+            TrailerResult.Failed(TrailerFailure.FAILED),
+            trailers(Fake(HttpResponse(200, watchPage), listOf(HttpResponse(500, ""), HttpResponse(502, "")))).resolve("dQw4w9WgXcQ", "de", "DE"),
+        )
+    }
+
+    @Test
+    fun `one client turned away as a bot leaves the other to try - both pause YouTube`() = runTest {
+        val bot = HttpResponse(200, """{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""")
+        val hls = HttpResponse(200, ok(extra = ""","streamingData":{"hlsManifestUrl":"https://ios/hls.m3u8"}"""))
+        val trailers = trailers(Fake(HttpResponse(200, watchPage), listOf(bot, hls, hls)))
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+        // No pause followed: the next one is asked.
+        assertEquals(TrailerResult.Playable("https://ios/hls.m3u8", true), trailers.resolve("dQw4w9WgXcQ", "de", "DE"))
+
+        val http = Fake(HttpResponse(200, watchPage), listOf(bot, bot))
+        val refused = trailers(http)
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), refused.resolve("dQw4w9WgXcQ", "de", "DE"))
+        val asked = http.sent.size
+        assertEquals(TrailerResult.Failed(TrailerFailure.RATE_LIMITED), refused.resolve("dQw4w9WgXcQ", "de", "DE"))
+        assertEquals(asked, http.sent.size)
+    }
+
+    @Test
     fun `a malformed id isn't sent`() = runTest {
         val http = Fake(HttpResponse(200, watchPage), emptyList())
-        assertEquals(TrailerResult.Failed(TrailerFailure.UNAVAILABLE), trailers(http).resolve("not an id"))
+        assertEquals(TrailerResult.Failed(TrailerFailure.UNAVAILABLE), trailers(http).resolve("not an id", "de", "DE"))
         assertTrue(http.sent.isEmpty())
     }
 

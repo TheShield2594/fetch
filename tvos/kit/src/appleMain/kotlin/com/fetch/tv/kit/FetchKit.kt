@@ -1226,8 +1226,7 @@ class FetchKit internal constructor(
 
     // --- Trailers ---
 
-    private var trailerLocale = "en" to "US"
-    private val trailers = YouTubeTrailers(http, locale = { trailerLocale }, now = now)
+    private val trailers = YouTubeTrailers(http, now = now)
 
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
@@ -1241,8 +1240,7 @@ class FetchKit internal constructor(
      */
     fun trailer(ytId: String, language: String, region: String, completion: (TrailerSummary?, String?) -> Unit): FetchRequest =
         run(completion) {
-            trailerLocale = language.ifBlank { "en" } to region.ifBlank { "US" }
-            when (val result = trailers.resolve(ytId)) {
+            when (val result = trailers.resolve(ytId, language.ifBlank { "en" }, region.ifBlank { "US" })) {
                 is TrailerResult.Playable -> TrailerSummary(result.url, result.isHls, null)
                 is TrailerResult.Failed -> TrailerSummary(null, false, result.reason.message)
             }

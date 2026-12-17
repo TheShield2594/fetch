@@ -115,6 +115,8 @@ final class AutoTrailer: ObservableObject {
 
     private var waiting: Task<Void, Never>?
     private var endObserver: NSObjectProtocol?
+    private var failureObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
     private var played = false
     private var pauseOnScroll = true
     private var scrolledDown = false
@@ -164,6 +166,10 @@ final class AutoTrailer: ObservableObject {
         player = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+        failureObserver = nil
+        statusObserver?.invalidate()
+        statusObserver = nil
         paused = false
         mode = .off
     }
@@ -179,6 +185,17 @@ final class AutoTrailer: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
         ) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        }
+        // A trailer that fails, before it starts or as it plays, gives the page back rather than
+        // leave it hidden behind a blank picture (as the Android TV's onTrailerPlaybackFailed).
+        failureObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        }
+        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
             Task { @MainActor in self?.stop() }
         }
         self.player = player

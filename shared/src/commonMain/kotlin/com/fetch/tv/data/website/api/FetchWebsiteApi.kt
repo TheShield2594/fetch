@@ -1,5 +1,6 @@
 package com.fetch.tv.data.website.api
 
+import com.fetch.tv.core.parental.KidsRules
 import com.fetch.tv.core.util.formUrlEncode
 import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpResponse
@@ -62,7 +63,9 @@ sealed interface WebsitePairingPoll {
 data class WebsiteParental(
     val isKidsProfile: Boolean = false,
     val maxRating: String? = null,
-    val allowUnrated: Boolean = true
+    val allowUnrated: Boolean = true,
+    /** A kids profile's rules (approved titles, screen time, bedtime); null until a TV or the website sets them. */
+    val kidsRules: KidsRules? = null
 )
 
 /** A website profile in the slot it fills on this device (`devices/me/profiles`). */

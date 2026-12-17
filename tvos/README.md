@@ -47,8 +47,16 @@ Once signed in, as on the Android TV app:
 - **Watch progress:** what you play is sent as it plays, and finishing something records the
   watch. Continue Watching and Next Up take the website's state on start and every minute.
 
-Not yet on Apple TV: kids-profile rating filters, collections, the website's lists as Home rows,
-and changing the synced settings here.
+- **Parental controls:** a profile's age limit hides titles above it everywhere (Home, search,
+  catalogs, lists, Continue Watching, and a title's page). A title's rating is its addon's, else
+  TMDB's, with the profile's TMDB key; without a key, or for a title TMDB doesn't rate, it counts
+  as unrated, which the profile's "allow unrated" decides. A kids profile follows its rules from
+  the website: approved titles (their own rows, and the only titles with "approved titles only"),
+  the daily screen time and bedtime (counted on this Apple TV), stopping at the limit or after
+  the title, and the cap on episodes autoplayed in a row.
+
+Not yet on Apple TV: a parent adding time, collections, the website's lists as Home rows, and
+changing the synced settings here.
 
 ## Trakt
 

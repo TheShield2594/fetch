@@ -25,6 +25,9 @@ final class AddonStore: ObservableObject {
     @Published private(set) var continueWatching: [ProgressSummary] = []
     /// Bumped when the addons or Home layout change, so Home reloads its rows.
     @Published private(set) var addonsVersion = 0
+    /// Bumped each time the app comes back to the foreground with a profile open: what the website
+    /// doesn't version for the sync (the profile's collections) is read again then.
+    @Published private(set) var resumeCount = 0
     @Published private(set) var profiles: [ProfileSummary] = []
     @Published private(set) var currentSlot: Int32 = 1
     @Published private(set) var isPaired = false
@@ -289,6 +292,7 @@ final class AddonStore: ObservableObject {
         }
         await refreshWatchState(force: true)
         startPolling()
+        resumeCount += 1
     }
 
     private func refreshAccount() {

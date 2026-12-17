@@ -9,6 +9,7 @@ import com.fetch.tv.domain.model.TmdbCollectionSource
 import com.fetch.tv.domain.model.TmdbCollectionSourceType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class CollectionsTest {
 
@@ -47,5 +48,13 @@ class CollectionsTest {
         assertEquals("c1", folder.collectionId)
         assertEquals("landscape", folder.shape)
         assertEquals("https://example.com/cover.jpg", folder.cover)
+    }
+
+    @Test
+    fun `an addon's manifest URL and its base are the same address`() {
+        val base = addonAddress("https://Addon.example.com/abc/")
+        assertEquals(base, addonAddress("https://addon.example.com/abc/manifest.json"))
+        assertEquals(base, addonAddress(" https://addon.example.com/abc "))
+        assertNotEquals(base, addonAddress("https://addon.example.com/other/manifest.json"))
     }
 }

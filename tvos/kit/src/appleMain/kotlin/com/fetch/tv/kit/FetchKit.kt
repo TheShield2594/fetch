@@ -755,6 +755,8 @@ class FetchKit internal constructor(
 
     /** Paired or signed out: watch state starts afresh, and the profile's website link with it. */
     private fun newSession() {
+        // A folder read from the profile's collections needs the website that holds them.
+        collectionsBySlot.clear()
         trackers.clear()
         tracker = trackerFor(currentSlot)
         loadedProfileId = account.profile(currentSlot)?.websiteId
@@ -1619,13 +1621,29 @@ class FetchKit internal constructor(
             val source = folder.sources.getOrNull(tab) ?: error("This folder is no longer in your collections.")
             loadSource(slot, source, page, language)
         }
-        FolderPage(parental.filter(loaded.items, limits()) { it.toRef() }.map { it.toSummary() }, loaded.hasMore)
+        val limits = limits()
+        // A title a parent approved by IMDb id stays approved when a TMDB source lists it.
+        val approvedByImdb = approvedTmdbIds(limits)
+        val visible = parental.filter(loaded.items, limits) { item ->
+            val alias = if (item.id.startsWith("tmdb:")) approvedByImdb[approvalTypeKey(item.rawType, item.id.removePrefix("tmdb:"))] else null
+            item.toRef().copy(aliases = listOfNotNull(alias))
+        }
+        FolderPage(visible.map { it.toSummary() }, loaded.hasMore)
+    }
+
+    /** Whether [url] is an addon the profile has but switched off on the website. */
+    private fun isDisabledAddon(slot: Int, url: String?): Boolean {
+        val key = url?.let(::addonAddress) ?: return false
+        return account.addons(slot).any { !it.enabled && addonAddress(it.manifestUrl) == key }
     }
 
     /** One page of a folder source, read as the desktop's `CollectionSourceResolver` reads it. */
     private suspend fun loadSource(slot: Int, source: CollectionSource, page: Int, language: String): SourcePage = when (source) {
         is AddonCatalogCollectionSource -> {
-            val (addon, catalog) = CollectionSources.findCatalog(installed.values.toList(), source) ?: run {
+            val found = CollectionSources.findCatalog(installed.values.toList(), source)
+            // An addon switched off for the profile isn't read, by its saved address either.
+            if (found == null && isDisabledAddon(slot, source.addonUrl)) return SourcePage(emptyList(), false)
+            val (addon, catalog) = found ?: run {
                 val url = source.addonUrl ?: error(COLLECTION_ADDON_MISSING)
                 val remote = collectionAddons[url] ?: addons.fetchAddon(url).also { collectionAddons[url] = it }
                 CollectionSources.findCatalog(listOf(remote), source) ?: error("The addon no longer has this catalog.")

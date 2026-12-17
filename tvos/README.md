@@ -54,6 +54,9 @@ Once signed in, as on the Android TV app:
   behind the whole screen, its logo (or name), year, runtime, genres, IMDb rating and plot. A
   card whose catalog has no backdrop or plot gets them from the title's page once focus rests on
   it. **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
+  With the website's focused-card trailer setting on (it plays in the hero), the focused card's
+  trailer plays behind the hero once focus rests on it, muted unless that setting turns sound on;
+  it stops when focus moves or you leave Home.
 - **Spotlight:** while Continue Watching is empty, Home opens on a row of six wide cards from
   its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
   pick changes once a day, and while focus rests on the row it moves to the next card every ten

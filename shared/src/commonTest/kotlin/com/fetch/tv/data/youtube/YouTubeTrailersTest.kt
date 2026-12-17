@@ -202,4 +202,16 @@ class YouTubeTrailersTest {
         assertEquals(TrailerAutoplay(enabled = false, delaySeconds = 10, playInBackground = true, pauseOnScroll = false), set)
         assertEquals(0, of("""{"features":{"trailer_settings":{"trailer_delay_seconds":{"value":-4}}}}""").delaySeconds)
     }
+
+    @Test
+    fun `the hero trailer is off and muted unless the profile says otherwise`() {
+        fun of(body: String) = SyncedHeroTrailer.of(Json.parseToJsonElement(body).jsonObject)
+        assertEquals(HeroTrailer(enabled = false, muted = true), of("{}"))
+        val on = """{"features":{"layout_settings":{"focused_poster_backdrop_trailer_enabled":{"value":true},
+            "focused_poster_backdrop_trailer_muted":{"value":false}}}}"""
+        assertEquals(HeroTrailer(enabled = true, muted = false), of(on))
+        val inCard = """{"features":{"layout_settings":{"focused_poster_backdrop_trailer_enabled":{"value":true},
+            "focused_poster_backdrop_trailer_playback_target":{"value":"EXPANDED_CARD"}}}}"""
+        assertFalse(of(inCard).enabled)
+    }
 }

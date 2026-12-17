@@ -52,6 +52,8 @@ import com.fetch.tv.data.tmdb.TmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbTrailers
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
+import com.fetch.tv.data.youtube.HeroTrailer
+import com.fetch.tv.data.youtube.SyncedHeroTrailer
 import com.fetch.tv.data.youtube.SyncedTrailerAutoplay
 import com.fetch.tv.data.youtube.SyncedTrailerButton
 import com.fetch.tv.data.youtube.TrailerAutoplay
@@ -1932,6 +1934,29 @@ class FetchKit internal constructor(
         }
 
     /**
+     * Home's hero trailer: the focused card's trailer behind the hero, muted unless turned up.
+     * The profile's synced layout setting, off while unpaired, as the Android TV's default.
+     */
+    val heroTrailer: HeroTrailerSummary
+        get() {
+            val synced = if (!account.isPaired) HeroTrailer() else SyncedHeroTrailer.of(account.settings(currentSlot).settings)
+            return HeroTrailerSummary(enabled = synced.enabled && showsHomeHero, muted = synced.muted)
+        }
+
+    /** How long focus rests on a card before the hero's trailer starts. */
+    val heroTrailerSettleMs: Long get() = HERO_TRAILER_SETTLE_MS
+
+    /**
+     * The trailers to try behind Home's hero for title [id], best first; none while the hero
+     * trailer is off. Opens the title (as its page would) when it isn't open yet.
+     */
+    fun heroTrailerIds(type: String, id: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!heroTrailer.enabled) return@run emptyList()
+        val key = if (metas[id] != null) id else loadMeta(type, id).id
+        trailerIdsOf(key)
+    }
+
+    /**
      * Finds how to play the YouTube trailer [ytId] (from [MetaDetail.trailerIds]) in Apple's
      * player. [language] and [region] are this Apple TV's ("en", "US"): YouTube's answer, and
      * whether the trailer is blocked here, follow them. Never fails: a trailer that can't be
@@ -1957,10 +1982,14 @@ class FetchKit internal constructor(
      * TMDB failing leaves the addon's.
      */
     fun trailerIds(contentId: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
-        val meta = metas[contentId] ?: return@run emptyList()
+        trailerIdsOf(contentId)
+    }
+
+    private suspend fun trailerIdsOf(contentId: String): List<String> {
+        val meta = metas[contentId] ?: return emptyList()
         val addon = meta.trailerYtIds.filter(YouTubeTrailers::isVideoId)
         val settings = if (account.isPaired) SyncedTmdbTrailers.of(account.settings(currentSlot).settings) else SyncedTmdbTrailers()
-        if (!settings.enabled || !tmdbTrailers.isConfigured) return@run addon.distinct()
+        if (!settings.enabled || !tmdbTrailers.isConfigured) return addon.distinct()
         val type = if (TmdbCertifications.isSeries(meta.rawType)) "series" else "movie"
         // Another profile opened meanwhile reads with its own key: its answer isn't this one's.
         val generation = profileGeneration
@@ -1984,7 +2013,7 @@ class FetchKit internal constructor(
         } catch (_: Exception) {
             emptyList() // Not kept: asked again next time.
         }
-        (tmdb + addon).distinct()
+        return (tmdb + addon).distinct()
     }
 
     /**
@@ -3787,6 +3816,8 @@ class FetchKit internal constructor(
         const val QUEUE_FILE = "episode-queue.json"
         /** The Best match kept per video (the Android TV's Best match cache), for Ready tonight. */
         const val BEST_MATCH_FILE = "best-match.json"
+        /** Focus resting on a card this long starts the hero's trailer lookup (Android waits for scrolling to stop). */
+        const val HERO_TRAILER_SETTLE_MS = 1_200L
         const val DISCOVER_FILE = "discover.json"
         private const val CACHED_CHIP = "Cached"
 

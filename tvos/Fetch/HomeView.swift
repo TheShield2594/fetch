@@ -20,6 +20,10 @@ struct HomeView: View {
     @State private var filter = HomeFilter.shared.ALL
     /// The title the hero shows: the focused card's.
     @State private var hero: HeroTitle?
+    /// The focused card's trailer behind the hero, when the profile turns it on.
+    @StateObject private var heroTrailer = HeroTrailerPlayer()
+    /// Home's tab is on screen (and, with [path] empty, Home itself): a hero trailer never plays behind another page.
+    @State private var onScreen = false
     /// Watchlist movies whose Best match starts at once (the Android TV's Ready tonight row).
     @State private var readyTonight: [MetaSummary] = []
     /// The videos whose Best match starts at once, for the dot on Continue Watching.
@@ -36,7 +40,7 @@ struct HomeView: View {
             }
             .background {
                 if showsHero {
-                    HeroBackdrop(title: hero ?? firstTitle)
+                    HeroBackdrop(title: hero ?? firstTitle, trailer: heroTrailer.player)
                 }
             }
             .fetchRoutes($path)
@@ -48,6 +52,15 @@ struct HomeView: View {
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
         .task(id: hero?.key) { await fillHero() }
+        // Only for a card focus rests on (not the title shown before any has focus), and only
+        // while Home is on screen; a move, or leaving Home, stops it.
+        .task(id: "\(hero?.key ?? "")-\(onScreen && path.isEmpty)-\(store.currentSlot)") {
+            await heroTrailer.rest(on: onScreen && path.isEmpty ? hero : nil, kit: store.kit)
+        }
+        .onDisappear {
+            onScreen = false
+            heroTrailer.stop()
+        }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: store.mediaServersVersion) { await loadServers() }
@@ -69,6 +82,7 @@ struct HomeView: View {
             if !paired { path = NavigationPath() }
         }
         .onAppear {
+            onScreen = true
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }

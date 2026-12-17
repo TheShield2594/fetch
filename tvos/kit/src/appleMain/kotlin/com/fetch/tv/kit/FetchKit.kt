@@ -138,6 +138,8 @@ import com.fetch.tv.domain.model.TraktCollectionSource
 import com.fetch.tv.domain.model.TraktListSort
 import com.fetch.tv.domain.model.TraktSortHow
 import com.fetch.tv.domain.model.skipStep
+import com.fetch.tv.core.streams.ranking.sourceRulesFor
+import com.fetch.tv.core.streams.ranking.SourceRule
 
 /** A request in flight; cancel it when its screen goes away. (Not "Cancellable": Combine has one.) */
 class FetchRequest internal constructor(private val job: Job) {
@@ -1364,6 +1366,31 @@ class FetchKit internal constructor(
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
         // Not out yet: nothing to go on to.
         return next.takeIf { it.released.isNullOrBlank() || it.released!!.take(10) <= today }
+    }
+
+    /**
+     * What a source's long-press menu offers, as on the Android TV: prefer its addon, and never
+     * play its release group, unless the profile's Stream Selection rules already say so. None
+     * while unpaired: the rules are the website profile's.
+     */
+    fun sourceRules(source: StreamSummary): List<SourceRuleSummary> {
+        val stream = source.stream ?: return emptyList()
+        if (account.knownProfileId(currentSlot) == null) return emptyList()
+        return sourceRulesFor(stream, SyncedRankingRules.from(account.settings(currentSlot).settings)).map { rule ->
+            when (rule) {
+                is SourceRule.PreferAddon -> SourceRuleSummary(SourceRuleSummary.PREFER_ADDON, rule.addon)
+                is SourceRule.NeverReleaseGroup -> SourceRuleSummary(SourceRuleSummary.NEVER_GROUP, rule.group)
+            }
+        }
+    }
+
+    /**
+     * Saves [rule] in the profile's Stream Selection rules on the website, where the phone hub
+     * and the Android TV edit them too; rank the sources again once it's done.
+     */
+    fun addSourceRule(rule: SourceRuleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val parsed = if (rule.kind == SourceRuleSummary.PREFER_ADDON) SourceRule.PreferAddon(rule.value) else SourceRule.NeverReleaseGroup(rule.value)
+        account.editSettings(currentSlot) { settings -> SyncedRankingRules.with(settings, parsed.applyTo(SyncedRankingRules.from(settings))) }
     }
 
     /**

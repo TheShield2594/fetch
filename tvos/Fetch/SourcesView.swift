@@ -18,12 +18,17 @@ struct SourcesView: View {
     @State private var openFailed: String?
     /// How badges show, synced from the website as on the Android TV app.
     @State private var badges: BadgeDisplay?
+    /// What a rule from a source's menu changed, or that it couldn't be saved.
+    @State private var ruleNotice: String?
     @AppStorage(SourcePlayerChoice.key) private var preferred = SourcePlayerChoice.ask.rawValue
 
     var body: some View {
         List {
             Section {
                 Text(title).font(.headline)
+                if let ruleNotice {
+                    Text(verbatim: ruleNotice).font(.callout).foregroundStyle(.secondary)
+                }
                 if !finished {
                     HStack(spacing: 16) {
                         ProgressView()
@@ -165,6 +170,34 @@ extension SourcesView {
             }
         }
         .disabled(stream.url == nil)
+        // Rules that teach Best match from this source, as on the Android TV's long-press menu.
+        .contextMenu {
+            ForEach(store.kit.sourceRules(source: stream), id: \.kind) { rule in
+                Button(ruleLabel(rule)) { Task { await add(rule) } }
+            }
+        }
+    }
+
+    private func ruleLabel(_ rule: SourceRuleSummary) -> String {
+        rule.kind == "prefer_addon"
+            ? tr("Prefer %@", rule.value)
+            : tr("Never play %@ releases", rule.value)
+    }
+
+    /// Saves [rule] in the profile's Stream Selection rules on the website and ranks again with it.
+    private func add(_ rule: SourceRuleSummary) async {
+        do {
+            if try await store.kit.saveSourceRule(rule) {
+                ranked = store.kit.rankSources(answers: answers)
+                ruleNotice = rule.kind == "prefer_addon"
+                    ? tr("Best match will prefer: %@", rule.value)
+                    : tr("Best match will skip %@ releases", rule.value)
+            } else {
+                ruleNotice = tr("Couldn’t save. Try again.")
+            }
+        } catch {
+            ruleNotice = tr("Couldn’t save. Try again.")
+        }
     }
 }
 

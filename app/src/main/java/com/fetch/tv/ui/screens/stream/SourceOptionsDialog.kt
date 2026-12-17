@@ -12,6 +12,7 @@ import com.fetch.tv.R
 import com.fetch.tv.ui.components.FetchDialog
 import com.fetch.tv.ui.components.StateAction
 import com.fetch.tv.ui.components.StateActionButton
+import com.fetch.tv.core.streams.ranking.SourceRule
 
 /** A source's long-press menu: rules that teach Best match from this one source. */
 @Composable

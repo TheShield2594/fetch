@@ -91,6 +91,16 @@ class TranslationsTest(unittest.TestCase):
     def test_format_specifiers_are_left_out(self):
         self.assertEqual({}, self.table(["Play %s", "Remove", "100%"]))
 
+    def test_placeholders_take_the_tvs_string_arguments_as_at_signs(self):
+        english = {"p": "Prefer %1$s", "s": "Skip %1$s and %2$s", "n": "%d episodes", "x": "%.1f GB"}
+        german = {"p": "%1$s bevorzugen", "s": "%2$s und %1$s überspringen", "n": "%d Folgen", "x": "%.1f GB"}
+        table = m.translations({"Prefer %@", "Skip %@ and %@", "%@ episodes", "%@ GB"}, english, {"de": german})["de"]
+        self.assertEqual({"Prefer %@": "%1$@ bevorzugen", "Skip %@ and %@": "%2$@ und %1$@ überspringen", "%@ episodes": "%@ Folgen"}, table)
+
+    def test_a_placeholder_translation_must_keep_the_arguments(self):
+        table = m.translations({"Prefer %@"}, {"p": "Prefer %1$s"}, {"de": {"p": "Bevorzugen"}})["de"]
+        self.assertEqual({}, table)
+
 
 class StringsFileTest(unittest.TestCase):
     def test_escapes_and_sorts(self):

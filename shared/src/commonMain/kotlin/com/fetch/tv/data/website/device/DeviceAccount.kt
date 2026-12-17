@@ -713,6 +713,31 @@ class DeviceAccount(
     }
 
     /**
+     * Changes [slot]'s synced settings on the website, and here: [edit] is given the website's
+     * settings as they are now and returns them changed. Sent with the version read, so a change
+     * made elsewhere meanwhile (412) is read again and [edit] applied to it, once more at most,
+     * as the desktop's settings push does. False when the profile isn't on the website.
+     */
+    suspend fun editSettings(slot: Int, edit: (JsonObject) -> JsonObject): Boolean {
+        val profile = profileFor(slot) ?: return false
+        val token = profileToken(profile.id)
+        repeat(SETTINGS_WRITE_ATTEMPTS) { attempt ->
+            val current = client.tvSettings(profile.id, token)
+            val saved = try {
+                client.putTvSettings(profile.id, token, edit(current.settings), current.version)
+            } catch (e: FetchWebsiteException) {
+                if (e.status != 412 || attempt == SETTINGS_WRITE_ATTEMPTS - 1) throw e
+                return@repeat
+            }
+            if (holds(slot, profile.id)) {
+                save(DeviceProfile.folderOf(slot) + SETTINGS, DeviceSettings(saved.settings, saved.version), DeviceSettings.serializer())
+            }
+            return true
+        }
+        return false
+    }
+
+    /**
      * Reads [slot]'s API keys (the MDBList key, …) from the website into the Keychain, as the
      * profile's other devices typed them; true when they changed here. This device types none, so
      * it only reads: what the website holds is what it uses. Keys the website couldn't decrypt
@@ -778,6 +803,9 @@ class DeviceAccount(
         const val ADDONS = "addons.json"
         const val HOME_LAYOUT = "home-layout.json"
         const val SETTINGS = "synced-settings.json"
+
+        /** A settings write and, after a 412, the one more [editSettings] makes. */
+        private const val SETTINGS_WRITE_ATTEMPTS = 2
 
         /** Each profile's watch progress, the desktop's progress.json. */
         const val PROGRESS = "progress.json"

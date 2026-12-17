@@ -687,7 +687,11 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:
   "Player extras" above).
 - Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles (done in mpv).
-- Trailers (YouTube).
+- Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
+  `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
+  (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest
+  AVPlayer plays. Not yet: trailers in place of the backdrop (autoplay, `trailer_settings`), TMDB
+  trailers for titles whose addon gives none (the Apple TV has no TMDB client), and a 4K cap.
 - Top Shelf extension in place of Android's Watch Next row. A second target needs its own App
   ID and an App Group, which free Apple IDs handle poorly (few App IDs per 7 days). Make it
   optional in `project.yml` so the default IPA stays one target.

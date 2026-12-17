@@ -27,6 +27,9 @@ import com.fetch.tv.domain.model.requiredBrowseExtraArgs
 import com.fetch.tv.domain.model.supportsExtra
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
+import com.fetch.tv.data.youtube.SyncedTrailerButton
+import com.fetch.tv.data.youtube.TrailerResult
+import com.fetch.tv.data.youtube.YouTubeTrailers
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccountStore
@@ -1221,6 +1224,30 @@ class FetchKit internal constructor(
             session.order(addons.subtitlesBySource(installed.values.toList(), type, videoId))
         }
 
+    // --- Trailers ---
+
+    private var trailerLocale = "en" to "US"
+    private val trailers = YouTubeTrailers(http, locale = { trailerLocale }, now = now)
+
+    /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
+    val showsTrailerButton: Boolean
+        get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    /**
+     * Finds how to play the YouTube trailer [ytId] (from [MetaDetail.trailerIds]) in Apple's
+     * player. [language] and [region] are this Apple TV's ("en", "US"): YouTube's answer, and
+     * whether the trailer is blocked here, follow them. Never fails: a trailer that can't be
+     * played comes back with its reason.
+     */
+    fun trailer(ytId: String, language: String, region: String, completion: (TrailerSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            trailerLocale = language.ifBlank { "en" } to region.ifBlank { "US" }
+            when (val result = trailers.resolve(ytId)) {
+                is TrailerResult.Playable -> TrailerSummary(result.url, result.isHls, null)
+                is TrailerResult.Failed -> TrailerSummary(null, false, result.reason.message)
+            }
+        }
+
     /**
      * The episode after [videoId] in season and episode order (specials aside), once it has aired;
      * null for a movie, the last episode, or a title whose page wasn't opened through [meta].
@@ -1826,7 +1853,8 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         imdbRating = imdbRating?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) },
         seasons = seasons,
         watched = seasons.isEmpty() && id in watched,
-        imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") }
+        imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") },
+        trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct()
     )
 }
 

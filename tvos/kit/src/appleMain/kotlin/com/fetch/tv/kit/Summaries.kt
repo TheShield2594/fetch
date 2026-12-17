@@ -72,10 +72,15 @@ class MetaDetail(
     /** A movie marked watched (a show's marks are on its episodes). */
     val watched: Boolean = false,
     /** The IMDb id Trakt knows it by; null when it has none (Trakt's buttons then don't show). */
-    val imdbId: String? = null
+    val imdbId: String? = null,
+    /** YouTube ids of the addon's trailers, best first; empty when it gave none. See [FetchKit.trailer]. */
+    val trailerIds: List<String> = emptyList()
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }
+
+/** A trailer to play ([url], an HLS manifest when [isHls]), or [error], why not, worded for the screen. */
+class TrailerSummary(val url: String?, val isHls: Boolean, val error: String?)
 
 class SeasonSummary(val number: Int, val name: String, val episodes: List<EpisodeSummary>)
 

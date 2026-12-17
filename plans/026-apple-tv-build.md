@@ -604,8 +604,12 @@ exists there.
   - A title's page puts it on or off the profile's website watchlist and lists (not smart
     lists), as the Android TV's list buttons do: the kit's `WebsiteShelf`, read once every five
     minutes and edited in place (`fetchListMembership`, `setFetchWatchlisted`, `setFetchListed`).
-  - Not yet: editing collections, creating or renaming website lists, editing other synced
-    settings.
+    A change in Library › Manage lists drops that copy, and a read of it begun before the change
+    can't put it back (`websiteListRevision`). When the website takes a list change but the read
+    after it fails, Manage lists shows its last read with the change edited in, so the change
+    isn't made twice.
+  - Not yet: editing collections and editing other synced settings. (Website lists are created,
+    renamed and deleted in Library › Manage lists.)
 - [x] **Trakt** (#1544, item 6). Settings › Trakt connects the open profile by Trakt's device
   code (and a QR code), as on the Android TV app; the tokens are kept in the Keychain by profile
   slot and website profile, and refreshed before they expire.

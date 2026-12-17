@@ -82,6 +82,7 @@ import com.fetch.tv.data.tracking.SimklClient
 import com.fetch.tv.data.website.FetchProviderKeys
 import com.fetch.tv.data.website.WebsiteList
 import com.fetch.tv.data.website.WebsiteListItem
+import com.fetch.tv.data.website.websiteListDescription
 import com.fetch.tv.data.website.fetchWebsiteContentId
 import com.fetch.tv.data.website.isFetchWebsiteImdbId
 import com.fetch.tv.domain.model.MDBListRatings
@@ -1590,6 +1591,12 @@ class FetchKit internal constructor(
     private var websiteShelfRead: WebsiteShelfRead? = null
 
     /**
+     * Bumped by each change to the website's lists from Manage lists: a shelf read or title-page
+     * edit that began before one keeps its answer to itself rather than caching lists from before.
+     */
+    private var websiteListRevision = 0
+
+    /**
      * Where [id] is on the open profile's Fetch website lists: its watchlist, and each list titles
      * can be added to (smart lists can't). Fails while unpaired.
      */
@@ -1614,6 +1621,7 @@ class FetchKit internal constructor(
         val (profileId, shelf) = websiteShelf()
         if (!shelf.has(listId)) error(LIST_GONE)
         val generation = profileGeneration
+        val revision = websiteListRevision
         val itemType = if (TmdbCertifications.isSeries(type)) "series" else "movie"
         val token = account.profileToken(profileId)
         if (on) account.client.addListItem(profileId, token, listId, itemType, contentId, name.ifBlank { null })
@@ -1622,7 +1630,8 @@ class FetchKit internal constructor(
         // Laid over the shelf as it is now: another change may have landed meanwhile.
         val current = websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation }
         val edited = (current?.shelf ?: shelf).withListed(listId, WebsiteListItem(itemType, contentId, title = name.ifBlank { null }), on)
-        websiteShelfRead = WebsiteShelfRead(profileId, generation, current?.at ?: now(), edited)
+        // The lists changed in Manage lists meanwhile: the next read takes them as they are now.
+        if (revision == websiteListRevision) websiteShelfRead = WebsiteShelfRead(profileId, generation, current?.at ?: now(), edited)
         return edited.membership(contentId)
     }
 
@@ -1639,12 +1648,13 @@ class FetchKit internal constructor(
         val generation = profileGeneration
         websiteShelfRead?.takeIf { it.profileId == profileId && it.generation == generation && now() - it.at < TRACKER_PULL_INTERVAL_MS }
             ?.let { return profileId to it.shelf }
+        val revision = websiteListRevision
         val token = account.profileToken(profileId)
         val shelf = coroutineScope {
             val lists = account.client.lists(profileId, token).filterNot { it.isReadOnly }.take(MAX_WEBSITE_LISTS)
             WebsiteShelf(lists.map { list -> async { list to account.client.listItems(profileId, token, list.id) } }.awaitAll())
         }
-        if (generation == profileGeneration) websiteShelfRead = WebsiteShelfRead(profileId, generation, now(), shelf)
+        if (generation == profileGeneration && revision == websiteListRevision) websiteShelfRead = WebsiteShelfRead(profileId, generation, now(), shelf)
         return profileId to shelf
     }
 
@@ -1720,11 +1730,14 @@ class FetchKit internal constructor(
             }
             LibrarySources.FETCH -> {
                 checkPrivacy(privacy, ListPrivacy.WEBSITE)
-                websiteListChange { profileId, token -> account.client.createList(profileId, token, clean, description.trim().ifEmpty { null }) }
+                websiteListChange { profileId, token ->
+                    val made = account.client.createList(profileId, token, clean, description.trim().ifEmpty { null })
+                    return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == made.id } + made }
+                }
             }
             else -> error(LISTS_NOT_EDITABLE)
         }
-        management(source)
+        managementAfterChange(source)
     }
 
     /** Renames list [id] on [source], and changes its description (the website's and Trakt's) and privacy. */
@@ -1758,12 +1771,17 @@ class FetchKit internal constructor(
                 checkPrivacy(privacy, ListPrivacy.WEBSITE)
                 websiteListChange { profileId, token ->
                     val list = ownWebsiteList(profileId, token, id)
-                    account.client.updateList(profileId, token, list.id, clean, description.trim().ifEmpty { null })
+                    val note = description.trim().ifEmpty { null }
+                    account.client.updateList(profileId, token, list.id, clean, note)
+                    val saved = websiteListDescription(note)?.ifEmpty { null }
+                    return@websiteListChange { lists: List<WebsiteList> ->
+                        lists.map { if (it.id == list.id) it.copy(name = clean, description = saved) else it }
+                    }
                 }
             }
             else -> error(LISTS_NOT_EDITABLE)
         }
-        management(source)
+        managementAfterChange(source)
     }
 
     /** Deletes list [id] on [source], with its titles. */
@@ -1779,11 +1797,13 @@ class FetchKit internal constructor(
             }
             LibrarySources.FETCH -> websiteListChange { profileId, token ->
                 // The profile's collection can't be deleted: the website says why.
-                account.client.deleteList(profileId, token, ownWebsiteList(profileId, token, id).id)
+                val list = ownWebsiteList(profileId, token, id)
+                account.client.deleteList(profileId, token, list.id)
+                return@websiteListChange { lists: List<WebsiteList> -> lists.filterNot { it.id == list.id } }
             }
             else -> error(LISTS_NOT_EDITABLE)
         }
-        management(source)
+        managementAfterChange(source)
     }
 
     /**
@@ -1809,23 +1829,59 @@ class FetchKit internal constructor(
         LibrarySources.MDBLIST -> mdbListShelf.require().management()
         LibrarySources.FETCH -> {
             val profileId = websiteProfileId()
-            websiteManagement(account.client.lists(profileId, account.profileToken(profileId)))
+            val generation = profileGeneration
+            val lists = account.client.lists(profileId, account.profileToken(profileId))
+            if (generation == profileGeneration) websiteManagedRead = WebsiteManagedRead(profileId, generation, lists)
+            websiteManagement(lists)
         }
         else -> error(LISTS_NOT_EDITABLE)
+    }
+
+    /** The website's lists as Manage lists last read them, with its own changes since edited in. */
+    private class WebsiteManagedRead(val profileId: String, val generation: Int, val lists: List<WebsiteList>)
+
+    private var websiteManagedRead: WebsiteManagedRead? = null
+
+    /**
+     * The lists after a change that went through: the website's lists read again, or, when that
+     * read fails, as last read with the change edited in. The change is done either way, so it is
+     * never reported as failed (and saved again) because only the read after it failed.
+     */
+    private suspend fun managementAfterChange(source: String): ListManagement {
+        if (source != LibrarySources.FETCH) return management(source)
+        return try {
+            management(source)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val known = websiteManagedRead?.takeIf { it.profileId == account.knownProfileId(currentSlot) && it.generation == profileGeneration }
+                ?: throw e
+            websiteManagement(known.lists)
+        }
     }
 
     private fun websiteProfileId(): String = account.knownProfileId(currentSlot) ?: error("Pair with your Fetch website to use its lists")
 
     /**
-     * Changes the open profile's website lists with [change]. The title page's copy of them is
-     * dropped, so it reads them again; a profile opened meanwhile is said to have been.
+     * Changes the open profile's website lists with [change], which says how the change edits the
+     * lists. The title page's copy of them is dropped, and a read of it begun before the change
+     * can't put it back, so it reads them again; Manage lists' copy is edited. A profile opened
+     * meanwhile is said to have been.
      */
-    private suspend fun websiteListChange(change: suspend (profileId: String, token: String?) -> Unit) {
+    private suspend fun websiteListChange(change: suspend (profileId: String, token: String?) -> (List<WebsiteList>) -> List<WebsiteList>) {
         val profileId = websiteProfileId()
         val generation = profileGeneration
-        change(profileId, account.profileToken(profileId))
-        websiteShelfRead = null
+        val edit = try {
+            change(profileId, account.profileToken(profileId))
+        } finally {
+            // Even a change that failed may have landed: read the lists again either way.
+            websiteListRevision++
+            websiteShelfRead = null
+        }
         if (generation != profileGeneration) error("Another profile was opened while this was saved")
+        websiteManagedRead = websiteManagedRead
+            ?.takeIf { it.profileId == profileId && it.generation == generation }
+            ?.let { WebsiteManagedRead(profileId, generation, edit(it.lists)) }
     }
 
     /** List [id] among the profile's own website lists (not its watchlist), read now. */

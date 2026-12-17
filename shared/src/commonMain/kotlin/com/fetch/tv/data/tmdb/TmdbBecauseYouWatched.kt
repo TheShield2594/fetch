@@ -63,9 +63,10 @@ class TmdbBecauseYouWatched(
 
     /**
      * The row for TMDB's [tmdbId] ([type] `movie` or `series`) in [language], as of [today]
-     * (`yyyy-MM-dd`, for which collection titles are out); null when TMDB can't be asked.
+     * (`yyyy-MM-dd`, for which collection titles are out); null when TMDB can't be asked. Fewer
+     * than [minItems] makes none: Home's row wants [MIN_ITEMS], the card after a movie one.
      */
-    suspend fun suggestions(tmdbId: Int, type: String, language: String, today: String): Result? {
+    suspend fun suggestions(tmdbId: Int, type: String, language: String, today: String, minItems: Int = MIN_ITEMS): Result? {
         val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val isSeries = TmdbCertifications.isSeries(type)
         val kind = if (isSeries) "tv" else "movie"
@@ -115,7 +116,7 @@ class TmdbBecauseYouWatched(
         val items = (fromCollection + checked.mapNotNull { it.second })
             .distinctBy { it.id }
             .take(MAX_ITEMS)
-        return Result(if (items.size < MIN_ITEMS) emptyList() else items, complete)
+        return Result(if (items.size < minItems) emptyList() else items, complete)
     }
 
     private suspend fun credits(key: String, id: Int, isSeries: Boolean, tvDetails: Details?): SuggestionCredits? {

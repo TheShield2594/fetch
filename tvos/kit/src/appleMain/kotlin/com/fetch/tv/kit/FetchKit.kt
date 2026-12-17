@@ -467,6 +467,12 @@ class FetchKit internal constructor(
      * in its order (Settings › MDBList on the website or TV). None when MDBList ratings are off,
      * the profile has no MDBList key, the title has no IMDb id, or MDBList can't be reached.
      */
+    /**
+     * Home's hero shows MDBList's ratings too (the synced `mdblist_show_on_hero`, off by default),
+     * as the Android TV's does; [ratings] still gives none when they're off or there's no key.
+     */
+    val mdbListRatingsOnHero: Boolean get() = mdbListSettings().showOnHero
+
     fun ratings(type: String, id: String, completion: (List<RatingBadge>?, String?) -> Unit): FetchRequest = run(completion) {
         val settings = mdbListSettings()
         if (!settings.enabled || settings.apiKey.isBlank() || !settings.hasEnabledProviders()) return@run emptyList()
@@ -3890,7 +3896,8 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         watched = seasons.isEmpty() && id in watched,
         imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") },
         trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct(),
-        cast = castSummaries()
+        cast = castSummaries(),
+        ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() }
     )
 }
 

@@ -53,7 +53,9 @@ Once signed in, as on the Android TV app:
 - **The hero** above Home's rows shows the focused title as the Android TV does: its backdrop
   behind the whole screen, its logo (or name), year, runtime, genres, IMDb rating and plot. A
   card whose catalog has no backdrop or plot gets them from the title's page once focus rests on
-  it. **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
+  it, along with its age rating. With **Show on hero** on in the website's MDBList settings (and an
+  MDBList key), MDBList's ratings show beside the age rating in place of the IMDb rating.
+  **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
 - **Spotlight:** while Continue Watching is empty, Home opens on a row of six wide cards from
   its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
   pick changes once a day, and while focus rests on the row it moves to the next card every ten
@@ -315,7 +317,9 @@ In mpv:
   show's episodes by season (choosing one starts it as Up Next would). Menu closes it. Under
   the sources, the addons that gave nothing to play say why ("Torrentio · timed out", "failed",
   "torrents only", "no results"), and those still answering say "loading"; Apple's player lists
-  them at the end of its Sources menu.
+  them at the end of its Sources menu. A row of chips over the sources (All, then each addon with
+  how it answered) shows one addon's sources alone, and **Refresh** asks every addon again; in
+  Apple's player they're the filter menu and Refresh at the top of the Sources menu.
 - **Queue:** the profile's play queue, shared with the Android TV through the website. Hold
   Select on a Continue Watching card and choose **Add to queue**; the episode autoplay would
   play next joins it at the front by itself, and what starts playing leaves it. In mpv it is a

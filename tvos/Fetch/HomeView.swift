@@ -102,12 +102,17 @@ struct HomeView: View {
         hero = title
     }
 
+    /// The title's page fills in what its card lacks (the age rating, art, plot) and, when the
+    /// profile shows them on the hero, MDBList's ratings.
     private func fillHero() async {
-        guard let shown = hero, shown.incomplete else { return }
+        guard let shown = hero, !shown.filled else { return }
         try? await Task.sleep(nanoseconds: 400_000_000)
         guard !Task.isCancelled, let meta = try? await store.kit.loadMeta(type: shown.type, id: shown.id) else { return }
         guard hero?.key == shown.key else { return }
         hero?.fill(from: meta)
+        guard store.kit.mdbListRatingsOnHero, let ratings = try? await store.kit.loadRatings(meta),
+              !Task.isCancelled, hero?.key == shown.key else { return }
+        hero?.ratings = ratings.map { HeroRating(label: $0.label, text: $0.text) }
     }
 
     /// Home's rows, under the hero when it shows.

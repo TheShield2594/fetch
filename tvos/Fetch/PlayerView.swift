@@ -270,12 +270,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             controller.transportBarCustomMenuItems = menus
         }
 
-        /// This video's other sources, best first: one plays from where this one is.
+        /// This video's other sources, best first: one plays from where this one is. A Show menu
+        /// narrows them to one addon and Refresh asks every addon again (the Android TV's chips).
         @MainActor
         private static func sourcesMenu(_ extras: PlayerExtrasModel, on controller: AVPlayerViewController) -> UIMenu? {
-            guard !extras.sources.isEmpty else { return nil }
+            guard !extras.sources.isEmpty || !extras.sourceStatuses.isEmpty else { return nil }
             let playing = (controller.player?.currentItem?.asset as? AVURLAsset)?.url.absoluteString
-            let rows: [UIAction] = extras.sources.map { ranked in
+            let rows: [UIAction] = extras.shownSources.map { ranked in
                 let source = ranked.source
                 return UIAction(title: source.addonName + " · " + source.name, state: source.url == playing ? .on : .off) { [weak controller] _ in
                     guard source.url != playing else { return }
@@ -287,8 +288,20 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             let notes: [UIMenuElement] = extras.sourceNotes.map { note in
                 UIAction(title: note.name, subtitle: tr(note.status), attributes: .disabled) { _ in }
             }
-            let children: [UIMenuElement] = notes.isEmpty ? rows : rows + [UIMenu(title: "", options: .displayInline, children: notes)]
-            return UIMenu(title: tr("Sources"), image: UIImage(systemName: "list.bullet"), options: .singleSelection, children: children)
+            let filters: [UIAction] = [UIAction(title: tr("All"), state: extras.sourceFilter == nil ? .on : .off) { _ in extras.sourceFilter = nil }] +
+                extras.sourceAddons.map { name in
+                    UIAction(title: name, state: extras.sourceFilter == name ? .on : .off) { _ in extras.sourceFilter = name }
+                }
+            let refresh = UIAction(title: tr("Refresh"), image: UIImage(systemName: "arrow.clockwise"),
+                                   attributes: extras.sourcesLoaded ? [] : .disabled) { _ in extras.refreshSources() }
+            let tools = UIMenu(title: "", options: .displayInline, children: [
+                UIMenu(title: extras.sourceFilter ?? tr("All"), image: UIImage(systemName: "line.3.horizontal.decrease"),
+                       options: .singleSelection, children: filters),
+                refresh
+            ])
+            var children: [UIMenuElement] = [tools] + rows
+            if !notes.isEmpty { children.append(UIMenu(title: "", options: .displayInline, children: notes)) }
+            return UIMenu(title: tr("Sources"), image: UIImage(systemName: "list.bullet"), children: children)
         }
 
         /// The show's episodes, a menu per season: one starts as Up Next would.

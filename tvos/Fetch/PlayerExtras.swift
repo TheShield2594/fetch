@@ -141,9 +141,28 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var sources: [RankedSource] = []
     /// Every addon has answered.
     @Published private(set) var sourcesLoaded = false
+    /// How each addon answered, in the order asked: the Android TV's status chips, which also
+    /// filter the list to one addon.
+    @Published private(set) var sourceStatuses: [SourceStatusSummary] = []
     /// The sources that gave nothing to play, or haven't answered yet, with why ("timed out").
-    @Published private(set) var sourceNotes: [SourceStatusSummary] = []
+    var sourceNotes: [SourceStatusSummary] { sourceStatuses.filter(\.isNoted) }
+    /// The addon the Sources panel shows alone; nil shows all (the Android TV's addon filter).
+    @Published var sourceFilter: String?
+    /// The sources the panel lists: all, or the chosen addon's.
+    var shownSources: [RankedSource] {
+        guard let filter = sourceFilter else { return sources }
+        return sources.filter { $0.source.addonName == filter }
+    }
+    /// The chips' addons: the ones asked, then any other that gave sources (a media server).
+    var sourceAddons: [String] {
+        var names = sourceStatuses.map(\.name)
+        for ranked in sources where !names.contains(ranked.source.addonName) {
+            names.append(ranked.source.addonName)
+        }
+        return names
+    }
     private var sourcesAsked = false
+    private var sourcesTask: Task<Void, Never>?
     private let type: String
 
     /// [mayAutoplay] false asks "Are you still watching?" when this episode ends instead of
@@ -247,19 +266,34 @@ final class PlayerExtrasModel: ObservableObject {
     func loadSources() {
         guard !sourcesAsked else { return }
         sourcesAsked = true
+        askSources()
+    }
+
+    /// Refresh in the Sources panel: every addon is asked again (the Android TV's chip row).
+    func refreshSources() {
+        sourcesAsked = true
+        askSources()
+    }
+
+    private func askSources() {
+        sourcesTask?.cancel()
         let kit = self.kit
         let type = self.type
         let videoId = self.videoId
-        sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: [], finished: false).filter(\.isNoted)
-        Task { [weak self] in
+        sources = []
+        sourcesLoaded = false
+        sourceStatuses = kit.sourceStatuses(type: type, videoId: videoId, answers: [], finished: false)
+        sourcesTask = Task { [weak self] in
             var answers: [AddonStreams] = []
             for await answer in kit.sources(type: type, videoId: videoId) {
+                guard !Task.isCancelled else { return }
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, as on the sources page.
                 self?.sources = kit.rankSources(answers: answers).sources.filter { $0.source.url != nil }
-                self?.sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: false).filter(\.isNoted)
+                self?.sourceStatuses = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: false)
             }
-            self?.sourceNotes = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: true).filter(\.isNoted)
+            guard !Task.isCancelled else { return }
+            self?.sourceStatuses = kit.sourceStatuses(type: type, videoId: videoId, answers: answers, finished: true)
             self?.sourcesLoaded = true
         }
     }

@@ -483,6 +483,8 @@ exists there.
   pages through the whole catalog, with a Genre menu of the genres the addon declares, loaded
   as its `genre` extra (`catalogGenres`, `catalog(…, genre:)`), as the Android TV's See all.
   Not yet: See all's year, rating, sort and hide-watched filters.
+  Home's All · Movies · Shows (· Anime) filter (done: kit `HomeFilter`, the Android TV's
+  HomeContentFilter, kept in the synced `layout_settings.home_content_filter`).
 - [x] **Search** across every catalog that takes "search", waiting for typing to pause.
 - [x] **Detail page:** backdrop, facts, plot, and Play/Continue. Shows have a season picker
   (specials last) and episodes with watched ticks.
@@ -749,6 +751,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - "Are you still watching?" (done: the synced `still_watching_*` settings and a kids profile's
   autoplay cap, by the shared `StillWatching`, the Android TV's effectiveStillWatching).
 - Subtitle timing, style and size (done in mpv); sleep timer (done); addon subtitles (done in mpv).
+- Playback speed, audio delay (the device's, plus the addon's `behaviorHints.audioDelayMs`) and
+  chapters (done in mpv). Not yet: the Android TV's per-output delay, chapter-based skipping.
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest

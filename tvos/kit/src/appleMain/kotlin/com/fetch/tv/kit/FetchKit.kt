@@ -834,19 +834,9 @@ class FetchKit internal constructor(
     fun moreLikeThis(type: String, id: String, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         val synced = if (account.isPaired) account.settings(currentSlot).settings else null
         val tmdb = synced?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
-        val source = MoreLikeThisChoice.pick(
-            preferred = synced?.let { MoreLikeThisChoice.preference(it) } ?: MoreLikeThisChoice.Source.TRAKT,
-            traktReady = trakt.available,
-            simklReady = simkl.account(currentSlot) != null,
-            tmdbOn = tmdb.enabled && suggestions.isConfigured,
-        )
-        val found = when (source) {
+        val found = when (moreLikeThisSource()) {
             MoreLikeThisChoice.Source.TRAKT -> traktRelatedOf(type, id)
-            MoreLikeThisChoice.Source.SIMKL -> imdbOf(id)?.let { imdb ->
-                simkl.client.related(imdb).map {
-                    MetaSummary(it.id, if (it.isMovie) "movie" else "series", it.title, it.poster, it.year?.toString())
-                }
-            }.orEmpty()
+            MoreLikeThisChoice.Source.SIMKL -> simklRelatedOf(imdbOf(id))
             MoreLikeThisChoice.Source.TMDB -> {
                 val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
                 val tmdbId = tmdbIdOf(id, kind)
@@ -860,6 +850,29 @@ class FetchKit internal constructor(
         }
         parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }
     }
+
+    /**
+     * Where More like this and the post-play card look for titles ([MoreLikeThisChoice]): the
+     * profile's synced choice when that service can answer, else TMDB's recommendations when the
+     * profile uses them; Trakt's while unpaired.
+     */
+    private suspend fun moreLikeThisSource(): MoreLikeThisChoice.Source {
+        val synced = if (account.isPaired) account.settings(currentSlot).settings else null
+        val tmdb = synced?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
+        return MoreLikeThisChoice.pick(
+            preferred = synced?.let { MoreLikeThisChoice.preference(it) } ?: MoreLikeThisChoice.Source.TRAKT,
+            traktReady = trakt.available,
+            simklReady = simkl.account(currentSlot) != null,
+            tmdbOn = tmdb.enabled && suggestions.isConfigured,
+        )
+    }
+
+    private suspend fun simklRelatedOf(imdb: String?): List<MetaSummary> =
+        imdb?.let { id ->
+            simkl.client.related(id).map {
+                MetaSummary(it.id, if (it.isMovie) "movie" else "series", it.title, it.poster, it.year?.toString())
+            }
+        }.orEmpty()
 
     private fun traktItem(type: String, id: String, name: String): Pair<TrackedItem, RemoteListItem> {
         val imdb = imdbOf(id) ?: error(NO_IMDB)
@@ -3267,8 +3280,9 @@ class FetchKit internal constructor(
 
     /**
      * What to watch next, for the card that ends [contentId] (a movie, or a show's last aired
-     * episode), as on the Android TV: TMDB's recommendations with the profile's TMDB and More
-     * like this on (the same lookup "Because you watched" makes), else Trakt's related titles.
+     * episode), as on the Android TV: from the profile's More like this source, as the title
+     * page asks it ([moreLikeThisSource]): Trakt's or Simkl's related titles, or TMDB's
+     * recommendations (the same lookup "Because you watched" makes, with its reasons).
      * Up to [PostPlayRules.MAX_RECOMMENDATIONS] the profile may see and hasn't watched or put
      * aside as Not interested, each with its addon's artwork and plot; empty when there's none.
      */
@@ -3281,7 +3295,12 @@ class FetchKit internal constructor(
         var tmdbId: Int? = null
         // The seed's TMDB id is looked up inside the budget, and only when TMDB is asked at all.
         val candidates = withTimeoutOrNull(POST_PLAY_LOOKUP_MS) {
-            tmdbPostPlay(imdb ?: contentId, type) { tmdbId = it } ?: traktPostPlay(imdb, type)
+            when (moreLikeThisSource()) {
+                MoreLikeThisChoice.Source.TRAKT -> traktPostPlay(imdb, type)
+                MoreLikeThisChoice.Source.SIMKL -> simklRelatedOf(imdb).map { PostPlayCandidate(it, null, null, null, null) }
+                MoreLikeThisChoice.Source.TMDB -> tmdbPostPlay(imdb ?: contentId, type) { tmdbId = it }.orEmpty()
+                MoreLikeThisChoice.Source.NONE -> emptyList()
+            }
         }.orEmpty()
         val seedTmdb = tmdbId ?: contentId.removePrefix("tmdb:").takeIf { contentId.startsWith("tmdb:") }?.toIntOrNull()
         val excluded = setOfNotNull("$type:$contentId", "$type:${meta.id}", imdb?.let { "$type:$it" }, seedTmdb?.let { "$type:tmdb:$it" })

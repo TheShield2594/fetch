@@ -43,9 +43,16 @@ export function FolderCoverPicker({
     setError(null);
     try {
       const { covers } = await api.suggestFolderCovers(profile.id, [{ id: folder.id, title }], rowTitle);
-      const found = covers.find((c) => c.id === folder.id)?.candidates.filter((c) => coverFor(c, shape)) ?? [];
+      const suggestion = covers.find((c) => c.id === folder.id);
+      const found = suggestion?.candidates.filter((c) => coverFor(c, shape)) ?? [];
       setCandidates(found);
-      if (found.length === 0) setError(`No artwork found for “${title}”. Try a more specific folder name.`);
+      if (found.length === 0) {
+        setError(
+          suggestion?.lookupFailed
+            ? `Couldn't look up artwork on TMDB for “${title}” just now. Try again in a moment.`
+            : `No artwork found for “${title}”. Try a more specific folder name.`
+        );
+      }
     } catch (err) {
       setError(userMessage(err, "Couldn't find covers."));
     } finally {
@@ -145,10 +152,12 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
         return { ...folder, coverImageUrl: url };
       });
       if (filled > 0) onChange({ ...current, folders });
+      const failed = covers.filter((c) => c.lookupFailed).length;
+      const lookupNote = failed > 0 ? ` TMDB couldn't be reached for ${failed} of them: try again in a moment.` : "";
       const left = (retry ? missing : untried).length - batch.length;
       const more = left > 0 ? ` ${left} more not tried yet: run it again.` : "";
       setMessage({
-        text: `Found covers for ${filled} of ${batch.length} folder${batch.length === 1 ? "" : "s"}.${more} Change any of them in the folder's Artwork. Nothing is saved until you save.`,
+        text: `Found covers for ${filled} of ${batch.length} folder${batch.length === 1 ? "" : "s"}.${lookupNote}${more} Change any of them in the folder's Artwork. Nothing is saved until you save.`,
         error: false,
       });
     } catch (err) {

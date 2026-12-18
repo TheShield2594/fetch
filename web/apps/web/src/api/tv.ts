@@ -61,7 +61,8 @@ export type FolderCoverCandidate = {
   backdrop: string | null;
 };
 
-export type FolderCoverSuggestion = { id: string; candidates: FolderCoverCandidate[] };
+/** `lookupFailed`: nothing found, but a TMDB lookup for it failed, so trying again may find some. */
+export type FolderCoverSuggestion = { id: string; candidates: FolderCoverCandidate[]; lookupFailed?: true };
 
 export type HomeLayout = { rows: HomeRow[]; version: number; updatedAt: string | null };
 

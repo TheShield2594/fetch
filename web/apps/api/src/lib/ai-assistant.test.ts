@@ -210,6 +210,23 @@ describe("folder covers", () => {
     await expect(suggestFolderCovers("p1", [FOLDERS[0]!], null)).rejects.toBeInstanceOf(ArtworkLookupError);
   });
 
+  it("marks a folder whose lookups partly failed and found nothing, apart from one that found nothing", async () => {
+    callAiProvider.mockResolvedValue(
+      '[{"id":"f1","picks":[{"title":"Broken"},{"title":"Bare"}]},{"id":"f2","picks":[{"title":"Bare"}]},{"id":"f3","picks":[{"title":"Good"}]}]'
+    );
+    search.mockImplementation(async (_t: string, title: string) => {
+      if (title === "Broken") throw new Error("TMDB 500");
+      if (title === "Good") return [{ name: "Good", year: 2000, poster: "https://img/g.jpg", background: null }];
+      return [{ name: "Bare", year: 2000, poster: null, background: null }];
+    });
+    const folders = [...FOLDERS, { id: "f3", title: "Drama" }];
+    const covers = await suggestFolderCovers("p1", folders, null);
+    expect(covers[0]).toEqual({ id: "f1", candidates: [], lookupFailed: true });
+    expect(covers[1]).toEqual({ id: "f2", candidates: [] });
+    expect(covers[2]!.candidates).toHaveLength(1);
+    expect(covers[2]).not.toHaveProperty("lookupFailed");
+  });
+
   it("keeps what was found when only some lookups failed", async () => {
     callAiProvider.mockResolvedValue('[{"id":"f1","picks":[{"title":"A"},{"title":"B"}]}]');
     search.mockImplementation(async (_t: string, title: string) => {

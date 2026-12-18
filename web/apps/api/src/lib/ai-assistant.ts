@@ -194,7 +194,11 @@ export const suggestHomeLayout = async (
 
 export type CoverFolder = { id: string; title: string };
 export type CoverCandidate = { name: string; year: number | null; type: "movie" | "series"; poster: string | null; backdrop: string | null };
-export type CoverSuggestion = { id: string; candidates: CoverCandidate[] };
+/**
+ * `lookupFailed`: no candidates, and at least one of the folder's TMDB lookups
+ * failed, so "nothing found" may be wrong; trying again may find some.
+ */
+export type CoverSuggestion = { id: string; candidates: CoverCandidate[]; lookupFailed?: true };
 
 type Pick = { title: string; year: number | null; type: "movie" | "series" };
 
@@ -251,6 +255,7 @@ export const suggestFolderCovers = async (
   let failures = 0;
   const suggestions = await Promise.all(
     folders.map(async (folder): Promise<CoverSuggestion> => {
+      let folderFailed = false;
       const found = await Promise.all(
         (picks.get(folder.id) ?? []).map(async (pick): Promise<CoverCandidate | null> => {
           lookups++;
@@ -260,6 +265,7 @@ export const suggestFolderCovers = async (
           } catch (error) {
             if (isTmdbNotConfiguredError(error)) throw error;
             failures++;
+            folderFailed = true;
             return null;
           }
           const match = results.find((r) => pick.year !== null && r.year === pick.year) ?? results[0];
@@ -275,7 +281,9 @@ export const suggestFolderCovers = async (
         seen.add(id);
         return true;
       });
-      return { id: folder.id, candidates };
+      return candidates.length === 0 && folderFailed
+        ? { id: folder.id, candidates, lookupFailed: true }
+        : { id: folder.id, candidates };
     })
   );
   // Every lookup failed (a revoked key, TMDB down): that is an error to show,

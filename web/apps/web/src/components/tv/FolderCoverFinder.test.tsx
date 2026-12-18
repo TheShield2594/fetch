@@ -41,6 +41,15 @@ describe("FolderCoverPicker", () => {
     expect(onPick).toHaveBeenCalledWith("https://img/bg.jpg");
   });
 
+  it("says a failed TMDB lookup failed, rather than that nothing was found", async () => {
+    suggestFolderCovers.mockResolvedValue({ covers: [{ id: "f1", candidates: [], lookupFailed: true }] });
+    render(<FolderCoverPicker folder={folder()} rowTitle="" onPick={vi.fn()} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /Find a cover with AI/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't look up artwork on TMDB");
+    expect(alert).not.toHaveTextContent("No artwork found");
+  });
+
   it("says when nothing was found, and passes on the server's reason for a failure", async () => {
     suggestFolderCovers.mockResolvedValueOnce({ covers: [{ id: "f1", candidates: [] }] });
     render(<FolderCoverPicker folder={folder()} rowTitle="" onPick={vi.fn()} />);
@@ -61,7 +70,7 @@ describe("FillMissingCovers", () => {
     suggestFolderCovers.mockResolvedValue({
       covers: [
         { id: "f1", candidates: [MAD_MAX] },
-        { id: "f3", candidates: [] },
+        { id: "f3", candidates: [], lookupFailed: true },
       ],
     });
     const onChange = vi.fn();
@@ -77,7 +86,7 @@ describe("FillMissingCovers", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     const next = onChange.mock.calls[0]![0] as Collection;
     expect(next.folders.map((f) => f.coverImageUrl)).toEqual(["https://img/p.jpg", "https://mine.jpg", undefined]);
-    expect(await screen.findByText(/Found covers for 1 of 2 folders\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Found covers for 1 of 2 folders\. TMDB couldn't be reached for 1 of them/)).toBeInTheDocument();
   });
 
   it("moves on to folders not tried yet, then offers to try them all again", async () => {

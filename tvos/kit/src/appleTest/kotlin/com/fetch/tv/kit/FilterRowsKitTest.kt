@@ -105,7 +105,7 @@ class FilterRowsKitTest {
         var page: CatalogPage? = null
         kit.catalog(filter.catalog, 0, null) { result, error -> assertNull(error); page = result }
         scope.testScheduler.advanceUntilIdle()
-        assertEquals(listOf("Scream"), page!!.items.map { it.name })
+        assertEquals(listOf("Scream"), page!!.titles.map { it.name })
     }
 
     @Test

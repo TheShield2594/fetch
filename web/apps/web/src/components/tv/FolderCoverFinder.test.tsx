@@ -80,6 +80,34 @@ describe("FillMissingCovers", () => {
     expect(await screen.findByText(/Found covers for 1 of 2 folders\./)).toBeInTheDocument();
   });
 
+  it("moves on to folders not tried yet, then offers to try them all again", async () => {
+    suggestFolderCovers.mockResolvedValue({ covers: [] });
+    const folders = Array.from({ length: 13 }, (_, i) => folder({ id: `f${i}`, title: `T${i}` }));
+    render(<FillMissingCovers collection={row(folders)} onChange={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Find covers for 13 folders/ }));
+    expect(suggestFolderCovers.mock.calls[0]![1]).toHaveLength(12);
+    expect(await screen.findByText(/1 more not tried yet/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Find covers for 1 folder without one/ }));
+    expect(suggestFolderCovers.mock.calls[1]![1]).toEqual([{ id: "f12", title: "T12" }]);
+
+    await user.click(await screen.findByRole("button", { name: /Try again for 13 folders/ }));
+    expect(suggestFolderCovers.mock.calls[2]![1]).toHaveLength(12);
+  });
+
+  it("drops an answer that arrives after the row's settings closed", async () => {
+    let answer!: (value: { covers: { id: string; candidates: (typeof MAD_MAX)[] }[] }) => void;
+    suggestFolderCovers.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const onChange = vi.fn();
+    const { unmount } = render(<FillMissingCovers collection={row([folder()])} onChange={onChange} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /Find covers for 1 folder/ }));
+    unmount();
+    answer({ covers: [{ id: "f1", candidates: [MAD_MAX] }] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("shows nothing when every folder has a cover", () => {
     const { container } = render(<FillMissingCovers collection={row([folder({ coverImageUrl: "https://x.jpg" })])} onChange={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();

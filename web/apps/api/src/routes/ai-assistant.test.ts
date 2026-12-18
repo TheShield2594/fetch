@@ -71,6 +71,14 @@ describe("POST /profiles/:id/home-layout/assistant", () => {
     expect(rows.map((r) => [r.key, r.hidden])).toEqual([["addon:a:movie:one", true], ["addon:a:movie:two", false]]);
   });
 
+  it("reads the draft as a whole layout: a row without a title has its own name again", async () => {
+    getProfileDocument.mockResolvedValue({ document: { rows: [{ key: "addon:a:movie:one", hidden: false, title: "Renamed" }] }, version: 3, updatedAt: new Date() });
+    const app = await buildApp();
+    await app.inject({ method: "POST", url, payload: { rows: [{ key: "addon:a:movie:one", hidden: false }] } });
+    const rows = suggestHomeLayout.mock.calls[0]![1] as HomeRow[];
+    expect(rows[0]!.title).toBe("One");
+  });
+
   it("says when no provider is set up", async () => {
     const { AiNotConfiguredError } = await import("../lib/ai-assistant.js");
     suggestHomeLayout.mockRejectedValue(new AiNotConfiguredError());
@@ -113,6 +121,15 @@ describe("POST /profiles/:id/collections/cover-suggestions", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ covers: [{ id: "f1", candidates: [] }] });
     expect(suggestFolderCovers).toHaveBeenCalledWith(PROFILE_ID, [{ id: "f1", title: "Action" }], "Genres");
+  });
+
+  it("tells a failed TMDB lookup apart from finding nothing", async () => {
+    const { ArtworkLookupError } = await import("../lib/ai-assistant.js");
+    suggestFolderCovers.mockRejectedValue(new ArtworkLookupError());
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: coversUrl, payload: { folders: [{ id: "f1", title: "Action" }] } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().code).toBe("tmdb_failed");
   });
 
   it("asks for at most twelve folders at once", async () => {

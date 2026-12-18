@@ -28,7 +28,11 @@ export function HomeLayoutAssistant({
   /** What a save would send for a row, so the suggestion starts from the page's unsaved order. */
   storedRow: (row: HomeRow) => { key: string; hidden: boolean; title?: string };
   disabled: boolean;
-  onApply: (rows: HomeRow[]) => void;
+  /**
+   * Puts rows in as the draft. Returns false when it didn't, because an edit
+   * still in progress there (a name being typed) would be lost.
+   */
+  onApply: (rows: HomeRow[]) => boolean;
 }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -37,9 +41,20 @@ export function HomeLayoutAssistant({
   const [result, setResult] = useState<{ summary: string; before: HomeRow[] } | null>(null);
   // The rows as they are now, to tell whether they changed while the AI was thinking.
   const latestRows = useRef(rows);
+  // Read when an answer arrives, so it sees the page as it is then, not as it was when asked.
+  const latestApply = useRef(onApply);
   useEffect(() => {
     latestRows.current = rows;
-  }, [rows]);
+    latestApply.current = onApply;
+  }, [rows, onApply]);
+  // Gone (Discard reloads the page's editor) means an answer has nowhere to go.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,18 +73,19 @@ export function HomeLayoutAssistant({
     const before = rows;
     try {
       const suggestion = await api.suggestHomeLayout(profileId, text, rows.map(storedRow));
-      // An edit made meanwhile (a drag, a discard, another device's save) would be overwritten.
-      if (latestRows.current !== before) {
+      if (!mounted.current) return;
+      // An edit made meanwhile (a drag, a rename being typed, another device's save) would be overwritten.
+      if (latestRows.current !== before || !latestApply.current(suggestion.rows)) {
         setError("The rows changed while waiting for the AI, so its suggestion wasn't applied. Ask again.");
         return;
       }
-      onApply(suggestion.rows);
       setResult({ summary: suggestion.summary || "Done. Check the rows below.", before });
     } catch (err) {
+      if (!mounted.current) return;
       if (err instanceof ApiError && err.code === "ai_not_configured") setConfigured(false);
       setError(userMessage(err, "Couldn't get a suggestion."));
     } finally {
-      setWorking(false);
+      if (mounted.current) setWorking(false);
     }
   };
 

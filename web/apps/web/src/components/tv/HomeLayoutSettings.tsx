@@ -215,8 +215,11 @@ export function HomeLayoutSettings() {
           storedRow={storedRow}
           disabled={saving}
           onApply={(next) => {
+            // A name typed but not yet applied is an edit too: keep it rather than the suggestion.
+            if (renameDraftChanged) return false;
             setRenaming(null);
             change(() => next);
+            return true;
           }}
         />
       )}

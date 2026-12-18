@@ -7,9 +7,10 @@ import { isTmdbNotConfiguredError } from "../lib/tmdb-errors.js";
 import {
   AiAnswerError,
   AiNotConfiguredError,
+  ArtworkLookupError,
   MAX_COVER_FOLDERS,
   MAX_INSTRUCTION_LENGTH,
-  applyLayoutAnswer,
+  applyDraft,
   suggestFolderCovers,
   suggestHomeLayout,
 } from "../lib/ai-assistant.js";
@@ -74,6 +75,9 @@ const sendAiFailure = (reply: FastifyReply, error: unknown, log: (error: unknown
   if (isTmdbNotConfiguredError(error)) {
     return reply.code(409).send({ error: "Finding artwork needs a TMDB key.", code: "tmdb_not_configured" });
   }
+  if (error instanceof ArtworkLookupError) {
+    return reply.code(502).send({ error: error.message, code: "tmdb_failed" });
+  }
   if (error instanceof AiAnswerError) {
     return reply.code(502).send({ error: error.message, code: "ai_bad_answer" });
   }
@@ -108,13 +112,7 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
       let rows = mergeHomeLayout(readStoredRows(stored?.document), context);
       // The page's draft, but only as an arrangement of rows this profile has.
       const draft = request.body?.rows;
-      if (draft && draft.length > 0) {
-        try {
-          rows = applyLayoutAnswer(rows, { rows: draft }).rows;
-        } catch {
-          /* a draft naming none of the rows: start from what is stored */
-        }
-      }
+      if (draft && draft.length > 0) rows = applyDraft(rows, draft);
       if (rows.length === 0) {
         return reply.code(409).send({ error: "This profile has no Home rows to arrange yet.", code: "no_rows" });
       }

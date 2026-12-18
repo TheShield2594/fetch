@@ -99,16 +99,31 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
   const { profile } = useTvProfile();
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  // Folders already asked about, so the next run moves on to the rest.
+  const [tried, setTried] = useState<ReadonlySet<string>>(() => new Set());
   const latest = useRef(collection);
   useEffect(() => {
     latest.current = collection;
   }, [collection]);
+  // Closed (opening a folder closes the row's settings) means this copy of the
+  // row may be stale: an answer arriving then is dropped rather than written
+  // over edits made since.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const missing = collection.folders.filter((f) => !f.coverImageUrl && f.title.trim());
+  const untried = missing.filter((f) => !tried.has(f.id));
   if (!profile || (missing.length === 0 && !message)) return null;
 
   const fill = async () => {
-    const batch = missing.slice(0, MAX_COVER_FOLDERS);
+    // Once every folder was tried, a run tries them all again.
+    const retry = untried.length === 0;
+    const batch = (retry ? missing : untried).slice(0, MAX_COVER_FOLDERS);
     setWorking(true);
     setMessage(null);
     try {
@@ -117,6 +132,8 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
         batch.map((f) => ({ id: f.id, title: f.title.trim() })),
         collection.title
       );
+      if (!mounted.current) return;
+      setTried((prev) => new Set([...(retry ? [] : prev), ...batch.map((f) => f.id)]));
       const found = new Map(covers.map((c) => [c.id, c.candidates]));
       let filled = 0;
       const current = latest.current;
@@ -128,15 +145,16 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
         return { ...folder, coverImageUrl: url };
       });
       if (filled > 0) onChange({ ...current, folders });
-      const more = missing.length > batch.length ? ` ${missing.length - batch.length} more still need one: run it again.` : "";
+      const left = (retry ? missing : untried).length - batch.length;
+      const more = left > 0 ? ` ${left} more not tried yet: run it again.` : "";
       setMessage({
         text: `Found covers for ${filled} of ${batch.length} folder${batch.length === 1 ? "" : "s"}.${more} Change any of them in the folder's Artwork. Nothing is saved until you save.`,
         error: false,
       });
     } catch (err) {
-      setMessage({ text: userMessage(err, "Couldn't find covers."), error: true });
+      if (mounted.current) setMessage({ text: userMessage(err, "Couldn't find covers."), error: true });
     } finally {
-      setWorking(false);
+      if (mounted.current) setWorking(false);
     }
   };
 
@@ -144,8 +162,10 @@ export function FillMissingCovers({ collection, onChange }: { collection: Collec
     <div className="space-y-1">
       {missing.length > 0 && (
         <button type="button" className="btn-secondary btn-sm disabled:opacity-50" disabled={working} onClick={() => void fill()}>
-          {working ? <DotSpinner size={14} /> : <Sparkles size={14} />} Find covers for {missing.length} folder
-          {missing.length === 1 ? "" : "s"} without one
+          {working ? <DotSpinner size={14} /> : <Sparkles size={14} />}{" "}
+          {untried.length > 0
+            ? `Find covers for ${untried.length} folder${untried.length === 1 ? "" : "s"} without one`
+            : `Try again for ${missing.length} folder${missing.length === 1 ? "" : "s"} without a cover`}
         </button>
       )}
       {message && (

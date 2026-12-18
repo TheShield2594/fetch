@@ -2,6 +2,7 @@ import { MetadataType } from "@prisma/client";
 import { callAiProvider, getAiConfig } from "./ai.js";
 import { accountOwnerForProfile, outboundScopeForOwner } from "./integration-owner.js";
 import { getTmdb } from "./tmdb-client.js";
+import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
 import type { HomeRow } from "./home-layout.js";
 import type { AiProviderConfig } from "./types.js";
 import type { OutboundScope } from "./ssrf.js";
@@ -28,6 +29,14 @@ export class AiNotConfiguredError extends Error {
   constructor() {
     super("No AI provider is set up for this account");
     this.name = "AiNotConfiguredError";
+  }
+}
+
+/** TMDB was asked for artwork and every lookup failed (not "found nothing"). */
+export class ArtworkLookupError extends Error {
+  constructor() {
+    super("Couldn't look up artwork on TMDB right now. Try again in a moment.");
+    this.name = "ArtworkLookupError";
   }
 }
 
@@ -150,6 +159,26 @@ export const applyLayoutAnswer = (current: HomeRow[], answer: unknown): { rows: 
   return { rows: [...placed, ...rest], summary };
 };
 
+/**
+ * `current` arranged as the page's unsaved draft says: the draft is a whole
+ * stored layout, so a row sent without a title has its own name (a reset),
+ * unlike in a model's answer, where leaving it out means "no rename". Rows the
+ * draft doesn't name follow in their current order; unknown keys are dropped.
+ */
+export const applyDraft = (current: HomeRow[], draft: { key: string; hidden?: boolean; title?: string }[]): HomeRow[] => {
+  const byKey = new Map(current.map((row) => [row.key, row]));
+  const seen = new Set<string>();
+  const placed: HomeRow[] = [];
+  for (const entry of draft) {
+    const row = byKey.get(entry.key);
+    if (!row || seen.has(row.key)) continue;
+    seen.add(row.key);
+    const title = entry.title?.trim() || (row.defaultTitle ?? row.title);
+    placed.push({ ...row, hidden: entry.hidden === true, title });
+  }
+  return [...placed, ...current.filter((row) => !seen.has(row.key))];
+};
+
 export const suggestHomeLayout = async (
   profileId: string,
   rows: HomeRow[],
@@ -218,18 +247,24 @@ export const suggestFolderCovers = async (
   const content = await callAiProvider(config, scope, buildCoverPrompt(folders, rowTitle), 300 + folders.length * 120);
   const picks = readCoverAnswer(folders, extractJson(content, "["));
 
-  return Promise.all(
+  let lookups = 0;
+  let failures = 0;
+  const suggestions = await Promise.all(
     folders.map(async (folder): Promise<CoverSuggestion> => {
       const found = await Promise.all(
         (picks.get(folder.id) ?? []).map(async (pick): Promise<CoverCandidate | null> => {
+          lookups++;
+          let results;
           try {
-            const results = await tmdb.search(pick.type === "series" ? MetadataType.series : MetadataType.movie, pick.title);
-            const match = results.find((r) => pick.year !== null && r.year === pick.year) ?? results[0];
-            if (!match || (!match.poster && !match.background)) return null;
-            return { name: match.name, year: match.year, type: pick.type, poster: match.poster, backdrop: match.background };
-          } catch {
+            results = await tmdb.search(pick.type === "series" ? MetadataType.series : MetadataType.movie, pick.title);
+          } catch (error) {
+            if (isTmdbNotConfiguredError(error)) throw error;
+            failures++;
             return null;
           }
+          const match = results.find((r) => pick.year !== null && r.year === pick.year) ?? results[0];
+          if (!match || (!match.poster && !match.background)) return null;
+          return { name: match.name, year: match.year, type: pick.type, poster: match.poster, backdrop: match.background };
         })
       );
       const seen = new Set<string>();
@@ -243,4 +278,8 @@ export const suggestFolderCovers = async (
       return { id: folder.id, candidates };
     })
   );
+  // Every lookup failed (a revoked key, TMDB down): that is an error to show,
+  // not "no artwork for this name". Some failing among successes is kept.
+  if (lookups > 0 && failures === lookups) throw new ArtworkLookupError();
+  return suggestions;
 };

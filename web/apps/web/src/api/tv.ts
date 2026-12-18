@@ -104,6 +104,13 @@ export type SyncOverview = {
 
 const profilePath = (profileId: string, rest: string) => `/profiles/${encodeURIComponent(profileId)}/${rest}`;
 
+/**
+ * The AI helpers wait up to 60 seconds for the account's provider on the
+ * server (callAiProvider), so the page waits longer than that rather than
+ * calling a slow answer a dead server.
+ */
+const AI_ASSISTANT_TIMEOUT_MS = 90_000;
+
 const ifMatch = (version: number) => ({ "If-Match": `"${version}"` });
 
 export const tvApi = {
@@ -178,6 +185,7 @@ export const tvApi = {
     return request<{ rows: HomeRow[]; summary: string }>(profilePath(profileId, "home-layout/assistant"), {
       method: "POST",
       body: JSON.stringify({ instruction, rows }),
+      timeoutMs: AI_ASSISTANT_TIMEOUT_MS,
     });
   },
   /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
@@ -185,6 +193,8 @@ export const tvApi = {
     return request<{ covers: FolderCoverSuggestion[] }>(profilePath(profileId, "collections/cover-suggestions"), {
       method: "POST",
       body: JSON.stringify({ folders, ...(rowTitle?.trim() ? { rowTitle } : {}) }),
+      // The TMDB lookups come after the provider's answer.
+      timeoutMs: AI_ASSISTANT_TIMEOUT_MS + 30_000,
     });
   },
 

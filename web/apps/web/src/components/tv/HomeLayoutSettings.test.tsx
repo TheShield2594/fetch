@@ -380,6 +380,39 @@ describe("HomeLayoutSettings", () => {
     expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled();
   });
 
+  it("keeps a name being typed rather than a suggestion that arrives meanwhile", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    let answer!: (value: { rows: HomeRow[]; summary: string }) => void;
+    suggestHomeLayout.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Improve it for me" }));
+    await user.click(screen.getByRole("button", { name: "Rename Popular" }));
+    await user.type(screen.getByLabelText("New name for Popular"), " now");
+    await act(async () => answer({ rows: [ROWS[2]!, ROWS[0]!, ROWS[1]!], summary: "" }));
+
+    expect(await screen.findByText(/suggestion wasn't applied/)).toBeInTheDocument();
+    expect(screen.getByLabelText("New name for Popular")).toHaveValue("Popular now");
+    const names = within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(names[0]).toContain("Continue Watching");
+  });
+
+  it("drops a suggestion that arrives after the changes were discarded", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    let answer!: (value: { rows: HomeRow[]; summary: string }) => void;
+    suggestHomeLayout.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("switch", { name: "Show Watchlist on Home" }));
+    await user.click(await screen.findByRole("button", { name: "Improve it for me" }));
+    await user.click(screen.getByRole("button", { name: /Discard changes/ }));
+    await waitFor(() => expect(screen.queryByText("Loading Home rows…")).not.toBeInTheDocument());
+    await act(async () => answer({ rows: [{ ...ROWS[2]!, hidden: true }, ROWS[0]!, ROWS[1]!], summary: "" }));
+
+    expect(screen.getByRole("switch", { name: "Show Watchlist on Home" })).toBeChecked();
+    expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled();
+  });
+
   it("points to the AI settings when no provider is set up", async () => {
     await renderLayout();
     expect(await screen.findByRole("link", { name: /AI recommendations/ })).toHaveAttribute("href", "/settings?section=ai");

@@ -19,6 +19,8 @@ vi.mock("./tmdb-client.js", () => ({ getTmdb: async () => ({ search: (...a: unkn
 const {
   AiAnswerError,
   AiNotConfiguredError,
+  ArtworkLookupError,
+  applyDraft,
   applyLayoutAnswer,
   buildLayoutPrompt,
   extractJson,
@@ -107,6 +109,31 @@ describe("applyLayoutAnswer", () => {
   });
 });
 
+describe("applyDraft", () => {
+  const renamed = row("addon:a:movie:top", { title: "Trending", defaultTitle: "Popular Movies" });
+
+  it("reads a row sent without a title as its own name, so an unsaved reset holds", () => {
+    const rows = applyDraft([renamed], [{ key: "addon:a:movie:top", hidden: false }]);
+    expect(rows[0]!.title).toBe("Popular Movies");
+  });
+
+  it("keeps a stored name longer than the rename field allows", () => {
+    const long = "x".repeat(200);
+    const rows = applyDraft([renamed], [{ key: "addon:a:movie:top", hidden: false, title: long }]);
+    expect(rows[0]!.title).toBe(long);
+  });
+
+  it("follows the draft's order and hidden rows, drops unknown keys, and keeps the rest", () => {
+    const rows = applyDraft(ROWS, [{ key: "nope:x" }, { key: "list:l1", hidden: true, title: "Watchlist" }]);
+    expect(rows.map((r) => [r.key, r.hidden])).toEqual([
+      ["list:l1", true],
+      ["addon:a:movie:top", false],
+      ["builtin:continue_watching", false],
+      ["addon:k:movie:kids", false],
+    ]);
+  });
+});
+
 describe("buildLayoutPrompt", () => {
   it("lists every row with whether it can be renamed, and the request", () => {
     const prompt = buildLayoutPrompt(ROWS, "Kids stuff last");
@@ -175,5 +202,21 @@ describe("folder covers", () => {
       { id: "f2", candidates: [] },
     ]);
     expect(callAiProvider.mock.calls[0]![2]).toContain('row called "Genres"');
+  });
+
+  it("says TMDB failed when every lookup failed, instead of \"no artwork\"", async () => {
+    callAiProvider.mockResolvedValue('[{"id":"f1","picks":[{"title":"A"},{"title":"B"}]}]');
+    search.mockRejectedValue(new Error("TMDB 401"));
+    await expect(suggestFolderCovers("p1", [FOLDERS[0]!], null)).rejects.toBeInstanceOf(ArtworkLookupError);
+  });
+
+  it("keeps what was found when only some lookups failed", async () => {
+    callAiProvider.mockResolvedValue('[{"id":"f1","picks":[{"title":"A"},{"title":"B"}]}]');
+    search.mockImplementation(async (_t: string, title: string) => {
+      if (title === "A") throw new Error("TMDB 500");
+      return [{ name: "B", year: 2000, poster: "https://img/b.jpg", background: null }];
+    });
+    const covers = await suggestFolderCovers("p1", [FOLDERS[0]!], null);
+    expect(covers[0]!.candidates.map((c) => c.name)).toEqual(["B"]);
   });
 });

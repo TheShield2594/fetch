@@ -207,6 +207,11 @@ extension FetchKit {
         try await bridge { completion in self.liveTvFavouriteChannels(sourceKey: sourceKey, completion: completion) }
     }
 
+    /// The finished recordings of the profile's servers with Live TV; empty when there are none.
+    func loadLiveTvRecordings() async throws -> [LiveRecordingSummary] {
+        try await bridge { completion in self.liveTvRecordings(completion: completion) }
+    }
+
     /// What is on a channel from now on, when its addon says; empty without a guide.
     func loadLiveTvProgrammes(channelKey: String) async throws -> [LiveProgrammeSummary] {
         try await bridge { completion in self.liveTvProgrammes(channelKey: channelKey, completion: completion) }

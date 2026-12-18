@@ -15,6 +15,7 @@ struct LiveTvView: View {
     @State private var channels: [LiveChannelSummary] = []
     @State private var widened = false
     @State private var favourites: Set<String> = []
+    @State private var recordings: [LiveRecordingSummary] = []
     @State private var loading = false
     @State private var error: String?
 
@@ -42,6 +43,9 @@ struct LiveTvView: View {
                                 .foregroundStyle(.secondary)
                         }
                         channelList
+                        if !recordings.isEmpty {
+                            recordingsRow
+                        }
                     }
                 }
                 .padding(.horizontal, 64)
@@ -50,7 +54,11 @@ struct LiveTvView: View {
             .navigationTitle("Live TV")
             .fetchRoutes($path)
         }
-        .task(id: "\(store.addonsVersion)-\(store.liveTvServersVersion)-\(store.currentSlot)") { start() }
+        .task(id: "\(store.addonsVersion)-\(store.liveTvServersVersion)-\(store.currentSlot)") {
+            start()
+            // A server that fails just has no recordings here.
+            recordings = (try? await store.kit.loadLiveTvRecordings()) ?? []
+        }
         // An addon sync can change a source's channels while its key and filter stay the same.
         .task(id: "\(sourceKey)-\(filter)-\(store.addonsVersion)") { await load() }
     }
@@ -105,6 +113,38 @@ struct LiveTvView: View {
                         toggle(channel)
                     }
                 }
+            }
+        }
+    }
+
+    /// The servers' finished recordings, as the Android TV lists them under its guide.
+    private var recordingsRow: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Recordings").font(.title3.bold())
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 40) {
+                    ForEach(recordings, id: \.id) { recording in
+                        Button {
+                            guard let meta = store.kit.liveRecordingPage(id: recording.id) else { return }
+                            path.append(Route.sources(meta, videoId: recording.id, title: recording.name))
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                AsyncImage(url: recording.image.flatMap(URL.init(string:))) { image in
+                                    image.resizable().scaledToFill()
+                                } placeholder: {
+                                    Image(systemName: "tv").font(.title).foregroundStyle(.secondary)
+                                }
+                                .frame(width: 400, height: 225)
+                                .clipped()
+                                Text(verbatim: recording.name).font(.headline).lineLimit(1)
+                                Text(verbatim: recording.sourceLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(width: 400)
+                        }
+                        .buttonStyle(.card)
+                    }
+                }
+                .padding(.vertical, 20)
             }
         }
     }

@@ -75,6 +75,7 @@ import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
 import com.fetch.tv.data.mediaserver.client.ServerAccount
 import com.fetch.tv.data.mediaserver.client.ServerAccountStore
 import com.fetch.tv.data.mediaserver.client.ServerClientInfo
+import com.fetch.tv.data.mediaserver.client.LIVE_RECORDING_LIMIT
 import com.fetch.tv.data.mediaserver.client.ServerKind
 import com.fetch.tv.data.mediaserver.client.ServerResume
 import com.fetch.tv.data.tracking.RemoteListItem
@@ -1723,6 +1724,54 @@ class FetchKit internal constructor(
     private fun liveId(type: String, id: String) = type.lowercase() + "\u0000" + id
 
     /** Channel [channelKey]'s page, from what its catalog said, to ask its sources from; null once unknown. */
+    /** Recordings handed out by [liveTvRecordings], by id, for their page. */
+    private val liveRecordings = HashMap<String, LiveRecordingSummary>()
+
+    /**
+     * The finished recordings of the open profile's servers that have Live TV, newest first per
+     * server, as the Android TV's guide lists them. A server that fails or is slow is left out.
+     */
+    fun liveTvRecordings(completion: (List<LiveRecordingSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!liveTvAllowed()) return@run emptyList()
+        val found = coroutineScope {
+            liveServerAccounts().map { account ->
+                async {
+                    val recordings = try {
+                        withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.client(account.kind).liveRecordings(account, LIVE_RECORDING_LIMIT) }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    val label = servers.label(account)
+                    recordings.map { LiveRecordingSummary(ServerItemRef(account.id, it.itemId).encode(), it.name, it.image, it.overview, label) }
+                }
+            }.awaitAll().flatten()
+        }
+        found.forEach { liveRecordings[it.id] = it }
+        found
+    }
+
+    /** The page a recording from [liveTvRecordings] plays from; null for any other id. */
+    fun liveRecordingPage(id: String): MetaDetail? {
+        if (!liveTvAllowed()) return null
+        val recording = liveRecordings[id] ?: return null
+        return MetaDetail(
+            id = recording.id,
+            type = RECORDING_TYPE,
+            name = recording.name,
+            poster = recording.image,
+            background = recording.image,
+            logo = null,
+            overview = recording.overview,
+            releaseInfo = null,
+            runtime = null,
+            genres = emptyList(),
+            imdbRating = null,
+            seasons = emptyList()
+        )
+    }
+
     fun liveChannelPage(channelKey: String): MetaDetail? {
         if (!liveTvAllowed()) return null
         val channel = liveChannels[channelKey] ?: return null
@@ -4539,6 +4588,8 @@ class FetchKit internal constructor(
         const val LIVE_TV_FILE = DeviceAccount.LIVE_TV
 
         /** A channel's meta, for its programmes, is read again after this. */
+        /** A recording plays as a movie does, as on the Android TV. */
+        const val RECORDING_TYPE = "movie"
         const val XMLTV_TTL_MS = 6 * 60 * 60 * 1000L
         const val XMLTV_RETRY_MS = 5 * 60 * 1000L
         const val XMLTV_KEEP_BEHIND_MS = 60 * 60 * 1000L

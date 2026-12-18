@@ -254,6 +254,14 @@ data class ServerLiveChannel(
     val logo: String? = null
 )
 
+/** A finished Live TV recording, which plays as the server's item [itemId]. */
+data class ServerRecording(
+    val itemId: String,
+    val name: String,
+    val image: String? = null,
+    val overview: String? = null
+)
+
 /** One programme in a server's guide, in epoch milliseconds. */
 data class ServerLiveProgram(
     val channelItemId: String,

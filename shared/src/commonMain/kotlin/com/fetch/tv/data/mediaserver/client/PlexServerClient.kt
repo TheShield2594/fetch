@@ -249,6 +249,23 @@ class PlexServerClient(
         }
     }
 
+    override suspend fun liveRecordings(account: ServerAccount, limit: Int): List<ServerRecording> {
+        val subscriptions = try {
+            liveTv(account, "/media/subscriptions", mapOf("includeGrabs" to "1")).subscriptions
+        } catch (e: ServerException) {
+            if (e.status?.let { it in NO_LIVE_TV } == true) return emptyList() else throw e
+        }
+        return PlexLiveTv.recordings(subscriptions).take(limit).map { item ->
+            ServerRecording(
+                itemId = item.ratingKey!!,
+                name = listOfNotNull(item.grandparentTitle, item.title).filter { it.isNotBlank() }.distinct()
+                    .joinToString(": ").ifBlank { item.ratingKey },
+                image = image(account, item.thumb ?: item.grandparentThumb, width = 640) ?: image(account, item.art, width = 640),
+                overview = item.summary
+            )
+        }
+    }
+
     /** The server's DVRs; none (not an error) on a server without Live TV or that won't share it. */
     private suspend fun dvrs(account: ServerAccount): List<PlexDvr> = try {
         liveTv(account, "/livetv/dvrs").dvrs.filter { !it.key.isNullOrBlank() }

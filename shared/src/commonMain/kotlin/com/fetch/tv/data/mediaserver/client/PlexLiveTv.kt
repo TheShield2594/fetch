@@ -87,6 +87,16 @@ internal object PlexLiveTv {
         }
     }.distinctBy { Triple(it.channelItemId, it.startMs, it.title) }.sortedBy { it.startMs }
 
+    /** Finished recordings in [subscriptions]: grabs that completed into a library item, newest first. */
+    fun recordings(subscriptions: List<PlexMediaSubscription>): List<PlexGrabItem> =
+        subscriptions.asSequence()
+            .flatMap { it.grabs.asSequence() }
+            .filter { it.status?.lowercase() in COMPLETE }
+            .mapNotNull { grab -> grab.item?.takeIf { !it.ratingKey.isNullOrBlank() } }
+            .distinctBy { it.ratingKey }
+            .sortedByDescending { it.addedAt ?: 0L }
+            .toList()
+
     /**
      * The path of the live session a tune started, for the universal transcoder: from the
      * session's uuid, or the grabbed item's own `/livetv/sessions/…` key. Null when the tune
@@ -107,6 +117,7 @@ internal object PlexLiveTv {
     }
 
     private const val SESSIONS = "/livetv/sessions/"
+    private val COMPLETE = setOf("complete", "completed")
 }
 
 // Live TV and DVR. Read leniently: these routes aren't in Plex's public API reference, so the
@@ -187,7 +198,7 @@ internal data class PlexMediaSubscription(
     @SerialName("MediaGrabOperation") val grabs: List<PlexMediaGrab> = emptyList()
 )
 
-/** The grab a tune starts. What it grabs is under `Metadata` in JSON, or `Video` on servers that mirror the XML. */
+/** A recording, or the grab a tune starts. What it grabs is under `Metadata` in JSON, or `Video` on servers that mirror the XML. */
 @Serializable
 internal data class PlexMediaGrab(
     val status: String? = null,
@@ -199,7 +210,15 @@ internal data class PlexMediaGrab(
 
 @Serializable
 internal data class PlexGrabItem(
+    val ratingKey: String? = null,
     val key: String? = null,
+    val title: String? = null,
+    val grandparentTitle: String? = null,
+    val summary: String? = null,
+    val thumb: String? = null,
+    val art: String? = null,
+    val grandparentThumb: String? = null,
+    val addedAt: Long? = null,
     @SerialName("Media") val media: List<PlexGrabMedia> = emptyList()
 )
 

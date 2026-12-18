@@ -27,7 +27,8 @@ class PlexLiveTvClientTest {
             "/livetv/epg/channels" to (200 to fixture("channels.json")),
             "$epgPath/grid" to (200 to fixture("grid.json")),
             "/livetv/dvrs/12/channels/002/tune" to (200 to fixture("tune.json")),
-            "/video/:/transcode/universal/stop" to (200 to "")
+            "/video/:/transcode/universal/stop" to (200 to ""),
+            "/media/subscriptions" to (200 to fixture("subscriptions.json"))
         ) + extra
         return FakeServerHttp { req -> routes[req.url.encodedPath] ?: (404 to "") }
     }
@@ -142,5 +143,19 @@ class PlexLiveTvClientTest {
         )
         assertEquals("/livetv/sessions/abc", PlexLiveTv.tunedSessionPath(container))
         assertNull(PlexLiveTv.tunedSessionPath(PlexLiveTvContainer()))
+    }
+
+    @Test
+    fun `recordings are the DVR's completed grabs newest first`() = runBlocking {
+        val server = liveServer()
+        val client = PlexServerClient(server.transport, testClient("dev-1"))
+        val recordings = client.liveRecordings(account(), 10)
+        assertEquals(listOf("5200", "5101"), recordings.map { it.itemId })
+        assertEquals("The Matrix", recordings[0].name)
+        assertEquals("Evening News: December 1", recordings[1].name)
+        assertEquals("1", server.sentTo("/media/subscriptions").single().query("includeGrabs"))
+        assertEquals(1, client.liveRecordings(account(), 1).size)
+        // A server without Live TV has none.
+        assertTrue(PlexServerClient(FakeServerHttp { 404 to "" }.transport, testClient("dev-1")).liveRecordings(account(), 10).isEmpty())
     }
 }

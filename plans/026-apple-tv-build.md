@@ -583,7 +583,7 @@ exists there.
     lowest rating, order, filtered by the server) or a genre-taking addon catalog, placed after
     their source's row, per profile on the device. The model and file format are shared with the
     desktop (`domain/filterrows/FilterRows.kt`).
-  - Not yet: the transcoding quality choice (desktop only), and the servers' live TV.
+  - Not yet: the transcoding quality choice (desktop only).
 - Live TV, part 1 (addon channels): a Live TV tab, turned on in Settings, lists the `tv` catalogs'
   channels with what is on now and next from each channel's meta; shared rules in
   `domain/livetv/LiveTv.kt`. A channel played from it skips the watch hooks, as on the Android TV.
@@ -601,8 +601,10 @@ exists there.
   for 6 h, and a failed read retried after 5 min.
 - Live TV, part 5 (changing channel): in the mpv player, left and right while a channel plays
   step through the list it was picked from, wrapping at the ends; the old channel's player closes
-  (its server stream is let go) and the new one's best source plays. Still to come: Plex
-  recordings.
+  (its server stream is let go) and the new one's best source plays.
+- Live TV, part 6 (recordings): a Recordings row under the guide lists each Live TV server's
+  finished recordings (`/LiveTv/Recordings`; Plex's completed grabs from `/media/subscriptions`),
+  as the Android TV does; a recording plays as the server's item, so it keeps a resume point.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

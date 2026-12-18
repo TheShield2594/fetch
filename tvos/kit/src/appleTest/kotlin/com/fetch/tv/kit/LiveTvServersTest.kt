@@ -31,6 +31,7 @@ class LiveTvServersTest {
                     200,
                     """{"Items":[{"Id":"p1","Name":"News","ChannelId":"c1","StartDate":"2000-01-01T00:00:00Z","EndDate":"2100-01-01T00:00:00Z"}]}"""
                 )
+                "/LiveTv/Recordings" -> HttpResponse(200, """{"Items":[{"Id":"r1","Name":"Evening News","Overview":"Headlines"}]}""")
                 "/Items/c1" -> HttpResponse(200, """{"Id":"c1","Name":"BBC One","Type":"TvChannel"}""")
                 "/Items/c1/PlaybackInfo" -> HttpResponse(200, """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"live","LiveStreamId":"ls-9","SupportsDirectStream":true}]}""")
                 else -> HttpResponse(204, "")
@@ -130,5 +131,29 @@ class LiveTvServersTest {
         signIn(scope, kit)
         assertEquals(false, probe(scope, kit))
         assertTrue(kit.liveTvSources().isEmpty())
+    }
+
+    @Test
+    fun `a server's recordings list once it has Live TV and open as its item`() {
+        val scope = TestScope()
+        val kit = kit(scope, Jellyfin("""{"Id":"c1","Name":"BBC One","Type":"TvChannel"}"""))
+        val account = signIn(scope, kit)
+        fun recordings(): List<LiveRecordingSummary> {
+            var found: List<LiveRecordingSummary>? = null
+            kit.liveTvRecordings { result, error -> assertNull(error); found = result }
+            scope.testScheduler.advanceUntilIdle()
+            return found!!
+        }
+        // Not asked before the server is known to have Live TV.
+        assertTrue(recordings().isEmpty())
+        probe(scope, kit)
+        val recording = recordings().single()
+        assertEquals("Evening News", recording.name)
+        assertEquals("Jellyfin · Den", recording.sourceLabel)
+        val page = kit.liveRecordingPage(recording.id)!!
+        assertEquals("movie", page.type)
+        assertEquals(recording.id, page.id)
+        assertTrue(recording.id.contains(account.id))
+        assertNull(kit.liveRecordingPage("srv1:other:r9"))
     }
 }

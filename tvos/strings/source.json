@@ -191,6 +191,8 @@
   "Sleep timer": "",
   "Small": "Subtitle size choice",
   "Sources": "Button: the list of video sources",
+  "Sources (%@)": "A title page's Sources button once the addons have answered: the list of video sources and how many there are (%@ is the number)",
+  "Sources ruled out: %@": "A title page's Sources button once the addons have answered and the profile's stream rules ruled every source out (%@ is how many there were)",
   "Spotlight": "Home row of featured titles, shown first while Continue Watching is empty",
   "Stereo": "Audio channels",
   "Switch profile": "",

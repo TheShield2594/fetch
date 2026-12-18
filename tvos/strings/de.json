@@ -191,6 +191,8 @@
   "Sleep timer": "Sleep-Timer",
   "Small": "Klein",
   "Sources": "Quellen",
+  "Sources (%@)": "Quellen (%@)",
+  "Sources ruled out: %@": "Ausgeschlossene Quellen: %@",
   "Spotlight": "Im Rampenlicht",
   "Stereo": "Stereo",
   "Switch profile": "Profil wechseln",

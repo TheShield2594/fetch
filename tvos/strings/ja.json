@@ -191,6 +191,8 @@
   "Sleep timer": "スリープタイマー",
   "Small": "小",
   "Sources": "ソース",
+  "Sources (%@)": "ソース (%@)",
+  "Sources ruled out: %@": "除外されたソース: %@",
   "Spotlight": "注目",
   "Stereo": "ステレオ",
   "Switch profile": "プロフィールを切り替え",

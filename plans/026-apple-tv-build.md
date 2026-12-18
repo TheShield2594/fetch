@@ -810,8 +810,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `PostPlayRecommendationController`, timed in `PlaybackExtras` with the synced
   `post_play_recommendations_enabled` and `post_play_movie_threshold_percent`;
   `FetchKit.postPlay`; `RecommendationCard` and `PostPlayView` in `PlayerExtras.swift`). A movie,
-  or a show's last aired episode, looks up to four titles ahead of the end (TMDB's
-  recommendations as "Because you watched" gets them, else Trakt's related titles; watched, Not
+  or a show's last aired episode, looks up to four titles ahead of the end (from the
+  profile's More like this source, as the title page picks it, `MoreLikeThisChoice`: Trakt's or
+  Simkl's related titles, or TMDB's recommendations as "Because you watched" gets them; watched, Not
   interested and blocked titles left out, a title with a backdrop first) and shows a card at the
   credits, after a post-credits scene, or at the movie threshold. Play and Details open the
   title's page in the tab beneath (Play starts it there, `Route.play`). MDBList's ratings show
@@ -819,8 +820,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   on (the synced trailer settings), the suggestion's trailer plays behind the card after five
   seconds (`FetchKit.postPlayTrailerIds` and `postPlayTrailerDelayMs`, `PostPlayView.trailerOf`),
   once: Next suggestion stops it and plays no more, as the Android TV's
-  `PostPlayRecommendationController` does. Not yet: the post-play card's More like this source
-  choice (Trakt or Simkl), and the Simple profile switch (the Apple TV has no Simple profiles yet).
+  `PostPlayRecommendationController` does. Not yet: the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays

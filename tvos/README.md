@@ -369,8 +369,8 @@ In both players:
   on, its countdown starts the next episode, from the same release when the addon groups its
   sources (its binge group), else from the best match; Menu keeps watching instead.
 - **What to watch next.** As a movie ends (or a show's last aired episode), a card suggests a
-  title, from TMDB's recommendations with TMDB and More like this on for the profile (on the
-  website), else Trakt's related titles: none you've watched or marked Not interested, and none
+  title, from the same place as the title page's More like this (the profile's choice on the
+  website: Trakt's or Simkl's related titles, or TMDB's recommendations): none you've watched or marked Not interested, and none
   the profile may not see. It shows when the credits start, after a post-credits scene, or at the
   time set on the website: for a movie, Movie recommendation timing (96% unless changed); for a
   show's last episode, the next episode threshold, as the Up Next card's. Post-play

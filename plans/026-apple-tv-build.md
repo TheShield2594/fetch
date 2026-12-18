@@ -538,8 +538,11 @@ exists there.
   - Frame-rate and dynamic-range matching in mpv: `video-params` and `container-fps` give
     `AVDisplayCriteria(refreshRate:formatDescription:)` (`DisplayMatch`), reset on close; tvOS
     applies it when Match Content is on.
-  - Not yet in mpv: thumbnails while scrubbing, swipe-distance scrubbing, HDR output (mpv
-    tone-maps to SDR; `target-colorspace-hint` needs a device check).
+  - Swipe-distance scrubbing (a pan recognizer for the remote's indirect touches on the
+    window), thumbnails while scrubbing (`MPVThumbnails.swift`: a second mpv with `vo=libmpv`
+    and the software render API, keyframe seeks, not for live, HLS or DASH), and HDR output
+    behind a device switch (`target-colorspace-hint` and an EDR layer; off by default until
+    #1543 checks it on real TVs).
 - [x] **Player extras** (#1544, item 8 and the sleep timer from item 9).
   - Skip segments: the desktop's IntroDB, AniSkip and Anime-Skip clients ported to
     `commonMain` on `HttpTransport` (`data/skip`), with Simkl's anime ids (`SimklAnimeIds`, now

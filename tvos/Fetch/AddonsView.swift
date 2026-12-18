@@ -8,6 +8,7 @@ struct AddonsView: View {
     @State private var link = ""
     @State private var installing = false
     @AppStorage(SourcePlayerChoice.key) private var sourcePlayer = SourcePlayerChoice.ask.rawValue
+    @AppStorage(MPVHDROutput.key) private var mpvHDROutput = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -34,6 +35,7 @@ struct AddonsView: View {
                             Text(tr(choice.label)).tag(choice.rawValue)
                         }
                     }
+                    Toggle("HDR output in mpv (test)", isOn: $mpvHDROutput)
                 } header: {
                     Text("Playback")
                 } footer: {

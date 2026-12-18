@@ -172,6 +172,8 @@ final class PlayerExtrasModel: ObservableObject {
     /// A Live TV channel: its sources aren't asked for again while it plays, as a media server
     /// would open another live stream (a second tuner) for the list.
     var isLive = false
+    /// Moves a playing channel that many channels on in the guide's list (-1 is the one before); nil when it can't.
+    var zap: ((Int) -> Void)?
     private var sourcesTask: Task<Void, Never>?
     private let type: String
 
@@ -543,7 +545,7 @@ final class PlayerExtrasModel: ObservableObject {
         close()
     }
 
-    private func show(note text: String) {
+    func show(note text: String) {
         guard !text.isEmpty else { return }
         note = text
         noteTask?.cancel()

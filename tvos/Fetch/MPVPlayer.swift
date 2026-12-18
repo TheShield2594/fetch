@@ -126,6 +126,9 @@ struct MPVPlayer: View {
             guard !panelOpen else { return }
             switch direction {
             // Paused, left and right scrub (further the faster they come); playing, they skip.
+            // A Live TV channel that is playing changes channel instead, as Channel Down and Up do on the Android TV.
+            case .left where !state.paused && extras.zap != nil: extras.zap?(-1)
+            case .right where !state.paused && extras.zap != nil: extras.zap?(1)
             case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
             case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
             case .down:

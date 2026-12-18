@@ -336,8 +336,10 @@ Each profile keeps its own choices. As on the Android TV, Live TV isn't offered 
 or one with an age limit (channels carry no rating to check), and a kids profile's channel time
 still counts toward its day. A server's channel is opened on the server (a tuner) when its sources
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
-the transcode of the tuned session). Not yet: Plex recordings, and changing channel from the
-player.
+the transcode of the tuned session). While a channel plays in the mpv player, left and right on
+the remote change to the channel before or after it in the list it was picked from (as Channel
+Down and Up do on the Android TV), playing the source Play best match would. Not yet: Plex
+recordings, and typed channel numbers (the Siri Remote has no number keys).
 
 ## Playing sources
 

@@ -175,6 +175,8 @@ struct LiveTvView: View {
 
     private func play(_ channel: LiveChannelSummary) {
         guard let meta = store.kit.liveChannelPage(channelKey: channel.key) else { return }
+        // What the player steps through with left and right, as the Android TV's lineup.
+        store.liveLineup = channels
         path.append(Route.sources(meta, videoId: channel.videoId, title: channel.name))
     }
 

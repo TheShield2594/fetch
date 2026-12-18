@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { HomeLayoutSettings } from "./HomeLayoutSettings";
 import type { HomeRow } from "../../api";
 
@@ -10,7 +11,7 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn() } };
+  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn(), getAiConfig: vi.fn(), suggestHomeLayout: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
@@ -19,6 +20,8 @@ const saveHomeLayout = vi.mocked(api.saveHomeLayout);
 const getTvSettings = vi.mocked(api.getTvSettings);
 const saveTvSettings = vi.mocked(api.saveTvSettings);
 const getDevices = vi.mocked(api.getDevices);
+const getAiConfig = vi.mocked(api.getAiConfig);
+const suggestHomeLayout = vi.mocked(api.suggestHomeLayout);
 
 const row = (over: Partial<HomeRow>): HomeRow => ({
   key: "builtin:continue_watching",
@@ -39,7 +42,11 @@ const ROWS = [
 ];
 
 async function renderLayout() {
-  render(<HomeLayoutSettings />);
+  render(
+    <MemoryRouter>
+      <HomeLayoutSettings />
+    </MemoryRouter>
+  );
   await waitFor(() => expect(screen.queryByText("Loading Home rows…")).not.toBeInTheDocument());
 }
 
@@ -50,6 +57,7 @@ describe("HomeLayoutSettings", () => {
     getTvSettings.mockResolvedValue({ settings: {}, version: 0, updatedAt: null });
     saveTvSettings.mockImplementation(async (_id, settings, version) => ({ settings, version: version + 1, updatedAt: null }));
     getDevices.mockResolvedValue({ devices: [] });
+    getAiConfig.mockResolvedValue({ configured: false, config: null, lastGeneratedAt: null });
   });
 
   // #1028: after a save, whether the TV has it yet, in the same words as the settings form.
@@ -327,5 +335,54 @@ describe("HomeLayoutSettings", () => {
       expect(screen.queryByRole("switch", { name: "Pin Popular to the top" })).not.toBeInTheDocument();
       expect(screen.getByRole("switch", { name: "Show Popular on Home" })).toBeInTheDocument();
     });
+  });
+  it("puts an AI suggestion in as an unsaved edit, which Save keeps", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    suggestHomeLayout.mockResolvedValue({
+      rows: [ROWS[2]!, { ...ROWS[1]!, title: "Trending" }, { ...ROWS[0]!, hidden: true }],
+      summary: "Watchlist first.",
+    });
+    saveHomeLayout.mockImplementation(async () => ({ rows: ROWS, version: 4, updatedAt: null }));
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/Describe the Home screen you want/), "Watchlist first");
+    await user.click(screen.getByRole("button", { name: /Arrange/ }));
+
+    expect(await screen.findByText(/Watchlist first\. Nothing is saved until you press Save layout\./)).toBeInTheDocument();
+    expect(suggestHomeLayout).toHaveBeenCalledWith(PROFILE.id, "Watchlist first", [
+      { key: "builtin:continue_watching", hidden: false },
+      { key: "addon:com.cinemeta:movie:top", hidden: false },
+      { key: "list:l1", hidden: false },
+    ]);
+    expect(saveHomeLayout).not.toHaveBeenCalled();
+    const names = within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(names[0]).toContain("Watchlist");
+    expect(names[1]).toContain("Trending");
+
+    await user.click(screen.getByRole("button", { name: /Save layout/ }));
+    await waitFor(() => expect(saveHomeLayout).toHaveBeenCalledTimes(1));
+    expect(saveHomeLayout.mock.calls[0]![1]).toEqual([
+      { key: "list:l1", hidden: false },
+      { key: "addon:com.cinemeta:movie:top", hidden: false, title: "Trending" },
+      { key: "builtin:continue_watching", hidden: true },
+    ]);
+  });
+
+  it("undoes a suggestion", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    suggestHomeLayout.mockResolvedValue({ rows: [ROWS[2]!, ROWS[0]!, ROWS[1]!], summary: "" });
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Improve it for me" }));
+    await user.click(await screen.findByRole("button", { name: /Undo suggestion/ }));
+    const names = within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(names[0]).toContain("Continue Watching");
+    expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled();
+  });
+
+  it("points to the AI settings when no provider is set up", async () => {
+    await renderLayout();
+    expect(await screen.findByRole("link", { name: /AI recommendations/ })).toHaveAttribute("href", "/settings?section=ai");
+    expect(screen.queryByLabelText(/Describe the Home screen you want/)).not.toBeInTheDocument();
   });
 });

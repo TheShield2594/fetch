@@ -55,6 +55,7 @@ import { DiscoverFilterEditor, type DiscoverRules, EntityPicker, Field, NO_FILTE
 import { PreviewAsProfile, SourcePreview } from "./SourcePreview";
 import { homeFoldersApi } from "../../api/homeFolders";
 import { ImportPanel, SharePanel } from "./HomeFoldersTransfer";
+import { FillMissingCovers, FolderCoverPicker } from "./FolderCoverFinder";
 import { type BoardSpot, moveFolder, TILE_ASPECT } from "../../utils/homeFolderBoard";
 import { storageKeys } from "../../utils/cacheKeys";
 
@@ -801,6 +802,7 @@ function FolderEditor({
         </summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           <ArtworkUrlField label="Cover image" value={folder.coverImageUrl} onChange={(coverImageUrl) => onChange({ ...folder, coverImageUrl })} />
+          <FolderCoverPicker folder={folder} rowTitle={row?.title ?? ""} onPick={(coverImageUrl) => onChange({ ...folder, coverImageUrl })} />
           <div className="space-y-1.5">
             <ArtworkUrlField label="Focus GIF" value={folder.focusGifUrl} onChange={(focusGifUrl) => onChange({ ...folder, focusGifUrl })} />
             <label className="flex items-center gap-2 text-sm text-ink">
@@ -879,6 +881,7 @@ function RowSettings({
       <div className="max-w-xl">
         <ArtworkUrlField label="Backdrop image" value={collection.backdropImageUrl} onChange={(backdropImageUrl) => onChange({ ...collection, backdropImageUrl })} />
       </div>
+      <FillMissingCovers collection={collection} onChange={onChange} />
       <button type="button" onClick={onRemove} className="btn-secondary btn-sm hover:text-danger">
         <Trash2 size={14} /> Delete row
       </button>

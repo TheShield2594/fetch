@@ -53,6 +53,16 @@ export type HomeRow = {
   available: boolean;
 };
 
+export type FolderCoverCandidate = {
+  name: string;
+  year: number | null;
+  type: "movie" | "series";
+  poster: string | null;
+  backdrop: string | null;
+};
+
+export type FolderCoverSuggestion = { id: string; candidates: FolderCoverCandidate[] };
+
 export type HomeLayout = { rows: HomeRow[]; version: number; updatedAt: string | null };
 
 export type TvSettings = { settings: TvSettingsDocument; version: number; updatedAt: string | null };
@@ -156,6 +166,25 @@ export const tvApi = {
       method: "PUT",
       headers: ifMatch(version),
       body: JSON.stringify({ rows }),
+    });
+  },
+
+  /**
+   * A layout the account's AI provider suggests for `instruction`, built on
+   * `rows` (the page's order, unsaved edits included). Nothing is saved: the
+   * page shows it as an edit to keep or discard.
+   */
+  suggestHomeLayout(profileId: string, instruction: string, rows: { key: string; hidden: boolean; title?: string }[]) {
+    return request<{ rows: HomeRow[]; summary: string }>(profilePath(profileId, "home-layout/assistant"), {
+      method: "POST",
+      body: JSON.stringify({ instruction, rows }),
+    });
+  },
+  /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
+  suggestFolderCovers(profileId: string, folders: { id: string; title: string }[], rowTitle?: string) {
+    return request<{ covers: FolderCoverSuggestion[] }>(profilePath(profileId, "collections/cover-suggestions"), {
+      method: "POST",
+      body: JSON.stringify({ folders, ...(rowTitle?.trim() ? { rowTitle } : {}) }),
     });
   },
 

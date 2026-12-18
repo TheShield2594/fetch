@@ -273,7 +273,7 @@ export const buildTasteProfile = async (profileId?: string) => {
   return { topGenres, topRated, recentTitles, watchedImdbIds, avgRating };
 };
 
-const callAiProvider = async (
+export const callAiProvider = async (
   config: AiProviderConfig,
   scope: OutboundScope,
   prompt: string,

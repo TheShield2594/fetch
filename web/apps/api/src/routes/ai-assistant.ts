@@ -1,0 +1,144 @@
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { resolveProfileParam } from "../lib/profile.js";
+import { requireProfileId } from "../lib/request-profile.js";
+import { getProfileDocument } from "../lib/profile-document.js";
+import { loadHomeRowContext, mergeHomeLayout, readStoredRows, MAX_HOME_ROWS, MAX_ROW_KEY_LENGTH } from "../lib/home-layout.js";
+import { isTmdbNotConfiguredError } from "../lib/tmdb-errors.js";
+import {
+  AiAnswerError,
+  AiNotConfiguredError,
+  MAX_COVER_FOLDERS,
+  MAX_INSTRUCTION_LENGTH,
+  applyLayoutAnswer,
+  suggestFolderCovers,
+  suggestHomeLayout,
+} from "../lib/ai-assistant.js";
+
+/**
+ * The website's AI helpers (lib/ai-assistant.ts): a Home layout from a request
+ * in plain words, and cover artwork for Home folders. Both only suggest; the
+ * website saves through the usual documents once the person keeps the result.
+ *
+ * Each call is a paid request to the account's own provider, so they are
+ * rate limited well below the rest of the API.
+ */
+
+const AI_RATE_LIMIT = { rateLimit: { max: 10, timeWindow: "1 minute" } };
+
+const layoutBodySchema = {
+  type: "object",
+  properties: {
+    instruction: { type: "string", maxLength: MAX_INSTRUCTION_LENGTH },
+    // The order as the page has it, unsaved edits included, so the suggestion builds on it.
+    rows: {
+      type: "array",
+      maxItems: MAX_HOME_ROWS,
+      items: {
+        type: "object",
+        required: ["key"],
+        properties: {
+          key: { type: "string", maxLength: MAX_ROW_KEY_LENGTH },
+          hidden: { type: "boolean" },
+          title: { type: "string", maxLength: 300 },
+        },
+      },
+    },
+  },
+} as const;
+
+const coversBodySchema = {
+  type: "object",
+  required: ["folders"],
+  properties: {
+    rowTitle: { type: "string", maxLength: 300 },
+    folders: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_COVER_FOLDERS,
+      items: {
+        type: "object",
+        required: ["id", "title"],
+        properties: {
+          id: { type: "string", minLength: 1, maxLength: 300 },
+          title: { type: "string", minLength: 1, maxLength: 300 },
+        },
+      },
+    },
+  },
+} as const;
+
+const sendAiFailure = (reply: FastifyReply, error: unknown, log: (error: unknown) => void) => {
+  if (error instanceof AiNotConfiguredError) {
+    return reply.code(409).send({ error: "Set up an AI provider in Settings › AI recommendations first.", code: "ai_not_configured" });
+  }
+  if (isTmdbNotConfiguredError(error)) {
+    return reply.code(409).send({ error: "Finding artwork needs a TMDB key.", code: "tmdb_not_configured" });
+  }
+  if (error instanceof AiAnswerError) {
+    return reply.code(502).send({ error: error.message, code: "ai_bad_answer" });
+  }
+  // The provider's own reply isn't echoed: see callAiProvider.
+  log(error);
+  return reply.code(502).send({ error: "The AI provider couldn't be reached or answered with an error.", code: "ai_failed" });
+};
+
+const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
+  app.addHook("preHandler", resolveProfileParam);
+  // Someone helping from another account would be spending this account's AI
+  // key; only the profile's own account asks its provider.
+  app.addHook("preHandler", async (request, reply) => {
+    if (request.helpChangeSessionId) {
+      return reply.code(403).send({ error: "The AI helpers aren't available while helping someone.", code: "help_session" });
+    }
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: { instruction?: string; rows?: { key: string; hidden?: boolean; title?: string }[] } | null;
+  }>(
+    "/profiles/:id/home-layout/assistant",
+    { schema: { body: layoutBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      const instruction = request.body?.instruction?.trim() ?? "";
+      const [stored, context] = await Promise.all([
+        getProfileDocument(profileId, "home-layout"),
+        loadHomeRowContext(profileId),
+      ]);
+      let rows = mergeHomeLayout(readStoredRows(stored?.document), context);
+      // The page's draft, but only as an arrangement of rows this profile has.
+      const draft = request.body?.rows;
+      if (draft && draft.length > 0) {
+        try {
+          rows = applyLayoutAnswer(rows, { rows: draft }).rows;
+        } catch {
+          /* a draft naming none of the rows: start from what is stored */
+        }
+      }
+      if (rows.length === 0) {
+        return reply.code(409).send({ error: "This profile has no Home rows to arrange yet.", code: "no_rows" });
+      }
+      try {
+        return await suggestHomeLayout(profileId, rows, instruction);
+      } catch (error) {
+        return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home layout suggestion failed"));
+      }
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: { rowTitle?: string; folders: { id: string; title: string }[] } }>(
+    "/profiles/:id/collections/cover-suggestions",
+    { schema: { body: coversBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      try {
+        const covers = await suggestFolderCovers(profileId, request.body.folders, request.body.rowTitle?.trim() || null);
+        return { covers };
+      } catch (error) {
+        return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI folder cover suggestion failed"));
+      }
+    }
+  );
+};
+
+export default aiAssistantRoutes;

@@ -18,6 +18,7 @@ import { mergeHomeLayout, mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { HomeLayoutAssistant } from "./HomeLayoutAssistant";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
@@ -205,6 +206,19 @@ export function HomeLayoutSettings() {
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> Pins and hero catalogs can't be changed here. {tv.loadError}
         </p>
+      )}
+
+      {rows.length > 0 && (
+        <HomeLayoutAssistant
+          profileId={profileId}
+          rows={rows}
+          storedRow={storedRow}
+          disabled={saving}
+          onApply={(next) => {
+            setRenaming(null);
+            change(() => next);
+          }}
+        />
       )}
 
       {rows.length === 0 ? (

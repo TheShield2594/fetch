@@ -1515,10 +1515,9 @@ final class MPVViewController: UIViewController {
         metalLayer.contentsScale = UIScreen.main.nativeScale
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor
-        if MPVHDROutput.isOn {
-            // Lets mpv's HDR10 output through MoltenVK reach the TV untouched.
-            metalLayer.wantsExtendedDynamicRangeContent = true
-        }
+        // HDR output needs no layer flag on tvOS (wantsExtendedDynamicRangeContent is macOS and
+        // iOS only): with target-colorspace-hint mpv sets the swapchain's HDR colour space through
+        // MoltenVK, and the TV's mode follows Match Content.
         view.layer.addSublayer(metalLayer)
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }

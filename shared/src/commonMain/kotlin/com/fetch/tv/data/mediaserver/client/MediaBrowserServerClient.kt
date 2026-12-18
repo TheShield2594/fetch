@@ -511,6 +511,30 @@ class MediaBrowserServerClient(
 
     // --- Live TV: Jellyfin and Emby share these routes. ---
 
+    override suspend fun liveRecordings(account: ServerAccount, limit: Int): List<ServerRecording> {
+        val root = account.address + apiPath
+        return get(
+            account,
+            "/LiveTv/Recordings",
+            mapOf(
+                "userId" to account.userId,
+                "limit" to limit.toString(),
+                "fields" to "Overview",
+                "enableImageTypes" to "Primary,Backdrop",
+                "imageTypeLimit" to "1",
+                "enableTotalRecordCount" to "false"
+            ),
+            MbItems.serializer()
+        ).items.map { item ->
+            ServerRecording(
+                itemId = item.id,
+                name = item.name?.takeIf { it.isNotBlank() } ?: item.id,
+                image = item.imageTags["Primary"]?.let { image(root, item.id, "Primary", it, maxWidth = 640) } ?: item.backdrop(root),
+                overview = item.overview
+            )
+        }
+    }
+
     override suspend fun liveChannels(account: ServerAccount): List<ServerLiveChannel> {
         val root = account.address + apiPath
         return get(

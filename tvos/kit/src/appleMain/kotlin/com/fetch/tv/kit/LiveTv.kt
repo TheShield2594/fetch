@@ -8,6 +8,9 @@ import kotlinx.serialization.json.Json
 /** A live-TV addon and the XMLTV guide set for it (null when none), for Settings › Live TV. */
 class LiveTvGuideAddonSummary(val baseUrl: String, val name: String, val guideUrl: String?)
 
+/** A finished recording on one of the profile's servers; [id] plays it from that server. */
+class LiveRecordingSummary(val id: String, val name: String, val image: String?, val overview: String?, val sourceLabel: String)
+
 /** An addon catalog of live channels, for Live TV's source menu. */
 class LiveTvSourceSummary(
     val key: String,

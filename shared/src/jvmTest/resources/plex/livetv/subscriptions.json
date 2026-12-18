@@ -1,0 +1,51 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "MediaSubscription": [
+      {
+        "key": "8",
+        "type": 4,
+        "targetLibrarySectionID": 2,
+        "title": "Evening News",
+        "MediaGrabOperation": [
+          {
+            "grabberIdentifier": "tv.plex.grabbers.hdhomerun",
+            "status": "complete",
+            "Metadata": {
+              "ratingKey": "5101",
+              "key": "/library/metadata/5101",
+              "type": "episode",
+              "title": "December 1",
+              "grandparentTitle": "Evening News",
+              "summary": "The day's news.",
+              "thumb": "/library/metadata/5101/thumb/1764650000",
+              "addedAt": 1764650000
+            }
+          },
+          {
+            "status": "scheduled",
+            "Metadata": { "ratingKey": "5102", "type": "episode", "title": "December 3", "grandparentTitle": "Evening News" }
+          }
+        ]
+      },
+      {
+        "key": "9",
+        "type": 1,
+        "targetLibrarySectionID": 1,
+        "MediaGrabOperation": [
+          {
+            "status": "complete",
+            "Video": {
+              "ratingKey": "5200",
+              "type": "movie",
+              "title": "The Matrix",
+              "year": 1999,
+              "art": "/library/metadata/5200/art/1",
+              "addedAt": 1764700000
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

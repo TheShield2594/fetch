@@ -564,4 +564,25 @@ class MediaBrowserServerClientTest {
         sources.join()
         assertEquals("ls-late", fake.sentTo("/LiveStreams/Close").single().query("liveStreamId"))
     }
+
+    @Test
+    fun `live recordings list with their image and play as the server's item`() = runBlocking {
+        val fake = FakeServerHttp { req ->
+            when (req.url.encodedPath) {
+                "/LiveTv/Recordings" -> 200 to """{"Items":[
+                    {"Id":"r1","Name":"Evening News","Overview":"Headlines","ImageTags":{"Primary":"t1"}},
+                    {"Id":"r2","BackdropImageTags":["b2"]}]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        val recordings = client.liveRecordings(account(), 5)
+        assertEquals(listOf("r1", "r2"), recordings.map { it.itemId })
+        assertEquals("Evening News", recordings[0].name)
+        assertEquals("Headlines", recordings[0].overview)
+        assertTrue(recordings[0].image!!.contains("/Items/r1/Images/Primary"))
+        assertEquals("r2", recordings[1].name)
+        assertTrue(recordings[1].image!!.contains("/Items/r2/Images/Backdrop"))
+        assertEquals("5", fake.sentTo("/LiveTv/Recordings").single().query("limit"))
+    }
 }

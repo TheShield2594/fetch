@@ -87,6 +87,9 @@ interface MediaServerClient {
     suspend fun livePrograms(account: ServerAccount, channelItemIds: List<String>, fromMs: Long, toMs: Long): List<ServerLiveProgram> =
         emptyList()
 
+    /** The account's finished Live TV recordings, newest first, at most [limit]; empty when it has none. */
+    suspend fun liveRecordings(account: ServerAccount, limit: Int): List<ServerRecording> = emptyList()
+
     /** Ends the server session behind [account]'s token, when the server has one. Never throws. */
     suspend fun signOut(account: ServerAccount)
 }
@@ -95,6 +98,9 @@ interface MediaServerClient {
  * The client for [kind]: a [MediaBrowserServerClient] for Jellyfin and Emby, a [PlexServerClient]
  * for Plex. [http] must not follow redirects to another address: requests carry the token.
  */
+/** The most recordings a server is asked for, as the Android TV asks. */
+const val LIVE_RECORDING_LIMIT = 30
+
 /** The most Live TV channels a server is asked for, as the Android TV asks. */
 const val LIVE_CHANNEL_LIMIT = 1_000
 

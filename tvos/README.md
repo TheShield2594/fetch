@@ -338,8 +338,10 @@ still counts toward its day. A server's channel is opened on the server (a tuner
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
 the transcode of the tuned session). While a channel plays in the mpv player, left and right on
 the remote change to the channel before or after it in the list it was picked from (as Channel
-Down and Up do on the Android TV), playing the source Play best match would. Not yet: Plex
-recordings, and typed channel numbers (the Siri Remote has no number keys).
+Down and Up do on the Android TV), playing the source Play best match would. Under the guide, a
+**Recordings** row lists the finished recordings of your Jellyfin, Emby and Plex servers that have
+Live TV; one plays from its server like any of its titles, with a resume point. Not yet: typed
+channel numbers (the Siri Remote has no number keys).
 
 ## Playing sources
 

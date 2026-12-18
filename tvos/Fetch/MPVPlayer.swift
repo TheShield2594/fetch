@@ -964,7 +964,7 @@ enum AudioDelay {
     static let limitMs = 10_000
     /// The one delay kept before outputs had their own: what an output starts from until one is set.
     private static let key = "mpvAudioDelayMs"
-    private static let byOutputKey = "mpvAudioDelayByOutput"
+    private static let byOutputKey = "\(key).byOutput"
 
     static var device: Int {
         get {

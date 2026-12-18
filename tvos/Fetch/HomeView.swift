@@ -48,7 +48,7 @@ struct HomeView: View {
             }
             .fetchRoutes($path)
         }
-        .task(id: store.addonsVersion) { await load() }
+        .task(id: "\(store.addonsVersion)-\(store.filterRowsVersion)") { await load() }
         .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
             Button("OK") {}
         }
@@ -68,7 +68,7 @@ struct HomeView: View {
         }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
-        .task(id: store.mediaServersVersion) { await loadServers() }
+        .task(id: "\(store.mediaServersVersion)-\(store.filterRowsVersion)") { await loadServers() }
         // The website doesn't version collections for the sync, so they're read again on resume too.
         .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await loadCollections() }
         // Again when a title is finished (Continue Watching changes with it) and on resume, for the

@@ -104,6 +104,23 @@ class LiveTvServersTest {
         scope.testScheduler.advanceUntilIdle()
         assertTrue(server.sentTo("/Sessions/Playing/Stopped").single().body!!.contains("\"LiveStreamId\":\"ls-9\""))
         assertTrue(server.sentTo("/UserPlayedItems/c1").isEmpty())
+        // Closed once: leaving the sources afterwards doesn't close it again.
+        kit.releaseLiveSources(null)
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, server.sentTo("/Sessions/Playing/Stopped").size)
+
+        // Sources listed again and left without playing: the stream opened for them is let go,
+        // but not the one playing.
+        val again = mutableListOf<AddonStreams>()
+        kit.streams("tv", channel.videoId, onAnswer = { again += it }, onDone = {})
+        scope.testScheduler.advanceUntilIdle()
+        val listed = again.single().streams.single().url!!
+        kit.releaseLiveSources(listed)
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(1, server.sentTo("/Sessions/Playing/Stopped").size)
+        kit.releaseLiveSources(null)
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(2, server.sentTo("/Sessions/Playing/Stopped").size)
     }
 
     @Test

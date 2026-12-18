@@ -1306,6 +1306,16 @@ class FetchKit internal constructor(
     }
 
     /**
+     * Lets go of the media servers' live channel streams handed out with a channel's sources but
+     * not playing: all but [playingUrl] (null for none). Sources opened for a channel take a tuner
+     * on the server, so leaving them without playing gives it back.
+     */
+    fun releaseLiveSources(playingUrl: String?) {
+        val slot = currentSlot
+        scope.launch { quietly { servers.releaseLive(slot, playingUrl) } }
+    }
+
+    /**
      * Tells the media server that [streamUrl] (a source from one) stopped playing at [positionMs]
      * of [durationMs], and marks it played there when it finished. Does nothing for any other source.
      */
@@ -1374,6 +1384,7 @@ class FetchKit internal constructor(
 
     /** The open profile's servers with Live TV channels, as [probeLiveTvServers] last found; null until asked. */
     private var liveServers: Set<String>? = null
+    private var liveServerAsk = 0
 
     private fun liveServerAccounts(): List<ServerAccount> {
         val found = liveServers ?: return emptyList()
@@ -1388,6 +1399,8 @@ class FetchKit internal constructor(
     fun probeLiveTvServers(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         val generation = profileGeneration
+        // Only the latest ask is kept: an older one finishing late can't drop a server a newer one found.
+        val ask = ++liveServerAsk
         if (!liveTvAllowed()) return@run false
         val found = coroutineScope {
             servers.enabled(slot).map { account ->
@@ -1397,7 +1410,7 @@ class FetchKit internal constructor(
                 }
             }.awaitAll().filterNotNull().toSet()
         }
-        if (generation != profileGeneration) return@run false
+        if (generation != profileGeneration || ask != liveServerAsk) return@run false
         val before = liveServers
         liveServers = found
         (before ?: emptySet()) != found
@@ -1577,14 +1590,22 @@ class FetchKit internal constructor(
         if (!channel.sourceKey.startsWith(LIVE_SERVER_PREFIX)) return null
         val ref = ServerItemRef.parse(channel.videoId) ?: return emptyList()
         val account = servers.enabled(currentSlot).firstOrNull { it.id == ref.connectionId } ?: return emptyList()
-        val read = orNone {
+        val before = liveProgrammes[channel.key]?.first.orEmpty()
+        val read = try {
             withTimeoutOrNull(LIVE_META_TIMEOUT_MS) {
                 servers.client(account.kind).livePrograms(account, listOf(ref.itemId), at, at + LIVE_SERVER_GUIDE_MS)
-            }.orEmpty()
-        }
-        return read.filter { it.channelItemId == ref.itemId }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return before // A read that fails or is slow keeps the guide read before, and is tried again.
+        val programmes = read.filter { it.channelItemId == ref.itemId }
             .map { LiveProgramme(channel.key, it.title, it.startMs, it.endMs, it.overview) }
-            .also { if (it.isNotEmpty()) liveProgrammes[channel.key] = it to at }
+            // An empty answer is kept for the half hour too, so a channel without a guide isn't asked each minute.
+            .ifEmpty { before }
+        liveProgrammes[channel.key] = programmes to at
+        return programmes
     }
 
     /** The open profile's favourite channels, by key. */

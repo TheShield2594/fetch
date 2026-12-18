@@ -526,11 +526,13 @@ class MediaBrowserServerClientTest {
         val elsewhere = FakeServerHttp { req ->
             when (req.url.encodedPath) {
                 "/Items/c1" -> 200 to """{"Id":"c1","Type":"TvChannel"}"""
-                "/Items/c1/PlaybackInfo" -> 200 to """{"MediaSources":[{"Id":"s","TranscodingUrl":"https://evil.example/x.m3u8"}]}"""
+                "/Items/c1/PlaybackInfo" -> 200 to """{"MediaSources":[{"Id":"s","LiveStreamId":"ls-x","TranscodingUrl":"https://evil.example/x.m3u8"}]}"""
                 else -> 404 to "{}"
             }
         }
         val other = MediaBrowserServerClient(ServerKind.JELLYFIN, elsewhere.transport, testClient("dev-1"))
         assertTrue(other.streamsForItem(account(), "c1").isEmpty())
+        // The stream it opened but can't use is closed at once, so the tuner isn't held.
+        assertEquals("ls-x", elsewhere.sentTo("/LiveStreams/Close").single().query("liveStreamId"))
     }
 }

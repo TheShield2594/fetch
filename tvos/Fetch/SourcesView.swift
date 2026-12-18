@@ -94,6 +94,8 @@ struct SourcesView: View {
             }
             finished = true
         }
+        // A media server's live channel was opened for this list: leaving without playing lets it go.
+        .onDisappear { store.kit.releaseLiveSources(playingUrl: playing?.url) }
         .fullScreenCover(item: $playing, onDismiss: { store.refreshProgress() }) { stream in
             // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
             EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title)

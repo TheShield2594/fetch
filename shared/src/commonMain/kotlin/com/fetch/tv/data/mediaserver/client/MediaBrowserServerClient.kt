@@ -597,7 +597,11 @@ class MediaBrowserServerClient(
                 val url = account.address + apiPath + path
                 if ("api_key=" in path) url else url + (if ('?' in path) "&" else "?") + "api_key=" + queryComponent(account.token)
             }
-            else -> return null
+            else -> {
+                // Opened but unplayable here: the server's tuner is let go at once.
+                source.liveStreamId?.let { closeLiveStream(account, it) }
+                return null
+            }
         }
         return ServerStream(
             accountId = account.id,
@@ -617,6 +621,13 @@ class MediaBrowserServerClient(
             liveStreamId = source.liveStreamId,
             playSessionId = info.playSessionId
         )
+    }
+
+    /** Lets go of live stream [liveStreamId] the server opened (its tuner). Best effort. */
+    private suspend fun closeLiveStream(account: ServerAccount, liveStreamId: String) {
+        bestEffort {
+            http.send(kind.label, "POST", buildUrl(account.address + apiPath, "/LiveStreams/Close", mapOf("liveStreamId" to liveStreamId)), headers(account.token))
+        }
     }
 
     override suspend fun signOut(account: ServerAccount) {

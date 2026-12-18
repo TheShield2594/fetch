@@ -654,8 +654,11 @@ struct PostPlayView: View {
     let titles: [PostPlaySummary]
     let open: (PostPlaySummary, Bool) -> Void
     let close: () -> Void
+    /// MDBList's ratings for a title (none when they're off), as the Android TV's post-play window shows them.
+    var ratingsOf: (PostPlaySummary) async -> [RatingBadge] = { _ in [] }
 
     @State private var index = 0
+    @State private var ratings: [String: [RatingBadge]] = [:]
     @FocusState private var playFocused: Bool
 
     var body: some View {
@@ -668,6 +671,12 @@ struct PostPlayView: View {
         .ignoresSafeArea()
         .onAppear { playFocused = true }
         .onExitCommand { close() }
+        .task(id: title.id) {
+            guard ratings[title.id] == nil else { return }
+            let found = await ratingsOf(title)
+            guard !Task.isCancelled else { return }
+            ratings[title.id] = found
+        }
     }
 
     private func backdrop(_ title: PostPlaySummary) -> some View {
@@ -700,6 +709,15 @@ struct PostPlayView: View {
             let facts = self.facts(title)
             if !facts.isEmpty {
                 Text(facts).font(.callout).foregroundStyle(.secondary)
+            }
+            if let found = ratings[title.id], !found.isEmpty {
+                HStack(spacing: 24) {
+                    ForEach(found, id: \.provider) { rating in
+                        Text(verbatim: rating.label + " " + rating.text)
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
             if let overview = title.overview {
                 Text(overview).font(.body).lineLimit(4).frame(maxWidth: 900, alignment: .leading)

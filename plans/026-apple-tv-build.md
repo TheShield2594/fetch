@@ -812,9 +812,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   recommendations as "Because you watched" gets them, else Trakt's related titles; watched, Not
   interested and blocked titles left out, a title with a backdrop first) and shows a card at the
   credits, after a post-credits scene, or at the movie threshold. Play and Details open the
-  title's page in the tab beneath (Play starts it there, `Route.play`). Not yet: the trailer that
-  plays by itself in the card, the More like this source choice (Trakt or Simkl) and MDBList
-  ratings on the card, and the Simple profile switch (the Apple TV has no Simple profiles yet).
+  title's page in the tab beneath (Play starts it there, `Route.play`). MDBList's ratings show
+  under the facts (`PostPlayView.ratingsOf`, the profile's providers in its order). Not yet: the
+  trailer that plays by itself in the card, the More like this source choice (Trakt or Simkl),
+  and the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays

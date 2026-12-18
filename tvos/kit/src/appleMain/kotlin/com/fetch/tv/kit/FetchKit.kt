@@ -1365,6 +1365,9 @@ class FetchKit internal constructor(
     /** Channels listed by [liveTvChannels], by key, for their guide and their page. */
     private val liveChannels = HashMap<String, LiveChannel>()
 
+    /** The genre each channel was last listed under, kept with a favourite made of it. */
+    private val liveChannelGenres = HashMap<String, String>()
+
     /** Channels listed in Live TV, by type and id: playing one isn't watching a title (see [isLiveChannel]). */
     private val liveChannelIds = HashSet<String>()
 
@@ -1385,7 +1388,9 @@ class FetchKit internal constructor(
             channels = pagedChannels(addon, catalog, sourceKey, null)
             widened = true
         }
-        LiveChannelList(listed(generation, channels).map { it.toSummary() }, widened)
+        val kept = listed(generation, channels)
+        if (picked != null && !widened) kept.forEach { liveChannelGenres[it.key] = picked }
+        LiveChannelList(kept.map { it.toSummary() }, widened)
     }
 
     /** Live catalog [sourceKey], while the profile may have Live TV. */
@@ -1408,8 +1413,9 @@ class FetchKit internal constructor(
 
     /**
      * The favourite channels of source [sourceKey]. A source that needs a genre is read genre by
-     * genre (up to [LiveTvAddons.MAX_FAVOURITE_GENRES]) until every favourite is found, so one
-     * outside the first genre still shows.
+     * genre until every favourite is found, so one outside the first genre still shows: first the
+     * genres the favourites were made in (each one, however many genres the source has), then, for
+     * a favourite saved without one, the others up to [LiveTvAddons.MAX_FAVOURITE_GENRES].
      */
     fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
@@ -1418,7 +1424,11 @@ class FetchKit internal constructor(
         if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
         val found = LinkedHashMap<String, LiveChannel>()
         val genres: List<String?> = if (LiveTvAddons.genreRequired(catalog)) {
-            LiveTvAddons.genres(catalog).take(LiveTvAddons.MAX_FAVOURITE_GENRES)
+            val all = LiveTvAddons.genres(catalog)
+            val saved = liveTvPrefs().favouriteGenres
+            val known = wanted.mapNotNull { saved[it] }.filter { it in all }.distinct()
+            val unknown = wanted.any { saved[it] !in all }
+            known + if (unknown) (all - known.toSet()).take(LiveTvAddons.MAX_FAVOURITE_GENRES) else emptyList()
         } else {
             listOf(null)
         }
@@ -1464,7 +1474,7 @@ class FetchKit internal constructor(
     /**
      * What is on channel [channelKey] from now on, when its addon lists programmes in the
      * channel's meta, as some IPTV addons do (the Android TV's guide without an XMLTV file).
-     * Read again after half an hour; a failure isn't remembered. Empty when there is no guide.
+     * Read again after half an hour; a read that fails keeps the guide read before. Empty when there is no guide.
      */
     fun liveTvProgrammes(channelKey: String, completion: (List<LiveProgrammeSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         val channel = liveChannels[channelKey] ?: return@run emptyList()
@@ -1480,7 +1490,8 @@ class FetchKit internal constructor(
                     throw e
                 } catch (_: Exception) {
                     null
-                } ?: return@run emptyList()
+                    // A read that fails or is slow keeps the guide read last time, so now and next stay.
+                } ?: return@run liveProgrammes[channelKey]?.first.orEmpty()
                 LiveTvAddons.programmesFromVideos(channelKey, meta.videos).also { liveProgrammes[channelKey] = it to at }
             }
         programmes.filter { it.endMs > at }.map { it.toSummary() }
@@ -1491,8 +1502,15 @@ class FetchKit internal constructor(
 
     /** Adds [channelKey] to the favourites, or takes it out. False when it couldn't be saved. */
     fun toggleLiveTvFavourite(channelKey: String): Boolean = editLiveTvPrefs { prefs ->
-        val favourites = if (channelKey in prefs.favourites) prefs.favourites - channelKey else prefs.favourites + channelKey
-        prefs.copy(favourites = favourites)
+        if (channelKey in prefs.favourites) {
+            prefs.copy(favourites = prefs.favourites - channelKey, favouriteGenres = prefs.favouriteGenres - channelKey)
+        } else {
+            val genre = liveChannelGenres[channelKey]
+            prefs.copy(
+                favourites = prefs.favourites + channelKey,
+                favouriteGenres = if (genre == null) prefs.favouriteGenres else prefs.favouriteGenres + (channelKey to genre)
+            )
+        }
     }
 
     /** The genre last picked for [sourceKey]; null for All, or none picked yet. */

@@ -44,6 +44,8 @@ internal fun LiveProgramme.toSummary() = LiveProgrammeSummary(title, startMs, en
 internal data class LiveTvPrefs(
     val enabled: Boolean = false,
     val favourites: List<String> = emptyList(),
+    /** The genre each favourite was listed under, so Favourites reads that genre of a source that needs one. */
+    val favouriteGenres: Map<String, String> = emptyMap(),
     val genres: Map<String, String> = emptyMap()
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)

@@ -24,6 +24,9 @@ import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.filterrows.FilterRow
 import com.fetch.tv.domain.filterrows.FilterRowSource
 import com.fetch.tv.domain.filterrows.FilterRows
+import com.fetch.tv.domain.livetv.LiveChannel
+import com.fetch.tv.domain.livetv.LiveProgramme
+import com.fetch.tv.domain.livetv.LiveTvAddons
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -1307,6 +1310,244 @@ class FetchKit internal constructor(
     fun reportToMediaServer(streamUrl: String, positionMs: Long, durationMs: Long) {
         val slot = currentSlot
         scope.launch { quietly { servers.reportStopped(slot, streamUrl, positionMs, durationMs) } }
+    }
+
+    // --- Live TV ---
+
+    private fun liveTvPath(slot: Int) = DeviceProfile.folderOf(slot) + LIVE_TV_FILE
+
+    private fun liveTvPrefs(slot: Int = currentSlot): LiveTvPrefs = LiveTvPrefs.decode(files.read(liveTvPath(slot)))
+
+    /** Changes the open profile's Live TV choices; false when they couldn't be written. */
+    private fun editLiveTvPrefs(edit: (LiveTvPrefs) -> LiveTvPrefs): Boolean {
+        val path = liveTvPath(currentSlot)
+        val text = edit(liveTvPrefs()).encode()
+        return try {
+            files.write(path, text)
+            files.read(path) == text
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Whether the open profile shows the Live TV tab, as the Android TV's Live TV setting: off
+     * until turned on, and the tab also needs a live source ([liveTvSources]).
+     */
+    fun liveTvEnabled(): Boolean = liveTvPrefs().enabled
+
+    /**
+     * Whether the open profile may have Live TV: not a kids profile or one with an age limit, as
+     * the Android TV hides its Live TV from a restricted profile. Channels carry no ratings to
+     * check, so none is offered there.
+     */
+    fun liveTvAllowed(): Boolean = limits().allowsLiveTv
+
+    fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTvPrefs { it.copy(enabled = on) }
+
+    /** The installed addons' live catalogs (of the `tv` type), in addon order. */
+    private fun liveCatalogs(): List<Pair<Addon, CatalogDescriptor>> = installed.values.flatMap { addon ->
+        addon.catalogs.filter(LiveTvAddons::isLiveCatalog).map { addon to it }
+    }
+
+    /** Where Live TV's channels come from: each live catalog of the profile's addons; none when [liveTvAllowed] isn't. */
+    fun liveTvSources(): List<LiveTvSourceSummary> = if (!liveTvAllowed()) emptyList() else liveCatalogs().map { (addon, catalog) ->
+        LiveTvSourceSummary(
+            LiveTvAddons.sourceKey(addon, catalog),
+            LiveTvAddons.label(addon, catalog),
+            LiveTvAddons.genres(catalog),
+            LiveTvAddons.genreRequired(catalog)
+        )
+    }
+
+    /** Channels listed by [liveTvChannels], by key, for their guide and their page. */
+    private val liveChannels = HashMap<String, LiveChannel>()
+
+    /** The genre each channel was last listed under, kept with a favourite made of it. */
+    private val liveChannelGenres = HashMap<String, String>()
+
+    /** Channels listed in Live TV, by type and id: playing one isn't watching a title (see [isLiveChannel]). */
+    private val liveChannelIds = HashSet<String>()
+
+    /**
+     * The channels of source [sourceKey], narrowed to [genre] (null for all, or the first genre
+     * where the source needs one). A genre with none lists every channel instead, as on the
+     * Android TV. A catalog is paged through up to [LiveTvAddons.MAX_CHANNELS]; a later page
+     * that fails keeps what loaded.
+     */
+    fun liveTvChannels(sourceKey: String, genre: String?, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
+        val (addon, catalog) = liveSource(sourceKey)
+        val required = LiveTvAddons.genreRequired(catalog)
+        val picked = genre?.takeIf { it.isNotBlank() } ?: if (required) LiveTvAddons.genres(catalog).firstOrNull() else null
+        var channels = pagedChannels(addon, catalog, sourceKey, picked)
+        var widened = false
+        if (channels.isEmpty() && picked != null && !required) {
+            channels = pagedChannels(addon, catalog, sourceKey, null)
+            widened = true
+        }
+        val kept = listed(generation, channels)
+        if (picked != null && !widened) kept.forEach { liveChannelGenres[it.key] = picked }
+        LiveChannelList(kept.map { it.toSummary() }, widened)
+    }
+
+    /** Live catalog [sourceKey], while the profile may have Live TV. */
+    private fun liveSource(sourceKey: String): Pair<Addon, CatalogDescriptor> {
+        if (!liveTvAllowed()) error(LIVE_SOURCE_GONE)
+        return liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == sourceKey } ?: error(LIVE_SOURCE_GONE)
+    }
+
+    /**
+     * Keeps [channels] for their guide and page, and marks them live; read under profile
+     * [generation], so a list that loaded after another profile opened (or Live TV stopped being
+     * allowed) is neither kept nor handed back.
+     */
+    private fun listed(generation: Int, channels: List<LiveChannel>): List<LiveChannel> {
+        if (generation != profileGeneration || !liveTvAllowed()) error(LIVE_SOURCE_GONE)
+        channels.forEach { liveChannels[it.key] = it }
+        liveChannelIds += channels.map { liveId(it.type, it.videoId) }
+        return channels
+    }
+
+    /**
+     * The favourite channels of source [sourceKey]. A source that needs a genre is read genre by
+     * genre until every favourite is found, so one outside the first genre still shows: first the
+     * genres the favourites were made in (each one, however many genres the source has), then, for
+     * a favourite saved without one, the others up to [LiveTvAddons.MAX_FAVOURITE_GENRES].
+     */
+    fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
+        val (addon, catalog) = liveSource(sourceKey)
+        val wanted = liveTvPrefs().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
+        if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
+        val found = LinkedHashMap<String, LiveChannel>()
+        val genres: List<String?> = if (LiveTvAddons.genreRequired(catalog)) {
+            val all = LiveTvAddons.genres(catalog)
+            val saved = liveTvPrefs().favouriteGenres
+            val known = wanted.mapNotNull { saved[it] }.filter { it in all }.distinct()
+            val unknown = wanted.any { saved[it] !in all }
+            known + if (unknown) (all - known.toSet()).take(LiveTvAddons.MAX_FAVOURITE_GENRES) else emptyList()
+        } else {
+            listOf(null)
+        }
+        for (genre in genres) {
+            val page = try {
+                pagedChannels(addon, catalog, sourceKey, genre)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // One genre that fails doesn't hide the favourites found in the others.
+                if (genres.size == 1) throw e else continue
+            }
+            page.filter { it.key in wanted && it.key !in found }.forEach { found[it.key] = it }
+            if (found.size == wanted.size) break
+        }
+        LiveChannelList(listed(generation, found.values.toList()).map { it.toSummary() }, false)
+    }
+
+    private suspend fun pagedChannels(addon: Addon, catalog: CatalogDescriptor, sourceKey: String, genre: String?): List<LiveChannel> {
+        val supportsSkip = catalog.supportsExtra("skip")
+        val extra = if (genre != null) mapOf(LiveTvAddons.GENRE_EXTRA to genre) else emptyMap()
+        var channels = emptyList<LiveChannel>()
+        var skip = 0
+        while (true) {
+            val page = try {
+                addons.catalog(addon, catalog, skip = skip, extra = extra)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (skip == 0) throw e else break
+            }
+            val before = channels.size
+            channels = LiveTvAddons.added(channels, page.map { LiveTvAddons.channelOf(sourceKey, catalog.apiType, it) })
+            if (!supportsSkip || page.isEmpty() || channels.size == before || channels.size >= LiveTvAddons.MAX_CHANNELS) break
+            skip += page.size
+        }
+        return channels
+    }
+
+    /** Programmes read from channels' meta, by channel key, with when they were read. */
+    private val liveProgrammes = HashMap<String, Pair<List<LiveProgramme>, Long>>()
+
+    /**
+     * What is on channel [channelKey] from now on, when its addon lists programmes in the
+     * channel's meta, as some IPTV addons do (the Android TV's guide without an XMLTV file).
+     * Read again after half an hour; a read that fails keeps the guide read before. Empty when there is no guide.
+     */
+    fun liveTvProgrammes(channelKey: String, completion: (List<LiveProgrammeSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val channel = liveChannels[channelKey] ?: return@run emptyList()
+        val at = now()
+        val programmes = liveProgrammes[channelKey]?.takeIf { at - it.second < LIVE_META_TTL_MS }?.first
+            ?: run {
+                val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
+                    ?: return@run emptyList()
+                if (!LiveTvAddons.servesMeta(owner, channel.type)) return@run emptyList()
+                val meta = try {
+                    withTimeoutOrNull(LIVE_META_TIMEOUT_MS) { addons.meta(listOf(owner), channel.type, channel.videoId) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                    // A read that fails or is slow keeps the guide read last time, so now and next stay.
+                } ?: return@run liveProgrammes[channelKey]?.first.orEmpty()
+                LiveTvAddons.programmesFromVideos(channelKey, meta.videos).also { liveProgrammes[channelKey] = it to at }
+            }
+        programmes.filter { it.endMs > at }.map { it.toSummary() }
+    }
+
+    /** The open profile's favourite channels, by key. */
+    fun liveTvFavourites(): List<String> = liveTvPrefs().favourites
+
+    /** Adds [channelKey] to the favourites, or takes it out. False when it couldn't be saved. */
+    fun toggleLiveTvFavourite(channelKey: String): Boolean = editLiveTvPrefs { prefs ->
+        if (channelKey in prefs.favourites) {
+            prefs.copy(favourites = prefs.favourites - channelKey, favouriteGenres = prefs.favouriteGenres - channelKey)
+        } else {
+            val genre = liveChannelGenres[channelKey]
+            prefs.copy(
+                favourites = prefs.favourites + channelKey,
+                favouriteGenres = if (genre == null) prefs.favouriteGenres else prefs.favouriteGenres + (channelKey to genre)
+            )
+        }
+    }
+
+    /** The genre last picked for [sourceKey]; null for All, or none picked yet. */
+    fun liveTvGenre(sourceKey: String): String? = liveTvPrefs().genres[sourceKey]
+
+    fun setLiveTvGenre(sourceKey: String, genre: String?): Boolean = editLiveTvPrefs { prefs ->
+        prefs.copy(genres = if (genre.isNullOrBlank()) prefs.genres - sourceKey else prefs.genres + (sourceKey to genre))
+    }
+
+    /**
+     * Whether [id] of [type] is a channel Live TV listed. Playing one isn't watching a title: no
+     * resume point, Continue Watching, scrobble or queue, as the Android TV treats a channel from
+     * its guide. By type too, so a movie an addon happens to list under the same id isn't taken
+     * for a channel.
+     */
+    fun isLiveChannel(type: String, id: String): Boolean = liveId(type, id) in liveChannelIds
+
+    private fun liveId(type: String, id: String) = type.lowercase() + "\u0000" + id
+
+    /** Channel [channelKey]'s page, from what its catalog said, to ask its sources from; null once unknown. */
+    fun liveChannelPage(channelKey: String): MetaDetail? {
+        if (!liveTvAllowed()) return null
+        val channel = liveChannels[channelKey] ?: return null
+        return MetaDetail(
+            id = channel.videoId,
+            type = channel.type,
+            name = channel.name,
+            poster = channel.logo,
+            background = null,
+            logo = channel.logo,
+            overview = channel.description,
+            releaseInfo = null,
+            runtime = null,
+            genres = emptyList(),
+            imdbRating = null,
+            seasons = emptyList()
+        )
     }
 
     // --- Filter rows ---
@@ -3604,12 +3845,24 @@ class FetchKit internal constructor(
      * Next Up, as on the other apps.
      */
     fun recordProgress(contentId: String, videoId: String, positionMs: Long, durationMs: Long) {
-        if (limits().rules != null) screenTime.report(currentSlot, positionMs, today())
+        recordScreenTime(positionMs)
         val target = targetFor(contentId, videoId) ?: return
         update(WatchHistory.record(progress, target, positionMs, durationMs, now = now()))
         // The website's resume point follows, at most every 30 s, between started and 80%.
         tracker.savePosition(target, positionMs, durationMs)
     }
+
+    /**
+     * Counts viewing up to [positionMs] toward a kids profile's daily time. [recordProgress] does
+     * this; playback that keeps no progress (a Live TV channel) calls it on its own, so its time
+     * still counts.
+     */
+    fun recordScreenTime(positionMs: Long) {
+        if (limits().rules != null) screenTime.report(currentSlot, positionMs, today())
+    }
+
+    /** Playback that keeps no progress stopped: the next report starts counting afresh. */
+    fun screenTimeStopped() = screenTime.stopped()
 
     /**
      * Playback of [videoId] began, or carried on after a pause: the website (when paired) hears
@@ -4090,11 +4343,20 @@ class FetchKit internal constructor(
         /** The [CatalogSummary.addonId] of a media server library's row: its id is `<account>|<library>`. */
         const val SERVER_CATALOG = "mediaserver"
 
+        /** Where a profile's Live TV choices are kept, in its folder. */
+        const val LIVE_TV_FILE = DeviceAccount.LIVE_TV
+
+        /** A channel's meta, for its programmes, is read again after this. */
+        const val LIVE_META_TTL_MS = 30 * 60 * 1000L
+        const val LIVE_META_TIMEOUT_MS = 10_000L
+
+        const val LIVE_SOURCE_GONE = "This source is no longer available."
+
         /** The [CatalogSummary.addonId] of a filter row's row: its id is the row's. */
         const val FILTER_CATALOG = "filterrow"
 
         /** Where a profile's filter rows are kept, in its folder. */
-        const val FILTER_ROWS_FILE = "filter-rows.json"
+        const val FILTER_ROWS_FILE = DeviceAccount.FILTER_ROWS
 
         /** Titles in a filter row on Home, as many as a server's Recently added. */
         const val FILTER_ROW_SIZE = 30

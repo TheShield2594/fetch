@@ -182,6 +182,12 @@ Both merge their media servers' resume points (Jellyfin, Emby, Plex) into Contin
 `WatchHistory.mergeRemote` (the Apple TV with `FetchKit.refreshServerResume`, as Home opens): a
 server's resume point wins only when newer, never brings back something finished here, and is
 kept by `dropRemoteSources`, as the website's rules above don't cover servers.
+A channel played from the Apple TV's Live TV tab (`FetchKit.isLiveChannel`, by the type and id
+its channel lists handed out, so a movie under the same id is still a movie) keeps no resume point
+and reaches none of the hooks above: `EpisodePlayback` doesn't record its progress or report its
+start, pause or stop, so it is never scrobbled, queued, marked or put in Continue Watching, as the
+TV skips a channel from its guide (`LiveTvChannels`). Only its screen time is counted
+(`FetchKit.recordScreenTime`), which isn't watch state.
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a tracker's read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points
@@ -277,6 +283,7 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   `pullTracker`, `TrackerSync`) with `Trackers.kt`, `Trakt.kt`, `Simkl.kt` and `MdbList.kt` beside it,
   MDBList's sync client shared with the desktop, `shared/src/commonMain/kotlin/com/fetch/tv/data/mdblist/sync/MdbListSync.kt`,
   and the progress-source rules they share, `shared/src/commonMain/kotlin/com/fetch/tv/data/tracking/TrackingProgress.kt`
+  (the Apple TV's player calls the hooks from `tvos/Fetch/EpisodePlayback.swift`, which skips them for a Live TV channel)
 
 ## Tests that guard it (run all of them after any change here)
 

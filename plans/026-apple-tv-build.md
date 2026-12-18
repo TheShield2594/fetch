@@ -583,7 +583,11 @@ exists there.
     lowest rating, order, filtered by the server) or a genre-taking addon catalog, placed after
     their source's row, per profile on the device. The model and file format are shared with the
     desktop (`domain/filterrows/FilterRows.kt`).
-  - Not yet: the transcoding quality choice (desktop only), and live TV.
+  - Not yet: the transcoding quality choice (desktop only), and the servers' live TV.
+- Live TV, part 1 (addon channels): a Live TV tab, turned on in Settings, lists the `tv` catalogs'
+  channels with what is on now and next from each channel's meta; shared rules in
+  `domain/livetv/LiveTv.kt`. A channel played from it skips the watch hooks, as on the Android TV.
+  Still to come: the servers' live TV, an XMLTV guide, and changing channel in the player.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

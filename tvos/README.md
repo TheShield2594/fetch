@@ -315,16 +315,16 @@ Each profile keeps its own rows on this Apple TV; they aren't synced, as they po
 device's servers and addons.
 
 Not yet on the Apple TV: a lower-quality (transcoded) choice for slow links (the desktop has one;
-the Android TV doesn't). Jellyfin and Emby live TV is in the Live TV tab (below); Plex's isn't yet.
+the Android TV doesn't). Jellyfin, Emby and Plex live TV is in the Live TV tab (below).
 
 ## Live TV
 
 Turn on Settings › Live TV and, once an addon with live channels is installed (a catalog of the
-`tv` type, as IPTV addons have) or one of your Jellyfin or Emby servers has Live TV channels, a
+`tv` type, as IPTV addons have) or one of your Jellyfin, Emby or Plex servers has Live TV channels, a
 **Live TV** tab lists them, as on the Android TV. No addon is needed for a server's channels:
 
-- Pick the source (each live catalog of your addons, and each Jellyfin or Emby server of yours
-  that has Live TV) and narrow it to a genre, a country or your favourites. A genre with no
+- Pick the source (each live catalog of your addons, and each Jellyfin, Emby or Plex server of
+  yours that has Live TV) and narrow it to a genre, a country or your favourites. A genre with no
   channels lists them all instead. The last genre picked is kept.
 - Each channel shows what is on now and next when its addon lists programmes in the channel's
   page, or from the server's own guide. Hold Select on a channel to make it a favourite.
@@ -334,8 +334,9 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
 Each profile keeps its own choices. As on the Android TV, Live TV isn't offered to a kids profile
 or one with an age limit (channels carry no rating to check), and a kids profile's channel time
 still counts toward its day. A server's channel is opened on the server (a tuner) when its sources
-list, and closed when you stop playing it or leave its sources without playing. Not yet: Plex live TV and recordings, an XMLTV guide, and changing channel
-from the player.
+list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
+the transcode of the tuned session). Not yet: Plex recordings, an XMLTV guide, and changing
+channel from the player.
 
 ## Playing sources
 

@@ -1,0 +1,48 @@
+{
+  "MediaContainer": {
+    "size": 4,
+    "Metadata": [
+      {
+        "ratingKey": "plex://episode/6155a1",
+        "guid": "plex://episode/6155a1",
+        "type": "episode",
+        "title": "The Long Night",
+        "grandparentTitle": "Evening News",
+        "summary": "Headlines from around the bay.",
+        "Media": [
+          { "beginsAt": 1764720000, "endsAt": 1764721800, "channelIdentifier": "002", "channelCallSign": "KCBS", "channelTitle": "KCBS CBS 2", "channelVcn": "2.1" },
+          { "beginsAt": 1764738000, "endsAt": 1764739800, "channelIdentifier": "002", "channelCallSign": "KCBS" }
+        ]
+      },
+      {
+        "ratingKey": "plex://movie/5d7768",
+        "type": "movie",
+        "title": "The Matrix",
+        "summary": "A hacker learns the truth.",
+        "year": 1999,
+        "Media": [
+          { "beginsAt": 1764721800, "endsAt": 1764729000, "channelIdentifier": "004", "channelCallSign": "KNBC" }
+        ]
+      },
+      {
+        "ratingKey": "plex://episode/77",
+        "type": "episode",
+        "title": "Pilot",
+        "grandparentTitle": "Not Requested",
+        "Media": [
+          { "beginsAt": 1764720000, "endsAt": 1764723600, "channelIdentifier": "009" }
+        ]
+      },
+      {
+        "ratingKey": "plex://episode/88",
+        "type": "episode",
+        "title": "Broken Airing",
+        "grandparentTitle": "Bad Data",
+        "Media": [
+          { "beginsAt": 1764723600, "endsAt": 1764723600, "channelIdentifier": "002" },
+          { "channelIdentifier": "004" }
+        ]
+      }
+    ]
+  }
+}

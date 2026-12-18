@@ -187,9 +187,10 @@ its channel lists handed out, so a movie under the same id is still a movie) kee
 and reaches none of the hooks above: `EpisodePlayback` doesn't record its progress or report its
 start, pause or stop, so it is never scrobbled, queued, marked or put in Continue Watching, as the
 TV skips a channel from its guide (`LiveTvChannels`). Only its screen time is counted
-(`FetchKit.recordScreenTime`), which isn't watch state. A Jellyfin or Emby channel's stop is
+(`FetchKit.recordScreenTime`), which isn't watch state. A Jellyfin, Emby or Plex channel's stop is
 also reported to its server (`reportToMediaServer`), only so the server closes the live stream it
-opened; a stream with a `liveStreamId` is never marked played (`DeviceMediaServers.reportStopped`).
+opened; a stream with a `liveStreamId` is never marked played (`DeviceMediaServers.reportStopped`),
+and Plex's sends no timeline for it, only the end of its transcode (`PlexServerClient.reportPosition`).
 On the Apple TV the first merge after a profile opens also drops the resume points of any source
 but the one in use (they may have been kept under another choice), and a tracker's read
 overtaken by a disconnect, another account or a refused sign-in adds nothing: its resume points

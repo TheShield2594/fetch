@@ -3,8 +3,10 @@ package com.fetch.tv.kit
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
+import com.fetch.tv.data.remote.http.HttpResponse
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.website.device.DeviceProfile
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -180,5 +182,52 @@ class LiveTvKitTest {
         assertTrue(ProfileLimits.None.allowsLiveTv)
         assertFalse(ProfileLimits.of(DeviceProfile(slot = 2, name = "Teen", maxRating = "TEENS")).allowsLiveTv)
         assertFalse(ProfileLimits.of(DeviceProfile(slot = 3, name = "Kid", isKidsProfile = true)).allowsLiveTv)
+    }
+
+    @Test
+    fun `a list that loads after another profile opens is not kept or handed back`() {
+        val scope = TestScope()
+        val secrets = MemorySecrets()
+        secrets.values["website.session"] = """{"serverUrl":"https://fetch.example.com/api","deviceToken":"dt","deviceName":"Apple TV"}"""
+        val website = HttpTransport { request ->
+            when (request.url.removePrefix("https://fetch.example.com/api").substringBefore('?')) {
+                "/devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Sam"},{"slot":2,"id":"p2","name":"Alex"}]}""")
+                "/profiles/p1/addons" -> HttpResponse(200, """{"addons":[{"manifestUrl":"https://iptv.example/manifest.json"}],"updatedAt":"x","version":2}""")
+                "/profiles/p2/addons" -> HttpResponse(200, """{"addons":[],"version":0}""")
+                "/profiles/p1/home-layout", "/profiles/p2/home-layout" -> HttpResponse(200, """{"rows":[],"version":0}""")
+                "/profiles/p1/settings/tv", "/profiles/p2/settings/tv" -> HttpResponse(200, """{"settings":{},"version":0}""")
+                "/devices/me/report" -> HttpResponse(200, "{}")
+                else -> HttpResponse(404, "{}")
+            }
+        }
+        val kit = FetchKit(
+            AddonClient(AddonTransport { url ->
+                when {
+                    url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
+                    else -> {
+                        // A slow catalog: the profile changes while it loads.
+                        delay(5_000)
+                        AddonHttpResponse(200, """{"metas":[{"id":"ch1","type":"tv","name":"One News"}]}""")
+                    }
+                }
+            }),
+            scope, MemoryFiles(), secrets, website, "Apple TV", now = { nowMs }
+        )
+        kit.sync("1.0") { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+        kit.loadAddons { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+        val key = kit.liveTvSources().first().key
+
+        var list: LiveChannelList? = null
+        var failure: String? = null
+        kit.liveTvChannels(key, null) { result, error -> list = result; failure = error }
+        scope.testScheduler.advanceTimeBy(1_000)
+        assertTrue(kit.openProfile(2))
+        scope.testScheduler.advanceUntilIdle()
+
+        assertNull(list)
+        assertNotNull(failure)
+        assertFalse(kit.isLiveChannel("tv", "ch1"))
     }
 }

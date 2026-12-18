@@ -1375,6 +1375,7 @@ class FetchKit internal constructor(
      * that fails keeps what loaded.
      */
     fun liveTvChannels(sourceKey: String, genre: String?, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
         val (addon, catalog) = liveSource(sourceKey)
         val required = LiveTvAddons.genreRequired(catalog)
         val picked = genre?.takeIf { it.isNotBlank() } ?: if (required) LiveTvAddons.genres(catalog).firstOrNull() else null
@@ -1384,7 +1385,7 @@ class FetchKit internal constructor(
             channels = pagedChannels(addon, catalog, sourceKey, null)
             widened = true
         }
-        LiveChannelList(listed(channels).map { it.toSummary() }, widened)
+        LiveChannelList(listed(generation, channels).map { it.toSummary() }, widened)
     }
 
     /** Live catalog [sourceKey], while the profile may have Live TV. */
@@ -1393,8 +1394,13 @@ class FetchKit internal constructor(
         return liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == sourceKey } ?: error(LIVE_SOURCE_GONE)
     }
 
-    /** Keeps [channels] for their guide and page, and marks them live. */
-    private fun listed(channels: List<LiveChannel>): List<LiveChannel> {
+    /**
+     * Keeps [channels] for their guide and page, and marks them live; read under profile
+     * [generation], so a list that loaded after another profile opened (or Live TV stopped being
+     * allowed) is neither kept nor handed back.
+     */
+    private fun listed(generation: Int, channels: List<LiveChannel>): List<LiveChannel> {
+        if (generation != profileGeneration || !liveTvAllowed()) error(LIVE_SOURCE_GONE)
         channels.forEach { liveChannels[it.key] = it }
         liveChannelIds += channels.map { liveId(it.type, it.videoId) }
         return channels
@@ -1406,6 +1412,7 @@ class FetchKit internal constructor(
      * outside the first genre still shows.
      */
     fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
+        val generation = profileGeneration
         val (addon, catalog) = liveSource(sourceKey)
         val wanted = liveTvPrefs().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
         if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
@@ -1427,7 +1434,7 @@ class FetchKit internal constructor(
             page.filter { it.key in wanted && it.key !in found }.forEach { found[it.key] = it }
             if (found.size == wanted.size) break
         }
-        LiveChannelList(listed(found.values.toList()).map { it.toSummary() }, false)
+        LiveChannelList(listed(generation, found.values.toList()).map { it.toSummary() }, false)
     }
 
     private suspend fun pagedChannels(addon: Addon, catalog: CatalogDescriptor, sourceKey: String, genre: String?): List<LiveChannel> {

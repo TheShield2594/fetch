@@ -579,7 +579,11 @@ exists there.
   - Home gets "Recently added" for each picked library.
   - The servers' resume points join Continue Watching (`FetchKit.refreshServerResume`, the
     desktop's `WatchHistory.mergeRemote`), and View all browses a whole library.
-  - Not yet: the transcoding quality choice, library filter rows, and live TV.
+  - Filter rows (Settings › Filter rows): Home rows over a picked library (genre, years, watched,
+    lowest rating, order, filtered by the server) or a genre-taking addon catalog, placed after
+    their source's row, per profile on the device. The model and file format are shared with the
+    desktop (`domain/filterrows/FilterRows.kt`).
+  - Not yet: the transcoding quality choice (desktop only), and live TV.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

@@ -21,9 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fetch.desktop.AppState
-import com.fetch.desktop.FilterRow
+import com.fetch.tv.domain.filterrows.FilterRow
 import com.fetch.desktop.FilterRowFilters
-import com.fetch.desktop.FilterRowSource
+import com.fetch.tv.domain.filterrows.FilterRowSource
 import com.fetch.desktop.RowSort
 import com.fetch.desktop.RowWatched
 import com.fetch.desktop.typeLabel

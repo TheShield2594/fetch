@@ -191,6 +191,8 @@
   "Sleep timer": "睡眠定时器",
   "Small": "小",
   "Sources": "来源",
+  "Sources (%@)": "来源（%@）",
+  "Sources ruled out: %@": "已排除的片源：%@",
   "Spotlight": "焦点推荐",
   "Stereo": "立体声",
   "Switch profile": "切换个人资料",

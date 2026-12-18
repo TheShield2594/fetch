@@ -321,7 +321,9 @@ In mpv:
   or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
   Menu stays put.
 - Down (or up) opens **Audio & subtitles**: the audio track and its timing (earlier or later in
-  25 ms steps, kept for this Apple TV's sound system, plus any delay the addon gives the file),
+  25 ms steps, kept for each sound system: HDMI, an AirPlay speaker and Bluetooth headphones
+  each keep their own, and switching between them mid-film switches the delay; plus any delay
+  the addon gives the file),
   subtitles (or off), the subtitle style (size, colour, outline or a dark box, position; kept
   for every video) and timing (earlier or later by a quarter second, for this video), the
   file's chapters when it has them, the playback speed (¼× to 3×, for this video) and the sleep

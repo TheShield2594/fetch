@@ -766,7 +766,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   chapters (done in mpv). Chapters named like an intro, recap or credits give the Skip button its
   parts when IntroDB, AniSkip and Anime-Skip have none (done in mpv: the Android TV's
   `ChapterRules` moved to `:shared`, `PlaybackExtrasSession.withChapters`,
-  `PlayerExtrasModel.useChapters`). Not yet: the Android TV's per-output delay.
+  `PlayerExtrasModel.useChapters`). The device's delay is kept per audio output, as the Android
+  TV's "Remember audio delay per device" does (`AudioDelay`, by `AVAudioSession`'s current
+  route; a route change mid-film applies the new output's delay).
 - Trailers (YouTube): a Trailer button on the detail page (done: "Trailers" in
   `tvos/README.md`). The addon's YouTube id goes to YouTube's visionOS and iOS InnerTube clients
   (shared `YouTubeTrailers`, from the Android TV's InAppYouTubeExtractor), whose HLS manifest

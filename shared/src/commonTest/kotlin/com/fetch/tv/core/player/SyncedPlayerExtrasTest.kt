@@ -91,4 +91,48 @@ class SyncedPlayerExtrasTest {
         assertEquals(2, StillWatching.askAfter(PlayerExtrasSettings(stillWatchingAfter = 4), kidsAutoplayCap = 2))
         assertEquals(3, StillWatching.askAfter(PlayerExtrasSettings(stillWatchingAfter = 3), kidsAutoplayCap = 5))
     }
+
+    @Test
+    fun `the switches are written as the Android TV stores them and other keys are kept`() {
+        val before = settings(
+            """{"version":1,"features":{
+              "player_settings":{
+                "next_episode_threshold_mode":{"type":"string","value":"PERCENTAGE"},
+                "next_episode_threshold_percent_v2":{"type":"float","value":95.0},
+                "post_play_movie_threshold_percent":{"type":"int","value":90}
+              },
+              "animeskip_settings":{"animeskip_enabled":{"type":"boolean","value":true}},
+              "other":{"x":{"type":"int","value":1}}
+            }}"""
+        )
+        val wanted = SyncedPlayerExtras.from(before).copy(
+            skipButton = false,
+            autoSkip = setOf(SkipSegmentKind.RECAP, SkipSegmentKind.MOVIE_CREDITS),
+            autoPlayNextEpisode = false,
+            countdownSeconds = 99,
+            stillWatching = false,
+            stillWatchingAfter = 4,
+            postPlay = false,
+            bestMatchPreview = false,
+            readyCheck = false,
+        )
+        val after = SyncedPlayerExtras.with(before, wanted)
+
+        assertEquals(wanted.copy(countdownSeconds = 15), SyncedPlayerExtras.from(after))
+        val features = after["features"]!!.jsonObject
+        assertEquals(before["features"]!!.jsonObject["other"], features["other"])
+        assertEquals(before["features"]!!.jsonObject["animeskip_settings"], features["animeskip_settings"])
+        assertEquals(before["version"], after["version"])
+        val player = features["player_settings"]!!.jsonObject
+        assertEquals(
+            settings("""{"type":"string_set","value":["movie-credits","recap"]}"""),
+            player["auto_skip_segment_types"]
+        )
+        assertEquals(settings("""{"type":"int","value":15}"""), player["auto_play_countdown_seconds"])
+        assertEquals(settings("""{"type":"boolean","value":false}"""), player["skip_intro_enabled"])
+        assertEquals(
+            before["features"]!!.jsonObject["player_settings"]!!.jsonObject["next_episode_threshold_percent_v2"],
+            player["next_episode_threshold_percent_v2"]
+        )
+    }
 }

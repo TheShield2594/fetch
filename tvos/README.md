@@ -397,6 +397,13 @@ In mpv:
 
 In both players:
 
+- **Settings › Playback** (once signed in to the website) changes the profile's switches for
+  what follows, as the Android TV's settings do: Skip intro, what skips automatically, Auto-play
+  next episode and its countdown, Are You Still Watching? and after how many episodes,
+  Post-play recommendations, the Play button's pick and the ready check. They are saved in the
+  profile's settings on the website, so the Android TV and the phone hub see the change. The
+  Up Next threshold, the movie recommendation timing and Anime-Skip are still set on another
+  device.
 - **Skip Intro, Recap, Ending and Credits.** The times come from
   [IntroDB](https://introdb.app) for anything with an IMDb id and, for anime, also
   [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the

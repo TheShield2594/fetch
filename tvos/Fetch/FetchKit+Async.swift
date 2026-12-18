@@ -197,6 +197,16 @@ extension FetchKit {
         try await bridge { completion in self.mediaServerRows(completion: completion) }
     }
 
+    /// A Live TV source's channels, narrowed to `genre` (nil for all).
+    func loadLiveTvChannels(sourceKey: String, genre: String?) async throws -> LiveChannelList {
+        try await bridge { completion in self.liveTvChannels(sourceKey: sourceKey, genre: genre, completion: completion) }
+    }
+
+    /// What is on a channel from now on, when its addon says; empty without a guide.
+    func loadLiveTvProgrammes(channelKey: String) async throws -> [LiveProgrammeSummary] {
+        try await bridge { completion in self.liveTvProgrammes(channelKey: channelKey, completion: completion) }
+    }
+
     /// Merges the media servers' resume points into Continue Watching; true when it changed.
     func mergeServerResume() async throws -> Bool {
         let changed: KotlinBoolean = try await bridge { completion in self.refreshServerResume(completion: completion) }

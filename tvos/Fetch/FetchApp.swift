@@ -28,6 +28,10 @@ struct FetchApp: App {
                             .tabItem { Label("Discover", systemImage: "sparkles") }
                         LibraryView()
                             .tabItem { Label("Library", systemImage: "books.vertical") }
+                        if store.showsLiveTv {
+                            LiveTvView()
+                                .tabItem { Label("Live TV", systemImage: "tv") }
+                        }
                         CalendarView()
                             .tabItem { Label("Calendar", systemImage: "calendar") }
                         AddonsView()

@@ -53,6 +53,13 @@ struct SettingsView: View {
                 }
                 HiddenTitlesSection()
                 MediaServersSection()
+                Section {
+                    Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))
+                } footer: {
+                    Text(store.kit.liveTvSources().isEmpty
+                        ? tr("Shows as a tab once you add an addon with live TV channels.")
+                        : tr("Shows a Live TV tab, with a guide to your addons' live channels."))
+                }
                 TrackerSection(tracker: .trakt)
                 TrackerSection(tracker: .simkl)
                 TrackerSection(tracker: .mdblist)

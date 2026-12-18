@@ -579,7 +579,11 @@ exists there.
   - Home gets "Recently added" for each picked library.
   - The servers' resume points join Continue Watching (`FetchKit.refreshServerResume`, the
     desktop's `WatchHistory.mergeRemote`), and View all browses a whole library.
-  - Not yet: the transcoding quality choice, library filter rows, and live TV.
+  - Not yet: the transcoding quality choice, library filter rows, and the servers' live TV.
+- Live TV, part 1 (addon channels): a Live TV tab, turned on in Settings, lists the `tv` catalogs'
+  channels with what is on now and next from each channel's meta; shared rules in
+  `domain/livetv/LiveTv.kt`. A channel played from it skips the watch hooks, as on the Android TV.
+  Still to come: the servers' live TV, an XMLTV guide, and changing channel in the player.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

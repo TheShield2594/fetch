@@ -96,13 +96,20 @@ struct EpisodePlayback: View {
         }
     }
 
+    /// A channel from Live TV: playing it isn't watching a title, so it keeps no resume point and
+    /// isn't recorded, scrobbled or queued, as the Android TV treats a channel from its guide.
+    private var isLive: Bool { store.kit.isLiveChannel(id: meta.id) }
+
     private func player(for item: Playing) -> some View {
-        PlayerView(
+        let live = isLive
+        return PlayerView(
             link: item.stream.url ?? "",
             title: item.title,
-            resume: item.resumeAt ?? store.kit.resumePoint(videoId: item.videoId),
+            resume: item.resumeAt ?? (live ? ResumePoint(seconds: 0, percent: 0) : store.kit.resumePoint(videoId: item.videoId)),
             onProgress: { position, duration in
-                store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                if !live {
+                    store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                }
                 // A kids profile set to stop at its limit stops now, not at the end of the title.
                 if store.kit.screenTimeHardStop, let block = store.kit.screenTimeBlock() {
                     // Time a parent adds goes on from exactly here: the saved resume point can be
@@ -114,6 +121,7 @@ struct EpisodePlayback: View {
                 }
             },
             onPlayback: { event, position, duration in
+                guard !live else { return }
                 switch event {
                 case .started:
                     store.kit.playbackStarted(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
@@ -144,10 +152,11 @@ struct EpisodePlayback: View {
     private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
         // The point this player opens at, read once: progress saved while it loads (a zero
         // before the seek to it lands) can't move it, here or for a source switch.
-        let startAt = resumeAt ?? store.kit.resumePoint(videoId: videoId)
+        let live = isLive
+        let startAt = resumeAt ?? (live ? nil : store.kit.resumePoint(videoId: videoId))
         let extras = PlayerExtrasModel(
             kit: store.kit, type: meta.type, contentId: meta.id, videoId: videoId,
-            mayAutoplay: store.kit.mayAutoplay(inARow: Int32(autoplayed))
+            mayAutoplay: !live && store.kit.mayAutoplay(inARow: Int32(autoplayed))
         )
         extras.seasons = meta.seasons
         extras.close = { dismiss() }
@@ -181,6 +190,11 @@ struct EpisodePlayback: View {
             }
         }
         extras.recommend = { titles in
+            // A channel that stops has nothing to suggest after it.
+            if live {
+                dismiss()
+                return
+            }
             // The player closes (saving where it got to and reporting the stop) for the page.
             recommending = titles
             playing = nil

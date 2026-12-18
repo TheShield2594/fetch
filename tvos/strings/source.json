@@ -175,6 +175,8 @@
   "Select to skip": "Hint under the skip button; Select is a remote button",
   "Series finale": "Calendar badge on a series' last episode",
   "Show on Home": "Label of Home's All · Movies · Shows filter",
+  "Shows a Live TV tab, with a guide to your addons' live channels.": "Settings footer under the Live TV switch: what turning it on does",
+  "Shows as a tab once you add an addon with live TV channels.": "Settings footer under the Live TV switch, when no addon with live TV channels is installed yet",
   "Sign in": "",
   "Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website.": "",
   "Sign in to your Fetch website": "",

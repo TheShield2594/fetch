@@ -859,7 +859,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   ("4K · DV · Atmos · Cached") from a pick saved in the last day, else after 8 seconds on the
   page or 3 with Play focused (`FetchKit.previewBestMatch`). `best_match_preview_enabled` and
   `ready_check_enabled` are read from the synced `player_settings` (no Apple TV switch for them
-  yet; the website's). Not yet: the source count on Sources, the pick's "decided by" note (no
+  yet; the website's). The Sources button names how many sources the finished search found
+  (`BestMatchPreviewSummary.sourceCount`, the Android TV's `sourcesLabel`), without plurals:
+  "Sources (12)", "Sources ruled out: 12". Not yet: the pick's "decided by" note (no
   reused link or binge group on the Apple TV). The row has the Android TV's explainer under its
   title (`PosterRow.subtitle`).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`

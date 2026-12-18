@@ -73,7 +73,9 @@ Once signed in, as on the Android TV app:
 - **Best match preview:** a title page names the file Play starts under its buttons ("4K · DV ·
   Atmos · Cached"). A pick found in the last day shows at once; otherwise the page asks the
   addons after eight seconds, or three with Play focused, so a page you only pass through asks
-  nothing. The website's "Show the pick on the Play button" setting turns it off, and with it
+  nothing. Once the addons have answered, a part-watched movie's Sources button says how many
+  sources there are ("Sources (12)"), or that every one was ruled out by your stream rules. The
+  website's "Show the pick on the Play button" setting turns it off, and with it
   the background check above (as does "Check what's ready in the background").
 - **Not interested:** hold Select on a poster in an addon's row, View all, Discover, Search or
   More like this, and choose Not interested to stop the title coming back there. **Settings › Hidden

@@ -1750,20 +1750,22 @@ class FetchKit internal constructor(
         val slot = currentSlot
         val owner = bestMatchOwner(slot)
         val sofar = mutableListOf<AddonStreams>()
-        fun summary(best: StreamSummary?, isFinal: Boolean) = BestMatchPreviewSummary(
+        // The source count is the Android TV's: every source the addons gave, ruled out or not.
+        fun summary(best: StreamSummary?, isFinal: Boolean, answers: List<AddonStreams>) = BestMatchPreviewSummary(
             videoId,
             best?.chips?.filter { it != CACHED_CHIP }?.take(4).orEmpty(),
             best?.chips?.contains(CACHED_CHIP) == true,
             hasPick = best != null,
-            isFinal = isFinal
+            isFinal = isFinal,
+            sourceCount = answers.sumOf { it.streams.size }
         )
         val answers = askStreams(slot, type, videoId) { answer ->
             sofar += answer
-            rankSources(sofar).best?.takeIf { it.url != null }?.let { onUpdate(summary(it, isFinal = false)) }
+            rankSources(sofar).best?.takeIf { it.url != null }?.let { onUpdate(summary(it, isFinal = false, sofar.toList())) }
         }
         val best = rankSources(answers).best?.takeIf { it.url != null }
         if (slot == currentSlot && !ServerItemRef.isServerId(videoId)) rememberBestMatch(slot, owner, type, videoId, best)
-        if (slot == currentSlot) onUpdate(summary(best, isFinal = true))
+        if (slot == currentSlot) onUpdate(summary(best, isFinal = true, answers))
         onDone()
     })
 

@@ -324,6 +324,18 @@ struct DetailView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// What the Sources button says, as the Android TV's `sourcesLabel`: how many sources there are
+    /// once the Best match search for the movie has finished, so the list is a known size before
+    /// it opens ("Sources (12)"), or that every one was ruled out or none came back.
+    private func sourcesLabel(_ meta: MetaDetail) -> String {
+        guard let preview = bestMatch.preview, preview.videoId == meta.id, preview.isFinal else { return tr("Sources") }
+        let count = Int(preview.sourceCount)
+        if !preview.hasPick {
+            return count == 0 ? tr("No sources found") : tr("Sources ruled out: %@", "\(count)")
+        }
+        return count > 0 ? tr("Sources (%@)", "\(count)") : tr("Sources")
+    }
+
     /// Play, or Continue where Continue Watching says, as on the TV.
     @ViewBuilder
     private func actions(_ meta: MetaDetail) -> some View {
@@ -344,7 +356,7 @@ struct DetailView: View {
             }
             if !meta.isSeries {
                 NavigationLink(value: Route.sources(meta, videoId: meta.id, title: meta.name)) {
-                    Label(progress == nil ? tr("Play") : tr("Sources"), systemImage: progress == nil ? "play.fill" : "list.bullet")
+                    Label(progress == nil ? tr("Play") : sourcesLabel(meta), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
                 .firstButton(progress == nil, $firstButtonFocused)
                 Button {

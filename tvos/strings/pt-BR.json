@@ -191,6 +191,8 @@
   "Sleep timer": "Timer para dormir",
   "Small": "Pequeno",
   "Sources": "Fontes",
+  "Sources (%@)": "Fontes (%@)",
+  "Sources ruled out: %@": "Fontes descartadas: %@",
   "Spotlight": "Em destaque",
   "Stereo": "Estéreo",
   "Switch profile": "Trocar de perfil",

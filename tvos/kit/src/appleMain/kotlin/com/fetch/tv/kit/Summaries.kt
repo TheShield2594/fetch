@@ -229,7 +229,9 @@ class BestMatchPreviewSummary(
     /** False when the addons answered and nothing can play. */
     val hasPick: Boolean,
     /** False while addons are still answering: the pick can still change. */
-    val isFinal: Boolean
+    val isFinal: Boolean,
+    /** How many sources the addons gave, ruled out or not; 0 when not known (a saved pick). */
+    val sourceCount: Int = 0
 )
 
 /** How one source answered a sources search: the Android TV's status chip. */

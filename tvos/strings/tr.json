@@ -191,6 +191,8 @@
   "Sleep timer": "Uyku zamanlayıcısı",
   "Small": "Küçük",
   "Sources": "Kaynaklar",
+  "Sources (%@)": "Kaynaklar (%@)",
+  "Sources ruled out: %@": "Elenen kaynaklar: %@",
   "Spotlight": "Öne çıkanlar",
   "Stereo": "Stereo",
   "Switch profile": "Profil değiştir",

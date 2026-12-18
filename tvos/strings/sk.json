@@ -191,6 +191,8 @@
   "Sleep timer": "Časovač vypnutia",
   "Small": "Malé",
   "Sources": "Zdroje",
+  "Sources (%@)": "Zdroje (%@)",
+  "Sources ruled out: %@": "Vylúčené zdroje: %@",
   "Spotlight": "V centre pozornosti",
   "Stereo": "Stereo",
   "Switch profile": "Prepnúť profil",

@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import Foundation
 import Libmpv
@@ -19,8 +20,9 @@ final class ScrubThumbnails: ObservableObject {
     /// (HLS or DASH), whose keyframes are costly to reach.
     static func supports(_ url: URL, live: Bool) -> Bool {
         guard !live else { return false }
-        let path = url.path.lowercased()
-        return !path.hasSuffix(".m3u8") && !path.hasSuffix(".mpd")
+        // The whole link, so a manifest named in the query (/play?file=x.mpd) counts too.
+        let link = url.absoluteString.lowercased()
+        return !link.contains(".m3u8") && !link.contains(".mpd")
     }
 
     /// Asks for the frame at [seconds] of [url]; only the latest ask is drawn.

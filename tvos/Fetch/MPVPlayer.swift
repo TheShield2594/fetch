@@ -37,6 +37,8 @@ struct MPVPlayer: View {
     @State private var scrubStreak = 0
     /// When a swipe last moved the scrub point: the move command the same swipe sends is skipped.
     @State private var lastSwipeAt = Date.distantPast
+    /// A swipe's own left or right move command is still to come (tvOS sends one per swipe).
+    @State private var swipeMoveOwed = false
     /// A frame at the scrub point, from a second mpv (not for live channels, HLS or DASH).
     @StateObject private var thumbnails = ScrubThumbnails()
     @State private var subtitleStyle = SubtitleStyle.load()
@@ -128,13 +130,14 @@ struct MPVPlayer: View {
         }
         .onMoveCommand { direction in
             guard !panelOpen else { return }
+            // A swipe has moved the scrub point by its length already: skip the one move command
+            // it brings, not a click that follows it.
+            if state.paused, direction == .left || direction == .right, takeSwipeMove() { return }
             switch direction {
             // Paused, left and right scrub (further the faster they come); playing, they skip.
             // A Live TV channel that is playing changes channel instead, as Channel Down and Up do on the Android TV.
             case .left where !state.paused && extras.zap != nil: extras.zap?(-1)
             case .right where !state.paused && extras.zap != nil: extras.zap?(1)
-            // A swipe has moved the scrub point by its length already.
-            case .left where state.paused && swipedJustNow, .right where state.paused && swipedJustNow: break
             case .left: state.paused ? scrub(forward: false) : state.seek(by: -10)
             case .right: state.paused ? scrub(forward: true) : state.seek(by: 30)
             case .down:
@@ -831,13 +834,19 @@ struct MPVPlayer: View {
         .frame(height: CGFloat(MPVThumbnailer.height))
     }
 
-    private var swipedJustNow: Bool { Date().timeIntervalSince(lastSwipeAt) < 0.4 }
+    /// Whether this left or right move is the one a swipe just brought; uses it up.
+    private func takeSwipeMove() -> Bool {
+        guard swipeMoveOwed else { return false }
+        swipeMoveOwed = false
+        return Date().timeIntervalSince(lastSwipeAt) < 0.4
+    }
 
     /// Paused, a swipe on the remote moves the scrub point by how far it goes: across the whole
     /// touch surface, a tenth of the video (one to ten minutes).
     private func swipe(by fraction: Double) {
         guard !panelOpen, state.paused, state.duration > 0 else { return }
         lastSwipeAt = Date()
+        swipeMoveOwed = true
         let span = min(max(state.duration / 10, 60), 600)
         let from = scrubTarget ?? state.position
         scrubTarget = min(max(from + fraction * span, 0), max(state.duration - 1, 0))

@@ -4,6 +4,7 @@
   "%@ minutes": "%@ menit",
   "%@ Watchlist": "Daftar Tonton %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Halaman Fetch menampilkan kode masuk. Ketuk Copy code.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream sudah ditemukan: judul ini langsung diputar. Titik menandainya di bagian lain Beranda.",
   "Add %@ server": "Tambah server %@",
   "Add a source with catalogs to browse them here": "Tambahkan sumber dengan katalog untuk menjelajahinya di sini",
   "Add an addon": "Tambah addon",
@@ -116,6 +117,7 @@
   "No audio tracks": "Tidak ada trek audio",
   "No catalogs": "Tidak ada katalog",
   "No link": "Tidak ada tautan",
+  "No sources found": "Tidak ada sumber ditemukan",
   "None of your addons had a source Fetch can play for %@.": "Tidak ada addon Anda yang punya sumber untuk %@ yang bisa diputar Fetch.",
   "None of your addons offer sources for this.": "Tidak ada addon Anda yang menyediakan sumber untuk ini.",
   "Not auto-played: %@": "Tidak diputar otomatis: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube hanya memutar trailer ini saat Anda masuk.",
   "▲ Sources": "▲ Sumber",
   "▲ Sources & episodes": "▲ Sumber & episode",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitle & timer tidur",
-  "No sources found": "Tidak ada sumber ditemukan"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitle & timer tidur"
 }

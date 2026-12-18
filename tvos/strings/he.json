@@ -4,6 +4,7 @@
   "%@ minutes": "%@ דקות",
   "%@ Watchlist": "רשימת צפייה ב-%@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "בדף של Fetch מוצג קוד התחברות. יש להקיש על \"Copy code\".",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "כבר נמצא סטרים: אלה מתחילים מיד. הנקודה מסמנת אותם במקומות אחרים בדף הבית.",
   "Add %@ server": "הוספת שרת %@",
   "Add a source with catalogs to browse them here": "הוסיפו מקור עם קטלוגים כדי לעיין בהם כאן",
   "Add an addon": "התקנת תוסף",
@@ -116,6 +117,7 @@
   "No audio tracks": "אין רצועות שמע",
   "No catalogs": "אין קטלוגים",
   "No link": "אין קישור",
+  "No sources found": "לא נמצאו מקורות",
   "None of your addons had a source Fetch can play for %@.": "לאף אחד מהתוספים שלך לא היה מקור ש-Fetch יכול להפעיל עבור %@.",
   "None of your addons offer sources for this.": "אף אחד מהתוספים שלך לא מציע מקורות לזה.",
   "Not auto-played: %@": "לא הופעל אוטומטית: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube מפעיל את הטריילר הזה רק לאחר התחברות.",
   "▲ Sources": "▲ מקורות",
   "▲ Sources & episodes": "▲ מקורות ופרקים",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 שנ׳  ▶︎ 30 שנ׳  ▼ שמע, כתוביות וטיימר שינה",
-  "No sources found": "לא נמצאו מקורות"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 שנ׳  ▶︎ 30 שנ׳  ▼ שמע, כתוביות וטיימר שינה"
 }

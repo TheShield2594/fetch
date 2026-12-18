@@ -4,6 +4,7 @@
   "%@ minutes": "%@ 分钟",
   "%@ Watchlist": "%@ 观看列表",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch 页面会显示登录代码。轻点“Copy code”。",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "已找到片源：这些可立即播放。首页其他位置会用圆点标出它们。",
   "Add %@ server": "添加 %@ 服务器",
   "Add a source with catalogs to browse them here": "添加带有目录的来源即可在此浏览",
   "Add an addon": "添加扩展",
@@ -116,6 +117,7 @@
   "No audio tracks": "没有音轨",
   "No catalogs": "没有目录",
   "No link": "没有链接",
+  "No sources found": "未找到片源",
   "None of your addons had a source Fetch can play for %@.": "你的扩展都没有 Fetch 可以播放的 %@ 来源。",
   "None of your addons offer sources for this.": "你的扩展都不提供此内容的来源。",
   "Not auto-played: %@": "未自动播放：%@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "此预告片仅在登录后才能在 YouTube 上播放。",
   "▲ Sources": "▲ 片源",
   "▲ Sources & episodes": "▲ 片源和剧集",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音频、字幕和睡眠定时器",
-  "No sources found": "未找到片源"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音频、字幕和睡眠定时器"
 }

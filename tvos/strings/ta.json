@@ -4,6 +4,7 @@
   "%@ minutes": "%@ நிமிடங்கள்",
   "%@ Watchlist": "%@ வாட்ச்லிஸ்ட்",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch பக்கம் ஒன்று உள்நுழைவுக் குறியீட்டைக் காட்டும். “Copy code” என்பதைத் தட்டவும்.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "ஸ்ட்ரீம் ஏற்கெனவே கண்டறியப்பட்டது: இவை உடனே தொடங்கும். முகப்பின் மற்ற இடங்களில் புள்ளி இவற்றைக் குறிக்கும்.",
   "Add %@ server": "%@ சர்வரைச் சேர்",
   "Add a source with catalogs to browse them here": "இங்கே உலாவ, பட்டியல்கள் உள்ள மூலத்தைச் சேர்க்கவும்",
   "Add an addon": "ஆட்ஆனைச் சேர்",
@@ -116,6 +117,7 @@
   "No audio tracks": "ஒலி டிராக்குகள் இல்லை",
   "No catalogs": "கேட்டலாக்கள் இல்லை",
   "No link": "இணைப்பு இல்லை",
+  "No sources found": "மூலங்கள் எதுவும் கிடைக்கவில்லை",
   "None of your addons had a source Fetch can play for %@.": "%@-க்கு Fetch இயக்கக்கூடிய மூலம் உங்கள் ஆட்ஆன்கள் எதிலும் இல்லை.",
   "None of your addons offer sources for this.": "உங்கள் ஆட்ஆன்கள் எதுவும் இதற்கு மூலங்களை வழங்கவில்லை.",
   "Not auto-played: %@": "தானாக இயக்கப்படவில்லை: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "உள்நுழைந்திருந்தால் மட்டுமே YouTube இந்த ட்ரெய்லரை இயக்கும்.",
   "▲ Sources": "▲ மூலங்கள்",
   "▲ Sources & episodes": "▲ மூலங்கள் மற்றும் அத்தியாயங்கள்",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 வி  ▶︎ 30 வி  ▼ ஒலி, வசனங்கள் & உறக்க டைமர்",
-  "No sources found": "மூலங்கள் எதுவும் கிடைக்கவில்லை"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 வி  ▶︎ 30 வி  ▼ ஒலி, வசனங்கள் & உறக்க டைமர்"
 }

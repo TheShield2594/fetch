@@ -4,6 +4,7 @@
   "%@ minutes": "Sleep timer choice; %@ is a number (15, 30, 45, 60, 90)",
   "%@ Watchlist": "A button adding the title to a service's watchlist; %@ is the service (Trakt, MDBList)",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Step 2 of signing in to MyAnimeList on a phone; \"Copy code\" is a button on that page",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Under the Ready tonight row's title on Home: what the row holds, and what the green dot on other cards means",
   "Add %@ server": "Screen title; %@ is Jellyfin or Emby",
   "Add a source with catalogs to browse them here": "Discover with no addon catalogs to browse",
   "Add an addon": "Section heading",
@@ -116,6 +117,7 @@
   "No audio tracks": "",
   "No catalogs": "An addon with no catalogs",
   "No link": "A source that can't be played: it has no link",
+  "No sources found": "Under a title page's Play button once the addons have answered and nothing can play",
   "None of your addons had a source Fetch can play for %@.": "%@ is an episode such as \"S1 E2\"",
   "None of your addons offer sources for this.": "",
   "Not auto-played: %@": "%@ is a reason, in English",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "",
   "▲ Sources": "Player hint: Up opens the panel of this video's sources (a movie)",
   "▲ Sources & episodes": "Player hint: Up opens the panel of sources and the show's episodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing",
-  "No sources found": "Under a title page's Play button once the addons have answered and nothing can play"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "Player hint; keep the arrows, numbers and spacing"
 }

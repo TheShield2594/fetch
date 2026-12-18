@@ -4,6 +4,7 @@
   "%@ minutes": "%@ хв",
   "%@ Watchlist": "Список для перегляду %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "На сторінці Fetch з’явиться код для входу. Натисніть «Копіювати код».",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Потік уже знайдено: вони запускаються одразу. Крапка позначає їх і в інших місцях на головній.",
   "Add %@ server": "Додати сервер %@",
   "Add a source with catalogs to browse them here": "Додайте джерело з каталогами, щоб переглядати їх тут",
   "Add an addon": "Додати адон",
@@ -116,6 +117,7 @@
   "No audio tracks": "Немає аудіодоріжок",
   "No catalogs": "Немає каталогів",
   "No link": "Немає посилання",
+  "No sources found": "Джерел не знайдено",
   "None of your addons had a source Fetch can play for %@.": "Жоден із ваших адонів не має джерела для %@, яке Fetch може відтворити.",
   "None of your addons offer sources for this.": "Жоден із ваших адонів не пропонує для цього джерел.",
   "Not auto-played: %@": "Не відтворено автоматично: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube відтворює цей трейлер лише після входу в акаунт.",
   "▲ Sources": "▲ Джерела",
   "▲ Sources & episodes": "▲ Джерела й серії",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудіо, субтитри й таймер сну",
-  "No sources found": "Джерел не знайдено"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудіо, субтитри й таймер сну"
 }

@@ -4,6 +4,7 @@
   "%@ minutes": "%@ minuter",
   "%@ Watchlist": "%@-bevakningslista",
   "A Fetch page shows a sign-in code. Tap Copy code.": "En Fetch-sida visar en inloggningskod. Tryck på Kopiera kod.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "En ström är redan hittad: de här startar direkt. Pricken markerar dem på andra ställen på Hem.",
   "Add %@ server": "Lägg till %@-server",
   "Add a source with catalogs to browse them here": "Lägg till en källa med kataloger för att bläddra i dem här",
   "Add an addon": "Lägg till ett tillägg",
@@ -116,6 +117,7 @@
   "No audio tracks": "Inga ljudspår",
   "No catalogs": "Inga kataloger",
   "No link": "Ingen länk",
+  "No sources found": "Inga källor hittades",
   "None of your addons had a source Fetch can play for %@.": "Inget av dina tillägg hade en källa som Fetch kan spela för %@.",
   "None of your addons offer sources for this.": "Inget av dina tillägg erbjuder källor för detta.",
   "Not auto-played: %@": "Spelades inte automatiskt: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube spelar bara den här trailern när du är inloggad.",
   "▲ Sources": "▲ Källor",
   "▲ Sources & episodes": "▲ Källor och avsnitt",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ljud, undertexter och insomningstimer",
-  "No sources found": "Inga källor hittades"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ljud, undertexter och insomningstimer"
 }

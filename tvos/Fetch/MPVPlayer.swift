@@ -654,7 +654,8 @@ struct MPVPlayer: View {
     }
 
     private func shiftAudio(byMs step: Int) {
-        deviceAudioDelayMs = AudioDelay.clamped(deviceAudioDelayMs + step)
+        // From the output playing now, read afresh: the route may have changed since the last notice.
+        deviceAudioDelayMs = AudioDelay.clamped(AudioDelay.device + step)
         AudioDelay.device = deviceAudioDelayMs
         state.controller?.setAudioDelay(ms: deviceAudioDelayMs + streamAudioDelayMs)
     }
@@ -967,11 +968,8 @@ enum AudioDelay {
     private static let byOutputKey = "\(key).byOutput"
 
     static var device: Int {
-        get {
-            let saved = byOutput
-            if saved.isEmpty { return clamped(UserDefaults.standard.integer(forKey: key)) }
-            return clamped(currentOutput.flatMap { saved[$0] } ?? 0)
-        }
+        // An output not given its own yet keeps the one delay kept before.
+        get { clamped(currentOutput.flatMap { byOutput[$0] } ?? UserDefaults.standard.integer(forKey: key)) }
         set {
             let value = clamped(newValue)
             guard let output = currentOutput else {

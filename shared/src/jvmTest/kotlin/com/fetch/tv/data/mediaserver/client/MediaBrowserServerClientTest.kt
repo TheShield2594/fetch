@@ -1,6 +1,7 @@
 package com.fetch.tv.data.mediaserver.client
 
 import com.fetch.tv.domain.model.ContentType
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -534,5 +535,33 @@ class MediaBrowserServerClientTest {
         assertTrue(other.streamsForItem(account(), "c1").isEmpty())
         // The stream it opened but can't use is closed at once, so the tuner isn't held.
         assertEquals("ls-x", elsewhere.sentTo("/LiveStreams/Close").single().query("liveStreamId"))
+    }
+
+    @Test
+    fun `a live channel left while it opens is closed when the server answers`() = runBlocking {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val answer = java.util.concurrent.CountDownLatch(1)
+        val closed = java.util.concurrent.CountDownLatch(1)
+        val fake = FakeServerHttp { req ->
+            when (req.url.encodedPath) {
+                "/Items/c1" -> 200 to """{"Id":"c1","Type":"TvChannel"}"""
+                "/Items/c1/PlaybackInfo" -> {
+                    asked.countDown()
+                    answer.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    200 to """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"live-src","LiveStreamId":"ls-late","SupportsDirectStream":true}]}"""
+                }
+                "/LiveStreams/Close" -> { closed.countDown(); 204 to "" }
+                else -> 404 to "{}"
+            }
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        val sources = launch(kotlinx.coroutines.Dispatchers.IO) { client.streamsForItem(account(), "c1") }
+        assertTrue(asked.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        // The viewer leaves Sources while the server is still opening the channel.
+        sources.cancel()
+        answer.countDown()
+        assertTrue("the late stream was never closed", closed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        sources.join()
+        assertEquals("ls-late", fake.sentTo("/LiveStreams/Close").single().query("liveStreamId"))
     }
 }

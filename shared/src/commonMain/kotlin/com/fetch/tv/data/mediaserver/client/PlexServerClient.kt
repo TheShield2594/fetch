@@ -215,8 +215,131 @@ class PlexServerClient(
             )
         }
 
-    override suspend fun streamsForItem(account: ServerAccount, itemId: String): List<ServerStream> =
-        metadata(account, itemId)?.let { streamsOf(account, it) }.orEmpty()
+    override suspend fun streamsForItem(account: ServerAccount, itemId: String): List<ServerStream> {
+        // A channel is tuned first: until then there is no stream to play.
+        PlexLiveChannelId.parse(itemId)?.let { return listOfNotNull(liveStream(account, itemId, it)) }
+        if (PlexLiveChannelId.isChannel(itemId)) return emptyList()
+        return metadata(account, itemId)?.let { streamsOf(account, it) }.orEmpty()
+    }
+
+    // --- Live TV, as on the Android TV ---
+
+    override suspend fun liveChannels(account: ServerAccount): List<ServerLiveChannel> =
+        dvrs(account).flatMap { dvr ->
+            PlexLiveTv.channels(dvr, lineupChannels(account, dvr)) { image(account, it, width = 300) }
+        }.distinctBy { it.itemId }.take(LIVE_CHANNEL_LIMIT)
+
+    override suspend fun livePrograms(account: ServerAccount, channelItemIds: List<String>, fromMs: Long, toMs: Long): List<ServerLiveProgram> {
+        val wanted = channelItemIds.mapNotNull(PlexLiveChannelId::parse).groupBy({ it.dvrKey }, { it.channelIdentifier })
+        if (wanted.isEmpty()) return emptyList()
+        val dvrs = dvrs(account).associateBy { it.key }
+        return wanted.flatMap { (dvrKey, channels) ->
+            val epg = dvrs[dvrKey]?.epgIdentifier?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
+            // The grid is the whole lineup for the window; Plex has no filter by channel, so it is narrowed here.
+            val grid = liveTv(
+                account,
+                "/${pathSegment(epg)}/grid",
+                mapOf(
+                    "type" to GUIDE_TYPES,
+                    "beginsAt<" to (toMs / 1_000L).toString(),
+                    "endsAt>" to (fromMs / 1_000L).toString()
+                )
+            ).metadata
+            PlexLiveTv.programs(dvrKey, grid, channels.toSet(), fromMs, toMs)
+        }
+    }
+
+    /** The server's DVRs; none (not an error) on a server without Live TV or that won't share it. */
+    private suspend fun dvrs(account: ServerAccount): List<PlexDvr> = try {
+        liveTv(account, "/livetv/dvrs").dvrs.filter { !it.key.isNullOrBlank() }
+    } catch (e: ServerException) {
+        if (e.status?.let { it in NO_LIVE_TV } == true) emptyList() else throw e
+    }
+
+    /**
+     * The channels of [dvr]'s guide lineup. Servers have answered at two routes over the years,
+     * so both are tried; a route that fails or comes back empty falls through to the next.
+     */
+    private suspend fun lineupChannels(account: ServerAccount, dvr: PlexDvr): List<PlexEpgChannel> {
+        val routes = listOfNotNull(
+            dvr.lineup?.takeIf { it.isNotBlank() }?.let { "/livetv/epg/channels" to mapOf("lineup" to it) },
+            dvr.epgIdentifier?.takeIf { it.isNotBlank() }?.let { "/${pathSegment(it)}/lineups/dvr/channels" to emptyMap() }
+        )
+        for ((path, query) in routes) {
+            val channels = try {
+                liveTv(account, path, query).channels
+            } catch (e: ServerAuthException) {
+                throw e
+            } catch (_: ServerException) {
+                emptyList()
+            }
+            if (channels.isNotEmpty()) return channels
+        }
+        return emptyList()
+    }
+
+    /**
+     * Tunes [channel] and streams the live session the server started through the universal
+     * transcoder as HLS; the stopped report ends that transcode, which frees the tuner. Null when
+     * the server tuned nothing (every tuner busy, or the channel gone).
+     */
+    private suspend fun liveStream(account: ServerAccount, itemId: String, channel: PlexLiveChannelId): ServerStream? {
+        val body = http.send(
+            LABEL,
+            "POST",
+            buildUrl(
+                account.address,
+                "/livetv/dvrs/${pathSegment(channel.dvrKey)}/channels/${pathSegment(channel.channelIdentifier)}/tune"
+            ),
+            headers(account.token)
+        ).body
+        val sessionPath = PlexLiveTv.tunedSessionPath(decode(PlexLiveTvResponse.serializer(), body.ifBlank { "{}" }).container)
+            ?: return null
+        val session = Uuid.random().toString()
+        val url = buildUrl(
+            account.address,
+            "/video/:/transcode/universal/start.m3u8",
+            mapOf(
+                "path" to sessionPath,
+                "mediaIndex" to "0",
+                "partIndex" to "0",
+                "protocol" to "hls",
+                "fastSeek" to "1",
+                "directPlay" to "0",
+                "directStream" to "1",
+                "directStreamAudio" to "1",
+                "videoQuality" to "100",
+                "maxVideoBitrate" to LIVE_MAX_VIDEO_KBPS,
+                "subtitles" to "none",
+                "session" to session,
+                "X-Plex-Session-Identifier" to session
+            ) + headers(account.token)
+        )
+        return ServerStream(
+            accountId = account.id,
+            itemId = itemId,
+            mediaSourceId = null,
+            url = url,
+            fileName = null,
+            sizeBytes = null,
+            width = null,
+            height = null,
+            videoCodec = null,
+            audioCodec = null,
+            audioChannels = null,
+            bitrate = null,
+            durationMs = null,
+            resumePositionMs = null,
+            liveStreamId = sessionPath,
+            playSessionId = session
+        )
+    }
+
+    private suspend fun liveTv(account: ServerAccount, path: String, query: Map<String, String?> = emptyMap()): PlexLiveTvContainer =
+        decode(
+            PlexLiveTvResponse.serializer(),
+            http.send(LABEL, "GET", buildUrl(account.address, path, query), headers(account.token)).body.ifBlank { "{}" }
+        ).container
 
     override fun transcodeUrl(account: ServerAccount, stream: ServerStream, maxBitrateKbps: Int): String? {
         val session = Uuid.random().toString()
@@ -449,6 +572,13 @@ class PlexServerClient(
     }
 
     override suspend fun reportPosition(account: ServerAccount, stream: ServerStream, positionMs: Long, stopped: Boolean): Boolean = bestEffort {
+        if (stream.liveStreamId != null) {
+            // Live TV keeps no position; ending the watch only has to end the tuner's transcode.
+            if (stopped) stream.playSessionId?.let { session ->
+                http.send(LABEL, "GET", buildUrl(account.address, "/video/:/transcode/universal/stop", mapOf("session" to session)), headers(account.token))
+            }
+            return@bestEffort
+        }
         http.send(
             LABEL,
             "GET",
@@ -542,6 +672,12 @@ class PlexServerClient(
         const val PROBE_TIMEOUT_MS = 4_000L
         const val TITLE_LOOKUP_LIMIT = 20
         const val MIN_TRANSCODE_KBPS = 300
+        /** Airings of episodes (4) and movies (1) in the guide grid. */
+        const val GUIDE_TYPES = "1,4"
+        /** A tuned channel is copied into HLS, not squeezed: the cap is the Android TV's. */
+        const val LIVE_MAX_VIDEO_KBPS = "200000"
+        /** Answers that mean "no Live TV here": no such route, or a shared user the owner didn't give it to. */
+        val NO_LIVE_TV = setOf(400, 403, 404, 501)
 
         /** On the LAN first, then direct over the internet, then plex.tv's relay; IPv4 before IPv6. */
         fun orderedConnections(connections: List<PlexConnection>): List<PlexConnection> =

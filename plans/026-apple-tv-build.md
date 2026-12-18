@@ -590,8 +590,19 @@ exists there.
 - Live TV, part 2 (Jellyfin and Emby): servers that answer with channels (asked as on the Android
   TV) are sources too; the shared client lists channels and the guide (`/LiveTv/Channels`,
   `/LiveTv/Programs`) and opens a channel through `PlaybackInfo` with `AutoOpenLiveStream`, and the
-  stop report closes it. Still to come: Plex live TV and recordings, an XMLTV guide, and changing
-  channel in the player.
+  stop report closes it.
+- Live TV, part 3 (Plex): the shared Plex client lists the DVRs' enabled lineup channels and the
+  EPG grid, and plays a channel by tuning it (`/livetv/dvrs/<dvr>/channels/<id>/tune`) and
+  streaming the tuned session through the universal transcoder; the stop report ends that
+  transcode. Ids are the Android TV's `livetv:<dvr>:<channel>`.
+- Live TV, part 4 (XMLTV): an XMLTV address per live addon (Settings › Live TV), read by a plain
+  scan in shared code (`domain/livetv/Xmltv.kt`, no regex or XML library) and matched to channels
+  as on the Android TV; gzipped files are unpacked with Foundation. A day of programmes is kept
+  for 6 h, and a failed read retried after 5 min.
+- Live TV, part 5 (changing channel): in the mpv player, left and right while a channel plays
+  step through the list it was picked from, wrapping at the ends; the old channel's player closes
+  (its server stream is let go) and the new one's best source plays. Still to come: Plex
+  recordings.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

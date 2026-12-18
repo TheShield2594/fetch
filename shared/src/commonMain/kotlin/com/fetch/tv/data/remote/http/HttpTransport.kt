@@ -44,3 +44,11 @@ class HttpResponse(val code: Int, val body: String, headers: Map<String, String>
 fun interface HttpTransport {
     suspend fun execute(request: HttpRequest): HttpResponse
 }
+
+/**
+ * A transport that can also hand over an answer's body as bytes, for files that aren't text (a
+ * gzipped XMLTV guide). Throws when the answer isn't a success or is longer than [maxBytes].
+ */
+interface ByteTransport {
+    suspend fun bytes(url: String, maxBytes: Int): ByteArray
+}

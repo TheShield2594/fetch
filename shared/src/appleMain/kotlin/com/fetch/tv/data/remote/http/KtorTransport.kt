@@ -4,20 +4,23 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 import io.ktor.utils.io.charsets.Charsets
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 
 /**
  * [HttpTransport] on Ktor's Darwin engine (NSURLSession). Any status is an answer, as on OkHttp.
  * Redirects are followed here, within the request's origin only ([HttpRedirects]).
  */
-class KtorTransport(private val client: HttpClient = defaultHttpClient()) : HttpTransport {
+class KtorTransport(private val client: HttpClient = defaultHttpClient()) : HttpTransport, ByteTransport {
     override suspend fun execute(request: HttpRequest): HttpResponse {
         var current = request
         repeat(HttpRedirects.MAX) {
@@ -27,6 +30,29 @@ class KtorTransport(private val client: HttpClient = defaultHttpClient()) : Http
         }
         return once(current)
     }
+
+    override suspend fun bytes(url: String, maxBytes: Int): ByteArray =
+        client.prepareGet(url).execute { response ->
+            val status = response.status.value
+            if (status !in 200..299) throw IllegalStateException("HTTP $status")
+            response.headers["Content-Length"]?.toLongOrNull()?.let { if (it > maxBytes) throw IllegalStateException("Too large") }
+            val channel = response.bodyAsChannel()
+            val chunks = mutableListOf<ByteArray>()
+            var total = 0
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = channel.readAvailable(buffer, 0, buffer.size)
+                if (read == -1) break
+                if (read == 0) continue
+                total += read
+                if (total > maxBytes) throw IllegalStateException("Too large")
+                chunks += buffer.copyOf(read)
+            }
+            val out = ByteArray(total)
+            var at = 0
+            chunks.forEach { it.copyInto(out, at); at += it.size }
+            out
+        }
 
     private suspend fun once(request: HttpRequest): HttpResponse =
         client.prepareRequest(request.url) {

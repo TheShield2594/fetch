@@ -11,6 +11,10 @@ import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
 import com.fetch.tv.domain.model.Video
 import com.fetch.tv.data.remote.http.HttpTransport
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -564,6 +568,22 @@ class MediaBrowserServerClient(
      * server has no tuner free or refuses.
      */
     private suspend fun liveStream(account: ServerAccount, item: MbItem): ServerStream? {
+        // The open runs to its answer even when the caller gives up while it is in flight (the
+        // viewer leaves Sources): the server may already hold a tuner for it, and only the answer
+        // names the stream to close. A caller that has gone gets nothing, and the stream is closed.
+        val caller = currentCoroutineContext()[Job]
+        return withContext(NonCancellable) {
+            val stream = openLiveStream(account, item)
+            if (caller?.isActive == false) {
+                stream?.liveStreamId?.let { closeLiveStream(account, it) }
+                null
+            } else {
+                stream
+            }
+        }
+    }
+
+    private suspend fun openLiveStream(account: ServerAccount, item: MbItem): ServerStream? {
         val request = MbPlaybackInfoRequest(userId = account.userId)
         val body = http.send(
             kind.label,

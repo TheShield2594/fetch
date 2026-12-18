@@ -367,6 +367,9 @@ final class AddonStore: ObservableObject {
     /// The open profile turned the Live TV tab on (Settings › Live TV).
     @Published private(set) var liveTvEnabled = false
 
+    /// The guide's channels as they were listed when one was played, for changing channel in the player.
+    var liveLineup: [LiveChannelSummary] = []
+
     /// Moves on when a media server turns out to have Live TV channels, or no longer has them.
     @Published private(set) var liveTvServersVersion = 0
 

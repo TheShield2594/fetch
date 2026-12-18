@@ -27,6 +27,8 @@ import com.fetch.tv.domain.filterrows.FilterRows
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
 import com.fetch.tv.domain.livetv.LiveTvAddons
+import com.fetch.tv.domain.livetv.XmltvGuide
+import com.fetch.tv.domain.livetv.XmltvParser
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -41,6 +43,8 @@ import com.fetch.tv.domain.model.RandomEpisodePicker
 import com.fetch.tv.domain.model.ShuffleSurface
 import com.fetch.tv.domain.model.requiresExtra
 import com.fetch.tv.domain.model.supportsExtra
+import com.fetch.tv.data.remote.http.ByteTransport
+import com.fetch.tv.data.remote.http.HttpRequest
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.data.remote.http.KtorTransport
 import com.fetch.tv.data.tmdb.TmdbCertifications
@@ -152,8 +156,10 @@ import com.fetch.tv.data.website.device.PairingOutcome
 import com.fetch.tv.data.website.device.PairingStep
 import com.fetch.tv.data.website.device.UnlockResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
@@ -163,6 +169,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -1359,6 +1366,31 @@ class FetchKit internal constructor(
 
     fun setLiveTvEnabled(on: Boolean): Boolean = editLiveTvPrefs { it.copy(enabled = on) }
 
+    /** The open profile's addons with live channels, each with the XMLTV guide set for it. */
+    fun liveTvGuideAddons(): List<LiveTvGuideAddonSummary> {
+        val urls = liveTvPrefs().xmltvUrls
+        return liveCatalogs().map { it.first }.distinctBy { it.baseUrl }.map { addon ->
+            LiveTvGuideAddonSummary(addon.baseUrl, addon.name, urls[addon.baseUrl])
+        }
+    }
+
+    /**
+     * Sets the XMLTV guide of the addon at [addonBaseUrl] to [url]; blank removes it. False when
+     * [url] isn't an http(s) address or the setting couldn't be saved. Its channels' guide is read again.
+     */
+    fun setLiveTvGuideUrl(addonBaseUrl: String, url: String): Boolean {
+        val value = url.trim()
+        if (value.isNotEmpty() && !isValidXmltvUrl(value)) return false
+        val saved = editLiveTvPrefs { prefs ->
+            prefs.copy(xmltvUrls = if (value.isEmpty()) prefs.xmltvUrls - addonBaseUrl else prefs.xmltvUrls + (addonBaseUrl to value))
+        }
+        if (saved) {
+            xmltvGuides.clear()
+            liveProgrammes.clear()
+        }
+        return saved
+    }
+
     /** The installed addons' live catalogs (of the `tv` type), in addon order. */
     private fun liveCatalogs(): List<Pair<Addon, CatalogDescriptor>> = installed.values.flatMap { addon ->
         addon.catalogs.filter(LiveTvAddons::isLiveCatalog).map { addon to it }
@@ -1552,6 +1584,49 @@ class FetchKit internal constructor(
         return channels
     }
 
+    /** XMLTV guides by address, with when they were read and the time they cover; a null guide is a failed read. */
+    private val xmltvGuides = HashMap<String, Triple<XmltvGuide?, Long, Long>>()
+    private val xmltvLock = Mutex()
+    private val guideHttp: HttpTransport = http
+    /** Where a guide file is parsed, off the main thread; tests set their own. */
+    internal var guideDispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    /**
+     * The XMLTV guide at [url], read once for a day of programmes and kept for [XMLTV_TTL_MS]; a
+     * failed read is retried after [XMLTV_RETRY_MS], not on every row. Gzipped files are unpacked.
+     */
+    private suspend fun xmltvGuide(url: String, at: Long): XmltvGuide? = xmltvLock.withLock {
+        xmltvGuides[url]?.takeIf { (guide, readAt, until) ->
+            if (guide == null) at - readAt < XMLTV_RETRY_MS else at - readAt < XMLTV_TTL_MS && until >= at + LIVE_SERVER_GUIDE_MS
+        }?.let { return@withLock it.first }
+        val until = at + XMLTV_KEEP_AHEAD_MS
+        val guide = try {
+            withTimeoutOrNull(XMLTV_TIMEOUT_MS) {
+                val text = xmltvText(url)
+                withContext(guideDispatcher) { XmltvParser.parse(text, at - XMLTV_KEEP_BEHIND_MS, until) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        xmltvGuides[url] = Triple(guide, at, until)
+        guide
+    }
+
+    /** The guide file's text: as bytes where the transport can, so a `.gz` file can be unpacked. */
+    private suspend fun xmltvText(url: String): String {
+        val transport = guideHttp
+        if (transport !is ByteTransport) {
+            val response = transport.execute(HttpRequest.get(url))
+            if (!response.isSuccessful) error("HTTP ${response.code}")
+            return response.body
+        }
+        val bytes = transport.bytes(url, XMLTV_MAX_DOWNLOAD)
+        val text = if (Gunzip.isGzip(bytes)) Gunzip.inflate(bytes, XMLTV_MAX_TEXT) ?: error("Unreadable gzip") else bytes
+        return text.decodeToString()
+    }
+
     /** Programmes read from channels' meta, by channel key, with when they were read. */
     private val liveProgrammes = HashMap<String, Pair<List<LiveProgramme>, Long>>()
 
@@ -1568,6 +1643,12 @@ class FetchKit internal constructor(
             ?: run {
                 val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
                     ?: return@run emptyList()
+                // The addon's XMLTV guide first, as on the Android TV; a channel it doesn't name falls back to the meta.
+                liveTvPrefs().xmltvUrls[owner.baseUrl]?.let { url -> xmltvGuide(url, at) }?.let { guide ->
+                    guide.match(channel.tvgId, channel.videoId, channel.name)?.let { id ->
+                        return@run guide.programmesFor(id).map { it.toProgramme(channelKey) }.also { liveProgrammes[channelKey] = it to at }
+                    }
+                }
                 if (!LiveTvAddons.servesMeta(owner, channel.type)) return@run emptyList()
                 val meta = try {
                     withTimeoutOrNull(LIVE_META_TIMEOUT_MS) { addons.meta(listOf(owner), channel.type, channel.videoId) }
@@ -4458,6 +4539,22 @@ class FetchKit internal constructor(
         const val LIVE_TV_FILE = DeviceAccount.LIVE_TV
 
         /** A channel's meta, for its programmes, is read again after this. */
+        const val XMLTV_TTL_MS = 6 * 60 * 60 * 1000L
+        const val XMLTV_RETRY_MS = 5 * 60 * 1000L
+        const val XMLTV_KEEP_BEHIND_MS = 60 * 60 * 1000L
+        const val XMLTV_KEEP_AHEAD_MS = 26 * 60 * 60 * 1000L
+        const val XMLTV_TIMEOUT_MS = 90_000L
+        /** The largest guide file fetched, and the most text one unpacks to. */
+        const val XMLTV_MAX_DOWNLOAD = 32 * 1024 * 1024
+        const val XMLTV_MAX_TEXT = 192 * 1024 * 1024
+
+        /** Whether [url] can be a guide address: an http(s) link, as the Android TV accepts. */
+        fun isValidXmltvUrl(url: String): Boolean {
+            val value = url.trim()
+            return (value.startsWith("https://", ignoreCase = true) || value.startsWith("http://", ignoreCase = true)) &&
+                value.length in 12..2048 && value.none { it.isWhitespace() }
+        }
+
         const val LIVE_META_TTL_MS = 30 * 60 * 1000L
         const val LIVE_META_TIMEOUT_MS = 10_000L
 

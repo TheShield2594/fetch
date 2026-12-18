@@ -19,6 +19,10 @@ struct EpisodePlayback: View {
     /// What to watch next, in the player's place.
     @State private var recommending: [PostPlaySummary]?
     @State private var finding: EpisodeSummary?
+    /// The Live TV channel whose source is being found, after a channel change in the player.
+    @State private var tuning: LiveChannelSummary?
+    /// What the failure is about, when not the next episode: the channel that couldn't be tuned.
+    @State private var failureTitle: String?
     @State private var failure: String?
     /// A kids profile's bedtime or daily limit stopped playback.
     @State private var blocked: ScreenTimeBlock?
@@ -62,6 +66,11 @@ struct EpisodePlayback: View {
                     ProgressView()
                     Text(tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)")).font(.title3)
                 }
+            } else if let tuning {
+                VStack(spacing: 24) {
+                    ProgressView()
+                    Text(tr("Finding a source for %@…", tuning.name)).font(.title3)
+                }
             } else if let blocked {
                 ScreenTimeLimitView(block: blocked, onExit: { dismiss() }) {
                     // Checked again before anything plays: the added time may not have been
@@ -77,7 +86,11 @@ struct EpisodePlayback: View {
                 }
             } else if let failure {
                 VStack(spacing: 24) {
-                    Text("Couldn't play the next episode").font(.title2.bold())
+                    if let failureTitle {
+                        Text(verbatim: failureTitle).font(.title2.bold())
+                    } else {
+                        Text("Couldn't play the next episode").font(.title2.bold())
+                    }
                     Text(tr(failure)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Back") { dismiss() }
                 }
@@ -85,7 +98,7 @@ struct EpisodePlayback: View {
             }
         }
         .onAppear {
-            if playing == nil && finding == nil && failure == nil && blocked == nil {
+            if playing == nil && finding == nil && tuning == nil && failure == nil && blocked == nil {
                 if let block = store.kit.screenTimeBlock() {
                     afterGrant = { open(videoId: videoId, title: title, stream: stream) }
                     blocked = block
@@ -173,6 +186,13 @@ struct EpisodePlayback: View {
         )
         extras.seasons = meta.seasons
         extras.isLive = live
+        let lineup = store.liveLineup
+        if live, lineup.count > 1, let index = lineup.firstIndex(where: { $0.videoId == videoId }) {
+            extras.zap = { step in
+                let target = lineup[((index + step) % lineup.count + lineup.count) % lineup.count]
+                Task { await tune(target, after: stream) }
+            }
+        }
         extras.close = { dismiss() }
         extras.switchSource = { source, position in
             // The player closes (saving where it got to and reporting the stop), then the other
@@ -274,6 +294,36 @@ struct EpisodePlayback: View {
             return
         }
         open(videoId: next.id, title: "\(meta.name) · S\(next.season) E\(next.episode) · \(next.title)", stream: source)
+    }
+
+    /// Closes the channel's player (its stream is let go), then finds [channel]'s sources and
+    /// plays the one Play best match would, as the Android TV's Channel Up and Down tune.
+    private func tune(_ channel: LiveChannelSummary, after previous: StreamSummary) async {
+        tuning = channel
+        playing = nil
+        var answers: [AddonStreams] = []
+        for await answer in store.kit.sources(type: channel.type, videoId: channel.videoId) {
+            answers.append(answer)
+        }
+        guard tuning?.key == channel.key else { return }
+        tuning = nil
+        if SleepTimer.shared.hasExpired {
+            SleepTimer.shared.set(nil)
+            dismiss()
+            return
+        }
+        if let block = store.kit.screenTimeBlock() {
+            afterGrant = { Task { await tune(channel, after: previous) } }
+            blocked = block
+            return
+        }
+        guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
+            failureTitle = channel.name
+            failure = tr("None of your addons had a source Fetch can play for %@.", channel.name)
+            return
+        }
+        open(videoId: channel.videoId, title: channel.name, stream: source)
+        playing?.extras.show(note: channel.name)
     }
 
     static func message(for block: ScreenTimeBlock) -> String {

@@ -1,9 +1,9 @@
 package com.fetch.desktop.servers
 
-import com.fetch.desktop.FilterRow
+import com.fetch.tv.domain.filterrows.FilterRow
 import com.fetch.desktop.FilterRowFilters
-import com.fetch.desktop.FilterRowSource
-import com.fetch.desktop.FilterRowsFile
+import com.fetch.tv.domain.filterrows.FilterRowSource
+import com.fetch.tv.domain.filterrows.FilterRowsFile
 import com.fetch.desktop.RowSort
 import com.fetch.desktop.RowWatched
 import com.fetch.desktop.filterRowsFile

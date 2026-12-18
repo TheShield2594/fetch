@@ -579,7 +579,11 @@ exists there.
   - Home gets "Recently added" for each picked library.
   - The servers' resume points join Continue Watching (`FetchKit.refreshServerResume`, the
     desktop's `WatchHistory.mergeRemote`), and View all browses a whole library.
-  - Not yet: the transcoding quality choice, library filter rows, and the servers' live TV.
+  - Filter rows (Settings › Filter rows): Home rows over a picked library (genre, years, watched,
+    lowest rating, order, filtered by the server) or a genre-taking addon catalog, placed after
+    their source's row, per profile on the device. The model and file format are shared with the
+    desktop (`domain/filterrows/FilterRows.kt`).
+  - Not yet: the transcoding quality choice (desktop only), and the servers' live TV.
 - Live TV, part 1 (addon channels): a Live TV tab, turned on in Settings, lists the `tv` catalogs'
   channels with what is on now and next from each channel's meta; shared rules in
   `domain/livetv/LiveTv.kt`. A channel played from it skips the watch hooks, as on the Android TV.

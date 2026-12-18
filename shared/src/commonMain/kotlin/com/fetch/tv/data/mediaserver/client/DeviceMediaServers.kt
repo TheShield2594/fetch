@@ -265,6 +265,20 @@ class DeviceMediaServers(
         return client(account.kind).browse(account, lib, start, limit).items
     }
 
+    /** A filter row's page of [libId], narrowed and sorted by the server; null when either is gone. */
+    suspend fun filtered(slot: Int, accountId: String, libId: String, filters: ServerRowFilters, start: Int, limit: Int): List<MetaPreview>? {
+        val account = enabled(slot).firstOrNull { it.id == accountId } ?: return null
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return null
+        return client(account.kind).filteredPage(account, lib, filters, start, limit).items
+    }
+
+    /** [libId]'s genres, for the filter row editor; none when it is gone. */
+    suspend fun genres(slot: Int, accountId: String, libId: String): List<String> {
+        val account = enabled(slot).firstOrNull { it.id == accountId } ?: return emptyList()
+        val lib = account.libraries.firstOrNull { it.id == libId } ?: return emptyList()
+        return client(account.kind).genres(account, lib)
+    }
+
     // --- Playback ---
 
     /**

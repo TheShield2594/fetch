@@ -303,8 +303,19 @@ What you were watching on your servers joins Continue Watching as Home opens (a 
 point wins when it is newer than this Apple TV's, as on the desktop), and **View all** under a
 library's row browses the whole library.
 
-Not yet on the Apple TV: a lower-quality (transcoded) choice for slow links, filter rows, and your
-servers' live TV.
+### Filter rows
+
+**Settings › Filter rows** builds Home rows of your own, as on the Android TV: "unwatched sci-fi
+from my Jellyfin". A row reads one of your servers' picked libraries, narrowed by genre, years,
+watched or not and a lowest rating, in the order you choose (the server does the filtering); or
+an addon catalog that takes a genre, which can only be narrowed by genre. A library's row shows
+after its "Recently added" row, an addon catalog's after that catalog's row, and **View all**
+under one browses the rest (a random order is one page, as the server shuffles each request).
+Each profile keeps its own rows on this Apple TV; they aren't synced, as they point at this
+device's servers and addons.
+
+Not yet on the Apple TV: a lower-quality (transcoded) choice for slow links (the desktop has one;
+the Android TV doesn't), and your servers' live TV.
 
 ## Live TV
 

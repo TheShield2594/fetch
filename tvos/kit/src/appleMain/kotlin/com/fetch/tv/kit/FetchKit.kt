@@ -21,6 +21,9 @@ import com.fetch.tv.data.history.remainingLabel
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.domain.model.Addon
+import com.fetch.tv.domain.filterrows.FilterRow
+import com.fetch.tv.domain.filterrows.FilterRowSource
+import com.fetch.tv.domain.filterrows.FilterRows
 import com.fetch.tv.domain.livetv.LiveChannel
 import com.fetch.tv.domain.livetv.LiveProgramme
 import com.fetch.tv.domain.livetv.LiveTvAddons
@@ -1250,8 +1253,10 @@ class FetchKit internal constructor(
     fun mediaServerRows(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
         val slot = currentSlot
         val limits = limits()
+        val filterRows = savedFilterRows(slot).filter { it.source is FilterRowSource.ServerLibrary }
         coroutineScope {
-            servers.enabled(slot).flatMap { account ->
+            val extras = filterRows.map { row -> async { filterRowRow(slot, row)?.let { row.source to it } } }
+            val latest = servers.enabled(slot).flatMap { account ->
                 account.libraries.filter { it.selected }.map { lib ->
                     async {
                         val items = try {
@@ -1270,6 +1275,7 @@ class FetchKit internal constructor(
                     }
                 }
             }.awaitAll().filterNotNull()
+            FilterRows.placed(latest, extras.awaitAll().filterNotNull(), ::sourceOfRow)
         }
     }
 
@@ -1466,6 +1472,145 @@ class FetchKit internal constructor(
         )
     }
 
+    // --- Filter rows ---
+
+    private fun filterRowsPath(slot: Int) = DeviceProfile.folderOf(slot) + FILTER_ROWS_FILE
+
+    /** The profile's filter rows, kept on this Apple TV, as the Android TV keeps them on each TV. */
+    private fun savedFilterRows(slot: Int = currentSlot): List<FilterRow> = FilterRows.decode(files.read(filterRowsPath(slot)))
+
+    /** What each source offered now is, with what the editor shows of it. */
+    private fun filterRowChoices(): List<Pair<FilterRowSource, FilterRowSourceOption>> {
+        val libraries = servers.enabled(currentSlot).flatMap { account ->
+            account.libraries.filter { it.selected }.map { lib ->
+                val source = FilterRowSource.ServerLibrary(account.id, lib.id)
+                source to FilterRowSourceOption(FilterRows.sourceKey(source), "${lib.name} · ${account.name}", isServer = true, genres = emptyList(), genreRequired = false)
+            }
+        }
+        val catalogs = installed.values.flatMap { addon ->
+            addon.catalogs
+                .filter { catalog ->
+                    !catalog.isSearchOnlyCatalog() &&
+                        catalog.supportsExtra(GENRE_EXTRA) &&
+                        catalog.extra.none { it.isRequired && !it.name.equals(GENRE_EXTRA, ignoreCase = true) }
+                }
+                .map { catalog ->
+                    val source = FilterRowSource.AddonCatalog(addon.id, catalog.apiType, catalog.id)
+                    val genres = catalog.extra.firstOrNull { it.name.equals(GENRE_EXTRA, ignoreCase = true) }?.options.orEmpty()
+                        .filterNot { it.isBlank() || it.trim().equals("none", ignoreCase = true) }
+                        .distinctBy { it.trim().lowercase() }
+                    source to FilterRowSourceOption(
+                        FilterRows.sourceKey(source),
+                        "${addon.displayName} · ${catalog.name} (${catalog.apiType})",
+                        isServer = false,
+                        genres = genres,
+                        genreRequired = catalog.requiresExtra(GENRE_EXTRA)
+                    )
+                }
+        }
+        return libraries + catalogs
+    }
+
+    /**
+     * What a filter row can read from, as the Android TV offers it: each picked library of the
+     * profile's servers, and each addon catalog that takes a genre and needs nothing else.
+     */
+    fun filterRowSources(): List<FilterRowSourceOption> = filterRowChoices().map { it.second }
+
+    /** The open profile's filter rows, in the order they were made, for Settings › Filter rows. */
+    fun filterRows(): List<FilterRowSummary> {
+        val labels = filterRowSources().associate { it.key to it.label }
+        return savedFilterRows().map { it.toSummary(labels) }
+    }
+
+    /** The genres a row of [sourceKey] can pick: an addon catalog's own, or as its server lists them. */
+    fun filterRowGenres(sourceKey: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
+        val (source, option) = filterRowChoices().firstOrNull { it.second.key == sourceKey } ?: error(FILTER_ROW_GONE)
+        if (source is FilterRowSource.ServerLibrary) servers.genres(currentSlot, source.accountId, source.libraryId) else option.genres
+    }
+
+    /**
+     * Saves filter row [id] (a new id adds one at the end): [title], or when blank its genre and
+     * source; numbers of 0 mean any, as in [FilterRowSummary]. An addon catalog keeps only the
+     * genre. False when the source is gone, a genre it needs is missing, or it couldn't be written.
+     */
+    fun saveFilterRow(
+        id: String,
+        title: String,
+        sourceKey: String,
+        genre: String?,
+        yearFrom: Int,
+        yearTo: Int,
+        watched: String,
+        minRating: Double,
+        sort: String,
+        descending: Boolean
+    ): Boolean {
+        val (source, option) = filterRowChoices().firstOrNull { it.second.key == sourceKey } ?: return false
+        val filters = filterRowFilters(genre, yearFrom, yearTo, watched, minRating, sort, descending)
+        val row = FilterRows.normalized(FilterRow(id, title, source, filters))
+        if (option.genreRequired && row.filters.genre == null) return false
+        val named = if (row.title.isNotEmpty()) row else row.copy(title = listOfNotNull(row.filters.genre, option.label).joinToString(" · "))
+        return writeFilterRows(FilterRows.saved(savedFilterRows(), named))
+    }
+
+    /** Deletes filter row [id]. False when it couldn't be written. */
+    fun removeFilterRow(id: String): Boolean = writeFilterRows(savedFilterRows().filterNot { it.id == id })
+
+    /** Writes the open profile's rows, read back to be sure they were kept. */
+    private fun writeFilterRows(rows: List<FilterRow>): Boolean {
+        val path = filterRowsPath(currentSlot)
+        val text = FilterRows.encode(rows)
+        return try {
+            files.write(path, text)
+            files.read(path) == text
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** A page of [row]'s titles from [skip]: the server narrows a library; an addon gets the genre. */
+    private suspend fun filterRowPage(slot: Int, row: FilterRow, skip: Int, limit: Int): List<com.fetch.tv.domain.model.MetaPreview> =
+        when (val source = row.source) {
+            is FilterRowSource.ServerLibrary ->
+                servers.filtered(slot, source.accountId, source.libraryId, row.filters, skip, limit) ?: error(FILTER_ROW_GONE)
+            is FilterRowSource.AddonCatalog -> {
+                val addon = installed[source.addonId] ?: error(FILTER_ROW_GONE)
+                val descriptor = addon.catalogs.firstOrNull { it.apiType == source.type && it.id == source.catalogId } ?: error(FILTER_ROW_GONE)
+                val base = descriptor.requiredBrowseExtraArgs() ?: emptyMap()
+                val genre = row.filters.genre
+                val extra = if (genre == null) base else base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to genre)
+                addons.catalog(addon, descriptor, skip = skip, extra = extra)
+            }
+        }
+
+    /** [row]'s Home row, or null when its source is gone, it failed or is slow, or it has nothing. */
+    private suspend fun filterRowRow(slot: Int, row: FilterRow): CatalogRow? {
+        val type = when (val source = row.source) {
+            is FilterRowSource.AddonCatalog -> source.type
+            is FilterRowSource.ServerLibrary -> servers.enabled(slot).firstOrNull { it.id == source.accountId }
+                ?.libraries?.firstOrNull { it.id == source.libraryId && it.selected }?.type ?: return null
+        }
+        val items = try {
+            withTimeoutOrNull(ROW_TIMEOUT_MS) { filterRowPage(slot, row, 0, FILTER_ROW_SIZE) }.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }.let { parental.filter(it, limits()) { item -> item.toRef() } }
+        if (items.isEmpty()) return null
+        return CatalogRow(CatalogSummary(FILTER_CATALOG, type, row.id, row.title), row.title, items.map { it.toSummary() })
+    }
+
+    /** The source a Home row reads, to place filter rows after it; none for a filter row itself. */
+    private fun sourceOfRow(row: CatalogRow): FilterRowSource? = when (row.catalog.addonId) {
+        FILTER_CATALOG -> null
+        SERVER_CATALOG -> row.catalog.id.split('|', limit = 2).takeIf { it.size == 2 }?.let { FilterRowSource.ServerLibrary(it[0], it[1]) }
+        else -> FilterRowSource.AddonCatalog(row.catalog.addonId, row.catalog.type, row.catalog.id)
+    }
+
     // --- Browsing ---
 
     /**
@@ -1476,7 +1621,10 @@ class FetchKit internal constructor(
      * replaces its own.
      */
     fun catalog(catalog: CatalogSummary, skip: Int, genre: String?, completion: (CatalogPage?, String?) -> Unit): FetchRequest = run(completion) {
-        val page = if (catalog.addonId == SERVER_CATALOG) {
+        val page = if (catalog.addonId == FILTER_CATALOG) {
+            val row = savedFilterRows().firstOrNull { it.id == catalog.id } ?: error(FILTER_ROW_GONE)
+            if (skip > 0 && FilterRows.isOnePage(row)) emptyList() else filterRowPage(currentSlot, row, skip, SERVER_PAGE)
+        } else if (catalog.addonId == SERVER_CATALOG) {
             val (accountId, libId) = catalog.id.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             servers.browse(currentSlot, accountId, libId, skip, SERVER_PAGE) ?: error("That library is no longer picked")
         } else {
@@ -1494,7 +1642,7 @@ class FetchKit internal constructor(
      */
     fun catalogGenres(catalog: CatalogSummary): CatalogGenres {
         val none = CatalogGenres(emptyList(), required = false, homeGenre = null)
-        if (catalog.addonId == SERVER_CATALOG) return none
+        if (catalog.addonId == SERVER_CATALOG || catalog.addonId == FILTER_CATALOG) return none
         val descriptor = runCatching { find(catalog).second }.getOrNull() ?: return none
         val extra = descriptor.extra.firstOrNull { it.name.equals(GENRE_EXTRA, ignoreCase = true) }
         val options = extra?.options.orEmpty()
@@ -1759,8 +1907,14 @@ class FetchKit internal constructor(
             layout = account.homeLayout(currentSlot)
         )
         val titles = arranged.associate { (row, title) -> row to title }
-        rows(arranged.map { it.first }, titles) { addon, descriptor ->
-            addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap())
+        val slot = currentSlot
+        val filterRows = savedFilterRows(slot).filter { it.source is FilterRowSource.AddonCatalog }
+        coroutineScope {
+            val extras = filterRows.map { row -> async { filterRowRow(slot, row)?.let { row.source to it } } }
+            val base = rows(arranged.map { it.first }, titles) { addon, descriptor ->
+                addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap())
+            }
+            FilterRows.placed(base, extras.awaitAll().filterNotNull(), ::sourceOfRow)
         }
     }
 
@@ -4107,6 +4261,18 @@ class FetchKit internal constructor(
         const val LIVE_META_TIMEOUT_MS = 10_000L
 
         const val LIVE_SOURCE_GONE = "This source is no longer available."
+
+        /** The [CatalogSummary.addonId] of a filter row's row: its id is the row's. */
+        const val FILTER_CATALOG = "filterrow"
+
+        /** Where a profile's filter rows are kept, in its folder. */
+        const val FILTER_ROWS_FILE = "filter-rows.json"
+
+        /** Titles in a filter row on Home, as many as a server's Recently added. */
+        const val FILTER_ROW_SIZE = 30
+
+        /** Shown where a filter row's library or catalog is gone (the Android TV's words). */
+        const val FILTER_ROW_GONE = "This row’s source is no longer available."
 
         /** Resume points read from each media server, as on the desktop. */
         const val SERVER_RESUME_LIMIT = 30

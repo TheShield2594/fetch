@@ -52,6 +52,11 @@ struct SettingsView: View {
                         : tr("Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website."))
                 }
                 HiddenTitlesSection()
+                Section {
+                    NavigationLink("Filter rows") { FilterRowsView() }
+                } footer: {
+                    Text("Build Home rows like \"unwatched sci-fi from my Jellyfin\"")
+                }
                 MediaServersSection()
                 Section {
                     Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))

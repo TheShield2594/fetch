@@ -1,5 +1,8 @@
 package com.fetch.desktop
 
+import com.fetch.tv.domain.filterrows.FilterRowsFile
+import com.fetch.tv.domain.filterrows.FilterRowSource
+import com.fetch.tv.domain.filterrows.FilterRow
 import com.fetch.tv.data.tracking.ScrobbleAction
 import com.fetch.tv.data.website.api.FetchWebsiteProgress
 import com.fetch.tv.data.website.api.FetchWebsiteException

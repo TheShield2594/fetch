@@ -845,8 +845,11 @@ struct MPVPlayer: View {
     /// touch surface, a tenth of the video (one to ten minutes).
     private func swipe(by fraction: Double) {
         guard !panelOpen, state.paused, state.duration > 0 else { return }
-        lastSwipeAt = Date()
-        swipeMoveOwed = true
+        // Only a swipe's first pan update owes a move command: later updates of the same swipe
+        // must not owe it again once the command has come.
+        let now = Date()
+        if now.timeIntervalSince(lastSwipeAt) >= 0.4 { swipeMoveOwed = true }
+        lastSwipeAt = now
         let span = min(max(state.duration / 10, 60), 600)
         let from = scrubTarget ?? state.position
         scrubTarget = min(max(from + fraction * span, 0), max(state.duration - 1, 0))

@@ -273,6 +273,12 @@ extension FetchKit {
         try await bridge { completion in self.moveLibraryList(source: source, id: id, up: up, completion: completion) }
     }
 
+    /// Saves Settings › Playback's switches in the profile's settings on the website.
+    func savePlayback(_ settings: PlaybackSettingsSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.savePlaybackSettings(summary: settings, completion: completion) }
+        return saved.boolValue
+    }
+
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }

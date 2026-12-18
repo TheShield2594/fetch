@@ -51,6 +51,11 @@ struct SettingsView: View {
                         ? tr("Profiles, addons, Home layout and watch progress follow your website. Continue Watching checks it every minute.")
                         : tr("Sign in to bring your profiles, addons, Home layout and watch progress from your Fetch website."))
                 }
+                if store.isPaired {
+                    Section {
+                        NavigationLink("Playback") { PlaybackSettingsView() }
+                    }
+                }
                 HiddenTitlesSection()
                 Section {
                     NavigationLink("Filter rows") { FilterRowsView() }

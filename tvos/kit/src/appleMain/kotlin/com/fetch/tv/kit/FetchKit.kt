@@ -2567,6 +2567,21 @@ class FetchKit internal constructor(
         PlayerExtrasSummary(autoPlayNextEpisode = it.autoPlayNextEpisode, countdownSeconds = it.countdownSeconds)
     }
 
+    /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
+    fun playbackSettings(): PlaybackSettingsSummary = playerExtrasSettings().toPlaybackSummary()
+
+    /**
+     * Saves Settings › Playback's switches in the profile's settings on the website, where the
+     * Android TV and the phone hub edit them too; the rest of its player settings are kept. True
+     * once saved; false while this Apple TV isn't signed in to the website, which keeps them.
+     */
+    fun savePlaybackSettings(summary: PlaybackSettingsSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { settings ->
+            SyncedPlayerExtras.with(settings, SyncedPlayerExtras.from(settings).with(summary))
+        }
+    }
+
     /**
      * Looks up [videoId]'s skippable parts and gives the player its rules for them (the Skip
      * button, what the profile skips automatically, when Up Next shows). Needs the title's page

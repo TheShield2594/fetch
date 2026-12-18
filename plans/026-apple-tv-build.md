@@ -555,9 +555,13 @@ exists there.
   - Sleep timer as on the Android TV (`SleepTimer` in `PlayerExtras.swift`).
   - mpv draws Skip and Up Next itself; AVPlayer uses `contextualActions` and
     `transportBarCustomMenuItems`.
-  - Not done: the skip and Up Next settings can't be changed on the Apple TV (change them on the
-    website or another device), marker submitting and "wrong marker" reports, the "Are you still
-    watching?" prompt, and preloading the next episode's sources.
+  - Settings › Playback (`PlaybackSettingsView.swift`) edits the profile's skip, Up Next,
+    autoplay, "Are you still watching?", post-play, best-match and ready-check switches on the
+    website (`SyncedPlayerExtras.with`, through `DeviceAccount.editSettings`), stored as the
+    Android TV stores them; its other player keys are kept.
+  - Not done: the Up Next threshold, the movie recommendation timing and Anime-Skip can't be
+    changed on the Apple TV (change them on another device), marker submitting and "wrong
+    marker" reports, and preloading the next episode's sources.
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.

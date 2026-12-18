@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
@@ -126,6 +128,36 @@ object SyncedPlayerExtras {
             bestMatchPreview = primitive(BEST_MATCH_PREVIEW_KEY)?.booleanOrNull ?: defaults.bestMatchPreview,
             readyCheck = primitive(READY_CHECK_KEY)?.booleanOrNull ?: defaults.readyCheck,
         )
+    }
+
+    /**
+     * [settings] with [extras]' switches written as the Android TV stores them (`player_settings`,
+     * each value with its type): the Skip button, what skips automatically, autoplay and its
+     * countdown, "Are you still watching?", post-play, the Play button's pick and the ready check.
+     * The Up Next threshold, the post-play timing, Anime-Skip and every other key are kept as
+     * they are.
+     */
+    fun with(settings: JsonObject, extras: PlayerExtrasSettings): JsonObject {
+        val features = settings["features"] as? JsonObject ?: JsonObject(emptyMap())
+        val player = features[PLAYER_FEATURE] as? JsonObject ?: JsonObject(emptyMap())
+        fun flag(value: Boolean) = buildJsonObject { put("type", "boolean"); put("value", value) }
+        fun number(value: Int) = buildJsonObject { put("type", "int"); put("value", value) }
+        val skipNames = autoSkipNames.filterValues { it in extras.autoSkip }.keys.sorted()
+        val edited = player + mapOf(
+            SKIP_BUTTON_KEY to flag(extras.skipButton),
+            AUTO_SKIP_KEY to buildJsonObject {
+                put("type", "string_set")
+                put("value", JsonArray(skipNames.map(::JsonPrimitive)))
+            },
+            AUTO_PLAY_NEXT_KEY to flag(extras.autoPlayNextEpisode),
+            COUNTDOWN_KEY to number(extras.countdownSeconds.coerceIn(MIN_COUNTDOWN_SECONDS, MAX_COUNTDOWN_SECONDS)),
+            STILL_WATCHING_KEY to flag(extras.stillWatching),
+            STILL_WATCHING_AFTER_KEY to number(extras.stillWatchingAfter.coerceIn(MIN_STILL_WATCHING_AFTER, MAX_STILL_WATCHING_AFTER)),
+            POST_PLAY_KEY to flag(extras.postPlay),
+            BEST_MATCH_PREVIEW_KEY to flag(extras.bestMatchPreview),
+            READY_CHECK_KEY to flag(extras.readyCheck),
+        )
+        return JsonObject(settings + ("features" to JsonObject(features + (PLAYER_FEATURE to JsonObject(edited)))))
     }
 
     /** As the Android TV stores them: in half steps, within [min] and [max]. */

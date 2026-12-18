@@ -3,10 +3,12 @@ package com.fetch.tv.kit
 import com.fetch.tv.core.player.Chapter
 import com.fetch.tv.core.player.ChapterRules
 import com.fetch.tv.core.player.FileSubtitle
+import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.player.SkipSegmentKind
 import com.fetch.tv.core.player.SubtitlePick
 import com.fetch.tv.core.player.SubtitlePicks
 import com.fetch.tv.core.player.SubtitlePreferences
+import com.fetch.tv.core.player.SyncedPlayerExtras
 import com.fetch.tv.data.remote.addon.SourcedSubtitle
 import com.fetch.tv.ui.util.languageCodeToName
 import com.fetch.tv.data.skip.PlaybackExtras
@@ -18,6 +20,70 @@ class PlayerExtrasSummary(
     val autoPlayNextEpisode: Boolean,
     /** How long the countdown runs, 3 to 15 seconds. */
     val countdownSeconds: Int,
+)
+
+/**
+ * The switches on Settings › Playback, as the profile's website settings hold them (the Android
+ * TV's defaults while unpaired). Saved with [FetchKit.savePlaybackSettings].
+ */
+data class PlaybackSettingsSummary(
+    /** The Skip button shows over intros, recaps and credits. */
+    val skipButton: Boolean,
+    val autoSkipIntro: Boolean,
+    val autoSkipRecap: Boolean,
+    /** An episode's ending. */
+    val autoSkipOutro: Boolean,
+    /** A movie's credits, keeping scenes after them. */
+    val autoSkipMovieCredits: Boolean,
+    val autoPlayNextEpisode: Boolean,
+    /** 3 to 15 seconds. */
+    val countdownSeconds: Int,
+    val stillWatching: Boolean,
+    /** 2 to 6 episodes. */
+    val stillWatchingAfter: Int,
+    val postPlay: Boolean,
+    val bestMatchPreview: Boolean,
+    val readyCheck: Boolean,
+) {
+    companion object {
+        const val MIN_COUNTDOWN_SECONDS = SyncedPlayerExtras.MIN_COUNTDOWN_SECONDS
+        const val MAX_COUNTDOWN_SECONDS = SyncedPlayerExtras.MAX_COUNTDOWN_SECONDS
+        const val MIN_STILL_WATCHING_AFTER = SyncedPlayerExtras.MIN_STILL_WATCHING_AFTER
+        const val MAX_STILL_WATCHING_AFTER = SyncedPlayerExtras.MAX_STILL_WATCHING_AFTER
+    }
+}
+
+internal fun PlayerExtrasSettings.toPlaybackSummary() = PlaybackSettingsSummary(
+    skipButton = skipButton,
+    autoSkipIntro = SkipSegmentKind.INTRO in autoSkip,
+    autoSkipRecap = SkipSegmentKind.RECAP in autoSkip,
+    autoSkipOutro = SkipSegmentKind.OUTRO in autoSkip,
+    autoSkipMovieCredits = SkipSegmentKind.MOVIE_CREDITS in autoSkip,
+    autoPlayNextEpisode = autoPlayNextEpisode,
+    countdownSeconds = countdownSeconds,
+    stillWatching = stillWatching,
+    stillWatchingAfter = stillWatchingAfter,
+    postPlay = postPlay,
+    bestMatchPreview = bestMatchPreview,
+    readyCheck = readyCheck,
+)
+
+/** These settings with [summary]'s switches; the rest (the Up Next threshold, Anime-Skip, …) as they are. */
+internal fun PlayerExtrasSettings.with(summary: PlaybackSettingsSummary) = copy(
+    skipButton = summary.skipButton,
+    autoSkip = buildSet {
+        if (summary.autoSkipIntro) add(SkipSegmentKind.INTRO)
+        if (summary.autoSkipRecap) add(SkipSegmentKind.RECAP)
+        if (summary.autoSkipOutro) add(SkipSegmentKind.OUTRO)
+        if (summary.autoSkipMovieCredits) add(SkipSegmentKind.MOVIE_CREDITS)
+    },
+    autoPlayNextEpisode = summary.autoPlayNextEpisode,
+    countdownSeconds = summary.countdownSeconds,
+    stillWatching = summary.stillWatching,
+    stillWatchingAfter = summary.stillWatchingAfter,
+    postPlay = summary.postPlay,
+    bestMatchPreview = summary.bestMatchPreview,
+    readyCheck = summary.readyCheck,
 )
 
 /**

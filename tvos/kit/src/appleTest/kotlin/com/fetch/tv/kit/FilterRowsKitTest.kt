@@ -36,7 +36,7 @@ class FilterRowsKitTest {
                 } else {
                     HttpResponse(200, """{"Items":[{"Id":"m1","Name":"The Matrix","Type":"Movie","ProviderIds":{"Imdb":"tt0133093"}}],"TotalRecordCount":1}""")
                 }
-                "/Genres" -> HttpResponse(200, """{"Items":[{"Name":"Sci-Fi"},{"Name":"Drama"}]}""")
+                "/Genres" -> HttpResponse(200, """{"Items":[{"Id":"g1","Name":"Sci-Fi"},{"Id":"g2","Name":"Drama"}]}""")
                 else -> HttpResponse(204, "")
             }
         }

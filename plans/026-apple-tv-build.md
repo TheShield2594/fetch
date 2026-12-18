@@ -815,9 +815,12 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   interested and blocked titles left out, a title with a backdrop first) and shows a card at the
   credits, after a post-credits scene, or at the movie threshold. Play and Details open the
   title's page in the tab beneath (Play starts it there, `Route.play`). MDBList's ratings show
-  under the facts (`PostPlayView.ratingsOf`, the profile's providers in its order). Not yet: the
-  trailer that plays by itself in the card, the post-play card's More like this source choice (Trakt or Simkl),
-  and the Simple profile switch (the Apple TV has no Simple profiles yet).
+  under the facts (`PostPlayView.ratingsOf`, the profile's providers in its order). With trailers
+  on (the synced trailer settings), the suggestion's trailer plays behind the card after five
+  seconds (`FetchKit.postPlayTrailerIds` and `postPlayTrailerDelayMs`, `PostPlayView.trailerOf`),
+  once: Next suggestion stops it and plays no more, as the Android TV's
+  `PostPlayRecommendationController` does. Not yet: the post-play card's More like this source
+  choice (Trakt or Simkl), and the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays

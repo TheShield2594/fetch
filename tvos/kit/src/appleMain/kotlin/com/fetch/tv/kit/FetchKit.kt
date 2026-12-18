@@ -2065,6 +2065,20 @@ class FetchKit internal constructor(
     }
 
     /**
+     * The trailers to try on the post-play screen for suggestion [id], best first: the Android
+     * TV's post-play trailer, which plays by itself [postPlayTrailerDelayMs] after the video ends
+     * when the profile's trailer autoplay (`trailer_enabled`) is on; none while it's off.
+     */
+    fun postPlayTrailerIds(type: String, id: String, completion: (List<String>?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!trailerAutoplay.enabled) return@run emptyList()
+        val key = if (metas[id] != null) id else loadMeta(type, id).id
+        trailerIdsOf(key)
+    }
+
+    /** The Android TV's countdown before the post-play trailer starts, in milliseconds. */
+    val postPlayTrailerDelayMs: Long get() = POST_PLAY_TRAILER_DELAY_MS
+
+    /**
      * Finds how to play the YouTube trailer [ytId] (from [MetaDetail.trailerIds]) in Apple's
      * player. [language] and [region] are this Apple TV's ("en", "US"): YouTube's answer, and
      * whether the trailer is blocked here, follow them. Never fails: a trailer that can't be
@@ -3927,6 +3941,8 @@ class FetchKit internal constructor(
         const val BEST_MATCH_FILE = "best-match.json"
         /** Focus resting on a card this long starts the hero's trailer lookup (Android waits for scrolling to stop). */
         const val HERO_TRAILER_SETTLE_MS = 1_200L
+        /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */
+        const val POST_PLAY_TRAILER_DELAY_MS = 5_000L
         const val DISCOVER_FILE = "discover.json"
         private const val CACHED_CHIP = "Cached"
 

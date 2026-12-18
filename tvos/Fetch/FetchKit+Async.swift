@@ -1,3 +1,4 @@
+import Foundation
 import FetchShared
 
 /// What went wrong in a FetchKit call: its message, ready to show.
@@ -128,6 +129,24 @@ extension FetchKit {
     /// The trailers to try behind Home's hero for a title; none while the hero trailer is off.
     func loadHeroTrailerIds(type: String, id: String) async throws -> [String] {
         try await bridge { completion in self.heroTrailerIds(type: type, id: id, completion: completion) }
+    }
+
+    func loadPostPlayTrailerIds(type: String, id: String) async throws -> [String] {
+        try await bridge { completion in self.postPlayTrailerIds(type: type, id: id, completion: completion) }
+    }
+
+    /// The first of [ids] YouTube lets this Apple TV play, as a URL for AVPlayer; nil when none.
+    func firstPlayableTrailer(_ ids: [String]) async -> URL? {
+        let language = Locale.current.language.languageCode?.identifier ?? "en"
+        let region = Locale.current.region?.identifier ?? "US"
+        for ytId in ids {
+            guard !Task.isCancelled else { return nil }
+            if let link = try? await loadTrailer(ytId: ytId, language: language, region: region).url,
+               let url = URL(string: link) {
+                return url
+            }
+        }
+        return nil
     }
 
     /// The addons' subtitles for one video, the profile's languages first.

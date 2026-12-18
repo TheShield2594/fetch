@@ -377,7 +377,8 @@ In both players:
   recommendations turns it off.
   Select opens the suggestions full screen (they open by themselves when the movie ends): Play
   starts the title from its page, Details opens the page, and Next suggestion steps through up to
-  four. Menu on the card keeps watching, and the movie then just ends.
+  four. Menu on the card keeps watching, and the movie then just ends. With trailers on, the
+  suggestion's trailer plays behind it after five seconds, once; Next suggestion stops it.
 - **Are you still watching?** After three episodes in a row play on their own (2 to 6, set on
   the website; off there turns it off), the episode plays to its end and then asks: Select plays
   the next one, Menu stops, and the player closes by itself after a minute. A kids profile's cap

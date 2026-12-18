@@ -1,3 +1,4 @@
+import AVKit
 import FetchShared
 import SwiftUI
 
@@ -656,9 +657,17 @@ struct PostPlayView: View {
     let close: () -> Void
     /// MDBList's ratings for a title (none when they're off), as the Android TV's post-play window shows them.
     var ratingsOf: (PostPlaySummary) async -> [RatingBadge] = { _ in [] }
+    /// The first suggestion's trailer to play by itself, or nil (trailer autoplay off, or none found).
+    var trailerOf: (PostPlaySummary) async -> URL? = { _ in nil }
+    /// How long the screen shows before that trailer starts (the Android TV's countdown).
+    var trailerDelay: Duration = .seconds(5)
 
     @State private var index = 0
     @State private var ratings: [String: [RatingBadge]] = [:]
+    /// The trailer playing behind the details, once it can play.
+    @State private var trailer: AVPlayer?
+    /// Off once a suggestion is changed or its trailer has played: it plays once, as on the Android TV.
+    @State private var trailerAllowed = true
     @FocusState private var playFocused: Bool
 
     var body: some View {
@@ -677,6 +686,28 @@ struct PostPlayView: View {
             guard !Task.isCancelled else { return }
             ratings[title.id] = found
         }
+        .task(id: index) { await playTrailer(of: title) }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { note in
+            guard let item = note.object as? AVPlayerItem, item === trailer?.currentItem else { return }
+            stopTrailer()
+        }
+        .onDisappear { stopTrailer() }
+    }
+
+    /// The suggestion's trailer, after the countdown, behind its details; once.
+    private func playTrailer(of title: PostPlaySummary) async {
+        guard trailerAllowed, trailer == nil else { return }
+        try? await Task.sleep(for: trailerDelay)
+        guard !Task.isCancelled, trailerAllowed, let url = await trailerOf(title), !Task.isCancelled, trailerAllowed else { return }
+        let player = AVPlayer(url: url)
+        player.play()
+        withAnimation(.easeInOut(duration: 0.6)) { trailer = player }
+    }
+
+    private func stopTrailer() {
+        trailer?.pause()
+        trailerAllowed = false
+        withAnimation(.easeInOut(duration: 0.6)) { trailer = nil }
     }
 
     private func backdrop(_ title: PostPlaySummary) -> some View {
@@ -686,6 +717,10 @@ struct PostPlayView: View {
                 image.resizable().aspectRatio(contentMode: .fill)
             } placeholder: {
                 Color.black
+            }
+            if let trailer {
+                TrailerVideoLayer(player: trailer)
+                    .transition(.opacity)
             }
             LinearGradient(colors: [.black.opacity(0.9), .black.opacity(0.2)], startPoint: .bottomLeading, endPoint: .topTrailing)
         }
@@ -741,6 +776,7 @@ struct PostPlayView: View {
             }
             if titles.count > 1 {
                 Button {
+                    stopTrailer()
                     withAnimation(.easeInOut(duration: 0.3)) { index = (index + 1) % titles.count }
                 } label: {
                     Label("Next suggestion", systemImage: "forward.end.fill")

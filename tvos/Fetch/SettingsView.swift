@@ -58,12 +58,15 @@ struct SettingsView: View {
                     Text("Build Home rows like \"unwatched sci-fi from my Jellyfin\"")
                 }
                 MediaServersSection()
-                Section {
-                    Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))
-                } footer: {
-                    Text(store.kit.liveTvSources().isEmpty
-                        ? tr("Shows as a tab once you add an addon with live TV channels.")
-                        : tr("Shows a Live TV tab, with a guide to your addons' live channels."))
+                // Not offered to a kids profile or one with an age limit, as on the Android TV.
+                if store.kit.liveTvAllowed() {
+                    Section {
+                        Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))
+                    } footer: {
+                        Text(store.kit.liveTvSources().isEmpty
+                            ? tr("Shows as a tab once you add an addon with live TV channels.")
+                            : tr("Shows a Live TV tab, with a guide to your addons' live channels."))
+                    }
                 }
                 TrackerSection(tracker: .trakt)
                 TrackerSection(tracker: .simkl)

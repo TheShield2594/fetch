@@ -778,7 +778,7 @@ class DeviceAccount(
 
     /** Deletes [slot]'s files; throws, before anything is recorded, when one of them stays. */
     private fun clearProfileFiles(slot: Int) {
-        listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS).map { DeviceProfile.folderOf(slot) + it }.forEach { path ->
+        listOf(ADDONS, HOME_LAYOUT, SETTINGS, PROGRESS, FILTER_ROWS, LIVE_TV).map { DeviceProfile.folderOf(slot) + it }.forEach { path ->
             files.write(path, null)
             check(files.read(path) == null) { "Couldn't remove $path for the profile the website replaced" }
         }
@@ -810,6 +810,13 @@ class DeviceAccount(
 
         /** Each profile's watch progress, the desktop's progress.json. */
         const val PROGRESS = "progress.json"
+
+        /**
+         * Choices kept only on this device, in the profile's folder: its filter rows and its Live TV
+         * choices. Cleared with the rest when another website profile takes the slot.
+         */
+        const val FILTER_ROWS = "filter-rows.json"
+        const val LIVE_TV = "live-tv.json"
 
         private const val SESSION_KEY = "website.session"
         private const val TOKEN_PREFIX = "website.profile-token."

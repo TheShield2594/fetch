@@ -329,7 +329,9 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
 - Select plays the channel through its sources, as a title would. A channel keeps no resume point,
   and isn't added to Continue Watching or sent to the website or your trackers.
 
-Each profile keeps its own choices. Not yet: live TV from your media servers, an XMLTV guide, and
+Each profile keeps its own choices. As on the Android TV, Live TV isn't offered to a kids profile
+or one with an age limit (channels carry no rating to check), and a kids profile's channel time
+still counts toward its day. Not yet: live TV from your media servers, an XMLTV guide, and
 changing channel from the player.
 
 ## Playing sources

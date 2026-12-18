@@ -51,7 +51,8 @@ struct LiveTvView: View {
             .fetchRoutes($path)
         }
         .task(id: "\(store.addonsVersion)-\(store.currentSlot)") { start() }
-        .task(id: "\(sourceKey)-\(filter)") { await load() }
+        // An addon sync can change a source's channels while its key and filter stay the same.
+        .task(id: "\(sourceKey)-\(filter)-\(store.addonsVersion)") { await load() }
     }
 
     /// The source (when there is more than one) and the filter.
@@ -147,13 +148,20 @@ struct LiveTvView: View {
             return
         }
         let key = sourceKey
+        let chosen = filter
         var genre: String?
-        if case .genre(let name) = filter { genre = name }
+        if case .genre(let name) = chosen { genre = name }
         loading = true
         error = nil
         defer { loading = false }
         do {
-            let list = try await store.kit.loadLiveTvChannels(sourceKey: key, genre: genre)
+            // Favourites are looked for in every genre a source needs, not only its first.
+            let list: LiveChannelList
+            if chosen == .favourites {
+                list = try await store.kit.loadLiveTvFavourites(sourceKey: key)
+            } else {
+                list = try await store.kit.loadLiveTvChannels(sourceKey: key, genre: genre)
+            }
             guard key == sourceKey else { return }
             channels = list.channels
             widened = list.genreWidened
@@ -227,8 +235,15 @@ private struct LiveChannelRow: View {
                 Label("Favourite", systemImage: "star.fill")
             }
         }
+        // Read again every minute while the row shows, so now and next move on with the clock;
+        // the kit keeps a channel's guide for half an hour, so this rarely asks the addon.
         .task(id: channel.key) {
-            programmes = (try? await store.kit.loadLiveTvProgrammes(channelKey: channel.key)) ?? []
+            while !Task.isCancelled {
+                if let loaded = try? await store.kit.loadLiveTvProgrammes(channelKey: channel.key) {
+                    programmes = loaded
+                }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
         }
     }
 

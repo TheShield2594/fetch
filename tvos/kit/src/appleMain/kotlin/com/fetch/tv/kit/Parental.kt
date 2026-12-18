@@ -35,6 +35,12 @@ internal class ProfileLimits(val restriction: ContentRestriction, val rules: Kid
     /** Whether any title can be hidden: an age limit, or "approved titles only". */
     val filters: Boolean get() = restriction.isRestricted || rules?.approvedTitlesOnly == true
 
+    /**
+     * Whether Live TV is offered: not to a kids profile or one with an age limit, as the Android
+     * TV's `isRestricted`. Channels carry no rating to check.
+     */
+    val allowsLiveTv: Boolean get() = rules == null && !restriction.isRestricted
+
     companion object {
         val None = ProfileLimits(ContentRestriction.Unrestricted, null)
 

@@ -97,8 +97,9 @@ struct EpisodePlayback: View {
     }
 
     /// A channel from Live TV: playing it isn't watching a title, so it keeps no resume point and
-    /// isn't recorded, scrobbled or queued, as the Android TV treats a channel from its guide.
-    private var isLive: Bool { store.kit.isLiveChannel(id: meta.id) }
+    /// isn't recorded, scrobbled or queued, as the Android TV treats a channel from its guide. Its
+    /// time still counts toward a kids profile's day.
+    private var isLive: Bool { store.kit.isLiveChannel(type: meta.type, id: meta.id) }
 
     private func player(for item: Playing) -> some View {
         let live = isLive
@@ -107,7 +108,9 @@ struct EpisodePlayback: View {
             title: item.title,
             resume: item.resumeAt ?? (live ? ResumePoint(seconds: 0, percent: 0) : store.kit.resumePoint(videoId: item.videoId)),
             onProgress: { position, duration in
-                if !live {
+                if live {
+                    store.kit.recordScreenTime(positionMs: position)
+                } else {
                     store.kit.recordProgress(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
                 }
                 // A kids profile set to stop at its limit stops now, not at the end of the title.
@@ -121,7 +124,11 @@ struct EpisodePlayback: View {
                 }
             },
             onPlayback: { event, position, duration in
-                guard !live else { return }
+                guard !live else {
+                    // Only the screen-time count hears a channel stop; nothing else is told.
+                    if case .stopped = event { store.kit.screenTimeStopped() }
+                    return
+                }
                 switch event {
                 case .started:
                     store.kit.playbackStarted(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)

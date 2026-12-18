@@ -336,6 +336,9 @@ class DeviceAccountTest {
         files.files["profiles/2/addons.json"] = """{"addons":[{"manifestUrl":"$CINEMETA"}]}"""
         files.files["profiles/2/progress.json"] = "{}"
         files.files["profiles/4/progress.json"] = "{}"
+        files.files["profiles/2/live-tv.json"] = """{"enabled":true,"favourites":["addon:x|ch1"]}"""
+        files.files["profiles/2/filter-rows.json"] = "{}"
+        files.files["profiles/1/live-tv.json"] = """{"enabled":true}"""
         val website = Website { method, path, _ ->
             when ("$method $path") {
                 "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"new","name":"New"}]}""")
@@ -353,6 +356,10 @@ class DeviceAccountTest {
         assertNull(files.files["profiles/2/addons.json"])
         assertNull(files.files["profiles/2/progress.json"])
         assertNull(files.files["profiles/4/progress.json"])
+        // Its device-only choices went too; the profile still in its slot keeps its own.
+        assertNull(files.files["profiles/2/live-tv.json"])
+        assertNull(files.files["profiles/2/filter-rows.json"])
+        assertEquals("""{"enabled":true}""", files.files["profiles/1/live-tv.json"])
     }
 
     @Test

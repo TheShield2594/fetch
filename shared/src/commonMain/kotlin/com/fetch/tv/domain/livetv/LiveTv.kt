@@ -62,6 +62,9 @@ object LiveTvAddons {
     const val GENRE_EXTRA = "genre"
     /** How many channels a catalog is paged up to, as on the Android TV. */
     const val MAX_CHANNELS = 2_000
+
+    /** Genres read, at most, to find a source's favourites when it can't be listed without one. */
+    const val MAX_FAVOURITE_GENRES = 30
     const val DEFAULT_PAGE_SIZE = 100
     /** A programme with no runtime and nothing after it is shown this long. */
     const val LAST_PROGRAMME_FALLBACK_MS = 30 * 60 * 1000L

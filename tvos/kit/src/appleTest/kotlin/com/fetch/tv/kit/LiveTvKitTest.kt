@@ -4,6 +4,7 @@ import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.AddonHttpResponse
 import com.fetch.tv.data.remote.addon.AddonTransport
 import com.fetch.tv.data.remote.http.HttpTransport
+import com.fetch.tv.data.website.device.DeviceProfile
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,8 @@ class LiveTvKitTest {
 
     private val manifest = """{"id":"org.example.iptv","version":"1.0.0","name":"IPTV","resources":["catalog","meta","stream"],"types":["tv","movie"],
         "catalogs":[
-          {"type":"tv","id":"channels","name":"Channels","extra":[{"name":"genre","options":["News","Sport"]},{"name":"skip"}]},
+          {"type":"tv","id":"channels","name":"Channels","extra":[{"name":"genre","options":["News","Sport"]}],"extraSupported":["genre","skip"]},
+          {"type":"tv","id":"countries","name":"Countries","extra":[{"name":"genre","isRequired":true,"options":["UK","US"]}]},
           {"type":"movie","id":"films","name":"Films"}
         ]}"""
 
@@ -31,6 +33,10 @@ class LiveTvKitTest {
                     url.endsWith("manifest.json") -> AddonHttpResponse(200, manifest)
                     url.endsWith("/catalog/tv/channels.json") -> AddonHttpResponse(200,
                         """{"metas":[{"id":"ch1","type":"tv","name":"One News","logo":"https://img.example/1.png"},{"id":"ch2","type":"tv","name":"Two Sport"}]}""")
+                    url.endsWith("/catalog/tv/countries/genre=UK.json") -> AddonHttpResponse(200,
+                        """{"metas":[{"id":"uk1","type":"tv","name":"UK One"}]}""")
+                    url.endsWith("/catalog/tv/countries/genre=US.json") -> AddonHttpResponse(200,
+                        """{"metas":[{"id":"us1","type":"tv","name":"US One"},{"id":"tt1","type":"tv","name":"Same id"}]}""")
                     url.endsWith("/catalog/tv/channels/genre=Sport.json") -> AddonHttpResponse(200,
                         """{"metas":[{"id":"ch2","type":"tv","name":"Two Sport"}]}""")
                     url.contains("/meta/tv/ch1.json") -> AddonHttpResponse(200,
@@ -61,9 +67,11 @@ class LiveTvKitTest {
     fun `only live catalogs are sources - with their genres`() {
         val scope = TestScope()
         val kit = install(scope, mutableListOf())
-        val source = kit.liveTvSources().single()
-        assertEquals(listOf("News", "Sport"), source.genres)
-        assertFalse(source.genreRequired)
+        val (byGenre, countries) = kit.liveTvSources()
+        assertEquals(listOf("News", "Sport"), byGenre.genres)
+        assertFalse(byGenre.genreRequired)
+        assertEquals(listOf("UK", "US"), countries.genres)
+        assertTrue(countries.genreRequired)
     }
 
     @Test
@@ -71,7 +79,7 @@ class LiveTvKitTest {
         val scope = TestScope()
         val asked = mutableListOf<String>()
         val kit = install(scope, asked)
-        val key = kit.liveTvSources().single().key
+        val key = kit.liveTvSources().first().key
 
         val all = channels(scope, kit, key, null)
         assertEquals(listOf("ch1", "ch2"), all.channels.map { it.videoId })
@@ -90,10 +98,12 @@ class LiveTvKitTest {
     fun `a listed channel is live - and its page comes from the catalog`() {
         val scope = TestScope()
         val kit = install(scope, mutableListOf())
-        assertFalse(kit.isLiveChannel("ch1"))
-        val channel = channels(scope, kit, kit.liveTvSources().single().key, null).channels.first()
-        assertTrue(kit.isLiveChannel("ch1"))
-        assertFalse(kit.isLiveChannel("tt1"))
+        assertFalse(kit.isLiveChannel("tv", "ch1"))
+        val channel = channels(scope, kit, kit.liveTvSources().first().key, null).channels.first()
+        assertTrue(kit.isLiveChannel("tv", "ch1"))
+        // A movie under the same id is still a movie.
+        assertFalse(kit.isLiveChannel("movie", "ch1"))
+        assertFalse(kit.isLiveChannel("tv", "tt1"))
         val page = assertNotNull(kit.liveChannelPage(channel.key))
         assertEquals("ch1", page.id)
         assertEquals("tv", page.type)
@@ -106,7 +116,7 @@ class LiveTvKitTest {
         val scope = TestScope()
         val asked = mutableListOf<String>()
         val kit = install(scope, asked)
-        val channel = channels(scope, kit, kit.liveTvSources().single().key, null).channels.first()
+        val channel = channels(scope, kit, kit.liveTvSources().first().key, null).channels.first()
 
         var guide: List<LiveProgrammeSummary>? = null
         kit.liveTvProgrammes(channel.key) { result, error -> assertNull(error); guide = result }
@@ -131,7 +141,7 @@ class LiveTvKitTest {
         val scope = TestScope()
         val files = MemoryFiles()
         val kit = install(scope, mutableListOf(), files)
-        val key = kit.liveTvSources().single().key
+        val key = kit.liveTvSources().first().key
         assertFalse(kit.liveTvEnabled())
 
         assertTrue(kit.setLiveTvEnabled(true))
@@ -147,5 +157,28 @@ class LiveTvKitTest {
         assertTrue(again.liveTvFavourites().isEmpty())
         assertTrue(again.setLiveTvGenre(key, null))
         assertNull(again.liveTvGenre(key))
+    }
+
+    @Test
+    fun `favourites are found in every genre a source needs`() {
+        val scope = TestScope()
+        val kit = install(scope, mutableListOf())
+        val countries = kit.liveTvSources().first { it.genreRequired }.key
+        // Listing without a genre reads only its first; a favourite from the second still shows.
+        assertEquals(listOf("uk1"), channels(scope, kit, countries, null).channels.map { it.videoId })
+        assertTrue(kit.toggleLiveTvFavourite("$countries|us1"))
+        var list: LiveChannelList? = null
+        kit.liveTvFavouriteChannels(countries) { result, error -> assertNull(error); list = result }
+        scope.testScheduler.advanceUntilIdle()
+        assertEquals(listOf("us1"), list!!.channels.map { it.videoId })
+        assertTrue(kit.isLiveChannel("tv", "us1"))
+    }
+
+    @Test
+    fun `live TV is not offered to a kids profile or one with an age limit`() {
+        assertTrue(ProfileLimits.of(DeviceProfile(slot = 1, name = "Me")).allowsLiveTv)
+        assertTrue(ProfileLimits.None.allowsLiveTv)
+        assertFalse(ProfileLimits.of(DeviceProfile(slot = 2, name = "Teen", maxRating = "TEENS")).allowsLiveTv)
+        assertFalse(ProfileLimits.of(DeviceProfile(slot = 3, name = "Kid", isKidsProfile = true)).allowsLiveTv)
     }
 }

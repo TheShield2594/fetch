@@ -28,6 +28,7 @@ object SpotlightRules {
 
     const val FEATURE = "layout_settings"
     const val HERO_KEY = "hero_section_enabled"
+    const val FULL_SCREEN_BACKDROP_KEY = "modern_hero_full_screen_backdrop"
 
     /** One title a row offers: its [key] (lowercase type and the id as given), and the art the hero would show. */
     data class Candidate<T>(val item: T, val key: String, val placeholder: Boolean, val hasBackdrop: Boolean, val hasLogo: Boolean)
@@ -56,9 +57,17 @@ object SpotlightRules {
     }
 
     /** The hero above Home's rows, as the profile's synced layout settings have it (on unless turned off). */
-    fun heroEnabled(settings: JsonObject): Boolean {
+    fun heroEnabled(settings: JsonObject): Boolean = flag(settings, HERO_KEY)
+
+    /**
+     * The hero's backdrop fills the whole screen behind the rows (on unless turned off); off, it
+     * fills the hero's band only, as the Android TV's `modern_hero_full_screen_backdrop`.
+     */
+    fun fullScreenBackdrop(settings: JsonObject): Boolean = flag(settings, FULL_SCREEN_BACKDROP_KEY)
+
+    private fun flag(settings: JsonObject, key: String): Boolean {
         val layout = (settings["features"] as? JsonObject)?.get(FEATURE) as? JsonObject
-        val value = (layout?.get(HERO_KEY) as? JsonObject)?.get("value") as? JsonPrimitive
+        val value = (layout?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
         return value?.booleanOrNull ?: true
     }
 }

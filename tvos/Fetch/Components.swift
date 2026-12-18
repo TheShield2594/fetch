@@ -101,11 +101,18 @@ struct RemoteImage: View {
 struct PosterRow<Item, Card: View>: View {
     let title: String
     let items: [Item]
+    /// A line under the title saying what the row is (Ready tonight's explainer).
+    var subtitle: String? = nil
     let card: (Item) -> Card
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(verbatim: title).font(.headline)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: title).font(.headline)
+                if let subtitle {
+                    Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in

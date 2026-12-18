@@ -56,6 +56,8 @@ Once signed in, as on the Android TV app:
   it, along with its age rating. With **Show on hero** on in the website's MDBList settings (and an
   MDBList key), MDBList's ratings show beside the age rating in place of the IMDb rating.
   **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
+  With **Full-screen hero backdrop** turned off there, the backdrop fills only the hero's band at
+  the top right instead of the whole screen.
   With the website's focused-card trailer setting on (it plays in the hero), the focused card's
   trailer plays behind the hero once focus rests on it, muted unless that setting turns sound on;
   it stops when focus moves or you leave Home.
@@ -66,7 +68,7 @@ Once signed in, as on the Android TV app:
 - **Ready tonight:** a green dot marks a Continue Watching card whose best source is a cached
   debrid copy found in the last day, so Play starts it at once. Watchlist movies (Trakt's, else
   MDBList's, else the website's) that are ready get a **Ready tonight** row under Continue
-  Watching. While Home is open, the Apple TV asks the addons about up to six titles at a time
+  Watching, with a line under its title saying what it is. While Home is open, the Apple TV asks the addons about up to six titles at a time
   in the background, each at most every twelve hours, so the picks stay fresh.
 - **Best match preview:** a title page names the file Play starts under its buttons ("4K · DV ·
   Atmos · Cached"). A pick found in the last day shows at once; otherwise the page asks the

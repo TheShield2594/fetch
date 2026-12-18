@@ -74,8 +74,28 @@ struct HeroBackdrop: View {
     let title: HeroTitle?
     /// The focused title's trailer, over the picture once it plays.
     var trailer: AVPlayer? = nil
+    /// Behind the whole screen; false keeps it to the hero's band, top right (the Android TV's
+    /// full-screen hero backdrop switch).
+    var fullScreen = true
 
     var body: some View {
+        GeometryReader { geometry in
+            Color.black
+                .overlay(alignment: .topTrailing) {
+                    media
+                        .frame(width: fullScreen ? geometry.size.width : geometry.size.width * Self.bandWidth,
+                               height: fullScreen ? geometry.size.height : geometry.size.height * Self.bandHeight)
+                        .clipped()
+                }
+        }
+        .ignoresSafeArea()
+    }
+
+    /// The Android TV's hero media width (0.72 of the screen) and, about, its band's height.
+    private static let bandWidth: CGFloat = 0.72
+    private static let bandHeight: CGFloat = 0.55
+
+    private var media: some View {
         // Overlays, so the picture (filling, not fitting) never sizes the screen.
         Color.black
             .overlay {
@@ -100,7 +120,6 @@ struct HeroBackdrop: View {
             }
             .clipped()
             .animation(.easeInOut(duration: 0.4), value: title?.background)
-            .ignoresSafeArea()
     }
 }
 

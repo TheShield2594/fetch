@@ -56,4 +56,12 @@ class SpotlightRulesTest {
         assertFalse(SpotlightRules.heroEnabled(settings("""{"features":{"layout_settings":{"hero_section_enabled":{"value":false}}}}""")))
         assertTrue(SpotlightRules.heroEnabled(settings("""{"features":{"layout_settings":{"hero_section_enabled":{"value":true}}}}""")))
     }
+
+    @Test
+    fun `the hero backdrop fills the screen unless the website turns it off`() {
+        fun settings(json: String) = Json.parseToJsonElement(json) as JsonObject
+        assertTrue(SpotlightRules.fullScreenBackdrop(settings("{}")))
+        assertFalse(SpotlightRules.fullScreenBackdrop(settings("""{"features":{"layout_settings":{"modern_hero_full_screen_backdrop":{"value":false}}}}""")))
+        assertTrue(SpotlightRules.fullScreenBackdrop(settings("""{"features":{"layout_settings":{"hero_section_enabled":{"value":false}}}}""")))
+    }
 }

@@ -655,8 +655,7 @@ struct MPVPlayer: View {
 
     private func shiftAudio(byMs step: Int) {
         // From the output playing now, read afresh: the route may have changed since the last notice.
-        deviceAudioDelayMs = AudioDelay.clamped(AudioDelay.device + step)
-        AudioDelay.device = deviceAudioDelayMs
+        deviceAudioDelayMs = AudioDelay.shifted(by: step)
         state.controller?.setAudioDelay(ms: deviceAudioDelayMs + streamAudioDelayMs)
     }
 
@@ -967,19 +966,31 @@ enum AudioDelay {
     private static let key = "mpvAudioDelayMs"
     private static let byOutputKey = "\(key).byOutput"
 
-    static var device: Int {
-        // An output not given its own yet keeps the one delay kept before.
-        get { clamped(currentOutput.flatMap { byOutput[$0] } ?? UserDefaults.standard.integer(forKey: key)) }
-        set {
-            let value = clamped(newValue)
-            guard let output = currentOutput else {
-                UserDefaults.standard.set(value, forKey: key)
-                return
-            }
-            var saved = byOutput
-            saved[output] = value
-            UserDefaults.standard.set(saved, forKey: byOutputKey)
+    /// The delay of the output playing now.
+    static var device: Int { delay(for: currentOutput) }
+
+    /// [step] ms added to the delay of the output playing now, and saved to that same output (looked
+    /// up once, so a route change meanwhile can't move one output's delay onto another): the new delay.
+    static func shifted(by step: Int) -> Int {
+        let output = currentOutput
+        let value = clamped(delay(for: output) + step)
+        save(value, for: output)
+        return value
+    }
+
+    /// An output not given its own yet, or none known, keeps the one delay kept before.
+    private static func delay(for output: String?) -> Int {
+        clamped(output.flatMap { byOutput[$0] } ?? UserDefaults.standard.integer(forKey: key))
+    }
+
+    private static func save(_ value: Int, for output: String?) {
+        guard let output else {
+            UserDefaults.standard.set(value, forKey: key)
+            return
         }
+        var saved = byOutput
+        saved[output] = value
+        UserDefaults.standard.set(saved, forKey: byOutputKey)
     }
 
     private static var byOutput: [String: Int] {

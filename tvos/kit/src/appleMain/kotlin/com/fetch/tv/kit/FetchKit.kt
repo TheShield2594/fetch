@@ -3315,6 +3315,7 @@ class FetchKit internal constructor(
             imdbRating = meta?.imdbRating?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) },
             reasonKind = candidate.reasonKind,
             reasonName = candidate.reasonName,
+            imdbId = imdbAlias ?: (meta?.id ?: c.id).takeIf { it.startsWith("tt") },
         )
         return PostPlayFound(summary, listOfNotNull(summary.id, c.id, imdbAlias).distinct())
     }

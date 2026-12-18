@@ -51,7 +51,7 @@ struct EpisodePlayback: View {
                     .id(playing.id)
             } else if let recommending {
                 PostPlayView(titles: recommending, open: { title, play in openRecommended(title, play: play) }, close: { dismiss() },
-                             ratingsOf: { [kit = store.kit] title in (try? await kit.loadRatings(type: title.type, id: title.id)) ?? [] })
+                             ratingsOf: { [kit = store.kit] title in (try? await kit.loadRatings(type: title.type, id: title.imdbId ?? title.id)) ?? [] })
             } else if let finding {
                 VStack(spacing: 24) {
                     ProgressView()

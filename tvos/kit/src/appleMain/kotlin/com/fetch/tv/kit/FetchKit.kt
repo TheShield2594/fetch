@@ -1756,6 +1756,31 @@ class FetchKit internal constructor(
     fun liveRecordingPage(id: String): MetaDetail? {
         if (!liveTvAllowed()) return null
         val recording = liveRecordings[id] ?: return null
+        // Kept as a movie, as a title's page keeps one, so playback can save its resume point
+        // and Continue Watching can show it (targetFor); a page already opened stays as it is.
+        metas.getOrPut(recording.id) {
+            Meta(
+                id = recording.id,
+                type = ContentType.MOVIE,
+                name = recording.name,
+                poster = recording.image,
+                posterShape = PosterShape.POSTER,
+                background = recording.image,
+                logo = null,
+                description = recording.overview,
+                releaseInfo = null,
+                imdbRating = null,
+                genres = emptyList(),
+                runtime = null,
+                director = emptyList(),
+                cast = emptyList(),
+                videos = emptyList(),
+                country = null,
+                awards = null,
+                language = null,
+                links = emptyList(),
+            )
+        }
         return MetaDetail(
             id = recording.id,
             type = RECORDING_TYPE,
@@ -4349,6 +4374,9 @@ class FetchKit internal constructor(
         }
         update(merged)
     }
+
+    /** For tests: whether playback of [videoId] in [contentId] would be saved. */
+    internal fun hasPlaybackTarget(contentId: String, videoId: String): Boolean = targetFor(contentId, videoId) != null
 
     private fun targetFor(contentId: String, videoId: String): PlaybackTarget? {
         val meta = metas[contentId] ?: return null

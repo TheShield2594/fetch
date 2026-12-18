@@ -154,6 +154,8 @@ class LiveTvServersTest {
         assertEquals("movie", page.type)
         assertEquals(recording.id, page.id)
         assertTrue(recording.id.contains(account.id))
+        // Kept for playback, so its resume point is saved.
+        assertTrue(kit.hasPlaybackTarget(recording.id, recording.id))
         assertNull(kit.liveRecordingPage("srv1:other:r9"))
     }
 }

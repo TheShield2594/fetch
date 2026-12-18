@@ -427,4 +427,110 @@ class MediaBrowserServerClientTest {
         val offline = MediaBrowserServerClient(ServerKind.JELLYFIN, FakeServerHttp { null }.transport, testClient("dev-1"))
         assertFalse(offline.markPlayed(account(), stream))
     }
+
+    @Test
+    fun `live channels list with their number and logo`() = runBlocking {
+        val fake = FakeServerHttp { req ->
+            if (req.url.encodedPath == "/LiveTv/Channels") {
+                200 to """{"Items":[
+                    {"Id":"c1","Name":"BBC One","Type":"TvChannel","ChannelNumber":"101","ImageTags":{"Primary":"t1"}},
+                    {"Id":"c2","Name":"","Type":"TvChannel","ChannelNumber":"102"}]}"""
+            } else 404 to "{}"
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        val channels = client.liveChannels(account())
+
+        assertEquals(listOf("c1" to "BBC One", "c2" to "102"), channels.map { it.itemId to it.name })
+        assertEquals("101", channels[0].number)
+        assertTrue(channels[0].logo!!.startsWith("http://den:8096/Items/c1/Images/Primary?tag=t1"))
+        assertNull(channels[1].logo)
+        val sent = fake.sentTo("/LiveTv/Channels").single()
+        assertEquals("u1", sent.query("userId"))
+        assertEquals(LIVE_CHANNEL_LIMIT.toString(), sent.query("limit"))
+    }
+
+    @Test
+    fun `live programmes are read for the window and skip ones without times`() = runBlocking {
+        val fake = FakeServerHttp { req ->
+            if (req.url.encodedPath == "/LiveTv/Programs") {
+                200 to """{"Items":[
+                    {"Id":"p2","Name":"Later","ChannelId":"c1","StartDate":"2026-12-18T06:00:00.0000000Z","EndDate":"2026-12-18T07:00:00.0000000Z"},
+                    {"Id":"p1","Name":"News","ChannelId":"c1","Overview":"Headlines","EpisodeTitle":"Morning",
+                      "StartDate":"2026-12-18T05:00:00.0000000Z","EndDate":"2026-12-18T06:00:00.0000000Z"},
+                    {"Id":"p3","Name":"No times","ChannelId":"c1"},
+                    {"Id":"p4","Name":"Backwards","ChannelId":"c1","StartDate":"2026-12-18T08:00:00Z","EndDate":"2026-12-18T07:00:00Z"}]}"""
+            } else 404 to "{}"
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        val from = 1_797_570_000_000L
+        val programmes = client.livePrograms(account(), listOf("c1", "c1"), from, from + 3_600_000L)
+
+        assertEquals(listOf("News", "Later"), programmes.map { it.title })
+        assertEquals("Headlines", programmes[0].overview)
+        assertEquals("Morning", programmes[0].episodeTitle)
+        assertEquals(programmes[0].endMs, programmes[1].startMs)
+        val sent = fake.sentTo("/LiveTv/Programs").single()
+        assertEquals("c1", sent.query("channelIds"))
+        assertEquals("2026-12-18T05:00:00Z", sent.query("minEndDate"))
+        assertTrue(client.livePrograms(account(), emptyList(), from, from + 1).isEmpty())
+    }
+
+    @Test
+    fun `a live channel opens its stream and the stop closes it`() = runBlocking {
+        val fake = FakeServerHttp { req ->
+            when (req.url.encodedPath) {
+                "/Items/c1" -> 200 to """{"Id":"c1","Name":"BBC One","Type":"TvChannel","MediaSources":[{"Id":"tuner"}]}"""
+                "/Items/c1/PlaybackInfo" -> 200 to """{"PlaySessionId":"ps-1","MediaSources":[
+                    {"Id":"live-src","LiveStreamId":"ls-9","SupportsDirectStream":true}]}"""
+                else -> 204 to ""
+            }
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        val stream = client.streamsForItem(account(), "c1").single()
+
+        val url = stream.url.toHttpUrl()
+        assertEquals("/Videos/c1/stream", url.encodedPath)
+        assertEquals("ls-9", url.queryParameter("liveStreamId"))
+        assertEquals("ps-1", url.queryParameter("playSessionId"))
+        assertEquals("live-src", url.queryParameter("mediaSourceId"))
+        assertEquals("tok-1", url.queryParameter("api_key"))
+        assertEquals("ls-9", stream.liveStreamId)
+        assertNull(stream.durationMs)
+        val open = fake.sentTo("/Items/c1/PlaybackInfo").single()
+        assertEquals("POST", open.request.method)
+        assertTrue(open.body.contains("\"AutoOpenLiveStream\":true"))
+
+        assertTrue(client.reportPosition(account(), stream, 60_000L, stopped = true))
+        val stopped = fake.sentTo("/Sessions/Playing/Stopped").single()
+        assertTrue(stopped.body.contains("\"LiveStreamId\":\"ls-9\""))
+        assertTrue(stopped.body.contains("\"PlaySessionId\":\"ps-1\""))
+    }
+
+    @Test
+    fun `a live channel the server can't open has no stream`() = runBlocking {
+        val fake = FakeServerHttp { req ->
+            when (req.url.encodedPath) {
+                "/Items/c1" -> 200 to """{"Id":"c1","Type":"TvChannel"}"""
+                "/Items/c1/PlaybackInfo" -> 200 to """{"ErrorCode":"NoCompatibleStream"}"""
+                else -> 404 to "{}"
+            }
+        }
+        val client = MediaBrowserServerClient(ServerKind.JELLYFIN, fake.transport, testClient("dev-1"))
+        try {
+            client.streamsForItem(account(), "c1")
+            fail("expected ServerException")
+        } catch (e: ServerException) {
+            assertTrue(e.message!!, e.message!!.contains("NoCompatibleStream"))
+        }
+        // A transcoding path on another host is never given the token.
+        val elsewhere = FakeServerHttp { req ->
+            when (req.url.encodedPath) {
+                "/Items/c1" -> 200 to """{"Id":"c1","Type":"TvChannel"}"""
+                "/Items/c1/PlaybackInfo" -> 200 to """{"MediaSources":[{"Id":"s","TranscodingUrl":"https://evil.example/x.m3u8"}]}"""
+                else -> 404 to "{}"
+            }
+        }
+        val other = MediaBrowserServerClient(ServerKind.JELLYFIN, elsewhere.transport, testClient("dev-1"))
+        assertTrue(other.streamsForItem(account(), "c1").isEmpty())
+    }
 }

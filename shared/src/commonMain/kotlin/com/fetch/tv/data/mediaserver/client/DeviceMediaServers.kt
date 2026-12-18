@@ -292,7 +292,10 @@ class DeviceMediaServers(
         val client = client(account.kind)
         // The player has closed either way, so the server's playback session ends too.
         client.reportPosition(account, stream, positionMs, stopped = true)
-        if (durationMs > 0 && WatchProgress.isFinishedAt(positionMs, durationMs, null)) client.markPlayed(account, stream)
+        // A Live TV channel is never "watched": the stop only closes its stream on the server.
+        if (stream.liveStreamId == null && durationMs > 0 && WatchProgress.isFinishedAt(positionMs, durationMs, null)) {
+            client.markPlayed(account, stream)
+        }
         return true
     }
 

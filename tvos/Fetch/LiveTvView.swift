@@ -2,7 +2,7 @@ import FetchShared
 import SwiftUI
 
 /// The Live TV tab, as the Android TV's guide: the live channels of the profile's addons (their
-/// `tv` catalogs), one source at a time, narrowed by the catalog's genres or to the profile's
+/// `tv` catalogs) and of its Jellyfin and Emby servers, one source at a time, narrowed by the catalog's genres or to the profile's
 /// favourites, with what's on now and next where the addon says. Selecting a channel lists its
 /// sources; hold OK on one to make it a favourite. Playing a channel isn't watching a title: it
 /// leaves no resume point and isn't scrobbled.
@@ -50,7 +50,7 @@ struct LiveTvView: View {
             .navigationTitle("Live TV")
             .fetchRoutes($path)
         }
-        .task(id: "\(store.addonsVersion)-\(store.currentSlot)") { start() }
+        .task(id: "\(store.addonsVersion)-\(store.liveTvServersVersion)-\(store.currentSlot)") { start() }
         // An addon sync can change a source's channels while its key and filter stay the same.
         .task(id: "\(sourceKey)-\(filter)-\(store.addonsVersion)") { await load() }
     }

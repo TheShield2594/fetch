@@ -125,8 +125,14 @@ struct EpisodePlayback: View {
             },
             onPlayback: { event, position, duration in
                 guard !live else {
-                    // Only the screen-time count hears a channel stop; nothing else is told.
-                    if case .stopped = event { store.kit.screenTimeStopped() }
+                    // Only the screen-time count hears a channel stop, and a media server's
+                    // channel, so the server closes its stream (it isn't marked watched).
+                    if case .stopped = event {
+                        store.kit.screenTimeStopped()
+                        if let url = item.stream.url {
+                            store.kit.reportToMediaServer(streamUrl: url, positionMs: position, durationMs: duration)
+                        }
+                    }
                     return
                 }
                 switch event {

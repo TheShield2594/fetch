@@ -1,5 +1,6 @@
 package com.fetch.tv.data.mediaserver.client
 
+import com.fetch.tv.core.util.epochMillisToIsoInstant
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.isAtLeastVersion
 import com.fetch.tv.data.mediaserver.normalizeServerAddress
@@ -221,6 +222,7 @@ class MediaBrowserServerClient(
 
     override suspend fun streamsForItem(account: ServerAccount, itemId: String): List<ServerStream> {
         val item = orNullIfMissing { item(account, itemId) } ?: return emptyList()
+        if (item.isLiveChannel) return listOfNotNull(liveStream(account, item))
         return streamsOf(account, item)
     }
 
@@ -488,7 +490,10 @@ class MediaBrowserServerClient(
             itemId = stream.itemId,
             mediaSourceId = stream.mediaSourceId,
             positionTicks = positionMs.coerceAtLeast(0L) * TICKS_PER_MS,
-            eventName = if (stopped) null else "TimeUpdate"
+            eventName = if (stopped) null else "TimeUpdate",
+            // A live channel's stream is closed on the server when its playback stops.
+            liveStreamId = stream.liveStreamId,
+            playSessionId = stream.playSessionId
         )
         val path = if (stopped) "/Sessions/Playing/Stopped" else "/Sessions/Playing/Progress"
         http.send(
@@ -497,6 +502,120 @@ class MediaBrowserServerClient(
             buildUrl(account.address + apiPath, path),
             headers(account.token),
             serverJson.encodeToString(MbPlaybackReport.serializer(), report)
+        )
+    }
+
+    // --- Live TV: Jellyfin and Emby share these routes. ---
+
+    override suspend fun liveChannels(account: ServerAccount): List<ServerLiveChannel> {
+        val root = account.address + apiPath
+        return get(
+            account,
+            "/LiveTv/Channels",
+            mapOf(
+                "userId" to account.userId,
+                "enableImageTypes" to "Primary",
+                "imageTypeLimit" to "1",
+                "enableTotalRecordCount" to "false",
+                "limit" to LIVE_CHANNEL_LIMIT.toString()
+            ),
+            MbItems.serializer()
+        ).items.map { item ->
+            val number = item.channelNumber?.takeIf { it.isNotBlank() }
+            ServerLiveChannel(
+                itemId = item.id,
+                name = item.name?.takeIf { it.isNotBlank() } ?: number ?: item.id,
+                number = number,
+                logo = item.imageTags["Primary"]?.let { image(root, item.id, "Primary", it, maxHeight = 240) }
+            )
+        }
+    }
+
+    override suspend fun livePrograms(
+        account: ServerAccount,
+        channelItemIds: List<String>,
+        fromMs: Long,
+        toMs: Long
+    ): List<ServerLiveProgram> {
+        if (channelItemIds.isEmpty() || toMs <= fromMs) return emptyList()
+        // A long channel list goes in batches, so the query string stays a sensible length.
+        return channelItemIds.distinct().chunked(PROGRAM_CHANNEL_BATCH).flatMap { batch ->
+            get(
+                account,
+                "/LiveTv/Programs",
+                mapOf(
+                    "userId" to account.userId,
+                    "channelIds" to batch.joinToString(","),
+                    "minEndDate" to epochMillisToIsoInstant(fromMs),
+                    "maxStartDate" to epochMillisToIsoInstant(toMs),
+                    "sortBy" to "StartDate",
+                    "enableImages" to "false",
+                    "enableTotalRecordCount" to "false",
+                    "fields" to "Overview"
+                ),
+                MbItems.serializer()
+            ).items.mapNotNull { it.liveProgram() }
+        }.sortedBy { it.startMs }
+    }
+
+    /**
+     * Opens Live TV channel [item]'s stream: a channel's source has to be opened on the server
+     * (`AutoOpenLiveStream`) before it plays, and is closed by the stopped report. Null when the
+     * server has no tuner free or refuses.
+     */
+    private suspend fun liveStream(account: ServerAccount, item: MbItem): ServerStream? {
+        val request = MbPlaybackInfoRequest(userId = account.userId)
+        val body = http.send(
+            kind.label,
+            "POST",
+            buildUrl(account.address + apiPath, "/Items/${pathSegment(item.id)}/PlaybackInfo", mapOf("userId" to account.userId)),
+            headers(account.token),
+            serverJson.encodeToString(MbPlaybackInfoRequest.serializer(), request)
+        ).body
+        val info = try {
+            serverJson.decodeFromString(MbPlaybackInfo.serializer(), body)
+        } catch (_: IllegalArgumentException) {
+            throw ServerException("${kind.label} sent a response Fetch doesn't understand")
+        }
+        info.errorCode?.let { throw ServerException("${kind.label} couldn't open the channel ($it)") }
+        val source = info.mediaSources.firstOrNull { !it.type.equals("Placeholder", ignoreCase = true) } ?: return null
+        val url = when {
+            source.supportsDirectPlay || source.supportsDirectStream -> buildUrl(
+                account.address + apiPath,
+                "/Videos/${pathSegment(item.id)}/stream",
+                mapOf(
+                    "static" to "true",
+                    "mediaSourceId" to source.id,
+                    "playSessionId" to info.playSessionId,
+                    "liveStreamId" to source.liveStreamId,
+                    "deviceId" to deviceId,
+                    "api_key" to account.token
+                )
+            )
+            // A path on this server only: the token isn't sent to any other address.
+            source.transcodingUrl?.startsWith('/') == true -> source.transcodingUrl.let { path ->
+                val url = account.address + apiPath + path
+                if ("api_key=" in path) url else url + (if ('?' in path) "&" else "?") + "api_key=" + queryComponent(account.token)
+            }
+            else -> return null
+        }
+        return ServerStream(
+            accountId = account.id,
+            itemId = item.id,
+            mediaSourceId = source.id,
+            url = url,
+            fileName = null,
+            sizeBytes = null,
+            width = null,
+            height = null,
+            videoCodec = null,
+            audioCodec = null,
+            audioChannels = null,
+            bitrate = null,
+            durationMs = null,
+            resumePositionMs = null,
+            liveStreamId = source.liveStreamId,
+            playSessionId = info.playSessionId
         )
     }
 
@@ -596,6 +715,7 @@ class MediaBrowserServerClient(
         const val DETAIL_FIELDS = "Overview,Genres,ProviderIds,People,Studios,PremiereDate,EndDate"
         const val MIN_TRANSCODE_KBPS = 300
         const val TRANSCODE_AUDIO_BPS = 192_000L
+        const val PROGRAM_CHANNEL_BATCH = 50
 
         /** The file extension Jellyfin/Emby serve an external subtitle as; null for image formats they cannot convert. */
         fun subtitleFormat(codec: String?): String? = when (val c = codec?.lowercase()?.trim()) {
@@ -693,9 +813,24 @@ internal data class MbItem(
     @SerialName("ParentIndexNumber") val parentIndexNumber: Int? = null,
     @SerialName("LocationType") val locationType: String? = null,
     @SerialName("UserData") val userData: MbUserData? = null,
-    @SerialName("MediaSources") val mediaSources: List<MbMediaSource> = emptyList()
+    @SerialName("MediaSources") val mediaSources: List<MbMediaSource> = emptyList(),
+    @SerialName("ChannelNumber") val channelNumber: String? = null,
+    @SerialName("ChannelId") val channelId: String? = null,
+    @SerialName("StartDate") val startDate: String? = null,
+    @SerialName("EpisodeTitle") val episodeTitle: String? = null
 ) {
     val isMissing: Boolean get() = locationType.equals("Virtual", ignoreCase = true)
+    val isLiveChannel: Boolean get() = type.equals("TvChannel", ignoreCase = true)
+
+    /** A guide entry; null without a channel, a title, or a readable start before its end. */
+    fun liveProgram(): ServerLiveProgram? {
+        val channel = channelId?.takeIf { it.isNotBlank() } ?: return null
+        val title = name?.takeIf { it.isNotBlank() } ?: return null
+        val start = parseInstantMs(startDate) ?: return null
+        val end = parseInstantMs(endDate) ?: return null
+        if (end <= start) return null
+        return ServerLiveProgram(channel, title, start, end, overview?.takeIf { it.isNotBlank() }, episodeTitle?.takeIf { it.isNotBlank() })
+    }
     val isEpisode: Boolean get() = type.equals("Episode", ignoreCase = true)
 
     fun imdb(): String? = providerIds.entries.firstOrNull { it.key.equals("Imdb", ignoreCase = true) }?.value.imdbOrNull()
@@ -754,5 +889,65 @@ internal data class MbPlaybackReport(
     @SerialName("IsPaused") val isPaused: Boolean = false,
     @SerialName("PlayMethod") val playMethod: String = "DirectPlay",
     @SerialName("CanSeek") val canSeek: Boolean = true,
-    @SerialName("EventName") val eventName: String? = null
+    @SerialName("EventName") val eventName: String? = null,
+    @SerialName("LiveStreamId") val liveStreamId: String? = null,
+    @SerialName("PlaySessionId") val playSessionId: String? = null
+)
+
+/**
+ * Opening a Live TV channel: Fetch plays any container through mpv, so the profile allows direct
+ * play of everything and leaves conversion to the server only when it can't serve the stream.
+ */
+@Serializable
+internal data class MbPlaybackInfoRequest(
+    @SerialName("UserId") val userId: String,
+    @SerialName("EnableDirectPlay") val enableDirectPlay: Boolean = true,
+    @SerialName("EnableDirectStream") val enableDirectStream: Boolean = true,
+    @SerialName("EnableTranscoding") val enableTranscoding: Boolean = true,
+    @SerialName("AutoOpenLiveStream") val autoOpenLiveStream: Boolean = true,
+    @SerialName("IsPlayback") val isPlayback: Boolean = true,
+    @SerialName("MaxStreamingBitrate") val maxStreamingBitrate: Long = 120_000_000L,
+    @SerialName("DeviceProfile") val deviceProfile: MbDeviceProfile = MbDeviceProfile()
+)
+
+@Serializable
+internal data class MbDeviceProfile(
+    @SerialName("Name") val name: String = "Fetch",
+    @SerialName("MaxStreamingBitrate") val maxStreamingBitrate: Long = 120_000_000L,
+    @SerialName("DirectPlayProfiles") val directPlayProfiles: List<MbDirectPlayProfile> = listOf(MbDirectPlayProfile("Video"), MbDirectPlayProfile("Audio")),
+    @SerialName("TranscodingProfiles") val transcodingProfiles: List<MbTranscodingProfile> = listOf(MbTranscodingProfile()),
+    @SerialName("SubtitleProfiles") val subtitleProfiles: List<MbSubtitleProfile> = emptyList()
+)
+
+@Serializable
+internal data class MbDirectPlayProfile(@SerialName("Type") val type: String)
+
+@Serializable
+internal data class MbTranscodingProfile(
+    @SerialName("Type") val type: String = "Video",
+    @SerialName("Container") val container: String = "ts",
+    @SerialName("Protocol") val protocol: String = "hls",
+    @SerialName("VideoCodec") val videoCodec: String = "h264",
+    @SerialName("AudioCodec") val audioCodec: String = "aac",
+    @SerialName("Context") val context: String = "Streaming"
+)
+
+@Serializable
+internal data class MbSubtitleProfile(@SerialName("Format") val format: String, @SerialName("Method") val method: String)
+
+@Serializable
+internal data class MbPlaybackInfo(
+    @SerialName("MediaSources") val mediaSources: List<MbLiveSource> = emptyList(),
+    @SerialName("PlaySessionId") val playSessionId: String? = null,
+    @SerialName("ErrorCode") val errorCode: String? = null
+)
+
+@Serializable
+internal data class MbLiveSource(
+    @SerialName("Id") val id: String,
+    @SerialName("Type") val type: String? = null,
+    @SerialName("LiveStreamId") val liveStreamId: String? = null,
+    @SerialName("SupportsDirectPlay") val supportsDirectPlay: Boolean = false,
+    @SerialName("SupportsDirectStream") val supportsDirectStream: Boolean = false,
+    @SerialName("TranscodingUrl") val transcodingUrl: String? = null
 )

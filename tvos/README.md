@@ -355,8 +355,12 @@ In mpv:
 
 - Play/pause on the remote's play button or a click.
 - Playing, left and right skip back 10 s and forward 30 s. Paused, they **scrub**: each press
-  or swipe moves the point further the faster they come (10 s up to 5 min); play goes there,
-  Menu stays put.
+  moves the point further the faster they come (10 s up to 5 min); play goes there, Menu stays
+  put. A swipe across the remote's touch surface moves it by how far you swipe: the whole
+  surface is a tenth of the video (one to ten minutes).
+- While scrubbing, a **thumbnail** of the scrub point shows above the bar, as the Android TV's
+  seek thumbnails: a second, silent mpv opens the same link and draws the nearest keyframe
+  small. Not for live channels or HLS and DASH streams.
 - Down (or up) opens **Audio & subtitles**: the audio track and its timing (earlier or later in
   25 ms steps, kept for each sound system: HDMI, an AirPlay speaker and Bluetooth headphones
   each keep their own, and switching between them mid-film switches the delay; plus any delay
@@ -392,8 +396,10 @@ In mpv:
 - Menu puts away Skip, Up Next or Watch next, closes the panel, then the player.
 - **Frame rate and dynamic range.** With Match Content on (Settings › Video and Audio on the
   Apple TV), the TV switches to the video's frame rate and to HDR10, HLG or SDR as the video
-  starts, as with Apple's player, and back when the player closes. mpv still tone-maps HDR to
-  SDR for now; HDR output from mpv needs checking on a device first.
+  starts, as with Apple's player, and back when the player closes. mpv tone-maps HDR to SDR
+  unless **HDR output in mpv (test)** is on (Addons › Playback): then it asks MoltenVK for an
+  HDR10 swapchain and sends the video's HDR as is. That needs checking on real TVs (#1543)
+  before it becomes the default.
 
 In both players:
 

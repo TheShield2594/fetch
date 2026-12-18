@@ -35,6 +35,12 @@ struct MPVPlayer: View {
     @State private var scrubTarget: Double?
     @State private var lastScrubAt = Date.distantPast
     @State private var scrubStreak = 0
+    /// When a swipe last moved the scrub point: the move command the same swipe sends is skipped.
+    @State private var lastSwipeAt = Date.distantPast
+    /// A swipe's own left or right move command is still to come (tvOS sends one per swipe).
+    @State private var swipeMoveOwed = false
+    /// A frame at the scrub point, from a second mpv (not for live channels, HLS or DASH).
+    @StateObject private var thumbnails = ScrubThumbnails()
     @State private var subtitleStyle = SubtitleStyle.load()
     @State private var subtitleDelay = 0.0
     /// This Apple TV's audio delay for the sound system playing now, kept for every video, in milliseconds.
@@ -124,6 +130,9 @@ struct MPVPlayer: View {
         }
         .onMoveCommand { direction in
             guard !panelOpen else { return }
+            // A swipe has moved the scrub point by its length already: skip the one move command
+            // it brings, not a click that follows it.
+            if state.paused, direction == .left || direction == .right, takeSwipeMove() { return }
             switch direction {
             // Paused, left and right scrub (further the faster they come); playing, they skip.
             // A Live TV channel that is playing changes channel instead, as Channel Down and Up do on the Android TV.
@@ -178,7 +187,16 @@ struct MPVPlayer: View {
         .onAppear {
             focus = .player
             extras.seek = { [state] seconds in state.seek(to: seconds) }
+            state.onSwipe = { fraction in swipe(by: fraction) }
             poke()
+        }
+        .onDisappear {
+            state.onSwipe = nil
+            thumbnails.close()
+        }
+        .onChange(of: scrubTarget) { _, target in
+            guard let target, ScrubThumbnails.supports(url, live: extras.isLive) else { return }
+            thumbnails.request(target, of: url)
         }
         .onChange(of: state.chapters, initial: true) { _, chapters in extras.useChapters(chapters) }
         // Another sound system (headphones connected, AirPlay chosen) brings its own audio delay.
@@ -765,6 +783,9 @@ struct MPVPlayer: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if let scrubTarget, let image = thumbnails.image {
+                thumbnail(image, at: scrubTarget)
+            }
             Text(title).font(.title3.bold()).lineLimit(1)
             ProgressView(value: state.duration > 0 ? min((scrubTarget ?? state.position) / state.duration, 1) : 0)
             HStack {
@@ -794,6 +815,46 @@ struct MPVPlayer: View {
     }
 
     // MARK: - Scrubbing
+
+    /// The frame at the scrub point, over its place on the bar; dimmed while the one for a
+    /// newer point is drawn.
+    private func thumbnail(_ image: CGImage, at target: Double) -> some View {
+        GeometryReader { geometry in
+            let width = CGFloat(MPVThumbnailer.width)
+            let fraction = state.duration > 0 ? min(max(target / state.duration, 0), 1) : 0
+            let x = min(max(geometry.size.width * fraction - width / 2, 0), max(geometry.size.width - width, 0))
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .frame(width: width, height: CGFloat(MPVThumbnailer.height))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.6), lineWidth: 2))
+                .opacity(thumbnails.imageTime.map { abs($0 - target) < 1 } ?? false ? 1 : 0.6)
+                .offset(x: x)
+        }
+        .frame(height: CGFloat(MPVThumbnailer.height))
+    }
+
+    /// Whether this left or right move is the one a swipe just brought; uses it up.
+    private func takeSwipeMove() -> Bool {
+        guard swipeMoveOwed else { return false }
+        swipeMoveOwed = false
+        return Date().timeIntervalSince(lastSwipeAt) < 0.4
+    }
+
+    /// Paused, a swipe on the remote moves the scrub point by how far it goes: across the whole
+    /// touch surface, a tenth of the video (one to ten minutes).
+    private func swipe(by fraction: Double) {
+        guard !panelOpen, state.paused, state.duration > 0 else { return }
+        // Only a swipe's first pan update owes a move command: later updates of the same swipe
+        // must not owe it again once the command has come.
+        let now = Date()
+        if now.timeIntervalSince(lastSwipeAt) >= 0.4 { swipeMoveOwed = true }
+        lastSwipeAt = now
+        let span = min(max(state.duration / 10, 60), 600)
+        let from = scrubTarget ?? state.position
+        scrubTarget = min(max(from + fraction * span, 0), max(state.duration - 1, 0))
+        poke()
+    }
 
     /// Moves the scrub point; presses (or swipes) in quick succession move it further each time.
     private func scrub(forward: Bool) {
@@ -842,6 +903,12 @@ struct MPVPlayer: View {
     }
 }
 
+/// HDR output from mpv, a choice kept on this Apple TV while it is tried on real TVs (#1543).
+enum MPVHDROutput {
+    static let key = "mpv.hdrOutput"
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+}
+
 /// What the player shows: where it is, and whether it is paused or waiting on the network.
 @MainActor
 final class MPVState: ObservableObject {
@@ -864,6 +931,8 @@ final class MPVState: ObservableObject {
     /// The file's chapters, as mpv lists them; empty without any.
     @Published var chapters: [MPVChapter] = []
     weak var controller: MPVViewController?
+    /// A swipe on the remote's touch surface, as a share of its width (negative to the left).
+    var onSwipe: ((Double) -> Void)?
 
     func togglePause() { controller?.setPaused(!paused) }
     func seek(by seconds: Double) { controller?.command("seek \(Int(seconds)) relative") }
@@ -1162,7 +1231,7 @@ final class MPVEngine {
 
     /// Starts mpv drawing into [layer] and loads [url], from [resume]: its seconds, else its
     /// percentage (mpv turns "42%" into a time once it knows the length).
-    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle, audioDelayMs: Int) -> Bool {
+    func start(layer: CAMetalLayer, url: URL, title: String, resume: ResumePoint, style: SubtitleStyle, audioDelayMs: Int, hdrOutput: Bool) -> Bool {
         guard let mpv = mpv_create() else { return false }
         handle = mpv
         var target = layer
@@ -1171,6 +1240,9 @@ final class MPVEngine {
         mpv_set_option_string(mpv, "gpu-api", "vulkan")
         mpv_set_option_string(mpv, "gpu-context", "moltenvk")
         mpv_set_option_string(mpv, "hwdec", "videotoolbox")
+        // Off: mpv tone-maps HDR to SDR. On: it asks for an HDR swapchain and sends HDR10 as is,
+        // for the TV to show in its HDR mode (Match Content switches it there).
+        mpv_set_option_string(mpv, "target-colorspace-hint", hdrOutput ? "yes" : "no")
         // Stay on the last frame at the end, so the end is seen and reported, not a closed file.
         mpv_set_option_string(mpv, "keep-open", "yes")
         mpv_set_option_string(mpv, "force-media-title", title)
@@ -1417,6 +1489,14 @@ final class MPVViewController: UIViewController {
     /// back on close (the view may have left the window by then).
     private weak var matchedWindow: UIWindow?
     private var matchedDisplay = false
+    /// Swipes on the remote's touch surface, for scrubbing by distance. On the window, which
+    /// every touch from the remote reaches, without taking them from the focus engine.
+    private lazy var swipeRecognizer: UIPanGestureRecognizer = {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+        pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
+        pan.cancelsTouchesInView = false
+        return pan
+    }()
 
     init(
         state: MPVState, url: URL, title: String, resume: ResumePoint, audioDelayMs: Int,
@@ -1447,11 +1527,14 @@ final class MPVViewController: UIViewController {
         metalLayer.contentsScale = UIScreen.main.nativeScale
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor
+        // HDR output needs no layer flag on tvOS (wantsExtendedDynamicRangeContent is macOS and
+        // iOS only): with target-colorspace-hint mpv sets the swapchain's HDR colour space through
+        // MoltenVK, and the TV's mode follows Match Content.
         view.layer.addSublayer(metalLayer)
 
         let engine = MPVEngine { [weak self] event in self?.handle(event) }
         self.engine = engine
-        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load(), audioDelayMs: audioDelayMs) else {
+        guard engine.start(layer: metalLayer, url: url, title: titleText, resume: resume, style: SubtitleStyle.load(), audioDelayMs: audioDelayMs, hdrOutput: MPVHDROutput.isOn) else {
             onFailure("The player couldn't start.")
             return
         }
@@ -1471,6 +1554,24 @@ final class MPVViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         metalLayer.frame = view.bounds
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if swipeRecognizer.view == nil { view.window?.addGestureRecognizer(swipeRecognizer) }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        swipeRecognizer.view?.removeGestureRecognizer(swipeRecognizer)
+    }
+
+    @objc private func swiped(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .changed, let surface = pan.view else { return }
+        let moved = pan.translation(in: surface).x
+        pan.setTranslation(.zero, in: surface)
+        guard moved != 0, surface.bounds.width > 0 else { return }
+        state.onSwipe?(Double(moved / surface.bounds.width))
     }
 
     func command(_ text: String) { engine?.command(text) }
@@ -1504,6 +1605,7 @@ final class MPVViewController: UIViewController {
         if lastEvent != nil { report(.stopped) }
         progressTimer?.invalidate()
         progressTimer = nil
+        swipeRecognizer.view?.removeGestureRecognizer(swipeRecognizer)
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         engine?.stop()

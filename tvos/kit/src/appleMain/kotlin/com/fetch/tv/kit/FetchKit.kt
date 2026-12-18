@@ -965,6 +965,8 @@ class FetchKit internal constructor(
         installed.clear()
         installedUrls.clear()
         metas.clear()
+        liveRecordings = emptyMap()
+        liveRecordingsGeneration = null
         progressStore = progressStoreFor(slot)
         progress = progressStore.load()
         airingChecked.clear()
@@ -1725,7 +1727,9 @@ class FetchKit internal constructor(
 
     /** Channel [channelKey]'s page, from what its catalog said, to ask its sources from; null once unknown. */
     /** Recordings handed out by [liveTvRecordings], by id, for their page. */
-    private val liveRecordings = HashMap<String, LiveRecordingSummary>()
+    /** The last list [liveTvRecordings] gave, and the profile it was for: only that profile may open them. */
+    private var liveRecordings: Map<String, LiveRecordingSummary> = emptyMap()
+    private var liveRecordingsGeneration: Int? = null
 
     /**
      * The finished recordings of the open profile's servers that have Live TV, newest first per
@@ -1733,6 +1737,7 @@ class FetchKit internal constructor(
      */
     fun liveTvRecordings(completion: (List<LiveRecordingSummary>?, String?) -> Unit): FetchRequest = run(completion) {
         if (!liveTvAllowed()) return@run emptyList()
+        val generation = profileGeneration
         val found = coroutineScope {
             liveServerAccounts().map { account ->
                 async {
@@ -1748,14 +1753,28 @@ class FetchKit internal constructor(
                 }
             }.awaitAll().flatten()
         }
-        found.forEach { liveRecordings[it.id] = it }
+        // A profile switched to meanwhile gets nothing: the list was asked with the other one's servers.
+        if (generation != profileGeneration) return@run emptyList()
+        // The whole list is replaced, so a recording gone from its server, or a server turned off, goes too.
+        liveRecordings = found.associateBy { it.id }
+        liveRecordingsGeneration = generation
         found
+    }
+
+    /**
+     * The recording [id] from the last list, while the profile that listed it is still open, may
+     * use Live TV, and still has that recording's server on and known to have Live TV.
+     */
+    private fun liveRecording(id: String): LiveRecordingSummary? {
+        if (!liveTvAllowed() || liveRecordingsGeneration != profileGeneration) return null
+        val recording = liveRecordings[id] ?: return null
+        val server = ServerItemRef.parse(id)?.connectionId ?: return null
+        return recording.takeIf { liveServerAccounts().any { it.id == server } }
     }
 
     /** The page a recording from [liveTvRecordings] plays from; null for any other id. */
     fun liveRecordingPage(id: String): MetaDetail? {
-        if (!liveTvAllowed()) return null
-        val recording = liveRecordings[id] ?: return null
+        val recording = liveRecording(id) ?: return null
         // Kept as a movie, as a title's page keeps one, so playback can save its resume point
         // and Continue Watching can show it (targetFor); a page already opened stays as it is.
         metas.getOrPut(recording.id) {

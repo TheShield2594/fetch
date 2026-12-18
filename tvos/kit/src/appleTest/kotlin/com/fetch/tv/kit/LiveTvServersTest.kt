@@ -9,6 +9,7 @@ import com.fetch.tv.data.remote.http.HttpTransport
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -157,5 +158,11 @@ class LiveTvServersTest {
         // Kept for playback, so its resume point is saved.
         assertTrue(kit.hasPlaybackTarget(recording.id, recording.id))
         assertNull(kit.liveRecordingPage("srv1:other:r9"))
+
+        // Its server turned off: the listed recording no longer opens.
+        assertNull(kit.setMediaServerEnabled(account.id, false))
+        assertNull(kit.liveRecordingPage(recording.id))
+        assertNull(kit.setMediaServerEnabled(account.id, true))
+        assertNotNull(kit.liveRecordingPage(recording.id))
     }
 }

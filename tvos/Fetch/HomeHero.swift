@@ -1,3 +1,4 @@
+import AVKit
 import FetchShared
 import SwiftUI
 
@@ -59,6 +60,8 @@ struct HeroTitle: Equatable {
 /// The focused title's backdrop behind Home, full screen and darkened toward the rows.
 struct HeroBackdrop: View {
     let title: HeroTitle?
+    /// The focused title's trailer, over the picture once it plays.
+    var trailer: AVPlayer? = nil
 
     var body: some View {
         // Overlays, so the picture (filling, not fitting) never sizes the screen.
@@ -70,6 +73,13 @@ struct HeroBackdrop: View {
                         .transition(.opacity)
                 }
             }
+            .overlay {
+                if let trailer {
+                    TrailerVideoLayer(player: trailer)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.6), value: trailer != nil)
             .overlay {
                 LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.75), .black.opacity(0.95)], startPoint: .top, endPoint: .bottom)
             }
@@ -123,6 +133,8 @@ struct SpotlightRow: View {
     /// How long a card keeps focus before the row moves on.
     let advanceMs: Int64
     let focus: (MetaSummary) -> Void
+    /// Called when focus leaves the row's card: Home's hero trailer stops.
+    var unfocus: ((MetaSummary) -> Void)? = nil
     let open: (MetaSummary) -> Void
     @FocusState private var focused: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,8 +157,12 @@ struct SpotlightRow: View {
                     withAnimation { proxy.scrollTo(index) }
                 }
                 // The focused card's title, also when the row changes under a resting focus.
-                .onChange(of: focusedTitle) { _, title in
-                    if let title { focus(title) }
+                .onChange(of: focusedTitle) { old, title in
+                    if let title {
+                        focus(title)
+                    } else if let old {
+                        unfocus?(old)
+                    }
                 }
             }
         }
@@ -179,5 +195,91 @@ struct SpotlightRow: View {
                 .lineLimit(1)
                 .frame(width: 480, alignment: .leading)
         }
+    }
+}
+
+/// The focused card's trailer behind Home's hero, as the Android TV plays it when the profile
+/// turns it on: once focus rests on a card, the first of its trailers YouTube can play starts,
+/// muted unless the profile turns it up; the picture shows only once it is playing, and the
+/// backdrop comes back when it ends or fails, focus moves, or Home is left. A trailer is not
+/// watched: nothing reaches watch progress.
+final class HeroTrailerPlayer: ObservableObject {
+    /// Set once the trailer is playing.
+    @Published private(set) var player: AVPlayer?
+
+    private var pending: AVPlayer?
+    private var observers: [NSObjectProtocol] = []
+    private var status: NSKeyValueObservation?
+
+    /// Focus rests on [title] (nil: none, or Home left): its trailer, after the settle time.
+    /// Run in a task keyed by the title, so a move cancels the wait.
+    @MainActor
+    func rest(on title: HeroTitle?, kit: FetchKit) async {
+        stop()
+        guard let title else { return }
+        guard kit.heroTrailer.enabled else { return }
+        try? await Task.sleep(nanoseconds: UInt64(kit.heroTrailerSettleMs) * 1_000_000)
+        guard !Task.isCancelled, let ids = try? await kit.loadHeroTrailerIds(type: title.type, id: title.id) else { return }
+        let language = Locale.current.language.languageCode?.identifier ?? "en"
+        let region = Locale.current.region?.identifier ?? "US"
+        for ytId in ids {
+            guard !Task.isCancelled else { return }
+            if let link = try? await kit.loadTrailer(ytId: ytId, language: language, region: region).url,
+               let url = URL(string: link) {
+                // Read now, not before the wait: a mute change while looking up must hold.
+                let settings = kit.heroTrailer
+                guard !Task.isCancelled, settings.enabled else { return }
+                start(url: url, muted: settings.muted)
+                return
+            }
+        }
+    }
+
+    /// The profile's mute setting changed: the trailer playing (or about to) follows it.
+    @MainActor
+    func setMuted(_ muted: Bool) {
+        pending?.isMuted = muted
+        player?.isMuted = muted
+    }
+
+    /// Stops what plays or waits to, and shows the backdrop again.
+    @MainActor
+    func stop() {
+        pending?.pause()
+        pending = nil
+        player?.pause()
+        player = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        status?.invalidate()
+        status = nil
+    }
+
+    @MainActor
+    private func start(url: URL, muted: Bool) {
+        let item = AVPlayerItem(url: url)
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = muted
+        pending = player
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        })
+        observers.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.stop() }
+        })
+        // Shown once it can play, so a slow start keeps the backdrop rather than a black picture.
+        status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            let state = item.status
+            Task { @MainActor in
+                guard let self, self.pending === player else { return }
+                if state == .readyToPlay {
+                    self.player = player
+                } else if state == .failed {
+                    self.stop()
+                }
+            }
+        }
+        player.play()
     }
 }

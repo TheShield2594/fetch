@@ -328,6 +328,34 @@ object SyncedTrailerButton {
 }
 
 /**
+ * Home's hero trailer: the focused card's trailer playing behind the hero, as the profile's
+ * synced layout settings have it and the Android TV's `LayoutPreferenceDataStore` reads them:
+ * off unless turned on, muted unless turned up, and only when it plays in the hero
+ * (`HERO_MEDIA`) rather than in an expanded card, which the Apple TV doesn't have.
+ */
+data class HeroTrailer(val enabled: Boolean = false, val muted: Boolean = true)
+
+object SyncedHeroTrailer {
+    const val FEATURE = "layout_settings"
+    const val ENABLED_KEY = "focused_poster_backdrop_trailer_enabled"
+    const val MUTED_KEY = "focused_poster_backdrop_trailer_muted"
+    const val TARGET_KEY = "focused_poster_backdrop_trailer_playback_target"
+    const val HERO_TARGET = "HERO_MEDIA"
+    const val CARD_TARGET = "EXPANDED_CARD"
+
+    fun of(settings: JsonObject): HeroTrailer {
+        val layout = (settings["features"] as? JsonObject)?.get(FEATURE) as? JsonObject
+        fun value(key: String) = (layout?.get(key) as? JsonObject)?.get("value") as? JsonPrimitive
+        // An unknown target reads as the hero, as the Android TV reads it.
+        val target = value(TARGET_KEY)?.contentOrNull?.takeIf { it == CARD_TARGET } ?: HERO_TARGET
+        return HeroTrailer(
+            enabled = (value(ENABLED_KEY)?.booleanOrNull ?: false) && target == HERO_TARGET,
+            muted = value(MUTED_KEY)?.booleanOrNull ?: true,
+        )
+    }
+}
+
+/**
  * A title page's trailer autoplay, as the profile's synced `trailer_settings` have it and the
  * Android TV's `TrailerSettingsDataStore` reads them: on unless turned off, after [delaySeconds]
  * of the Play button keeping focus; [playInBackground] plays it behind the page instead of in

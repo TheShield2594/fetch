@@ -834,8 +834,13 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Home hero and Spotlight (done: the Android TV's `HomeSpotlight.kt` as shared `SpotlightRules`,
   and its hero over `hero_section_enabled`; `FetchKit.spotlight` and `showsHomeHero`;
   `HomeHero.swift`). `MetaSummary` now carries a catalog's backdrop, logo, plot, genres, runtime
-  and rating. Not yet: the hero's trailer, MDBList ratings and age badges in it, the
-  full-screen-backdrop switch, and the Simple Home (no Simple profiles on the Apple TV yet).
+  and rating. The hero's trailer (the Android TV's focused-card trailer in `HERO_MEDIA`, from the
+  synced `focused_poster_backdrop_trailer_*` layout settings as shared `SyncedHeroTrailer`;
+  `FetchKit.heroTrailer` and `heroTrailerIds`; `HeroTrailerPlayer`): off unless turned on,
+  muted unless turned up, after focus rests on a card for 1.2 s, only while Home is on screen.
+  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none), MDBList
+  ratings and age badges in the hero, the full-screen-backdrop switch, and the Simple Home (no
+  Simple profiles on the Apple TV yet).
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The

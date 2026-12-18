@@ -172,6 +172,7 @@ struct EpisodePlayback: View {
             mayAutoplay: !live && store.kit.mayAutoplay(inARow: Int32(autoplayed))
         )
         extras.seasons = meta.seasons
+        extras.isLive = live
         extras.close = { dismiss() }
         extras.switchSource = { source, position in
             // The player closes (saving where it got to and reporting the stop), then the other

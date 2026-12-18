@@ -821,8 +821,9 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   from the same point, another episode starts as Up Next would. Each addon's status (the
   Android TV's `SourceChipStatus` as shared `SourceStatusRules`, `FetchKit.sourceStatuses`): the
   addons still loading, failed, timed out, with torrents only or no results are named under the
-  sources ("Torrentio · timed out"), in mpv's panel and in Apple's Sources menu. Not yet: the
-  chips as filters (the Android TV narrows the list to one addon) and a Refresh.
+  sources ("Torrentio · timed out"), in mpv's panel and in Apple's Sources menu. The chips filter
+  the list to one addon (`PlayerExtrasModel.sourceFilter`), and Refresh asks every addon again
+  (`refreshSources`); in Apple's player, a filter menu and Refresh head the Sources menu.
 - Play queue (done: the Android TV's `EpisodeQueueStore` rules as shared `EpisodeQueue`, synced
   as `episode_queue.items`; `FetchKit.queue` and its edits; the Queue column in mpv's Up panel
   and a Queue menu in Apple's player; Add to queue on Continue Watching; `Route.playVideo`).
@@ -838,9 +839,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   synced `focused_poster_backdrop_trailer_*` layout settings as shared `SyncedHeroTrailer`;
   `FetchKit.heroTrailer` and `heroTrailerIds`; `HeroTrailerPlayer`): off unless turned on,
   muted unless turned up, after focus rests on a card for 1.2 s, only while Home is on screen.
-  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none), MDBList
-  ratings and age badges in the hero, the full-screen-backdrop switch, and the Simple Home (no
-  Simple profiles on the Apple TV yet).
+  The hero's age rating (`MetaDetail.ageRating`) and MDBList ratings (with the synced
+  `mdblist_show_on_hero`, `FetchKit.mdbListRatingsOnHero`) come from the title's page once focus
+  rests. Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none), the
+  full-screen-backdrop switch, and the Simple Home (no Simple profiles on the Apple TV yet).
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The

@@ -12,10 +12,14 @@ struct HeroTitle: Equatable {
     var description: String?
     /// "2019 · 2h 12m · Drama · IMDb 7.8", or where Continue Watching is.
     var facts: String
+    /// The age rating badge ("PG-13"), from the title's page.
+    var ageRating: String?
+    /// MDBList's ratings ("IMDb 7.8", "RT 92%"), when the profile shows them on the hero.
+    var ratings: [HeroRating] = []
+    /// The title's page has been read for what the card lacks (age rating, art, plot).
+    var filled = false
 
     var key: String { "\(type):\(id)" }
-    /// Missing art, logo or plot the title's page can fill in.
-    var incomplete: Bool { background == nil || logo == nil || description == nil }
 
     init(_ meta: MetaSummary) {
         type = meta.type
@@ -39,6 +43,8 @@ struct HeroTitle: Equatable {
 
     /// The page's details, keeping what the card already had.
     mutating func fill(from meta: MetaDetail) {
+        filled = true
+        ageRating = meta.ageRating
         background = background ?? meta.background
         logo = logo ?? meta.logo
         description = description ?? meta.overview
@@ -55,6 +61,12 @@ struct HeroTitle: Equatable {
         if let imdbRating { parts.append("IMDb \(imdbRating)") }
         return parts.joined(separator: " · ")
     }
+}
+
+/// One of MDBList's ratings on the hero.
+struct HeroRating: Equatable {
+    let label: String
+    let text: String
 }
 
 /// The focused title's backdrop behind Home, full screen and darkened toward the rows.
@@ -96,6 +108,12 @@ struct HeroBackdrop: View {
 struct HeroText: View {
     let title: HeroTitle
 
+    /// The facts, without the IMDb rating while MDBList's ratings show (as the Android TV does).
+    private var shownFacts: String {
+        guard !title.ratings.isEmpty else { return title.facts }
+        return title.facts.components(separatedBy: " · ").filter { !$0.hasPrefix("IMDb ") }.joined(separator: " · ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let logo = title.logo {
@@ -110,8 +128,24 @@ struct HeroText: View {
             } else {
                 Text(verbatim: title.name).font(.title2.bold()).lineLimit(2)
             }
-            if !title.facts.isEmpty {
-                Text(verbatim: title.facts).font(.callout).foregroundStyle(.secondary)
+            if !shownFacts.isEmpty {
+                Text(verbatim: shownFacts).font(.callout).foregroundStyle(.secondary)
+            }
+            // The age rating boxed, then MDBList's ratings: the Android TV's second meta line.
+            if title.ageRating != nil || !title.ratings.isEmpty {
+                HStack(spacing: 20) {
+                    if let age = title.ageRating {
+                        Text(verbatim: age)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary, lineWidth: 2))
+                    }
+                    ForEach(title.ratings, id: \.label) { rating in
+                        Text(verbatim: rating.label + " " + rating.text).font(.callout)
+                    }
+                }
+                .foregroundStyle(.secondary)
             }
             if let description = title.description {
                 Text(verbatim: description)

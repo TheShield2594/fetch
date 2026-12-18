@@ -228,6 +228,9 @@ struct MPVPlayer: View {
     /// Undo's (0) and Clear all's (1) focus keys.
     private static func queueActionKey(_ action: Int) -> String { "queue-action:\(action)" }
 
+    /// The source chips' focus keys: Refresh (0), All (1), then each addon.
+    private static func chipKey(_ index: Int) -> String { "source-chip:\(index)" }
+
     /// A source row's focus key.
     private static func sourceKey(_ index: Int) -> String { "source:\(index)" }
 
@@ -352,13 +355,18 @@ struct MPVPlayer: View {
     private var sourceColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Sources").font(.headline).foregroundStyle(.secondary)
+            sourceChips
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(extras.sources.enumerated()), id: \.offset) { index, ranked in
+                    ForEach(Array(extras.shownSources.enumerated()), id: \.offset) { index, ranked in
                         sourceButton(ranked.source, index: index)
                     }
                     if !extras.sourcesLoaded {
                         ProgressView().padding(.top, 8)
+                    } else if let addon = extras.sourceFilter, extras.shownSources.isEmpty {
+                        Text(verbatim: addon + " · " + tr("No sources found"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     // The addons that gave nothing to play, and why, as the Android TV's chips say.
                     if !extras.sourceNotes.isEmpty {
@@ -372,6 +380,46 @@ struct MPVPlayer: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Refresh, All, then a chip per addon with how it answered: one shows that addon's sources
+    /// alone (the Android TV's chip row over its Sources panel).
+    private var sourceChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                Button {
+                    extras.refreshSources()
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(!extras.sourcesLoaded)
+                .focused($focus, equals: .track(Self.chipKey(0)))
+                chipButton(tr("All"), selected: extras.sourceFilter == nil, key: Self.chipKey(1)) {
+                    extras.sourceFilter = nil
+                }
+                ForEach(Array(extras.sourceAddons.enumerated()), id: \.element) { index, name in
+                    let status = extras.sourceStatuses.first { $0.name == name }?.status ?? ""
+                    chipButton(status.isEmpty ? name : name + " · " + tr(status),
+                               selected: extras.sourceFilter == name,
+                               key: Self.chipKey(index + 2)) {
+                        extras.sourceFilter = extras.sourceFilter == name ? nil : name
+                    }
+                }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 4)
+        }
+        .font(.caption)
+    }
+
+    private func chipButton(_ title: String, selected: Bool, key: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                Text(verbatim: title).lineLimit(1)
+            }
+        }
+        .focused($focus, equals: .track(key))
     }
 
     private func sourceButton(_ source: StreamSummary, index: Int) -> some View {

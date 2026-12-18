@@ -107,7 +107,9 @@ class MetaDetail(
     /** YouTube ids of the addon's trailers, best first; empty when it gave none. See [FetchKit.trailer]. */
     val trailerIds: List<String> = emptyList(),
     /** Its directors, writers and cast; see [FetchKit.person] for their pages. */
-    val cast: List<CastSummary> = emptyList()
+    val cast: List<CastSummary> = emptyList(),
+    /** Its age rating ("PG-13", "TV-MA"), as the addon gave it; null when it gave none. */
+    val ageRating: String? = null
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }

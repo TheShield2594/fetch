@@ -4,6 +4,7 @@
   "%@ minutes": "%@ perc",
   "%@ Watchlist": "%@-várólista",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Egy Fetch-oldal bejelentkezési kódot mutat. Koppints a Copy code gombra.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Már van talált stream: ezek azonnal indulnak. A pötty a Kezdőlap más részein is jelöli őket.",
   "Add %@ server": "%@-szerver hozzáadása",
   "Add a source with catalogs to browse them here": "Adj hozzá katalógusokat tartalmazó forrást, hogy itt böngészhesd őket",
   "Add an addon": "Bővítmény hozzáadása",
@@ -116,6 +117,7 @@
   "No audio tracks": "Nincs hangsáv",
   "No catalogs": "Nincs katalógus",
   "No link": "Nincs link",
+  "No sources found": "Nem található forrás",
   "None of your addons had a source Fetch can play for %@.": "Egyik bővítményed sem talált olyan forrást, amelyet a Fetch le tud játszani ehhez: %@.",
   "None of your addons offer sources for this.": "Egyik bővítményed sem kínál forrást ehhez.",
   "Not auto-played: %@": "Nem indult automatikusan: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "A YouTube csak bejelentkezve játssza le ezt az előzetest.",
   "▲ Sources": "▲ Források",
   "▲ Sources & episodes": "▲ Források és epizódok",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Hang, feliratok és alvásidőzítő",
-  "No sources found": "Nem található forrás"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Hang, feliratok és alvásidőzítő"
 }

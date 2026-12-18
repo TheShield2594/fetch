@@ -4,6 +4,7 @@
   "%@ minutes": "%@ min.",
   "%@ Watchlist": "%@ žiūrėjimo sąrašas",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch puslapyje rodomas prisijungimo kodas. Bakstelėkite „Kopijuoti kodą“.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Srautas jau rastas: šie paleidžiami iškart. Taškas juos žymi ir kitur pradžios ekrane.",
   "Add %@ server": "Pridėti %@ serverį",
   "Add a source with catalogs to browse them here": "Pridėkite šaltinį su katalogais, kad galėtumėte juos naršyti čia",
   "Add an addon": "Pridėti priedą",
@@ -116,6 +117,7 @@
   "No audio tracks": "Nėra garso takelių",
   "No catalogs": "Nėra katalogų",
   "No link": "Nėra nuorodos",
+  "No sources found": "Šaltinių nerasta",
   "None of your addons had a source Fetch can play for %@.": "Nė vienas jūsų priedas neturėjo šaltinio, kurį Fetch galėtų paleisti (%@).",
   "None of your addons offer sources for this.": "Nė vienas jūsų priedas nesiūlo tam šaltinių.",
   "Not auto-played: %@": "Nepaleista automatiškai: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube šį anonsą leidžia tik prisijungus.",
   "▲ Sources": "▲ Šaltiniai",
   "▲ Sources & episodes": "▲ Šaltiniai ir serijos",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Garsas, subtitrai ir miego laikmatis",
-  "No sources found": "Šaltinių nerasta"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Garsas, subtitrai ir miego laikmatis"
 }

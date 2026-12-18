@@ -4,6 +4,7 @@
   "%@ minutes": "%@ 分鐘",
   "%@ Watchlist": "%@ 觀看清單",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch 頁面會顯示登入代碼。點一下「Copy code」。",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "已找到片源：這些可立即播放。首頁其他位置會以圓點標示它們。",
   "Add %@ server": "新增 %@ 伺服器",
   "Add a source with catalogs to browse them here": "新增含有目錄的來源即可在此瀏覽",
   "Add an addon": "新增擴充套件",
@@ -116,6 +117,7 @@
   "No audio tracks": "沒有音軌",
   "No catalogs": "沒有目錄",
   "No link": "沒有連結",
+  "No sources found": "找不到片源",
   "None of your addons had a source Fetch can play for %@.": "你的擴充套件都沒有 Fetch 可以播放的 %@ 來源。",
   "None of your addons offer sources for this.": "你的擴充套件都不提供此內容的來源。",
   "Not auto-played: %@": "未自動播放：%@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "此預告片僅在登入後才能在 YouTube 上播放。",
   "▲ Sources": "▲ 片源",
   "▲ Sources & episodes": "▲ 片源和劇集",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音訊、字幕和睡眠計時器",
-  "No sources found": "找不到片源"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 秒  ▶︎ 30 秒  ▼ 音訊、字幕和睡眠計時器"
 }

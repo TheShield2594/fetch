@@ -43,7 +43,7 @@ struct HomeView: View {
             }
             .background {
                 if showsHero {
-                    HeroBackdrop(title: hero ?? firstTitle, trailer: heroTrailer.player)
+                    HeroBackdrop(title: hero ?? firstTitle, trailer: heroTrailer.player, fullScreen: store.kit.heroFullScreenBackdrop)
                 }
             }
             .fetchRoutes($path)
@@ -233,7 +233,8 @@ struct HomeView: View {
     @ViewBuilder
     private func readyTonightRow(shown: String) -> some View {
         if !readyTonight.isEmpty && HomeFilter.shared.matches(filter: shown, type: "movie") {
-            PosterRow(title: tr("Ready tonight"), items: readyTonight) { meta in
+            PosterRow(title: tr("Ready tonight"), items: readyTonight,
+                      subtitle: tr("A stream is already found: these start instantly. The dot marks them elsewhere on Home.")) { meta in
                 PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, ready: true, onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                 }

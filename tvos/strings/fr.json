@@ -4,6 +4,7 @@
   "%@ minutes": "%@ minutes",
   "%@ Watchlist": "Liste de suivi %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Une page Fetch affiche un code de connexion. Touchez « Copier le code ».",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Un flux est déjà trouvé : ceux-ci démarrent instantanément. Le point les signale ailleurs sur l’Accueil.",
   "Add %@ server": "Ajouter un serveur %@",
   "Add a source with catalogs to browse them here": "Ajoutez une source avec des catalogues pour les parcourir ici",
   "Add an addon": "Ajouter un addon",
@@ -116,6 +117,7 @@
   "No audio tracks": "Aucune piste audio",
   "No catalogs": "Aucun catalogue",
   "No link": "Aucun lien",
+  "No sources found": "Aucune source trouvée",
   "None of your addons had a source Fetch can play for %@.": "Aucun de vos addons n’avait de source que Fetch peut lire pour %@.",
   "None of your addons offer sources for this.": "Aucun de vos addons ne propose de sources pour ceci.",
   "Not auto-played: %@": "Pas de lecture automatique : %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube ne lit cette bande-annonce que si vous êtes connecté.",
   "▲ Sources": "▲ Sources",
   "▲ Sources & episodes": "▲ Sources et épisodes",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, sous-titres et minuterie de veille",
-  "No sources found": "Aucune source trouvée"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, sous-titres et minuterie de veille"
 }

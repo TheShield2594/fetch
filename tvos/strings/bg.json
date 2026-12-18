@@ -4,6 +4,7 @@
   "%@ minutes": "%@ мин",
   "%@ Watchlist": "Списък за гледане в %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Страница на Fetch показва код за вход. Докосни „Копирай кода“.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Вече е намерен поток: тези започват веднага. Точката ги отбелязва и на други места в Начало.",
   "Add %@ server": "Добави сървър %@",
   "Add a source with catalogs to browse them here": "Добавете източник с каталози, за да ги разглеждате тук",
   "Add an addon": "Добави добавка",
@@ -116,6 +117,7 @@
   "No audio tracks": "Няма аудио писти",
   "No catalogs": "Няма каталози",
   "No link": "Няма линк",
+  "No sources found": "Няма намерени източници",
   "None of your addons had a source Fetch can play for %@.": "Никоя от добавките ти няма източник за %@, който Fetch може да пусне.",
   "None of your addons offer sources for this.": "Никоя от добавките ти не предлага източници за това.",
   "Not auto-played: %@": "Не се пуска автоматично: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube пуска този трейлър само след вход.",
   "▲ Sources": "▲ Източници",
   "▲ Sources & episodes": "▲ Източници и епизоди",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудио, субтитри и таймер за заспиване",
-  "No sources found": "Няма намерени източници"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 с  ▶︎ 30 с  ▼ Аудио, субтитри и таймер за заспиване"
 }

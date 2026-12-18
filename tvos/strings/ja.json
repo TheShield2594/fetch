@@ -4,6 +4,7 @@
   "%@ minutes": "%@分",
   "%@ Watchlist": "%@ウォッチリスト",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetchのページにログインコードが表示されます。「Copy code」をタップします。",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "ストリームは見つかっています。これらはすぐに再生できます。ホームの他の場所ではドットで示されます。",
   "Add %@ server": "%@サーバーを追加",
   "Add a source with catalogs to browse them here": "カタログのあるソースを追加すると、ここで閲覧できます",
   "Add an addon": "アドオンを追加",
@@ -116,6 +117,7 @@
   "No audio tracks": "音声トラックなし",
   "No catalogs": "カタログなし",
   "No link": "リンクなし",
+  "No sources found": "ソースが見つかりません",
   "None of your addons had a source Fetch can play for %@.": "%@について、Fetchで再生できるソースを持つアドオンがありませんでした。",
   "None of your addons offer sources for this.": "このタイトルのソースを提供しているアドオンはありません。",
   "Not auto-played: %@": "自動再生されませんでした: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "この予告編はYouTubeにログインしないと再生できません。",
   "▲ Sources": "▲ ソース",
   "▲ Sources & episodes": "▲ ソースとエピソード",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー",
-  "No sources found": "ソースが見つかりません"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10秒  ▶︎ 30秒  ▼ 音声、字幕、スリープタイマー"
 }

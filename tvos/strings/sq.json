@@ -4,6 +4,7 @@
   "%@ minutes": "%@ minuta",
   "%@ Watchlist": "Lista e shikimit në %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Një faqe e Fetch shfaq një kod hyrjeje. Prek Copy code.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Një transmetim është gjetur tashmë: këto nisin menjëherë. Pika i shënon edhe gjetkë në Kreu.",
   "Add %@ server": "Shto server %@",
   "Add a source with catalogs to browse them here": "Shtoni një burim me kataloge për t'i shfletuar këtu",
   "Add an addon": "Shto një shtesë",
@@ -116,6 +117,7 @@
   "No audio tracks": "Nuk ka pista audio",
   "No catalogs": "Nuk ka katalogë",
   "No link": "Pa link",
+  "No sources found": "Nuk u gjet asnjë burim",
   "None of your addons had a source Fetch can play for %@.": "Asnjë nga shtesat e tua nuk kishte një burim që Fetch mund ta luajë për %@.",
   "None of your addons offer sources for this.": "Asnjë nga shtesat e tua nuk ofron burime për këtë.",
   "Not auto-played: %@": "Nuk u luajt automatikisht: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube e luan këtë trailer vetëm kur ke hyrë.",
   "▲ Sources": "▲ Burimet",
   "▲ Sources & episodes": "▲ Burimet dhe episodet",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, titrat dhe kohëmatësi i gjumit",
-  "No sources found": "Nuk u gjet asnjë burim"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, titrat dhe kohëmatësi i gjumit"
 }

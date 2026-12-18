@@ -1915,6 +1915,10 @@ class FetchKit internal constructor(
     val showsHomeHero: Boolean
         get() = !isKidsProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
 
+    /** The hero's backdrop fills the screen behind the rows; off, only the hero's band (the synced `modern_hero_full_screen_backdrop`). */
+    val heroFullScreenBackdrop: Boolean
+        get() = !account.isPaired || SpotlightRules.fullScreenBackdrop(account.settings(currentSlot).settings)
+
     /**
      * The Spotlight row's titles from Home's [rows] (in their order), as on the Android TV: for
      * when Continue Watching is empty, none for a kids profile, and none when fewer than

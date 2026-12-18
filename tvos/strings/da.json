@@ -4,6 +4,7 @@
   "%@ minutes": "%@ minutter",
   "%@ Watchlist": "%@-seerliste",
   "A Fetch page shows a sign-in code. Tap Copy code.": "En Fetch-side viser en login-kode. Tryk på Kopiér kode.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Der er allerede fundet en stream: disse starter med det samme. Prikken markerer dem andre steder på Hjem.",
   "Add %@ server": "Tilføj %@-server",
   "Add a source with catalogs to browse them here": "Tilføj en kilde med kataloger for at gennemse dem her",
   "Add an addon": "Tilføj et addon",
@@ -116,6 +117,7 @@
   "No audio tracks": "Ingen lydspor",
   "No catalogs": "Ingen kataloger",
   "No link": "Intet link",
+  "No sources found": "Ingen kilder fundet",
   "None of your addons had a source Fetch can play for %@.": "Ingen af dine addons havde en kilde, Fetch kan afspille, til %@.",
   "None of your addons offer sources for this.": "Ingen af dine addons tilbyder kilder til dette.",
   "Not auto-played: %@": "Ikke afspillet automatisk: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube afspiller kun denne trailer, når du er logget ind.",
   "▲ Sources": "▲ Kilder",
   "▲ Sources & episodes": "▲ Kilder og afsnit",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Lyd, undertekster og sovetimer",
-  "No sources found": "Ingen kilder fundet"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Lyd, undertekster og sovetimer"
 }

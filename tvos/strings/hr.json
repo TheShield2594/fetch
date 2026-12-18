@@ -4,6 +4,7 @@
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Popis za gledanje %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Stranica Fetch prikazat će kôd za prijavu. Dodirni Kopiraj kôd.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream je već pronađen: ovi se pokreću odmah. Točka ih označava i drugdje na Početnoj.",
   "Add %@ server": "Dodaj poslužitelj %@",
   "Add a source with catalogs to browse them here": "Dodajte izvor s katalozima da ih ovdje pregledate",
   "Add an addon": "Dodaj dodatak",
@@ -116,6 +117,7 @@
   "No audio tracks": "Nema audiozapisa",
   "No catalogs": "Nema kataloga",
   "No link": "Nema poveznice",
+  "No sources found": "Nisu pronađeni izvori",
   "None of your addons had a source Fetch can play for %@.": "Nijedan tvoj dodatak nije imao izvor za %@ koji Fetch može reproducirati.",
   "None of your addons offer sources for this.": "Nijedan tvoj dodatak ne nudi izvore za ovo.",
   "Not auto-played: %@": "Nije automatski pokrenuto: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube reproducira ovaj trailer samo uz prijavu.",
   "▲ Sources": "▲ Izvori",
   "▲ Sources & episodes": "▲ Izvori i epizode",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titlovi i timer za isključivanje",
-  "No sources found": "Nisu pronađeni izvori"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titlovi i timer za isključivanje"
 }

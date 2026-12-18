@@ -4,6 +4,7 @@
   "%@ minutes": "%@ phút",
   "%@ Watchlist": "Danh sách theo dõi %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Một trang Fetch hiển thị mã đăng nhập. Chạm vào Copy code.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Đã tìm thấy luồng: những mục này phát ngay. Dấu chấm đánh dấu chúng ở các chỗ khác trên Trang chủ.",
   "Add %@ server": "Thêm máy chủ %@",
   "Add a source with catalogs to browse them here": "Thêm nguồn có danh mục để duyệt tại đây",
   "Add an addon": "Thêm tiện ích",
@@ -116,6 +117,7 @@
   "No audio tracks": "Không có bản âm thanh",
   "No catalogs": "Không có danh mục",
   "No link": "Không có liên kết",
+  "No sources found": "Không tìm thấy nguồn nào",
   "None of your addons had a source Fetch can play for %@.": "Không tiện ích nào của bạn có nguồn mà Fetch phát được cho %@.",
   "None of your addons offer sources for this.": "Không tiện ích nào của bạn cung cấp nguồn cho nội dung này.",
   "Not auto-played: %@": "Không tự động phát: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube chỉ phát trailer này khi đã đăng nhập.",
   "▲ Sources": "▲ Nguồn",
   "▲ Sources & episodes": "▲ Nguồn và tập",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Âm thanh, phụ đề & hẹn giờ tắt",
-  "No sources found": "Không tìm thấy nguồn nào"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Âm thanh, phụ đề & hẹn giờ tắt"
 }

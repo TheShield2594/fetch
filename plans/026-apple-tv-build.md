@@ -812,9 +812,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   recommendations as "Because you watched" gets them, else Trakt's related titles; watched, Not
   interested and blocked titles left out, a title with a backdrop first) and shows a card at the
   credits, after a post-credits scene, or at the movie threshold. Play and Details open the
-  title's page in the tab beneath (Play starts it there, `Route.play`). Not yet: the trailer that
-  plays by itself in the card, the More like this source choice (Trakt or Simkl) and MDBList
-  ratings on the card, and the Simple profile switch (the Apple TV has no Simple profiles yet).
+  title's page in the tab beneath (Play starts it there, `Route.play`). MDBList's ratings show
+  under the facts (`PostPlayView.ratingsOf`, the profile's providers in its order). Not yet: the
+  trailer that plays by itself in the card, the More like this source choice (Trakt or Simkl),
+  and the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
@@ -841,8 +842,10 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   muted unless turned up, after focus rests on a card for 1.2 s, only while Home is on screen.
   The hero's age rating (`MetaDetail.ageRating`) and MDBList ratings (with the synced
   `mdblist_show_on_hero`, `FetchKit.mdbListRatingsOnHero`) come from the title's page once focus
-  rests. Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none), the
-  full-screen-backdrop switch, and the Simple Home (no Simple profiles on the Apple TV yet).
+  rests. The synced `modern_hero_full_screen_backdrop` (`SpotlightRules.fullScreenBackdrop`,
+  `FetchKit.heroFullScreenBackdrop`) keeps the backdrop to the hero's band, top right, when off.
+  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none) and the
+  Simple Home (no Simple profiles on the Apple TV yet).
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The
@@ -852,7 +855,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   page or 3 with Play focused (`FetchKit.previewBestMatch`). `best_match_preview_enabled` and
   `ready_check_enabled` are read from the synced `player_settings` (no Apple TV switch for them
   yet; the website's). Not yet: the source count on Sources, the pick's "decided by" note (no
-  reused link or binge group on the Apple TV), and the row's explainer.
+  reused link or binge group on the Apple TV). The row has the Android TV's explainer under its
+  title (`PosterRow.subtitle`).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,

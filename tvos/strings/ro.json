@@ -4,6 +4,7 @@
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Listă de vizionare %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "O pagină Fetch afișează un cod de conectare. Atinge Copy code.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Un stream a fost deja găsit: acestea pornesc imediat. Punctul le marchează și în alte locuri din Acasă.",
   "Add %@ server": "Adaugă server %@",
   "Add a source with catalogs to browse them here": "Adaugă o sursă cu cataloage pentru a le răsfoi aici",
   "Add an addon": "Adaugă un complement",
@@ -116,6 +117,7 @@
   "No audio tracks": "Nicio pistă audio",
   "No catalogs": "Niciun catalog",
   "No link": "Fără link",
+  "No sources found": "Nu s-au găsit surse",
   "None of your addons had a source Fetch can play for %@.": "Niciunul dintre complementele tale nu a avut o sursă pe care Fetch o poate reda pentru %@.",
   "None of your addons offer sources for this.": "Niciunul dintre complementele tale nu oferă surse pentru acest titlu.",
   "Not auto-played: %@": "Nu a fost redat automat: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube redă acest trailer doar dacă ești conectat.",
   "▲ Sources": "▲ Surse",
   "▲ Sources & episodes": "▲ Surse și episoade",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitrări și temporizator de oprire",
-  "No sources found": "Nu s-au găsit surse"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitrări și temporizator de oprire"
 }

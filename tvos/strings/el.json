@@ -4,6 +4,7 @@
   "%@ minutes": "%@ λεπτά",
   "%@ Watchlist": "Λίστα παρακολούθησης %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Μια σελίδα του Fetch δείχνει έναν κωδικό σύνδεσης. Πατήστε Copy code.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Έχει ήδη βρεθεί ροή: αυτά ξεκινούν αμέσως. Η τελεία τα επισημαίνει και αλλού στην Αρχική.",
   "Add %@ server": "Προσθήκη διακομιστή %@",
   "Add a source with catalogs to browse them here": "Προσθέστε μια πηγή με καταλόγους για να τους περιηγηθείτε εδώ",
   "Add an addon": "Προσθήκη πρόσθετου",
@@ -116,6 +117,7 @@
   "No audio tracks": "Χωρίς κομμάτια ήχου",
   "No catalogs": "Χωρίς καταλόγους",
   "No link": "Χωρίς σύνδεσμο",
+  "No sources found": "Δεν βρέθηκαν πηγές",
   "None of your addons had a source Fetch can play for %@.": "Κανένα από τα πρόσθετά σας δεν είχε πηγή που μπορεί να αναπαραγάγει το Fetch για %@.",
   "None of your addons offer sources for this.": "Κανένα από τα πρόσθετά σας δεν προσφέρει πηγές για αυτό.",
   "Not auto-played: %@": "Χωρίς αυτόματη αναπαραγωγή: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "Το YouTube παίζει αυτό το τρέιλερ μόνο αν έχετε συνδεθεί.",
   "▲ Sources": "▲ Πηγές",
   "▲ Sources & episodes": "▲ Πηγές και επεισόδια",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ήχος, υπότιτλοι και χρονοδιακόπτης ύπνου",
-  "No sources found": "Δεν βρέθηκαν πηγές"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ήχος, υπότιτλοι και χρονοδιακόπτης ύπνου"
 }

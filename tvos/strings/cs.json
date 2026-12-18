@@ -4,6 +4,7 @@
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Watchlist %@",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Na stránce Fetch se zobrazí přihlašovací kód. Klepněte na Kopírovat kód.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream už je nalezený: tyto se spustí okamžitě. Tečka je označuje i jinde na Domů.",
   "Add %@ server": "Přidat server %@",
   "Add a source with catalogs to browse them here": "Přidejte zdroj s katalogy, abyste je tu mohli procházet",
   "Add an addon": "Přidat doplněk",
@@ -116,6 +117,7 @@
   "No audio tracks": "Žádné zvukové stopy",
   "No catalogs": "Žádné katalogy",
   "No link": "Bez odkazu",
+  "No sources found": "Nenalezeny žádné zdroje",
   "None of your addons had a source Fetch can play for %@.": "Žádný z vašich doplňků neměl pro %@ zdroj, který Fetch dokáže přehrát.",
   "None of your addons offer sources for this.": "Žádný z vašich doplňků pro tento titul nenabízí zdroje.",
   "Not auto-played: %@": "Nepřehráno automaticky: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube přehraje tento trailer jen po přihlášení.",
   "▲ Sources": "▲ Zdroje",
   "▲ Sources & episodes": "▲ Zdroje a díly",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titulky a časovač vypnutí",
-  "No sources found": "Nenalezeny žádné zdroje"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Zvuk, titulky a časovač vypnutí"
 }

@@ -4,6 +4,7 @@
   "%@ minutes": "%@ মিনিট",
   "%@ Watchlist": "%@ ওয়াচলিস্ট",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch-এর একটি পেজ সাইন-ইন কোড দেখায়। “Copy code”-এ ট্যাপ করুন।",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "একটি স্ট্রিম আগেই পাওয়া গেছে: এগুলো সঙ্গে সঙ্গে শুরু হয়। হোমের অন্য জায়গায় বিন্দুটি এগুলো চিহ্নিত করে।",
   "Add %@ server": "%@ সার্ভার যোগ করুন",
   "Add a source with catalogs to browse them here": "এখানে ব্রাউজ করতে ক্যাটালগসহ একটি সোর্স যোগ করুন",
   "Add an addon": "অ্যাডন যোগ করুন",
@@ -116,6 +117,7 @@
   "No audio tracks": "কোনো অডিও ট্র্যাক নেই",
   "No catalogs": "কোনো ক্যাটালগ নেই",
   "No link": "কোনো লিংক নেই",
+  "No sources found": "কোনো সোর্স পাওয়া যায়নি",
   "None of your addons had a source Fetch can play for %@.": "আপনার কোনো অ্যাডনেই %@-এর জন্য এমন সোর্স ছিল না যা Fetch চালাতে পারে।",
   "None of your addons offer sources for this.": "আপনার কোনো অ্যাডন এর জন্য সোর্স দেয় না।",
   "Not auto-played: %@": "অটো-প্লে হয়নি: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube এই ট্রেলারটি শুধু সাইন ইন করা থাকলে চালায়।",
   "▲ Sources": "▲ উৎস",
   "▲ Sources & episodes": "▲ উৎস ও পর্ব",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 সে.  ▶︎ 30 সে.  ▼ অডিও, সাবটাইটেল ও স্লিপ টাইমার",
-  "No sources found": "কোনো সোর্স পাওয়া যায়নি"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 সে.  ▶︎ 30 সে.  ▼ অডিও, সাবটাইটেল ও স্লিপ টাইমার"
 }

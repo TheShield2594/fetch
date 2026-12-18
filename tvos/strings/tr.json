@@ -4,6 +4,7 @@
   "%@ minutes": "%@ dakika",
   "%@ Watchlist": "%@ İzleme Listesi",
   "A Fetch page shows a sign-in code. Tap Copy code.": "Bir Fetch sayfası giriş kodu gösterir. Copy code düğmesine dokun.",
+  "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Bir yayın zaten bulundu: bunlar anında başlar. Nokta, Ana Sayfa'nın başka yerlerinde de bunları işaretler.",
   "Add %@ server": "%@ sunucusu ekle",
   "Add a source with catalogs to browse them here": "Burada göz atmak için kataloğu olan bir kaynak ekleyin",
   "Add an addon": "Eklenti ekle",
@@ -116,6 +117,7 @@
   "No audio tracks": "Ses parçası yok",
   "No catalogs": "Katalog yok",
   "No link": "Bağlantı yok",
+  "No sources found": "Kaynak bulunamadı",
   "None of your addons had a source Fetch can play for %@.": "Eklentilerinin hiçbirinde %@ için Fetch'in oynatabileceği bir kaynak yoktu.",
   "None of your addons offer sources for this.": "Eklentilerinin hiçbiri bunun için kaynak sunmuyor.",
   "Not auto-played: %@": "Otomatik oynatılmadı: %@",
@@ -257,6 +259,5 @@
   "YouTube only plays this trailer when signed in.": "YouTube bu fragmanı yalnızca giriş yapılmışsa oynatır.",
   "▲ Sources": "▲ Kaynaklar",
   "▲ Sources & episodes": "▲ Kaynaklar ve bölümler",
-  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ses, altyazılar ve uyku zamanlayıcısı",
-  "No sources found": "Kaynak bulunamadı"
+  "◀︎ 10 s  ▶︎ 30 s  ▼ Audio, subtitles & sleep timer": "◀︎ 10 s  ▶︎ 30 s  ▼ Ses, altyazılar ve uyku zamanlayıcısı"
 }

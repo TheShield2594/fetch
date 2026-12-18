@@ -330,6 +330,10 @@ extension FetchKit {
         try await bridge { completion in self.ratings(type: meta.type, id: meta.id, completion: completion) }
     }
 
+    func loadRatings(type: String, id: String) async throws -> [RatingBadge] {
+        try await bridge { completion in self.ratings(type: type, id: id, completion: completion) }
+    }
+
     func loadTraktComments(_ meta: MetaDetail) async throws -> [TraktCommentSummary] {
         try await bridge { completion in self.traktComments(type: meta.type, id: meta.id, completion: completion) }
     }

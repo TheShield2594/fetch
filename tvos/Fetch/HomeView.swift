@@ -20,6 +20,13 @@ struct HomeView: View {
     @State private var filter = HomeFilter.shared.ALL
     /// The title the hero shows: the focused card's.
     @State private var hero: HeroTitle?
+    /// The focused card's trailer behind the hero, when the profile turns it on.
+    @StateObject private var heroTrailer = HeroTrailerPlayer()
+    /// Home's tab is on screen (and, with [path] empty, Home itself): a hero trailer never plays behind another page.
+    @State private var onScreen = false
+    /// The card that has focus now, by its hero key; the hero keeps its title after focus leaves
+    /// the cards, but its trailer stops.
+    @State private var focusedKey: String?
     /// Watchlist movies whose Best match starts at once (the Android TV's Ready tonight row).
     @State private var readyTonight: [MetaSummary] = []
     /// The videos whose Best match starts at once, for the dot on Continue Watching.
@@ -36,7 +43,7 @@ struct HomeView: View {
             }
             .background {
                 if showsHero {
-                    HeroBackdrop(title: hero ?? firstTitle)
+                    HeroBackdrop(title: hero ?? firstTitle, trailer: heroTrailer.player)
                 }
             }
             .fetchRoutes($path)
@@ -48,6 +55,17 @@ struct HomeView: View {
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
         .task(id: hero?.key) { await fillHero() }
+        // Only for a card focus rests on (not the title shown before any has focus), and only
+        // while Home is on screen; a move, or leaving Home, stops it.
+        // Again when a sync turns the setting on or off; a mute change applies to what plays.
+        .task(id: "\(trailerTitle?.key ?? "")-\(store.currentSlot)-\(store.kit.heroTrailer.enabled)") {
+            await heroTrailer.rest(on: trailerTitle, kit: store.kit)
+        }
+        .onChange(of: store.kit.heroTrailer.muted) { _, muted in heroTrailer.setMuted(muted) }
+        .onDisappear {
+            onScreen = false
+            heroTrailer.stop()
+        }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: store.mediaServersVersion) { await loadServers() }
@@ -69,6 +87,7 @@ struct HomeView: View {
             if !paired { path = NavigationPath() }
         }
         .onAppear {
+            onScreen = true
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }
@@ -97,7 +116,20 @@ struct HomeView: View {
         return nil
     }
 
+    /// The hero's title while a card showing it has focus and Home is on screen: the one whose
+    /// trailer may play.
+    private var trailerTitle: HeroTitle? {
+        guard onScreen, path.isEmpty, let hero, hero.key == focusedKey else { return nil }
+        return hero
+    }
+
+    /// Focus left a card: its trailer stops, unless another card already took focus.
+    private func unfocus(_ title: HeroTitle) {
+        if focusedKey == title.key { focusedKey = nil }
+    }
+
     private func show(_ title: HeroTitle) {
+        focusedKey = title.key
         guard store.kit.showsHomeHero, hero?.key != title.key else { return }
         hero = title
     }
@@ -168,7 +200,7 @@ struct HomeView: View {
         let watching: Bool = store.continueWatching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         let titles: [MetaSummary] = watching ? [] : store.kit.spotlight(rows: shownRows(shown))
         if !titles.isEmpty {
-            SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, focus: { show(HeroTitle($0)) }) { meta in
+            SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, focus: { show(HeroTitle($0)) }, unfocus: { unfocus(HeroTitle($0)) }) { meta in
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
             }
         }
@@ -185,7 +217,7 @@ struct HomeView: View {
                            progress: item.upNext ? nil : item.fraction,
                            ready: !(item.shuffle && item.upNext) && readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
                            shuffle: item.shuffle,
-                           onFocus: { show(HeroTitle(item)) }) {
+                           onFocus: { show(HeroTitle(item)) }, onBlur: { unfocus(HeroTitle(item)) }) {
                     path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                 }
                 .contextMenu {
@@ -202,7 +234,7 @@ struct HomeView: View {
     private func readyTonightRow(shown: String) -> some View {
         if !readyTonight.isEmpty && HomeFilter.shared.matches(filter: shown, type: "movie") {
             PosterRow(title: tr("Ready tonight"), items: readyTonight) { meta in
-                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, ready: true, onFocus: { show(HeroTitle(meta)) }) {
+                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, ready: true, onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                 }
             }
@@ -261,7 +293,7 @@ struct HomeView: View {
     private func catalogRow(_ row: CatalogRow) -> some View {
         let suggests = rows.contains { $0.catalog == row.catalog }
         PosterRow(title: row.title, items: row.items) { meta in
-            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, onFocus: { show(HeroTitle(meta)) }) {
+            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
             }
             .contextMenu {
@@ -385,7 +417,7 @@ struct HomeView: View {
         let kept: [SuggestionRow] = suggestionRows.filter { HomeFilter.shared.matches(filter: shown, type: $0.items.first?.meta.type) }
         ForEach(kept, id: \.seedId) { row in
             PosterRow(title: tr("Because you watched %@", row.seedName), items: row.items) { item in
-                PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item), onFocus: { show(HeroTitle(item.meta)) }) {
+                PosterCard(name: item.meta.name, poster: item.meta.poster, caption: reason(item), onFocus: { show(HeroTitle(item.meta)) }, onBlur: { unfocus(HeroTitle(item.meta)) }) {
                     path.append(Route.detail(type: item.meta.type, id: item.meta.id, name: item.meta.name))
                 }
             }

@@ -56,6 +56,9 @@ Once signed in, as on the Android TV app:
   it, along with its age rating. With **Show on hero** on in the website's MDBList settings (and an
   MDBList key), MDBList's ratings show beside the age rating in place of the IMDb rating.
   **Hero section** in the website's Home layout settings turns it off; a kids profile has none.
+  With the website's focused-card trailer setting on (it plays in the hero), the focused card's
+  trailer plays behind the hero once focus rests on it, muted unless that setting turns sound on;
+  it stops when focus moves or you leave Home.
 - **Spotlight:** while Continue Watching is empty, Home opens on a row of six wide cards from
   its first three catalog rows (titles with a backdrop and logo first, none you've watched). The
   pick changes once a day, and while focus rests on the row it moves to the next card every ten

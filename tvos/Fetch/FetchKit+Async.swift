@@ -125,6 +125,11 @@ extension FetchKit {
         try await bridge { completion in self.trailerIds(contentId: contentId, completion: completion) }
     }
 
+    /// The trailers to try behind Home's hero for a title; none while the hero trailer is off.
+    func loadHeroTrailerIds(type: String, id: String) async throws -> [String] {
+        try await bridge { completion in self.heroTrailerIds(type: type, id: id, completion: completion) }
+    }
+
     /// The addons' subtitles for one video, the profile's languages first.
     func loadAddonSubtitles(contentId: String, videoId: String, session: SubtitleSession) async throws -> [AddonSubtitleSummary] {
         try await bridge { completion in self.addonSubtitles(contentId: contentId, videoId: videoId, session: session, completion: completion) }

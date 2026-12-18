@@ -124,6 +124,9 @@ class TrailerSummary(val url: String?, val isHls: Boolean, val error: String?)
  */
 class TrailerAutoplaySummary(val enabled: Boolean, val delaySeconds: Int, val playInBackground: Boolean, val pauseOnScroll: Boolean)
 
+/** Home's hero trailer: on, and muted. */
+class HeroTrailerSummary(val enabled: Boolean, val muted: Boolean)
+
 class SeasonSummary(val number: Int, val name: String, val episodes: List<EpisodeSummary>)
 
 /**

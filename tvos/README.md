@@ -363,8 +363,9 @@ In both players:
   [Anime-Skip](https://anime-skip.com) and [AniSkip](https://aniskip.com), merged as on the
   other apps (IntroDB first). Finding an anime needs this build's Simkl client id
   (`SIMKL_CLIENT_ID`); Anime-Skip also needs it turned on with a client id, set on another device
-  and synced through the website. The button hides itself after a while and comes back with the
-  controls. The skip settings come from the website: whether the button shows, and what is
+  and synced through the website. When none of them knows the title, mpv uses the file's
+  chapters named like an intro, recap or credits, as the Android TV does. The button hides
+  itself after a while and comes back with the controls. The skip settings come from the website: whether the button shows, and what is
   skipped without asking.
 - **Up Next.** Near the end of an episode a card shows the next one, when the credits start or
   at the threshold set on the website (a percentage, or minutes before the end). With autoplay

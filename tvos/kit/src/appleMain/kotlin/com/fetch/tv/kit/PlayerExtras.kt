@@ -1,5 +1,7 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.player.Chapter
+import com.fetch.tv.core.player.ChapterRules
 import com.fetch.tv.core.player.FileSubtitle
 import com.fetch.tv.core.player.SkipSegmentKind
 import com.fetch.tv.core.player.SubtitlePick
@@ -8,6 +10,7 @@ import com.fetch.tv.core.player.SubtitlePreferences
 import com.fetch.tv.data.remote.addon.SourcedSubtitle
 import com.fetch.tv.ui.util.languageCodeToName
 import com.fetch.tv.data.skip.PlaybackExtras
+import com.fetch.tv.data.skip.SkipSegment
 
 /** The profile's Up Next settings, synced from the website as on the Android TV app. */
 class PlayerExtrasSummary(
@@ -21,9 +24,33 @@ class PlayerExtrasSummary(
  * One playback's skip segments and Up Next timing. The player asks [at] every time the position
  * moves and does what it says.
  */
-class PlaybackExtrasSession internal constructor(private val extras: PlaybackExtras) {
+class PlaybackExtrasSession internal constructor(
+    private val extras: PlaybackExtras,
+    private val hasNext: Boolean,
+    private val isMovie: Boolean,
+) {
     /** How many skippable parts were found (0 when none of the providers knows the title). */
     val segmentCount: Int get() = extras.segments.size
+
+    /**
+     * This session with skippable parts named by the file's chapters ("Intro", "Recap", "End
+     * Credits"), for when IntroDB, AniSkip and Anime-Skip have nothing, as the Android TV's
+     * `chapterSkipFallback` does: the lowest-priority source. [starts] are in seconds, with
+     * [titles] beside them ("" for an unnamed chapter); [durationSec] is the file's length. Null
+     * when the providers found parts, the Skip button is off, or no chapter names one.
+     */
+    fun withChapters(starts: List<Double>, titles: List<String>, durationSec: Double): PlaybackExtrasSession? {
+        if (extras.segments.isNotEmpty() || !extras.settings.skipButton || durationSec <= 0.0) return null
+        val durationMs = (durationSec * 1_000).toLong()
+        val chapters = starts.mapIndexed { index, start ->
+            Chapter(startMs = (start * 1_000).toLong(), title = titles.getOrNull(index)?.takeIf { it.isNotBlank() })
+        }
+        val segments = ChapterRules.skipParts(ChapterRules.normalize(chapters, durationMs), durationMs, isMovie).mapNotNull { part ->
+            SkipSegment.kindOf(part.type)?.let { SkipSegment(it, part.startSec, part.endSec, ChapterRules.SKIP_PROVIDER) }
+        }
+        if (segments.isEmpty()) return null
+        return PlaybackExtrasSession(PlaybackExtras(segments, extras.settings, hasNext, isMovie), hasNext, isMovie)
+    }
 
     /** This playback ends on a recommendation: a movie, or a show's last aired episode, with the profile's recommendations on. */
     val usesPostPlay: Boolean get() = extras.usesPostPlay

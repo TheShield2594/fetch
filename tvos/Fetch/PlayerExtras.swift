@@ -98,6 +98,12 @@ final class PlayerExtrasModel: ObservableObject {
     private var stillWatchingTask: Task<Void, Never>?
     private let countdownSeconds: Int
     private var session: PlaybackExtrasSession?
+    /// The skip services' session; [session] is it, or it with the chapters' skippable parts.
+    private var providerSession: PlaybackExtrasSession?
+    /// The file's chapters (mpv's), named parts of which stand in when the skip services know nothing.
+    private var chapters: [MPVChapter] = []
+    /// The length the chapter parts were last worked out for; 0 to work them out again.
+    private var chapterDuration: Double = 0
     private var noteTask: Task<Void, Never>?
 
     private var buttonStart: Double?
@@ -182,7 +188,9 @@ final class PlayerExtrasModel: ObservableObject {
         SleepTimer.shared.clearIfExpired()
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
+            self?.providerSession = session
             self?.session = session
+            self?.chapterDuration = 0
         }
         let subtitleSession = subtitles
         Task { [weak self] in
@@ -213,6 +221,25 @@ final class PlayerExtrasModel: ObservableObject {
         return code
     }
 
+    /// The file's chapters, as mpv lists them. Chapters named like an intro, recap or credits give
+    /// the Skip button its parts when IntroDB, AniSkip and Anime-Skip have none (the Android TV's
+    /// chapter fallback); they're worked out once the length is known.
+    func useChapters(_ chapters: [MPVChapter]) {
+        guard chapters != self.chapters else { return }
+        self.chapters = chapters
+        chapterDuration = 0
+    }
+
+    private func applyChapters(duration: Double) {
+        guard let base = providerSession else { return }
+        chapterDuration = duration
+        session = base.withChapters(
+            starts: chapters.map { KotlinDouble(value: $0.time) },
+            titles: chapters.map { $0.title ?? "" },
+            durationSec: duration
+        ) ?? base
+    }
+
     /// Where playback is, every time it moves. [controlsVisible]: the player's controls are up,
     /// which brings back a Skip button that was dismissed or hid itself.
     func update(position: Double, duration: Double, controlsVisible: Bool) {
@@ -227,6 +254,7 @@ final class PlayerExtrasModel: ObservableObject {
         lastPosition = position
         // Playback moving on means the title loaded and any seek to its resume point is done.
         if duration > 0, played > 0 { positioned = true }
+        if duration > 0, !chapters.isEmpty, abs(duration - chapterDuration) >= 1 { applyChapters(duration: duration) }
         guard let session else { return }
         let moment = session.at(positionSec: position, durationSec: duration)
         if moment.autoSkip {

@@ -10,6 +10,7 @@ import com.fetch.tv.R
 import com.fetch.tv.core.player.Chapter
 import com.fetch.tv.core.player.ChapterRules
 import com.fetch.tv.core.player.MatroskaChapterReader
+import com.fetch.tv.core.player.skipIntervals
 import com.fetch.tv.data.repository.SkipInterval
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean

@@ -1921,7 +1921,8 @@ class FetchKit internal constructor(
         val segments = if (meta == null) emptyList() else withTimeoutOrNull(ROW_TIMEOUT_MS) {
             skipSources.segments(contentId, videoId, video?.season, video?.episode, isMovie, clientId, imdbId = meta.imdbId)
         }.orEmpty()
-        PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = nextVideo(contentId, videoId) != null, isMovie = isMovie))
+        val hasNext = nextVideo(contentId, videoId) != null
+        PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = hasNext, isMovie = isMovie), hasNext, isMovie)
     }
 
     /**

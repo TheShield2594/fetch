@@ -217,6 +217,12 @@ extension FetchKit {
         try await bridge { completion in self.filterRowGenres(sourceKey: sourceKey, completion: completion) }
     }
 
+    /// Asks the profile's media servers whether they have Live TV channels; true when Live TV's sources changed.
+    func findLiveTvServers() async throws -> Bool {
+        let changed: KotlinBoolean = try await bridge { completion in self.probeLiveTvServers(completion: completion) }
+        return changed.boolValue
+    }
+
     /// Merges the media servers' resume points into Continue Watching; true when it changed.
     func mergeServerResume() async throws -> Bool {
         let changed: KotlinBoolean = try await bridge { completion in self.refreshServerResume(completion: completion) }

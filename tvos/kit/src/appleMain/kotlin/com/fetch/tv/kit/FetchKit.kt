@@ -68,6 +68,7 @@ import com.fetch.tv.data.youtube.TrailerResult
 import com.fetch.tv.data.youtube.YouTubeTrailers
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.client.DeviceMediaServers
+import com.fetch.tv.data.mediaserver.client.ServerAccount
 import com.fetch.tv.data.mediaserver.client.ServerAccountStore
 import com.fetch.tv.data.mediaserver.client.ServerClientInfo
 import com.fetch.tv.data.mediaserver.client.ServerKind
@@ -970,6 +971,7 @@ class FetchKit internal constructor(
         mdbListShelf.clear()
         sourceApplied = false
         tracker = trackerFor(slot)
+        liveServers = null
     }
 
     /**
@@ -1304,6 +1306,16 @@ class FetchKit internal constructor(
     }
 
     /**
+     * Lets go of the media servers' live channel streams handed out with a channel's sources but
+     * not playing: all but [playingUrl] (null for none). Sources opened for a channel take a tuner
+     * on the server, so leaving them without playing gives it back.
+     */
+    fun releaseLiveSources(playingUrl: String?) {
+        val slot = currentSlot
+        scope.launch { quietly { servers.releaseLive(slot, playingUrl) } }
+    }
+
+    /**
      * Tells the media server that [streamUrl] (a source from one) stopped playing at [positionMs]
      * of [durationMs], and marks it played there when it finished. Does nothing for any other source.
      */
@@ -1352,14 +1364,79 @@ class FetchKit internal constructor(
         addon.catalogs.filter(LiveTvAddons::isLiveCatalog).map { addon to it }
     }
 
-    /** Where Live TV's channels come from: each live catalog of the profile's addons; none when [liveTvAllowed] isn't. */
-    fun liveTvSources(): List<LiveTvSourceSummary> = if (!liveTvAllowed()) emptyList() else liveCatalogs().map { (addon, catalog) ->
-        LiveTvSourceSummary(
-            LiveTvAddons.sourceKey(addon, catalog),
-            LiveTvAddons.label(addon, catalog),
-            LiveTvAddons.genres(catalog),
-            LiveTvAddons.genreRequired(catalog)
-        )
+    /**
+     * Where Live TV's channels come from: each live catalog of the profile's addons, then each of
+     * its media servers that had channels when last asked ([probeLiveTvServers]); none when
+     * [liveTvAllowed] isn't.
+     */
+    fun liveTvSources(): List<LiveTvSourceSummary> {
+        if (!liveTvAllowed()) return emptyList()
+        val addonSources = liveCatalogs().map { (addon, catalog) ->
+            LiveTvSourceSummary(
+                LiveTvAddons.sourceKey(addon, catalog),
+                LiveTvAddons.label(addon, catalog),
+                LiveTvAddons.genres(catalog),
+                LiveTvAddons.genreRequired(catalog)
+            )
+        }
+        return addonSources + liveServerAccounts().map { LiveTvSourceSummary(serverSourceKey(it.id), servers.label(it), emptyList(), false) }
+    }
+
+    /** The open profile's servers with Live TV channels, as [probeLiveTvServers] last found; null until asked. */
+    private var liveServers: Set<String>? = null
+    private var liveServerAsk = 0
+
+    private fun liveServerAccounts(): List<ServerAccount> {
+        val found = liveServers ?: return emptyList()
+        return servers.enabled(currentSlot).filter { it.id in found }
+    }
+
+    /**
+     * Asks each of the open profile's media servers whether it has Live TV channels, as the
+     * Android TV does before listing a server in its guide. Quiet on failure: a server that can't
+     * be reached just isn't a source. Completes with whether the sources changed.
+     */
+    fun probeLiveTvServers(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val generation = profileGeneration
+        // Only the latest ask is kept: an older one finishing late can't drop a server a newer one found.
+        val ask = ++liveServerAsk
+        if (!liveTvAllowed()) return@run false
+        val found = coroutineScope {
+            servers.enabled(slot).map { account ->
+                async {
+                    val channels = orNone { withTimeoutOrNull(ROW_TIMEOUT_MS) { servers.client(account.kind).liveChannels(account) }.orEmpty() }
+                    account.id.takeIf { channels.isNotEmpty() }
+                }
+            }.awaitAll().filterNotNull().toSet()
+        }
+        if (generation != profileGeneration || ask != liveServerAsk) return@run false
+        val before = liveServers
+        liveServers = found
+        (before ?: emptySet()) != found
+    }
+
+    private fun serverSourceKey(accountId: String) = "$LIVE_SERVER_PREFIX$accountId"
+
+    /** The server behind Live TV source [sourceKey], while it is one with channels. */
+    private fun liveServer(sourceKey: String): ServerAccount? {
+        val id = sourceKey.removePrefix(LIVE_SERVER_PREFIX).takeIf { sourceKey.startsWith(LIVE_SERVER_PREFIX) } ?: return null
+        if (!liveTvAllowed()) error(LIVE_SOURCE_GONE)
+        return liveServerAccounts().firstOrNull { it.id == id } ?: error(LIVE_SOURCE_GONE)
+    }
+
+    /** Server [account]'s channels, as Live TV lists them: each plays as the server's own item. */
+    private suspend fun serverChannels(account: ServerAccount): List<LiveChannel> {
+        val sourceKey = serverSourceKey(account.id)
+        return servers.client(account.kind).liveChannels(account).map { channel ->
+            LiveChannel(
+                sourceKey = sourceKey,
+                videoId = ServerItemRef(account.id, channel.itemId).encode(),
+                type = LIVE_TYPE,
+                name = channel.number?.let { number -> if (channel.name == number) number else "$number · ${channel.name}" } ?: channel.name,
+                logo = channel.logo
+            )
+        }
     }
 
     /** Channels listed by [liveTvChannels], by key, for their guide and their page. */
@@ -1379,6 +1456,9 @@ class FetchKit internal constructor(
      */
     fun liveTvChannels(sourceKey: String, genre: String?, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
+        liveServer(sourceKey)?.let { account ->
+            return@run LiveChannelList(listed(generation, serverChannels(account)).map { it.toSummary() }, false)
+        }
         val (addon, catalog) = liveSource(sourceKey)
         val required = LiveTvAddons.genreRequired(catalog)
         val picked = genre?.takeIf { it.isNotBlank() } ?: if (required) LiveTvAddons.genres(catalog).firstOrNull() else null
@@ -1419,9 +1499,13 @@ class FetchKit internal constructor(
      */
     fun liveTvFavouriteChannels(sourceKey: String, completion: (LiveChannelList?, String?) -> Unit): FetchRequest = run(completion) {
         val generation = profileGeneration
-        val (addon, catalog) = liveSource(sourceKey)
+        val server = liveServer(sourceKey)
         val wanted = liveTvPrefs().favourites.filter { it.startsWith("$sourceKey|") }.toSet()
         if (wanted.isEmpty()) return@run LiveChannelList(emptyList(), false)
+        if (server != null) {
+            return@run LiveChannelList(listed(generation, serverChannels(server).filter { it.key in wanted }).map { it.toSummary() }, false)
+        }
+        val (addon, catalog) = liveSource(sourceKey)
         val found = LinkedHashMap<String, LiveChannel>()
         val genres: List<String?> = if (LiveTvAddons.genreRequired(catalog)) {
             val all = LiveTvAddons.genres(catalog)
@@ -1480,6 +1564,7 @@ class FetchKit internal constructor(
         val channel = liveChannels[channelKey] ?: return@run emptyList()
         val at = now()
         val programmes = liveProgrammes[channelKey]?.takeIf { at - it.second < LIVE_META_TTL_MS }?.first
+            ?: serverProgrammes(channel, at)
             ?: run {
                 val owner = liveCatalogs().firstOrNull { (a, c) -> LiveTvAddons.sourceKey(a, c) == channel.sourceKey }?.first
                     ?: return@run emptyList()
@@ -1495,6 +1580,32 @@ class FetchKit internal constructor(
                 LiveTvAddons.programmesFromVideos(channelKey, meta.videos).also { liveProgrammes[channelKey] = it to at }
             }
         programmes.filter { it.endMs > at }.map { it.toSummary() }
+    }
+
+    /**
+     * A server channel's guide for the next [LIVE_SERVER_GUIDE_MS], kept like an addon's; null
+     * for an addon channel. A server that fails or is slow gives no guide this time.
+     */
+    private suspend fun serverProgrammes(channel: LiveChannel, at: Long): List<LiveProgramme>? {
+        if (!channel.sourceKey.startsWith(LIVE_SERVER_PREFIX)) return null
+        val ref = ServerItemRef.parse(channel.videoId) ?: return emptyList()
+        val account = servers.enabled(currentSlot).firstOrNull { it.id == ref.connectionId } ?: return emptyList()
+        val before = liveProgrammes[channel.key]?.first.orEmpty()
+        val read = try {
+            withTimeoutOrNull(LIVE_META_TIMEOUT_MS) {
+                servers.client(account.kind).livePrograms(account, listOf(ref.itemId), at, at + LIVE_SERVER_GUIDE_MS)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return before // A read that fails or is slow keeps the guide read before, and is tried again.
+        val programmes = read.filter { it.channelItemId == ref.itemId }
+            .map { LiveProgramme(channel.key, it.title, it.startMs, it.endMs, it.overview) }
+            // An empty answer is kept for the half hour too, so a channel without a guide isn't asked each minute.
+            .ifEmpty { before }
+        liveProgrammes[channel.key] = programmes to at
+        return programmes
     }
 
     /** The open profile's favourite channels, by key. */
@@ -4351,6 +4462,10 @@ class FetchKit internal constructor(
         const val LIVE_META_TIMEOUT_MS = 10_000L
 
         const val LIVE_SOURCE_GONE = "This source is no longer available."
+        const val LIVE_SERVER_PREFIX = "server:"
+        /** What a server channel is opened as, as on the Android TV. */
+        const val LIVE_TYPE = "tv"
+        const val LIVE_SERVER_GUIDE_MS = 6 * 60 * 60 * 1000L
 
         /** The [CatalogSummary.addonId] of a filter row's row: its id is the row's. */
         const val FILTER_CATALOG = "filterrow"

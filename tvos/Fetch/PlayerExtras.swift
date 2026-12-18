@@ -169,6 +169,9 @@ final class PlayerExtrasModel: ObservableObject {
         return names
     }
     private var sourcesAsked = false
+    /// A Live TV channel: its sources aren't asked for again while it plays, as a media server
+    /// would open another live stream (a second tuner) for the list.
+    var isLive = false
     private var sourcesTask: Task<Void, Never>?
     private let type: String
 
@@ -293,13 +296,16 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// Asks the addons for this video's sources again, for the Sources panel; once per playback.
     func loadSources() {
-        guard !sourcesAsked else { return }
+        // A channel's panel shows no other sources rather than waiting on ones never asked for.
+        if isLive { sourcesLoaded = true }
+        guard !sourcesAsked, !isLive else { return }
         sourcesAsked = true
         askSources()
     }
 
     /// Refresh in the Sources panel: every addon is asked again (the Android TV's chip row).
     func refreshSources() {
+        guard !isLive else { return }
         sourcesAsked = true
         askSources()
     }

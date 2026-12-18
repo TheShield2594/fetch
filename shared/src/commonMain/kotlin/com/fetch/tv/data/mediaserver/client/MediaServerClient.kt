@@ -77,6 +77,16 @@ interface MediaServerClient {
      */
     suspend fun reportPosition(account: ServerAccount, stream: ServerStream, positionMs: Long, stopped: Boolean = false): Boolean
 
+    /**
+     * The account's Live TV channels, in the server's order (at most [LIVE_CHANNEL_LIMIT]); empty
+     * when the server has no Live TV. A channel's [ServerLiveChannel.itemId] plays through [streamsForItem].
+     */
+    suspend fun liveChannels(account: ServerAccount): List<ServerLiveChannel> = emptyList()
+
+    /** The guide for [channelItemIds] between [fromMs] and [toMs], by start time. */
+    suspend fun livePrograms(account: ServerAccount, channelItemIds: List<String>, fromMs: Long, toMs: Long): List<ServerLiveProgram> =
+        emptyList()
+
     /** Ends the server session behind [account]'s token, when the server has one. Never throws. */
     suspend fun signOut(account: ServerAccount)
 }
@@ -85,6 +95,9 @@ interface MediaServerClient {
  * The client for [kind]: a [MediaBrowserServerClient] for Jellyfin and Emby, a [PlexServerClient]
  * for Plex. [http] must not follow redirects to another address: requests carry the token.
  */
+/** The most Live TV channels a server is asked for, as the Android TV asks. */
+const val LIVE_CHANNEL_LIMIT = 1_000
+
 fun clientFor(kind: ServerKind, http: HttpTransport, client: ServerClientInfo): MediaServerClient = when (kind) {
     ServerKind.JELLYFIN, ServerKind.EMBY -> MediaBrowserServerClient(kind, http, client)
     ServerKind.PLEX -> PlexServerClient(http, client)

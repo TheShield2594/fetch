@@ -587,7 +587,11 @@ exists there.
 - Live TV, part 1 (addon channels): a Live TV tab, turned on in Settings, lists the `tv` catalogs'
   channels with what is on now and next from each channel's meta; shared rules in
   `domain/livetv/LiveTv.kt`. A channel played from it skips the watch hooks, as on the Android TV.
-  Still to come: the servers' live TV, an XMLTV guide, and changing channel in the player.
+- Live TV, part 2 (Jellyfin and Emby): servers that answer with channels (asked as on the Android
+  TV) are sources too; the shared client lists channels and the guide (`/LiveTv/Channels`,
+  `/LiveTv/Programs`) and opens a channel through `PlaybackInfo` with `AutoOpenLiveStream`, and the
+  stop report closes it. Still to come: Plex live TV and recordings, an XMLTV guide, and changing
+  channel in the player.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

@@ -367,9 +367,13 @@ final class AddonStore: ObservableObject {
     /// The open profile turned the Live TV tab on (Settings › Live TV).
     @Published private(set) var liveTvEnabled = false
 
-    /// The tab shows once it is on and an addon has live channels, as on the Android TV.
+    /// Moves on when a media server turns out to have Live TV channels, or no longer has them.
+    @Published private(set) var liveTvServersVersion = 0
+
+    /// The tab shows once it is on and an addon or a media server has live channels, as on the Android TV.
     var showsLiveTv: Bool {
         _ = addonsVersion
+        _ = liveTvServersVersion
         return liveTvEnabled && !kit.liveTvSources().isEmpty
     }
 
@@ -377,6 +381,17 @@ final class AddonStore: ObservableObject {
     func setLiveTvEnabled(_ on: Bool) {
         if kit.setLiveTvEnabled(on: on) {
             liveTvEnabled = on
+            findLiveTvServers()
+        }
+    }
+
+    /// Asks the profile's media servers for Live TV channels while the tab is on; quiet on failure.
+    func findLiveTvServers() {
+        guard kit.liveTvEnabled() else { return }
+        Task {
+            if (try? await kit.findLiveTvServers()) == true {
+                liveTvServersVersion += 1
+            }
         }
     }
 
@@ -386,6 +401,7 @@ final class AddonStore: ObservableObject {
     func refreshMediaServers() {
         mediaServers = kit.mediaServers()
         mediaServersVersion += 1
+        findLiveTvServers()
     }
 
     func filterRowsChanged() {

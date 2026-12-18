@@ -65,7 +65,11 @@ data class ServerStream(
     val durationMs: Long?,
     val resumePositionMs: Long?,
     /** The server's external subtitle files for this version (embedded tracks are in the file itself). */
-    val subtitles: List<ServerSubtitle> = emptyList()
+    val subtitles: List<ServerSubtitle> = emptyList(),
+    /** A Live TV channel's opened stream, closed when playback stops; null for anything else. */
+    val liveStreamId: String? = null,
+    /** The playback session the server opened [liveStreamId] in. */
+    val playSessionId: String? = null
 ) {
     override fun toString(): String = "ServerStream(accountId=$accountId, itemId=$itemId, mediaSourceId=$mediaSourceId)"
 }
@@ -240,4 +244,22 @@ class ServerClientInfo(
     val deviceId: String,
     val deviceName: String,
     val platform: String
+)
+
+/** A Live TV channel on a media server. [itemId] is the server's own id; it plays like any other item. */
+data class ServerLiveChannel(
+    val itemId: String,
+    val name: String,
+    val number: String? = null,
+    val logo: String? = null
+)
+
+/** One programme in a server's guide, in epoch milliseconds. */
+data class ServerLiveProgram(
+    val channelItemId: String,
+    val title: String,
+    val startMs: Long,
+    val endMs: Long,
+    val overview: String? = null,
+    val episodeTitle: String? = null
 )

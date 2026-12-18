@@ -286,13 +286,33 @@ class DeviceMediaServers(
      * [positionMs], and marks it played when that counts as finished ([WatchProgress.isFinishedAt],
      * as everywhere else). False when [url] isn't a server's, or its account is gone.
      */
+    /**
+     * Closes the live streams handed out for [slot] that aren't playing: a channel's stream is
+     * opened on the server (a tuner) when its sources list, so one left without playing, or any
+     * but [playingUrl], is let go. Best effort. Returns how many it closed.
+     */
+    suspend fun releaseLive(slot: Int, playingUrl: String?): Int {
+        val unplayed = issued.filter { (url, stream) -> stream.liveStreamId != null && url != playingUrl }
+        unplayed.keys.forEach { issued.remove(it) }
+        unplayed.values.forEach { stream ->
+            val account = accounts(slot).firstOrNull { it.id == stream.accountId } ?: return@forEach
+            client(account.kind).reportPosition(account, stream, 0L, stopped = true)
+        }
+        return unplayed.size
+    }
+
     suspend fun reportStopped(slot: Int, url: String, positionMs: Long, durationMs: Long): Boolean {
         val stream = issued[url] ?: return false
+        // A live stream is closed once; it isn't released again as unplayed.
+        if (stream.liveStreamId != null) issued.remove(url)
         val account = accounts(slot).firstOrNull { it.id == stream.accountId } ?: return false
         val client = client(account.kind)
         // The player has closed either way, so the server's playback session ends too.
         client.reportPosition(account, stream, positionMs, stopped = true)
-        if (durationMs > 0 && WatchProgress.isFinishedAt(positionMs, durationMs, null)) client.markPlayed(account, stream)
+        // A Live TV channel is never "watched": the stop only closes its stream on the server.
+        if (stream.liveStreamId == null && durationMs > 0 && WatchProgress.isFinishedAt(positionMs, durationMs, null)) {
+            client.markPlayed(account, stream)
+        }
         return true
     }
 

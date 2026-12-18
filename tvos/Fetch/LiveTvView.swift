@@ -193,6 +193,8 @@ private struct LiveChannelRow: View {
     let toggleFavourite: () -> Void
     @EnvironmentObject private var store: AddonStore
     @State private var programmes: [LiveProgrammeSummary] = []
+    /// The time now and next are worked out for, moved on each minute even when a read fails.
+    @State private var clockNow = Date()
 
     var body: some View {
         Button(action: play) {
@@ -242,13 +244,14 @@ private struct LiveChannelRow: View {
                 if let loaded = try? await store.kit.loadLiveTvProgrammes(channelKey: channel.key) {
                     programmes = loaded
                 }
+                clockNow = Date()
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }
     }
 
     private var nowAndNext: (LiveProgrammeSummary?, LiveProgrammeSummary?) {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let nowMs = Int64(clockNow.timeIntervalSince1970 * 1000)
         let current = programmes.first { $0.startMs <= nowMs && nowMs < $0.endMs }
         let next = programmes.first { $0.startMs >= (current?.endMs ?? nowMs) }
         return (current, next)

@@ -338,8 +338,9 @@ extension FetchKit {
         try await bridge { completion in self.traktComments(type: meta.type, id: meta.id, completion: completion) }
     }
 
-    func loadTraktRelated(_ meta: MetaDetail) async throws -> [MetaSummary] {
-        try await bridge { completion in self.traktRelated(type: meta.type, id: meta.id, completion: completion) }
+    /// More like this from the profile's chosen source (Trakt, Simkl or TMDB).
+    func loadMoreLikeThis(_ meta: MetaDetail) async throws -> [MetaSummary] {
+        try await bridge { completion in self.moreLikeThis(type: meta.type, id: meta.id, completion: completion) }
     }
 
     func unlockProfile(slot: Int32, pin: String) async throws -> UnlockResultSummary {

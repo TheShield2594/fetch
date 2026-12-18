@@ -646,7 +646,9 @@ exists there.
     once, sent to the website when paired (its queue keeps a mark it doesn't take) and to Trakt's
     history when connected.
   - A title's page shows More like this and the most liked comments from Trakt (no sign-in
-    needed), for titles with an IMDb id.
+    needed), for titles with an IMDb id. More like this follows the profile's synced
+    `more_like_this_source` (shared `MoreLikeThisChoice`, `FetchKit.moreLikeThis`): Trakt, Simkl
+    while connected, else TMDB's recommendations when the profile uses them, as the Android TV.
 - [x] **Simkl** (#1544, item 6). Settings › Simkl connects the open profile by Simkl's PIN (and a
   QR code to simkl.com/pin), as on the Android TV app, kept in the Keychain as `simkl.<slot>`.
   - The desktop's Simkl client moved to `:shared` (`SimklClient` on `HttpTransport`); the desktop
@@ -814,7 +816,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   credits, after a post-credits scene, or at the movie threshold. Play and Details open the
   title's page in the tab beneath (Play starts it there, `Route.play`). MDBList's ratings show
   under the facts (`PostPlayView.ratingsOf`, the profile's providers in its order). Not yet: the
-  trailer that plays by itself in the card, the More like this source choice (Trakt or Simkl),
+  trailer that plays by itself in the card, the post-play card's More like this source choice (Trakt or Simkl),
   and the Simple profile switch (the Apple TV has no Simple profiles yet).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in

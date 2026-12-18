@@ -326,8 +326,9 @@ Turn on Settings › Live TV and, once an addon with live channels is installed 
 - Pick the source (each live catalog of your addons, and each Jellyfin, Emby or Plex server of
   yours that has Live TV) and narrow it to a genre, a country or your favourites. A genre with no
   channels lists them all instead. The last genre picked is kept.
-- Each channel shows what is on now and next when its addon lists programmes in the channel's
-  page, or from the server's own guide. Hold Select on a channel to make it a favourite.
+- Each channel shows what is on now and next from its addon's XMLTV guide, when one is set for
+  the addon in Settings › Live TV (matched by tvg-id or channel name, `.xml` or `.xml.gz`), else
+  when its addon lists programmes in the channel's page, or from the server's own guide. Hold Select on a channel to make it a favourite.
 - Select plays the channel through its sources, as a title would. A channel keeps no resume point,
   and isn't added to Continue Watching or sent to the website or your trackers.
 
@@ -335,8 +336,8 @@ Each profile keeps its own choices. As on the Android TV, Live TV isn't offered 
 or one with an age limit (channels carry no rating to check), and a kids profile's channel time
 still counts toward its day. A server's channel is opened on the server (a tuner) when its sources
 list, and closed when you stop playing it or leave its sources without playing (Plex's by ending
-the transcode of the tuned session). Not yet: Plex recordings, an XMLTV guide, and changing
-channel from the player.
+the transcode of the tuned session). Not yet: Plex recordings, and changing channel from the
+player.
 
 ## Playing sources
 

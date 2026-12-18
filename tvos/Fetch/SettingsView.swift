@@ -62,6 +62,9 @@ struct SettingsView: View {
                 if store.kit.liveTvAllowed() {
                     Section {
                         Toggle("Live TV", isOn: Binding(get: { store.liveTvEnabled }, set: store.setLiveTvEnabled))
+                        if store.liveTvEnabled {
+                            LiveTvGuideRows()
+                        }
                     } footer: {
                         Text(store.kit.liveTvSources().isEmpty
                             ? tr("Shows as a tab once you add an addon with live TV channels.")

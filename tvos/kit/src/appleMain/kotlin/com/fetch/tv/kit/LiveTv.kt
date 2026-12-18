@@ -5,6 +5,9 @@ import com.fetch.tv.domain.livetv.LiveProgramme
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** A live-TV addon and the XMLTV guide set for it (null when none), for Settings › Live TV. */
+class LiveTvGuideAddonSummary(val baseUrl: String, val name: String, val guideUrl: String?)
+
 /** An addon catalog of live channels, for Live TV's source menu. */
 class LiveTvSourceSummary(
     val key: String,
@@ -46,7 +49,9 @@ internal data class LiveTvPrefs(
     val favourites: List<String> = emptyList(),
     /** The genre each favourite was listed under, so Favourites reads that genre of a source that needs one. */
     val favouriteGenres: Map<String, String> = emptyMap(),
-    val genres: Map<String, String> = emptyMap()
+    val genres: Map<String, String> = emptyMap(),
+    /** The XMLTV guide address set for each live addon, by the addon's base URL, as on the Android TV. */
+    val xmltvUrls: Map<String, String> = emptyMap()
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 

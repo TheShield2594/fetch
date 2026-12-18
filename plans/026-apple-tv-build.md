@@ -594,8 +594,12 @@ exists there.
 - Live TV, part 3 (Plex): the shared Plex client lists the DVRs' enabled lineup channels and the
   EPG grid, and plays a channel by tuning it (`/livetv/dvrs/<dvr>/channels/<id>/tune`) and
   streaming the tuned session through the universal transcoder; the stop report ends that
-  transcode. Ids are the Android TV's `livetv:<dvr>:<channel>`. Still to come: Plex recordings, an
-  XMLTV guide, and changing channel in the player.
+  transcode. Ids are the Android TV's `livetv:<dvr>:<channel>`.
+- Live TV, part 4 (XMLTV): an XMLTV address per live addon (Settings › Live TV), read by a plain
+  scan in shared code (`domain/livetv/Xmltv.kt`, no regex or XML library) and matched to channels
+  as on the Android TV; gzipped files are unpacked with Foundation. A day of programmes is kept
+  for 6 h, and a failed read retried after 5 min. Still to come: Plex recordings, and changing
+  channel in the player.
 - [x] **Local watch progress and Continue Watching** on the device. The shared `WatchHistory`
   writes the desktop's `progress.json` in Application Support, so Next Up follows the same
   rules as the other apps.

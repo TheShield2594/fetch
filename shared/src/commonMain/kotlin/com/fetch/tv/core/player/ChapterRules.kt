@@ -174,4 +174,3 @@ object ChapterRules {
     /** A skippable part a chapter's name gives: its times in seconds and the skip services' type for it. */
     data class SkipPart(val startSec: Double, val endSec: Double, val type: String)
 }
-}

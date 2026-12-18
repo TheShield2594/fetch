@@ -1,4 +1,5 @@
 import AVKit
+import Combine
 import CoreMedia
 import FetchShared
 import Libmpv
@@ -36,7 +37,7 @@ struct MPVPlayer: View {
     @State private var scrubStreak = 0
     @State private var subtitleStyle = SubtitleStyle.load()
     @State private var subtitleDelay = 0.0
-    /// This Apple TV's audio delay (its sound system's), kept for every video, in milliseconds.
+    /// This Apple TV's audio delay for the sound system playing now, kept for every video, in milliseconds.
     @State private var deviceAudioDelayMs = AudioDelay.device
     @State private var speed = 1.0
     /// Addon subtitles already handed to mpv, by link: they show among the file's tracks from then on.
@@ -177,6 +178,13 @@ struct MPVPlayer: View {
             poke()
         }
         .onChange(of: state.chapters, initial: true) { _, chapters in extras.useChapters(chapters) }
+        // Another sound system (headphones connected, AirPlay chosen) brings its own audio delay.
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            let delay = AudioDelay.device
+            guard delay != deviceAudioDelayMs else { return }
+            deviceAudioDelayMs = delay
+            state.controller?.setAudioDelay(ms: delay + streamAudioDelayMs)
+        }
         .onChange(of: state.position) { _, position in
             extras.update(position: position, duration: state.duration, controlsVisible: controlsVisible || state.paused)
         }
@@ -646,8 +654,8 @@ struct MPVPlayer: View {
     }
 
     private func shiftAudio(byMs step: Int) {
-        deviceAudioDelayMs = AudioDelay.clamped(deviceAudioDelayMs + step)
-        AudioDelay.device = deviceAudioDelayMs
+        // From the output playing now, read afresh: the route may have changed since the last notice.
+        deviceAudioDelayMs = AudioDelay.shifted(by: step)
         state.controller?.setAudioDelay(ms: deviceAudioDelayMs + streamAudioDelayMs)
     }
 
@@ -947,16 +955,51 @@ struct MPVChapter: Equatable {
     let time: Double
 }
 
-/// This Apple TV's audio delay, for its sound system, kept for every video.
+/// This Apple TV's audio delay, for the sound system playing now, kept for every video. Each
+/// output (HDMI, an AirPlay speaker, Bluetooth headphones) keeps its own, as the Android TV's
+/// "Remember audio delay per device" does: a soundbar's delay doesn't follow you to headphones.
 enum AudioDelay {
     static let stepMs = 25
     /// mpv's and the Android TV's limit for an addon's delay, ±60 s, is far past any sound system's.
     static let limitMs = 10_000
+    /// The one delay kept before outputs had their own: what an output starts from until one is set.
     private static let key = "mpvAudioDelayMs"
+    private static let byOutputKey = "\(key).byOutput"
 
-    static var device: Int {
-        get { clamped(UserDefaults.standard.integer(forKey: key)) }
-        set { UserDefaults.standard.set(clamped(newValue), forKey: key) }
+    /// The delay of the output playing now.
+    static var device: Int { delay(for: currentOutput) }
+
+    /// [step] ms added to the delay of the output playing now, and saved to that same output (looked
+    /// up once, so a route change meanwhile can't move one output's delay onto another): the new delay.
+    static func shifted(by step: Int) -> Int {
+        let output = currentOutput
+        let value = clamped(delay(for: output) + step)
+        save(value, for: output)
+        return value
+    }
+
+    /// An output not given its own yet, or none known, keeps the one delay kept before.
+    private static func delay(for output: String?) -> Int {
+        clamped(output.flatMap { byOutput[$0] } ?? UserDefaults.standard.integer(forKey: key))
+    }
+
+    private static func save(_ value: Int, for output: String?) {
+        guard let output else {
+            UserDefaults.standard.set(value, forKey: key)
+            return
+        }
+        var saved = byOutput
+        saved[output] = value
+        UserDefaults.standard.set(saved, forKey: byOutputKey)
+    }
+
+    private static var byOutput: [String: Int] {
+        (UserDefaults.standard.dictionary(forKey: byOutputKey) as? [String: Int]) ?? [:]
+    }
+
+    /// The output playing now, by its kind and the system's id for it; nil when there is none.
+    private static var currentOutput: String? {
+        AVAudioSession.sharedInstance().currentRoute.outputs.first.map { "\($0.portType.rawValue)|\($0.uid)" }
     }
 
     static func clamped(_ ms: Int) -> Int { min(max(ms, -limitMs), limitMs) }

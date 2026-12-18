@@ -176,6 +176,7 @@ struct MPVPlayer: View {
             extras.seek = { [state] seconds in state.seek(to: seconds) }
             poke()
         }
+        .onChange(of: state.chapters, initial: true) { _, chapters in extras.useChapters(chapters) }
         .onChange(of: state.position) { _, position in
             extras.update(position: position, duration: state.duration, controlsVisible: controlsVisible || state.paused)
         }

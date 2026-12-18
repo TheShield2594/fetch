@@ -152,7 +152,9 @@ own Trakt account. While connected:
   written to Trakt.
 
 Without connecting, a title's page still shows **More like this** and the most liked
-**Comments on Trakt** (spoilers hidden until opened) for titles with an IMDb id.
+**Comments on Trakt** (spoilers hidden until opened) for titles with an IMDb id. **"More like
+this" from** in the profile's Trakt settings on the website picks where More like this comes
+from: Trakt, TMDB or Simkl (Simkl once connected here; TMDB with TMDB and its More like this on).
 
 **Mark watched** (a movie's button, a season's button, or an episode's menu, which also marks
 every episode up to it, earlier seasons included) works without Trakt; it goes to the website when paired and to Trakt

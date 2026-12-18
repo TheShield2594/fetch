@@ -315,7 +315,9 @@ class PostPlaySummary(
     val genres: List<String>,
     val imdbRating: String?,
     val reasonKind: String?,
-    val reasonName: String?
+    val reasonName: String?,
+    /** Its IMDb id, for MDBList's ratings when [id] is TMDB's (no addon answered for it); null when unknown. */
+    val imdbId: String? = null
 )
 
 /** "Because you watched [seedName]": TMDB's titles like one the profile finished. */

@@ -1,6 +1,7 @@
 package com.fetch.tv.kit
 
 import com.fetch.tv.core.addon.AddonUrls
+import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
@@ -815,11 +816,49 @@ class FetchKit internal constructor(
 
     /** More like this, from Trakt (titles with an IMDb id only); needs no sign-in, only a build with a client id. */
     fun traktRelated(type: String, id: String, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
-        val related = trakt.client.related(null, imdb, isShow = type != "movie")
+        parental.filter(traktRelatedOf(type, id), limits()) { it.toRef() }
+    }
+
+    private suspend fun traktRelatedOf(type: String, id: String): List<MetaSummary> {
+        val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return emptyList()
+        return trakt.client.related(null, imdb, isShow = type != "movie")
             .filter { it.id.startsWith("tt") }
             .map { MetaSummary(it.id, if (it.isShow) "series" else "movie", it.title, it.poster ?: metahubPoster(it.id), it.year?.toString()) }
-        parental.filter(related, limits()) { it.toRef() }
+    }
+
+    /**
+     * The title page's More like this, from the source the profile chose on the website
+     * ([MoreLikeThisChoice]): Trakt (no sign-in needed here), Simkl while connected, or TMDB's
+     * recommendations when the profile uses them; Trakt's while unpaired.
+     */
+    fun moreLikeThis(type: String, id: String, completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val synced = if (account.isPaired) account.settings(currentSlot).settings else null
+        val tmdb = synced?.let { SyncedTmdbSuggestions.of(it) } ?: SyncedTmdbSuggestions()
+        val source = MoreLikeThisChoice.pick(
+            preferred = synced?.let { MoreLikeThisChoice.preference(it) } ?: MoreLikeThisChoice.Source.TRAKT,
+            traktReady = trakt.available,
+            simklReady = simkl.account(currentSlot) != null,
+            tmdbOn = tmdb.enabled && suggestions.isConfigured,
+        )
+        val found = when (source) {
+            MoreLikeThisChoice.Source.TRAKT -> traktRelatedOf(type, id)
+            MoreLikeThisChoice.Source.SIMKL -> imdbOf(id)?.let { imdb ->
+                simkl.client.related(imdb).map {
+                    MetaSummary(it.id, if (it.isMovie) "movie" else "series", it.title, it.poster, it.year?.toString())
+                }
+            }.orEmpty()
+            MoreLikeThisChoice.Source.TMDB -> {
+                val kind = if (TmdbCertifications.isSeries(type)) "series" else "movie"
+                val tmdbId = tmdbIdOf(id, kind)
+                val language = TmdbTrailers.normalizeLanguage(tmdb.language)
+                val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+                tmdbId?.let { suggestions.suggestions(it, kind, language, today, minItems = 1)?.items }.orEmpty().map {
+                    MetaSummary("tmdb:${it.id}", it.type, it.title, it.poster, it.year?.toString())
+                }
+            }
+            MoreLikeThisChoice.Source.NONE -> emptyList()
+        }
+        parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }
     }
 
     private fun traktItem(type: String, id: String, name: String): Pair<TrackedItem, RemoteListItem> {
@@ -3315,6 +3354,7 @@ class FetchKit internal constructor(
             imdbRating = meta?.imdbRating?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) },
             reasonKind = candidate.reasonKind,
             reasonName = candidate.reasonName,
+            imdbId = imdbAlias ?: (meta?.id ?: c.id).takeIf { it.startsWith("tt") },
         )
         return PostPlayFound(summary, listOfNotNull(summary.id, c.id, imdbAlias).distinct())
     }

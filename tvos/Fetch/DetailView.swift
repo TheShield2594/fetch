@@ -598,6 +598,8 @@ struct DetailView: View {
     /// Trakt's part of the page: where it is (when connected), More like this and comments.
     /// Each fails quietly: the rest of the page doesn't depend on it.
     private func loadTrakt(_ meta: MetaDetail) async {
+        // More like this from the profile's chosen source; TMDB's needs no IMDb id.
+        related = (try? await store.kit.loadMoreLikeThis(meta)) ?? []
         guard meta.imdbId != nil else { return }
         if store.traktConnected {
             membership = try? await store.kit.loadTraktMembership(id: meta.id)
@@ -605,7 +607,6 @@ struct DetailView: View {
         if store.simklConnected {
             simklPlacement = try? await store.kit.loadSimklPlacement(meta)
         }
-        related = (try? await store.kit.loadTraktRelated(meta)) ?? []
         comments = (try? await store.kit.loadTraktComments(meta)) ?? []
     }
 

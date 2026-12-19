@@ -78,7 +78,7 @@ data class RememberedBingeGroup(val group: String, val filename: String? = null,
     companion object {
         fun of(stream: Stream): RememberedBingeGroup? {
             val group = stream.behaviorHints?.bingeGroup?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            return RememberedBingeGroup(group, stream.behaviorHints?.filename, stream.infoHash)
+            return RememberedBingeGroup(group, stream.behaviorHints.filename, stream.infoHash)
         }
     }
 }

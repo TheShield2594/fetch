@@ -32,7 +32,7 @@ class NextSourceRulesTest {
     private val e3 = 1 to 3
 
     @Test
-    fun `the next episode keeps the group as soon as it shows up, even before every addon answered`() {
+    fun `the next episode keeps the group as soon as it shows up - even before every addon answered`() {
         val group = RememberedBingeGroup("torrentio|720p", "Show.S01E02.720p.mkv")
         val ranked = rank(
             stream("2160p", group = "other|2160p"),
@@ -44,7 +44,7 @@ class NextSourceRulesTest {
     }
 
     @Test
-    fun `without the group and with fallback off, nothing plays once every addon has answered`() {
+    fun `without the group and with fallback off - nothing plays once every addon has answered`() {
         val group = RememberedBingeGroup("torrentio|720p")
         val ranked = rank(stream("1080p", group = "other"))
         val off = PlayerExtrasSettings(nextEpisodeFallback = false)
@@ -53,7 +53,7 @@ class NextSourceRulesTest {
     }
 
     @Test
-    fun `with the group preference off, the best match plays`() {
+    fun `with the group preference off - the best match plays`() {
         val group = RememberedBingeGroup("torrentio|720p")
         val ranked = rank(stream("720p", group = "torrentio|720p"), stream("2160p", group = "other"))
         val decision = rules.nextEpisode(ranked, group, null, e2, e3, PlayerExtrasSettings(preferBingeGroup = false), ranking, finished = true)
@@ -68,7 +68,7 @@ class NextSourceRulesTest {
     }
 
     @Test
-    fun `start early plays a good enough best match without waiting, and waits without it`() {
+    fun `start early plays a good enough best match without waiting - and waits without it`() {
         val ranked = rank(stream("Movie.2160p.WEB-DL"))
         val early = rules.nextEpisode(ranked, null, null, e2, e3, PlayerExtrasSettings(startEarly = true), ranking, finished = false)
         assertEquals(NextSourceRules.Decision.Play(ranked.first().stream, NextSourceRules.DecidedBy.BEST_MATCH), early)

@@ -115,7 +115,7 @@ class PlaybackExtrasTest {
     }
 
     @Test
-    fun `the preload lead is the auto-play wait, between 10 and 30 seconds`() {
+    fun `the preload lead is the auto-play wait - between 10 and 30 seconds`() {
         assertEquals(10.0, PlayerExtrasSettings(sourceTimeoutSeconds = 0).preloadLeadSec)
         assertEquals(15.0, PlayerExtrasSettings(sourceTimeoutSeconds = 15).preloadLeadSec)
         // The Android TV's Unlimited.
@@ -123,7 +123,7 @@ class PlaybackExtrasTest {
     }
 
     @Test
-    fun `nothing is preloaded with the setting off, without a next episode, or before the length is known`() {
+    fun `nothing is preloaded with the setting off - without a next episode - or before the length is known`() {
         val on = PlayerExtrasSettings(preloadNextEpisode = true)
         assertFalse(PlaybackExtras(emptyList(), PlayerExtrasSettings(), hasNext = true).at(1490.0, 1500.0).preloadNext)
         assertFalse(PlaybackExtras(emptyList(), on, hasNext = false).at(1490.0, 1500.0).preloadNext)

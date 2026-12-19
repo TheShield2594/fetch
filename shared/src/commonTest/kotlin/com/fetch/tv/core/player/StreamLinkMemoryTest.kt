@@ -67,7 +67,7 @@ class StreamLinkMemoryTest {
     }
 
     @Test
-    fun `a show's binge group is replaced by the last episode's, or forgotten when it has none`() {
+    fun `a show's binge group is replaced by the last episode's - or forgotten when it has none`() {
         val memory = StreamLinkMemory("me").withBingeGroup("tt1", stream("https://a", "torrentio|1080p", "Show.S01E02.mkv"))
         assertEquals(RememberedBingeGroup("torrentio|1080p", "Show.S01E02.mkv", "abc"), memory.bingeGroups["tt1"])
         assertEquals(emptyMap(), memory.withBingeGroup("tt1", stream("https://b")).bingeGroups)

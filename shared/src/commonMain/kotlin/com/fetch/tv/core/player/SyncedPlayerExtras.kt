@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
+import com.fetch.tv.core.sync.TvSyncDefaults
 
 /**
  * The player's skip and Up Next settings, as a profile's settings blob on the website carries
@@ -40,7 +41,36 @@ data class PlayerExtrasSettings(
     val bestMatchPreview: Boolean = true,
     /** Home asks the addons in the background whether its titles start at once (needs [bestMatchPreview]). */
     val readyCheck: Boolean = true,
-)
+    /** `preload_next_episode_sources`: the next episode's sources are asked for before its card shows. */
+    val preloadNextEpisode: Boolean = TvSyncDefaults.PlayerSettings.PRELOAD_NEXT_EPISODE_SOURCES,
+    /** `stream_auto_play_timeout_seconds`: how long auto-play waits for the addons; sets how early a preload starts. */
+    val sourceTimeoutSeconds: Int = DEFAULT_SOURCE_TIMEOUT_SECONDS,
+    /** `stream_reuse_last_link_enabled`: the link that last played a movie or episode is offered again. */
+    val reuseLastLink: Boolean = TvSyncDefaults.PlayerSettings.STREAM_REUSE_LAST_LINK_ENABLED,
+    /** `stream_reuse_last_link_cache_hours`: how long that link is trusted, at least an hour. */
+    val reuseLastLinkCacheHours: Int = TvSyncDefaults.PlayerSettings.STREAM_REUSE_LAST_LINK_CACHE_HOURS,
+    /** `stream_auto_play_prefer_bingegroup_next_episode`: the next episode tries the same source group first. */
+    val preferBingeGroup: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_PREFER_BINGEGROUP_NEXT_EPISODE,
+    /** `stream_auto_play_next_episode_fallback_enabled`: without the same group, the next episode is picked as usual. */
+    val nextEpisodeFallback: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_NEXT_EPISODE_FALLBACK_ENABLED,
+    /** `stream_auto_play_reuse_binge_group`: a show's group is remembered for later sessions too. */
+    val reuseBingeGroup: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_REUSE_BINGE_GROUP,
+    /** `stream_auto_play_start_early`: a good enough best match starts without waiting for every addon. */
+    val startEarly: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_START_EARLY,
+    /** `stream_auto_play_next_source_on_failure`: a source that won't open gives way to the next one. */
+    val nextSourceOnFailure: Boolean = TvSyncDefaults.PlayerSettings.STREAM_AUTO_PLAY_NEXT_SOURCE_ON_FAILURE,
+) {
+    /**
+     * How long before the next episode's card (or the end of the file) its sources are asked for,
+     * as the Android TV preloads: the auto-play timeout, at least 10 s and at most 30 s.
+     */
+    val preloadLeadSec: Double get() = sourceTimeoutSeconds.toLong().coerceIn(10L, 30L).toDouble()
+
+    companion object {
+        /** The Android TV's default auto-play wait. */
+        const val DEFAULT_SOURCE_TIMEOUT_SECONDS = 10
+    }
+}
 
 /**
  * When autoplay stops to ask "Are you still watching?", as the Android TV decides it
@@ -80,6 +110,15 @@ object SyncedPlayerExtras {
     const val POST_PLAY_MOVIE_THRESHOLD_KEY = "post_play_movie_threshold_percent"
     const val BEST_MATCH_PREVIEW_KEY = "best_match_preview_enabled"
     const val READY_CHECK_KEY = "ready_check_enabled"
+    const val PRELOAD_NEXT_KEY = "preload_next_episode_sources"
+    const val SOURCE_TIMEOUT_KEY = "stream_auto_play_timeout_seconds"
+    const val REUSE_LAST_LINK_KEY = "stream_reuse_last_link_enabled"
+    const val REUSE_LAST_LINK_HOURS_KEY = "stream_reuse_last_link_cache_hours"
+    const val PREFER_BINGE_GROUP_KEY = "stream_auto_play_prefer_bingegroup_next_episode"
+    const val NEXT_EPISODE_FALLBACK_KEY = "stream_auto_play_next_episode_fallback_enabled"
+    const val REUSE_BINGE_GROUP_KEY = "stream_auto_play_reuse_binge_group"
+    const val START_EARLY_KEY = "stream_auto_play_start_early"
+    const val NEXT_SOURCE_ON_FAILURE_KEY = "stream_auto_play_next_source_on_failure"
 
     const val MIN_COUNTDOWN_SECONDS = 3
     const val MAX_COUNTDOWN_SECONDS = 15
@@ -127,6 +166,16 @@ object SyncedPlayerExtras {
                 .coerceIn(PostPlayRules.MIN_MOVIE_THRESHOLD_PERCENT, PostPlayRules.MAX_MOVIE_THRESHOLD_PERCENT),
             bestMatchPreview = primitive(BEST_MATCH_PREVIEW_KEY)?.booleanOrNull ?: defaults.bestMatchPreview,
             readyCheck = primitive(READY_CHECK_KEY)?.booleanOrNull ?: defaults.readyCheck,
+            preloadNextEpisode = primitive(PRELOAD_NEXT_KEY)?.booleanOrNull ?: defaults.preloadNextEpisode,
+            // The Android TV's Unlimited is a large number: the lead stops at 30 s all the same.
+            sourceTimeoutSeconds = (primitive(SOURCE_TIMEOUT_KEY)?.intOrNull ?: defaults.sourceTimeoutSeconds).coerceAtLeast(0),
+            reuseLastLink = primitive(REUSE_LAST_LINK_KEY)?.booleanOrNull ?: defaults.reuseLastLink,
+            reuseLastLinkCacheHours = (primitive(REUSE_LAST_LINK_HOURS_KEY)?.intOrNull ?: defaults.reuseLastLinkCacheHours).coerceAtLeast(1),
+            preferBingeGroup = primitive(PREFER_BINGE_GROUP_KEY)?.booleanOrNull ?: defaults.preferBingeGroup,
+            nextEpisodeFallback = primitive(NEXT_EPISODE_FALLBACK_KEY)?.booleanOrNull ?: defaults.nextEpisodeFallback,
+            reuseBingeGroup = primitive(REUSE_BINGE_GROUP_KEY)?.booleanOrNull ?: defaults.reuseBingeGroup,
+            startEarly = primitive(START_EARLY_KEY)?.booleanOrNull ?: defaults.startEarly,
+            nextSourceOnFailure = primitive(NEXT_SOURCE_ON_FAILURE_KEY)?.booleanOrNull ?: defaults.nextSourceOnFailure,
         )
     }
 

@@ -2,15 +2,23 @@ import FetchShared
 import SwiftUI
 
 /// Plays one source of a movie or episode with the player extras (skip segments, Up Next, the
-/// sleep timer), and goes on to the next episode when Up Next starts it: its sources are asked
-/// for, the same release is picked when an addon groups them (its binge group), else Play best
-/// match's, and the next player opens in place of this one. A movie, or a show's last aired
-/// episode, ends on what to watch next, whose page opens in the tab beneath.
+/// sleep timer), and goes on to the next episode when Up Next starts it: its sources (asked for
+/// before this one ends, with "Preload next episode") are picked by the profile's auto-play
+/// rules ([FetchKit.nextEpisodePick]: the same release first, starting early when the best match
+/// is good enough), and the next player opens in place of this one. A source that won't open is
+/// followed by the next one Best match would take, with "Try the next stream when one fails".
+/// A movie, or a show's last aired episode, ends on what to watch next, whose page opens in the
+/// tab beneath.
 struct EpisodePlayback: View {
     let meta: MetaDetail
     let stream: StreamSummary
     let videoId: String
     let title: String
+    /// [stream] is the link that last played this video ("Reuse last link"): when it was kept,
+    /// so it keeps its age. 0 otherwise.
+    var reusedSavedAtMs: Int64 = 0
+    /// Said over the player as it opens: why this source ("Same release as last episode").
+    var note: String?
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
@@ -32,6 +40,10 @@ struct EpisodePlayback: View {
     @State private var queueSeeded: Set<String> = []
     /// Episodes that started on their own in a row, for a kids profile's autoplay cap.
     @State private var autoplayed = 0
+    /// The title another source is being found for, after one failed.
+    @State private var retrying: String?
+    /// Each video's links that failed this time, so the next try skips them.
+    @State private var failedUrls: [String: [String]] = [:]
 
     /// What is open in the player.
     private struct Playing: Identifiable {
@@ -42,6 +54,8 @@ struct EpisodePlayback: View {
         /// Where to start, when not the title's saved resume point: where a parent's added time
         /// goes on from.
         var resumeAt: ResumePoint?
+        /// When [stream] was kept as the link to reuse, if it's that link; else 0.
+        var reusedSavedAtMs: Int64 = 0
 
         /// Another source of the same video is another player.
         var id: String { videoId + "|" + (stream.url ?? "") }
@@ -65,6 +79,12 @@ struct EpisodePlayback: View {
                 VStack(spacing: 24) {
                     ProgressView()
                     Text(tr("Finding a source for %@…", "S\(finding.season) E\(finding.episode)")).font(.title3)
+                }
+            } else if let retrying {
+                VStack(spacing: 24) {
+                    ProgressView()
+                    Text("Trying another source…").font(.title3)
+                    Text(verbatim: retrying).foregroundStyle(.secondary)
                 }
             } else if let tuning {
                 VStack(spacing: 24) {
@@ -98,12 +118,16 @@ struct EpisodePlayback: View {
             }
         }
         .onAppear {
-            if playing == nil && finding == nil && tuning == nil && failure == nil && blocked == nil {
+            if playing == nil && finding == nil && tuning == nil && retrying == nil && failure == nil && blocked == nil {
+                let start = {
+                    open(videoId: videoId, title: title, stream: stream, reusedSavedAtMs: reusedSavedAtMs)
+                    if let note { playing?.extras.show(note: tr(note)) }
+                }
                 if let block = store.kit.screenTimeBlock() {
-                    afterGrant = { open(videoId: videoId, title: title, stream: stream) }
+                    afterGrant = start
                     blocked = block
                 } else {
-                    open(videoId: videoId, title: title, stream: stream)
+                    start()
                 }
             }
         }
@@ -151,6 +175,8 @@ struct EpisodePlayback: View {
                 switch event {
                 case .started:
                     store.kit.playbackStarted(contentId: meta.id, videoId: item.videoId, positionMs: position, durationMs: duration)
+                    // The link to reuse next time, and the release the show plays from.
+                    store.kit.sourceStarted(contentId: meta.id, videoId: item.videoId, source: item.stream, reusedSavedAtMs: item.reusedSavedAtMs)
                     // As on the Android TV: what starts leaves the queue, and the episode autoplay
                     // would play next leads it.
                     // Once per episode: playing on after a pause doesn't put back a next
@@ -175,7 +201,7 @@ struct EpisodePlayback: View {
         )
     }
 
-    private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil) {
+    private func open(videoId: String, title: String, stream: StreamSummary, resumeAt: ResumePoint? = nil, reusedSavedAtMs: Int64 = 0) {
         // The point this player opens at, read once: progress saved while it loads (a zero
         // before the seek to it lands) can't move it, here or for a source switch.
         let live = isLive
@@ -243,12 +269,67 @@ struct EpisodePlayback: View {
                 opener?.callAsFunction(route)
             }
         }
-        extras.playNext = { next, automatic in
+        // Weak: the model keeps this closure.
+        extras.playNext = { [weak extras] next, automatic in
             autoplayed = automatic ? autoplayed + 1 : 0
-            Task { await playNext(next, after: stream) }
+            let preload = extras?.preloadedSources(for: next)
+            Task { await playNext(next, after: stream, from: videoId, preload: preload) }
+        }
+        if !live {
+            extras.recoverFromFailure = { started, manual in
+                tryAnotherSource(videoId: videoId, title: title, failed: stream, started: started, manual: manual, resumeAt: startAt)
+            }
         }
         finding = nil
-        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: startAt)
+        playing = Playing(videoId: videoId, title: title, stream: stream, extras: extras, resumeAt: startAt, reusedSavedAtMs: reusedSavedAtMs)
+    }
+
+    /// Most sources tried on their own after failures in a row, before the error shows.
+    private static let automaticTries = 5
+
+    /// [failed] didn't open [videoId] ([started] false), or stopped mid-way: true when another
+    /// source opens in its place, the next one Best match would take
+    /// ([FetchKit.sourceAfterFailure]). On its own only with the profile's "Try the next stream
+    /// when one fails", for a source that never started; always when [manual] (the error
+    /// screen's button). A link that never started isn't reused next time.
+    private func tryAnotherSource(videoId: String, title: String, failed: StreamSummary, started: Bool, manual: Bool, resumeAt: ResumePoint?) -> Bool {
+        guard let url = failed.url else { return false }
+        if !started { store.kit.sourceFailed(videoId: videoId, url: url) }
+        var tried = failedUrls[videoId] ?? []
+        if !tried.contains(url) { tried.append(url) }
+        failedUrls[videoId] = tried
+        guard manual || (!started && store.kit.nextSourceOnFailure && tried.count <= Self.automaticTries) else { return false }
+        retrying = title
+        playing = nil
+        Task { @MainActor in
+            let sources = SourcePreload(kit: store.kit, type: meta.type, videoId: videoId)
+            for await _ in sources.updates() {}
+            guard retrying == title else { return }
+            retrying = nil
+            if SleepTimer.shared.hasExpired {
+                SleepTimer.shared.set(nil)
+                dismiss()
+                return
+            }
+            // After playing a while, from where it got to (the closed player saved it).
+            let from = started ? nil : resumeAt
+            let reopen = { (source: StreamSummary) in
+                open(videoId: videoId, title: title, stream: source, resumeAt: from)
+                playing?.extras.show(note: source.addonName)
+            }
+            guard let source = store.kit.sourceAfterFailure(answers: sources.answers, failedUrls: tried), source.url != nil else {
+                failureTitle = title
+                failure = tr("No other source could be played.")
+                return
+            }
+            if let block = store.kit.screenTimeBlock() {
+                afterGrant = { reopen(source) }
+                blocked = block
+                return
+            }
+            reopen(source)
+        }
+        return true
     }
 
     /// Closes the player and opens [title]'s page in the tab beneath; [play] starts it there, as on the Android TV.
@@ -266,15 +347,25 @@ struct EpisodePlayback: View {
     }
 
     /// Closes this episode's player (it saves where it got to and reports the stop), then finds
-    /// the next one's source and opens it.
-    private func playNext(_ next: EpisodeSummary, after previous: StreamSummary) async {
+    /// the next one's source and opens it: from [preload], the sources asked for while
+    /// [fromVideoId] played, when there are some. It opens as soon as the profile's auto-play
+    /// rules pick one ([FetchKit.nextEpisodePick]), without waiting on slower addons.
+    private func playNext(_ next: EpisodeSummary, after previous: StreamSummary, from fromVideoId: String, preload: SourcePreload?) async {
         finding = next
         playing = nil
-        var answers: [AddonStreams] = []
-        for await answer in store.kit.sources(type: meta.type, videoId: next.id) {
-            answers.append(answer)
+        let kit = store.kit
+        let sources = preload ?? SourcePreload(kit: kit, type: meta.type, videoId: next.id)
+        var pick: NextEpisodePickSummary?
+        for await answers in sources.updates() {
+            guard finding?.id == next.id else { return }
+            let early = kit.nextEpisodePick(answers: answers, previous: previous, contentId: meta.id, fromVideoId: fromVideoId, toVideoId: next.id, finished: false)
+            if early.source != nil {
+                pick = early
+                break
+            }
         }
         guard finding?.id == next.id else { return }
+        let chosen = pick ?? kit.nextEpisodePick(answers: sources.answers, previous: previous, contentId: meta.id, fromVideoId: fromVideoId, toVideoId: next.id, finished: true)
         // The sleep timer ran out while the source was found: stop here.
         if SleepTimer.shared.hasExpired {
             SleepTimer.shared.set(nil)
@@ -284,16 +375,20 @@ struct EpisodePlayback: View {
         // A kids profile's bedtime or daily limit came while the last episode played.
         if let block = store.kit.screenTimeBlock() {
             finding = nil
-            afterGrant = { Task { await playNext(next, after: previous) } }
+            afterGrant = { Task { await playNext(next, after: previous, from: fromVideoId, preload: sources) } }
             blocked = block
             return
         }
-        guard let source = store.kit.nextEpisodeSource(answers: answers, previous: previous), source.url != nil else {
+        let episode = "S\(next.season) E\(next.episode)"
+        guard let source = chosen.source, source.url != nil else {
             finding = nil
-            failure = tr("None of your addons had a source Fetch can play for %@.", "S\(next.season) E\(next.episode)")
+            failure = chosen.onlySameGroup
+                ? tr("None of your addons had %@ from the same release as the last episode.", episode)
+                : tr("None of your addons had a source Fetch can play for %@.", episode)
             return
         }
-        open(videoId: next.id, title: "\(meta.name) · S\(next.season) E\(next.episode) · \(next.title)", stream: source)
+        open(videoId: next.id, title: "\(meta.name) · \(episode) · \(next.title)", stream: source)
+        if let note = chosen.note { playing?.extras.show(note: tr(note)) }
     }
 
     /// Closes the channel's player (its stream is let go), then finds [channel]'s sources and

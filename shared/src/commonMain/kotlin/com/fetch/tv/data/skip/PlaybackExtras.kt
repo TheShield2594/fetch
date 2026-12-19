@@ -43,6 +43,12 @@ class PlaybackExtras(
         val postPlayPrefetch: Boolean = false,
         /** The recommendation shows. */
         val postPlay: Boolean = false,
+        /**
+         * Ask for the next episode's sources now, so it starts sooner ("Preload next episode
+         * sources", as the Android TV does): [PlayerExtrasSettings.preloadLeadSec] before its card
+         * would show, or before the file ends.
+         */
+        val preloadNext: Boolean = false,
     )
 
     fun at(positionSec: Double, durationSec: Double): State {
@@ -69,7 +75,12 @@ class PlaybackExtras(
                 postPlay = NextEpisodeCardRules.shouldShow(positionSec, durationSec, credits, scene, settings.threshold)
             }
         }
-        return State(skipTo, skipped.takeIf { skipTo != null }, button, upNext, countdown, prefetch || postPlay, postPlay)
+        val preload = hasNext && settings.preloadNextEpisode && durationSec > 0.0 && run {
+            val lead = settings.preloadLeadSec
+            durationSec - positionSec <= lead ||
+                NextEpisodeCardRules.shouldShow(positionSec + lead, durationSec, credits, scene, settings.threshold)
+        }
+        return State(skipTo, skipped.takeIf { skipTo != null }, button, upNext, countdown, prefetch || postPlay, postPlay, preload)
     }
 
     /** Where a movie's recommendation shows, from its credits and post-credits scenes when known. */

@@ -2,7 +2,9 @@ import FetchShared
 import SwiftUI
 
 /// Every addon's sources for one movie or episode, ranked best first as they answer, with
-/// "Play best match" on top: the same Stream Selection rules and chips as the other apps.
+/// "Play best match" on top: the same Stream Selection rules and chips as the other apps. With
+/// "Reuse last link", the link that last played it comes first, before any addon answers; with
+/// "Reuse binge group", Best match takes the release the show last played from.
 struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
@@ -13,6 +15,14 @@ struct SourcesView: View {
     @State private var ranked: RankedSources?
     @State private var finished = false
     @State private var playing: StreamSummary?
+    /// The link that last played this ("Reuse last link"), read as the page opens.
+    @State private var reusable: ReusableLinkSummary?
+    /// What Play best match starts, and why when it isn't simply the best match.
+    @State private var bestPick: PlayPickSummary?
+    /// When [playing] is the reused link, when it was kept; else 0.
+    @State private var playingReusedAt: Int64 = 0
+    /// Why [playing] was picked, said as it opens.
+    @State private var playingNote: String?
     /// The source waiting for "where to play it?".
     @State private var choosing: StreamSummary?
     @State private var openFailed: String?
@@ -35,13 +45,30 @@ struct SourcesView: View {
                         Text(tr("Asking your addons… %@ answered", String(answers.count))).foregroundStyle(.secondary)
                     }
                 }
-                if let best = ranked?.best {
+                if let reusable {
                     Button {
-                        select(best)
+                        select(reusable.source, reusedAt: reusable.savedAtMs)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Plays your last link").font(.headline)
+                            Text(verbatim: "\(reusable.source.addonName) · \(Self.age(of: reusable.savedAtMs))")
+                                .font(.caption).foregroundStyle(.secondary)
+                            SourceChips(chips: reusable.source.chips)
+                        }
+                    }
+                }
+                if let bestPick {
+                    let best = bestPick.source
+                    Button {
+                        select(best, note: bestPick.note)
                     } label: {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Play best match").font(.headline)
-                            Text(best.addonName).font(.caption).foregroundStyle(.secondary)
+                            if let note = bestPick.note {
+                                Text(verbatim: "\(best.addonName) · \(tr(note))").font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text(best.addonName).font(.caption).foregroundStyle(.secondary)
+                            }
                             SourceChips(chips: best.chips)
                         }
                     }
@@ -87,10 +114,11 @@ struct SourcesView: View {
         }
         .task {
             badges = store.kit.badgeDisplay()
+            reusable = store.kit.reusableLink(videoId: videoId)
             for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, synced from the website.
-                ranked = store.kit.rankSources(answers: answers)
+                rank()
             }
             finished = true
         }
@@ -98,14 +126,30 @@ struct SourcesView: View {
         .onDisappear { store.kit.releaseLiveSources(playingUrl: playing?.url) }
         .fullScreenCover(item: $playing, onDismiss: { store.refreshProgress() }) { stream in
             // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
-            EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title)
+            EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title,
+                            reusedSavedAtMs: playingReusedAt,
+                            note: playingNote)
         }
     }
 }
 
 extension SourcesView {
-    /// Plays [stream] where Settings says, or asks when there's a choice to make.
-    private func select(_ stream: StreamSummary) {
+    /// "2 hours ago", for the reused link.
+    private static func age(of savedAtMs: Int64) -> String {
+        RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: Double(savedAtMs) / 1000), relativeTo: Date())
+    }
+
+    /// Ranks the answers so far, and works out what Play best match starts.
+    private func rank() {
+        ranked = store.kit.rankSources(answers: answers)
+        bestPick = store.kit.bestMatchPick(answers: answers, contentId: meta.id, videoId: videoId)
+    }
+
+    /// Plays [stream] where Settings says, or asks when there's a choice to make. [reusedAt] is
+    /// when the reused link was kept, for that link; [note] is why Best match took it.
+    private func select(_ stream: StreamSummary, reusedAt: Int64 = 0, note: String? = nil) {
+        playingReusedAt = reusedAt
+        playingNote = note
         let installed = ExternalPlayer.installed
         switch SourcePlayerChoice(rawValue: preferred) ?? .ask {
         case .fetch:
@@ -190,7 +234,7 @@ extension SourcesView {
     private func add(_ rule: SourceRuleSummary) async {
         do {
             if try await store.kit.saveSourceRule(rule) {
-                ranked = store.kit.rankSources(answers: answers)
+                rank()
                 ruleNotice = rule.kind == "prefer_addon"
                     ? tr("Best match will prefer: %@", rule.value)
                     : tr("Best match will skip %@ releases", rule.value)

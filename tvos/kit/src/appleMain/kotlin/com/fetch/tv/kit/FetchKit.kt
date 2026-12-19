@@ -104,6 +104,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import com.fetch.tv.core.player.StillWatching
 import com.fetch.tv.core.player.SyncedPlayerExtras
+import com.fetch.tv.core.player.NextSourceRules
+import com.fetch.tv.core.player.RememberedBingeGroup
+import com.fetch.tv.core.player.StreamAutoPlaySelection
+import com.fetch.tv.core.player.StreamLinkMemory
+import com.fetch.tv.core.streams.ranking.RankedStream
+import com.fetch.tv.core.streams.ranking.StreamRanker
+import com.fetch.tv.data.local.StreamAutoPlayMode
 import com.fetch.tv.data.skip.AniSkipSegments
 import com.fetch.tv.data.skip.AnimeSkipSegments
 import com.fetch.tv.data.skip.IntroDbSegments
@@ -2916,8 +2923,164 @@ class FetchKit internal constructor(
         account.editSettings(currentSlot) { settings -> SyncedRankingRules.with(settings, parsed.applyTo(SyncedRankingRules.from(settings))) }
     }
 
+    // --- Auto-play's source rules: reused links, binge groups, the next source after a failure ---
+
+    private val autoPlaySelection = StreamAutoPlaySelection(isPlayable = { it.playableUrl() != null })
+    private val nextSources = NextSourceRules(autoPlaySelection)
+
+    /** The profile's Stream Selection rules: synced from the website, the defaults while unpaired. */
+    private fun rankingRules(): StreamRankingRules =
+        if (account.isPaired) SyncedRankingRules.from(account.settings(currentSlot).settings) else StreamRankingRules()
+
+    /** [answers]' sources ranked as the shared rules want them, with the summary each came from. */
+    private class RankedStreams(val ranked: List<RankedStream>, private val summaries: List<StreamSummary>) {
+        fun summaryOf(stream: Stream): StreamSummary? = summaries.firstOrNull { it.stream === stream }
+    }
+
+    private fun rankStreams(answers: List<AddonStreams>, rules: StreamRankingRules): RankedStreams {
+        val summaries = answers.flatMap { it.streams }.filter { it.stream != null }
+        val ranked = StreamRanker.rank(summaries.map { it.stream!! }, rules, AppleTv4K, isPlayable = { it.playableUrl() != null })
+        return RankedStreams(ranked, summaries)
+    }
+
+    /** (season, episode) of [videoId] in [contentId]'s episodes; null for a movie or an unknown episode. */
+    private fun episodeOf(contentId: String, videoId: String): Pair<Int?, Int>? {
+        val video = metas[contentId]?.videos?.firstOrNull { it.id == videoId } ?: return null
+        return video.season to (video.episode ?: return null)
+    }
+
+    private fun linkMemoryPath(slot: Int): String = DeviceProfile.folderOf(slot) + LINK_MEMORY_FILE
+
+    /** [slot]'s reused links and binge groups, as the Android TV's `StreamLinkCacheDataStore` keeps them. */
+    private fun linkMemory(slot: Int = currentSlot): StreamLinkMemory =
+        StreamLinkMemory.decode(files.read(linkMemoryPath(slot)), bestMatchOwner(slot))
+
+    private fun saveLinkMemory(slot: Int, change: (StreamLinkMemory) -> StreamLinkMemory) {
+        val before = linkMemory(slot)
+        val after = change(before)
+        if (after != before) files.write(linkMemoryPath(slot), after.encode())
+    }
+
     /**
-     * The source to play the next episode from, out of its [answers]: one from the same release
+     * The link that last played [videoId], when the profile's "Reuse last link" is on and it played
+     * within its cache hours: offered on the sources list before any addon answers. Not for a
+     * media server's titles, nor from an addon no longer on the profile.
+     */
+    fun reusableLink(videoId: String): ReusableLinkSummary? {
+        val settings = playerExtrasSettings()
+        if (!settings.reuseLastLink || ServerItemRef.isServerId(videoId)) return null
+        val link = linkMemory().validLink(videoId, settings.reuseLastLinkCacheHours, now()) ?: return null
+        if (installed.values.none { it.displayName == link.addonName }) return null
+        val filters = badgeMatcher.filtersFor(badgeSettings().rules)
+        return ReusableLinkSummary(link.toStream().toSummary(filters), link.savedAtMs)
+    }
+
+    /**
+     * [source] started playing [videoId] (of [contentId]): kept as the link to reuse, and its
+     * binge group as the show's, as the Android TV keeps them. [reusedSavedAtMs] is
+     * [ReusableLinkSummary.savedAtMs] when it was the reused link (it keeps its age), else 0.
+     */
+    fun sourceStarted(contentId: String, videoId: String, source: StreamSummary, reusedSavedAtMs: Long) {
+        val stream = source.stream ?: return
+        if (ServerItemRef.isServerId(videoId)) return
+        saveLinkMemory(currentSlot) { memory ->
+            val withLink = memory.withLink(videoId, stream, now(), reusedSavedAtMs.takeIf { it > 0 })
+            if (videoId != contentId) withLink.withBingeGroup(contentId, stream) else withLink
+        }
+    }
+
+    /** [url] didn't open for [videoId]: it isn't offered again as the link to reuse. */
+    fun sourceFailed(videoId: String, url: String) {
+        saveLinkMemory(currentSlot) { it.withoutLink(videoId, url) }
+    }
+
+    /**
+     * What Play best match on [videoId]'s sources list starts, out of [answers] so far: with
+     * "Reuse binge group" (and "Prefer the same group"), a source in the group the show last
+     * played from; else the best match. Null while nothing can play.
+     */
+    fun bestMatchPick(answers: List<AddonStreams>, contentId: String, videoId: String): PlayPickSummary? {
+        val rules = rankingRules()
+        if (videoId != contentId) {
+            val streams = rankStreams(answers, rules)
+            val remembered = linkMemory().bingeGroups[contentId]
+            nextSources.rememberedGroup(streams.ranked, remembered, episodeOf(contentId, videoId), playerExtrasSettings())
+                ?.let(streams::summaryOf)
+                ?.let { return PlayPickSummary(it, "Same release as last episode") }
+        }
+        return rankSources(answers, rules).best?.takeIf { it.url != null }?.let { PlayPickSummary(it, null) }
+    }
+
+    /**
+     * The next episode's source out of its [answers] so far, by the profile's auto-play rules
+     * (shared [NextSourceRules]): the group [previous] played from (or, with "Reuse binge group",
+     * the one remembered for the show) as soon as it shows up, unless "Prefer the same group" is
+     * off; with "Fall back" off, nothing without it; the next file of the same release; with
+     * "Start early", a best match good enough to start without waiting; else, once [finished],
+     * the best match. [fromVideoId] played; [toVideoId] is wanted.
+     */
+    fun nextEpisodePick(
+        answers: List<AddonStreams>,
+        previous: StreamSummary?,
+        contentId: String,
+        fromVideoId: String,
+        toVideoId: String,
+        finished: Boolean,
+    ): NextEpisodePickSummary {
+        val settings = playerExtrasSettings()
+        val rules = rankingRules()
+        val streams = rankStreams(answers, rules)
+        val playing = previous?.stream
+        val group = playing?.let(RememberedBingeGroup::of)
+            ?: linkMemory().bingeGroups[contentId]?.takeIf { settings.reuseBingeGroup }
+        val decision = nextSources.nextEpisode(
+            ranked = streams.ranked,
+            group = group,
+            playingFilename = playing?.behaviorHints?.filename,
+            current = episodeOf(contentId, fromVideoId),
+            next = episodeOf(contentId, toVideoId),
+            settings = settings,
+            rankingRules = rules,
+            finished = finished,
+        )
+        return when (decision) {
+            is NextSourceRules.Decision.Play -> {
+                val note = when (decision.decidedBy) {
+                    NextSourceRules.DecidedBy.SAME_GROUP, NextSourceRules.DecidedBy.SAME_RELEASE -> "Same release as last episode"
+                    NextSourceRules.DecidedBy.BEST_MATCH -> null
+                }
+                NextEpisodePickSummary(streams.summaryOf(decision.stream), note, waiting = false, onlySameGroup = false)
+            }
+            NextSourceRules.Decision.Wait -> NextEpisodePickSummary(null, null, waiting = true, onlySameGroup = false)
+            is NextSourceRules.Decision.Nothing -> NextEpisodePickSummary(null, null, waiting = false, onlySameGroup = decision.onlySameGroup)
+        }
+    }
+
+    /** The profile's "Try the next source on failure" (on while unpaired, as on the Android TV). */
+    val nextSourceOnFailure: Boolean get() = playerExtrasSettings().nextSourceOnFailure
+
+    /**
+     * The source to try after [failedUrls] wouldn't open, out of [answers]: the next one Best
+     * match would take (shared [StreamAutoPlaySelection.nextAfterFailure]); null when none is left.
+     */
+    fun sourceAfterFailure(answers: List<AddonStreams>, failedUrls: List<String>): StreamSummary? {
+        val rules = rankingRules()
+        val summaries = answers.flatMap { it.streams }.filter { it.stream != null }
+        val failed = failedUrls.toSet()
+        val next = autoPlaySelection.nextAfterFailure(
+            streams = summaries.map { it.stream!! },
+            mode = StreamAutoPlayMode.BEST_MATCH,
+            installedAddonNames = installed.values.mapTo(HashSet()) { it.displayName },
+            selectedAddons = emptySet(),
+            failed = { it.playableUrl() in failed },
+            rankingRules = rules,
+            device = AppleTv4K,
+        ) ?: return null
+        return summaries.firstOrNull { it.stream === next }
+    }
+
+    /**
+     * The source to play the next channel from, out of its [answers]: one from the same release
      * as [previous] (its addon's binge group) when there is one, else Play best match's.
      */
     fun nextEpisodeSource(answers: List<AddonStreams>, previous: StreamSummary?): StreamSummary? {
@@ -4714,6 +4877,8 @@ class FetchKit internal constructor(
         const val QUEUE_FILE = "episode-queue.json"
         /** The Best match kept per video (the Android TV's Best match cache), for Ready tonight. */
         const val BEST_MATCH_FILE = "best-match.json"
+        /** Reused links and binge groups, per profile (`StreamLinkMemory`). */
+        const val LINK_MEMORY_FILE = "stream-links.json"
         /** Focus resting on a card this long starts the hero's trailer lookup (Android waits for scrolling to stop). */
         const val HERO_TRAILER_SETTLE_MS = 1_200L
         /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */

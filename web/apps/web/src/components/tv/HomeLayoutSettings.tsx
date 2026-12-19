@@ -134,6 +134,8 @@ export function HomeLayoutSettings() {
     null
   );
   const anySaving = saving || tv.saving;
+  /** The assistant is making new rows; Save waits, so its answer can't drop them. */
+  const [assistantCreating, setAssistantCreating] = useState(false);
   const saveAll = async () => {
     if (dirty) await save();
     if (tv.dirty) await tv.save();
@@ -214,6 +216,7 @@ export function HomeLayoutSettings() {
           rows={rows}
           storedRow={storedRow}
           disabled={saving}
+          onCreatingChange={setAssistantCreating}
           onApply={(next) => {
             // A name typed but not yet applied is an edit too: keep it rather than the suggestion.
             if (renameDraftChanged) return false;
@@ -352,7 +355,7 @@ export function HomeLayoutSettings() {
 
       <UnsavedChangesGuard when={anyDirty || renameDraftChanged} />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void saveAll()} disabled={anySaving || !anyDirty} className="btn-primary disabled:opacity-50">
+        <button type="button" onClick={() => void saveAll()} disabled={anySaving || !anyDirty || assistantCreating} className="btn-primary disabled:opacity-50">
           {anySaving ? <DotSpinner size={16} /> : <Check size={16} />} Save layout
         </button>
         {anyDirty && (

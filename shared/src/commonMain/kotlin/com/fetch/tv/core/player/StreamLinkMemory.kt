@@ -17,6 +17,12 @@ data class RememberedLink(
     val title: String? = null,
     val description: String? = null,
     val addonName: String = "",
+    /**
+     * The id of the installed addon that gave the link: it is offered again only while that addon
+     * is on the profile (another addon with the same name doesn't count). Null for links saved
+     * before it was kept, which aren't offered.
+     */
+    val addonId: String? = null,
     val addonLogo: String? = null,
     val filename: String? = null,
     val bingeGroup: String? = null,
@@ -53,7 +59,7 @@ data class RememberedLink(
 
     companion object {
         /** Null for what can't be played again later: a media server's files, and links without a web address. */
-        fun of(stream: Stream, nowMs: Long): RememberedLink? {
+        fun of(stream: Stream, nowMs: Long, addonId: String? = null): RememberedLink? {
             if (stream.serverTarget != null) return null
             val url = stream.url?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
                 ?: return null
@@ -63,6 +69,7 @@ data class RememberedLink(
                 title = stream.title,
                 description = stream.description,
                 addonName = stream.addonName,
+                addonId = addonId,
                 addonLogo = stream.addonLogo,
                 filename = stream.behaviorHints?.filename,
                 bingeGroup = stream.behaviorHints?.bingeGroup,
@@ -112,10 +119,16 @@ data class StreamLinkMemory(
      * With [stream] as the link that played [videoId] (call it once playback has really started).
      * [reusedSavedAtMs] is when the link it was replayed from was saved: that link keeps its age,
      * so replaying it doesn't stretch its expiry (a debrid link still dies when it would have).
-     * The newest [MAX_LINKS] are kept.
+     * [addonId] is the installed addon that gave it. The newest [MAX_LINKS] are kept.
      */
-    fun withLink(videoId: String, stream: Stream, nowMs: Long, reusedSavedAtMs: Long? = null): StreamLinkMemory {
-        val fresh = RememberedLink.of(stream, nowMs) ?: return this
+    fun withLink(
+        videoId: String,
+        stream: Stream,
+        nowMs: Long,
+        reusedSavedAtMs: Long? = null,
+        addonId: String? = null
+    ): StreamLinkMemory {
+        val fresh = RememberedLink.of(stream, nowMs, addonId) ?: return this
         val link = if (reusedSavedAtMs != null) fresh.copy(savedAtMs = minOf(reusedSavedAtMs, fresh.savedAtMs)) else fresh
         val kept = (mapOf(videoId to link) + (links - videoId)).entries
             .sortedByDescending { it.value.savedAtMs }

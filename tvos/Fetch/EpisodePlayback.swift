@@ -469,7 +469,7 @@ struct ScreenTimeLimitView: View {
         }
         .padding(80)
         .fullScreenCover(item: $asking) { request in
-            PinEntryView(profile: request.profile, opensProfile: false) {
+            PinEntryView(profile: request.profile, purpose: .parent) {
                 asking = nil
                 choosing = true
             }

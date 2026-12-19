@@ -1,7 +1,7 @@
 {
   "%@ didn't open this source.": "%@: tega vira ni bilo mogoče odpreti.",
-  "%@ is no longer Simple": "%@ ni več Preprost",
-  "%@ is now Simple": "%@ je zdaj Preprost",
+  "%@ is no longer Simple": "Preprost način je izklopljen za profil %@",
+  "%@ is now Simple": "Preprost način je vklopljen za profil %@",
   "%@ Lists": "Seznami %@",
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Seznam za ogled %@",

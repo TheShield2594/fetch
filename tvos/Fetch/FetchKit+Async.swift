@@ -408,6 +408,10 @@ extension FetchKit {
         try await bridge { completion in self.unlock(slot: slot, pin: pin, completion: completion) }
     }
 
+    func checkProfilePinAsync(slot: Int32, pin: String) async throws -> UnlockResultSummary {
+        try await bridge { completion in self.checkProfilePin(slot: slot, pin: pin, completion: completion) }
+    }
+
     func checkParentPinAsync(_ pin: String) async throws -> UnlockResultSummary {
         try await bridge { completion in self.checkParentPin(pin: pin, completion: completion) }
     }

@@ -1,7 +1,7 @@
 {
   "%@ didn't open this source.": "%@: tento zdroj sa nepodarilo otvoriť.",
-  "%@ is no longer Simple": "%@ už nie je Jednoduchý",
-  "%@ is now Simple": "%@ je teraz Jednoduchý",
+  "%@ is no longer Simple": "Jednoduchý režim je vypnutý pre profil %@",
+  "%@ is now Simple": "Jednoduchý režim je zapnutý pre profil %@",
   "%@ Lists": "Zoznamy %@",
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Watchlist %@",

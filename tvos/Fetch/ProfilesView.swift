@@ -42,7 +42,8 @@ struct ProfilePickerView: View {
                     .contextMenu {
                         if !profile.isKidsProfile {
                             Button(tr("Simple: %@", profile.isSimple ? tr("On") : tr("Off"))) {
-                                // A profile's own PIN guards it, as opening it would.
+                                // A profile's own PIN guards it, as opening it would; entering it
+                                // here changes the setting only, and doesn't open the profile.
                                 if store.canOpen(profile) {
                                     toggleSimple(profile)
                                 } else {
@@ -59,7 +60,7 @@ struct ProfilePickerView: View {
         }
         .padding(80)
         .fullScreenCover(item: $asking) { request in
-            PinEntryView(profile: request.profile) {
+            PinEntryView(profile: request.profile, purpose: request.togglesSimple ? .setting : .open) {
                 asking = nil
                 if request.togglesSimple {
                     toggleSimple(request.profile)
@@ -102,13 +103,20 @@ struct ProfileAvatar: View {
     }
 }
 
+/// What a PIN is asked for. [open]: to open the profile, which then opens without it for a while.
+/// [setting]: the profile's own PIN to change one of its settings (Simple); [parent]: the main
+/// profile's PIN for a parent's say-so (more screen time). Both of those check the PIN only, so
+/// the profile still asks for it on the profile picker after.
+enum PinPurpose {
+    case open, setting, parent
+}
+
 /// A profile's PIN, on a number pad (the remote has no digits), or on the keyboard for a PIN set
 /// on the website before PINs were digits only (4 to 128 characters, still accepted there).
 struct PinEntryView: View {
     let profile: ProfileSummary
-    /// False for a parent's say-so (more screen time): the PIN is checked, but the profile still
-    /// asks for it on the profile picker after.
-    var opensProfile = true
+    /// What the PIN is for. Only [PinPurpose.open] lets the profile open without it after.
+    var purpose: PinPurpose = .open
     let onOpened: () -> Void
 
     @EnvironmentObject private var store: AddonStore
@@ -187,9 +195,12 @@ struct PinEntryView: View {
         checking = true
         defer { checking = false }
         do {
-            let result = try await opensProfile
-                ? store.kit.unlockProfile(slot: profile.slot, pin: pin)
-                : store.kit.checkParentPinAsync(pin)
+            let result: UnlockResultSummary
+            switch purpose {
+            case .open: result = try await store.kit.unlockProfile(slot: profile.slot, pin: pin)
+            case .setting: result = try await store.kit.checkProfilePinAsync(slot: profile.slot, pin: pin)
+            case .parent: result = try await store.kit.checkParentPinAsync(pin)
+            }
             // Left the screen meanwhile: the answer opens nothing.
             guard !Task.isCancelled else { return }
             pin = ""

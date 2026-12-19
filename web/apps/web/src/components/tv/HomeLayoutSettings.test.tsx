@@ -11,7 +11,7 @@ vi.mock("../../hooks/useProfile", () => ({ useProfile: () => ({ profile: PROFILE
 
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
-  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn(), getAiConfig: vi.fn(), suggestHomeLayout: vi.fn() } };
+  return { ...actual, api: { getHomeLayout: vi.fn(), saveHomeLayout: vi.fn(), getTvSettings: vi.fn(), saveTvSettings: vi.fn(), getDevices: vi.fn(), getAiConfig: vi.fn(), suggestHomeLayout: vi.fn(), createSuggestedRows: vi.fn() } };
 });
 
 const { api, ApiError } = await import("../../api");
@@ -22,6 +22,7 @@ const saveTvSettings = vi.mocked(api.saveTvSettings);
 const getDevices = vi.mocked(api.getDevices);
 const getAiConfig = vi.mocked(api.getAiConfig);
 const suggestHomeLayout = vi.mocked(api.suggestHomeLayout);
+const createSuggestedRows = vi.mocked(api.createSuggestedRows);
 
 const row = (over: Partial<HomeRow>): HomeRow => ({
   key: "builtin:continue_watching",
@@ -366,6 +367,80 @@ describe("HomeLayoutSettings", () => {
       { key: "addon:com.cinemeta:movie:top", hidden: false, title: "Trending" },
       { key: "builtin:continue_watching", hidden: true },
     ]);
+  });
+
+  describe("new rows (#1649)", () => {
+    const proposal = (ref: string, title: string, afterKey: string | null) => ({
+      ref,
+      title,
+      description: "Films · Sci-Fi · 1990–1999 · most popular first",
+      rules: { mediaType: "MOVIE" as const, sortBy: "popularity.desc", filters: { withGenres: "878" } },
+      afterKey,
+    });
+
+    it("lists proposed rows as Will create, makes only the ticked ones when confirmed, and places them", async () => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+      suggestHomeLayout.mockResolvedValue({
+        rows: ROWS,
+        summary: "Added a 90s sci-fi row.",
+        newRows: [proposal("a", "90s Sci-Fi", "builtin:continue_watching"), proposal("b", "Space Operas", null)],
+      });
+      createSuggestedRows.mockResolvedValue({ rows: [row({ key: "list:new1", title: "90s Sci-Fi", source: "list" })] });
+      saveHomeLayout.mockImplementation(async () => ({ rows: ROWS, version: 4, updatedAt: null }));
+      await renderLayout();
+      const user = userEvent.setup();
+      await user.type(await screen.findByLabelText(/Describe the Home screen you want/), "a 90s sci-fi row");
+      await user.click(screen.getByRole("button", { name: /Arrange/ }));
+
+      const box = await screen.findByRole("group", { name: "Will create" });
+      expect(within(box).getByText("90s Sci-Fi")).toBeInTheDocument();
+      expect(within(box).getByText(/1990–1999 · most popular first · after “Continue Watching”/)).toBeInTheDocument();
+      expect(within(box).getByText(/at the top/)).toBeInTheDocument();
+      // Nothing is made just by asking.
+      expect(createSuggestedRows).not.toHaveBeenCalled();
+
+      await user.click(within(box).getByRole("checkbox", { name: /Space Operas/ }));
+      await user.click(within(box).getByRole("button", { name: "Create 1 row" }));
+      await waitFor(() => expect(createSuggestedRows).toHaveBeenCalledTimes(1));
+      expect(createSuggestedRows).toHaveBeenCalledWith(PROFILE.id, [
+        { title: "90s Sci-Fi", description: proposal("a", "", null).description, rules: proposal("a", "", null).rules },
+      ]);
+      expect(await screen.findByText(/Made “90s Sci-Fi” in Lists/)).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Will create" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /Save layout/ }));
+      await waitFor(() => expect(saveHomeLayout).toHaveBeenCalledTimes(1));
+      expect(saveHomeLayout.mock.calls[0]![1].map((r) => r.key)).toEqual([
+        "builtin:continue_watching",
+        "list:new1",
+        "addon:com.cinemeta:movie:top",
+        "list:l1",
+      ]);
+    });
+
+    it("makes nothing when told not to", async () => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+      suggestHomeLayout.mockResolvedValue({ rows: ROWS, summary: "", newRows: [proposal("a", "90s Sci-Fi", null)] });
+      await renderLayout();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /Improve it for me/ }));
+      const box = await screen.findByRole("group", { name: "Will create" });
+      await user.click(within(box).getByRole("button", { name: "Don't create" }));
+      expect(screen.queryByRole("group", { name: "Will create" })).not.toBeInTheDocument();
+      expect(createSuggestedRows).not.toHaveBeenCalled();
+    });
+
+    it("says why the rows couldn't be made, and keeps the proposal", async () => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+      suggestHomeLayout.mockResolvedValue({ rows: ROWS, summary: "", newRows: [proposal("a", "90s Sci-Fi", null)] });
+      createSuggestedRows.mockRejectedValue(new ApiError("New rows are filled from TMDB, which needs a TMDB key.", 409, "tmdb_not_configured"));
+      await renderLayout();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /Improve it for me/ }));
+      await user.click(await screen.findByRole("button", { name: "Create 1 row" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/TMDB key/);
+      expect(screen.getByRole("group", { name: "Will create" })).toBeInTheDocument();
+    });
   });
 
   it("undoes a suggestion", async () => {

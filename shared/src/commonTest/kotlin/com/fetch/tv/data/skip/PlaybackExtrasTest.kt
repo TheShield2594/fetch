@@ -103,4 +103,39 @@ class PlaybackExtrasTest {
         assertFalse(extras.usesPostPlay)
         assertFalse(extras.at(5990.0, 6000.0).postPlay)
     }
+
+    @Test
+    fun `the next episode's sources are asked for the lead time before its card would show`() {
+        // Minutes before the end (2 min) is the default: the card shows at 1380 s of 1500.
+        val settings = PlayerExtrasSettings(preloadNextEpisode = true, sourceTimeoutSeconds = 20)
+        val extras = PlaybackExtras(emptyList(), settings, hasNext = true)
+        assertFalse(extras.at(1359.0, 1500.0).preloadNext)
+        assertTrue(extras.at(1360.0, 1500.0).preloadNext)
+        assertFalse(extras.at(1360.0, 1500.0).upNext)
+    }
+
+    @Test
+    fun `the preload lead is the auto-play wait - between 10 and 30 seconds`() {
+        assertEquals(10.0, PlayerExtrasSettings(sourceTimeoutSeconds = 0).preloadLeadSec)
+        assertEquals(15.0, PlayerExtrasSettings(sourceTimeoutSeconds = 15).preloadLeadSec)
+        // The Android TV's Unlimited.
+        assertEquals(30.0, PlayerExtrasSettings(sourceTimeoutSeconds = Int.MAX_VALUE).preloadLeadSec)
+    }
+
+    @Test
+    fun `nothing is preloaded with the setting off - without a next episode - or before the length is known`() {
+        val on = PlayerExtrasSettings(preloadNextEpisode = true)
+        assertFalse(PlaybackExtras(emptyList(), PlayerExtrasSettings(), hasNext = true).at(1490.0, 1500.0).preloadNext)
+        assertFalse(PlaybackExtras(emptyList(), on, hasNext = false).at(1490.0, 1500.0).preloadNext)
+        assertFalse(PlaybackExtras(emptyList(), on, hasNext = true).at(10.0, 0.0).preloadNext)
+    }
+
+    @Test
+    fun `a file shorter than the card's window preloads near its end`() {
+        // Percent 100 shows the card only at the very end: the end of the file still preloads.
+        val settings = PlayerExtrasSettings(preloadNextEpisode = true, threshold = NextEpisodeCardRules.Threshold.Percent(100f))
+        val extras = PlaybackExtras(emptyList(), settings, hasNext = true)
+        assertFalse(extras.at(1400.0, 1500.0).preloadNext)
+        assertTrue(extras.at(1490.0, 1500.0).preloadNext)
+    }
 }

@@ -553,8 +553,24 @@ exists there.
   - Settings come from the website's copy of the Android TV's `player_settings` and
     `animeskip_settings` (`SyncedPlayerExtras`), with its defaults and limits; the Anime-Skip
     client id is a synced provider key.
-  - Next-episode autoplay: `FetchKit.nextEpisode` and `nextEpisodeSource` (same binge group,
-    else best match); `EpisodePlayback.swift` swaps in the next player.
+  - Next-episode autoplay: `FetchKit.nextEpisode` and `nextEpisodePick`, by the shared
+    `NextSourceRules` (#1642): the last episode's binge group as soon as it shows up ("Prefer the
+    same group", with "Fall back" off nothing else), the next file of the same release, a best
+    match good enough to start early ("Start early"), else the best match once every addon
+    answered. `EpisodePlayback.swift` swaps in the next player and says "Same release as last
+    episode" when that decided it.
+  - The next episode's sources are asked for before this one ends (#1633,
+    `preload_next_episode_sources`): `PlaybackExtras.State.preloadNext`, a source timeout's worth
+    (10 to 30 seconds) before the Up Next card, kept in `SourcePreload` (`PlayerExtras.swift`).
+    Not while the sleep timer stops at the end of the title.
+  - Reused links and binge groups (#1642, shared `StreamLinkMemory`, per profile in
+    `stream-links.json`): with "Reuse last link" the sources list offers "Plays your last link"
+    within its cache hours; with "Reuse binge group" Play best match takes the release the show
+    last played from. A link that didn't open is forgotten.
+  - "Try the next stream when one fails": a source that doesn't open is followed by the next one
+    Best match would take (`FetchKit.sourceAfterFailure`, at most 5 in a row); the error screen
+    has "Choose another source" either way. The Apple TV has no auto-play on Play (Play opens
+    the sources list), so these apply to the next episode, failures and Best match.
   - Sleep timer as on the Android TV (`SleepTimer` in `PlayerExtras.swift`).
   - mpv draws Skip and Up Next itself; AVPlayer uses `contextualActions` and
     `transportBarCustomMenuItems`.
@@ -564,7 +580,7 @@ exists there.
     Android TV stores them; its other player keys are kept.
   - Not done: the Up Next threshold, the movie recommendation timing and Anime-Skip can't be
     changed on the Apple TV (change them on another device), marker submitting and "wrong
-    marker" reports, and preloading the next episode's sources.
+    marker" reports, and `stream_auto_play_regex` (blocked on #1541).
   - **Stopgap for MKV: "Open in Infuse/VLC"** (#1544, item 1).
     - Implementation: `tvos/Fetch/ExternalPlayers.swift`, using `infuse://x-callback-url/play`
       and `vlc-x-callback://x-callback-url/stream`.
@@ -857,7 +873,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   on (the synced trailer settings), the suggestion's trailer plays behind the card after five
   seconds (`FetchKit.postPlayTrailerIds` and `postPlayTrailerDelayMs`, `PostPlayView.trailerOf`),
   once: Next suggestion stops it and plays no more, as the Android TV's
-  `PostPlayRecommendationController` does. Not yet: the Simple profile switch (the Apple TV has no Simple profiles yet).
+  `PostPlayRecommendationController` does. A Simple profile has none (`forSimpleProfile`).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
@@ -886,8 +902,19 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `mdblist_show_on_hero`, `FetchKit.mdbListRatingsOnHero`) come from the title's page once focus
   rests. The synced `modern_hero_full_screen_backdrop` (`SpotlightRules.fullScreenBackdrop`,
   `FetchKit.heroFullScreenBackdrop`) keeps the backdrop to the hero's band, top right, when off.
-  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none) and the
-  Simple Home (no Simple profiles on the Apple TV yet).
+  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none).
+- Simple profiles (done, #1632: the Android TV's `UserProfile.isSimple`). Kept on this Apple TV
+  (`DeviceProfile.isSimple`, through website syncs until the slot's website profile changes),
+  turned on or off by holding Select on a profile in the picker (its PIN first), never for a
+  kids profile. Home is Continue Watching and the Watchlist (`FetchKit.simpleWatchlist`: Trakt's,
+  else MDBList's, else the website's) on cards 1.4 times the size, with no hero, Spotlight,
+  filter, catalogs or collections, and "Nothing here yet" when both are empty. Play shows
+  "Getting it ready…" and starts the last link or Best match's pick (after every addon answered
+  or the auto-play timeout), with no sources list; leaving the player goes back to the title's
+  page. The player follows the shared `PlayerExtrasSettings.forSimpleProfile` (next episode
+  always on, the next source on failure, no "Are you still watching?", no post-play); Settings ›
+  Playback still edits the profile's own settings. Not yet: the Android TV's bigger text, and
+  the plain-words spec line on the title page.
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The
@@ -898,8 +925,8 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `ready_check_enabled` are read from the synced `player_settings` (no Apple TV switch for them
   yet; the website's). The Sources button names how many sources the finished search found
   (`BestMatchPreviewSummary.sourceCount`, the Android TV's `sourcesLabel`), without plurals:
-  "Sources (12)", "Sources ruled out: 12". Not yet: the pick's "decided by" note (no
-  reused link or binge group on the Apple TV). The row has the Android TV's explainer under its
+  "Sources (12)", "Sources ruled out: 12". Not yet: the preview's "decided by" note (#1638);
+  the sources list already says when Best match took the show's binge group. The row has the Android TV's explainer under its
   title (`PosterRow.subtitle`).
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from

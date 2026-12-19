@@ -2,10 +2,13 @@ import FetchShared
 import SwiftUI
 
 /// Who's watching: the device's profiles (the website's, once paired). A profile with a PIN
-/// asks for it unless it was entered here lately.
+/// asks for it unless it was entered here lately. Holding Select on one (not a kids profile)
+/// turns Simple on or off on this Apple TV, as the Android TV's long-press menu does.
 struct ProfilePickerView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var asking: PinRequest?
+    /// "Gran is now Simple", or that it couldn't be saved.
+    @State private var notice: String?
 
     var body: some View {
         VStack(spacing: 60) {
@@ -36,22 +39,51 @@ struct ProfilePickerView: View {
                         .padding(20)
                     }
                     .buttonStyle(.card)
+                    .contextMenu {
+                        if !profile.isKidsProfile {
+                            Button(tr("Simple: %@", profile.isSimple ? tr("On") : tr("Off"))) {
+                                // A profile's own PIN guards it, as opening it would.
+                                if store.canOpen(profile) {
+                                    toggleSimple(profile)
+                                } else {
+                                    asking = PinRequest(profile: profile, togglesSimple: true)
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+            if let notice {
+                Text(verbatim: notice).foregroundStyle(.secondary)
             }
         }
         .padding(80)
         .fullScreenCover(item: $asking) { request in
             PinEntryView(profile: request.profile) {
                 asking = nil
-                Task { await store.open(slot: request.profile.slot) }
+                if request.togglesSimple {
+                    toggleSimple(request.profile)
+                } else {
+                    Task { await store.open(slot: request.profile.slot) }
+                }
             }
+        }
+    }
+
+    private func toggleSimple(_ profile: ProfileSummary) {
+        let simple = !profile.isSimple
+        if !store.setSimple(profile, simple) {
+            notice = tr("Couldn’t save. Try again.")
+        } else {
+            notice = simple ? tr("%@ is now Simple", profile.name) : tr("%@ is no longer Simple", profile.name)
         }
     }
 }
 
-/// A profile waiting for its PIN.
+/// A profile waiting for its PIN; to turn Simple on or off when [togglesSimple], else to open it.
 struct PinRequest: Identifiable {
     let profile: ProfileSummary
+    var togglesSimple = false
     var id: Int32 { profile.slot }
 }
 

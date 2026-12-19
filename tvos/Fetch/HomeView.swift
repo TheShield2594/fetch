@@ -4,7 +4,8 @@ import SwiftUI
 /// Continue Watching, the profile's Trakt and MDBList watchlists and lists when they are
 /// connected, "Recently added" from its media servers, then a row for each catalog of the
 /// installed addons. Above them, with more than one kind of title on Home, the Android TV's
-/// filter: All · Movies · Shows (· Anime).
+/// filter: All · Movies · Shows (· Anime). A Simple profile's Home is Continue Watching and its
+/// Watchlist, on bigger cards, and nothing else, as on the Android TV.
 struct HomeView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var path = NavigationPath()
@@ -31,6 +32,12 @@ struct HomeView: View {
     @State private var readyTonight: [MetaSummary] = []
     /// The videos whose Best match starts at once, for the dot on Continue Watching.
     @State private var readyKeys: Set<String> = []
+    /// A Simple profile's Watchlist row, and whether it has been read.
+    @State private var simpleWatchlist: [MetaSummary] = []
+    @State private var simpleWatchlistLoaded = false
+
+    /// The Android TV's `SIMPLE_HOME_CARD_SCALE` (1.4) on the usual 220-point card.
+    private static let simpleCardWidth: CGFloat = 308
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -39,7 +46,11 @@ struct HomeView: View {
                 if showsHero {
                     heroText
                 }
-                rowsView
+                if store.isSimple {
+                    simpleRowsView
+                } else {
+                    rowsView
+                }
             }
             .background {
                 if showsHero {
@@ -65,6 +76,9 @@ struct HomeView: View {
         .onDisappear {
             onScreen = false
             heroTrailer.stop()
+        }
+        .task(id: "\(store.currentSlot)-\(store.isSimple)-\(store.resumeCount)-\(store.traktConnected)-\(store.mdbListConnected)") {
+            await loadSimpleWatchlist()
         }
         .task(id: store.traktConnected) { await loadTrakt() }
         .task(id: store.mdbListConnected) { await loadMdbList() }
@@ -180,6 +194,54 @@ struct HomeView: View {
             }
             .padding(.horizontal, 60)
         }
+    }
+
+    /// A Simple profile's Home: Continue Watching and the Watchlist, whatever the profile's row
+    /// order says, with no hero, filter, catalogs or collections.
+    private var simpleRowsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 50) {
+                if !store.continueWatching.isEmpty {
+                    PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
+                        PosterCard(name: item.name, poster: item.poster, caption: item.shuffle && item.upNext ? tr("Shuffle") : item.label,
+                                   progress: item.upNext ? nil : item.fraction, width: Self.simpleCardWidth) {
+                            path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+                        }
+                    }
+                }
+                if !simpleWatchlist.isEmpty {
+                    PosterRow(title: tr("Watchlist"), items: simpleWatchlist) { meta in
+                        PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, width: Self.simpleCardWidth) {
+                            path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                        }
+                    }
+                }
+                if store.continueWatching.isEmpty && simpleWatchlist.isEmpty && simpleWatchlistLoaded {
+                    VStack(spacing: 20) {
+                        Text("Nothing here yet").font(.title2.bold())
+                        Text("What you start watching, and what you add to your Watchlist, shows here.")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(80)
+                }
+            }
+            .padding(.horizontal, 60)
+            .padding(.top, 40)
+        }
+    }
+
+    /// The Watchlist row fails quietly: what was read last stays.
+    private func loadSimpleWatchlist() async {
+        guard store.phase == .ready, store.isSimple else {
+            simpleWatchlist = []
+            simpleWatchlistLoaded = false
+            return
+        }
+        if let loaded = try? await store.kit.loadSimpleWatchlist() {
+            simpleWatchlist = loaded
+        }
+        simpleWatchlistLoaded = true
     }
 
     // MARK: - Sections (separate, so the body stays quick to type-check)

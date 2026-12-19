@@ -60,6 +60,51 @@ final class SleepTimer: ObservableObject {
     }
 }
 
+/// One video's sources, asked of every addon once and kept as they answer: for the next episode,
+/// asked before the one playing ends, and for another source after one fails. Whoever needs them
+/// reads [updates], which starts with the answers already in.
+@MainActor
+final class SourcePreload {
+    let videoId: String
+    private(set) var answers: [AddonStreams] = []
+    /// Every addon has answered (or given up).
+    private(set) var finished = false
+    private var listeners: [(([AddonStreams], Bool) -> Void)] = []
+
+    init(kit: FetchKit, type: String, videoId: String) {
+        self.videoId = videoId
+        Task { [weak self] in
+            for await answer in kit.sources(type: type, videoId: videoId) {
+                guard let self else { return }
+                self.answers.append(answer)
+                self.tell()
+            }
+            self?.finished = true
+            self?.tell()
+        }
+    }
+
+    private func tell() {
+        for listener in listeners { listener(answers, finished) }
+        if finished { listeners = [] }
+    }
+
+    /// The answers so far, then again each time another addon answers, until all have.
+    func updates() -> AsyncStream<[AddonStreams]> {
+        let (stream, continuation) = AsyncStream.makeStream(of: [AddonStreams].self)
+        continuation.yield(answers)
+        if finished {
+            continuation.finish()
+        } else {
+            listeners.append { answers, finished in
+                continuation.yield(answers)
+                if finished { continuation.finish() }
+            }
+        }
+        return stream
+    }
+}
+
 /// One playback's skip segments, Up Next card, next-episode autoplay and the recommendation that
 /// ends a movie, for either engine: the player reports where it is ([update]) and shows what this says. The rules are the shared ones
 /// the Android TV and desktop apps use, with the profile's settings synced from the website.
@@ -133,12 +178,19 @@ final class PlayerExtrasModel: ObservableObject {
     var close: () -> Void = {}
     /// Set by whoever opened the player: close it and show these recommendations in its place.
     var recommend: ([PostPlaySummary]) -> Void = { _ in }
+    /// Set by whoever opened the player: this source didn't open ([started] false) or stopped
+    /// mid-way ([started] true). True when another source is being tried in its place; [manual]
+    /// is the error screen's "Choose another source", else it's the player's own failure.
+    /// Nil where there's nothing else to try (a Live TV channel).
+    var recoverFromFailure: ((_ started: Bool, _ manual: Bool) -> Bool)?
     /// Set by whoever opened the player: play this source of the same video from this position
     /// (in seconds), chosen in the player's Sources panel; nil before playback had a position,
     /// so the resume point the player opened with still applies.
     var switchSource: (StreamSummary, Double?) -> Void = { _, _ in }
     /// Playback of the loaded title has moved on (a zero after this is a real position).
     private var positioned = false
+    /// Playback has moved on: a failure now is mid-way, not a source that wouldn't open.
+    var hasPlayed: Bool { positioned }
 
     /// The show's seasons, for the player's Episodes panel; empty for a movie.
     var seasons: [SeasonSummary] = []
@@ -176,6 +228,9 @@ final class PlayerExtrasModel: ObservableObject {
     var zap: ((Int) -> Void)?
     private var sourcesTask: Task<Void, Never>?
     private let type: String
+    /// The next episode's sources, asked for before this one ends (the profile's "Preload next
+    /// episode"), so the next one starts sooner, as on the Android TV.
+    private var preload: SourcePreload?
 
     /// [mayAutoplay] false asks "Are you still watching?" when this episode ends instead of
     /// going on (the synced count of episodes in a row, or a kids profile's cap, was reached).
@@ -266,9 +321,24 @@ final class PlayerExtrasModel: ObservableObject {
             seek(moment.autoSkipTarget)
             show(note: moment.autoSkipNote)
         }
+        updatePreload(moment)
         updateUpNext(moment, played: played)
         updateRecommendations(moment)
         updateSkipButton(moment, controlsVisible: controlsVisible)
+    }
+
+    /// Asks for the next episode's sources once the shared rules say so ([PlaybackMoment.preloadNext]:
+    /// a source timeout's worth before the Up Next card, at least 10 and at most 30 seconds).
+    /// Not when the sleep timer stops at the end of this one, nor for a channel.
+    private func updatePreload(_ moment: PlaybackMoment) {
+        guard moment.preloadNext, preload == nil, let next, !isLive, !SleepTimer.shared.stopsAtEndOfTitle else { return }
+        preload = SourcePreload(kit: kit, type: type, videoId: next.id)
+    }
+
+    /// The sources asked for ahead of time when [episode] is the one they're for; nil otherwise
+    /// (another episode chosen in the Episodes panel, or nothing asked yet).
+    func preloadedSources(for episode: EpisodeSummary) -> SourcePreload? {
+        preload?.videoId == episode.id ? preload : nil
     }
 
     /// Looks the recommendations up ahead of time, then shows the card when it's due, as on the Android TV.

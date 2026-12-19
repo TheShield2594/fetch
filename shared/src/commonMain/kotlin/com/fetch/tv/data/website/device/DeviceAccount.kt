@@ -73,7 +73,13 @@ data class DeviceProfile(
     val maxRating: String? = null,
     val allowUnrated: Boolean = true,
     /** The website's kids rules for it; null when it has none (a kids profile then follows [KidsRules.Default]). */
-    val kidsRules: KidsRules? = null
+    val kidsRules: KidsRules? = null,
+    /**
+     * A Simple profile, as on the Android TV: Continue Watching and the Watchlist on Home, Play
+     * starts without the sources list, the next episode always on. Kept on this device (the
+     * website doesn't carry it), through syncs, until the website profile in its slot changes.
+     */
+    val isSimple: Boolean = false
 ) {
     val isPrimary: Boolean get() = slot == PRIMARY_SLOT
 
@@ -394,7 +400,8 @@ class DeviceAccount(
                 isKidsProfile = site.parental.isKidsProfile,
                 maxRating = site.parental.maxRating,
                 allowUnrated = site.parental.allowUnrated,
-                kidsRules = site.parental.kidsRules
+                kidsRules = site.parental.kidsRules,
+                isSimple = held?.isSimple == true
             )
         }
         val kept = merged.map { it.slot }.toSet()
@@ -523,6 +530,13 @@ class DeviceAccount(
 
     /** Remembers [slot] as the profile to open next time. */
     fun rememberOpened(slot: Int) = saveProfiles(profilesFile.copy(lastSlot = slot))
+
+    /** Turns Simple on or off for [slot], on this device only; false when there's no such profile. */
+    fun setSimple(slot: Int, simple: Boolean): Boolean {
+        if (profile(slot) == null) return false
+        saveProfiles(profilesFile.copy(profiles = profilesFile.profiles.map { if (it.slot == slot) it.copy(isSimple = simple) else it }))
+        return true
+    }
 
     // --- WebsiteProfileAccess ---
 

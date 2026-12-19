@@ -137,6 +137,7 @@ class PlaybackExtrasSession internal constructor(
             countdownMayStart = state.countdownMayStart,
             postPlayPrefetch = state.postPlayPrefetch,
             postPlay = state.postPlay,
+            preloadNext = state.preloadNext,
         )
     }
 
@@ -171,6 +172,11 @@ class PlaybackMoment(
     val postPlayPrefetch: Boolean,
     /** The recommendation shows. */
     val postPlay: Boolean,
+    /**
+     * Ask for the next episode's sources now, so it starts sooner (the profile's "Preload next
+     * episode sources", as on the Android TV).
+     */
+    val preloadNext: Boolean,
 )
 
 /** A subtitle an addon offers for the playing video. */

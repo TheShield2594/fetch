@@ -196,6 +196,31 @@ class StreamSummary(
     internal val stream: Stream? = null
 )
 
+/**
+ * The link that last played a movie or episode ("Reuse last link", as on the Android TV), offered
+ * before the addons answer. [savedAtMs] is when it played, for "2 hours ago".
+ */
+class ReusableLinkSummary(val source: StreamSummary, val savedAtMs: Long)
+
+/**
+ * What Play best match starts on the sources list: [source], and [note] when it isn't simply the
+ * best match ("Same release as last episode": the show's remembered group, with "Reuse binge group").
+ */
+class PlayPickSummary(val source: StreamSummary, val note: String?)
+
+/**
+ * The next episode's source, as the profile's auto-play rules pick it ([FetchKit.nextEpisodePick]):
+ * [source] to play now, with [note] saying why when it isn't the best match; or [waiting] for
+ * slower addons; or nothing, where [onlySameGroup] says no source came from the last episode's
+ * group and the profile doesn't fall back to another.
+ */
+class NextEpisodePickSummary(
+    val source: StreamSummary?,
+    val note: String?,
+    val waiting: Boolean,
+    val onlySameGroup: Boolean,
+)
+
 /** A rule from a source's long-press menu: [kind] [PREFER_ADDON] or [NEVER_GROUP], for [value]. */
 class SourceRuleSummary(val kind: String, val value: String) {
     companion object {

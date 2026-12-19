@@ -135,4 +135,84 @@ class SyncedPlayerExtrasTest {
             player["next_episode_threshold_percent_v2"]
         )
     }
+
+    @Test
+    fun `the Android TV's auto-play source rules are read with its defaults and limits`() {
+        val defaults = SyncedPlayerExtras.from(JsonObject(emptyMap()))
+        assertEquals(false, defaults.preloadNextEpisode)
+        assertEquals(false, defaults.reuseLastLink)
+        assertEquals(24, defaults.reuseLastLinkCacheHours)
+        assertEquals(true, defaults.preferBingeGroup)
+        assertEquals(true, defaults.nextEpisodeFallback)
+        assertEquals(false, defaults.reuseBingeGroup)
+        assertEquals(true, defaults.startEarly)
+        assertEquals(true, defaults.nextSourceOnFailure)
+        assertEquals(10, defaults.sourceTimeoutSeconds)
+
+        val read = SyncedPlayerExtras.from(
+            settings(
+                """{"features":{"player_settings":{
+                  "preload_next_episode_sources":{"type":"boolean","value":true},
+                  "stream_auto_play_timeout_seconds":{"type":"int","value":25},
+                  "stream_reuse_last_link_enabled":{"type":"boolean","value":true},
+                  "stream_reuse_last_link_cache_hours":{"type":"int","value":0},
+                  "stream_auto_play_prefer_bingegroup_next_episode":{"type":"boolean","value":false},
+                  "stream_auto_play_next_episode_fallback_enabled":{"type":"boolean","value":false},
+                  "stream_auto_play_reuse_binge_group":{"type":"boolean","value":true},
+                  "stream_auto_play_start_early":{"type":"boolean","value":false},
+                  "stream_auto_play_next_source_on_failure":{"type":"boolean","value":false}
+                }}}"""
+            )
+        )
+        assertEquals(
+            PlayerExtrasSettings(
+                preloadNextEpisode = true,
+                sourceTimeoutSeconds = 25,
+                reuseLastLink = true,
+                // At least an hour.
+                reuseLastLinkCacheHours = 1,
+                preferBingeGroup = false,
+                nextEpisodeFallback = false,
+                reuseBingeGroup = true,
+                startEarly = false,
+                nextSourceOnFailure = false,
+            ),
+            read
+        )
+    }
+
+    @Test
+    fun `saving the Playback switches keeps the auto-play source rules as they were`() {
+        val stored = settings(
+            """{"features":{"player_settings":{
+              "stream_reuse_last_link_enabled":{"type":"boolean","value":true},
+              "stream_auto_play_start_early":{"type":"boolean","value":false}
+            }}}"""
+        )
+        val saved = SyncedPlayerExtras.with(stored, SyncedPlayerExtras.from(stored).copy(skipButton = false))
+        val read = SyncedPlayerExtras.from(saved)
+        assertEquals(true, read.reuseLastLink)
+        assertEquals(false, read.startEarly)
+        assertEquals(false, read.skipButton)
+    }
+
+    @Test
+    fun `a Simple profile always goes on to the next episode and never stops to ask`() {
+        val stored = PlayerExtrasSettings(
+            autoPlayNextEpisode = false,
+            nextSourceOnFailure = false,
+            nextEpisodeFallback = false,
+            stillWatching = true,
+            postPlay = true,
+            countdownSeconds = 12,
+        )
+        val simple = stored.forSimpleProfile()
+        assertEquals(true, simple.autoPlayNextEpisode)
+        assertEquals(true, simple.nextSourceOnFailure)
+        assertEquals(true, simple.nextEpisodeFallback)
+        assertEquals(false, simple.stillWatching)
+        assertEquals(false, simple.postPlay)
+        // The rest is the profile's own.
+        assertEquals(12, simple.countdownSeconds)
+    }
 }

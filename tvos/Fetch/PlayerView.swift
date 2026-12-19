@@ -30,6 +30,8 @@ struct PlayerView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var failure: String?
+    /// The source had played before it failed.
+    @State private var failedAfterStarting = false
     @State private var engine: Engine?
 
     var body: some View {
@@ -47,6 +49,9 @@ struct PlayerView: View {
                                 }
                             }
                         }
+                        if let recover = extras.recoverFromFailure {
+                            Button("Choose another source") { _ = recover(failedAfterStarting, true) }
+                        }
                         Button("Back") { dismiss() }
                     }
                 }
@@ -58,7 +63,7 @@ struct PlayerView: View {
                                  onEnded: { if !extras.ended() { dismiss() } }) { message, started in
                         if started {
                             // Failed mid-way: mpv would start again from the old resume point.
-                            failure = message
+                            fail(message, started: true)
                         } else {
                             // Not something AVPlayer opens after all (a debrid link without an extension).
                             engine = .mpv
@@ -67,11 +72,19 @@ struct PlayerView: View {
                     .ignoresSafeArea()
                 case .mpv:
                     MPVPlayer(url: url, title: title, resume: resume, extras: extras, streamAudioDelayMs: audioDelayMs, onProgress: onProgress, onPlayback: onPlayback) { message in
-                        failure = message
+                        fail(message, started: extras.hasPlayed)
                     }
                 }
             }
         }
+    }
+
+    /// Shows why the source failed, unless the profile's "Try the next stream when one fails"
+    /// already has another one opening in its place.
+    private func fail(_ message: String, started: Bool) {
+        failedAfterStarting = started
+        if extras.recoverFromFailure?(started, false) == true { return }
+        failure = message
     }
 
     /// AVPlayer for HLS and MP4/MOV, judged from the address (an HLS playlist named anywhere in

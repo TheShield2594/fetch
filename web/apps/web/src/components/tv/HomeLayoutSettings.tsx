@@ -146,7 +146,7 @@ export function HomeLayoutSettings() {
   // changed meanwhile is put back on top of the saved layout by
   // useVersionedDocument, but a move is judged against the whole order, and
   // the order the save answers with can differ from the one dragged over.
-  const { rowProps, dragOverIndex } = useDragReorder(move, { disabled: saving });
+  const { rowProps, dragOverIndex, dragIndex, grabbedIndex } = useDragReorder(move, { disabled: saving });
   const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
   const renameInput = useRef<HTMLInputElement>(null);
   const renamingKey = renaming?.key ?? null;
@@ -217,6 +217,9 @@ export function HomeLayoutSettings() {
           onApply={(next) => {
             // A name typed but not yet applied is an edit too: keep it rather than the suggestion.
             if (renameDraftChanged) return false;
+            // A row being dragged or picked up with the keyboard is held by its index, which a new
+            // order would point at a different row.
+            if (dragIndex !== null || grabbedIndex !== null) return false;
             setRenaming(null);
             change(() => next);
             return true;

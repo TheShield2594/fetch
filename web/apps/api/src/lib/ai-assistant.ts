@@ -261,7 +261,7 @@ export const suggestFolderCovers = async (
           lookups++;
           let results;
           try {
-            results = await tmdb.search(pick.type === "series" ? MetadataType.series : MetadataType.movie, pick.title);
+            results = await tmdb.searchArtwork(pick.type === "series" ? MetadataType.series : MetadataType.movie, pick.title);
           } catch (error) {
             if (isTmdbNotConfiguredError(error)) throw error;
             failures++;

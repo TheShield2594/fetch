@@ -38,7 +38,8 @@ export function HomeLayoutAssistant({
   const [instruction, setInstruction] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ summary: string; before: HomeRow[] } | null>(null);
+  // What the last suggestion replaced and what it put in, for Undo.
+  const [result, setResult] = useState<{ summary: string; before: HomeRow[]; applied: HomeRow[] } | null>(null);
   // The rows as they are now, to tell whether they changed while the AI was thinking.
   const latestRows = useRef(rows);
   // Read when an answer arrives, so it sees the page as it is then, not as it was when asked.
@@ -79,7 +80,7 @@ export function HomeLayoutAssistant({
         setError("The rows changed while waiting for the AI, so its suggestion wasn't applied. Ask again.");
         return;
       }
-      setResult({ summary: suggestion.summary || "Done. Check the rows below.", before });
+      setResult({ summary: suggestion.summary || "Done. Check the rows below.", before, applied: suggestion.rows });
     } catch (err) {
       if (!mounted.current) return;
       if (err instanceof ApiError && err.code === "ai_not_configured") setConfigured(false);
@@ -107,6 +108,10 @@ export function HomeLayoutAssistant({
   }
 
   const busy = working || disabled;
+  // Undo puts back the rows from before the suggestion, so it is offered only while the rows are
+  // still exactly what the suggestion put in. After any later edit, a save or a reload, undoing
+  // would throw that away too.
+  const undoable = result && rows === result.applied ? result : null;
 
   return (
     <section aria-label="Arrange with AI" className="space-y-2 rounded-xl border border-line p-3">
@@ -136,13 +141,13 @@ export function HomeLayoutAssistant({
         <button type="button" className="btn-secondary btn-sm disabled:opacity-50" disabled={busy} onClick={() => void ask("")}>
           Improve it for me
         </button>
-        {result && (
+        {undoable && (
           <button
             type="button"
             className="btn-secondary btn-sm disabled:opacity-50"
             disabled={busy}
             onClick={() => {
-              onApply(result.before);
+              onApply(undoable.before);
               setResult(null);
             }}
           >
@@ -153,8 +158,8 @@ export function HomeLayoutAssistant({
       <p aria-live="polite" className="text-xs text-ink-dim">
         {working
           ? "Asking your AI provider…"
-          : result
-            ? `${result.summary} Nothing is saved until you press Save layout.`
+          : undoable
+            ? `${undoable.summary} Nothing is saved until you press Save layout.`
             : "Your AI provider can reorder, hide, show and rename the rows below. It can't add rows that don't exist yet."}
       </p>
       {error && (

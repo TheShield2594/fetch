@@ -380,6 +380,40 @@ describe("HomeLayoutSettings", () => {
     expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled();
   });
 
+  it("stops offering Undo once the rows are edited after a suggestion", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    suggestHomeLayout.mockResolvedValue({ rows: [ROWS[2]!, ROWS[0]!, ROWS[1]!], summary: "" });
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Improve it for me" }));
+    expect(await screen.findByRole("button", { name: /Undo suggestion/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Show Popular on Home" }));
+
+    expect(screen.queryByRole("button", { name: /Undo suggestion/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Show Popular on Home" })).not.toBeChecked();
+    const names = within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(names[0]).toContain("Watchlist");
+  });
+
+  it("keeps a row being dragged rather than a suggestion that arrives meanwhile", async () => {
+    getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+    let answer!: (value: { rows: HomeRow[]; summary: string }) => void;
+    suggestHomeLayout.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderLayout();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Improve it for me" }));
+    const items = () => within(screen.getByRole("list", { name: "Home rows" })).getAllByRole("listitem");
+    fireEvent.dragStart(items()[2]!, { dataTransfer: { setData: () => {}, effectAllowed: "" } });
+    await act(async () => answer({ rows: [ROWS[2]!, ROWS[0]!, ROWS[1]!], summary: "" }));
+    expect(await screen.findByText(/suggestion wasn't applied/)).toBeInTheDocument();
+
+    fireEvent.drop(items()[0]!);
+    const names = items().map((li) => li.textContent);
+    expect(names[0]).toContain("Watchlist");
+    expect(names[1]).toContain("Continue Watching");
+    expect(names[2]).toContain("Popular");
+  });
+
   it("keeps a name being typed rather than a suggestion that arrives meanwhile", async () => {
     getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
     let answer!: (value: { rows: HomeRow[]; summary: string }) => void;

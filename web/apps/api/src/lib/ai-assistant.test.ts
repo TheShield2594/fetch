@@ -14,7 +14,7 @@ vi.mock("./integration-owner.js", () => ({
   accountOwnerForProfile: (...a: unknown[]) => accountOwnerForProfile(...a),
   outboundScopeForOwner: async () => ({ allowPrivate: false }),
 }));
-vi.mock("./tmdb-client.js", () => ({ getTmdb: async () => ({ search: (...a: unknown[]) => search(...a) }) }));
+vi.mock("./tmdb-client.js", () => ({ getTmdb: async () => ({ searchArtwork: (...a: unknown[]) => search(...a) }) }));
 
 const {
   AiAnswerError,

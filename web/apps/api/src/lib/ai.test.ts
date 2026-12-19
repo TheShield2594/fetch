@@ -191,6 +191,28 @@ describe("the outbound request", () => {
     expect(sentInit().signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("keeps the 60 s bound while the answer's body is read, not only its headers", async () => {
+    vi.useFakeTimers();
+    try {
+      // Headers arrive at once; the body never does, until the signal gives up on it.
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) =>
+            init.signal!.addEventListener("abort", () => reject(new Error("aborted")))
+          ),
+      }));
+      const pending = getAiRecommendations("movie", 1, "profile-1", logger);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await pending).toBeNull();
+      expect(first(loggerMocks.error.mock.calls, "loggerMocks.error call")[0]).toMatchObject({ message: "aborted" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks for a non-streaming completion carrying the prompt", async () => {
     await getAiRecommendations("movie", 1, "profile-1", logger);
 

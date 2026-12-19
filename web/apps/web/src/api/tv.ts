@@ -106,7 +106,7 @@ export type SyncOverview = {
 const profilePath = (profileId: string, rest: string) => `/profiles/${encodeURIComponent(profileId)}/${rest}`;
 
 /**
- * The AI helpers wait up to 60 seconds for the account's provider on the
+ * The AI helpers wait up to 60 seconds for the account's provider's whole answer on the
  * server (callAiProvider), so the page waits longer than that rather than
  * calling a slow answer a dead server.
  */

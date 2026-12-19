@@ -2,6 +2,7 @@ package com.fetch.tv.core.player
 
 import com.fetch.tv.data.mediaserver.ServerItemRef
 import com.fetch.tv.data.mediaserver.ServerPlaybackTarget
+import com.fetch.tv.domain.model.ProxyHeaders
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBehaviorHints
 import kotlin.test.Test
@@ -35,6 +36,27 @@ class StreamLinkMemoryTest {
         assertEquals("Addon", link.toStream().addonName)
         assertNull(memory.validLink("tt1:1:2", maxAgeHours = 24, nowMs = 35 * hour))
         assertNull(memory.validLink("tt1:1:3", maxAgeHours = 24, nowMs = 11 * hour))
+    }
+
+    @Test
+    fun `a replayed link keeps the addon's audio correction and request headers`() {
+        val played = stream("https://cdn.example/a.mkv").copy(
+            behaviorHints = StreamBehaviorHints(
+                notWebReady = null, bingeGroup = null, countryWhitelist = null,
+                proxyHeaders = ProxyHeaders(request = mapOf("Referer" to "https://addon.example/"), response = null),
+                audioDelayMs = 500
+            )
+        )
+        val saved = StreamLinkMemory("me").withLink("m", played, nowMs = 0).encode()
+        // Read back from the file, as the next session does.
+        val hints = assertNotNull(StreamLinkMemory.decode(saved, "me").validLink("m", maxAgeHours = 24, nowMs = hour)).toStream().behaviorHints
+        assertEquals(500, hints?.audioDelayMs)
+        assertEquals(mapOf("Referer" to "https://addon.example/"), hints?.proxyHeaders?.request)
+        // A link saved before these were kept reads with none.
+        val old = """{"owner":"me","links":{"m":{"url":"https://cdn.example/a.mkv","savedAtMs":0}}}"""
+        val oldHints = assertNotNull(StreamLinkMemory.decode(old, "me").validLink("m", maxAgeHours = 24, nowMs = hour)).toStream().behaviorHints
+        assertNull(oldHints?.audioDelayMs)
+        assertNull(oldHints?.proxyHeaders)
     }
 
     @Test

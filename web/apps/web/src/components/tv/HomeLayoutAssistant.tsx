@@ -43,6 +43,7 @@ export function HomeLayoutAssistant({
   storedRow,
   disabled,
   onApply,
+  onCreatingChange,
 }: {
   profileId: string;
   rows: HomeRow[];
@@ -54,6 +55,8 @@ export function HomeLayoutAssistant({
    * still in progress there (a name being typed) would be lost.
    */
   onApply: (rows: HomeRow[]) => boolean;
+  /** New rows are being made: the page holds Save, whose answer could drop the rows placed meanwhile. */
+  onCreatingChange?: (creating: boolean) => void;
 }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -64,6 +67,11 @@ export function HomeLayoutAssistant({
   // New rows the last suggestion proposed, and which of them are ticked to be made.
   const [proposals, setProposals] = useState<{ rows: ProposedHomeRow[]; chosen: string[] } | null>(null);
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    onCreatingChange?.(creating);
+    // Leaving the page mid-way doesn't leave Save held.
+    return creating ? () => onCreatingChange?.(false) : undefined;
+  }, [creating, onCreatingChange]);
   const [made, setMade] = useState<string | null>(null);
   // The rows as they are now, to tell whether they changed while the AI was thinking.
   const latestRows = useRef(rows);

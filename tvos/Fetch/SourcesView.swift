@@ -37,6 +37,8 @@ struct SourcesView: View {
 
     /// A Simple profile's Play has started what it found.
     @State private var simpleStarted = false
+    /// A Simple profile's wait for slower addons is over: the next playable answer starts.
+    @State private var simpleWaitOver = false
 
     var body: some View {
         Group {
@@ -74,6 +76,7 @@ struct SourcesView: View {
                 answers.append(answer)
                 // Ranked by the profile's Stream Selection rules, synced from the website.
                 rank()
+                if simpleWaitOver { startSimpleBest() }
             }
             finished = true
             startSimpleBest()
@@ -83,6 +86,7 @@ struct SourcesView: View {
             guard store.isSimple else { return }
             try? await Task.sleep(nanoseconds: UInt64(max(store.kit.sourceTimeoutMs, 0)) * 1_000_000)
             guard !Task.isCancelled else { return }
+            simpleWaitOver = true
             startSimpleBest()
         }
         // A media server's live channel was opened for this list: leaving without playing lets it go.

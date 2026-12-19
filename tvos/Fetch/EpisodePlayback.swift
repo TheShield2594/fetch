@@ -155,7 +155,7 @@ struct EpisodePlayback: View {
                     // Time a parent adds goes on from exactly here: the saved resume point can be
                     // gone (near the end, the title counts as watched) or not yet kept (near the start).
                     let stoppedAt = ResumePoint(seconds: Double(position) / 1000, percent: 0)
-                    afterGrant = { open(videoId: item.videoId, title: item.title, stream: item.stream, resumeAt: stoppedAt) }
+                    afterGrant = { open(videoId: item.videoId, title: item.title, stream: item.stream, resumeAt: stoppedAt, reusedSavedAtMs: item.reusedSavedAtMs) }
                     blocked = block
                     playing = nil
                 }

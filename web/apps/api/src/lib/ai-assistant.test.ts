@@ -361,6 +361,29 @@ describe("new rows (#1649)", () => {
     expect(await resolveProposedRow(draft({ keywords: ["qwzx"] }), { searchEntities })).toMatch(/no keyword like/);
   });
 
+  it("refuses a row when any one of its keywords is unknown, naming it", async () => {
+    searchEntities.mockResolvedValueOnce([{ id: 12190, name: "cyberpunk" }]).mockResolvedValueOnce([]);
+    expect(await resolveProposedRow(draft({ keywords: ["cyberpunk", "qwzx"] }), { searchEntities })).toMatch(/no keyword like “qwzx”/);
+  });
+
+  it("keeps proposed rows in the order the layout placed them, even in the same place", () => {
+    const answer = {
+      rows: [{ key: "builtin:continue_watching" }, { key: "new:b" }, { key: "new:a" }],
+      create: [
+        { ref: "a", title: "A", mediaType: "movie", genres: ["Drama"] },
+        { ref: "c", title: "C", mediaType: "movie", genres: ["Drama"] },
+        { ref: "b", title: "B", mediaType: "movie", genres: ["Drama"] },
+      ],
+    };
+    const applied = applyLayoutAnswer(ROWS, answer);
+    const drafts = readProposedRows(answer, applied.placements, applied.rows);
+    expect(drafts.map((d) => [d.ref, d.afterKey])).toEqual([
+      ["b", "builtin:continue_watching"],
+      ["a", "builtin:continue_watching"],
+      ["c", applied.rows.at(-1)!.key],
+    ]);
+  });
+
   it("checks rules as a hand-made Discover source and smart list are checked", () => {
     expect(checkProposedRules({ mediaType: "MOVIE", filters: { withGenres: "878" } })).toEqual({ mediaType: "MOVIE", filters: { withGenres: "878" } });
     // validateSource: filters must be an object.
@@ -369,6 +392,9 @@ describe("new rows (#1649)", () => {
     expect(checkProposedRules({ mediaType: "PODCAST", filters: { withGenres: "1" } })).toMatch(/MOVIE or TV/);
     expect(checkProposedRules({ mediaType: "TV", sortBy: "drop table", filters: { withGenres: "1" } })).toMatch(/sortBy/);
     expect(checkProposedRules({ mediaType: "TV", filters: { voteAverageGte: "high" } })).toMatch(/must be a number/);
+    // A filter that is only spaces filters nothing; a number, even 0, does.
+    expect(checkProposedRules({ mediaType: "MOVIE", filters: { withGenres: " " } })).toMatch(/at least one filter/);
+    expect(checkProposedRules({ mediaType: "MOVIE", filters: { voteAverageGte: 0 } })).not.toBeTypeOf("string");
   });
 
   it("suggests new rows alongside the layout, and names the ones it couldn't make", async () => {

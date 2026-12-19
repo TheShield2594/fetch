@@ -418,6 +418,23 @@ describe("HomeLayoutSettings", () => {
       ]);
     });
 
+    it("holds Save layout while the rows are being made, so its answer can't drop them", async () => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+      // A new order too, so there is an edit Save could send.
+      suggestHomeLayout.mockResolvedValue({ rows: [...ROWS].reverse(), summary: "", newRows: [proposal("a", "90s Sci-Fi", null)] });
+      let finish: (value: { rows: HomeRow[] }) => void = () => {};
+      createSuggestedRows.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+      await renderLayout();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /Improve it for me/ }));
+      expect(await screen.findByRole("button", { name: /Save layout/ })).toBeEnabled();
+      await user.click(await screen.findByRole("button", { name: "Create 1 row" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled());
+      finish({ rows: [row({ key: "list:new1", title: "90s Sci-Fi", source: "list" })] });
+      expect(await screen.findByText(/Made “90s Sci-Fi” in Lists/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Save layout/ })).toBeEnabled();
+    });
+
     it("makes nothing when told not to", async () => {
       getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
       suggestHomeLayout.mockResolvedValue({ rows: ROWS, summary: "", newRows: [proposal("a", "90s Sci-Fi", null)] });

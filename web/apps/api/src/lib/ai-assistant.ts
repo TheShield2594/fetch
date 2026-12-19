@@ -355,7 +355,10 @@ export const readProposedRows = (
       afterKey: placements.has(ref) ? placements.get(ref)! : (rows.at(-1)?.key ?? null),
     });
   }
-  return drafts;
+  // In the order `rows` placed them, so two put in the same place keep theirs; unplaced ones last.
+  const order = [...placements.keys()];
+  const rank = (ref: string) => (order.includes(ref) ? order.indexOf(ref) : order.length);
+  return drafts.sort((a, b) => rank(a.ref) - rank(b.ref));
 };
 
 type KeywordSearch = { searchEntities: (kind: "keyword", query: string) => Promise<{ id: number; name: string }[]> };
@@ -411,7 +414,9 @@ export const checkProposedRules = (rules: unknown): SmartListRules | string => {
   if (invalid) return invalid;
   const parsed = parseSmartRules(rules);
   if (typeof parsed === "string") return parsed;
-  if (!parsed.filters) return "A new row needs at least one filter";
+  // A filter left empty once trimmed (" ") filters nothing.
+  const hasFilter = Object.values(parsed.filters ?? {}).some((value) => typeof value === "number" || (typeof value === "string" && value !== ""));
+  if (!hasFilter) return "A new row needs at least one filter";
   return parsed;
 };
 
@@ -438,12 +443,13 @@ export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordS
       return cant("TMDB didn't answer a keyword lookup; try again");
     }
     const match = found.find((k) => k.name.toLowerCase() === keyword.toLowerCase()) ?? found[0];
-    if (match && !keywordIds.includes(match.id)) {
+    // Dropping one quietly would make a row about less than was asked.
+    if (!match) return cant(`TMDB has no keyword like “${keyword}”`);
+    if (!keywordIds.includes(match.id)) {
       keywordIds.push(match.id);
       keywordNames.push(match.name);
     }
   }
-  if (draft.keywords.length > 0 && keywordIds.length === 0) return cant(`TMDB has no keyword like “${draft.keywords.join("”, “")}”`);
 
   const filters: TmdbCollectionFilters = {};
   // A comma asks TMDB for every genre named; a bar for any of the keywords.

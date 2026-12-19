@@ -432,7 +432,8 @@ describe("HomeLayoutSettings", () => {
       await waitFor(() => expect(screen.getByRole("button", { name: /Save layout/ })).toBeDisabled());
       finish({ rows: [row({ key: "list:new1", title: "90s Sci-Fi", source: "list" })] });
       expect(await screen.findByText(/Made “90s Sci-Fi” in Lists/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Save layout/ })).toBeEnabled();
+      // The assistant reports it's done from an effect, so Save comes back a render after the notice.
+      await waitFor(() => expect(screen.getByRole("button", { name: /Save layout/ })).toBeEnabled());
     });
 
     it("makes nothing when told not to", async () => {

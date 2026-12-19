@@ -6,6 +6,7 @@ import com.fetch.tv.domain.model.Stream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SourcesTest {
 
@@ -26,6 +27,15 @@ class SourcesTest {
         assertEquals(listOf("Two", "One"), ranked.sources.map { it.source.addonName })
         assertEquals("4K", ranked.best!!.chips.first())
         assertNull(ranked.sources.first().ruledOut)
+    }
+
+    @Test
+    fun `the spec line keeps the sound - the codec and source are left out as on the Android TV`() {
+        val summary = stream("One", "Film.2024.2160p.BluRay.HEVC.DV.HDR10.TrueHD.Atmos-GRP")
+        assertTrue(summary.chips.size > 4)
+        assertEquals(summary.chips.first(), summary.specLabels.first())
+        assertTrue(summary.specLabels.last().startsWith("TrueHD"), summary.specLabels.toString())
+        assertTrue(summary.specLabels.none { it == "HEVC" || it == "BluRay" || it == "Cached" }, summary.specLabels.toString())
     }
 
     @Test

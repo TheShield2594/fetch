@@ -3,6 +3,9 @@ package com.fetch.tv.kit
 import com.fetch.tv.core.addon.AddonUrls
 import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
+import com.fetch.tv.core.streams.PlainSpecWords
+import com.fetch.tv.core.streams.SpecLine
+import com.fetch.tv.core.streams.inPlainWords
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
@@ -2401,7 +2404,7 @@ class FetchKit internal constructor(
      */
     private fun rememberBestMatch(slot: Int, owner: String, type: String, videoId: String, best: StreamSummary?) {
         if (best?.url == null || bestMatchOwner(slot) != owner) return
-        val pick = BestMatchPick(best.chips.filter { it != CACHED_CHIP }.take(4), CACHED_CHIP in best.chips, now())
+        val pick = BestMatchPick(best.specLabels, CACHED_CHIP in best.chips, now())
         val merged = ReadyRules.merge(bestMatchPicks(slot), ReadyRules.key(type, videoId), pick) ?: return
         files.write(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE, ReadyRules.encode(merged, owner))
     }
@@ -2419,6 +2422,28 @@ class FetchKit internal constructor(
     fun readyKeys(): List<String> = ReadyRules.readyKeys(bestMatchPicks(currentSlot), now()).toList()
 
     // --- Best match preview: the title page names what Play would start ---
+
+    /**
+     * A source's spec line ([labels], then [cachedLabel] when [isCached]) in plain words, as the
+     * Android TV shows it on a Simple profile: "4K · DV P8 · TrueHD Atmos · Cached" reads "Best
+     * picture · Cinema sound · Starts now". The words are the app's, translated ([SpecLine.inPlainWords]).
+     * Null when nothing is left to say.
+     */
+    fun plainSpecLine(
+        labels: List<String>,
+        isCached: Boolean,
+        cachedLabel: String,
+        bestPicture: String,
+        hdPicture: String,
+        sdPicture: String,
+        cinemaSound: String,
+        surroundSound: String,
+        startsNow: String
+    ): String? {
+        val line = SpecLine.of(labels, isCached, cachedLabel) ?: return null
+        val words = PlainSpecWords(bestPicture, hdPicture, sdPicture, cinemaSound, surroundSound, startsNow)
+        return line.inPlainWords(words).text.takeIf { it.isNotBlank() }
+    }
 
     /** The profile's "Show the pick on the Play button", synced from the website (on while unpaired). */
     val bestMatchPreviewEnabled: Boolean get() = playerExtrasSettings().bestMatchPreview
@@ -2461,7 +2486,7 @@ class FetchKit internal constructor(
         // The source count is the Android TV's: every source the addons gave, ruled out or not.
         fun summary(best: StreamSummary?, isFinal: Boolean, answers: List<AddonStreams>) = BestMatchPreviewSummary(
             videoId,
-            best?.chips?.filter { it != CACHED_CHIP }?.take(4).orEmpty(),
+            best?.specLabels.orEmpty(),
             best?.chips?.contains(CACHED_CHIP) == true,
             hasPick = best != null,
             isFinal = isFinal,
@@ -5080,6 +5105,7 @@ internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http:/
 
 internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = emptyList(), addonId: String? = null): StreamSummary {
     val playable = playableUrl()
+    val descriptor = StreamTitleParser.parse(this)
     val reason = when {
         playable != null -> null
         infoHash != null -> "Torrent: needs a debrid addon"
@@ -5093,13 +5119,14 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
         detail = listOfNotNull(title, description).joinToString("\n").trim(),
         url = playable,
         unplayableReason = reason,
-        chips = chipsFor(StreamTitleParser.parse(this)),
+        chips = chipsFor(descriptor),
         badges = badgesFor(this, badgeFilters),
         sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
         addonLogo = addonLogo?.takeIf { it.isNotBlank() },
         audioDelayMs = behaviorHints?.audioDelayMs ?: 0,
         stream = this,
-        addonId = addonId
+        addonId = addonId,
+        specLabels = specLabelsFor(descriptor)
     )
 }
 

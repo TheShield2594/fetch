@@ -1,0 +1,22 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.fn();
+vi.mock("./client", () => ({ request: (...a: unknown[]) => request(...a) }));
+
+const { tvApi } = await import("./tv");
+
+// The server gives the account's AI provider up to 60 seconds (callAiProvider).
+const SERVER_AI_DEADLINE_MS = 60_000;
+
+describe("AI helper calls", () => {
+  beforeEach(() => request.mockReset().mockResolvedValue({}));
+
+  it("wait longer than the server waits for the AI provider", async () => {
+    await tvApi.suggestHomeLayout("p1", "tidy", []);
+    await tvApi.suggestFolderCovers("p1", [{ id: "f1", title: "Action" }]);
+    const [layout, covers] = request.mock.calls.map((call) => (call[1] as { timeoutMs: number }).timeoutMs);
+    expect(layout).toBeGreaterThan(SERVER_AI_DEADLINE_MS);
+    // The cover lookups on TMDB come after the provider's answer.
+    expect(covers).toBeGreaterThan(layout!);
+  });
+});

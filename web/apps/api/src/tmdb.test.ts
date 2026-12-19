@@ -23,6 +23,37 @@ describe("TmdbClient", () => {
     vi.unstubAllGlobals();
   });
 
+  describe("searchArtwork", () => {
+    it("keeps artwork for titles without an IMDb id, in one request, best name match first", async () => {
+      const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+        json({
+          results: [
+            { id: 1, title: "Heat Wave", release_date: "2009-05-01", poster_path: "/wave.jpg", backdrop_path: null },
+            { id: 2, title: "Heat", release_date: "1995-12-15", poster_path: "/heat.jpg", backdrop_path: "/heat-bg.jpg" },
+            { id: 3, title: "Heat", release_date: "1986-01-01", poster_path: null, backdrop_path: null },
+          ],
+        })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { TmdbClient } = await import("./tmdb.js");
+
+      const art = await TmdbClient.fromKey("key").searchArtwork(MetadataType.movie, "Heat");
+      expect(art).toEqual([
+        { name: "Heat", year: 1995, poster: "https://image.tmdb.org/t/p/w500/heat.jpg", background: "https://image.tmdb.org/t/p/w500/heat-bg.jpg" },
+        { name: "Heat Wave", year: 2009, poster: "https://image.tmdb.org/t/p/w500/wave.jpg", background: null },
+      ]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(first(fetchMock.mock.calls, "fetch call")[0].pathname).toMatch(/\/search\/movie$/);
+    });
+
+    it("fails when TMDB does, rather than saying there is no artwork", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => json({}, 401)));
+      const { TmdbClient } = await import("./tmdb.js");
+
+      await expect(TmdbClient.fromKey("key").searchArtwork(MetadataType.series, "Lost")).rejects.toThrow();
+    });
+  });
+
   // #1308
   describe("getSeasonList", () => {
     it("keeps season 0 out of the seasons and returns it as the specials", async () => {

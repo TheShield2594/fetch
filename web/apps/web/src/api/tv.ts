@@ -53,6 +53,17 @@ export type HomeRow = {
   available: boolean;
 };
 
+export type FolderCoverCandidate = {
+  name: string;
+  year: number | null;
+  type: "movie" | "series";
+  poster: string | null;
+  backdrop: string | null;
+};
+
+/** `lookupFailed`: nothing found, but a TMDB lookup for it failed, so trying again may find some. */
+export type FolderCoverSuggestion = { id: string; candidates: FolderCoverCandidate[]; lookupFailed?: true };
+
 export type HomeLayout = { rows: HomeRow[]; version: number; updatedAt: string | null };
 
 export type TvSettings = { settings: TvSettingsDocument; version: number; updatedAt: string | null };
@@ -93,6 +104,13 @@ export type SyncOverview = {
 };
 
 const profilePath = (profileId: string, rest: string) => `/profiles/${encodeURIComponent(profileId)}/${rest}`;
+
+/**
+ * The AI helpers wait up to 60 seconds for the account's provider's whole answer on the
+ * server (callAiProvider), so the page waits longer than that rather than
+ * calling a slow answer a dead server.
+ */
+const AI_ASSISTANT_TIMEOUT_MS = 90_000;
 
 const ifMatch = (version: number) => ({ "If-Match": `"${version}"` });
 
@@ -156,6 +174,28 @@ export const tvApi = {
       method: "PUT",
       headers: ifMatch(version),
       body: JSON.stringify({ rows }),
+    });
+  },
+
+  /**
+   * A layout the account's AI provider suggests for `instruction`, built on
+   * `rows` (the page's order, unsaved edits included). Nothing is saved: the
+   * page shows it as an edit to keep or discard.
+   */
+  suggestHomeLayout(profileId: string, instruction: string, rows: { key: string; hidden: boolean; title?: string }[]) {
+    return request<{ rows: HomeRow[]; summary: string }>(profilePath(profileId, "home-layout/assistant"), {
+      method: "POST",
+      body: JSON.stringify({ instruction, rows }),
+      timeoutMs: AI_ASSISTANT_TIMEOUT_MS,
+    });
+  },
+  /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */
+  suggestFolderCovers(profileId: string, folders: { id: string; title: string }[], rowTitle?: string) {
+    return request<{ covers: FolderCoverSuggestion[] }>(profilePath(profileId, "collections/cover-suggestions"), {
+      method: "POST",
+      body: JSON.stringify({ folders, ...(rowTitle?.trim() ? { rowTitle } : {}) }),
+      // The TMDB lookups come after the provider's answer.
+      timeoutMs: AI_ASSISTANT_TIMEOUT_MS + 30_000,
     });
   },
 

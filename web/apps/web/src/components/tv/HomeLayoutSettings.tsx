@@ -18,6 +18,7 @@ import { mergeHomeLayout, mergeTvSettings } from "./merge";
 import { useVersionedDocument } from "./useVersionedDocument";
 import { DeviceApplyStatus } from "./DeviceApplyStatus";
 import { UnsavedChangesGuard } from "../UnsavedChangesGuard";
+import { HomeLayoutAssistant } from "./HomeLayoutAssistant";
 
 const TYPE_LABELS: Record<string, string> = { movie: "Films", series: "Shows", anime: "Anime", tv: "TV", channel: "Channels" };
 
@@ -145,7 +146,7 @@ export function HomeLayoutSettings() {
   // changed meanwhile is put back on top of the saved layout by
   // useVersionedDocument, but a move is judged against the whole order, and
   // the order the save answers with can differ from the one dragged over.
-  const { rowProps, dragOverIndex } = useDragReorder(move, { disabled: saving });
+  const { rowProps, dragOverIndex, dragIndex, grabbedIndex } = useDragReorder(move, { disabled: saving });
   const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
   const renameInput = useRef<HTMLInputElement>(null);
   const renamingKey = renaming?.key ?? null;
@@ -205,6 +206,25 @@ export function HomeLayoutSettings() {
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> Pins and hero catalogs can't be changed here. {tv.loadError}
         </p>
+      )}
+
+      {rows.length > 0 && (
+        <HomeLayoutAssistant
+          profileId={profileId}
+          rows={rows}
+          storedRow={storedRow}
+          disabled={saving}
+          onApply={(next) => {
+            // A name typed but not yet applied is an edit too: keep it rather than the suggestion.
+            if (renameDraftChanged) return false;
+            // A row being dragged or picked up with the keyboard is held by its index, which a new
+            // order would point at a different row.
+            if (dragIndex !== null || grabbedIndex !== null) return false;
+            setRenaming(null);
+            change(() => next);
+            return true;
+          }}
+        />
       )}
 
       {rows.length === 0 ? (

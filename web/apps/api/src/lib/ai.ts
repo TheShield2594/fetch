@@ -273,7 +273,7 @@ export const buildTasteProfile = async (profileId?: string) => {
   return { topGenres, topRated, recentTitles, watchedImdbIds, avgRating };
 };
 
-const callAiProvider = async (
+export const callAiProvider = async (
   config: AiProviderConfig,
   scope: OutboundScope,
   prompt: string,
@@ -305,32 +305,34 @@ const callAiProvider = async (
     max_tokens: Math.max(configuredMaxTokens, minTokens),
   };
 
-  let response: Response | null;
+  let data: { choices?: Array<{ message?: { content?: string } }> };
+  // The 60 s bound covers the whole answer, body included: a provider that sends its headers and
+  // then stalls would otherwise hold the request open until the HTTP client's own body timeout.
   try {
     // Pinned to the addresses the check above allows, so a name whose records
     // change after it (DNS rebinding) cannot move the connection inward; and
     // redirects are refused, so an allowed host cannot bounce the request —
     // Authorization header and all — to an address the check would reject.
-    response = await guardedFetch(config.url, scope, {
+    const response = await guardedFetch(config.url, scope, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...config.headers },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
+    if (!response) {
+      throw new Error("AI provider URL is not an allowed outbound target");
+    }
+
+    if (!response.ok) {
+      // Deliberately do not echo the upstream response body: reflecting it would
+      // turn this into an SSRF probe that leaks internal responses to the caller.
+      throw new Error(`AI provider error (${response.status})`);
+    }
+
+    data = await response.json() as typeof data;
   } finally {
     clearTimeout(timeoutId);
   }
-  if (!response) {
-    throw new Error("AI provider URL is not an allowed outbound target");
-  }
-
-  if (!response.ok) {
-    // Deliberately do not echo the upstream response body: reflecting it would
-    // turn this into an SSRF probe that leaks internal responses to the caller.
-    throw new Error(`AI provider error (${response.status})`);
-  }
-
-  const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   let content = data.choices?.[0]?.message?.content ?? "";
 
   content = content.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();

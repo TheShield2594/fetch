@@ -712,6 +712,29 @@ export class TmdbClient {
     return (await this.searchWithPages(type, query)).results;
   }
 
+  /**
+   * Artwork for a title, for picking a picture rather than a title to store: one
+   * search request, ranked by how well the name matches, with no `/external_ids`
+   * lookups. So a title TMDB knows no IMDb id for still counts, and a batch of
+   * them costs one request each instead of up to twenty-one. Nothing here is
+   * keyed by IMDb id, so it must not stand in for `search`.
+   */
+  async searchArtwork(
+    type: MetadataType,
+    query: string
+  ): Promise<Array<{ name: string; year: number | null; poster: string | null; background: string | null }>> {
+    const mediaType = this.toMediaType(type);
+    const response = await this.request<TmdbSearchResponse>(`/search/${mediaType}`, { query, page: "1" });
+    return this.rankCandidates(response.results ?? [], normaliseTitle(query)).flatMap((result) => {
+      const poster = this.buildImageUrl(result.poster_path);
+      const background = this.buildImageUrl(result.backdrop_path);
+      if (!poster && !background) return [];
+      const name = (type === MetadataType.movie ? result.title : result.name)?.trim() || query;
+      const year = this.extractYear(type === MetadataType.movie ? result.release_date : result.first_air_date);
+      return [{ name, year, poster, background }];
+    });
+  }
+
   async searchMulti(query: string): Promise<MetadataPayload[]> {
     const outcome = await this.cachedSearch(`multi:${normaliseTitle(query)}`, async () => {
       const direct = await this.lookupByReference(query, [MetadataType.movie, MetadataType.series]);

@@ -1,5 +1,6 @@
 package com.fetch.tv.core.player
 
+import com.fetch.tv.domain.model.ProxyHeaders
 import com.fetch.tv.domain.model.Stream
 import com.fetch.tv.domain.model.StreamBehaviorHints
 import kotlinx.serialization.Serializable
@@ -21,6 +22,10 @@ data class RememberedLink(
     val bingeGroup: String? = null,
     val videoSize: Long? = null,
     val infoHash: String? = null,
+    /** The addon's audio correction for this file (`behaviorHints.audioDelayMs`), as the Android TV keeps it. */
+    val audioDelayMs: Int? = null,
+    /** The request headers the link needs (`behaviorHints.proxyHeaders.request`), as the Android TV keeps them. */
+    val requestHeaders: Map<String, String>? = null,
     val savedAtMs: Long,
 ) {
     /** The stream again, to play it and to rank or label it like any other source. */
@@ -37,9 +42,10 @@ data class RememberedLink(
             notWebReady = null,
             bingeGroup = bingeGroup,
             countryWhitelist = null,
-            proxyHeaders = null,
+            proxyHeaders = requestHeaders?.let { ProxyHeaders(request = it, response = null) },
             videoSize = videoSize,
-            filename = filename
+            filename = filename,
+            audioDelayMs = audioDelayMs
         ),
         addonName = addonName,
         addonLogo = addonLogo
@@ -62,6 +68,8 @@ data class RememberedLink(
                 bingeGroup = stream.behaviorHints?.bingeGroup,
                 videoSize = stream.behaviorHints?.videoSize,
                 infoHash = stream.infoHash,
+                audioDelayMs = stream.behaviorHints?.audioDelayMs,
+                requestHeaders = stream.behaviorHints?.proxyHeaders?.request?.takeIf { it.isNotEmpty() },
                 savedAtMs = nowMs
             )
         }

@@ -2524,22 +2524,25 @@ class FetchKit internal constructor(
      * else MDBList's, else the Fetch website's watchlist. Shows are left out: which episode to
      * start isn't known until they're in Continue Watching.
      */
-    private suspend fun readyWatchlistMovies(): List<MetaSummary> = watchlistTitles(moviesOnly = true, max = ReadyRules.WATCHLIST_MAX_MOVIES)
+    private suspend fun readyWatchlistMovies(): List<MetaSummary> =
+        watchlistTitles(moviesOnly = true, max = ReadyRules.WATCHLIST_MAX_MOVIES, quiet = true)
 
     /**
      * The profile's watchlist, newest first: Trakt's while connected, else MDBList's, else the
      * website's. [moviesOnly] leaves shows out. At most [max], within the profile's parental limits.
+     * [quiet]: a source that can't be read counts as none (the next is tried); otherwise the
+     * failure is thrown, so a caller can keep what it showed rather than an empty row.
      */
-    private suspend fun watchlistTitles(moviesOnly: Boolean, max: Int): List<MetaSummary> {
+    private suspend fun watchlistTitles(moviesOnly: Boolean, max: Int, quiet: Boolean): List<MetaSummary> {
         val slot = currentSlot
-        // A source that can't be read now counts as none: the Continue Watching checks still run.
         suspend fun <T : Any> read(block: suspend () -> T?): T? = try {
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            if (quiet) null else throw e
         }
+        suspend fun <T> all(block: suspend () -> List<T>): List<T> = if (quiet) orNone(block) else block()
         fun typeOf(isMovie: Boolean) = if (isMovie) "movie" else "series"
         val titles: List<MetaSummary> = read { traktShelf.get(force = false) }?.let { shelf ->
             shelf.watchlist.filter { !moviesOnly || it.type == TrackedItem.TYPE_MOVIE }.sortedByDescending { it.addedAtEpochMs ?: 0L }
@@ -2548,9 +2551,10 @@ class FetchKit internal constructor(
             shelf.watchlist.filter { (!moviesOnly || it.type == "movie") && it.imdb != null }.sortedByDescending { it.listedAt }
                 .map { MetaSummary(it.imdb!!, typeOf(it.type == "movie"), it.title ?: "", it.poster ?: metahubPoster(it.imdb!!), it.year?.toString()) }
         } ?: account.knownProfileId(slot)?.let { profileId ->
-            val token = read { account.profileToken(profileId) } ?: return@let null
-            val watchlist = orNone { account.client.lists(profileId, token) }.firstOrNull { it.kind == "watchlist" } ?: return@let null
-            orNone { account.client.listItems(profileId, token, watchlist.id) }
+            // A profile with no PIN has no profile token: the device's own sign-in reads its lists.
+            val token = read { account.profileToken(profileId) }
+            val watchlist = all { account.client.lists(profileId, token) }.firstOrNull { it.kind == "watchlist" } ?: return@let null
+            all { account.client.listItems(profileId, token, watchlist.id) }
                 .filter { !moviesOnly || !TmdbCertifications.isSeries(it.type) }
                 .sortedByDescending { it.addedAt?.let(::parseIsoInstantMillis) ?: 0L }
                 .map {
@@ -2564,9 +2568,10 @@ class FetchKit internal constructor(
     /**
      * A Simple profile's favourites row on Home: its watchlist, movies and shows, newest first
      * (the Android TV's Simple Home shows Continue Watching and the Watchlist, nothing else).
+     * Fails when the watchlist can't be read, so Home keeps the row it showed rather than emptying it.
      */
     fun simpleWatchlist(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
-        watchlistTitles(moviesOnly = false, max = SIMPLE_WATCHLIST_MAX)
+        watchlistTitles(moviesOnly = false, max = SIMPLE_WATCHLIST_MAX, quiet = false)
     }
 
     /**

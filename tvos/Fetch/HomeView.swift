@@ -231,16 +231,16 @@ struct HomeView: View {
         }
     }
 
-    /// The Watchlist row fails quietly: what was read last stays.
+    /// The Watchlist row fails quietly: what was read last stays, and "Nothing here yet" waits
+    /// for a read that worked.
     private func loadSimpleWatchlist() async {
         guard store.phase == .ready, store.isSimple else {
             simpleWatchlist = []
             simpleWatchlistLoaded = false
             return
         }
-        if let loaded = try? await store.kit.loadSimpleWatchlist() {
-            simpleWatchlist = loaded
-        }
+        guard let loaded = try? await store.kit.loadSimpleWatchlist() else { return }
+        simpleWatchlist = loaded
         simpleWatchlistLoaded = true
     }
 

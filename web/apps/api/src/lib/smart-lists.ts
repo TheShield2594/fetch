@@ -112,14 +112,24 @@ export const readSmartRules = (value: Prisma.JsonValue | null): SmartListRules |
 /** How long a failed refresh holds off the next automatic one. */
 export const SMART_LIST_RETRY_BACKOFF_MS = 15 * 60 * 1000;
 
+/**
+ * For a list that has never filled (its first resolve failed, so it has no
+ * titles to serve): the waits before reads try again after its first, second
+ * and third failures in a row, as the Android TV retries a Home row that never
+ * loaded (`HOME_CATALOG_RETRY_BACKOFF_MS`). After those, the usual
+ * `SMART_LIST_RETRY_BACKOFF_MS`.
+ */
+export const SMART_LIST_FIRST_FILL_BACKOFF_MS = [15_000, 60_000, 4 * 60_000] as const;
+
 // One resolve per list and rules at a time: a second read of a stale list
 // while the first is resolving waits for that one rather than asking TMDB
 // twice. A run for other rules (an edit landed meanwhile) is a run of its own.
 const resolving = new Map<string, { rulesKey: string; run: Promise<void> }>();
 
-// When a list's last resolve failed: reads hold off resolving it again for a
-// while and serve the stored titles, rather than each waiting on TMDB in turn.
-const failedAt = new Map<string, number>();
+// When a list's last resolve failed, and how many have failed in a row: reads
+// hold off resolving it again for a while and serve the stored titles, rather
+// than each waiting on TMDB in turn.
+const failedAt = new Map<string, { at: number; failures: number }>();
 
 /** The rules as one string: the same for the same rules however they were saved. */
 const rulesKeyOf = (rules: SmartListRules): string =>
@@ -216,7 +226,7 @@ export const resolveSmartList = async (listId: string, logger: FastifyBaseLogger
       failedAt.delete(listId);
     },
     (error: unknown) => {
-      failedAt.set(listId, Date.now());
+      failedAt.set(listId, { at: Date.now(), failures: (failedAt.get(listId)?.failures ?? 0) + 1 });
       throw error;
     }
   );
@@ -233,10 +243,17 @@ export const resolveSmartList = async (listId: string, logger: FastifyBaseLogger
 export const isSmartListStale = (resolvedAt: Date | null, now = Date.now()): boolean =>
   resolvedAt === null || now - resolvedAt.getTime() >= SMART_LIST_TTL_MS;
 
-/** Whether a list's last resolve failed recently enough that reads leave it be. */
-export const isBackingOff = (listId: string, now = Date.now()): boolean => {
-  const at = failedAt.get(listId);
-  return at !== undefined && now - at < SMART_LIST_RETRY_BACKOFF_MS;
+/**
+ * Whether a list's last resolve failed recently enough that reads leave it be.
+ * A list that has titles keeps serving them for `SMART_LIST_RETRY_BACKOFF_MS`;
+ * one that never filled ([neverFilled]) has nothing to serve, so it is tried
+ * again sooner (`SMART_LIST_FIRST_FILL_BACKOFF_MS`), as on the Android TV.
+ */
+export const isBackingOff = (listId: string, now = Date.now(), neverFilled = false): boolean => {
+  const failed = failedAt.get(listId);
+  if (failed === undefined) return false;
+  const wait = (neverFilled ? SMART_LIST_FIRST_FILL_BACKOFF_MS[failed.failures - 1] : undefined) ?? SMART_LIST_RETRY_BACKOFF_MS;
+  return now - failed.at < wait;
 };
 
 /** For tests: forget every failed resolve. */
@@ -249,15 +266,16 @@ export const resetSmartListBackoff = (): void => {
  * day old (or missing) is resolved again first. Never throws: a resolve that
  * fails keeps the old items, which are served as they are. After a failure,
  * reads serve the old items without asking TMDB until
- * `SMART_LIST_RETRY_BACKOFF_MS` has passed; an edit of the rules resolves at
- * once all the same.
+ * `SMART_LIST_RETRY_BACKOFF_MS` has passed (a list that never filled is tried
+ * again sooner, see `isBackingOff`); an edit of the rules resolves at once all
+ * the same.
  */
 export const ensureFresh = async (
   list: { id: string; kind: ListKind; rulesResolvedAt?: Date | null },
   logger: FastifyBaseLogger
 ): Promise<void> => {
   if (list.kind !== ListKind.smart || !isSmartListStale(list.rulesResolvedAt ?? null)) return;
-  if (isBackingOff(list.id)) return;
+  if (isBackingOff(list.id, Date.now(), (list.rulesResolvedAt ?? null) === null)) return;
   try {
     await resolveSmartList(list.id, logger);
   } catch (error) {

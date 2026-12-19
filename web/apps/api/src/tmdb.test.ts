@@ -1308,6 +1308,30 @@ describe("TmdbClient smart lists and linked lists (#1274, #1279)", () => {
     expect(Object.fromEntries(calls[0]!.searchParams)).toMatchObject({ with_genres: "27", sort_by: "vote_average.desc" });
   });
 
+  // As the Android TV's Recent rows: newest first stops at today, worked out on
+  // each read, so a list made today still takes in tomorrow's releases.
+  it("stops newest-first at today's date unless the rules give an upper date", async () => {
+    const fetchMock = vi.fn(async (input: URL) => {
+      if (input.pathname.endsWith("/external_ids")) return imdbFor(input);
+      return json({ page: 1, total_pages: 1, results: pageOf(1) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const { TmdbClient } = await import("./tmdb.js");
+    const client = TmdbClient.fromKey("key");
+    await client.discoverUpTo({ mediaType: "MOVIE", sortBy: "primary_release_date.desc" }, 20);
+    await client.discoverUpTo({ mediaType: "TV", sortBy: "first_air_date.desc" }, 20);
+    await client.discoverUpTo({ mediaType: "MOVIE", sortBy: "primary_release_date.desc", filters: { releaseDateLte: "1999-12-31" } }, 20);
+    await client.discoverUpTo({ mediaType: "MOVIE", sortBy: "popularity.desc" }, 20);
+
+    const calls = listCalls(fetchMock);
+    expect(calls[0]!.searchParams.get("primary_release_date.lte")).toBe(today);
+    expect(calls[1]!.searchParams.get("first_air_date.lte")).toBe(today);
+    expect(calls[2]!.searchParams.get("primary_release_date.lte")).toBe("1999-12-31");
+    expect(calls[3]!.searchParams.has("primary_release_date.lte")).toBe(false);
+  });
+
   it("stops at TMDB's last page", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname.endsWith("/external_ids")) return imdbFor(input);

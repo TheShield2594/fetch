@@ -468,10 +468,9 @@ export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordS
       : draft.sort === "newest"
         ? draft.mediaType === "MOVIE" ? "primary_release_date.desc" : "first_air_date.desc"
         : "popularity.desc";
-  // Newest first with no upper year would start with titles not out yet.
-  if (draft.sort === "newest" && filters.releaseDateLte === undefined) {
-    filters.releaseDateLte = new Date().toISOString().slice(0, 10);
-  }
+  // Newest first with no upper year stops at today's date, but that is worked
+  // out each time the list is resolved (TmdbService.discoverUpTo), not saved
+  // here, so the list keeps taking in new releases.
 
   const rules = checkProposedRules({ mediaType: draft.mediaType, sortBy, filters });
   if (typeof rules === "string") return cant(rules);

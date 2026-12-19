@@ -208,10 +208,14 @@ export const tvApi = {
    * profile, filled from TMDB before this answers. Returns them as Home rows,
    * for the page to place; the layout itself is saved by Save layout.
    */
-  createSuggestedRows(profileId: string, rows: { title: string; description: string; rules: SmartListRules }[]) {
+  /**
+   * [requestId] names this confirmation: sent again (the first answer was
+   * lost), it answers with the lists the first made instead of a second set.
+   */
+  createSuggestedRows(profileId: string, rows: { title: string; description: string; rules: SmartListRules }[], requestId?: string) {
     return request<{ rows: HomeRow[] }>(profilePath(profileId, "home-layout/assistant/rows"), {
       method: "POST",
-      body: JSON.stringify({ rows }),
+      body: JSON.stringify({ rows, ...(requestId ? { requestId } : {}) }),
       timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS,
     });
   },

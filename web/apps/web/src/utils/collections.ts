@@ -7,7 +7,8 @@
 import type { Collection, CollectionFolder, CollectionSource, TmdbSourceType } from "../api";
 import { storageKeys } from "./cacheKeys";
 
-const newId = (): string =>
+/** A random id; a UUID where the browser makes them (a page served over plain HTTP may not). */
+export const newId = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

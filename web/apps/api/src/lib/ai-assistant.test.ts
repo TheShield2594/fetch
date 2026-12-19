@@ -27,9 +27,11 @@ vi.mock("./tmdb-client.js", () => ({
 }));
 const listCreate = vi.fn();
 const transaction = vi.fn();
+const kvDeleteMany = vi.fn();
 vi.mock("./prisma.js", () => ({
   prisma: {
     list: { create: (...a: unknown[]) => listCreate(...a) },
+    kV: { deleteMany: (...a: unknown[]) => kvDeleteMany(...a) },
     $transaction: (...a: unknown[]) => transaction(...a),
   },
 }));
@@ -428,11 +430,68 @@ describe("new rows (#1649)", () => {
   });
 
   describe("createProposedRows", () => {
+    // The lists and KV rows the transaction sees, kept between calls as the database would.
+    let lists: Map<string, { id: string; name: string; profileId: string }>;
+    let kv: Map<string, string>;
     beforeEach(() => {
       let n = 0;
-      listCreate.mockImplementation((args: { data: { name: string } }) => ({ id: `id-${++n}`, name: args.data.name }));
-      transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
+      lists = new Map();
+      kv = new Map();
+      listCreate.mockImplementation((args: { data: { name: string; profileId: string } }) => {
+        const list = { id: `id-${++n}`, name: args.data.name, profileId: args.data.profileId };
+        lists.set(list.id, list);
+        return { id: list.id, name: list.name };
+      });
+      const tx = {
+        list: {
+          create: (...a: unknown[]) => listCreate(...a),
+          findMany: async ({ where }: { where: { id: { in: string[] }; profileId: string } }) =>
+            [...lists.values()].filter((l) => where.id.in.includes(l.id) && l.profileId === where.profileId).map(({ id, name }) => ({ id, name })),
+        },
+        kV: {
+          createMany: async ({ data }: { data: { key: string; value: string }[] }) => {
+            const fresh = data.filter((row) => !kv.has(row.key));
+            fresh.forEach((row) => kv.set(row.key, row.value));
+            return { count: fresh.length };
+          },
+          findUnique: async ({ where }: { where: { key: string } }) => (kv.has(where.key) ? { key: where.key, value: kv.get(where.key)! } : null),
+          update: async ({ where, data }: { where: { key: string }; data: { value: string } }) => kv.set(where.key, data.value),
+        },
+        $executeRaw: async () => 0,
+      };
+      transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
+      kvDeleteMany.mockResolvedValue({ count: 0 });
       resolveSmartList.mockResolvedValue(undefined);
+    });
+
+    // #1652: the answer to a confirmation can be lost after its lists were made.
+    it("answers a repeated confirmation with the lists the first one made, making no second set", async () => {
+      const rows = [
+        { title: "90s Sci-Fi", rules: { mediaType: "MOVIE", filters: { withGenres: "878" } } },
+        { title: "Anime", rules: { mediaType: "TV", filters: { withGenres: "16" } } },
+      ];
+      const first = await createProposedRows("p1", rows, log, "confirm-1234");
+      const again = await createProposedRows("p1", rows, log, "confirm-1234");
+      expect(listCreate).toHaveBeenCalledTimes(2);
+      expect(again).toEqual(first);
+      expect(again.map((row) => row.key)).toEqual(["list:id-1", "list:id-2"]);
+
+      // A list deleted since isn't brought back; another confirmation makes its own.
+      lists.delete("id-1");
+      expect((await createProposedRows("p1", rows, log, "confirm-1234")).map((row) => row.key)).toEqual(["list:id-2"]);
+      await createProposedRows("p1", rows, log, "confirm-5678");
+      expect(listCreate).toHaveBeenCalledTimes(4);
+      // Another profile's id is its own.
+      await createProposedRows("p2", rows, log, "confirm-1234");
+      expect(listCreate).toHaveBeenCalledTimes(6);
+    });
+
+    it("makes a fresh set each time when the page sends no id", async () => {
+      const rows = [{ title: "x", rules: { mediaType: "TV", filters: { withGenres: "16" } } }];
+      await createProposedRows("p1", rows, log);
+      await createProposedRows("p1", rows, log);
+      expect(listCreate).toHaveBeenCalledTimes(2);
+      expect(kv.size).toBe(0);
     });
 
     it("makes each confirmed row a smart list on the profile, filled before answering", async () => {

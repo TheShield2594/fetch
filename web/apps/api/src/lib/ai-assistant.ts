@@ -494,16 +494,38 @@ export class NewRowError extends Error {
   }
 }
 
+/** A confirmation's id, as the page makes it: letters, digits and dashes. */
+export const NEW_ROWS_REQUEST_ID_PATTERN = "^[A-Za-z0-9-]{8,64}$";
+const NEW_ROWS_KEY_PREFIX = "assistant-rows:";
+/** How long a confirmation's id answers a repeat with the lists it made. */
+const NEW_ROWS_KEY_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+const newRowsKey = (profileId: string, requestId: string) => `${NEW_ROWS_KEY_PREFIX}${profileId}:${requestId}`;
+
 /**
  * Makes the rows the person confirmed as smart lists on the profile, each
  * checked again first (the page could send anything), and fills them from
  * TMDB before answering, as making a smart list by hand does. Every row is
  * checked before any is made. Returns them as Home rows, in the order asked.
+ *
+ * [requestId] names the confirmation. Sent again (the answer to the first was
+ * lost after the lists were made), it answers with the lists that one made,
+ * those still on the profile, instead of making a second set.
  */
+const readListIds = (value: string | undefined): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 export const createProposedRows = async (
   profileId: string,
   requested: NewRowRequest[],
-  logger: FastifyBaseLogger
+  logger: FastifyBaseLogger,
+  requestId?: string
 ): Promise<HomeRow[]> => {
   const checked = requested.map((row, index) => {
     const title = row.title.trim().slice(0, MAX_SUGGESTED_TITLE);
@@ -516,14 +538,39 @@ export const createProposedRows = async (
   // Without a key a smart list could never fill: refused before anything is made.
   await getTmdb();
 
-  const lists = await prisma.$transaction(
-    checked.map(({ title, rules, description }) =>
-      prisma.list.create({
-        data: { name: title, kind: ListKind.smart, profileId, description, rules },
-        select: { id: true, name: true },
-      })
-    )
-  );
+  const key = requestId ? newRowsKey(profileId, requestId) : null;
+  if (key) {
+    await prisma.kV.deleteMany({
+      where: { key: { startsWith: NEW_ROWS_KEY_PREFIX }, updatedAt: { lt: new Date(Date.now() - NEW_ROWS_KEY_RETENTION_MS) } },
+    });
+  }
+  const { lists, replayed } = await prisma.$transaction(async (tx) => {
+    if (key) {
+      // A repeat sent while the first is still making its lists waits here
+      // until that one commits, then finds what it made.
+      const claimed = await tx.kV.createMany({ data: [{ key, value: "", updatedAt: new Date() }], skipDuplicates: true });
+      if (claimed.count === 0) {
+        await tx.$executeRaw`SELECT key FROM "KV" WHERE key = ${key} FOR UPDATE`;
+        const row = await tx.kV.findUnique({ where: { key } });
+        const ids = readListIds(row?.value);
+        const found = await tx.list.findMany({ where: { id: { in: ids }, profileId }, select: { id: true, name: true } });
+        const byId = new Map(found.map((list) => [list.id, list]));
+        return { lists: ids.flatMap((id) => byId.get(id) ?? []), replayed: true };
+      }
+    }
+    const made: { id: string; name: string }[] = [];
+    for (const { title, rules, description } of checked) {
+      made.push(
+        await tx.list.create({
+          data: { name: title, kind: ListKind.smart, profileId, description, rules },
+          select: { id: true, name: true },
+        })
+      );
+    }
+    if (key) await tx.kV.update({ where: { key }, data: { value: JSON.stringify(made.map((list) => list.id)) } });
+    return { lists: made, replayed: false };
+  });
+  if (replayed) logger.info({ profileId, lists: lists.length }, "A repeated Home assistant confirmation got the lists the first one made");
   // A failure still keeps the list: its first read tries again, as for a hand-made one.
   await Promise.all(
     lists.map((list) =>

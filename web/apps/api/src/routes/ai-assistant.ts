@@ -11,6 +11,7 @@ import {
   MAX_COVER_FOLDERS,
   MAX_INSTRUCTION_LENGTH,
   MAX_NEW_ROWS,
+  NEW_ROWS_REQUEST_ID_PATTERN,
   MAX_NEW_ROW_DESCRIPTION,
   MAX_SUGGESTED_TITLE,
   NewRowError,
@@ -57,6 +58,7 @@ const newRowsBodySchema = {
   type: "object",
   required: ["rows"],
   properties: {
+    requestId: { type: "string", pattern: NEW_ROWS_REQUEST_ID_PATTERN },
     rows: {
       type: "array",
       minItems: 1,
@@ -154,13 +156,16 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
   // The new rows a suggestion proposed (#1649), made once the person confirms
   // them: smart lists on this profile, which Home shows as `list:` rows. The
   // page places them in its unsaved layout; Save layout keeps that order.
-  app.post<{ Params: { id: string }; Body: { rows: { title: string; description?: string; rules: Record<string, unknown> }[] } }>(
+  app.post<{
+    Params: { id: string };
+    Body: { requestId?: string; rows: { title: string; description?: string; rules: Record<string, unknown> }[] };
+  }>(
     "/profiles/:id/home-layout/assistant/rows",
     { schema: { body: newRowsBodySchema }, config: AI_RATE_LIMIT },
     async (request, reply) => {
       const profileId = requireProfileId(request);
       try {
-        const rows = await createProposedRows(profileId, request.body.rows, request.log);
+        const rows = await createProposedRows(profileId, request.body.rows, request.log, request.body.requestId);
         return reply.code(201).send({ rows });
       } catch (error) {
         if (error instanceof NewRowError) return reply.code(400).send({ error: error.message, code: "invalid_row" });

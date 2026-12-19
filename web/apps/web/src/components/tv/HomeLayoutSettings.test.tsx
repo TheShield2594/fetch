@@ -402,9 +402,11 @@ describe("HomeLayoutSettings", () => {
       await user.click(within(box).getByRole("checkbox", { name: /Space Operas/ }));
       await user.click(within(box).getByRole("button", { name: "Create 1 row" }));
       await waitFor(() => expect(createSuggestedRows).toHaveBeenCalledTimes(1));
-      expect(createSuggestedRows).toHaveBeenCalledWith(PROFILE.id, [
-        { title: "90s Sci-Fi", description: proposal("a", "", null).description, rules: proposal("a", "", null).rules },
-      ]);
+      expect(createSuggestedRows).toHaveBeenCalledWith(
+        PROFILE.id,
+        [{ title: "90s Sci-Fi", description: proposal("a", "", null).description, rules: proposal("a", "", null).rules }],
+        expect.any(String)
+      );
       expect(await screen.findByText(/Made “90s Sci-Fi” in Lists/)).toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "Will create" })).not.toBeInTheDocument();
 
@@ -458,6 +460,30 @@ describe("HomeLayoutSettings", () => {
       await user.click(await screen.findByRole("button", { name: "Create 1 row" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(/TMDB key/);
       expect(screen.getByRole("group", { name: "Will create" })).toBeInTheDocument();
+    });
+
+    // #1652: the first answer may be lost after the server made the lists.
+    it("confirms the same rows again under the same id, and other rows under a new one", async () => {
+      getAiConfig.mockResolvedValue({ configured: true, config: null, lastGeneratedAt: null });
+      suggestHomeLayout.mockResolvedValue({ rows: ROWS, summary: "", newRows: [proposal("a", "90s Sci-Fi", null), proposal("b", "Space Operas", null)] });
+      createSuggestedRows.mockRejectedValue(new ApiError("Network error", 0));
+      await renderLayout();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /Improve it for me/ }));
+      const box = await screen.findByRole("group", { name: "Will create" });
+      await user.click(within(box).getByRole("button", { name: "Create 2 rows" }));
+      await screen.findByRole("alert");
+      await user.click(within(box).getByRole("button", { name: "Create 2 rows" }));
+      await waitFor(() => expect(createSuggestedRows).toHaveBeenCalledTimes(2));
+      const first = createSuggestedRows.mock.calls[0]![2];
+      expect(first).toEqual(expect.any(String));
+      expect(createSuggestedRows.mock.calls[1]![2]).toBe(first);
+
+      // Fewer rows ticked is another confirmation.
+      await user.click(within(box).getByRole("checkbox", { name: /Space Operas/ }));
+      await user.click(within(box).getByRole("button", { name: "Create 1 row" }));
+      await waitFor(() => expect(createSuggestedRows).toHaveBeenCalledTimes(3));
+      expect(createSuggestedRows.mock.calls[2]![2]).not.toBe(first);
     });
   });
 

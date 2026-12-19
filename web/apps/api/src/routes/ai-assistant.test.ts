@@ -156,6 +156,16 @@ describe("POST /profiles/:id/home-layout/assistant/rows", () => {
     expect(createProposedRows.mock.calls[0]!.slice(0, 2)).toEqual([PROFILE_ID, [{ title: "90s Sci-Fi", rules }]]);
   });
 
+  it("passes the confirmation's id on, and refuses one that isn't an id", async () => {
+    createProposedRows.mockResolvedValue([]);
+    const app = await buildApp();
+    const ok = await app.inject({ method: "POST", url: rowsUrl, payload: { requestId: "3f1c-9a2b-77de", rows: [{ title: "x", rules }] } });
+    expect(ok.statusCode).toBe(201);
+    expect(createProposedRows.mock.calls[0]![3]).toBe("3f1c-9a2b-77de");
+    const bad = await app.inject({ method: "POST", url: rowsUrl, payload: { requestId: "x y", rows: [{ title: "x", rules }] } });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it("says why a row can't be made", async () => {
     const { NewRowError } = await import("../lib/ai-assistant.js");
     createProposedRows.mockRejectedValue(new NewRowError("rows[0]: A new row needs at least one filter"));

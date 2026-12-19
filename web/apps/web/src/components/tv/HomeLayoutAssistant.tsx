@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { AlertCircle, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { api, ApiError, type HomeRow, type ProposedHomeRow } from "../../api";
 import { userMessage } from "../../utils/userMessage";
+import { newId } from "../../utils/collections";
 import { DotSpinner } from "../DotSpinner";
 import { inputClass, labelClass } from "./reorder";
 
@@ -66,6 +67,10 @@ export function HomeLayoutAssistant({
   const [result, setResult] = useState<{ summary: string; before: HomeRow[]; applied: HomeRow[] } | null>(null);
   // New rows the last suggestion proposed, and which of them are ticked to be made.
   const [proposals, setProposals] = useState<{ rows: ProposedHomeRow[]; chosen: string[] } | null>(null);
+  // The id of the last confirmation that didn't get its answer: confirming the
+  // same rows again sends it again, so the server hands back the lists it may
+  // already have made rather than a second set (#1652).
+  const confirmation = useRef<{ proposals: typeof proposals; selection: string; id: string } | null>(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     onCreatingChange?.(creating);
@@ -131,13 +136,19 @@ export function HomeLayoutAssistant({
     if (!proposals) return;
     const chosen = proposals.rows.filter((row) => proposals.chosen.includes(row.ref));
     if (chosen.length === 0) return;
+    const selection = chosen.map((row) => row.ref).join(",");
+    const last = confirmation.current;
+    const requestId = last && last.proposals === proposals && last.selection === selection ? last.id : newId();
+    confirmation.current = { proposals, selection, id: requestId };
     setCreating(true);
     setError(null);
     try {
       const res = await api.createSuggestedRows(
         profileId,
-        chosen.map(({ title, description, rules }) => ({ title, description, rules }))
+        chosen.map(({ title, description, rules }) => ({ title, description, rules })),
+        requestId
       );
+      confirmation.current = null;
       if (!mounted.current) return;
       setProposals(null);
       const names = res.rows.map((row) => `“${row.title}”`).join(", ");

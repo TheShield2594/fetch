@@ -1200,6 +1200,13 @@ export class TmdbClient {
     const type = mediaType === "movie" ? MetadataType.movie : MetadataType.series;
     const params = discoverParams(mediaType, source.filters ?? {});
     params.sort_by = source.sortBy && source.sortBy !== "original" ? source.sortBy : "popularity.desc";
+    // Newest first with no upper date stops at today, worked out now rather
+    // than saved, so the list takes in new releases (as the Android TV's
+    // Recent rows do); otherwise it would start with titles not out yet.
+    const dateKey = mediaType === "movie" ? "primary_release_date" : "first_air_date";
+    if (params.sort_by === `${dateKey}.desc` && params[`${dateKey}.lte`] === undefined) {
+      params[`${dateKey}.lte`] = new Date().toISOString().slice(0, 10);
+    }
     const found: MetadataPayload[] = [];
     const seen = new Set<string>();
     for (let page = 1; page <= DISCOVER_MAX_PAGES && found.length < limit; page++) {

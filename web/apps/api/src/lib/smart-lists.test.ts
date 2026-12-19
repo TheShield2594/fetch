@@ -23,6 +23,7 @@ const {
   isSmartListStale,
   parseSmartRules,
   resetSmartListBackoff,
+  SMART_LIST_FIRST_FILL_BACKOFF_MS,
   resolveSmartList,
   SMART_LIST_MAX_ITEMS,
   SMART_LIST_RETRY_BACKOFF_MS,
@@ -205,6 +206,36 @@ describe("ensureFresh", () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
     expect(prismaMock.listItem.deleteMany).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  // As the Android TV retries a Home row that never loaded: a list with no
+  // titles yet is tried again after 15 s, 1 min and 4 min, then every 15 min.
+  it("tries a list that never filled again sooner, on the Android TV's schedule", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      tmdb.discoverUpTo.mockRejectedValue(new Error("TMDB request failed (503)"));
+      const read = () => ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: null }, logger);
+      await read();
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(1);
+      let calls = 1;
+      for (const wait of [...SMART_LIST_FIRST_FILL_BACKOFF_MS, SMART_LIST_RETRY_BACKOFF_MS]) {
+        vi.setSystemTime(Date.now() + wait - 1);
+        await read();
+        expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(calls);
+        vi.setSystemTime(Date.now() + 1);
+        await read();
+        expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(++calls);
+      }
+      // A list that has titles keeps serving them for the full wait.
+      resetSmartListBackoff();
+      const stale = () => ensureFresh({ id: LIST, kind: "smart", rulesResolvedAt: new Date(0) }, logger);
+      await stale();
+      vi.setSystemTime(Date.now() + SMART_LIST_FIRST_FILL_BACKOFF_MS[0]);
+      await stale();
+      expect(tmdb.discoverUpTo).toHaveBeenCalledTimes(calls + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // #1398 review: a failing TMDB isn't asked again by every read.

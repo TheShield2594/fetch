@@ -345,6 +345,10 @@ describe("new rows (#1649)", () => {
       sortBy: "first_air_date.desc",
       filters: { withGenres: "10765" },
     });
+    // Newest first with no upper year saves no "today" cutoff: it is worked out each time the list resolves.
+    const open = await resolveProposedRow(draft({ yearTo: null, sort: "newest" }), { searchEntities });
+    expect(typeof open !== "string" && open.rules.sortBy).toBe("primary_release_date.desc");
+    expect(typeof open !== "string" && open.rules.filters?.releaseDateLte).toBeUndefined();
     expect(await resolveProposedRow(draft({ mediaType: "TV", genres: ["Horror"] }), { searchEntities })).toMatch(/no Horror genre for shows/);
     expect(await resolveProposedRow(draft({ genres: ["Spaghetti"] }), { searchEntities })).toMatch(/no “Spaghetti” genre/);
   });

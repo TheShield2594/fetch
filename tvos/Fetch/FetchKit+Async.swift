@@ -285,6 +285,11 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// A Simple profile's Watchlist row on Home: movies and shows, newest first.
+    func loadSimpleWatchlist() async throws -> [MetaSummary] {
+        try await bridge { completion in self.simpleWatchlist(completion: completion) }
+    }
+
     /// Home's Ready tonight row: watchlist movies whose Best match starts at once.
     func loadReadyTonight(continueWatching: [ProgressSummary]) async throws -> [MetaSummary] {
         try await bridge { completion in self.readyTonight(continueWatching: continueWatching, completion: completion) }

@@ -655,6 +655,34 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun simpleIsKeptOnTheDeviceThroughSyncsUntilTheSlotChangesHands() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Gran","websiteId":"p2"}]}"""
+        var profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Gran"}]}"""
+        val account = account(Website { method, path, _ -> if ("$method $path" == "GET /devices/me/profiles") HttpResponse(200, profiles) else null })
+        account.refreshProfiles()
+
+        assertTrue(account.setSimple(2, true))
+        assertFalse(account.setSimple(5, true))
+        assertTrue(account.profile(2)!!.isSimple)
+        assertFalse(account.profile(1)!!.isSimple)
+
+        // Renamed on the website: still Simple here.
+        profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p2","name":"Granny"}]}"""
+        account.refreshProfiles()
+        assertTrue(account.profile(2)!!.isSimple)
+
+        // Another website profile in the slot starts as it is.
+        profiles = """{"profiles":[{"slot":1,"id":"p1","name":"Me"},{"slot":2,"id":"p9","name":"Sam"}]}"""
+        account.refreshProfiles()
+        assertFalse(account.profile(2)!!.isSimple)
+
+        assertTrue(account.setSimple(2, true))
+        account.setSimple(2, false)
+        assertFalse(account.profile(2)!!.isSimple)
+    }
+
+    @Test
     fun addonAddressesCompareWithoutTheManifestPath() {
         assertEquals(DeviceAccount.addonKey("https://A.example/x/manifest.json"), DeviceAccount.addonKey("https://a.example/x/"))
         assertEquals("https://a.example/x?k=1", DeviceAccount.addonKey("https://a.example/x/manifest.json?k=1"))

@@ -195,4 +195,24 @@ class SyncedPlayerExtrasTest {
         assertEquals(false, read.startEarly)
         assertEquals(false, read.skipButton)
     }
+
+    @Test
+    fun `a Simple profile always goes on to the next episode and never stops to ask`() {
+        val stored = PlayerExtrasSettings(
+            autoPlayNextEpisode = false,
+            nextSourceOnFailure = false,
+            nextEpisodeFallback = false,
+            stillWatching = true,
+            postPlay = true,
+            countdownSeconds = 12,
+        )
+        val simple = stored.forSimpleProfile()
+        assertEquals(true, simple.autoPlayNextEpisode)
+        assertEquals(true, simple.nextSourceOnFailure)
+        assertEquals(true, simple.nextEpisodeFallback)
+        assertEquals(false, simple.stillWatching)
+        assertEquals(false, simple.postPlay)
+        // The rest is the profile's own.
+        assertEquals(12, simple.countdownSeconds)
+    }
 }

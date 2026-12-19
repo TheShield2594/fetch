@@ -354,11 +354,14 @@ struct DetailView: View {
                 }
                 .focused($firstButtonFocused)
             }
-            if !meta.isSeries {
+            // A Simple profile sees no sources: a part-watched movie has Continue alone.
+            if !meta.isSeries && !(store.isSimple && progress != nil) {
                 NavigationLink(value: Route.sources(meta, videoId: meta.id, title: meta.name)) {
                     Label(progress == nil ? tr("Play") : sourcesLabel(meta), systemImage: progress == nil ? "play.fill" : "list.bullet")
                 }
                 .firstButton(progress == nil, $firstButtonFocused)
+            }
+            if !meta.isSeries {
                 Button {
                     setWatched(meta, videoIds: [], watched: !meta.watched)
                 } label: {

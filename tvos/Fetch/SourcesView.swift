@@ -4,13 +4,16 @@ import SwiftUI
 /// Every addon's sources for one movie or episode, ranked best first as they answer, with
 /// "Play best match" on top: the same Stream Selection rules and chips as the other apps. With
 /// "Reuse last link", the link that last played it comes first, before any addon answers; with
-/// "Reuse binge group", Best match takes the release the show last played from.
+/// "Reuse binge group", Best match takes the release the show last played from. A Simple profile
+/// never sees the list: "Getting it ready…", then the best match plays (or the last link), and
+/// leaving the player goes back to the title's page, as on the Android TV.
 struct SourcesView: View {
     let meta: MetaDetail
     let videoId: String
     let title: String
 
     @EnvironmentObject private var store: AddonStore
+    @Environment(\.dismiss) private var dismiss
     @State private var answers: [AddonStreams] = []
     @State private var ranked: RankedSources?
     @State private var finished = false
@@ -32,7 +35,87 @@ struct SourcesView: View {
     @State private var ruleNotice: String?
     @AppStorage(SourcePlayerChoice.key) private var preferred = SourcePlayerChoice.ask.rawValue
 
+    /// A Simple profile's Play has started what it found.
+    @State private var simpleStarted = false
+
     var body: some View {
+        Group {
+            if store.isSimple {
+                simpleView
+            } else {
+                sourcesList
+            }
+        }
+        .navigationTitle(meta.name)
+        .confirmationDialog(
+            "Play this source in",
+            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
+            presenting: choosing
+        ) { stream in
+            Button("Fetch") { playing = stream }
+            ForEach(ExternalPlayer.installed) { player in
+                Button(player.name) { openExternally(stream, in: player) }
+            }
+        } message: { stream in
+            Text("Another player won't update Continue Watching.")
+        }
+        .alert("Couldn't open the player", isPresented: Binding(get: { openFailed != nil }, set: { if !$0 { openFailed = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openFailed ?? "")
+        }
+        .task {
+            badges = store.kit.badgeDisplay()
+            reusable = store.kit.reusableLink(videoId: videoId)
+            if store.isSimple, let reusable {
+                startSimple(reusable.source, reusedAt: reusable.savedAtMs)
+            }
+            for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
+                answers.append(answer)
+                // Ranked by the profile's Stream Selection rules, synced from the website.
+                rank()
+            }
+            finished = true
+            startSimpleBest()
+        }
+        // A Simple profile doesn't wait on slow addons past the profile's auto-play timeout.
+        .task {
+            guard store.isSimple else { return }
+            try? await Task.sleep(nanoseconds: UInt64(max(store.kit.sourceTimeoutMs, 0)) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            startSimpleBest()
+        }
+        // A media server's live channel was opened for this list: leaving without playing lets it go.
+        .onDisappear { store.kit.releaseLiveSources(playingUrl: playing?.url) }
+        .fullScreenCover(item: $playing, onDismiss: {
+            store.refreshProgress()
+            // Back from the player on a Simple profile is the title's page, not a list it never saw.
+            if store.isSimple { dismiss() }
+        }) { stream in
+            // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
+            EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title,
+                            reusedSavedAtMs: playingReusedAt,
+                            note: playingNote)
+        }
+    }
+
+    /// A Simple profile's Play while the addons answer, or why nothing can play.
+    private var simpleView: some View {
+        VStack(spacing: 30) {
+            if finished && bestPick == nil && !simpleStarted {
+                Text(answers.isEmpty ? tr("None of your addons offer sources for this.") : tr("No addon found a source."))
+                    .font(.title3)
+                Button("Back") { dismiss() }
+            } else {
+                ProgressView()
+                Text("Getting it ready…").font(.title3)
+                Text(verbatim: title).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var sourcesList: some View {
         List {
             Section {
                 Text(title).font(.headline)
@@ -94,42 +177,6 @@ struct SourcesView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(meta.name)
-        .confirmationDialog(
-            "Play this source in",
-            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
-            presenting: choosing
-        ) { stream in
-            Button("Fetch") { playing = stream }
-            ForEach(ExternalPlayer.installed) { player in
-                Button(player.name) { openExternally(stream, in: player) }
-            }
-        } message: { stream in
-            Text("Another player won't update Continue Watching.")
-        }
-        .alert("Couldn't open the player", isPresented: Binding(get: { openFailed != nil }, set: { if !$0 { openFailed = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(openFailed ?? "")
-        }
-        .task {
-            badges = store.kit.badgeDisplay()
-            reusable = store.kit.reusableLink(videoId: videoId)
-            for await answer in store.kit.sources(type: meta.type, videoId: videoId) {
-                answers.append(answer)
-                // Ranked by the profile's Stream Selection rules, synced from the website.
-                rank()
-            }
-            finished = true
-        }
-        // A media server's live channel was opened for this list: leaving without playing lets it go.
-        .onDisappear { store.kit.releaseLiveSources(playingUrl: playing?.url) }
-        .fullScreenCover(item: $playing, onDismiss: { store.refreshProgress() }) { stream in
-            // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
-            EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title,
-                            reusedSavedAtMs: playingReusedAt,
-                            note: playingNote)
-        }
     }
 }
 
@@ -137,6 +184,22 @@ extension SourcesView {
     /// "2 hours ago", for the reused link.
     private static func age(of savedAtMs: Int64) -> String {
         RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: Double(savedAtMs) / 1000), relativeTo: Date())
+    }
+
+    /// A Simple profile plays in Fetch at once: no choice of player, no list.
+    private func startSimple(_ stream: StreamSummary, reusedAt: Int64 = 0, note: String? = nil) {
+        guard !simpleStarted else { return }
+        simpleStarted = true
+        playingReusedAt = reusedAt
+        playingNote = note
+        playing = stream
+    }
+
+    /// A Simple profile's Play starts Best match's pick once the addons have answered or the
+    /// wait is up; nothing yet when none can play.
+    private func startSimpleBest() {
+        guard store.isSimple, let bestPick else { return }
+        startSimple(bestPick.source, note: bestPick.note)
     }
 
     /// Ranks the answers so far, and works out what Play best match starts.

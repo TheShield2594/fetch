@@ -2524,7 +2524,13 @@ class FetchKit internal constructor(
      * else MDBList's, else the Fetch website's watchlist. Shows are left out: which episode to
      * start isn't known until they're in Continue Watching.
      */
-    private suspend fun readyWatchlistMovies(): List<MetaSummary> {
+    private suspend fun readyWatchlistMovies(): List<MetaSummary> = watchlistTitles(moviesOnly = true, max = ReadyRules.WATCHLIST_MAX_MOVIES)
+
+    /**
+     * The profile's watchlist, newest first: Trakt's while connected, else MDBList's, else the
+     * website's. [moviesOnly] leaves shows out. At most [max], within the profile's parental limits.
+     */
+    private suspend fun watchlistTitles(moviesOnly: Boolean, max: Int): List<MetaSummary> {
         val slot = currentSlot
         // A source that can't be read now counts as none: the Continue Watching checks still run.
         suspend fun <T : Any> read(block: suspend () -> T?): T? = try {
@@ -2534,21 +2540,33 @@ class FetchKit internal constructor(
         } catch (_: Exception) {
             null
         }
-        val movies: List<MetaSummary> = read { traktShelf.get(force = false) }?.let { shelf ->
-            shelf.watchlist.filter { it.type == TrackedItem.TYPE_MOVIE }.sortedByDescending { it.addedAtEpochMs ?: 0L }
-                .map { MetaSummary(it.imdbId, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdbId), it.year?.toString()) }
+        fun typeOf(isMovie: Boolean) = if (isMovie) "movie" else "series"
+        val titles: List<MetaSummary> = read { traktShelf.get(force = false) }?.let { shelf ->
+            shelf.watchlist.filter { !moviesOnly || it.type == TrackedItem.TYPE_MOVIE }.sortedByDescending { it.addedAtEpochMs ?: 0L }
+                .map { MetaSummary(it.imdbId, typeOf(it.type == TrackedItem.TYPE_MOVIE), it.title ?: "", it.poster ?: metahubPoster(it.imdbId), it.year?.toString()) }
         } ?: read { mdbListShelf.get(force = false) }?.let { shelf ->
-            shelf.watchlist.filter { it.type == "movie" && it.imdb != null }.sortedByDescending { it.listedAt }
-                .map { MetaSummary(it.imdb!!, "movie", it.title ?: "", it.poster ?: metahubPoster(it.imdb!!), it.year?.toString()) }
+            shelf.watchlist.filter { (!moviesOnly || it.type == "movie") && it.imdb != null }.sortedByDescending { it.listedAt }
+                .map { MetaSummary(it.imdb!!, typeOf(it.type == "movie"), it.title ?: "", it.poster ?: metahubPoster(it.imdb!!), it.year?.toString()) }
         } ?: account.knownProfileId(slot)?.let { profileId ->
             val token = read { account.profileToken(profileId) } ?: return@let null
             val watchlist = orNone { account.client.lists(profileId, token) }.firstOrNull { it.kind == "watchlist" } ?: return@let null
             orNone { account.client.listItems(profileId, token, watchlist.id) }
-                .filterNot { TmdbCertifications.isSeries(it.type) }
+                .filter { !moviesOnly || !TmdbCertifications.isSeries(it.type) }
                 .sortedByDescending { it.addedAt?.let(::parseIsoInstantMillis) ?: 0L }
-                .map { MetaSummary(it.imdbId, "movie", it.title ?: it.metadata?.name ?: "", it.metadata?.poster ?: metahubPoster(it.imdbId), it.metadata?.year?.toString()) }
+                .map {
+                    MetaSummary(it.imdbId, typeOf(!TmdbCertifications.isSeries(it.type)), it.title ?: it.metadata?.name ?: "",
+                        it.metadata?.poster ?: metahubPoster(it.imdbId), it.metadata?.year?.toString())
+                }
         } ?: emptyList()
-        return parental.filter(movies.filter { it.id.isNotBlank() }.take(ReadyRules.WATCHLIST_MAX_MOVIES), limits()) { TitleRef(it.id, it.type) }
+        return parental.filter(titles.filter { it.id.isNotBlank() }.take(max), limits()) { TitleRef(it.id, it.type) }
+    }
+
+    /**
+     * A Simple profile's favourites row on Home: its watchlist, movies and shows, newest first
+     * (the Android TV's Simple Home shows Continue Watching and the Watchlist, nothing else).
+     */
+    fun simpleWatchlist(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        watchlistTitles(moviesOnly = false, max = SIMPLE_WATCHLIST_MAX)
     }
 
     /**
@@ -2586,15 +2604,20 @@ class FetchKit internal constructor(
     // --- Player extras: skip segments, Up Next, next-episode autoplay ---
 
     /** The profile's skip and Up Next settings: synced from the website, the Android TV's defaults while unpaired. */
-    private fun playerExtrasSettings(): PlayerExtrasSettings =
+    /** The player settings as the profile keeps them, for Settings › Playback. */
+    private fun storedPlayerExtrasSettings(): PlayerExtrasSettings =
         if (account.isPaired) SyncedPlayerExtras.from(account.settings(currentSlot).settings) else PlayerExtrasSettings()
+
+    /** What the player goes by: the profile's settings, with a Simple profile's preset over them. */
+    private fun playerExtrasSettings(): PlayerExtrasSettings =
+        storedPlayerExtrasSettings().let { if (isSimpleProfile) it.forSimpleProfile() else it }
 
     fun playerExtras(): PlayerExtrasSummary = playerExtrasSettings().let {
         PlayerExtrasSummary(autoPlayNextEpisode = it.autoPlayNextEpisode, countdownSeconds = it.countdownSeconds)
     }
 
     /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
-    fun playbackSettings(): PlaybackSettingsSummary = playerExtrasSettings().toPlaybackSummary()
+    fun playbackSettings(): PlaybackSettingsSummary = storedPlayerExtrasSettings().toPlaybackSummary()
 
     /**
      * Saves Settings › Playback's switches in the profile's settings on the website, where the
@@ -2663,6 +2686,18 @@ class FetchKit internal constructor(
         get() = account.profiles.firstOrNull { it.slot == currentSlot }?.isKidsProfile == true
 
     /**
+     * The open profile is a Simple profile (kept on this Apple TV, as on the Android TV): Home
+     * shows Continue Watching and the Watchlist only, Play starts the best match without the
+     * sources list, and the player follows [PlayerExtrasSettings.forSimpleProfile]. A kids profile
+     * keeps its own Home, so it is never Simple.
+     */
+    val isSimpleProfile: Boolean
+        get() = !isKidsProfile && account.profiles.firstOrNull { it.slot == currentSlot }?.isSimple == true
+
+    /** Turns Simple on or off for the profile in [slot], on this Apple TV only; false when it isn't there. */
+    fun setSimple(slot: Int, simple: Boolean): Boolean = account.setSimple(slot, simple)
+
+    /**
      * Home shows the hero above its rows: the focused title's backdrop, logo and details, as on
      * the Android TV (synced from the website; on while unpaired, off for a kids profile).
      */
@@ -2670,7 +2705,7 @@ class FetchKit internal constructor(
     val spotlightAdvanceMs: Long get() = SpotlightRules.ADVANCE_MS
 
     val showsHomeHero: Boolean
-        get() = !isKidsProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
+        get() = !isKidsProfile && !isSimpleProfile && (!account.isPaired || SpotlightRules.heroEnabled(account.settings(currentSlot).settings))
 
     /** The hero's backdrop fills the screen behind the rows; off, only the hero's band (the synced `modern_hero_full_screen_backdrop`). */
     val heroFullScreenBackdrop: Boolean
@@ -2682,7 +2717,7 @@ class FetchKit internal constructor(
      * [SpotlightRules.MIN_ITEMS] titles qualify. Changes once a day.
      */
     fun spotlight(rows: List<CatalogRow>): List<MetaSummary> {
-        if (isKidsProfile) return emptyList()
+        if (isKidsProfile || isSimpleProfile) return emptyList()
         val day = Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays().toLong()
         val candidates = rows.map { row ->
             row.items.map { meta ->
@@ -3056,7 +3091,13 @@ class FetchKit internal constructor(
         }
     }
 
-    /** The profile's "Try the next source on failure" (on while unpaired, as on the Android TV). */
+    /**
+     * How long a Simple profile's Play waits for slower addons before it starts the best match
+     * so far: the profile's auto-play timeout (`stream_auto_play_timeout_seconds`).
+     */
+    val sourceTimeoutMs: Long get() = playerExtrasSettings().sourceTimeoutSeconds * 1000L
+
+    /** The profile's "Try the next stream when one fails" (on while unpaired, as on the Android TV). */
     val nextSourceOnFailure: Boolean get() = playerExtrasSettings().nextSourceOnFailure
 
     /**
@@ -4879,6 +4920,8 @@ class FetchKit internal constructor(
         const val BEST_MATCH_FILE = "best-match.json"
         /** Reused links and binge groups, per profile (`StreamLinkMemory`). */
         const val LINK_MEMORY_FILE = "stream-links.json"
+        /** The most titles a Simple Home's Watchlist row shows. */
+        const val SIMPLE_WATCHLIST_MAX = 40
         /** Focus resting on a card this long starts the hero's trailer lookup (Android waits for scrolling to stop). */
         const val HERO_TRAILER_SETTLE_MS = 1_200L
         /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */

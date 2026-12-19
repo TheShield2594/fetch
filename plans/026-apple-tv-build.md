@@ -873,7 +873,7 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   on (the synced trailer settings), the suggestion's trailer plays behind the card after five
   seconds (`FetchKit.postPlayTrailerIds` and `postPlayTrailerDelayMs`, `PostPlayView.trailerOf`),
   once: Next suggestion stops it and plays no more, as the Android TV's
-  `PostPlayRecommendationController` does. Not yet: the Simple profile switch (the Apple TV has no Simple profiles yet).
+  `PostPlayRecommendationController` does. A Simple profile has none (`forSimpleProfile`).
 - Sources and episodes in the player (done: the Android TV's `StreamSourcesSidePanel` and
   `EpisodesSidePanel`; `PlayerExtrasModel.loadSources`, `chooseSource` and `chooseEpisode`). Up in
   mpv opens a panel, Apple's player has transport-bar menus: another source of the video plays
@@ -902,8 +902,19 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   `mdblist_show_on_hero`, `FetchKit.mdbListRatingsOnHero`) come from the title's page once focus
   rests. The synced `modern_hero_full_screen_backdrop` (`SpotlightRules.fullScreenBackdrop`,
   `FetchKit.heroFullScreenBackdrop`) keeps the backdrop to the hero's band, top right, when off.
-  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none) and the
-  Simple Home (no Simple profiles on the Apple TV yet).
+  Not yet: the trailer in an expanded card (`EXPANDED_CARD`; the Apple TV has none).
+- Simple profiles (done, #1632: the Android TV's `UserProfile.isSimple`). Kept on this Apple TV
+  (`DeviceProfile.isSimple`, through website syncs until the slot's website profile changes),
+  turned on or off by holding Select on a profile in the picker (its PIN first), never for a
+  kids profile. Home is Continue Watching and the Watchlist (`FetchKit.simpleWatchlist`: Trakt's,
+  else MDBList's, else the website's) on cards 1.4 times the size, with no hero, Spotlight,
+  filter, catalogs or collections, and "Nothing here yet" when both are empty. Play shows
+  "Getting it ready…" and starts the last link or Best match's pick (after every addon answered
+  or the auto-play timeout), with no sources list; leaving the player goes back to the title's
+  page. The player follows the shared `PlayerExtrasSettings.forSimpleProfile` (next episode
+  always on, the next source on failure, no "Are you still watching?", no post-play); Settings ›
+  Playback still edits the profile's own settings. Not yet: the Android TV's bigger text, and
+  the plain-words spec line on the title page.
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The

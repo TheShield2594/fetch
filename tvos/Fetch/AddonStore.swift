@@ -158,6 +158,16 @@ final class AddonStore: ObservableObject {
 
     func canOpen(_ profile: ProfileSummary) -> Bool { kit.canOpenProfile(slot: profile.slot) }
 
+    /// The open profile is a Simple profile (see `FetchKit.isSimpleProfile`).
+    var isSimple: Bool { currentProfile?.isSimple == true }
+
+    /// Turns Simple on or off for [profile], on this Apple TV only; false when it couldn't be saved.
+    func setSimple(_ profile: ProfileSummary, _ simple: Bool) -> Bool {
+        let saved = kit.setSimple(slot: profile.slot, simple: simple)
+        refreshAccount()
+        return saved
+    }
+
     /// Opens [slot] (its PIN already entered when it has one): its addons, Home and Continue Watching.
     func open(slot: Int32) async {
         pollTask?.cancel()

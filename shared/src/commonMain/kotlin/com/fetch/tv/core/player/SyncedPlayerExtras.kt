@@ -66,6 +66,21 @@ data class PlayerExtrasSettings(
      */
     val preloadLeadSec: Double get() = sourceTimeoutSeconds.toLong().coerceIn(10L, 30L).toDouble()
 
+    /**
+     * What a Simple profile plays by, as the Android TV's `forSimpleProfile`: the next episode
+     * always goes on (from any source when the last one's isn't there), a source that fails gives
+     * way to the next, and nothing stops to ask: no "Are you still watching?" and no
+     * recommendation at the end. The stored settings are untouched, so turning Simple off brings
+     * them back.
+     */
+    fun forSimpleProfile(): PlayerExtrasSettings = copy(
+        autoPlayNextEpisode = true,
+        nextSourceOnFailure = true,
+        nextEpisodeFallback = true,
+        stillWatching = false,
+        postPlay = false,
+    )
+
     companion object {
         /** The Android TV's default auto-play wait. */
         const val DEFAULT_SOURCE_TIMEOUT_SECONDS = 10

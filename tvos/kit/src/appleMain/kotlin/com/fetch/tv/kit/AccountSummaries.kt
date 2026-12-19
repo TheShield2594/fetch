@@ -12,13 +12,15 @@ class ProfileSummary(
     /** `#RRGGBB`, the website's colour for it; null for the app's own. */
     val avatarColorHex: String?,
     val isKidsProfile: Boolean,
-    val isPrimary: Boolean
+    val isPrimary: Boolean,
+    /** A Simple profile on this Apple TV ([FetchKit.isSimpleProfile]); never a kids profile. */
+    val isSimple: Boolean
 ) {
     /** The letter shown in its avatar. */
     val initial: String get() = name.trim().let { if (it.firstOrNull()?.isHighSurrogate() == true) it.take(2) else it.take(1) }.uppercase().ifEmpty { "?" }
 }
 
-internal fun DeviceProfile.toSummary() = ProfileSummary(slot, name, hasPin, avatarColorHex, isKidsProfile, isPrimary)
+internal fun DeviceProfile.toSummary() = ProfileSummary(slot, name, hasPin, avatarColorHex, isKidsProfile, isPrimary, isSimple && !isKidsProfile)
 
 /** A pairing code to show, with where to confirm it. */
 class PairingCode(

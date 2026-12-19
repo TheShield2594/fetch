@@ -193,7 +193,9 @@ class StreamSummary(
     /** The addon's `behaviorHints.audioDelayMs` for this file (later audio above 0), added to the device's own. */
     val audioDelayMs: Int = 0,
     /** The addon's stream, kept for [FetchKit.rankSources]. */
-    internal val stream: Stream? = null
+    internal val stream: Stream? = null,
+    /** The id of the installed addon that gave it; null for media servers. Kept with a reused link. */
+    internal val addonId: String? = null
 )
 
 /**

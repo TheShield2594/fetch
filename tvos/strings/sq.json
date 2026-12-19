@@ -1,7 +1,7 @@
 {
   "%@ didn't open this source.": "%@ nuk e hapi këtë burim.",
-  "%@ is no longer Simple": "%@ nuk është më i Thjeshtë",
-  "%@ is now Simple": "%@ tani është i Thjeshtë",
+  "%@ is no longer Simple": "Modaliteti i thjeshtë u çaktivizua për %@",
+  "%@ is now Simple": "Modaliteti i thjeshtë u aktivizua për %@",
   "%@ Lists": "Listat në %@",
   "%@ minutes": "%@ minuta",
   "%@ Watchlist": "Lista e shikimit në %@",

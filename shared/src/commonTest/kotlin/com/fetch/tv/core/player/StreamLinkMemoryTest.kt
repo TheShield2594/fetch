@@ -39,6 +39,16 @@ class StreamLinkMemoryTest {
     }
 
     @Test
+    fun `a link keeps the id of the addon that gave it - and a replay keeps it too`() {
+        val memory = StreamLinkMemory("me").withLink("m", stream("https://cdn.example/a.mkv"), nowMs = 0, addonId = "org.example.addon")
+        val saved = StreamLinkMemory.decode(memory.encode(), "me")
+        assertEquals("org.example.addon", saved.validLink("m", maxAgeHours = 24, nowMs = hour)?.addonId)
+        // A link saved before the id was kept reads with none (and so isn't offered).
+        val old = """{"owner":"me","links":{"m":{"url":"https://cdn.example/a.mkv","addonName":"Addon","savedAtMs":0}}}"""
+        assertNull(StreamLinkMemory.decode(old, "me").validLink("m", maxAgeHours = 24, nowMs = hour)?.addonId)
+    }
+
+    @Test
     fun `a replayed link keeps the addon's audio correction and request headers`() {
         val played = stream("https://cdn.example/a.mkv").copy(
             behaviorHints = StreamBehaviorHints(

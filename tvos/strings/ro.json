@@ -1,7 +1,7 @@
 {
   "%@ didn't open this source.": "%@ nu a deschis această sursă.",
-  "%@ is no longer Simple": "%@ nu mai este Simplu",
-  "%@ is now Simple": "%@ este acum Simplu",
+  "%@ is no longer Simple": "Modul Simplu este acum dezactivat pentru %@",
+  "%@ is now Simple": "Modul Simplu este acum activat pentru %@",
   "%@ Lists": "Liste %@",
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Listă de vizionare %@",

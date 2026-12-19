@@ -1,7 +1,7 @@
 {
   "%@ didn't open this source.": "Aplikacija %@ nije otvorila ovaj izvor.",
-  "%@ is no longer Simple": "%@ više nije Jednostavan",
-  "%@ is now Simple": "%@ je sada Jednostavan",
+  "%@ is no longer Simple": "Jednostavan režim je isključen za profil %@",
+  "%@ is now Simple": "Jednostavan režim je uključen za profil %@",
   "%@ Lists": "Liste na servisu %@",
   "%@ minutes": "%@ min",
   "%@ Watchlist": "Lista za gledanje na servisu %@",

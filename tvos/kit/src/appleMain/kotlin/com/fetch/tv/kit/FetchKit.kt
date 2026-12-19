@@ -944,6 +944,14 @@ class FetchKit internal constructor(
         account.unlock(DeviceProfile.PRIMARY_SLOT, pin, trust = false).toSummary()
     }
 
+    /**
+     * Checks [slot]'s own PIN to change one of its settings (Simple): [unlock]'s check, but the
+     * profile still asks for its PIN on the profile picker after.
+     */
+    fun checkProfilePin(slot: Int, pin: String, completion: (UnlockResultSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        account.unlock(slot, pin, trust = false).toSummary()
+    }
+
     private fun UnlockResult.toSummary() = when (this) {
         UnlockResult.Opened -> UnlockResultSummary(opened = true, wrongPin = false, retryAfterSeconds = 0, cantCheck = false)
         UnlockResult.WrongPin -> UnlockResultSummary(opened = false, wrongPin = true, retryAfterSeconds = 0, cantCheck = false)
@@ -2370,7 +2378,7 @@ class FetchKit internal constructor(
                 }
             }
             addons.streamsAsAnswered(askable, type, videoId).collect { result ->
-                answer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters) }, result.error))
+                answer(AddonStreams(result.addon.displayName, result.streams.map { it.toSummary(filters, result.addon.id) }, result.error))
             }
         }
         return answers
@@ -3004,15 +3012,17 @@ class FetchKit internal constructor(
     /**
      * The link that last played [videoId], when the profile's "Reuse last link" is on and it played
      * within its cache hours: offered on the sources list before any addon answers. Not for a
-     * media server's titles, nor from an addon no longer on the profile.
+     * media server's titles, nor when the addon that gave it (by id: another addon with the same
+     * name doesn't count) is no longer on the profile.
      */
     fun reusableLink(videoId: String): ReusableLinkSummary? {
         val settings = playerExtrasSettings()
         if (!settings.reuseLastLink || ServerItemRef.isServerId(videoId)) return null
         val link = linkMemory().validLink(videoId, settings.reuseLastLinkCacheHours, now()) ?: return null
-        if (installed.values.none { it.displayName == link.addonName }) return null
+        val addonId = link.addonId ?: return null
+        if (!installed.containsKey(addonId)) return null
         val filters = badgeMatcher.filtersFor(badgeSettings().rules)
-        return ReusableLinkSummary(link.toStream().toSummary(filters), link.savedAtMs)
+        return ReusableLinkSummary(link.toStream().toSummary(filters, addonId), link.savedAtMs)
     }
 
     /**
@@ -3024,7 +3034,7 @@ class FetchKit internal constructor(
         val stream = source.stream ?: return
         if (ServerItemRef.isServerId(videoId)) return
         saveLinkMemory(currentSlot) { memory ->
-            val withLink = memory.withLink(videoId, stream, now(), reusedSavedAtMs.takeIf { it > 0 })
+            val withLink = memory.withLink(videoId, stream, now(), reusedSavedAtMs.takeIf { it > 0 }, source.addonId)
             if (videoId != contentId) withLink.withBingeGroup(contentId, stream) else withLink
         }
     }
@@ -5068,7 +5078,7 @@ private const val MAX_CAST = 30
 /** The link Fetch's player opens for this stream: a plain http(s) URL; null for anything else. */
 internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 
-internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = emptyList()): StreamSummary {
+internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = emptyList(), addonId: String? = null): StreamSummary {
     val playable = playableUrl()
     val reason = when {
         playable != null -> null
@@ -5088,7 +5098,8 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
         sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
         addonLogo = addonLogo?.takeIf { it.isNotBlank() },
         audioDelayMs = behaviorHints?.audioDelayMs ?: 0,
-        stream = this
+        stream = this,
+        addonId = addonId
     )
 }
 

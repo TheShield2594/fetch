@@ -13,7 +13,8 @@
  */
 
 import type { TvSettingsDocument } from "@fetch/shared/tv-settings";
-import type { Device } from "./types";
+import type { Device, SmartListRules } from "./types";
+import { SMART_LIST_RESOLVE_TIMEOUT_MS } from "./lists";
 import { request } from "./client";
 
 export type TvAddonCatalog = { type: string; id: string; name: string };
@@ -65,6 +66,19 @@ export type FolderCoverCandidate = {
 export type FolderCoverSuggestion = { id: string; candidates: FolderCoverCandidate[]; lookupFailed?: true };
 
 export type HomeLayout = { rows: HomeRow[]; version: number; updatedAt: string | null };
+
+/**
+ * A new Home row the AI proposed (#1649): a smart list with these rules, made
+ * only once the person confirms it, then placed after `afterKey` (first when null).
+ */
+export type ProposedHomeRow = {
+  ref: string;
+  title: string;
+  /** What it holds, in words ("Films · Sci-Fi · 1990–1999 · most popular first"). */
+  description: string;
+  rules: SmartListRules;
+  afterKey: string | null;
+};
 
 export type TvSettings = { settings: TvSettingsDocument; version: number; updatedAt: string | null };
 
@@ -183,10 +197,22 @@ export const tvApi = {
    * page shows it as an edit to keep or discard.
    */
   suggestHomeLayout(profileId: string, instruction: string, rows: { key: string; hidden: boolean; title?: string }[]) {
-    return request<{ rows: HomeRow[]; summary: string }>(profilePath(profileId, "home-layout/assistant"), {
+    return request<{ rows: HomeRow[]; summary: string; newRows?: ProposedHomeRow[] }>(profilePath(profileId, "home-layout/assistant"), {
       method: "POST",
       body: JSON.stringify({ instruction, rows }),
       timeoutMs: AI_ASSISTANT_TIMEOUT_MS,
+    });
+  },
+  /**
+   * Makes the proposed rows the person confirmed, as smart lists on the
+   * profile, filled from TMDB before this answers. Returns them as Home rows,
+   * for the page to place; the layout itself is saved by Save layout.
+   */
+  createSuggestedRows(profileId: string, rows: { title: string; description: string; rules: SmartListRules }[]) {
+    return request<{ rows: HomeRow[] }>(profilePath(profileId, "home-layout/assistant/rows"), {
+      method: "POST",
+      body: JSON.stringify({ rows }),
+      timeoutMs: SMART_LIST_RESOLVE_TIMEOUT_MS,
     });
   },
   /** Artwork for folders by their names: titles the AI picks, with TMDB's images. At most 12 folders a call. */

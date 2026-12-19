@@ -10,7 +10,12 @@ import {
   ArtworkLookupError,
   MAX_COVER_FOLDERS,
   MAX_INSTRUCTION_LENGTH,
+  MAX_NEW_ROWS,
+  MAX_NEW_ROW_DESCRIPTION,
+  MAX_SUGGESTED_TITLE,
+  NewRowError,
   applyDraft,
+  createProposedRows,
   suggestFolderCovers,
   suggestHomeLayout,
 } from "../lib/ai-assistant.js";
@@ -41,6 +46,28 @@ const layoutBodySchema = {
           key: { type: "string", maxLength: MAX_ROW_KEY_LENGTH },
           hidden: { type: "boolean" },
           title: { type: "string", maxLength: 300 },
+        },
+      },
+    },
+  },
+} as const;
+
+// `rules` is checked by checkProposedRules, as a hand-made Discover source and smart list are.
+const newRowsBodySchema = {
+  type: "object",
+  required: ["rows"],
+  properties: {
+    rows: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_NEW_ROWS,
+      items: {
+        type: "object",
+        required: ["title", "rules"],
+        properties: {
+          title: { type: "string", minLength: 1, maxLength: MAX_SUGGESTED_TITLE },
+          description: { type: "string", maxLength: MAX_NEW_ROW_DESCRIPTION },
+          rules: { type: "object" },
         },
       },
     },
@@ -120,6 +147,27 @@ const aiAssistantRoutes: FastifyPluginAsync = async (app) => {
         return await suggestHomeLayout(profileId, rows, instruction);
       } catch (error) {
         return sendAiFailure(reply, error, (e) => request.log.warn(e, "AI Home layout suggestion failed"));
+      }
+    }
+  );
+
+  // The new rows a suggestion proposed (#1649), made once the person confirms
+  // them: smart lists on this profile, which Home shows as `list:` rows. The
+  // page places them in its unsaved layout; Save layout keeps that order.
+  app.post<{ Params: { id: string }; Body: { rows: { title: string; description?: string; rules: Record<string, unknown> }[] } }>(
+    "/profiles/:id/home-layout/assistant/rows",
+    { schema: { body: newRowsBodySchema }, config: AI_RATE_LIMIT },
+    async (request, reply) => {
+      const profileId = requireProfileId(request);
+      try {
+        const rows = await createProposedRows(profileId, request.body.rows, request.log);
+        return reply.code(201).send({ rows });
+      } catch (error) {
+        if (error instanceof NewRowError) return reply.code(400).send({ error: error.message, code: "invalid_row" });
+        if (isTmdbNotConfiguredError(error)) {
+          return reply.code(409).send({ error: "New rows are filled from TMDB, which needs a TMDB key.", code: "tmdb_not_configured" });
+        }
+        throw error;
       }
     }
   );

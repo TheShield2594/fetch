@@ -1,9 +1,14 @@
-import { MetadataType } from "@prisma/client";
+import { ListKind, MetadataType } from "@prisma/client";
+import type { FastifyBaseLogger } from "fastify";
 import { callAiProvider, getAiConfig } from "./ai.js";
 import { accountOwnerForProfile, outboundScopeForOwner } from "./integration-owner.js";
 import { getTmdb } from "./tmdb-client.js";
 import { isTmdbNotConfiguredError } from "./tmdb-errors.js";
-import type { HomeRow } from "./home-layout.js";
+import { listRowKey, type HomeRow } from "./home-layout.js";
+import { validateSource } from "./collections.js";
+import { parseSmartRules, resolveSmartList, type SmartListRules } from "./smart-lists.js";
+import { prisma } from "./prisma.js";
+import { BROWSE_GENRES, type TmdbCollectionFilters } from "../tmdb.js";
 import type { AiProviderConfig } from "./types.js";
 import type { OutboundScope } from "./ssrf.js";
 
@@ -16,6 +21,13 @@ import type { OutboundScope } from "./ssrf.js";
  * The model's answer is never trusted as given. A layout can only reorder, hide,
  * show and rename rows the profile already has (it can't invent a catalog), and
  * a cover can only be artwork TMDB returns for a title the model named.
+ *
+ * A layout may also propose new rows (#1649): smart lists, filled from TMDB
+ * Discover rules built from the request ("a 90s sci-fi row"). The model names
+ * genres, years and keywords in words; this server turns them into TMDB ids and
+ * checks the result as a hand-made Discover source and a hand-made smart list
+ * are checked (`validateSource`, `parseSmartRules`). Nothing is made until the
+ * person confirms: `createProposedRows` checks the rules again and makes them.
  */
 
 export const MAX_INSTRUCTION_LENGTH = 1000;
@@ -23,6 +35,11 @@ export const MAX_INSTRUCTION_LENGTH = 1000;
 export const MAX_SUGGESTED_TITLE = 80;
 const MAX_SUMMARY = 500;
 export const MAX_COVER_FOLDERS = 12;
+/** New rows one suggestion may propose. */
+export const MAX_NEW_ROWS = 3;
+const MAX_KEYWORDS = 3;
+/** The lists API's limit on a list's description. */
+export const MAX_NEW_ROW_DESCRIPTION = 280;
 const PICKS_PER_FOLDER = 3;
 
 export class AiNotConfiguredError extends Error {
@@ -96,6 +113,8 @@ const SOURCE_LABELS: Record<HomeRow["source"], string> = {
   other: "made on the TV",
 };
 
+const GENRE_NAMES = Object.keys(BROWSE_GENRES);
+
 export const buildLayoutPrompt = (rows: HomeRow[], instruction: string): string => {
   const described = rows.map((row) => ({
     key: row.key,
@@ -119,13 +138,19 @@ ${request.slice(0, MAX_INSTRUCTION_LENGTH)}
 """
 
 Rules:
-- Use only the keys above, each at most once, copied exactly. You cannot create rows.
+- Use only the keys above, each at most once, copied exactly.
 - "hidden": true removes a row from Home; false shows it.
 - Only rows with "renamable": true may get a new "title" (at most ${MAX_SUGGESTED_TITLE} characters). Leave "title" out to keep the current name.
-- If the request asks for something these rows can't provide, do what you can and say what's missing in the summary.
+- Only when the request asks for something no row above provides (such as "a 90s sci-fi row"), you may propose up to ${MAX_NEW_ROWS} new rows in "create". Each is filled from TMDB's catalogue by these filters:
+  - "ref": a short name of your own, such as "n1"; put {"key": "new:n1"} in "rows" where it should go.
+  - "title": its name (at most ${MAX_SUGGESTED_TITLE} characters); "mediaType": "movie" or "tv".
+  - Optional: "genres" and "withoutGenres" (only from: ${GENRE_NAMES.join(", ")}), "yearFrom", "yearTo", "keywords" (up to ${MAX_KEYWORDS} plain TMDB keywords, such as "cyberpunk" or "time travel"), "minRating" (0-10), "language" (two-letter original language, such as "ja"), "sort" ("popular", "rating" or "newest").
+  - Give at least one filter. Don't propose a row the rows above already provide.
+  The user confirms new rows before they are made.
+- If the request asks for something you can't do, do what you can and say what's missing in the summary.
 
 Return ONLY a JSON object, no markdown:
-{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}]}`;
+{"summary": "one or two sentences on what you changed", "rows": [{"key": "...", "hidden": false, "title": "optional"}], "create": []}`;
 };
 
 /**
@@ -134,15 +159,25 @@ Return ONLY a JSON object, no markdown:
  * as they were. Unknown keys are dropped; a new name is kept only for a row
  * that can be renamed.
  */
-export const applyLayoutAnswer = (current: HomeRow[], answer: unknown): { rows: HomeRow[]; summary: string } => {
-  const raw = answer as { rows?: unknown; summary?: unknown } | null;
+export const applyLayoutAnswer = (
+  current: HomeRow[],
+  answer: unknown
+): { rows: HomeRow[]; summary: string; placements: Map<string, string | null> } => {
+  const raw = answer as { rows?: unknown; summary?: unknown; create?: unknown } | null;
   if (!raw || !Array.isArray(raw.rows)) throw new AiAnswerError("The AI's answer had no rows in it");
   const byKey = new Map(current.map((row) => [row.key, row]));
   const placed: HomeRow[] = [];
   const seen = new Set<string>();
+  // Where each proposed row (`new:<ref>`) was put: after the row placed before it, or first.
+  const placements = new Map<string, string | null>();
   for (const entry of raw.rows as unknown[]) {
     const item = entry as { key?: unknown; hidden?: unknown; title?: unknown } | null;
     if (typeof item?.key !== "string") continue;
+    if (item.key.startsWith("new:")) {
+      const ref = item.key.slice(4);
+      if (ref && !placements.has(ref)) placements.set(ref, placed.at(-1)?.key ?? null);
+      continue;
+    }
     const row = byKey.get(item.key);
     if (!row || seen.has(row.key)) continue;
     seen.add(row.key);
@@ -153,10 +188,11 @@ export const applyLayoutAnswer = (current: HomeRow[], answer: unknown): { rows: 
     }
     placed.push({ ...row, hidden: typeof item.hidden === "boolean" ? item.hidden : row.hidden, title });
   }
-  if (placed.length === 0) throw new AiAnswerError("The AI's answer named none of this profile's rows");
+  const proposesRows = Array.isArray(raw.create) && raw.create.length > 0;
+  if (placed.length === 0 && !proposesRows) throw new AiAnswerError("The AI's answer named none of this profile's rows");
   const rest = current.filter((row) => !seen.has(row.key));
   const summary = typeof raw.summary === "string" ? raw.summary.trim().slice(0, MAX_SUMMARY) : "";
-  return { rows: [...placed, ...rest], summary };
+  return { rows: [...placed, ...rest], summary, placements };
 };
 
 /**
@@ -179,15 +215,328 @@ export const applyDraft = (current: HomeRow[], draft: { key: string; hidden?: bo
   return [...placed, ...current.filter((row) => !seen.has(row.key))];
 };
 
+export type LayoutSuggestion = { rows: HomeRow[]; summary: string; newRows: ProposedRow[] };
+
 export const suggestHomeLayout = async (
   profileId: string,
   rows: HomeRow[],
   instruction: string
-): Promise<{ rows: HomeRow[]; summary: string }> => {
+): Promise<LayoutSuggestion> => {
   const { config, scope } = await providerFor(profileId);
-  // About 40 tokens a row plus room for the summary.
-  const content = await callAiProvider(config, scope, buildLayoutPrompt(rows, instruction), 600 + rows.length * 40);
-  return applyLayoutAnswer(rows, extractJson(content, "{"));
+  // About 40 tokens a row, room for the summary and for up to three new rows.
+  const content = await callAiProvider(config, scope, buildLayoutPrompt(rows, instruction), 900 + rows.length * 40);
+  const answer = extractJson(content, "{");
+  const applied = applyLayoutAnswer(rows, answer);
+  const drafts = readProposedRows(answer, applied.placements, applied.rows);
+  if (drafts.length === 0) return { rows: applied.rows, summary: applied.summary, newRows: [] };
+
+  let tmdb: Awaited<ReturnType<typeof getTmdb>> | null = null;
+  try {
+    tmdb = await getTmdb();
+  } catch (error) {
+    if (!isTmdbNotConfiguredError(error)) throw error;
+  }
+  if (!tmdb) {
+    return { ...applied, newRows: [], summary: joinSummary(applied.summary, "New rows need a TMDB key, so none were proposed.") };
+  }
+  const outcomes = await Promise.all(drafts.map((draft) => resolveProposedRow(draft, tmdb)));
+  const newRows = outcomes.filter((o): o is ProposedRow => typeof o !== "string");
+  const problems = outcomes.filter((o): o is string => typeof o === "string");
+  return { rows: applied.rows, summary: joinSummary(applied.summary, ...problems), newRows };
+};
+
+const joinSummary = (...parts: string[]): string =>
+  parts.map((part) => part.trim()).filter(Boolean).join(" ").slice(0, MAX_SUMMARY + 400);
+
+// ─── New rows (#1649) ───
+
+/** A new row the person can choose to make: a smart list, placed after `afterKey` (first when null). */
+export type ProposedRow = {
+  /** The model's name for it, unique within one suggestion. */
+  ref: string;
+  title: string;
+  /** What it holds, in words, for the page's "will create" line and the list's description. */
+  description: string;
+  rules: SmartListRules;
+  afterKey: string | null;
+};
+
+type SortChoice = "popular" | "rating" | "newest";
+
+/** A proposed row as the model described it, before its keywords are looked up. */
+export type ProposedRowDraft = {
+  ref: string;
+  title: string;
+  mediaType: "MOVIE" | "TV";
+  genres: string[];
+  withoutGenres: string[];
+  yearFrom: number | null;
+  yearTo: number | null;
+  keywords: string[];
+  minRating: number | null;
+  language: string | null;
+  sort: SortChoice;
+  afterKey: string | null;
+};
+
+const MIN_YEAR = 1870;
+const MAX_YEAR = 2100;
+
+// Names a model is likely to use for genres that BROWSE_GENRES files under another name.
+const GENRE_ALIASES: Record<string, string> = {
+  "science fiction": "Sci-Fi",
+  "sci fi": "Sci-Fi",
+  scifi: "Sci-Fi",
+  "sci-fi & fantasy": "Sci-Fi",
+  "action & adventure": "Action",
+  documentaries: "Documentary",
+  "war & politics": "War",
+  musical: "Music",
+};
+
+const genreName = (raw: string): string | null => {
+  const wanted = raw.trim().toLowerCase();
+  if (GENRE_ALIASES[wanted]) return GENRE_ALIASES[wanted];
+  return GENRE_NAMES.find((name) => name.toLowerCase() === wanted) ?? null;
+};
+
+const stringList = (value: unknown, max: number): string[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string" && v.trim().length > 0).map((v) => v.trim().slice(0, 100)).slice(0, max)
+    : [];
+
+const yearOf = (value: unknown): number | null =>
+  Number.isInteger(value) && (value as number) >= MIN_YEAR && (value as number) <= MAX_YEAR ? (value as number) : null;
+
+/**
+ * The model's `create` entries, read loosely and cut to what can be made: at
+ * most three, each with a title and a media type, placed where `rows` put
+ * `new:<ref>` (after the last row when it wasn't placed). Not yet checked as a
+ * source: `resolveProposedRow` does that once its keywords are looked up.
+ */
+export const readProposedRows = (
+  answer: unknown,
+  placements: Map<string, string | null>,
+  rows: HomeRow[]
+): ProposedRowDraft[] => {
+  const create = (answer as { create?: unknown } | null)?.create;
+  if (!Array.isArray(create)) return [];
+  const refs = new Set<string>();
+  const drafts: ProposedRowDraft[] = [];
+  for (const [index, entry] of (create as unknown[]).entries()) {
+    if (drafts.length >= MAX_NEW_ROWS) break;
+    const item = entry as Record<string, unknown> | null;
+    if (!item || typeof item !== "object") continue;
+    const title = typeof item.title === "string" ? item.title.trim().slice(0, MAX_SUGGESTED_TITLE) : "";
+    const media = typeof item.mediaType === "string" ? item.mediaType.toLowerCase() : "";
+    const mediaType = media === "movie" || media === "movies" ? "MOVIE" : media === "tv" || media === "series" || media === "show" ? "TV" : null;
+    if (!title || !mediaType) continue;
+    const ref = typeof item.ref === "string" && item.ref.trim() ? item.ref.trim().slice(0, 40) : `#${index}`;
+    if (refs.has(ref)) continue;
+    refs.add(ref);
+    let yearFrom = yearOf(item.yearFrom);
+    let yearTo = yearOf(item.yearTo);
+    if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) [yearFrom, yearTo] = [yearTo, yearFrom];
+    const rating = typeof item.minRating === "number" && Number.isFinite(item.minRating) ? Math.min(10, Math.max(0, item.minRating)) : null;
+    const language = typeof item.language === "string" && /^[a-z]{2}$/i.test(item.language.trim()) ? item.language.trim().toLowerCase() : null;
+    const sort: SortChoice = item.sort === "rating" || item.sort === "newest" ? item.sort : "popular";
+    drafts.push({
+      ref,
+      title,
+      mediaType,
+      genres: stringList(item.genres, 5),
+      withoutGenres: stringList(item.withoutGenres, 5),
+      yearFrom,
+      yearTo,
+      keywords: stringList(item.keywords, MAX_KEYWORDS),
+      minRating: rating && rating > 0 ? rating : null,
+      language,
+      sort,
+      afterKey: placements.has(ref) ? placements.get(ref)! : (rows.at(-1)?.key ?? null),
+    });
+  }
+  return drafts;
+};
+
+type KeywordSearch = { searchEntities: (kind: "keyword", query: string) => Promise<{ id: number; name: string }[]> };
+
+const genreIds = (names: string[], mediaType: "MOVIE" | "TV"): { ids: number[]; names: string[] } | string => {
+  const media = mediaType === "MOVIE" ? "movie" : "tv";
+  const ids: number[] = [];
+  const known: string[] = [];
+  for (const raw of names) {
+    const name = genreName(raw);
+    if (!name) return `TMDB has no “${raw}” genre`;
+    const id = BROWSE_GENRES[name]?.[media];
+    if (id === undefined) return `TMDB has no ${name} genre for ${mediaType === "MOVIE" ? "films" : "shows"}`;
+    if (!ids.includes(id)) ids.push(id);
+    if (!known.includes(name)) known.push(name);
+  }
+  return { ids, names: known };
+};
+
+const describeRow = (
+  draft: ProposedRowDraft,
+  genres: string[],
+  withoutGenres: string[],
+  keywords: string[]
+): string => {
+  const parts = [draft.mediaType === "MOVIE" ? "Films" : "Shows"];
+  if (genres.length > 0) parts.push(genres.join(" & "));
+  if (withoutGenres.length > 0) parts.push(`not ${withoutGenres.join(" or ")}`);
+  if (draft.yearFrom !== null && draft.yearTo !== null) {
+    parts.push(draft.yearFrom === draft.yearTo ? String(draft.yearFrom) : `${draft.yearFrom}–${draft.yearTo}`);
+  } else if (draft.yearFrom !== null) parts.push(`from ${draft.yearFrom}`);
+  else if (draft.yearTo !== null) parts.push(`up to ${draft.yearTo}`);
+  if (keywords.length > 0) parts.push(`about ${keywords.join(", ")}`);
+  if (draft.minRating !== null) parts.push(`rated ${draft.minRating}+`);
+  if (draft.language) parts.push(`in ${draft.language.toUpperCase()}`);
+  parts.push(draft.sort === "rating" ? "highest rated first" : draft.sort === "newest" ? "newest first" : "most popular first");
+  return parts.join(" · ").slice(0, MAX_NEW_ROW_DESCRIPTION);
+};
+
+/**
+ * Rules for a new row, checked exactly as a hand-made one is: as a Home
+ * folder's TMDB Discover source (`validateSource`) and as a smart list's rules
+ * (`parseSmartRules`). A row with no filter at all would be TMDB's whole
+ * catalogue, which isn't what anyone asked for, so it is refused too.
+ * Returns the rules as they will be saved, or why they can't be.
+ */
+export const checkProposedRules = (rules: unknown): SmartListRules | string => {
+  const raw = rules as { mediaType?: unknown; sortBy?: unknown; filters?: unknown } | null;
+  const invalid = validateSource(
+    { provider: "tmdb", tmdbSourceType: "DISCOVER", mediaType: raw?.mediaType, sortBy: raw?.sortBy, filters: raw?.filters },
+    "rules"
+  );
+  if (invalid) return invalid;
+  const parsed = parseSmartRules(rules);
+  if (typeof parsed === "string") return parsed;
+  if (!parsed.filters) return "A new row needs at least one filter";
+  return parsed;
+};
+
+/**
+ * A draft as rules TMDB can run: genre names as TMDB's ids for the media type,
+ * keywords looked up on TMDB (an exact name first, else TMDB's best match).
+ * Returns a sentence for the summary instead when it can't be made, such as a
+ * genre TMDB doesn't have for shows.
+ */
+export const resolveProposedRow = async (draft: ProposedRowDraft, tmdb: KeywordSearch): Promise<ProposedRow | string> => {
+  const cant = (why: string) => `Couldn't propose “${draft.title}”: ${why}.`;
+  const genres = genreIds(draft.genres, draft.mediaType);
+  if (typeof genres === "string") return cant(genres);
+  const without = genreIds(draft.withoutGenres, draft.mediaType);
+  if (typeof without === "string") return cant(without);
+
+  const keywordIds: number[] = [];
+  const keywordNames: string[] = [];
+  for (const keyword of draft.keywords) {
+    let found: { id: number; name: string }[];
+    try {
+      found = await tmdb.searchEntities("keyword", keyword);
+    } catch {
+      return cant("TMDB didn't answer a keyword lookup; try again");
+    }
+    const match = found.find((k) => k.name.toLowerCase() === keyword.toLowerCase()) ?? found[0];
+    if (match && !keywordIds.includes(match.id)) {
+      keywordIds.push(match.id);
+      keywordNames.push(match.name);
+    }
+  }
+  if (draft.keywords.length > 0 && keywordIds.length === 0) return cant(`TMDB has no keyword like “${draft.keywords.join("”, “")}”`);
+
+  const filters: TmdbCollectionFilters = {};
+  // A comma asks TMDB for every genre named; a bar for any of the keywords.
+  if (genres.ids.length > 0) filters.withGenres = genres.ids.join(",");
+  if (without.ids.length > 0) filters.withoutGenres = without.ids.join(",");
+  if (draft.yearFrom !== null) filters.releaseDateGte = `${draft.yearFrom}-01-01`;
+  if (draft.yearTo !== null) filters.releaseDateLte = `${draft.yearTo}-12-31`;
+  if (keywordIds.length > 0) filters.withKeywords = keywordIds.join("|");
+  if (draft.minRating !== null) filters.voteAverageGte = draft.minRating;
+  if (draft.language) filters.withOriginalLanguage = draft.language;
+  // Sorted by rating, a title two people rated 10 would come first.
+  if (draft.sort === "rating" || draft.minRating !== null) filters.voteCountGte = 200;
+  const sortBy =
+    draft.sort === "rating"
+      ? "vote_average.desc"
+      : draft.sort === "newest"
+        ? draft.mediaType === "MOVIE" ? "primary_release_date.desc" : "first_air_date.desc"
+        : "popularity.desc";
+  // Newest first with no upper year would start with titles not out yet.
+  if (draft.sort === "newest" && filters.releaseDateLte === undefined) {
+    filters.releaseDateLte = new Date().toISOString().slice(0, 10);
+  }
+
+  const rules = checkProposedRules({ mediaType: draft.mediaType, sortBy, filters });
+  if (typeof rules === "string") return cant(rules);
+  return {
+    ref: draft.ref,
+    title: draft.title,
+    description: describeRow(draft, genres.names, without.names, keywordNames),
+    rules,
+    afterKey: draft.afterKey,
+  };
+};
+
+/** A row the person confirmed, as the page sends it back. */
+export type NewRowRequest = { title: string; description?: string; rules: unknown };
+
+/** One of the confirmed rows can't be made as sent. */
+export class NewRowError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NewRowError";
+  }
+}
+
+/**
+ * Makes the rows the person confirmed as smart lists on the profile, each
+ * checked again first (the page could send anything), and fills them from
+ * TMDB before answering, as making a smart list by hand does. Every row is
+ * checked before any is made. Returns them as Home rows, in the order asked.
+ */
+export const createProposedRows = async (
+  profileId: string,
+  requested: NewRowRequest[],
+  logger: FastifyBaseLogger
+): Promise<HomeRow[]> => {
+  const checked = requested.map((row, index) => {
+    const title = row.title.trim().slice(0, MAX_SUGGESTED_TITLE);
+    if (!title) throw new NewRowError(`rows[${index}] needs a title`);
+    const rules = checkProposedRules(row.rules);
+    if (typeof rules === "string") throw new NewRowError(`rows[${index}]: ${rules}`);
+    const description = row.description?.trim().slice(0, MAX_NEW_ROW_DESCRIPTION) || null;
+    return { title, rules, description };
+  });
+  // Without a key a smart list could never fill: refused before anything is made.
+  await getTmdb();
+
+  const lists = await prisma.$transaction(
+    checked.map(({ title, rules, description }) =>
+      prisma.list.create({
+        data: { name: title, kind: ListKind.smart, profileId, description, rules },
+        select: { id: true, name: true },
+      })
+    )
+  );
+  // A failure still keeps the list: its first read tries again, as for a hand-made one.
+  await Promise.all(
+    lists.map((list) =>
+      resolveSmartList(list.id, logger).catch((error: unknown) =>
+        logger.warn({ err: error, listId: list.id }, "Resolving a new smart list from the Home assistant failed; its first read retries")
+      )
+    )
+  );
+  return lists.map((list) => ({
+    key: listRowKey(list.id),
+    title: list.name,
+    defaultTitle: list.name,
+    hidden: false,
+    source: "list",
+    addonName: null,
+    type: null,
+    available: true,
+  }));
 };
 
 // ─── Folder covers ───

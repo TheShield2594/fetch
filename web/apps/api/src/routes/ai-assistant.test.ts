@@ -8,6 +8,7 @@ const getProfileDocument = vi.fn();
 const loadHomeRowContext = vi.fn();
 const suggestHomeLayout = vi.fn();
 const suggestFolderCovers = vi.fn();
+const createProposedRows = vi.fn();
 let helping = false;
 
 vi.mock("../lib/profile.js", () => ({
@@ -26,6 +27,7 @@ vi.mock("../lib/ai-assistant.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/ai-assistant.js")>()),
   suggestHomeLayout: (...a: unknown[]) => suggestHomeLayout(...a),
   suggestFolderCovers: (...a: unknown[]) => suggestFolderCovers(...a),
+  createProposedRows: (...a: unknown[]) => createProposedRows(...a),
 }));
 
 const buildApp = () => buildRouteApp(() => import("./ai-assistant.js"), {}, { kind: "session" } as never);
@@ -137,5 +139,45 @@ describe("POST /profiles/:id/collections/cover-suggestions", () => {
     const folders = Array.from({ length: 13 }, (_, i) => ({ id: `f${i}`, title: "T" }));
     const res = await app.inject({ method: "POST", url: coversUrl, payload: { folders } });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("POST /profiles/:id/home-layout/assistant/rows", () => {
+  const rowsUrl = `/profiles/${PROFILE_ID}/home-layout/assistant/rows`;
+  const rules = { mediaType: "MOVIE", filters: { withGenres: "878" } };
+
+  it("makes the confirmed rows on the profile and answers with them as Home rows", async () => {
+    const made = [{ key: "list:x", title: "90s Sci-Fi", defaultTitle: "90s Sci-Fi", hidden: false, source: "list", addonName: null, type: null, available: true }];
+    createProposedRows.mockResolvedValue(made);
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: rowsUrl, payload: { rows: [{ title: "90s Sci-Fi", rules }] } });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ rows: made });
+    expect(createProposedRows.mock.calls[0]!.slice(0, 2)).toEqual([PROFILE_ID, [{ title: "90s Sci-Fi", rules }]]);
+  });
+
+  it("says why a row can't be made", async () => {
+    const { NewRowError } = await import("../lib/ai-assistant.js");
+    createProposedRows.mockRejectedValue(new NewRowError("rows[0]: A new row needs at least one filter"));
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: rowsUrl, payload: { rows: [{ title: "x", rules: { mediaType: "MOVIE" } }] } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "rows[0]: A new row needs at least one filter", code: "invalid_row" });
+  });
+
+  it("makes at most three rows at once, each with a title and rules", async () => {
+    const app = await buildApp();
+    const four = Array.from({ length: 4 }, () => ({ title: "x", rules }));
+    expect((await app.inject({ method: "POST", url: rowsUrl, payload: { rows: four } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: rowsUrl, payload: { rows: [{ title: "x" }] } })).statusCode).toBe(400);
+    expect(createProposedRows).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone helping from another account", async () => {
+    helping = true;
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: rowsUrl, payload: { rows: [{ title: "x", rules }] } });
+    expect(res.statusCode).toBe(403);
+    expect(createProposedRows).not.toHaveBeenCalled();
   });
 });

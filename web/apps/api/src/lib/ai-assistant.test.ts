@@ -14,16 +14,44 @@ vi.mock("./integration-owner.js", () => ({
   accountOwnerForProfile: (...a: unknown[]) => accountOwnerForProfile(...a),
   outboundScopeForOwner: async () => ({ allowPrivate: false }),
 }));
-vi.mock("./tmdb-client.js", () => ({ getTmdb: async () => ({ searchArtwork: (...a: unknown[]) => search(...a) }) }));
+const searchEntities = vi.fn();
+let tmdbConfigured = true;
+vi.mock("./tmdb-client.js", () => ({
+  getTmdb: async () => {
+    if (!tmdbConfigured) {
+      const { TmdbNotConfiguredError } = await import("./tmdb-errors.js");
+      throw new TmdbNotConfiguredError();
+    }
+    return { searchArtwork: (...a: unknown[]) => search(...a), searchEntities: (...a: unknown[]) => searchEntities(...a) };
+  },
+}));
+const listCreate = vi.fn();
+const transaction = vi.fn();
+vi.mock("./prisma.js", () => ({
+  prisma: {
+    list: { create: (...a: unknown[]) => listCreate(...a) },
+    $transaction: (...a: unknown[]) => transaction(...a),
+  },
+}));
+const resolveSmartList = vi.fn();
+vi.mock("./smart-lists.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./smart-lists.js")>()),
+  resolveSmartList: (...a: unknown[]) => resolveSmartList(...a),
+}));
 
 const {
   AiAnswerError,
   AiNotConfiguredError,
   ArtworkLookupError,
+  NewRowError,
   applyDraft,
   applyLayoutAnswer,
   buildLayoutPrompt,
+  checkProposedRules,
+  createProposedRows,
   extractJson,
+  readProposedRows,
+  resolveProposedRow,
   readCoverAnswer,
   suggestFolderCovers,
   suggestHomeLayout,
@@ -50,6 +78,7 @@ const ROWS: HomeRow[] = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tmdbConfigured = true;
   accountOwnerForProfile.mockResolvedValue("owner-1");
   getAiConfig.mockResolvedValue({ url: "https://ai.example/v1", headers: {}, payload: { model: "m" } });
 });
@@ -235,5 +264,187 @@ describe("folder covers", () => {
     });
     const covers = await suggestFolderCovers("p1", [FOLDERS[0]!], null);
     expect(covers[0]!.candidates.map((c) => c.name)).toEqual(["B"]);
+  });
+});
+
+describe("new rows (#1649)", () => {
+  const log = { warn: vi.fn(), info: vi.fn() } as never;
+  const draft = (over: Record<string, unknown> = {}) => ({
+    ref: "n1",
+    title: "90s Sci-Fi",
+    mediaType: "MOVIE" as const,
+    genres: ["Science Fiction"],
+    withoutGenres: [],
+    yearFrom: 1990,
+    yearTo: 1999,
+    keywords: [],
+    minRating: null,
+    language: null,
+    sort: "popular" as const,
+    afterKey: null,
+    ...over,
+  });
+
+  it("places a proposed row after the row the model put before it, and at the end when it wasn't placed", () => {
+    const answer = {
+      rows: [{ key: "builtin:continue_watching" }, { key: "new:n1" }, { key: "list:l1" }],
+      create: [
+        { ref: "n1", title: "90s Sci-Fi", mediaType: "movie", genres: ["Sci-Fi"], yearFrom: 1999, yearTo: 1990 },
+        { ref: "n2", title: "Anime", mediaType: "tv", language: "JA", sort: "rating" },
+      ],
+    };
+    const applied = applyLayoutAnswer(ROWS, answer);
+    const drafts = readProposedRows(answer, applied.placements, applied.rows);
+    expect(drafts.map((d) => [d.ref, d.afterKey])).toEqual([
+      ["n1", "builtin:continue_watching"],
+      ["n2", applied.rows.at(-1)!.key],
+    ]);
+    // Years given the wrong way round are swapped; the language is TMDB's lowercase code.
+    expect(drafts[0]).toMatchObject({ yearFrom: 1990, yearTo: 1999, mediaType: "MOVIE" });
+    expect(drafts[1]).toMatchObject({ mediaType: "TV", language: "ja", sort: "rating" });
+    // The placeholder never becomes a row of the layout.
+    expect(applied.rows.some((r) => r.key.startsWith("new:"))).toBe(false);
+  });
+
+  it("proposes at most three rows, each with a title and a media type", () => {
+    const create = [
+      { title: "No type" },
+      { title: "", mediaType: "movie" },
+      ...[1, 2, 3, 4].map((n) => ({ ref: `r${n}`, title: `Row ${n}`, mediaType: "movie", genres: ["Drama"] })),
+    ];
+    const drafts = readProposedRows({ rows: [], create }, new Map(), ROWS);
+    expect(drafts.map((d) => d.title)).toEqual(["Row 1", "Row 2", "Row 3"]);
+  });
+
+  it("accepts an answer that only proposes rows", () => {
+    const applied = applyLayoutAnswer(ROWS, { rows: [{ key: "new:n1" }], create: [{ ref: "n1", title: "x", mediaType: "movie" }] });
+    expect(applied.rows).toEqual(ROWS);
+    expect(applied.placements.get("n1")).toBeNull();
+  });
+
+  it("turns genre names, years and keywords into a Discover source", async () => {
+    searchEntities.mockResolvedValue([{ id: 7, name: "Cyberpunk Noir" }, { id: 12190, name: "cyberpunk" }]);
+    const row = await resolveProposedRow(draft({ keywords: ["Cyberpunk"] }), { searchEntities });
+    expect(row).toEqual({
+      ref: "n1",
+      title: "90s Sci-Fi",
+      afterKey: null,
+      description: "Films · Sci-Fi · 1990–1999 · about cyberpunk · most popular first",
+      rules: {
+        mediaType: "MOVIE",
+        sortBy: "popularity.desc",
+        filters: { withGenres: "878", releaseDateGte: "1990-01-01", releaseDateLte: "1999-12-31", withKeywords: "12190" },
+      },
+    });
+    expect(searchEntities).toHaveBeenCalledWith("keyword", "Cyberpunk");
+  });
+
+  it("uses the show genre ids for shows, and says when TMDB has no such genre", async () => {
+    const shows = await resolveProposedRow(draft({ mediaType: "TV", genres: ["Sci-Fi", "Fantasy"], sort: "newest" }), { searchEntities });
+    expect(typeof shows !== "string" && shows.rules).toMatchObject({
+      sortBy: "first_air_date.desc",
+      filters: { withGenres: "10765" },
+    });
+    expect(await resolveProposedRow(draft({ mediaType: "TV", genres: ["Horror"] }), { searchEntities })).toMatch(/no Horror genre for shows/);
+    expect(await resolveProposedRow(draft({ genres: ["Spaghetti"] }), { searchEntities })).toMatch(/no “Spaghetti” genre/);
+  });
+
+  it("asks for enough votes when sorting by rating", async () => {
+    const row = await resolveProposedRow(draft({ sort: "rating", minRating: 7 }), { searchEntities });
+    expect(typeof row !== "string" && row.rules.filters).toMatchObject({ voteAverageGte: 7, voteCountGte: 200 });
+    expect(typeof row !== "string" && row.rules.sortBy).toBe("vote_average.desc");
+  });
+
+  it("refuses a row with no filter, or whose keywords TMDB doesn't know", async () => {
+    expect(await resolveProposedRow(draft({ genres: [], yearFrom: null, yearTo: null }), { searchEntities })).toMatch(/at least one filter/);
+    searchEntities.mockResolvedValue([]);
+    expect(await resolveProposedRow(draft({ keywords: ["qwzx"] }), { searchEntities })).toMatch(/no keyword like/);
+  });
+
+  it("checks rules as a hand-made Discover source and smart list are checked", () => {
+    expect(checkProposedRules({ mediaType: "MOVIE", filters: { withGenres: "878" } })).toEqual({ mediaType: "MOVIE", filters: { withGenres: "878" } });
+    // validateSource: filters must be an object.
+    expect(checkProposedRules({ mediaType: "MOVIE", filters: "878" })).toMatch(/filters must be an object/);
+    // parseSmartRules: a media type and TMDB's sort keys.
+    expect(checkProposedRules({ mediaType: "PODCAST", filters: { withGenres: "1" } })).toMatch(/MOVIE or TV/);
+    expect(checkProposedRules({ mediaType: "TV", sortBy: "drop table", filters: { withGenres: "1" } })).toMatch(/sortBy/);
+    expect(checkProposedRules({ mediaType: "TV", filters: { voteAverageGte: "high" } })).toMatch(/must be a number/);
+  });
+
+  it("suggests new rows alongside the layout, and names the ones it couldn't make", async () => {
+    callAiProvider.mockResolvedValue(
+      JSON.stringify({
+        summary: "Added a 90s sci-fi row.",
+        rows: [{ key: "builtin:continue_watching" }, { key: "new:a" }],
+        create: [
+          { ref: "a", title: "90s Sci-Fi", mediaType: "movie", genres: ["Sci-Fi"], yearFrom: 1990, yearTo: 1999 },
+          { ref: "b", title: "Scary shows", mediaType: "tv", genres: ["Horror"] },
+        ],
+      })
+    );
+    const result = await suggestHomeLayout("p1", ROWS, "a 90s sci-fi row");
+    expect(result.newRows.map((r) => [r.title, r.afterKey])).toEqual([["90s Sci-Fi", "builtin:continue_watching"]]);
+    expect(result.summary).toMatch(/^Added a 90s sci-fi row\. Couldn't propose “Scary shows”/);
+  });
+
+  it("proposes no rows without a TMDB key, and says so", async () => {
+    tmdbConfigured = false;
+    callAiProvider.mockResolvedValue(
+      JSON.stringify({ summary: "ok", rows: [{ key: "list:l1" }], create: [{ ref: "a", title: "x", mediaType: "movie", genres: ["Drama"] }] })
+    );
+    const result = await suggestHomeLayout("p1", ROWS, "");
+    expect(result.newRows).toEqual([]);
+    expect(result.summary).toMatch(/need a TMDB key/);
+  });
+
+  describe("createProposedRows", () => {
+    beforeEach(() => {
+      let n = 0;
+      listCreate.mockImplementation((args: { data: { name: string } }) => ({ id: `id-${++n}`, name: args.data.name }));
+      transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
+      resolveSmartList.mockResolvedValue(undefined);
+    });
+
+    it("makes each confirmed row a smart list on the profile, filled before answering", async () => {
+      const rows = await createProposedRows(
+        "p1",
+        [{ title: " 90s Sci-Fi ", description: "Films · Sci-Fi", rules: { mediaType: "MOVIE", filters: { withGenres: "878" } } }],
+        log
+      );
+      expect(listCreate).toHaveBeenCalledWith({
+        data: { name: "90s Sci-Fi", kind: "smart", profileId: "p1", description: "Films · Sci-Fi", rules: { mediaType: "MOVIE", filters: { withGenres: "878" } } },
+        select: { id: true, name: true },
+      });
+      expect(resolveSmartList).toHaveBeenCalledWith("id-1", log);
+      expect(rows).toEqual([
+        { key: "list:id-1", title: "90s Sci-Fi", defaultTitle: "90s Sci-Fi", hidden: false, source: "list", addonName: null, type: null, available: true },
+      ]);
+    });
+
+    it("checks every row again before making any", async () => {
+      await expect(
+        createProposedRows(
+          "p1",
+          [
+            { title: "Fine", rules: { mediaType: "MOVIE", filters: { withGenres: "878" } } },
+            { title: "Everything", rules: { mediaType: "MOVIE" } },
+          ],
+          log
+        )
+      ).rejects.toBeInstanceOf(NewRowError);
+      expect(listCreate).not.toHaveBeenCalled();
+    });
+
+    it("keeps a list whose first fill failed: its first read tries again", async () => {
+      resolveSmartList.mockRejectedValue(new Error("TMDB down"));
+      const rows = await createProposedRows("p1", [{ title: "x", rules: { mediaType: "TV", filters: { withGenres: "16" } } }], log);
+      expect(rows).toHaveLength(1);
+    });
+
+    it("makes nothing without a TMDB key", async () => {
+      tmdbConfigured = false;
+      await expect(createProposedRows("p1", [{ title: "x", rules: { mediaType: "TV", filters: { withGenres: "16" } } }], log)).rejects.toThrow();
+      expect(listCreate).not.toHaveBeenCalled();
+    });
   });
 });

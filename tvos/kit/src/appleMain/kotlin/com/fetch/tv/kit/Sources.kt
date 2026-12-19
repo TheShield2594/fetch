@@ -33,6 +33,20 @@ internal fun chipsFor(descriptor: StreamDescriptor): List<String> =
     descriptor.summaryLabels() + listOfNotNull("Cached".takeIf { descriptor.isDebridCached })
 
 /**
+ * What a one-line spec names for [descriptor] ("4K · DV · HDR10 · TrueHD Atmos"), as the Android
+ * TV's `specLineLabels`: its labels without the codec, the source and the size, so the sound is
+ * never cut off by them.
+ */
+internal fun specLabelsFor(descriptor: StreamDescriptor): List<String> {
+    val left = setOfNotNull(
+        descriptor.videoCodec.label.takeIf { it.isNotEmpty() },
+        descriptor.source.label.takeIf { it.isNotEmpty() },
+        descriptor.sizeBytes?.let(StreamDescriptor::formatSize)
+    )
+    return descriptor.summaryLabels().filterNot { it in left }
+}
+
+/**
  * [answers] in one list, best first by [rules] on [device]: what auto-play would pick at the
  * top, sources the rules rule out after it, and links Fetch can't open last.
  */

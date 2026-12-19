@@ -2404,7 +2404,7 @@ class FetchKit internal constructor(
      */
     private fun rememberBestMatch(slot: Int, owner: String, type: String, videoId: String, best: StreamSummary?) {
         if (best?.url == null || bestMatchOwner(slot) != owner) return
-        val pick = BestMatchPick(best.chips.filter { it != CACHED_CHIP }.take(4), CACHED_CHIP in best.chips, now())
+        val pick = BestMatchPick(best.specLabels, CACHED_CHIP in best.chips, now())
         val merged = ReadyRules.merge(bestMatchPicks(slot), ReadyRules.key(type, videoId), pick) ?: return
         files.write(DeviceProfile.folderOf(slot) + BEST_MATCH_FILE, ReadyRules.encode(merged, owner))
     }
@@ -2486,7 +2486,7 @@ class FetchKit internal constructor(
         // The source count is the Android TV's: every source the addons gave, ruled out or not.
         fun summary(best: StreamSummary?, isFinal: Boolean, answers: List<AddonStreams>) = BestMatchPreviewSummary(
             videoId,
-            best?.chips?.filter { it != CACHED_CHIP }?.take(4).orEmpty(),
+            best?.specLabels.orEmpty(),
             best?.chips?.contains(CACHED_CHIP) == true,
             hasPick = best != null,
             isFinal = isFinal,
@@ -5105,6 +5105,7 @@ internal fun Stream.playableUrl(): String? = url?.takeIf { it.startsWith("http:/
 
 internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = emptyList(), addonId: String? = null): StreamSummary {
     val playable = playableUrl()
+    val descriptor = StreamTitleParser.parse(this)
     val reason = when {
         playable != null -> null
         infoHash != null -> "Torrent: needs a debrid addon"
@@ -5118,13 +5119,14 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
         detail = listOfNotNull(title, description).joinToString("\n").trim(),
         url = playable,
         unplayableReason = reason,
-        chips = chipsFor(StreamTitleParser.parse(this)),
+        chips = chipsFor(descriptor),
         badges = badgesFor(this, badgeFilters),
         sizeBadge = streamSizeBadgeLabel(behaviorHints?.videoSize),
         addonLogo = addonLogo?.takeIf { it.isNotBlank() },
         audioDelayMs = behaviorHints?.audioDelayMs ?: 0,
         stream = this,
-        addonId = addonId
+        addonId = addonId,
+        specLabels = specLabelsFor(descriptor)
     )
 }
 

@@ -188,7 +188,8 @@ final class AddonStore: ObservableObject {
             phase = .choosingProfile
             return
         }
-        // Nothing of the last profile shows while this one loads.
+        // Nothing of the last profile shows while this one loads, and it opens on Home.
+        tab = .home
         addons = []
         continueWatching = []
         phase = .loading

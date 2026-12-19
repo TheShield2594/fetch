@@ -195,7 +195,9 @@ class StreamSummary(
     /** The addon's stream, kept for [FetchKit.rankSources]. */
     internal val stream: Stream? = null,
     /** The id of the installed addon that gave it; null for media servers. Kept with a reused link. */
-    internal val addonId: String? = null
+    internal val addonId: String? = null,
+    /** [chips] for a one-line spec: no codec, source, size or "Cached" ([specLabelsFor]). */
+    internal val specLabels: List<String> = emptyList()
 )
 
 /**

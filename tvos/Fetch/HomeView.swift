@@ -35,6 +35,8 @@ struct HomeView: View {
     /// A Simple profile's Watchlist row, and whether it has been read.
     @State private var simpleWatchlist: [MetaSummary] = []
     @State private var simpleWatchlistLoaded = false
+    /// Goes up with each Watchlist read; only the newest one's answer is kept.
+    @State private var simpleWatchlistRead = 0
 
     /// The Android TV's `SIMPLE_HOME_CARD_SCALE` (1.4) on the usual 220-point card.
     private static let simpleCardWidth: CGFloat = 308
@@ -236,14 +238,17 @@ struct HomeView: View {
     }
 
     /// The Watchlist row fails quietly: what was read last stays, and "Nothing here yet" waits
-    /// for a read that worked.
+    /// for a read that worked. A read that ends after a newer one started is dropped, so an older
+    /// list never comes back over the one read after a title-page change.
     private func loadSimpleWatchlist() async {
+        simpleWatchlistRead += 1
+        let read = simpleWatchlistRead
         guard store.phase == .ready, store.isSimple else {
             simpleWatchlist = []
             simpleWatchlistLoaded = false
             return
         }
-        guard let loaded = try? await store.kit.loadSimpleWatchlist() else { return }
+        guard let loaded = try? await store.kit.loadSimpleWatchlist(), read == simpleWatchlistRead else { return }
         simpleWatchlist = loaded
         simpleWatchlistLoaded = true
     }

@@ -28,6 +28,17 @@ final class AddonStore: ObservableObject {
     /// Bumped each time the app comes back to the foreground with a profile open: what the website
     /// doesn't version for the sync (the profile's collections) is read again then.
     @Published private(set) var resumeCount = 0
+    /// The tab on screen.
+    @Published var tab: AppTab = .home
+    /// Goes up each time a screen asks for Home itself ([goHome]): Home's tab closes what it has open.
+    @Published private(set) var homeRequests = 0
+
+    /// Home's tab, with nothing open over Home: where a Simple profile goes back to from the
+    /// player, as on the Android TV.
+    func goHome() {
+        tab = .home
+        homeRequests += 1
+    }
     @Published private(set) var profiles: [ProfileSummary] = []
     @Published private(set) var currentSlot: Int32 = 1
     @Published private(set) var isPaired = false

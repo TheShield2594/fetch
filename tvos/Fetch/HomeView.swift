@@ -100,12 +100,16 @@ struct HomeView: View {
             // A folder open from the website's collections closes with the sign-out.
             if !paired { path = NavigationPath() }
         }
+        // Home asked for itself (a Simple profile back from the player): nothing stays open over it.
+        .onChange(of: store.homeRequests) { _, _ in path = NavigationPath() }
         .onAppear {
             onScreen = true
             store.refreshProgress()
             // A title added on its page shows here on the way back (the kit keeps what it read).
             Task { await loadTrakt() }
             Task { await loadMdbList() }
+            // And on a Simple Home, in its Watchlist row (a failed read keeps the row as it was).
+            if store.isSimple { Task { await loadSimpleWatchlist() } }
         }
     }
 

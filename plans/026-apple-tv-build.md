@@ -910,11 +910,15 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
   else MDBList's, else the website's) on cards 1.4 times the size, with no hero, Spotlight,
   filter, catalogs or collections, and "Nothing here yet" when both are empty. Play shows
   "Getting it ready…" and starts the last link or Best match's pick (after every addon answered
-  or the auto-play timeout), with no sources list; leaving the player goes back to the title's
-  page. The player follows the shared `PlayerExtrasSettings.forSimpleProfile` (next episode
-  always on, the next source on failure, no "Are you still watching?", no post-play); Settings ›
-  Playback still edits the profile's own settings. Not yet: the Android TV's bigger text, and
-  the plain-words spec line on the title page.
+  or the auto-play timeout), with no sources list; leaving the player goes Home (the Home tab,
+  with nothing open over it: `AddonStore.goHome`, `CloseRoutes`), as the Android TV does. The
+  player follows the shared `PlayerExtrasSettings.forSimpleProfile` (next episode always on, the
+  next source on failure, no "Are you still watching?", no post-play); Settings › Playback still
+  edits the profile's own settings. The title page names Play's pick in plain words ("Best
+  picture · Cinema sound · Starts now": the shared `SpecLine.inPlainWords`, through
+  `FetchKit.plainSpecLine`), and text is two Dynamic Type sizes up (`SimpleProfileText`), for
+  the Android TV's 1.2 font scale. The Watchlist row is read again on the way back to Home, so
+  an edit made on a title's page shows (#1653).
 - Ready tonight (done: the Android TV's `ReadyTonight.kt` and `BestMatchCacheDataStore` rules as
   shared `ReadyRules`; `HomeReadyChecker` as `FetchKit.checkReady`; the Best match kept per
   video in the profile's `best-match.json`, written whenever a video's sources are all in). The

@@ -3,6 +3,9 @@ package com.fetch.tv.kit
 import com.fetch.tv.core.addon.AddonUrls
 import com.fetch.tv.core.detail.MoreLikeThisChoice
 import com.fetch.tv.core.streams.CompiledStreamBadgeFilter
+import com.fetch.tv.core.streams.PlainSpecWords
+import com.fetch.tv.core.streams.SpecLine
+import com.fetch.tv.core.streams.inPlainWords
 import com.fetch.tv.core.streams.StreamBadgeSettings
 import com.fetch.tv.core.streams.SyncedStreamBadges
 import com.fetch.tv.core.streams.streamSizeBadgeLabel
@@ -2419,6 +2422,28 @@ class FetchKit internal constructor(
     fun readyKeys(): List<String> = ReadyRules.readyKeys(bestMatchPicks(currentSlot), now()).toList()
 
     // --- Best match preview: the title page names what Play would start ---
+
+    /**
+     * A source's spec line ([labels], then [cachedLabel] when [isCached]) in plain words, as the
+     * Android TV shows it on a Simple profile: "4K · DV P8 · TrueHD Atmos · Cached" reads "Best
+     * picture · Cinema sound · Starts now". The words are the app's, translated ([SpecLine.inPlainWords]).
+     * Null when nothing is left to say.
+     */
+    fun plainSpecLine(
+        labels: List<String>,
+        isCached: Boolean,
+        cachedLabel: String,
+        bestPicture: String,
+        hdPicture: String,
+        sdPicture: String,
+        cinemaSound: String,
+        surroundSound: String,
+        startsNow: String
+    ): String? {
+        val line = SpecLine.of(labels, isCached, cachedLabel) ?: return null
+        val words = PlainSpecWords(bestPicture, hdPicture, sdPicture, cinemaSound, surroundSound, startsNow)
+        return line.inPlainWords(words).text.takeIf { it.isNotBlank() }
+    }
 
     /** The profile's "Show the pick on the Play button", synced from the website (on while unpaired). */
     val bestMatchPreviewEnabled: Boolean get() = playerExtrasSettings().bestMatchPreview

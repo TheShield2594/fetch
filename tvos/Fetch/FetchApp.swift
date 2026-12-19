@@ -19,26 +19,35 @@ struct FetchApp: App {
                 case .loading where store.addons.isEmpty:
                     ProgressView("Loading…")
                 case .loading, .ready:
-                    TabView {
+                    TabView(selection: $store.tab) {
                         HomeView()
                             .tabItem { Label("Home", systemImage: "house") }
+                            .tag(AppTab.home)
                         SearchView()
                             .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                            .tag(AppTab.search)
                         DiscoverView()
                             .tabItem { Label("Discover", systemImage: "sparkles") }
+                            .tag(AppTab.discover)
                         LibraryView()
                             .tabItem { Label("Library", systemImage: "books.vertical") }
+                            .tag(AppTab.library)
                         if store.showsLiveTv {
                             LiveTvView()
                                 .tabItem { Label("Live TV", systemImage: "tv") }
+                                .tag(AppTab.liveTv)
                         }
                         CalendarView()
                             .tabItem { Label("Calendar", systemImage: "calendar") }
+                            .tag(AppTab.calendar)
                         AddonsView()
                             .tabItem { Label("Addons", systemImage: "puzzlepiece.extension") }
+                            .tag(AppTab.addons)
                         SettingsView()
                             .tabItem { Label("Settings", systemImage: "gear") }
+                            .tag(AppTab.settings)
                     }
+                    .modifier(SimpleProfileText(isSimple: store.isSimple))
                 }
             }
             .environmentObject(store)
@@ -48,6 +57,25 @@ struct FetchApp: App {
             }
         }
     }
+}
+
+/// A Simple profile reads bigger, as on the Android TV (its `SIMPLE_PROFILE_FONT_SCALE`, 1.2):
+/// two Dynamic Type sizes up, about a fifth larger. Anyone else keeps the system's own size.
+struct SimpleProfileText: ViewModifier {
+    let isSimple: Bool
+
+    func body(content: Content) -> some View {
+        if isSimple {
+            content.dynamicTypeSize(.xxLarge)
+        } else {
+            content
+        }
+    }
+}
+
+/// The app's tabs, for [AddonStore.tab].
+enum AppTab: Hashable {
+    case home, search, discover, library, liveTv, calendar, addons, settings
 }
 
 /// Where a screen can lead; each tab's NavigationStack resolves these.
@@ -72,10 +100,12 @@ extension View {
     /// to open one in it.
     func fetchRoutes(_ path: Binding<NavigationPath>) -> some View {
         let opener = OpenRoute { path.wrappedValue.append($0) }
+        let closer = CloseRoutes { path.wrappedValue = NavigationPath() }
         return navigationDestination(for: Route.self) { route in
-            RouteView(route: route).environment(\.openRoute, opener)
+            RouteView(route: route).environment(\.openRoute, opener).environment(\.closeRoutes, closer)
         }
         .environment(\.openRoute, opener)
+        .environment(\.closeRoutes, closer)
     }
 }
 
@@ -116,9 +146,25 @@ private struct OpenRouteKey: EnvironmentKey {
     static let defaultValue: OpenRoute? = nil
 }
 
+/// Closes everything open in the tab's stack, back to the tab's own screen.
+struct CloseRoutes {
+    let close: () -> Void
+
+    func callAsFunction() { close() }
+}
+
+private struct CloseRoutesKey: EnvironmentKey {
+    static let defaultValue: CloseRoutes? = nil
+}
+
 extension EnvironmentValues {
     var openRoute: OpenRoute? {
         get { self[OpenRouteKey.self] }
         set { self[OpenRouteKey.self] = newValue }
+    }
+
+    var closeRoutes: CloseRoutes? {
+        get { self[CloseRoutesKey.self] }
+        set { self[CloseRoutesKey.self] = newValue }
     }
 }

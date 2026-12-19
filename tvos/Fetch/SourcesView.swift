@@ -14,6 +14,7 @@ struct SourcesView: View {
 
     @EnvironmentObject private var store: AddonStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeRoutes) private var closeRoutes
     @State private var answers: [AddonStreams] = []
     @State private var ranked: RankedSources?
     @State private var finished = false
@@ -93,8 +94,12 @@ struct SourcesView: View {
         .onDisappear { store.kit.releaseLiveSources(playingUrl: playing?.url) }
         .fullScreenCover(item: $playing, onDismiss: {
             store.refreshProgress()
-            // Back from the player on a Simple profile is the title's page, not a list it never saw.
-            if store.isSimple { dismiss() }
+            // Back from the player on a Simple profile goes Home, as on the Android TV: not the
+            // title's page, nor a list it never saw.
+            if store.isSimple {
+                if let closeRoutes { closeRoutes() } else { dismiss() }
+                store.goHome()
+            }
         }) { stream in
             // With skip segments, Up Next and the sleep timer; it goes on to the next episodes itself.
             EpisodePlayback(meta: meta, stream: stream, videoId: videoId, title: title,

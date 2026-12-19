@@ -320,6 +320,14 @@ struct DetailView: View {
     private func bestMatchLine(_ meta: MetaDetail) -> String? {
         guard let preview = bestMatch.preview, preview.videoId == playVideoId(meta) else { return nil }
         if !preview.hasPick { return preview.isFinal ? tr("No sources found") : nil }
+        // A Simple profile reads it in plain words, as on the Android TV: "Best picture · Cinema sound · Starts now".
+        if store.isSimple {
+            return store.kit.plainSpecLine(
+                labels: preview.labels, isCached: preview.isCached, cachedLabel: tr("Cached"),
+                bestPicture: tr("Best picture"), hdPicture: tr("HD picture"), sdPicture: tr("SD picture"),
+                cinemaSound: tr("Cinema sound"), surroundSound: tr("Surround sound"), startsNow: tr("Starts now")
+            )
+        }
         let parts = preview.labels + (preview.isCached ? [tr("Cached")] : [])
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

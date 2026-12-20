@@ -152,13 +152,15 @@ struct CheckEverythingView: View {
 
     private func checkStorage() {
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-              let free = values.volumeAvailableCapacityForImportantUsage
+        // tvOS has no "important usage" capacity key, only the plain free-space figure.
+        guard let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+              let capacity = values.volumeAvailableCapacity
         else {
             storage.tone = .good
             storage.detail = tr("Fetch couldn’t read the free space.")
             return
         }
+        let free = Int64(capacity)
         let amount = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
         if store.kit.isStorageLow(freeBytes: free) {
             storage.tone = .attention

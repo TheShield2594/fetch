@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CollectionEditsTest {
 
@@ -161,5 +162,38 @@ class CollectionEditsTest {
         val legacy = added.collection("a").folders()[0].jsonObject["catalogSources"] as JsonArray
         assertEquals(listOf(JsonPrimitive(1), JsonPrimitive(2)), legacy.take(2).map { it.jsonObject["note"] })
         assertEquals(3, legacy.size)
+    }
+
+    @Test
+    fun `an edit to the second copy of a source changes that copy`() {
+        val a = AddonCatalogCollectionSource("a", "movie", "top")
+        val b = AddonCatalogCollectionSource("b", "movie", "top")
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","sources":[
+              {"provider":"addon","addonId":"a","type":"movie","catalogId":"top"},
+              {"provider":"addon","addonId":"b","type":"movie","catalogId":"top"},
+              {"provider":"addon","addonId":"a","type":"movie","catalogId":"top"}]}]}]"""
+        ) as JsonArray
+        val keys = CollectionEdits.sourceKeys(listOf(a, b, a))
+        assertEquals(3, keys.toSet().size)
+        fun sources(json: JsonArray) = CollectionsCodec.parse(json).first().folders.first().sources
+        assertEquals(listOf(a, b), sources(CollectionEdits.removeSource(stored, "a", "f1", keys[2])))
+        assertEquals(listOf(b, a), sources(CollectionEdits.removeSource(stored, "a", "f1", keys[0])))
+        assertEquals(listOf(a, a, b), sources(CollectionEdits.moveSource(stored, "a", "f1", keys[2], -1)))
+    }
+
+    @Test
+    fun `addresses that differ only in their path's case are two sources`() {
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","sources":[
+              {"provider":"addon","addonId":"x","type":"movie","catalogId":"top","addonUrl":"https://Host.example/A"},
+              {"provider":"addon","addonId":"x","type":"movie","catalogId":"top","addonUrl":"https://host.example/a"}]}]}]"""
+        ) as JsonArray
+        val readable = CollectionsCodec.parse(stored).first().folders.first().sources
+        val keys = CollectionEdits.sourceKeys(readable)
+        assertEquals(keys, keys.distinct())
+        assertTrue(keys.none { "|#" in it })
+        val removed = CollectionEdits.removeSource(stored, "a", "f1", keys[1])
+        assertEquals(listOf(readable[0]), CollectionsCodec.parse(removed).first().folders.first().sources)
     }
 }

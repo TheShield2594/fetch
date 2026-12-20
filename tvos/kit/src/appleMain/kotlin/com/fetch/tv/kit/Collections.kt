@@ -115,7 +115,7 @@ internal fun Collection.toEditable(addons: List<Addon>) = EditableCollection(
                 else -> "square"
             },
             hideTitle = folder.hideTitle,
-            sources = folder.sources.map { source -> CollectionSources.label(source, addons).let { (title, kind) -> EditableSource(title, kind, CollectionEdits.sourceKey(source)) } }
+            sources = folder.sources.zip(CollectionEdits.sourceKeys(folder.sources)) { source, key -> CollectionSources.label(source, addons).let { (title, kind) -> EditableSource(title, kind, key) } }
         )
     }
 )

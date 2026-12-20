@@ -74,22 +74,51 @@ object CollectionEdits {
     fun addSource(collections: JsonArray, collectionId: String, folderId: String, source: CollectionSource): JsonArray =
         editSources(collections, collectionId, folderId) { it + encodeSource(source) }
 
-    /** Removes the source whose [sourceKey] is [key] (the first, if two are the same). */
+    /** Removes the source named [key] (from [sourceKeys]). */
     fun removeSource(collections: JsonArray, collectionId: String, folderId: String, key: String): JsonArray =
         editSources(collections, collectionId, folderId) { sources ->
-            val index = sources.indexOfFirst { rawSourceKey(it) == key }
+            val index = indexOf(sources, key)
             if (index < 0) sources else sources.filterIndexed { i, _ -> i != index }
         }
 
-    /** Moves the source whose [sourceKey] is [key] [by] places (negative: up). */
+    /** Moves the source named [key] (from [sourceKeys]) [by] places (negative: up). */
     fun moveSource(collections: JsonArray, collectionId: String, folderId: String, key: String, by: Int): JsonArray =
-        editSources(collections, collectionId, folderId) { sources -> moved(sources, by) { rawSourceKey(it) == key } }
+        editSources(collections, collectionId, folderId) { sources ->
+            val index = indexOf(sources, key)
+            if (index < 0) sources else moved(sources, index, by)
+        }
 
     /**
      * What a source is, whatever its place in the folder: an edit names a source by this, so
      * it changes the same source after another device adds or moves others.
      */
     fun sourceKey(source: CollectionSource): String = fieldsKey(encodeSource(source))
+
+    /**
+     * Each of a folder's sources' names for an edit: its [sourceKey], with "|#2", "|#3"… on a
+     * second and later copy of the same source, so an edit to a copy changes that copy.
+     */
+    fun sourceKeys(sources: List<CollectionSource>): List<String> {
+        val seen = mutableMapOf<String, Int>()
+        return sources.map { source ->
+            val key = sourceKey(source)
+            val count = (seen[key] ?: 0) + 1
+            seen[key] = count
+            if (count == 1) key else "$key|#$count"
+        }
+    }
+
+    /** Where the source named [key] (from [sourceKeys]) is in [sources], or -1. */
+    private fun indexOf(sources: List<JsonElement>, key: String): Int {
+        // A raw key ends in an address or nothing, never "|#": the suffix can't be mistaken.
+        val copy = COPY.find(key)
+        val base = copy?.let { key.substring(0, it.range.first) } ?: key
+        var left = copy?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        sources.forEachIndexed { i, source ->
+            if (rawSourceKey(source) == base && --left == 0) return i
+        }
+        return -1
+    }
 
     /** [sourceKey] of a source as the website stores it, which may hold keys this app doesn't know. */
     fun rawSourceKey(source: JsonElement): String {
@@ -101,6 +130,16 @@ object CollectionEdits {
         return parsed?.let(::sourceKey) ?: fieldsKey(source)
     }
 
+    /** A web address as one key: its scheme and host in lower case, its path and query as written. */
+    private fun addressKey(url: String): String {
+        val trimmed = url.trim().trimEnd('/')
+        val scheme = trimmed.substringBefore("://", "").lowercase()
+        if (scheme != "https" && scheme != "http") return ""
+        val rest = trimmed.substringAfter("://")
+        val hostEnd = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }.let { if (it < 0) rest.length else it }
+        return "$scheme://" + rest.substring(0, hostEnd).lowercase() + rest.substring(hostEnd)
+    }
+
     private fun fieldsKey(source: JsonElement): String {
         val obj = source as? JsonObject ?: return source.toString()
         fun field(key: String) = (obj[key] as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content.orEmpty()
@@ -110,8 +149,7 @@ object CollectionEdits {
             field("tmdbSourceType").uppercase(), field("tmdbId"), field("traktListId"), field("listId"),
             field("mediaType").uppercase(),
             // Two copies of one addon at different addresses are different sources.
-            field("addonUrl").trim().trimEnd('/').lowercase()
-                .takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
+            addressKey(field("addonUrl"))
         ).joinToString("|")
     }
 
@@ -177,9 +215,15 @@ object CollectionEdits {
     private fun encodeFolder(folder: CollectionFolder): JsonObject =
         encodeCollection(Collection(id = "_", title = "", folders = listOf(folder))).folders().first() as JsonObject
 
+    private val COPY = Regex("""\|#(\d+)$""")
+
     private fun <T> moved(items: List<T>, by: Int, pick: (T) -> Boolean): List<T> {
         val index = items.indexOfFirst(pick)
         if (index < 0) return items
+        return moved(items, index, by)
+    }
+
+    private fun <T> moved(items: List<T>, index: Int, by: Int): List<T> {
         val target = (index + by).coerceIn(0, items.lastIndex)
         if (target == index) return items
         return items.toMutableList().apply { add(target, removeAt(index)) }

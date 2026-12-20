@@ -76,7 +76,7 @@ targets:
         # Addons and media servers are often plain HTTP, many of them on the local network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSLocalNetworkUsageDescription: Fetch connects to addons and media servers on your local network.
+        NSLocalNetworkUsageDescription: Fetch connects to addons and media servers on your local network, and serves the page your phone opens from Configure from phone.
         # Players a source can be opened in (ExternalPlayer.swift); canOpenURL needs them listed.
         LSApplicationQueriesSchemes: [infuse, vlc-x-callback]
     settings:

@@ -271,6 +271,11 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   until the outbox's first drain (at start-up) holds it again.
 - On the desktop, an unmark made on the website doesn't remove the desktop's own local watched
   mark.
+- A backup restored on the Apple TV (#1631) adds its resume points and watched marks to the
+  profile's progress on that Apple TV only (`TvBackupFormat.mergeProgress`: the newer point per
+  title wins, and nothing finished or caught up here since comes back). Nothing is sent to the
+  website or a tracker for them, and their reads still merge over them as above. Resume points
+  read from a tracker and Next Up cards aren't in a backup.
 - On the desktop and the Apple TV, a resume point removed on the website stays in Continue
   Watching here until it is replaced or watched: `FetchWebsiteProgress.merge` adds and updates
   but never removes, so a failed or partial read can't take a title away either.

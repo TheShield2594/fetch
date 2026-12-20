@@ -753,6 +753,15 @@ class DeviceAccount(
     }
 
     /**
+     * Replaces [slot]'s synced settings on this device only, keeping the version last read: for a
+     * restored backup while the device isn't signed in to a website (#1631). Signed in, a change
+     * goes through [editSettings]; either way the website's copy replaces this one on a pull.
+     */
+    fun setSettingsHere(slot: Int, settings: JsonObject) {
+        save(DeviceProfile.folderOf(slot) + SETTINGS, settings(slot).copy(settings = settings), DeviceSettings.serializer())
+    }
+
+    /**
      * Reads [slot]'s API keys (the MDBList key, …) from the website into the Keychain, as the
      * profile's other devices typed them; true when they changed here. This device types none, so
      * it only reads: what the website holds is what it uses. Keys the website couldn't decrypt

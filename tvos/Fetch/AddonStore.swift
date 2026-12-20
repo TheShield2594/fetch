@@ -525,6 +525,16 @@ final class AddonStore: ObservableObject {
         Task { await syncAccount() }
     }
 
+    /// A backup restored from the phone changed the open profile: its addons go up to the
+    /// website (when signed in), then its addons, Home and Continue Watching load again.
+    func restoredBackup() async {
+        if kit.isPaired { await syncAccount() }
+        guard phase == .ready else { return }
+        if let loaded = try? await kit.loadAddons() { addons = loaded }
+        addonsVersion += 1
+        refreshProgress()
+    }
+
     /// Moves [addon] one place up (-1) or down (+1). The order is the one detail pages and
     /// sources ask addons in, and Home's row order.
     func move(_ addon: AddonSummary, by offset: Int) {

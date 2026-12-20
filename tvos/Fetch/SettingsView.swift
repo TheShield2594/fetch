@@ -60,6 +60,11 @@ struct SettingsView: View {
                         NavigationLink("Home folders") { CollectionsEditorView(store: store) }
                     }
                 }
+                Section {
+                    NavigationLink("Configure from phone") { PhoneSetupView() }
+                } footer: {
+                    Text("Add or remove this profile's addons, or back up and restore this Apple TV.")
+                }
                 HiddenTitlesSection()
                 Section {
                     NavigationLink("Filter rows") { FilterRowsView() }

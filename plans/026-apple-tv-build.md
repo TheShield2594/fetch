@@ -799,8 +799,11 @@ Unordered; each becomes its own plan when picked up. #1544 tracks them all. For 
 gives what Android and the desktop have today, what's shared, what tvOS needs, what blocks
 it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 
-- Phone-config QR server and backup/restore (a small embedded HTTP server; Ktor server CIO
-  runs on Native, or a Swift server). Needs the local-network permission from phase 5.
+- Phone-config QR server and backup/restore (done, #1631: Settings › Configure from phone, a
+  Swift server on Network.framework, `tvos/Fetch/PhoneSetupServer.swift`, with the Android TV's
+  pairing rules; the open profile's addons, each confirmed on the Apple TV, and the Android
+  TV's `fetch-backup` file, written and read by the shared `TvBackupFormat` and the kit's
+  `exportBackup`/`restoreBackup`. Not the Android TV's remote, keyboard, accounts or ranking pages).
 - Fetch Sync with the self-hosted website, Trakt, Simkl, MDBList, AniList, MyAnimeList.
 - Jellyfin, Emby and Plex libraries (done: "Media servers" above).
 - Skip intro/recap (IntroDB, AniSkip, Anime-Skip), next-episode autoplay, up-next card (done:

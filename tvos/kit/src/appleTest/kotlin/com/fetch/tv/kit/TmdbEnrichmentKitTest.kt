@@ -23,7 +23,7 @@ class TmdbEnrichmentKitTest {
     private val manifest = """{"id":"org.example","version":"1.0.0","name":"Example","resources":["meta"],"types":["movie"],"idPrefixes":["tt"],"catalogs":[]}"""
     private val meta = """{"meta":{"id":"tt1","type":"movie","name":"Addon Name","description":"Addon plot","background":"https://addon/bg.jpg"}}"""
 
-    private class Network(val settings: String) : HttpTransport {
+    private class Network(var settings: String) : HttpTransport {
         val sent = mutableListOf<HttpRequest>()
 
         override suspend fun execute(request: HttpRequest): HttpResponse {
@@ -32,7 +32,7 @@ class TmdbEnrichmentKitTest {
             if (url.startsWith("https://api.themoviedb.org/")) {
                 return when {
                     "find/tt1" in url -> HttpResponse(200, """{"movie_results":[{"id":11}],"tv_results":[]}""")
-                    "movie/11?" in url -> HttpResponse(200, """{"id":11,"title":"Le Titre","overview":"Le plot","runtime":101,
+                    "movie/11?" in url -> HttpResponse(200, """{"id":11,"title":"Le Titre","overview":"Le plot","runtime":101,"vote_average":7.84,
                         "backdrop_path":"/bg.jpg","belongs_to_collection":{"id":5,"name":"Saga"},
                         "production_companies":[{"id":1,"name":"Studio Un"}],
                         "credits":{"cast":[{"id":9,"name":"Bea","character":"Herself","order":0}],"crew":[]}}""")
@@ -69,9 +69,9 @@ class TmdbEnrichmentKitTest {
         return kit
     }
 
-    private fun settings(vararg flags: Pair<String, Boolean>) =
+    private fun settings(vararg flags: Pair<String, Boolean>, version: Int = 1) =
         """{"settings":{"features":{"tmdb_settings":{"tmdb_language":{"value":"fr"},""" +
-            flags.joinToString(",") { (key, value) -> """"$key":{"value":$value}""" } + "}}},\"version\":1}"
+            flags.joinToString(",") { (key, value) -> """"$key":{"value":$value}""" } + "}}},\"version\":$version}"
 
     private fun detail(scope: TestScope, kit: FetchKit, home: Boolean = false): MetaDetail {
         var found: MetaDetail? = null
@@ -123,5 +123,18 @@ class TmdbEnrichmentKitTest {
         assertTrue(hero.fromTmdb)
         assertEquals("Le Titre", hero.name)
         assertNotNull(hero.background)
+    }
+
+    @Test
+    fun `a title opened with TMDB shows no TMDB rating once TMDB is switched off`() {
+        val scope = TestScope()
+        val network = Network(settings("tmdb_enabled" to true, "tmdb_use_basic_info" to true))
+        val kit = kit(scope, network)
+        assertEquals("7.8", detail(scope, kit).tmdbRating)
+
+        network.settings = settings("tmdb_enabled" to false, version = 2)
+        kit.sync("test") { _, error -> assertNull(error) }
+        scope.testScheduler.advanceUntilIdle()
+        assertNull(detail(scope, kit).tmdbRating)
     }
 }

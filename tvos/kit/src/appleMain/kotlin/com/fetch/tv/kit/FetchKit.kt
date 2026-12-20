@@ -2389,6 +2389,8 @@ class FetchKit internal constructor(
     /** [meta] with TMDB's details as the profile's switches allow ([TmdbEnrichment.detail]). */
     private suspend fun withTmdb(meta: Meta): Meta {
         val settings = tmdbSettings()
+        // Read again each time: TMDB switched off, or a lookup that fails, shows no old rating.
+        tmdbRatings.remove(meta.id)
         if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(meta.id)) return meta
         val series = TmdbCertifications.isSeries(meta.rawType)
         val found = tmdbOrNull {
@@ -2406,7 +2408,7 @@ class FetchKit internal constructor(
         if (collection != null) tmdbTitleCollections[meta.id] = collection to title.tmdbId else tmdbTitleCollections.remove(meta.id)
         // Shown apart from IMDb's, with Basic info on (as on the Android TV).
         val rating = title?.rating?.takeIf { settings.useBasicInfo }
-        if (rating != null) tmdbRatings[meta.id] = rating else tmdbRatings.remove(meta.id)
+        if (rating != null) tmdbRatings[meta.id] = rating
         return TmdbEnrichment.detail(meta, title, episodes, settings)
     }
 

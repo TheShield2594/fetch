@@ -35,6 +35,22 @@ class LayoutSummary(
     val imdbRatings: Boolean,
 )
 
+/**
+ * One of the rows Home can show, for choosing which show (Settings › Home rows), as the Android
+ * TV's catalog list: an addon's catalog or one of the profile's collections. [key] is the row's
+ * key on the website's Home layout, which hides it there for every device of the profile.
+ */
+class HomeRowChoice(
+    val key: String,
+    /** The row's name as Home shows it: the name the profile gave it, else its own. */
+    val name: String,
+    /** What it is, in English for the screen to translate: the catalog's type ("Movie"), or "Folder row" for a collection. */
+    val kind: String,
+    /** The catalog's addon; null for a collection. */
+    val addonName: String?,
+    val shown: Boolean,
+)
+
 /** [LayoutSummary.continueWatchingCardStyle]'s values, as the Android TV stores them. */
 object ContinueWatchingCardStyles {
     /** Landscape cards (the default). */

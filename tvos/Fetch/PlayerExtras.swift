@@ -135,6 +135,27 @@ final class PlayerExtrasModel: ObservableObject {
     @Published private(set) var addonSubtitlesLoaded = false
     /// The profile's subtitle languages and when subtitles turn on.
     let subtitles: SubtitleSession
+    /// What the player shows over the video, and the subtitle style: the profile's synced
+    /// player settings (clock, pause overlay, advisory, loading screen, skip silence, resolution cap).
+    let display: PlayerDisplaySummary
+    /// The title playing, for the loading screen, the pause overlay and the advisory; set by
+    /// whoever opened the player.
+    var info: PlayerInfo?
+    /// The content advisory, once looked up ([loadParentalGuide]).
+    @Published private(set) var parentalLines: [ParentalLineSummary] = []
+    private var parentalGuideAsked = false
+
+    /// The Skip button's marker can be reported as wrong (an AniSkip one): its id, while playback
+    /// is inside it, as the Android TV's long press on the button.
+    @Published private(set) var reportableMarker: String?
+    /// The Mark button shows: this Apple TV has an IntroDB API key and the title an IMDb id.
+    let marking: SkipMarkingSummary?
+    /// Where the Mark button recorded a segment's start; nil until it's pressed.
+    @Published private(set) var markStart: Double?
+    /// Set by Apple's player, which draws no notes: say how a marker report or submission went.
+    var announce: ((String) -> Void)?
+    /// Markers reported from this playback: not offered again.
+    private var reportedMarkers: Set<String> = []
 
     let next: EpisodeSummary?
     private let autoPlay: Bool
@@ -252,6 +273,8 @@ final class PlayerExtrasModel: ObservableObject {
         asksStillWatching = settings.autoPlayNextEpisode && !mayAutoplay
         countdownSeconds = Int(settings.countdownSeconds)
         subtitles = kit.subtitleSession(deviceLanguage: Self.deviceLanguage)
+        display = kit.playerDisplay(deviceSubtitleStyle: DeviceSubtitleStyle.encoded)
+        marking = kit.skipMarking(contentId: contentId, videoId: videoId)
         SleepTimer.shared.clearIfExpired()
         Task { [weak self] in
             let session = try? await kit.playbackExtras(contentId: contentId, videoId: videoId)
@@ -275,6 +298,29 @@ final class PlayerExtrasModel: ObservableObject {
                     self.close()
                     return
                 }
+            }
+        }
+    }
+
+    /// Looks the content advisory up once, with the profile's "Parental guide" on and an IMDb id
+    /// known (not for a Live TV channel); [parentalLines] has it when it comes.
+    func loadParentalGuide() {
+        guard !parentalGuideAsked, display.parentalGuide, !isLive, let imdbId = info?.imdbId, !imdbId.isEmpty else { return }
+        parentalGuideAsked = true
+        let kit = self.kit
+        Task { [weak self] in
+            let lines = (try? await kit.loadParentalGuide(imdbId: imdbId)) ?? []
+            self?.parentalLines = lines
+        }
+    }
+
+    /// Saves the subtitle style: in the profile's settings on the website, or on this Apple TV
+    /// while it isn't signed in.
+    func saveSubtitleStyle(_ style: SubtitleStyleSummary) {
+        let kit = self.kit
+        Task {
+            if (try? await kit.saveSubtitles(style)) != true {
+                DeviceSubtitleStyle.save(style)
             }
         }
     }
@@ -497,6 +543,9 @@ final class PlayerExtrasModel: ObservableObject {
     }
 
     private func updateSkipButton(_ moment: PlaybackMoment, controlsVisible: Bool) {
+        let report = moment.buttonReportId
+        let reportable = moment.hasButton && !report.isEmpty && !reportedMarkers.contains(report) ? report : nil
+        if reportableMarker != reportable { reportableMarker = reportable }
         // The Up Next card, or the recommendation, takes the place of Skip Ending.
         guard moment.hasButton, upNext == nil, !recommending else {
             if !moment.hasButton { buttonStart = nil }
@@ -548,6 +597,50 @@ final class PlayerExtrasModel: ObservableObject {
     func dismissSkip() {
         buttonDismissed = true
         skipButton = nil
+    }
+
+    /// Tells AniSkip the marker on screen is wrong, then puts its Skip button away, as the Android TV does.
+    func reportMarker() {
+        guard let id = reportableMarker else { return }
+        reportedMarkers.insert(id)
+        reportableMarker = nil
+        dismissSkip()
+        Task { [weak self, kit = self.kit] in
+            let reported = (try? await kit.reportMarker(id)) ?? false
+            self?.say(tr(reported ? "Reported the wrong marker. Thanks!" : "Couldn’t report the marker"))
+        }
+    }
+
+    /// The Mark button, as on the Android TV: the first press records where the intro (a movie's
+    /// end credits) starts, the next where it ends, and sends it to IntroDB. A press at or before
+    /// the start recorded starts again from there.
+    func markSkipSegment() {
+        guard marking != nil, let position = lastPosition else { return }
+        guard let start = markStart, position > start else {
+            markStart = position
+            say(tr("Start marked. Press again where it ends."))
+            return
+        }
+        markStart = nil
+        Task { [weak self, kit = self.kit, contentId = self.contentId, videoId = self.videoId] in
+            let sent = (try? await kit.submitMarker(contentId: contentId, videoId: videoId, start: start, end: position)) ?? false
+            self?.say(tr(sent ? "Marker sent to IntroDB" : "Couldn’t send the marker to IntroDB"))
+        }
+    }
+
+    /// The Mark button's words: "Mark intro start", then "Mark intro end" (end credits for a movie).
+    var markLabel: String? {
+        guard let marking else { return nil }
+        switch (marking.isMovie, markStart != nil) {
+        case (true, false): return tr("Mark end credits start")
+        case (true, true): return tr("Mark end credits end")
+        case (false, false): return tr("Mark intro start")
+        case (false, true): return tr("Mark intro end")
+        }
+    }
+
+    private func say(_ text: String) {
+        if let announce { announce(text) } else { show(note: text) }
     }
 
     func playNextNow(automatic: Bool = false) {

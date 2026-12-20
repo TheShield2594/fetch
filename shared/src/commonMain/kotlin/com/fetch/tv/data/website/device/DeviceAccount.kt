@@ -753,6 +753,31 @@ class DeviceAccount(
     }
 
     /**
+     * Changes [slot]'s Home layout on the website, and here: [edit] is given the website's rows
+     * as they are now and returns them changed. Sent with the version read, so a change made
+     * elsewhere meanwhile (412) is read again and [edit] applied to it, once more at most, as
+     * [editSettings] does. False when the profile isn't on the website.
+     */
+    suspend fun editHomeLayout(slot: Int, edit: (List<WebsiteHomeRow>) -> List<WebsiteHomeRow>): Boolean {
+        val profile = profileFor(slot) ?: return false
+        val token = profileToken(profile.id)
+        repeat(SETTINGS_WRITE_ATTEMPTS) { attempt ->
+            val current = client.homeLayout(profile.id, token)
+            val saved = try {
+                client.putHomeLayout(profile.id, token, edit(current.rows), current.version)
+            } catch (e: FetchWebsiteException) {
+                if (e.status != 412 || attempt == SETTINGS_WRITE_ATTEMPTS - 1) throw e
+                return@repeat
+            }
+            if (holds(slot, profile.id)) {
+                save(DeviceProfile.folderOf(slot) + HOME_LAYOUT, DeviceHomeLayout(saved.rows, saved.version), DeviceHomeLayout.serializer())
+            }
+            return true
+        }
+        return false
+    }
+
+    /**
      * Reads [slot]'s API keys (the MDBList key, …) from the website into the Keychain, as the
      * profile's other devices typed them; true when they changed here. This device types none, so
      * it only reads: what the website holds is what it uses. Keys the website couldn't decrypt

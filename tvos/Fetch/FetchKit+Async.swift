@@ -175,6 +175,20 @@ extension FetchKit {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
     }
 
+    /// Sends the marker recorded with the player's Mark button to IntroDB; true once it took it.
+    func submitMarker(contentId: String, videoId: String, start: Double, end: Double) async throws -> Bool {
+        let sent: KotlinBoolean = try await bridge { completion in
+            self.submitSkipMarker(contentId: contentId, videoId: videoId, startSec: start, endSec: end, completion: completion)
+        }
+        return sent.boolValue
+    }
+
+    /// Reports the Skip button's marker as wrong (`PlaybackMoment.buttonReportId`); true once AniSkip took it.
+    func reportMarker(_ reportId: String) async throws -> Bool {
+        let reported: KotlinBoolean = try await bridge { completion in self.reportSkipMarker(reportId: reportId, completion: completion) }
+        return reported.boolValue
+    }
+
     /// How to play a YouTube trailer in Apple's player, or why it can't be (in `error`).
     func loadTrailer(ytId: String, language: String, region: String) async throws -> TrailerSummary {
         try await bridge { completion in self.trailer(ytId: ytId, language: language, region: region, completion: completion) }
@@ -338,6 +352,18 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// Saves the player's subtitle style in the profile's settings on the website; false while
+    /// this Apple TV isn't signed in (it keeps the style itself then).
+    func saveSubtitles(_ style: SubtitleStyleSummary) async throws -> Bool {
+        let saved: KotlinBoolean = try await bridge { completion in self.saveSubtitleStyle(style: style, completion: completion) }
+        return saved.boolValue
+    }
+
+    /// The content advisory for [imdbId] as a video starts; empty when there's none.
+    func loadParentalGuide(imdbId: String) async throws -> [ParentalLineSummary] {
+        try await bridge { completion in self.parentalGuide(imdbId: imdbId, completion: completion) }
+    }
+
     /// Saves a rule from a source's menu in the profile's Stream Selection rules on the website.
     func saveSourceRule(_ rule: SourceRuleSummary) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.addSourceRule(rule: rule, completion: completion) }
@@ -364,6 +390,16 @@ extension FetchKit {
     func saveHomeFilter(_ filter: String) async throws -> Bool {
         let saved: KotlinBoolean = try await bridge { completion in self.setHomeFilter(filter: filter, completion: completion) }
         return saved.boolValue
+    }
+
+    /// The rows Home can show, in Home's order, each shown or hidden on the profile's Home layout.
+    func loadHomeRows() async throws -> [HomeRowChoice] {
+        try await bridge { completion in self.homeRows(completion: completion) }
+    }
+
+    /// Shows or hides one of Home's rows on the profile's Home layout on the website; the rows as they are now.
+    func saveHomeRow(_ key: String, shown: Bool) async throws -> [HomeRowChoice] {
+        try await bridge { completion in self.setHomeRowShown(key: key, shown: shown, completion: completion) }
     }
 
     /// The profile's collections on the website, pinned ones first.

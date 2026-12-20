@@ -57,6 +57,7 @@ struct SettingsView: View {
                         NavigationLink("Layout") { SyncedSettingsView(page: "home", title: "Layout") }
                         NavigationLink("Details") { SyncedSettingsView(page: "details", title: "Details") }
                         NavigationLink("TMDB") { SyncedSettingsView(page: "tmdb", title: "TMDB") }
+                        NavigationLink("Home rows") { HomeRowsView() }
                         NavigationLink("Home folders") { CollectionsEditorView(store: store) }
                     }
                 }

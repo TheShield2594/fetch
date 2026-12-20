@@ -101,6 +101,7 @@ import com.fetch.tv.data.anime.ANIME_WATCHED_PERCENT
 import com.fetch.tv.data.anime.AniListClient
 import com.fetch.tv.data.anime.AnimeEntryLookup
 import com.fetch.tv.data.anime.SimklAnimeIds
+import com.fetch.tv.core.player.PlayerDisplaySettings
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.home.BestMatchPick
 import com.fetch.tv.core.home.ReadyRules
@@ -118,7 +119,10 @@ import com.fetch.tv.core.player.SubtitlePreferences
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import com.fetch.tv.core.player.StillWatching
+import com.fetch.tv.core.player.SyncedPlayerDisplay
 import com.fetch.tv.core.player.SyncedPlayerExtras
+import com.fetch.tv.data.parental.ParentalGuide
+import com.fetch.tv.data.parental.ParentalWarning
 import com.fetch.tv.core.player.NextSourceRules
 import com.fetch.tv.core.player.RememberedBingeGroup
 import com.fetch.tv.core.player.StreamAutoPlaySelection
@@ -130,6 +134,8 @@ import com.fetch.tv.data.skip.AniSkipSegments
 import com.fetch.tv.data.skip.AnimeSkipSegments
 import com.fetch.tv.data.skip.IntroDbSegments
 import com.fetch.tv.data.skip.PlaybackExtras
+import com.fetch.tv.data.skip.SkipMarkerRules
+import com.fetch.tv.data.skip.SkipMarkerTarget
 import com.fetch.tv.data.skip.SkipSegmentSources
 import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
@@ -337,7 +343,10 @@ class FetchKit internal constructor(
     private val animeLookup = AnimeEntryLookup(aniListClient, simklAnimeIds)
 
     /** Intro, recap and credits times for the player: IntroDB, and for anime Anime-Skip and AniSkip. */
-    private val skipSources = SkipSegmentSources(IntroDbSegments(http), AniSkipSegments(http), AnimeSkipSegments(http), simklAnimeIds)
+    /** The Keychain, for this Apple TV's own keys (the IntroDB server and API key). */
+    private val deviceSecrets: DeviceSecrets = secrets
+
+    private val skipSources = SkipSegmentSources(IntroDbSegments(http) { introDbServer() }, AniSkipSegments(http), AnimeSkipSegments(http), simklAnimeIds)
 
     private val aniList = AniListLink(
         aniListClient,
@@ -3039,6 +3048,54 @@ class FetchKit internal constructor(
         }
     }
 
+    // --- What the player shows over the video, and its subtitle style (#1641) ---
+
+    /** Each title's advisory, once read, for the rest of the session. */
+    private val parentalGuides = mutableMapOf<String, List<ParentalWarning>>()
+
+    /**
+     * The player's display settings: the profile's synced ones (the Android TV's clock, pause
+     * overlay, advisory, loading screen, skip silence, resolution cap and subtitle style), the
+     * Android TV's defaults while unpaired. [deviceSubtitleStyle] is the style this Apple TV keeps
+     * ([SubtitleStyleSummary.encoded]), used while unpaired.
+     */
+    fun playerDisplay(deviceSubtitleStyle: String?): PlayerDisplaySummary {
+        if (account.isPaired) return PlayerDisplaySummary.of(SyncedPlayerDisplay.from(account.settings(currentSlot).settings))
+        val settings = PlayerDisplaySettings()
+        return PlayerDisplaySummary.of(settings, SubtitleStyleSummary.decode(deviceSubtitleStyle)?.style ?: settings.subtitles)
+    }
+
+    /**
+     * Saves the player's subtitle style (size, bold, outline, position, colours) in the profile's
+     * settings on the website, where the Android TV reads it. True once saved; false while this
+     * Apple TV isn't signed in, which keeps the style itself.
+     */
+    fun saveSubtitleStyle(style: SubtitleStyleSummary, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { settings -> SyncedPlayerDisplay.withSubtitleStyle(settings, style.style) }
+    }
+
+    /**
+     * The content advisory shown as a video starts, as on the Android TV: IMDb's parents guide for
+     * [imdbId] ("Violence", "Moderate"), worst first, at most five. Empty for an id that isn't
+     * IMDb's, or when the guide can't be reached.
+     */
+    fun parentalGuide(imdbId: String, completion: (List<ParentalLineSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val id = imdbId.substringBefore(':')
+        val warnings = parentalGuides[id] ?: ParentalGuide.url(id)?.let { url ->
+            val response = try {
+                withTimeoutOrNull(ROW_TIMEOUT_MS) { guideHttp.execute(HttpRequest.get(url)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val read = response?.takeIf { it.isSuccessful }?.let { ParentalGuide.parse(it.body) }
+            read?.also { parentalGuides[id] = it }
+        }.orEmpty()
+        warnings.map(::ParentalLineSummary)
+    }
+
     // --- The other synced settings (the Android TV's Layout, Details and TMDB pages) ---
 
     /**
@@ -3100,6 +3157,73 @@ class FetchKit internal constructor(
         }.orEmpty()
         val hasNext = nextVideo(contentId, videoId) != null
         PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = hasNext, isMovie = isMovie), hasNext, isMovie)
+    }
+
+    // --- Skip markers (#1634): this Apple TV's IntroDB server and key, marking and reporting ---
+
+    /** The IntroDB server markers are read from and sent to: the one set in [setIntroDbServer], else the public one. */
+    private fun introDbServer(): String =
+        deviceSecrets.read(INTRODB_SERVER_SECRET)?.let(SkipMarkerRules::normalizeServer) ?: IntroDbSegments.DEFAULT_URL
+
+    private fun introDbApiKey(): String? = deviceSecrets.read(INTRODB_API_KEY_SECRET)?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Settings › Playback's Skip markers: the IntroDB server set on this Apple TV and whether it has a key. */
+    fun skipMarkerSettings(): SkipMarkerSettingsSummary = SkipMarkerSettingsSummary(
+        server = deviceSecrets.read(INTRODB_SERVER_SECRET)?.let(SkipMarkerRules::normalizeServer).orEmpty(),
+        hasApiKey = introDbApiKey() != null,
+    )
+
+    /**
+     * Sets the IntroDB server for this Apple TV; empty goes back to the public one. False (and
+     * nothing changes) for anything that isn't an http or https address.
+     */
+    fun setIntroDbServer(server: String): Boolean {
+        val trimmed = server.trim()
+        val normalized = if (trimmed.isEmpty()) null else SkipMarkerRules.normalizeServer(trimmed) ?: return false
+        if (normalized != deviceSecrets.read(INTRODB_SERVER_SECRET)) {
+            deviceSecrets.write(INTRODB_SERVER_SECRET, normalized)
+            // Markers already read came from the old server.
+            skipSources.forgetAll()
+        }
+        return true
+    }
+
+    /** Keeps this Apple TV's IntroDB API key in the Keychain; empty removes it. */
+    fun setIntroDbApiKey(key: String) {
+        deviceSecrets.write(INTRODB_API_KEY_SECRET, key.trim().takeIf { it.isNotEmpty() })
+    }
+
+    /**
+     * Whether the player's Mark button shows for [videoId], as on the Android TV: only with an
+     * IntroDB API key and an IMDb id for the title (and, for an episode, its season and number).
+     * Needs the title's page opened through [meta]; null when it can't mark.
+     */
+    fun skipMarking(contentId: String, videoId: String): SkipMarkingSummary? {
+        if (introDbApiKey() == null) return null
+        return skipMarkerTarget(contentId, videoId)?.let { SkipMarkingSummary(it.isMovie) }
+    }
+
+    private fun skipMarkerTarget(contentId: String, videoId: String): SkipMarkerTarget? {
+        val meta = metas[contentId] ?: return null
+        val video = meta.videos.firstOrNull { it.id == videoId }
+        val isMovie = meta.rawType == "movie" || video?.episode == null
+        return SkipMarkerRules.target(contentId, videoId, meta.imdbId, isMovie, video?.season, video?.episode)
+    }
+
+    /**
+     * Sends the marker recorded with the Mark button, from [startSec] to [endSec], to IntroDB:
+     * an episode's intro or a movie's end credits. True once IntroDB took it (the title's markers
+     * are read again next time); false without a key or when IntroDB refused it.
+     */
+    fun submitSkipMarker(contentId: String, videoId: String, startSec: Double, endSec: Double, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val key = introDbApiKey() ?: return@run false
+        val target = skipMarkerTarget(contentId, videoId) ?: return@run false
+        skipSources.submitMarker(key, contentId, target, SkipMarkerRules.markedKind(target.isMovie), startSec, endSec)
+    }
+
+    /** Reports the Skip button's marker as wrong ([PlaybackMoment.buttonReportId]); true once AniSkip took it. */
+    fun reportSkipMarker(reportId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        reportId.isNotBlank() && skipSources.reportWrongAniSkip(reportId)
     }
 
     /**
@@ -4364,6 +4488,61 @@ class FetchKit internal constructor(
     }
 
     /**
+     * The rows Home can show, in Home's order, each with whether the profile's Home layout shows
+     * it (as the Android TV's catalog list): pinned collections, the addons' catalogs, then the
+     * other collections. Needs a paired profile, as the layout is kept on the website.
+     */
+    fun homeRows(completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val profileId = account.knownProfileId(slot) ?: error(HOME_ROWS_NOT_PAIRED)
+        // Read afresh, so a row hidden on another device since shows as it is.
+        account.pullLayoutAndSettings(slot)
+        val collections = orderCollections(CollectionsCodec.parse(account.client.collections(profileId, account.profileToken(profileId)).collections))
+        if (slot != currentSlot) error("The profile changed. Open Home rows again.")
+        collectionsBySlot[slot] = collections
+        homeRowChoices(slot, collections)
+    }
+
+    private fun homeRowChoices(slot: Int, collections: List<FetchCollection>): List<HomeRowChoice> {
+        val layout = account.homeLayout(slot)
+        val settings = layout()
+        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, settings.followAddonsOrder).map { placed ->
+            val (addon, descriptor) = placed.row
+            HomeRowChoice(
+                key = homeRowKey(placed.row),
+                name = placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() },
+                kind = catalogTypeLabel(descriptor.apiType) ?: "Catalog",
+                addonName = addon.displayName,
+                shown = !placed.hidden,
+            )
+        }
+        fun collectionChoice(collection: FetchCollection): HomeRowChoice {
+            val key = DeviceHomeRows.collectionRowKey(collection.id)
+            return HomeRowChoice(key, collection.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key))
+        }
+        val (pinned, others) = collections.partition { it.pinToTop }
+        return pinned.map(::collectionChoice) + catalogs + others.map(::collectionChoice)
+    }
+
+    private fun homeRowKey(row: Pair<Addon, CatalogDescriptor>): String =
+        DeviceHomeRows.addonRowKey(row.first.id, row.second.apiType, row.second.id)
+
+    /**
+     * Shows or hides Home's row [key] ([HomeRowChoice.key]) on the profile's Home layout on the
+     * website, where the Android TV and the website read it too, and here once saved. The rows
+     * the layout doesn't name yet are named where they show now, so nothing else moves. Answers
+     * the rows as they are now.
+     */
+    fun setHomeRowShown(key: String, shown: Boolean, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
+        val collections = collectionsBySlot[slot].orEmpty()
+        val placedHere = homeRowChoices(slot, collections).map { it.key }
+        if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withShown(rows, key, shown, placedHere) }) error(HOME_ROWS_NOT_PAIRED)
+        homeRowChoices(slot, collections)
+    }
+
+    /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
      */
@@ -4437,7 +4616,9 @@ class FetchKit internal constructor(
         val body = account.client.collections(profileId, account.profileToken(profileId))
         val list = orderCollections(CollectionsCodec.parse(body.collections))
         collectionsBySlot[slot] = list
-        list.map { it.toSummary() }
+        // A collection hidden on the profile's Home layout (here, on the Android TV or the website) stays off Home.
+        val layout = account.homeLayout(slot)
+        list.filter { !DeviceHomeRows.isHidden(layout, DeviceHomeRows.collectionRowKey(it.id)) }.map { it.toSummary() }
     }
 
     private fun folder(collectionId: String, folderId: String): Pair<FetchCollection, CollectionFolder>? {
@@ -5526,6 +5707,10 @@ class FetchKit internal constructor(
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
 
+        /** This Apple TV's IntroDB server and API key, in the Keychain (device-wide, as on the Android TV). */
+        const val INTRODB_SERVER_SECRET = "introdb.server"
+        const val INTRODB_API_KEY_SECRET = "introdb.apiKey"
+
         /** How long a title page or Home waits for TMDB's details before showing the addon's. */
         const val TMDB_ENRICH_TIMEOUT_MS = 6_000L
 
@@ -5535,6 +5720,9 @@ class FetchKit internal constructor(
         /** [meta]'s error for a title the open profile may not see. */
         /** The collections editor's message for a profile the Fetch website doesn't have. */
         const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
+
+        /** Home rows' message for a profile the Fetch website doesn't have. */
+        const val HOME_ROWS_NOT_PAIRED = "Home's rows are kept on the Fetch website: pair this Apple TV to choose them."
 
         /** Saves of an edit tried when other devices keep saving the collections meanwhile. */
         const val COLLECTION_SAVE_ATTEMPTS = 3

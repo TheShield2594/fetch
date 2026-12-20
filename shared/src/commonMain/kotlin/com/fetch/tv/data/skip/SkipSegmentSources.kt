@@ -1,5 +1,6 @@
 package com.fetch.tv.data.skip
 
+import com.fetch.tv.core.player.SkipSegmentKind
 import com.fetch.tv.data.anime.SimklAnimeIds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,6 +20,8 @@ class SkipSegmentSources(
     private val simkl: SimklAnimeIds?,
 ) {
     private val cache = HashMap<String, List<SkipSegment>>()
+    /** Bumped when markers change (one sent, the server changed): a lookup already running doesn't keep old times. */
+    private var generation = 0
 
     /**
      * Segments for [contentId] (`tt…`, `kitsu:…`, `mal:…`); [season]/[episode] from the episode, or
@@ -38,6 +41,7 @@ class SkipSegmentSources(
         val clientId = animeSkipClientId?.trim()?.takeIf { it.isNotEmpty() }
         val key = "$contentId|$videoId|$season|$episode|$isMovie|${clientId != null}|$imdbId"
         cache[key]?.let { return it }
+        val started = generation
         val parts = contentId.split(':')
         val scheme = parts[0]
         val imdb = scheme.takeIf(::isImdbId) ?: imdbId?.takeIf(::isImdbId)
@@ -52,9 +56,37 @@ class SkipSegmentSources(
             else -> emptyList()
         }
         // Nothing found may be a failed request: asked again next time.
-        if (result.isNotEmpty()) cache[key] = result
+        if (result.isNotEmpty() && started == generation) cache[key] = result
         return result
     }
+
+    /** Forgets every answer kept, so the next lookups ask again (the IntroDB server changed). */
+    fun forgetAll() {
+        generation++
+        cache.clear()
+    }
+
+    /**
+     * Sends a marker you recorded for [contentId] to IntroDB with [apiKey]; once it's taken, that
+     * title's kept answers are forgotten so the next lookup sees it (as the Android TV clears its cache).
+     */
+    suspend fun submitMarker(apiKey: String, contentId: String, target: SkipMarkerTarget, kind: SkipSegmentKind, startSec: Double, endSec: Double): Boolean {
+        val ok = introDb.submit(apiKey, target, kind, startSec, endSec)
+        if (ok) {
+            generation++
+            cache.keys.removeAll { it.startsWith("$contentId|") }
+        }
+        return ok
+    }
+
+    /** Reports [segment] as wrong to its provider (AniSkip only); false when it can't be reported or wasn't taken. */
+    suspend fun reportWrong(segment: SkipSegment): Boolean {
+        if (!SkipMarkerRules.canReport(segment)) return false
+        return aniSkip.reportWrong(segment.sourceId!!)
+    }
+
+    /** Reports the AniSkip marker with [skipId] (a reportable segment's [SkipSegment.sourceId]) as wrong. */
+    suspend fun reportWrongAniSkip(skipId: String): Boolean = aniSkip.reportWrong(skipId)
 
     private suspend fun movie(candidates: List<String>): List<SkipSegment> {
         val ids = candidates.distinct()

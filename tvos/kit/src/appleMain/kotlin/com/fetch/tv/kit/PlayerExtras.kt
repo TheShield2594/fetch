@@ -14,6 +14,7 @@ import com.fetch.tv.core.player.SyncedPlayerExtras
 import com.fetch.tv.data.remote.addon.SourcedSubtitle
 import com.fetch.tv.ui.util.languageCodeToName
 import com.fetch.tv.data.skip.PlaybackExtras
+import com.fetch.tv.data.skip.SkipMarkerRules
 import com.fetch.tv.data.skip.SkipSegment
 
 /** The profile's Up Next settings, synced from the website as on the Android TV app. */
@@ -169,6 +170,7 @@ class PlaybackExtrasSession internal constructor(
             postPlayPrefetch = state.postPlayPrefetch,
             postPlay = state.postPlay,
             preloadNext = state.preloadNext,
+            buttonReportId = button?.segment?.takeIf(SkipMarkerRules::canReport)?.sourceId.orEmpty(),
         )
     }
 
@@ -208,6 +210,11 @@ class PlaybackMoment(
      * episode sources", as on the Android TV).
      */
     val preloadNext: Boolean,
+    /**
+     * The Skip button's marker can be reported as wrong with [FetchKit.reportSkipMarker] (an
+     * AniSkip one, by its id); empty when it can't, or there's no button.
+     */
+    val buttonReportId: String = "",
 )
 
 /** A subtitle an addon offers for the playing video. */

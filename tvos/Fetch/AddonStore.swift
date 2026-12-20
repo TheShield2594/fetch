@@ -455,6 +455,11 @@ final class AddonStore: ObservableObject {
         collectionsVersion += 1
     }
 
+    /// A row was shown or hidden in Settings › Home rows: Home loads its rows and collections again.
+    func homeRowsChanged() {
+        addonsVersion += 1
+    }
+
     func filterRowsChanged() {
         filterRowsVersion += 1
     }

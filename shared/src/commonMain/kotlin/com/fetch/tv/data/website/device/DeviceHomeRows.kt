@@ -1,5 +1,7 @@
 package com.fetch.tv.data.website.device
 
+import com.fetch.tv.data.website.api.WebsiteHomeRow
+
 /**
  * Home's addon rows in the order and with the names a profile's website layout gives them, as
  * the TV applies it. Keys are the website's: `addon:<addonId>:<type>:<catalogId>`, each part
@@ -7,9 +9,19 @@ package com.fetch.tv.data.website.device
  */
 object DeviceHomeRows {
     private const val ADDON_PREFIX = "addon:"
+    private const val COLLECTION_PREFIX = "collection:"
 
     fun addonRowKey(addonId: String, type: String, catalogId: String): String =
         ADDON_PREFIX + listOf(addonId, type, catalogId).joinToString(":") { encodeUriComponent(it) }
+
+    /** A collection's row (a Home folder row), as the website and the Android TV key it. */
+    fun collectionRowKey(collectionId: String): String = COLLECTION_PREFIX + encodeUriComponent(collectionId)
+
+    /** Whether [layout] hides the row [key]. */
+    fun isHidden(layout: DeviceHomeLayout, key: String): Boolean = layout.rows.any { it.key == key && it.hidden }
+
+    /** One of Home's rows as the layout places it: the name it gives the row, and whether it hides it. */
+    data class Placed<T>(val row: T, val title: String?, val hidden: Boolean)
 
     /**
      * [rows] arranged by [layout]: the rows it names in its order, without the ones it hides,
@@ -18,21 +30,41 @@ object DeviceHomeRows {
      * [followAddonsOrder] (the profile's `follow_addons_order`), the rows keep their own order,
      * the addons', as the Android TV's; the layout still hides and names them.
      */
-    fun <T> arrange(rows: List<T>, key: (T) -> String, layout: DeviceHomeLayout, followAddonsOrder: Boolean = false): List<Pair<T, String?>> {
-        if (layout.rows.isEmpty()) return rows.map { it to null }
+    fun <T> arrange(rows: List<T>, key: (T) -> String, layout: DeviceHomeLayout, followAddonsOrder: Boolean = false): List<Pair<T, String?>> =
+        placed(rows, key, layout, followAddonsOrder).filter { !it.hidden }.map { it.row to it.title }
+
+    /**
+     * Every one of [rows] where [arrange] puts it, the hidden ones too, each in the place its
+     * layout entry has: what a list of Home's rows to show or hide offers.
+     */
+    fun <T> placed(rows: List<T>, key: (T) -> String, layout: DeviceHomeLayout, followAddonsOrder: Boolean = false): List<Placed<T>> {
+        if (layout.rows.isEmpty()) return rows.map { Placed(it, null, false) }
         val placed = layout.rows.withIndex().associate { (index, row) -> row.key to (index to row) }
-        if (followAddonsOrder) {
-            return rows.mapNotNull { row ->
-                val entry = placed[key(row)]?.second
-                if (entry?.hidden == true) null else row to entry?.title?.takeIf(String::isNotBlank)
-            }
-        }
+        fun entryOf(row: T, entry: WebsiteHomeRow?) = Placed(row, entry?.title?.takeIf(String::isNotBlank), entry?.hidden == true)
+        if (followAddonsOrder) return rows.map { row -> entryOf(row, placed[key(row)]?.second) }
         val known = rows.mapNotNull { row -> placed[key(row)]?.let { (index, entry) -> Triple(index, row, entry) } }
-            .filter { !it.third.hidden }
             .sortedBy { it.first }
-            .map { (_, row, entry) -> row to entry.title?.takeIf(String::isNotBlank) }
-        val unknown = rows.filter { key(it) !in placed }.map { it to null }
+            .map { (_, row, entry) -> entryOf(row, entry) }
+        val unknown = rows.filter { key(it) !in placed }.map { Placed(it, null, false) }
         return known + unknown
+    }
+
+    /**
+     * The layout to save with row [key] shown or hidden ([shown]), over the website's [layout] as
+     * it is now: every other row, its place, name and hiding as they are, the rows only the
+     * website places (its lists, Continue Watching) included. [shownHere] are the keys of the
+     * rows this device puts on Home, in its order: those the layout doesn't name yet are added
+     * after its rows in that order, where they show now, so naming them moves nothing. Rows are
+     * sent as the Android TV sends them: a name that is only the row's own is no name.
+     */
+    fun withShown(layout: List<WebsiteHomeRow>, key: String, shown: Boolean, shownHere: List<String>): List<WebsiteHomeRow> {
+        val rows = layout.map { row ->
+            val title = row.title?.trim()?.takeIf { it.isNotEmpty() && it != row.defaultTitle }
+            row.copy(title = title, source = null, defaultTitle = null)
+        }
+        val named = rows.mapTo(HashSet()) { it.key }
+        val added = (shownHere + key).distinct().filter { it !in named }.map { WebsiteHomeRow(it) }
+        return (rows + added).map { if (it.key == key) it.copy(hidden = !shown) else it }
     }
 
     /** `encodeURIComponent`, so a key built here is the same string the website builds. */

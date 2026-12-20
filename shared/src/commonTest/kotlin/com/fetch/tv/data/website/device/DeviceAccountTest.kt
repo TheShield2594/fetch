@@ -583,6 +583,45 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun aHomeLayoutEditIsAppliedAgainToWhatChangedMeanwhile() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"}]}"""
+        var remote = """{"rows":[{"key":"addon:a:movie:one"}],"version":4}"""
+        var conflicts = 1
+        val website = Website { method, path, request ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/home-layout" -> HttpResponse(200, remote)
+                "PUT /profiles/p1/home-layout" -> if (conflicts-- > 0) {
+                    // The row was moved on the website first.
+                    remote = """{"rows":[{"key":"collection:x"},{"key":"addon:a:movie:one"}],"version":5}"""
+                    HttpResponse(412, """{"error":"Changed"}""")
+                } else {
+                    val sent = kotlinx.serialization.json.Json.parseToJsonElement(request.body!!) as kotlinx.serialization.json.JsonObject
+                    HttpResponse(200, """{"rows":${sent["rows"]},"version":6}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+
+        assertTrue(account.editHomeLayout(1) { DeviceHomeRows.withShown(it, "addon:a:movie:one", shown = false, shownHere = emptyList()) })
+        val puts = website.sent("PUT", "/profiles/p1/home-layout")
+        assertEquals(listOf("\"4\"", "\"5\""), puts.map { it.headers["If-Match"] })
+        assertEquals(
+            DeviceHomeLayout(
+                listOf(
+                    com.fetch.tv.data.website.api.WebsiteHomeRow("collection:x"),
+                    com.fetch.tv.data.website.api.WebsiteHomeRow("addon:a:movie:one", hidden = true)
+                ),
+                6
+            ),
+            account.homeLayout(1)
+        )
+    }
+
+    @Test
     fun aProfilesApiKeysComeFromTheWebsiteAndLeaveWithTheSignIn() = runTest {
         paired()
         files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""

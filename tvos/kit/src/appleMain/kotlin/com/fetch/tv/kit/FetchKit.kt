@@ -4416,6 +4416,61 @@ class FetchKit internal constructor(
     }
 
     /**
+     * The rows Home can show, in Home's order, each with whether the profile's Home layout shows
+     * it (as the Android TV's catalog list): pinned collections, the addons' catalogs, then the
+     * other collections. Needs a paired profile, as the layout is kept on the website.
+     */
+    fun homeRows(completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val profileId = account.knownProfileId(slot) ?: error(HOME_ROWS_NOT_PAIRED)
+        // Read afresh, so a row hidden on another device since shows as it is.
+        account.pullLayoutAndSettings(slot)
+        val collections = orderCollections(CollectionsCodec.parse(account.client.collections(profileId, account.profileToken(profileId)).collections))
+        if (slot != currentSlot) error("The profile changed. Open Home rows again.")
+        collectionsBySlot[slot] = collections
+        homeRowChoices(slot, collections)
+    }
+
+    private fun homeRowChoices(slot: Int, collections: List<FetchCollection>): List<HomeRowChoice> {
+        val layout = account.homeLayout(slot)
+        val settings = layout()
+        val catalogs = DeviceHomeRows.placed(browsable(), ::homeRowKey, layout, settings.followAddonsOrder).map { placed ->
+            val (addon, descriptor) = placed.row
+            HomeRowChoice(
+                key = homeRowKey(placed.row),
+                name = placed.title ?: descriptor.name.replaceFirstChar { it.uppercase() },
+                kind = catalogTypeLabel(descriptor.apiType) ?: "Catalog",
+                addonName = addon.displayName,
+                shown = !placed.hidden,
+            )
+        }
+        fun collectionChoice(collection: FetchCollection): HomeRowChoice {
+            val key = DeviceHomeRows.collectionRowKey(collection.id)
+            return HomeRowChoice(key, collection.title, "Folder row", null, !DeviceHomeRows.isHidden(layout, key))
+        }
+        val (pinned, others) = collections.partition { it.pinToTop }
+        return pinned.map(::collectionChoice) + catalogs + others.map(::collectionChoice)
+    }
+
+    private fun homeRowKey(row: Pair<Addon, CatalogDescriptor>): String =
+        DeviceHomeRows.addonRowKey(row.first.id, row.second.apiType, row.second.id)
+
+    /**
+     * Shows or hides Home's row [key] ([HomeRowChoice.key]) on the profile's Home layout on the
+     * website, where the Android TV and the website read it too, and here once saved. The rows
+     * the layout doesn't name yet are named where they show now, so nothing else moves. Answers
+     * the rows as they are now.
+     */
+    fun setHomeRowShown(key: String, shown: Boolean, completion: (List<HomeRowChoice>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        if (account.knownProfileId(slot) == null) error(HOME_ROWS_NOT_PAIRED)
+        val collections = collectionsBySlot[slot].orEmpty()
+        val placedHere = homeRowChoices(slot, collections).map { it.key }
+        if (!account.editHomeLayout(slot) { rows -> DeviceHomeRows.withShown(rows, key, shown, placedHere) }) error(HOME_ROWS_NOT_PAIRED)
+        homeRowChoices(slot, collections)
+    }
+
+    /**
      * A kids profile's approved titles, for their own row on Home (none for any other profile).
      * With "approved titles only", they are all it sees.
      */
@@ -4489,7 +4544,9 @@ class FetchKit internal constructor(
         val body = account.client.collections(profileId, account.profileToken(profileId))
         val list = orderCollections(CollectionsCodec.parse(body.collections))
         collectionsBySlot[slot] = list
-        list.map { it.toSummary() }
+        // A collection hidden on the profile's Home layout (here, on the Android TV or the website) stays off Home.
+        val layout = account.homeLayout(slot)
+        list.filter { !DeviceHomeRows.isHidden(layout, DeviceHomeRows.collectionRowKey(it.id)) }.map { it.toSummary() }
     }
 
     private fun folder(collectionId: String, folderId: String): Pair<FetchCollection, CollectionFolder>? {
@@ -5587,6 +5644,9 @@ class FetchKit internal constructor(
         /** [meta]'s error for a title the open profile may not see. */
         /** The collections editor's message for a profile the Fetch website doesn't have. */
         const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
+
+        /** Home rows' message for a profile the Fetch website doesn't have. */
+        const val HOME_ROWS_NOT_PAIRED = "Home's rows are kept on the Fetch website: pair this Apple TV to choose them."
 
         /** Saves of an edit tried when other devices keep saving the collections meanwhile. */
         const val COLLECTION_SAVE_ATTEMPTS = 3

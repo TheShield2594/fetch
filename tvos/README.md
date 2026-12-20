@@ -44,6 +44,10 @@ Once signed in, as on the Android TV app:
 - **Addons** are each profile's list on the website (a profile set to use the main profile's
   addons uses those). Adding, removing or reordering them here goes back to the website.
 - **Home** follows the profile's Home layout from the website: row order, names and hidden rows.
+  **Settings › Home rows** lists Home's rows (the addons' catalogs and the profile's Home
+  folders) with a switch for each, as the Android TV's Home rows list: a row turned off is hidden
+  on the profile's Home layout on the website, so it stays off Home on the Android TV and the
+  website too, and one hidden there shows as off here.
   **View all** under an addon's row pages through the whole catalog, and its **Genre** menu
   narrows it to one of the genres the addon declares, as the Android TV's See all. **Year**,
   **Rating**, **Sort** and **Hide watched** narrow and reorder the titles loaded so far.

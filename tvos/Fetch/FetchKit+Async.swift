@@ -378,6 +378,16 @@ extension FetchKit {
         return saved.boolValue
     }
 
+    /// The rows Home can show, in Home's order, each shown or hidden on the profile's Home layout.
+    func loadHomeRows() async throws -> [HomeRowChoice] {
+        try await bridge { completion in self.homeRows(completion: completion) }
+    }
+
+    /// Shows or hides one of Home's rows on the profile's Home layout on the website; the rows as they are now.
+    func saveHomeRow(_ key: String, shown: Bool) async throws -> [HomeRowChoice] {
+        try await bridge { completion in self.setHomeRowShown(key: key, shown: shown, completion: completion) }
+    }
+
     /// The profile's collections on the website, pinned ones first.
     func loadCollections() async throws -> [CollectionSummary] {
         try await bridge { completion in self.collections(completion: completion) }

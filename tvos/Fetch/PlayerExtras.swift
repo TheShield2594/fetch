@@ -194,6 +194,13 @@ final class PlayerExtrasModel: ObservableObject {
 
     /// The show's seasons, for the player's Episodes panel; empty for a movie.
     var seasons: [SeasonSummary] = []
+
+    /// An episode's name in the player's Episodes menu: "Episode N" for one not watched yet with
+    /// the profile's spoiler blur on, as on the Android TV's episode panel.
+    func episodeName(_ episode: EpisodeSummary) -> String {
+        if kit.layoutSettings().blurUnwatchedEpisodes && !episode.watched { return tr("Episode") + " \(episode.episode)" }
+        return "\(episode.episode). \(episode.title)"
+    }
     /// The video playing (a movie's id, or the episode's).
     let videoId: String
     /// The playing video's sources, best first, for the Sources panel: asked for when it first opens.

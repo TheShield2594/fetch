@@ -1,0 +1,91 @@
+package com.fetch.tv.kit
+
+import com.fetch.tv.core.sync.SyncedLayoutSettings
+import com.fetch.tv.domain.model.ContentType
+import com.fetch.tv.domain.model.ContinueWatchingCardStyle
+import com.fetch.tv.domain.model.MetaPreview
+import com.fetch.tv.domain.model.PosterShape
+
+/**
+ * How the profile lays Home and the title page out, from its synced settings as the Android TV
+ * reads them (`layout_settings`, see [SyncedLayoutSettings]). What the kit applies itself (hidden
+ * unreleased titles, custom posters, row names and order, Continue Watching's order, Trakt's
+ * comments, where a title page's details come from) isn't here; this is what the screens draw.
+ */
+class LayoutSummary(
+    /** Home shows Continue Watching. */
+    val continueWatching: Boolean,
+    /** Continue Watching's cards: [ContinueWatchingCardStyles]. */
+    val continueWatchingCardStyle: String,
+    /** A Continue Watching card shows the episode's still rather than the show's art. */
+    val episodeThumbnails: Boolean,
+    /** A Next Up episode's still is blurred, so it gives nothing away. */
+    val blurNextUp: Boolean,
+    /** On the title page, an episode not watched yet has its still blurred, its title as "Episode N" and no plot. */
+    val blurUnwatchedEpisodes: Boolean,
+    /** A movie shows its full release date (on its page and in Home's hero), not only the year. */
+    val fullReleaseDate: Boolean,
+    /** Titles and years under posters. */
+    val posterLabels: Boolean,
+    /** Home's catalog rows use landscape cards. */
+    val landscapePosters: Boolean,
+    /** A landscape card is always the backdrop with the title's logo over it, never the addon's landscape art. */
+    val alwaysLandscapeLogo: Boolean,
+    /** IMDb ratings show on Home's hero and the title page. */
+    val imdbRatings: Boolean,
+)
+
+/** [LayoutSummary.continueWatchingCardStyle]'s values, as the Android TV stores them. */
+object ContinueWatchingCardStyles {
+    /** Landscape cards (the default). */
+    val CARD = ContinueWatchingCardStyle.CARD.name
+
+    /** A poster strip with the title and progress beside it. */
+    val WIDE = ContinueWatchingCardStyle.WIDE.name
+
+    /** Posters, as the catalog rows' ones. */
+    val POSTER = ContinueWatchingCardStyle.POSTER.name
+}
+
+internal fun SyncedLayoutSettings.toSummary() = LayoutSummary(
+    continueWatching = continueWatchingEnabled,
+    continueWatchingCardStyle = continueWatchingCardStyle.name,
+    // A poster card has no room for a still, as on the Android TV.
+    episodeThumbnails = episodeThumbnailsInContinueWatching && continueWatchingCardStyle != ContinueWatchingCardStyle.POSTER,
+    blurNextUp = blurContinueWatchingNextUp,
+    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+    fullReleaseDate = showFullReleaseDate,
+    posterLabels = posterLabels,
+    landscapePosters = landscapePosters,
+    alwaysLandscapeLogo = alwaysShowLandscapeLogo,
+    imdbRatings = homeRatings.showRatings,
+)
+
+/** Just enough of a [MetaPreview] to ask the shared release rule whether [this] is out yet. */
+internal fun MetaSummary.toReleaseProbe() = MetaPreview(
+    id = id,
+    type = ContentType.fromString(type),
+    rawType = type,
+    name = name,
+    poster = null,
+    posterShape = PosterShape.POSTER,
+    background = null,
+    logo = null,
+    description = null,
+    releaseInfo = releaseInfo,
+    imdbRating = null,
+    genres = emptyList(),
+    released = released,
+)
+
+/**
+ * The catalog type after a row's name with the type suffix on ("Popular - Movie"), as the
+ * Android TV's `localizedContentType` names it; the screen translates it.
+ */
+internal fun catalogTypeLabel(type: String): String? = when (val raw = type.trim().lowercase()) {
+    "" -> null
+    "movie" -> "Movie"
+    "series" -> "Series"
+    "tv" -> "TV"
+    else -> raw.replaceFirstChar { it.uppercase() }
+}

@@ -28,4 +28,21 @@ class DeviceHomeRowsTest {
         assertEquals(listOf("three" to "Third first", "one" to null, "new" to null), DeviceHomeRows.arrange(rows, key, layout))
         assertEquals(rows.map { it to null }, DeviceHomeRows.arrange(rows, key, DeviceHomeLayout()))
     }
+
+    @Test
+    fun followingTheAddonsOrderKeepsTheRowsOwnOrderAndStillHidesAndRenames() {
+        val rows = listOf("one", "two", "three", "new")
+        val key = { row: String -> DeviceHomeRows.addonRowKey("a", "movie", row) }
+        val layout = DeviceHomeLayout(
+            rows = listOf(
+                WebsiteHomeRow(key("three"), title = "Third"),
+                WebsiteHomeRow(key("one")),
+                WebsiteHomeRow(key("two"), hidden = true)
+            )
+        )
+        assertEquals(
+            listOf("one" to null, "three" to "Third", "new" to null),
+            DeviceHomeRows.arrange(rows, key, layout, followAddonsOrder = true)
+        )
+    }
 }

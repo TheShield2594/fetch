@@ -323,7 +323,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             guard !extras.seasons.isEmpty else { return nil }
             let seasons: [UIMenu] = extras.seasons.map { season in
                 let rows: [UIAction] = season.episodes.map { episode in
-                    UIAction(title: "\(episode.episode). \(episode.title)", state: episode.id == extras.videoId ? .on : .off) { _ in
+                    UIAction(title: extras.episodeName(episode), state: episode.id == extras.videoId ? .on : .off) { _ in
                         extras.chooseEpisode(episode)
                     }
                 }

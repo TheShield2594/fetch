@@ -17,7 +17,7 @@ struct SearchView: View {
         return rows.compactMap { row in
             let items = store.kit.visibleSuggestions(items: row.items)
             if items.isEmpty { return nil }
-            return items.count == row.items.count ? row : CatalogRow(catalog: row.catalog, title: row.title, items: items)
+            return items.count == row.items.count ? row : row.with(items: items)
         }
     }
 
@@ -27,7 +27,7 @@ struct SearchView: View {
                 LazyVStack(alignment: .leading, spacing: 40) {
                     ForEach(visibleRows, id: \.catalog) { row in
                         PosterRow(title: row.title, items: row.items) { meta in
-                            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                            PosterCard(name: meta.name, poster: meta.poster, fallback: meta.posterFallback, caption: meta.releaseInfo) {
                                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                             }
                             .contextMenu {

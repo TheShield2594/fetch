@@ -178,6 +178,18 @@ never a watch progress source: they change nothing above. Importing either list 
 (`FetchKit.importAniList`, `importMal`), as the TV's import into its local marks does, only adds
 watched marks (`mal:<id>:<episode>`) to the profile on that Apple TV, never resume points, Next
 Up or anything on the website.
+On the Apple TV, which of the merged entries Continue Watching lists, and in what order, follows
+the profile's synced Layout settings as on the TV (#1640): `show_unaired_next_up` (the
+`layout_settings` copy the TV reads, on by default) keeps a Next Up episode that hasn't aired
+in the list, marked as upcoming with its air date; off, it is left out. `continue_watching_sort_mode`
+orders them, and its separate Upcoming row takes them out of Continue Watching into a row of
+their own (`FetchKit.upcomingEpisodes`), as the TV's `splitUpcomingItems`. Both go through the
+shared `WatchHistory.continueWatchingRows`, after the merge: they only choose what shows, never
+what the progress holds, so the rules above are unchanged. An upcoming episode is never what a
+title page's Play or Continue starts (no addon has it yet), and Home's ready check skips it.
+A Continue Watching entry also keeps its episode's still (`episodeThumbnail`, from the episode
+list it was recorded with) for the card; a merge that replaces the entry may drop it, and the
+card then uses the open title's episode list or the show's art.
 Both merge their media servers' resume points (Jellyfin, Emby, Plex) into Continue Watching with
 `WatchHistory.mergeRemote` (the Apple TV with `FetchKit.refreshServerResume`, as Home opens): a
 server's resume point wins only when newer, never brings back something finished here, and is
@@ -279,6 +291,9 @@ watched marks, so it would bring an unmark back); it is read again on the next r
   `app/.../core/tracking/{ScrobbleOutbox,TrackingScrobbleCoordinator,TrackingWrites}.kt`,
   `app/.../data/repository/WatchProgressRepositoryImpl.kt` (manual marks and unmarks),
   `app/.../ui/screens/home/HomeViewModelContinueWatching.kt`
+- Continue Watching's unaired and Upcoming rules (TV layout settings, shared):
+  `shared/src/commonMain/kotlin/com/fetch/tv/data/history/WatchHistory.kt` (`continueWatchingRows`),
+  read on the Apple TV with `shared/.../core/sync/SyncedLayoutSettings.kt`
 - Desktop and Apple TV: `shared/src/commonMain/kotlin/com/fetch/tv/data/website/api/WebsiteWatchTracker.kt`
   (the tracker, its bodies and the progress merge), the desktop's wrapper
   `desktop/src/main/kotlin/com/fetch/desktop/website/FetchWebsiteTracking.kt`, and the Apple TV's

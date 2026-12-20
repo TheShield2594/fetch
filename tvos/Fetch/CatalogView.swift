@@ -52,7 +52,7 @@ struct CatalogView: View {
             LazyVGrid(columns: columns, spacing: 56) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { index, title in
                     NavigationLink(value: Route.detail(type: title.type, id: title.id, name: title.name)) {
-                        PosterLabel(name: title.name, poster: title.poster)
+                        PosterLabel(name: title.name, poster: title.poster, fallback: title.posterFallback)
                     }
                     .buttonStyle(.card)
                     .contextMenu {
@@ -232,9 +232,11 @@ struct CatalogView: View {
 struct PosterLabel: View {
     let name: String
     let poster: String?
+    /// The addon's poster, when [poster] is the profile's custom one and doesn't load.
+    var fallback: String? = nil
 
     var body: some View {
-        RemoteImage(url: poster, placeholder: name)
+        RemoteImage(url: poster, placeholder: name, fallback: fallback)
             .frame(width: 220, height: 330)
             .clipped()
             .accessibilityLabel(name)

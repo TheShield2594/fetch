@@ -1,10 +1,67 @@
 import FetchShared
 import SwiftUI
 
+/// Whether posters show their title and year under them: the profile's synced "Poster labels"
+/// (`poster_labels_enabled`), set at the app's root.
+private struct PosterLabelsKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var posterLabels: Bool {
+        get { self[PosterLabelsKey.self] }
+        set { self[PosterLabelsKey.self] = newValue }
+    }
+}
+
+/// A movie's full release date in the Apple TV's language ("15 March 2024"), from an addon's
+/// `released` (yyyy-MM-dd, maybe with a time), as the Android TV shows it with "Full release
+/// date" on; nil when it can't be read.
+enum ReleaseDate {
+    private static let parser: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let display: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.setLocalizedDateFormatFromTemplate("dMMMMy")
+        return formatter
+    }()
+
+    static func full(_ raw: String?) -> String? {
+        guard let raw, raw.count >= 10, let date = parser.date(from: String(raw.prefix(10))) else { return nil }
+        return display.string(from: date)
+    }
+
+    /// A Next Up episode's air date as the Android TV's card says it: "Airs Today", "Airs
+    /// Tomorrow", else "Airs" and the date. Days count in the Apple TV's own time zone.
+    static func airs(_ raw: String?) -> String? {
+        guard let raw, raw.count >= 10 else { return nil }
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.dateFormat = "yyyy-MM-dd"
+        guard let date = local.date(from: String(raw.prefix(10))) else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: date)).day ?? 0
+        if days == 0 { return tr("Airs Today") }
+        if days == 1 { return tr("Airs Tomorrow") }
+        let short = DateFormatter()
+        short.setLocalizedDateFormatFromTemplate("dMMM")
+        return tr("Airs %@", short.string(from: date))
+    }
+}
+
 /// A focusable poster with its title under it, in tvOS's card style.
 struct PosterCard: View {
     let name: String
     let poster: String?
+    /// The addon's poster, for when [poster] (the profile's custom poster service's) doesn't load.
+    var fallback: String? = nil
     var caption: String? = nil
     var progress: Double? = nil
     var width: CGFloat = 220
@@ -18,12 +75,13 @@ struct PosterCard: View {
     var onBlur: (() -> Void)? = nil
     let action: () -> Void
     @FocusState private var focused: Bool
+    @Environment(\.posterLabels) private var labels
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: action) {
                 ZStack(alignment: .bottom) {
-                    RemoteImage(url: poster, placeholder: name)
+                    RemoteImage(url: poster, placeholder: name, fallback: fallback)
                         .frame(width: width, height: width * 1.5)
                         .clipped()
                     if let progress, progress > 0 {
@@ -59,30 +117,36 @@ struct PosterCard: View {
             .onChange(of: focused) { _, now in
                 if now { onFocus?() } else { onBlur?() }
             }
-            Text(name)
-                .font(.caption)
-                .lineLimit(1)
-                .frame(width: width, alignment: .leading)
-            if let caption {
-                Text(caption)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            if labels {
+                Text(name)
+                    .font(.caption)
                     .lineLimit(1)
                     .frame(width: width, alignment: .leading)
+                if let caption {
+                    Text(caption)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(width: width, alignment: .leading)
+                }
             }
         }
     }
 }
 
 /// An image from an addon, with the title written in while it loads or when there is none.
+/// [fallback]: another image to try when [url] fails (the addon's poster behind a custom one).
 struct RemoteImage: View {
     let url: String?
     let placeholder: String
+    var fallback: String? = nil
 
     var body: some View {
         AsyncImage(url: url.flatMap(URL.init(string:))) { phase in
             if let image = phase.image {
                 image.resizable().aspectRatio(contentMode: .fill)
+            } else if case .failure = phase, let fallback, fallback != url {
+                RemoteImage(url: fallback, placeholder: placeholder)
             } else {
                 ZStack {
                     Color.white.opacity(0.08)
@@ -90,6 +154,73 @@ struct RemoteImage: View {
                         .font(.caption)
                         .multilineTextAlignment(.center)
                         .padding(8)
+                }
+            }
+        }
+    }
+}
+
+/// A focusable landscape card for Home's catalog rows, with "Landscape posters" on (the Android
+/// TV's `modern_landscape_posters_enabled`): the addon's landscape art, else the backdrop with
+/// the title's logo over it, else the poster. With [alwaysLogo] ("Always show the logo"), the
+/// backdrop and logo even when the addon has landscape art.
+struct LandscapeCard: View {
+    let meta: MetaSummary
+    var alwaysLogo = false
+    var caption: String? = nil
+    var width: CGFloat = 380
+    var onFocus: (() -> Void)? = nil
+    var onBlur: (() -> Void)? = nil
+    let action: () -> Void
+    @FocusState private var focused: Bool
+    @Environment(\.posterLabels) private var labels
+
+    private var art: (url: String?, logo: Bool) {
+        if !alwaysLogo, let landscape = meta.landscapePoster { return (landscape, false) }
+        if let background = meta.background { return (background, meta.logo != nil) }
+        return (meta.poster, false)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: action) {
+                RemoteImage(url: art.url, placeholder: art.logo ? "" : meta.name, fallback: meta.posterFallback)
+                    .frame(width: width, height: width * 9 / 16)
+                    .clipped()
+                    .overlay(alignment: .bottomLeading) {
+                        if art.logo, let logo = meta.logo {
+                            ZStack(alignment: .bottomLeading) {
+                                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                                AsyncImage(url: URL(string: logo)) { phase in
+                                    if let image = phase.image {
+                                        image.resizable().aspectRatio(contentMode: .fit)
+                                    } else {
+                                        Text(verbatim: meta.name).font(.caption.bold()).lineLimit(2)
+                                    }
+                                }
+                                .frame(maxWidth: width * 0.55, maxHeight: width * 0.16, alignment: .bottomLeading)
+                                .padding(14)
+                            }
+                        }
+                    }
+            }
+            .buttonStyle(.card)
+            .accessibilityLabel(meta.name)
+            .focused($focused)
+            .onChange(of: focused) { _, now in
+                if now { onFocus?() } else { onBlur?() }
+            }
+            if labels {
+                Text(verbatim: meta.name)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .frame(width: width, alignment: .leading)
+                if let caption {
+                    Text(verbatim: caption)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(width: width, alignment: .leading)
                 }
             }
         }

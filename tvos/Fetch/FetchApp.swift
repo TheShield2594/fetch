@@ -50,6 +50,8 @@ struct FetchApp: App {
                     .modifier(SimpleProfileText(isSimple: store.isSimple))
                 }
             }
+            // The profile's "Poster labels" (synced): titles and years under posters everywhere.
+            .environment(\.posterLabels, store.layout.posterLabels)
             .environmentObject(store)
             .task { await store.start() }
             .onChange(of: scenePhase) { _, phase in

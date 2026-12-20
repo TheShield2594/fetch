@@ -18,6 +18,9 @@ struct HeroTitle: Equatable {
     var ratings: [HeroRating] = []
     /// The title's page has been read for what the card lacks (age rating, art, plot).
     var filled = false
+    /// The year [facts] starts with, and the full release date, for a movie's full date.
+    var releaseInfo: String?
+    var released: String?
 
     var key: String { "\(type):\(id)" }
 
@@ -29,6 +32,8 @@ struct HeroTitle: Equatable {
         logo = meta.logo
         description = meta.overview
         facts = Self.facts(releaseInfo: meta.releaseInfo, runtime: meta.runtime, genres: meta.genres, imdbRating: meta.imdbRating)
+        releaseInfo = meta.releaseInfo
+        released = meta.released
     }
 
     init(_ item: ProgressSummary) {
@@ -48,8 +53,10 @@ struct HeroTitle: Equatable {
         background = background ?? meta.background
         logo = logo ?? meta.logo
         description = description ?? meta.overview
+        released = released ?? meta.released
         if facts.isEmpty {
             facts = Self.facts(releaseInfo: meta.releaseInfo, runtime: meta.runtime, genres: meta.genres, imdbRating: meta.imdbRating)
+            releaseInfo = meta.releaseInfo
         }
     }
 
@@ -126,11 +133,21 @@ struct HeroBackdrop: View {
 /// The hero's words over the backdrop: logo or name, facts and a two-line plot.
 struct HeroText: View {
     let title: HeroTitle
+    @EnvironmentObject private var store: AddonStore
 
-    /// The facts, without the IMDb rating while MDBList's ratings show (as the Android TV does).
+    /// The facts as the profile shows them: without the IMDb rating while MDBList's ratings show
+    /// or the profile hides IMDb ratings, and a movie's full release date in place of its year,
+    /// as the Android TV does.
     private var shownFacts: String {
-        guard !title.ratings.isEmpty else { return title.facts }
-        return title.facts.components(separatedBy: " · ").filter { !$0.hasPrefix("IMDb ") }.joined(separator: " · ")
+        var parts = title.facts.components(separatedBy: " · ")
+        if !title.ratings.isEmpty || !store.layout.imdbRatings {
+            parts = parts.filter { !$0.hasPrefix("IMDb ") }
+        }
+        if store.layout.fullReleaseDate, title.type == "movie", let year = title.releaseInfo,
+           parts.first == year, let full = ReleaseDate.full(title.released) {
+            parts[0] = full
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {

@@ -92,7 +92,10 @@ class FetchKitTest {
         var found: List<CatalogRow>? = null
         kit.search("show") { rows, _ -> found = rows }
         scope.testScheduler.advanceUntilIdle()
-        assertEquals(listOf("Popular · Example"), home!!.map { it.title })
+        // Named as the Android TV names it by default: the type after it, the addon under it.
+        assertEquals(listOf("Popular"), home!!.map { it.title })
+        assertEquals(listOf("Movie"), home!!.map { it.typeLabel })
+        assertEquals(listOf("Example"), home!!.map { it.addonName })
         assertEquals(listOf("The Show"), found!!.single { it.catalog.id == "find" }.items.map { it.name })
     }
 
@@ -140,6 +143,37 @@ class FetchKitTest {
 
         kit.hideFromContinueWatching("tt9")
         assertTrue(kit.continueWatching().isEmpty())
+    }
+
+    @Test
+    fun `a Next Up episode not aired yet shows as upcoming by default - as on the Android TV`() {
+        val scope = TestScope()
+        val kit = kit(scope) { url ->
+            when {
+                url.endsWith("manifest.json") -> AddonHttpResponse(200, seriesManifest)
+                "/meta/" in url -> AddonHttpResponse(
+                    200,
+                    """{"meta":{"id":"tt9","type":"series","name":"The Show","videos":[
+                    {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1,"released":"2020-01-01T00:00:00.000Z","thumbnail":"https://img.example/1.jpg"},
+                    {"id":"tt9:1:2","title":"Later","season":1,"episode":2,"released":"2099-01-08T00:00:00.000Z","thumbnail":"https://img.example/2.jpg"}]}}"""
+                )
+                else -> AddonHttpResponse(200, """{"metas":[]}""")
+            }
+        }
+        kit.install("https://addon.example/manifest.json") { _, _ -> }
+        kit.meta("series", "tt9") { _, _ -> }
+        scope.testScheduler.advanceUntilIdle()
+
+        kit.recordProgress("tt9", "tt9:1:1", positionMs = 600_000, durationMs = 2_400_000)
+        assertEquals("https://img.example/1.jpg", kit.continueWatching().single().thumbnail)
+
+        kit.recordProgress("tt9", "tt9:1:1", positionMs = 2_350_000, durationMs = 2_400_000)
+        val next = kit.continueWatching().single()
+        assertTrue(next.upNext)
+        assertTrue(next.upcoming)
+        assertEquals("2099-01-08", next.airDate)
+        // The default order keeps it in Continue Watching rather than a row of its own.
+        assertTrue(kit.upcomingEpisodes().isEmpty())
     }
 
     @Test

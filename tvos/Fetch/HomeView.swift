@@ -61,7 +61,7 @@ struct HomeView: View {
             }
             .fetchRoutes($path)
         }
-        .task(id: "\(store.addonsVersion)-\(store.filterRowsVersion)") { await load() }
+        .task(id: "\(store.addonsVersion)-\(store.filterRowsVersion)-\(store.layoutVersion)") { await load() }
         .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
             Button("OK") {}
         }
@@ -129,9 +129,15 @@ struct HomeView: View {
         .animation(.easeInOut(duration: 0.3), value: hero?.key)
     }
 
+    /// Continue Watching as Home shows it: none with the profile's Continue Watching turned off.
+    private var watching: [ProgressSummary] { store.layout.continueWatching ? store.continueWatching : [] }
+
+    /// The Upcoming row's episodes (with the profile's Continue Watching order set to a separate row).
+    private var upcomingShown: [ProgressSummary] { store.layout.continueWatching ? store.upcoming : [] }
+
     /// Before any card has focus: Continue Watching's first title, else the Spotlight's, else the first row's.
     private var firstTitle: HeroTitle? {
-        if let item = store.continueWatching.first { return HeroTitle(item) }
+        if let item = watching.first { return HeroTitle(item) }
         if let meta = store.kit.spotlight(rows: allRows).first ?? allRows.first?.items.first { return HeroTitle(meta) }
         return nil
     }
@@ -180,6 +186,7 @@ struct HomeView: View {
                 // With Continue Watching empty, the Spotlight leads, as on the Android TV.
                 spotlightRow(shown: shown)
                 continueWatchingRow(shown: shown)
+                upcomingRow(shown: shown)
                 readyTonightRow(shown: shown)
                 approvedRows(approved, shown: shown)
                 // "Because you watched": TMDB's picks for the last titles finished, each with why.
@@ -209,7 +216,7 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 50) {
                 if !store.continueWatching.isEmpty {
                     PosterRow(title: tr("Continue Watching"), items: store.continueWatching) { item in
-                        PosterCard(name: item.name, poster: item.poster, caption: item.shuffle && item.upNext ? tr("Shuffle") : item.label,
+                        PosterCard(name: item.name, poster: item.poster, fallback: item.posterFallback, caption: watchingCaption(item),
                                    progress: item.upNext ? nil : item.fraction, width: Self.simpleCardWidth) {
                             path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
                         }
@@ -268,8 +275,8 @@ struct HomeView: View {
     /// Wide cards from the first catalog rows, while Continue Watching (under the filter) is empty.
     @ViewBuilder
     private func spotlightRow(shown: String) -> some View {
-        let watching: Bool = store.continueWatching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
-        let titles: [MetaSummary] = watching ? [] : store.kit.spotlight(rows: shownRows(shown))
+        let watchingAny: Bool = watching.contains { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+        let titles: [MetaSummary] = watchingAny ? [] : store.kit.spotlight(rows: shownRows(shown))
         if !titles.isEmpty {
             SpotlightRow(titles: titles, advanceMs: store.kit.spotlightAdvanceMs, focus: { show(HeroTitle($0)) }, unfocus: { unfocus(HeroTitle($0)) }) { meta in
                 path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
@@ -279,25 +286,54 @@ struct HomeView: View {
 
     @ViewBuilder
     private func continueWatchingRow(shown: String) -> some View {
-        let items: [ProgressSummary] = store.continueWatching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+        let items: [ProgressSummary] = watching.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
         if !items.isEmpty {
             PosterRow(title: tr("Continue Watching"), items: items) { item in
-                // A show that shuffles plays a shuffled episode from its page: its Next Up card
-                // says Shuffle rather than naming the next episode, as on the Android TV.
-                PosterCard(name: item.name, poster: item.poster, caption: item.shuffle && item.upNext ? tr("Shuffle") : item.label,
-                           progress: item.upNext ? nil : item.fraction,
-                           ready: !(item.shuffle && item.upNext) && readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
-                           shuffle: item.shuffle,
-                           onFocus: { show(HeroTitle(item)) }, onBlur: { unfocus(HeroTitle(item)) }) {
-                    path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
-                }
-                .contextMenu {
-                    // As on the Android TV: the episode (or movie) waits in the player's Queue.
-                    Button("Add to queue") { store.addToQueue(item) }
-                    Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
-                }
+                watchingCard(item)
             }
         }
+    }
+
+    /// Next Up episodes not out yet, soonest first, in a row of their own, as the Android TV's
+    /// Upcoming row (with the profile's Continue Watching order set to separate them).
+    @ViewBuilder
+    private func upcomingRow(shown: String) -> some View {
+        let items: [ProgressSummary] = upcomingShown.filter { HomeFilter.shared.matches(filter: shown, type: $0.contentType) }
+        if !items.isEmpty {
+            PosterRow(title: tr("Upcoming"), items: items) { item in
+                watchingCard(item)
+            }
+        }
+    }
+
+    /// One Continue Watching (or Upcoming) card, in the profile's card style.
+    private func watchingCard(_ item: ProgressSummary) -> some View {
+        // A show that shuffles plays a shuffled episode from its page: its Next Up card
+        // says Shuffle rather than naming the next episode, as on the Android TV.
+        let shuffled = item.shuffle && item.upNext
+        return ContinueWatchingCard(
+            item: item, layout: store.layout, caption: watchingCaption(item),
+            ready: !shuffled && !item.upcoming && readyKeys.contains(store.kit.bestMatchKey(type: item.contentType, videoId: item.videoId)),
+            onFocus: { show(HeroTitle(item)) }, onBlur: { unfocus(HeroTitle(item)) }
+        ) {
+            path.append(Route.detail(type: item.contentType, id: item.contentId, name: item.name))
+        }
+        .contextMenu {
+            // As on the Android TV: the episode (or movie) waits in the player's Queue.
+            if !item.upcoming {
+                Button("Add to queue") { store.addToQueue(item) }
+            }
+            Button("Remove from Continue Watching", role: .destructive) { store.hide(item) }
+        }
+    }
+
+    /// What a Continue Watching card says: Shuffle, when a Next Up episode airs, or its label.
+    private func watchingCaption(_ item: ProgressSummary) -> String {
+        if item.shuffle && item.upNext { return tr("Shuffle") }
+        if item.upcoming, let airs = ReleaseDate.airs(item.airDate) {
+            return [item.season > 0 ? "S\(item.season) E\(item.episode)" : nil, airs].compactMap { $0 }.joined(separator: " · ")
+        }
+        return item.label
     }
 
     /// Ready tonight: watchlist movies a stream is already found for, so they start at once.
@@ -318,7 +354,8 @@ struct HomeView: View {
     /// loses its dot. Stops when Home goes.
     private func refreshReady() async {
         // A shuffling show's Next Up isn't the episode its page will play: not checked.
-        let watching = store.continueWatching.filter { !($0.shuffle && $0.upNext) }
+        // Nor is a Next Up episode that hasn't aired: no addon has it yet.
+        let watching = store.continueWatching.filter { !($0.shuffle && $0.upNext) && !$0.upcoming }
         await readReady(watching)
         try? await Task.sleep(nanoseconds: UInt64(store.kit.readyCheckSettleMs) * 1_000_000)
         while !Task.isCancelled {
@@ -353,20 +390,33 @@ struct HomeView: View {
     private func approvedRow(_ items: [MetaSummary], type: String, title: String, shown: String) -> some View {
         if !items.isEmpty && HomeFilter.shared.matches(filter: shown, type: type) {
             PosterRow(title: title, items: items) { meta in
-                PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo) {
+                PosterCard(name: meta.name, poster: meta.poster, fallback: meta.posterFallback, caption: meta.releaseInfo) {
                     path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                 }
             }
         }
     }
 
-    /// One catalog's row; an addon's suggestions offer Not interested.
+    /// One catalog's row, named as the profile has it ("Popular - Movie", "from Cinemeta" under
+    /// it), on landscape cards with the profile's Landscape posters; an addon's suggestions offer
+    /// Not interested.
     @ViewBuilder
     private func catalogRow(_ row: CatalogRow) -> some View {
         let suggests = rows.contains { $0.catalog == row.catalog }
-        PosterRow(title: row.title, items: row.items) { meta in
-            PosterCard(name: meta.name, poster: meta.poster, caption: meta.releaseInfo, onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
-                path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+        let landscape = store.layout.landscapePosters
+        PosterRow(title: rowTitle(row), items: row.items, subtitle: row.addonName.map { tr("from %@", $0) }) { meta in
+            Group {
+                if landscape {
+                    LandscapeCard(meta: meta, alwaysLogo: store.layout.alwaysLandscapeLogo, caption: meta.releaseInfo,
+                                  onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
+                        path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                    }
+                } else {
+                    PosterCard(name: meta.name, poster: meta.poster, fallback: meta.posterFallback, caption: meta.releaseInfo,
+                               onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
+                        path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
+                    }
+                }
             }
             .contextMenu {
                 // The addons' suggestions, not the profile's own lists or library.
@@ -386,6 +436,12 @@ struct HomeView: View {
                 Text("View all")
             }
         }
+    }
+
+    /// A row's name with its type after it when the profile shows types ("Popular - Movie").
+    private func rowTitle(_ row: CatalogRow) -> String {
+        guard let type = row.typeLabel else { return row.title }
+        return row.title + " - " + tr(type)
     }
 
     @ViewBuilder
@@ -408,7 +464,7 @@ struct HomeView: View {
         return rows.compactMap { row in
             let items = store.kit.visibleCatalogTitles(items: row.items)
             if items.isEmpty { return nil }
-            return items.count == row.items.count ? row : CatalogRow(catalog: row.catalog, title: row.title, items: items)
+            return items.count == row.items.count ? row : row.with(items: items)
         }
     }
 
@@ -422,7 +478,8 @@ struct HomeView: View {
     /// The filters worth offering for what Home holds (none with only one kind of title).
     private func availableFilters(approved: [MetaSummary]) -> [String] {
         var types: [String] = HomeFilter.shared.rowTypes(rows: allRows)
-        types += store.continueWatching.map(\.contentType)
+        types += watching.map(\.contentType)
+        types += upcomingShown.map(\.contentType)
         types += approved.map(\.type)
         // A suggested movie on a Home of shows is a second kind of title too.
         types += suggestionRows.flatMap { row in row.items.map(\.meta.type) }

@@ -23,6 +23,15 @@ final class AddonStore: ObservableObject {
     @Published var installError: String?
     /// Continue Watching, refreshed after playback and from the website every minute.
     @Published private(set) var continueWatching: [ProgressSummary] = []
+    /// Next Up episodes not aired yet, for Home's Upcoming row (only with the profile's Continue
+    /// Watching order set to a separate row).
+    @Published private(set) var upcoming: [ProgressSummary] = []
+    /// How the profile lays Home and the title page out (synced from the website), read again
+    /// with Continue Watching and after each sync.
+    @Published private(set) var layout: LayoutSummary
+    /// Goes up when the profile's layout settings change: Home loads its rows again.
+    @Published private(set) var layoutVersion = 0
+    private var layoutKey = ""
     /// Bumped when the addons or Home layout change, so Home reloads its rows.
     @Published private(set) var addonsVersion = 0
     /// Bumped each time the app comes back to the foreground with a profile open: what the website
@@ -86,7 +95,7 @@ final class AddonStore: ObservableObject {
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        kit = FetchKit(
+        let made = FetchKit(
             storageDirectory: support?.appendingPathComponent("Fetch").path ?? NSTemporaryDirectory(),
             secrets: Keychain(),
             deviceName: UIDevice.current.name,
@@ -99,6 +108,8 @@ final class AddonStore: ObservableObject {
             malRedirectUri: Self.buildSetting("FetchMalRedirectUri"),
             appVersion: Self.appVersion
         )
+        kit = made
+        _layout = Published(initialValue: made.layoutSettings())
         // Earlier builds kept the addon links here; the kit keeps them per profile now.
         if let links = defaults.stringArray(forKey: legacyAddonsKey) {
             // The old links go only once the kit has them on disk; until then they're tried again.
@@ -192,9 +203,10 @@ final class AddonStore: ObservableObject {
         tab = .home
         addons = []
         continueWatching = []
+        upcoming = []
         phase = .loading
         refreshAccount()
-        continueWatching = kit.continueWatching()
+        refreshProgress()
         if kit.isPaired {
             // The open profile's addons and layout, now that it is the one in use. Offline it
             // opens with what is kept here; gone or locked on the website, back to the picker.
@@ -275,6 +287,8 @@ final class AddonStore: ObservableObject {
             if (result.addonsChanged || result.homeChanged) && phase == .ready {
                 addonsVersion += 1
             }
+            // The profile's layout settings may have changed with it (Continue Watching's order too).
+            if phase == .ready { refreshProgress() }
         } catch is CancellationError {
             return
         } catch {
@@ -286,7 +300,7 @@ final class AddonStore: ObservableObject {
     /// The website's watch state into Continue Watching (at most once a minute unless [force]).
     func refreshWatchState(force: Bool) async {
         if (try? await kit.refreshWatchState(force: force)) == true {
-            continueWatching = kit.continueWatching()
+            refreshProgress()
         }
         // Trakt or Simkl may have signed the profile out meanwhile.
         refreshTrackers()
@@ -457,7 +471,7 @@ final class AddonStore: ObservableObject {
 
     /// An AniList or MyAnimeList import added watched marks.
     func didImport() {
-        continueWatching = kit.continueWatching()
+        refreshProgress()
     }
 
     func signOut(of tracker: Tracker) {
@@ -469,7 +483,7 @@ final class AddonStore: ObservableObject {
         case .mal: kit.signOutOfMal()
         }
         refreshTrackers()
-        continueWatching = kit.continueWatching()
+        refreshProgress()
         startPolling()
     }
 
@@ -514,7 +528,14 @@ final class AddonStore: ObservableObject {
     // MARK: - Watch progress
 
     func refreshProgress() {
+        layout = kit.layoutSettings()
+        let key = kit.layoutKey()
+        if key != layoutKey {
+            if !layoutKey.isEmpty { layoutVersion += 1 }
+            layoutKey = key
+        }
         continueWatching = kit.continueWatching()
+        upcoming = kit.upcomingEpisodes()
     }
 
     func hide(_ item: ProgressSummary) {

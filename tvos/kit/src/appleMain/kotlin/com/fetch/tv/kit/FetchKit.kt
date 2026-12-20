@@ -36,7 +36,6 @@ import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
 import com.fetch.tv.domain.model.PosterShape
-import com.fetch.tv.domain.model.ContinueWatchingSortMode
 import com.fetch.tv.domain.model.Meta
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.Stream
@@ -99,6 +98,10 @@ import com.fetch.tv.core.home.ReadyRules
 import com.fetch.tv.core.streams.SourceStatus
 import com.fetch.tv.core.streams.SourceStatusRules
 import com.fetch.tv.core.home.SpotlightRules
+import com.fetch.tv.core.addon.MetaAddonOrder
+import com.fetch.tv.core.sync.CustomPosterScreens
+import com.fetch.tv.core.sync.SyncedLayoutSettings
+import com.fetch.tv.core.util.isUnreleased
 import com.fetch.tv.core.player.EpisodeQueue
 import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.core.player.PostPlayRules
@@ -363,7 +366,7 @@ class FetchKit internal constructor(
         val limits = limits()
         if (!limits.filters) return rows
         return coroutineScope {
-            rows.map { row -> async { CatalogRow(row.catalog, row.title, parental.filter(row.items, limits) { it.toRef() }) } }
+            rows.map { row -> async { row.with(parental.filter(row.items, limits) { it.toRef() }) } }
                 .awaitAll().filter { it.items.isNotEmpty() }
         }
     }
@@ -833,6 +836,8 @@ class FetchKit internal constructor(
 
     /** Trakt's most liked comments on [id], as the TV shows them; none for a title without an IMDb id. */
     fun traktComments(type: String, id: String, completion: (List<TraktCommentSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        // The profile's synced "Show comments" (`trakt_settings.show_meta_comments`) turned off: none.
+        if (!layout().showMetaComments) return@run emptyList()
         val imdb = imdbOf(id)?.takeIf { trakt.available } ?: return@run emptyList()
         trakt.client.comments(null, imdb, isShow = type != "movie").map {
             TraktCommentSummary(it.author, it.text, it.spoiler, it.review, it.likes, it.rating ?: 0, it.createdAt?.take(10))
@@ -873,7 +878,10 @@ class FetchKit internal constructor(
             }
             MoreLikeThisChoice.Source.NONE -> emptyList()
         }
-        parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }
+        // Without titles not out yet when the profile hides them, with its custom posters for the title page.
+        val layout = layout()
+        releasedOnly(parental.filter(found.filter { it.id != id }, limits()) { it.toRef() }, layout)
+            .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
     }
 
     /**
@@ -1981,8 +1989,9 @@ class FetchKit internal constructor(
         } catch (_: Exception) {
             emptyList()
         }.let { parental.filter(it, limits()) { item -> item.toRef() } }
-        if (items.isEmpty()) return null
-        return CatalogRow(CatalogSummary(FILTER_CATALOG, type, row.id, row.title), row.title, items.map { it.toSummary() })
+        val shownItems = shownTitles(items, CustomPosterScreens.HOME)
+        if (shownItems.isEmpty()) return null
+        return CatalogRow(CatalogSummary(FILTER_CATALOG, type, row.id, row.title), row.title, shownItems)
     }
 
     /** The source a Home row reads, to place filter rows after it; none for a filter row itself. */
@@ -2014,7 +2023,9 @@ class FetchKit internal constructor(
             val extra = if (genre == null) base else base.filterKeys { !it.equals(GENRE_EXTRA, ignoreCase = true) } + (GENRE_EXTRA to genre)
             addons.catalog(addon, descriptor, skip = skip, extra = extra)
         }
-        CatalogPage(parental.filter(page, limits()) { it.toRef() }.map { it.toSummary() }, fetched = page.size)
+        val titles = shownTitles(parental.filter(page, limits()) { it.toRef() }, CustomPosterScreens.HOME)
+        if (catalog.addonId != FILTER_CATALOG && catalog.addonId != SERVER_CATALOG) noteOrigin(catalog.addonId, titles)
+        CatalogPage(titles, fetched = page.size)
     }
 
     /**
@@ -2146,9 +2157,7 @@ class FetchKit internal constructor(
             }
             rounds++
             val allowed = parental.filter(titles, limits) { it.toRef() }
-            shown += allowed
-                .filter { !query.hideWatched || !isWatched(progress, it.id, it.rawType) }
-                .map { it.toSummary() }
+            shown += shownTitles(allowed.filter { !query.hideWatched || !isWatched(progress, it.id, it.rawType) }, CustomPosterScreens.SEARCH)
             next = after
             if (after == null) break
         }
@@ -2272,8 +2281,8 @@ class FetchKit internal constructor(
         parental.filter(page, limits()) { it.toRef() }
             .filter { !hideWatched || !isWatched(progress, it.id, it.rawType) }
             .distinctBy { it.id }
+            .let { shownTitles(it, CustomPosterScreens.SEARCH) }
             .take(DiscoverRules.SHELF_SIZE)
-            .map { it.toSummary() }
     }
 
     /**
@@ -2282,17 +2291,19 @@ class FetchKit internal constructor(
      * hides them. A catalog that fails or is slow is left out, not an error.
      */
     fun home(completion: (List<CatalogRow>?, String?) -> Unit): FetchRequest = run(completion) {
+        val layout = layout()
         val arranged = DeviceHomeRows.arrange(
             browsable(),
             key = { (addon, descriptor) -> DeviceHomeRows.addonRowKey(addon.id, descriptor.apiType, descriptor.id) },
-            layout = account.homeLayout(currentSlot)
+            layout = account.homeLayout(currentSlot),
+            followAddonsOrder = layout.followAddonsOrder,
         )
         val titles = arranged.associate { (row, title) -> row to title }
         val slot = currentSlot
         val filterRows = savedFilterRows(slot).filter { it.source is FilterRowSource.AddonCatalog }
         coroutineScope {
             val extras = filterRows.map { row -> async { filterRowRow(slot, row)?.let { row.source to it } } }
-            val base = rows(arranged.map { it.first }, titles) { addon, descriptor ->
+            val base = rows(arranged.map { it.first }, titles, CustomPosterScreens.HOME, layout) { addon, descriptor ->
                 addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap())
             }
             FilterRows.placed(base, extras.awaitAll().filterNotNull(), ::sourceOfRow)
@@ -2304,7 +2315,7 @@ class FetchKit internal constructor(
         val searchable = installed.values.flatMap { addon ->
             addon.catalogs.filter { it.supportsExtra("search") }.map { addon to it }
         }
-        rows(searchable) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
+        rows(searchable, screen = CustomPosterScreens.SEARCH, search = true) { addon, descriptor -> addons.search(addon, descriptor, query.trim()) }
     }
 
     /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
@@ -2312,12 +2323,24 @@ class FetchKit internal constructor(
         loadMeta(type, id).toDetail(progress.watched.toSet())
     }
 
+    /**
+     * The addon whose catalog row or page last listed each title, by id: a title page asks it
+     * first when the profile doesn't prefer the meta addons ([MetaAddonOrder]). Kept while the
+     * app runs.
+     */
+    private val titleOrigins = HashMap<String, String>()
+
+    private fun noteOrigin(addonId: String, titles: List<MetaSummary>) {
+        titles.forEach { titleOrigins[it.id] = addonId }
+    }
+
     /** [meta]'s title, kept for marks and sources; an error when no addon has it or the profile may not see it. */
     private suspend fun loadMeta(type: String, id: String): Meta {
         val meta = if (ServerItemRef.isServerId(id)) {
             servers.details(currentSlot, id) ?: error("Its media server is no longer signed in, or doesn't have it any more")
         } else {
-            val addonList = installed.values.toList()
+            // The catalog's own addon first when the profile doesn't prefer the meta addons.
+            val addonList = MetaAddonOrder.order(installed.values.toList(), { it.id }, titleOrigins[id], layout().preferExternalMetaAddon)
             addons.meta(addonList, type, id)
                 // A title from a cast page is TMDB's: the addons know it by its IMDb id.
                 ?: tmdbImdbId(type, id)?.let { addons.meta(addonList, type, it) }
@@ -2722,6 +2745,51 @@ class FetchKit internal constructor(
     /** The detail page shows its Trailer button (synced from the website; on while unpaired). */
     val showsTrailerButton: Boolean
         get() = !account.isPaired || SyncedTrailerButton.enabled(account.settings(currentSlot).settings)
+
+    // --- Layout: the profile's Home, row and title-page settings (#1640) ---
+
+    /** The profile's synced layout settings; the Android TV's defaults while unpaired. */
+    private fun layout(): SyncedLayoutSettings =
+        if (account.isPaired) SyncedLayoutSettings.of(account.settings(currentSlot).settings) else SyncedLayoutSettings()
+
+    /** How the profile lays Home and the title page out, for the screens to follow. */
+    fun layoutSettings(): LayoutSummary = layout().toSummary()
+
+    /**
+     * Changes whenever the profile's layout settings do, the ones the kit applies included (row
+     * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
+     */
+    fun layoutKey(): String = layout().hashCode().toString()
+
+    /**
+     * [titles] as [screen] ([CustomPosterScreens]) shows them: without those not out yet when
+     * the profile hides unreleased titles, with its custom posters where it has them for that
+     * screen, as the Android TV's catalog pipeline and `withCustomPosterUrls` do.
+     */
+    private fun shownTitles(titles: List<MetaPreview>, screen: String, layout: SyncedLayoutSettings = layout()): List<MetaSummary> {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val kept = if (layout.hideUnreleasedContent) titles.filterNot { it.isUnreleased(today) } else titles
+        val pattern = layout.customPosterPatternFor(screen)
+        return kept.map { it.toSummary(pattern) }
+    }
+
+    /** [titles] without those not out yet, when the profile hides them; for titles that are already summaries. */
+    private fun releasedOnly(titles: List<MetaSummary>, layout: SyncedLayoutSettings = layout()): List<MetaSummary> {
+        if (!layout.hideUnreleasedContent) return titles
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        return titles.filterNot { it.toReleaseProbe().isUnreleased(today) }
+    }
+
+    /** [title] with the profile's custom poster for [screen], when it has one. */
+    private fun withCustomPoster(title: MetaSummary, screen: String, layout: SyncedLayoutSettings = layout()): MetaSummary {
+        val pattern = layout.customPosterPatternFor(screen) ?: return title
+        val custom = CustomPosters.of(pattern, title.id, title.id.takeIf { it.startsWith("tt") }, title.type) ?: return title
+        return MetaSummary(
+            title.id, title.type, title.name, custom.poster ?: title.poster, title.releaseInfo, title.background, title.logo,
+            title.overview, title.genres, title.runtime, title.imdbRating, custom.landscape ?: title.landscapePoster, title.released,
+            posterFallback = title.poster.takeIf { custom.poster != null },
+        )
+    }
 
     // --- Home's hero and Spotlight ---
 
@@ -4026,7 +4094,7 @@ class FetchKit internal constructor(
             val alias = if (item.id.startsWith("tmdb:")) approvedByImdb[approvalTypeKey(item.rawType, item.id.removePrefix("tmdb:"))] else null
             item.toRef().copy(aliases = listOfNotNull(alias))
         }
-        FolderPage(visible.map { it.toSummary() }, loaded.hasMore)
+        FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
     }
 
     /** Whether [url] is an addon the profile has but switched off on the website. */
@@ -4380,12 +4448,38 @@ class FetchKit internal constructor(
      * Continue Watching, newest first: titles in progress and Next Up episodes that have aired.
      * A show that shuffles is marked [ProgressSummary.shuffle]; which entries show is unchanged.
      */
-    fun continueWatching(): List<ProgressSummary> {
+    fun continueWatching(): List<ProgressSummary> = continueWatchingRows().first
+
+    /**
+     * Next Up episodes not aired yet, soonest first, for Home's Upcoming row: only with the
+     * profile's Continue Watching order set to a separate Upcoming row (else they are in
+     * [continueWatching], or left out with unaired Next Up turned off).
+     */
+    fun upcomingEpisodes(): List<ProgressSummary> = continueWatchingRows().second
+
+    /**
+     * Continue Watching and the Upcoming row by the profile's synced layout settings, as the
+     * Android TV's (`show_unaired_next_up`, `continue_watching_sort_mode`; see
+     * [WatchHistory.continueWatchingRows]): which entries the progress holds is unchanged.
+     */
+    private fun continueWatchingRows(): Pair<List<ProgressSummary>, List<ProgressSummary>> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val layout = layout()
         val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
-        val rows = WatchHistory.continueWatchingRows(progress, today, showUnaired = false, sort = ContinueWatchingSortMode.DEFAULT)
-            .first.map { it.toProgressSummary(shuffle = it.contentType != "movie" && it.contentId in shuffling) }
-        return parental.filterNow(rows, limits())
+        val pattern = layout.customPosterPatternFor(CustomPosterScreens.CONTINUE_WATCHING)
+        fun summaries(entries: List<ProgressEntry>) = parental.filterNow(
+            entries.map { entry ->
+                entry.toProgressSummary(
+                    shuffle = entry.contentType != "movie" && entry.contentId in shuffling,
+                    upcoming = WatchHistory.isUpcoming(entry, today),
+                    thumbnail = entry.episodeThumbnail ?: metas[entry.contentId]?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail,
+                    customPoster = pattern?.let { CustomPosters.of(it, entry.contentId, entry.contentId.takeIf { id -> id.startsWith("tt") }, entry.contentType)?.poster },
+                )
+            },
+            limits()
+        )
+        val (main, upcoming) = WatchHistory.continueWatchingRows(progress, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
+        return summaries(main) to summaries(upcoming)
     }
 
     /**
@@ -4841,10 +4935,19 @@ class FetchKit internal constructor(
             .map { addon to it }
     }
 
-    /** Loads [catalogs] at once, each cut off after [ROW_TIMEOUT_MS]; rows that came back empty are dropped. */
+    /**
+     * Loads [catalogs] at once, each cut off after [ROW_TIMEOUT_MS]; rows that came back empty are
+     * dropped. Each is named as the profile has it, as the Android TV's catalog rows are: the
+     * name it gave the row ([titles]) else the catalog's, with its type and its addon's name as
+     * the profile shows them (in [search], the addon's name stays in the title, as before), and
+     * its titles as [screen] shows them ([shownTitles]).
+     */
     private suspend fun rows(
         catalogs: List<Pair<Addon, CatalogDescriptor>>,
         titles: Map<Pair<Addon, CatalogDescriptor>, String?> = emptyMap(),
+        screen: String,
+        layout: SyncedLayoutSettings = layout(),
+        search: Boolean = false,
         load: suspend (Addon, CatalogDescriptor) -> List<com.fetch.tv.domain.model.MetaPreview>
     ): List<CatalogRow> = coroutineScope {
         val limits = limits()
@@ -4857,11 +4960,16 @@ class FetchKit internal constructor(
                 } catch (_: Exception) {
                     emptyList()
                 }.let { parental.filter(it, limits) { item -> item.toRef() } }
-                if (items.isEmpty()) null
+                val shownItems = shownTitles(items, screen, layout)
+                noteOrigin(addon.id, shownItems)
+                if (shownItems.isEmpty()) null
                 else CatalogRow(
                     descriptor.toSummary(addon.id),
-                    titles[addon to descriptor] ?: "${descriptor.name} · ${addon.displayName}",
-                    items.map { it.toSummary() }
+                    titles[addon to descriptor]
+                        ?: if (search) "${descriptor.name} · ${addon.displayName}" else descriptor.name.replaceFirstChar { it.uppercase() },
+                    shownItems,
+                    typeLabel = if (layout.catalogTypeSuffix) catalogTypeLabel(descriptor.apiType) else null,
+                    addonName = addon.displayName.takeIf { layout.catalogAddonName && !search },
                 )
             }
         }.awaitAll().filterNotNull()
@@ -5075,7 +5183,8 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         imdbId = (imdbId ?: id).takeIf { it.startsWith("tt") },
         trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct(),
         cast = castSummaries(),
-        ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() }
+        ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() },
+        released = released?.trim()?.takeIf { it.isNotEmpty() }
     )
 }
 
@@ -5135,7 +5244,12 @@ internal fun Stream.toSummary(badgeFilters: List<CompiledStreamBadgeFilter> = em
     )
 }
 
-internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): ProgressSummary {
+internal fun ProgressEntry.toProgressSummary(
+    shuffle: Boolean = false,
+    upcoming: Boolean = false,
+    thumbnail: String? = null,
+    customPoster: String? = null,
+): ProgressSummary {
     val tag = episodeTag(season, episode)
     val left = remainingLabel(this)
     val label = when {
@@ -5146,7 +5260,7 @@ internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): Progress
         contentId = contentId,
         contentType = contentType,
         name = name,
-        poster = poster,
+        poster = customPoster ?: poster,
         background = backdrop,
         videoId = videoId,
         season = season ?: 0,
@@ -5156,7 +5270,12 @@ internal fun ProgressEntry.toProgressSummary(shuffle: Boolean = false): Progress
         label = label,
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
         else (remotePercent?.toDouble() ?: 0.0) / 100.0,
-        shuffle = shuffle
+        shuffle = shuffle,
+        upcoming = upcoming,
+        airDate = airDate?.take(10)?.takeIf { upNext },
+        thumbnail = thumbnail?.takeIf { it.isNotBlank() && season != null },
+        logo = logo?.takeIf { it.isNotBlank() },
+        posterFallback = poster?.takeIf { customPoster != null },
     )
 }
 

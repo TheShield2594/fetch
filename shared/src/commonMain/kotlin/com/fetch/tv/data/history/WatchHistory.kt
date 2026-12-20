@@ -170,7 +170,8 @@ object WatchHistory {
         episodeTitle = video?.title?.takeIf { it.isNotBlank() },
         positionMs = positionMs,
         durationMs = durationMs,
-        lastWatched = now
+        lastWatched = now,
+        episodeThumbnail = video?.thumbnail?.takeIf { it.isNotBlank() && video.episode != null }
     )
 
     /** The first episode after [current], in season and episode order, not already watched. */

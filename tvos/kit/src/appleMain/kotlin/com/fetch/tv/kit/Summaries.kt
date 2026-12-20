@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.core.poster.CustomPosterUrlResolver
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.CatalogDescriptor
 import com.fetch.tv.domain.model.MetaPreview
@@ -47,7 +48,16 @@ class MetaSummary(
     val overview: String? = null,
     val genres: List<String> = emptyList(),
     val runtime: String? = null,
-    val imdbRating: String? = null
+    val imdbRating: String? = null,
+    /** The addon's own landscape art, for a landscape card; null when it has none. */
+    val landscapePoster: String? = null,
+    /** The full release date (yyyy-MM-dd...) when the addon gave one. */
+    val released: String? = null,
+    /**
+     * The addon's poster, when [poster] is the profile's custom poster service's: shown when the
+     * custom one doesn't load, as the Android TV falls back to it.
+     */
+    val posterFallback: String? = null,
 )
 
 /**
@@ -66,23 +76,64 @@ internal fun Addon.toSummary(manifestUrl: String) = AddonSummary(
 
 internal fun CatalogDescriptor.toSummary(addonId: String) = CatalogSummary(addonId, apiType, id, name)
 
-internal fun MetaPreview.toSummary() = MetaSummary(
-    id, rawType, name, poster, releaseInfo,
-    background = background?.takeIf { it.isNotBlank() } ?: landscapePoster?.takeIf { it.isNotBlank() },
-    logo = logo?.takeIf { it.isNotBlank() },
-    overview = description?.takeIf { it.isNotBlank() },
-    genres = genres.filter { it.isNotBlank() }.take(3),
-    runtime = runtime?.takeIf { it.isNotBlank() },
-    imdbRating = imdbRating?.takeIf { it > 0f }?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) }
-)
+/**
+ * The title for a screen. [posterPattern]: the profile's custom poster address for that screen
+ * ([com.fetch.tv.core.sync.SyncedLayoutSettings.customPosterPatternFor]), which replaces the
+ * poster when it resolves for this title (and the landscape art too when it names a `{shape}`),
+ * as the Android TV's `withCustomPosterUrl`.
+ */
+internal fun MetaPreview.toSummary(posterPattern: String? = null): MetaSummary {
+    val custom = posterPattern?.let { CustomPosters.of(it, id, imdbId, rawType) }
+    return MetaSummary(
+        id, rawType, name, custom?.poster ?: poster, releaseInfo,
+        background = background?.takeIf { it.isNotBlank() } ?: landscapePoster?.takeIf { it.isNotBlank() },
+        logo = logo?.takeIf { it.isNotBlank() },
+        overview = description?.takeIf { it.isNotBlank() },
+        genres = genres.filter { it.isNotBlank() }.take(3),
+        runtime = runtime?.takeIf { it.isNotBlank() },
+        imdbRating = imdbRating?.takeIf { it > 0f }?.let { com.fetch.tv.core.util.formatFixed(it.toDouble(), 1) },
+        landscapePoster = custom?.landscape ?: landscapePoster?.takeIf { it.isNotBlank() },
+        released = released?.takeIf { it.isNotBlank() },
+        posterFallback = poster?.takeIf { custom?.poster != null && it.isNotBlank() },
+    )
+}
+
+/** A title's custom poster and landscape art from the profile's poster service. */
+internal class CustomPosters(val poster: String?, val landscape: String?) {
+    companion object {
+        /** Null when [pattern] gives this title nothing (a placeholder it needs has no value). */
+        fun of(pattern: String, id: String, imdbId: String?, type: String): CustomPosters? {
+            val ids = CustomPosterUrlResolver.extractIds(id, imdbId)
+            val kind = if (type.trim().lowercase() == "movie") "movie" else "series"
+            val poster = CustomPosterUrlResolver.resolve(pattern, ids, kind, "poster")
+            // Without {shape} the service makes posters only, so landscape art stays the addon's.
+            val landscape = if (pattern.contains("{shape")) CustomPosterUrlResolver.resolve(pattern, ids, kind, "landscape") else null
+            return if (poster == null && landscape == null) null else CustomPosters(poster, landscape)
+        }
+    }
+}
 
 /** A row on Home or in search results: a catalog's first page. */
 class CatalogRow(
     val catalog: CatalogSummary,
-    /** The catalog's name with its addon's, e.g. "Popular · Cinemeta". */
+    /**
+     * The row's name: the name the profile gave it, else the catalog's (with its addon's in
+     * search, "Popular · Cinemeta"), as given; see [typeLabel] and [addonName].
+     */
     val title: String,
-    val items: List<MetaSummary>
-)
+    val items: List<MetaSummary>,
+    /**
+     * English for the catalog's type ("Movie", "Series"), shown after the title ("Popular -
+     * Movie") with the profile's type suffix on, as the Android TV; null when it shows none.
+     * Through `tr` on screen.
+     */
+    val typeLabel: String? = null,
+    /** The addon the row is from, for "from Cinemeta" under the title; null when it shows none. */
+    val addonName: String? = null,
+) {
+    /** This row with [items] in place of its own. */
+    fun with(items: List<MetaSummary>): CatalogRow = CatalogRow(catalog, title, items, typeLabel, addonName)
+}
 
 /** A movie or show's detail page. */
 class MetaDetail(
@@ -109,7 +160,9 @@ class MetaDetail(
     /** Its directors, writers and cast; see [FetchKit.person] for their pages. */
     val cast: List<CastSummary> = emptyList(),
     /** Its age rating ("PG-13", "TV-MA"), as the addon gave it; null when it gave none. */
-    val ageRating: String? = null
+    val ageRating: String? = null,
+    /** Its full release date (yyyy-MM-dd...), when the addon gave one. */
+    val released: String? = null
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }
@@ -294,7 +347,17 @@ class ProgressSummary(
      * The show shuffles (its page plays a shuffled episode): Home marks the card, and a Next Up
      * card says Shuffle rather than the next episode, as the Android TV's shuffle badge.
      */
-    val shuffle: Boolean = false
+    val shuffle: Boolean = false,
+    /** A Next Up episode that hasn't aired yet ([airDate] says when). */
+    val upcoming: Boolean = false,
+    /** yyyy-MM-dd: when a Next Up episode airs or aired, when known. */
+    val airDate: String? = null,
+    /** The episode's still, when known, for a card that shows it. */
+    val thumbnail: String? = null,
+    /** The show's or movie's logo, for a landscape card. */
+    val logo: String? = null,
+    /** The addon's poster, when [poster] is the profile's custom poster service's. */
+    val posterFallback: String? = null,
 )
 
 /**

@@ -73,6 +73,8 @@ class SkipMarkersTest {
         assertNull(SkipMarkerRules.normalizeServer("ftp://x.com"))
         assertNull(SkipMarkerRules.normalizeServer("https://"))
         assertNull(SkipMarkerRules.normalizeServer(""))
+        assertNull(SkipMarkerRules.normalizeServer("https://introdb.example/api/#settings"))
+        assertNull(SkipMarkerRules.normalizeServer("https://introdb.example/api?x=1"))
     }
 
     @Test

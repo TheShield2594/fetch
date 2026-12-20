@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Trailer error",
   "Couldn't save that watched mark. Try again.": "Calendar: shown when marking an episode watched or unwatched failed",
   "Couldn't save the queue. Try again.": "Play queue: shown when adding to, removing from or reordering the queue failed",
+  "Couldn't save the IntroDB settings. Try again.": "Under Save in Settings › Playback › Skip markers when this Apple TV's Keychain didn't keep the IntroDB server or API key",
+  "Couldn't save the subtitle style. Try again.": "Shown in the player when a subtitle style change couldn't be saved to the profile",
   "Dark box": "Subtitle background choice: a dark box behind the text",
   "Didn't answer": "Section heading: addons that didn't answer the search for sources",
   "Disconnect %@": "Button; %@ is a service (Trakt, Simkl, MDBList, AniList, MyAnimeList)",

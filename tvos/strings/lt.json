@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Nepavyko pasiekti YouTube.",
   "Couldn't save that watched mark. Try again.": "Nepavyko išsaugoti peržiūros žymos. Bandykite dar kartą.",
   "Couldn't save the queue. Try again.": "Nepavyko išsaugoti eilės. Bandykite dar kartą.",
+  "Couldn't save the IntroDB settings. Try again.": "Nepavyko išsaugoti IntroDB nustatymų. Bandykite dar kartą.",
+  "Couldn't save the subtitle style. Try again.": "Nepavyko išsaugoti subtitrų stiliaus. Bandykite dar kartą.",
   "Dark box": "Tamsus fonas",
   "Didn't answer": "Neatsakė",
   "Disconnect %@": "Atjungti %@",

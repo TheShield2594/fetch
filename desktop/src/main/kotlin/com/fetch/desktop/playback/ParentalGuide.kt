@@ -38,7 +38,7 @@ class ParentalGuideClient(
                 null
             }
         } ?: return emptyList()
-        val warnings = ParentalGuide.parse(body)
+        val warnings = ParentalGuide.parse(body) ?: return emptyList()
         cache[imdbId] = warnings
         return warnings
     }

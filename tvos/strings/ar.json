@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "تعذّر الوصول إلى YouTube.",
   "Couldn't save that watched mark. Try again.": "تعذّر حفظ علامة المشاهدة. حاول مرة أخرى.",
   "Couldn't save the queue. Try again.": "تعذّر حفظ قائمة الانتظار. حاول مرة أخرى.",
+  "Couldn't save the IntroDB settings. Try again.": "تعذّر حفظ إعدادات IntroDB. حاول مرة أخرى.",
+  "Couldn't save the subtitle style. Try again.": "تعذّر حفظ نمط الترجمة. حاول مرة أخرى.",
   "Dark box": "مربع داكن",
   "Didn't answer": "لم تُجب",
   "Disconnect %@": "فصل %@",

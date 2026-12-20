@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "A YouTube nem érhető el.",
   "Couldn't save that watched mark. Try again.": "Nem sikerült menteni a megtekintés jelölését. Próbálja újra.",
   "Couldn't save the queue. Try again.": "Nem sikerült menteni a lejátszási sort. Próbálja újra.",
+  "Couldn't save the IntroDB settings. Try again.": "Nem sikerült menteni az IntroDB-beállításokat. Próbálja újra.",
+  "Couldn't save the subtitle style. Try again.": "Nem sikerült menteni a feliratstílust. Próbálja újra.",
   "Dark box": "Sötét doboz",
   "Didn't answer": "Nem válaszolt",
   "Disconnect %@": "%@ leválasztása",

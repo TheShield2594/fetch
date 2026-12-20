@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Няма връзка с YouTube.",
   "Couldn't save that watched mark. Try again.": "Отметката за гледане не можа да бъде запазена. Опитайте отново.",
   "Couldn't save the queue. Try again.": "Опашката не можа да бъде запазена. Опитайте отново.",
+  "Couldn't save the IntroDB settings. Try again.": "Настройките на IntroDB не можаха да бъдат запазени. Опитайте отново.",
+  "Couldn't save the subtitle style. Try again.": "Стилът на субтитрите не можа да бъде запазен. Опитайте отново.",
   "Dark box": "Тъмен фон",
   "Didn't answer": "Не отговориха",
   "Disconnect %@": "Прекъсни %@",

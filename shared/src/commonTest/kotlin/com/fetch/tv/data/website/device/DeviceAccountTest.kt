@@ -622,6 +622,33 @@ class DeviceAccountTest {
     }
 
     @Test
+    fun aPullThatReadAnOlderVersionKeepsTheEditSavedHereMeanwhile() = runTest {
+        paired()
+        files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"}]}"""
+        val website = Website { method, path, _ ->
+            when ("$method $path") {
+                "GET /devices/me/profiles" -> HttpResponse(200, """{"profiles":[{"slot":1,"id":"p1","name":"Me"}]}""")
+                "GET /profiles/p1/home-layout" -> HttpResponse(200, """{"rows":[{"key":"addon:a:movie:one"}],"version":4}""")
+                "GET /profiles/p1/settings/tv" -> {
+                    // The row is hidden from this device while the pull waits for the settings.
+                    files.files["home-layout.json"] = """{"rows":[{"key":"addon:a:movie:one","hidden":true}],"version":5}"""
+                    HttpResponse(200, """{"settings":{"a":1},"version":2}""")
+                }
+                else -> null
+            }
+        }
+        val account = account(website)
+        account.refreshProfiles()
+
+        assertTrue(account.pullLayoutAndSettings(1))
+        assertEquals(
+            DeviceHomeLayout(listOf(com.fetch.tv.data.website.api.WebsiteHomeRow("addon:a:movie:one", hidden = true)), 5),
+            account.homeLayout(1)
+        )
+        assertEquals(2, account.settings(1).version)
+    }
+
+    @Test
     fun aProfilesApiKeysComeFromTheWebsiteAndLeaveWithTheSignIn() = runTest {
         paired()
         files.files["profiles.json"] = """{"profiles":[{"slot":1,"name":"Me","websiteId":"p1"},{"slot":2,"name":"Alex","websiteId":"p2"}]}"""

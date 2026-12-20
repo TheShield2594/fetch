@@ -244,9 +244,14 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     alert.addAction(UIAlertAction(title: tr("OK"), style: .default))
                     controller.present(alert, animated: true)
                 }
-                // How a marker report or submission went, as Apple's player draws no notes.
-                extras.announce = { [weak controller] text in
-                    guard let controller, controller.presentedViewController == nil else { return }
+                // How a marker report or submission went, as Apple's player draws no notes. Once
+                // this player has gone (mpv took over after it failed to open), mpv's note says it.
+                extras.announce = { [weak controller, weak extras] text in
+                    guard let controller, controller.viewIfLoaded?.window != nil else {
+                        extras?.show(note: text)
+                        return
+                    }
+                    guard controller.presentedViewController == nil else { return }
                     let alert = UIAlertController(title: text, message: nil, preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: tr("OK"), style: .default))
                     controller.present(alert, animated: true)

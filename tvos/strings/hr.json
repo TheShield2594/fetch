@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "YouTube nije dostupan.",
   "Couldn't save that watched mark. Try again.": "Oznaka gledanja nije spremljena. Pokušajte ponovno.",
   "Couldn't save the queue. Try again.": "Red čekanja nije spremljen. Pokušajte ponovno.",
+  "Couldn't save the IntroDB settings. Try again.": "Postavke za IntroDB nije moguće spremiti. Pokušajte ponovno.",
+  "Couldn't save the subtitle style. Try again.": "Stil titlova nije moguće spremiti. Pokušajte ponovno.",
   "Dark box": "Tamni okvir",
   "Didn't answer": "Nisu odgovorili",
   "Disconnect %@": "Prekini vezu s uslugom %@",

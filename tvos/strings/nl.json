@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Kan YouTube niet bereiken.",
   "Couldn't save that watched mark. Try again.": "Kan de gezien-markering niet opslaan. Probeer het opnieuw.",
   "Couldn't save the queue. Try again.": "Kan de wachtrij niet opslaan. Probeer het opnieuw.",
+  "Couldn't save the IntroDB settings. Try again.": "De IntroDB-instellingen konden niet worden opgeslagen. Probeer het opnieuw.",
+  "Couldn't save the subtitle style. Try again.": "De ondertitelstijl kon niet worden opgeslagen. Probeer het opnieuw.",
   "Dark box": "Donker vlak",
   "Didn't answer": "Geen antwoord",
   "Disconnect %@": "%@ ontkoppelen",

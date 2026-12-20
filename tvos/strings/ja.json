@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "YouTubeに接続できませんでした。",
   "Couldn't save that watched mark. Try again.": "視聴済みの記録を保存できませんでした。もう一度お試しください。",
   "Couldn't save the queue. Try again.": "キューを保存できませんでした。もう一度お試しください。",
+  "Couldn't save the IntroDB settings. Try again.": "IntroDB の設定を保存できませんでした。もう一度お試しください。",
+  "Couldn't save the subtitle style. Try again.": "字幕のスタイルを保存できませんでした。もう一度お試しください。",
   "Dark box": "暗いボックス",
   "Didn't answer": "応答なし",
   "Disconnect %@": "%@を切断",

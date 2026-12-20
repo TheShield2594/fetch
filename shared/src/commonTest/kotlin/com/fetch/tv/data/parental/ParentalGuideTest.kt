@@ -28,7 +28,8 @@ class ParentalGuideTest {
             listOf(ParentalWarning("Nudity", "Severe"), ParentalWarning("Violence", "Moderate"), ParentalWarning("Frightening", "Mild")),
             ParentalGuide.parse(body),
         )
-        assertTrue(ParentalGuide.parse("not json").isEmpty())
+        assertNull(ParentalGuide.parse("not json"))
+        assertEquals(emptyList(), ParentalGuide.parse("""{"parentsGuide":[]}"""))
     }
 
     @Test

@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "לא ניתן היה להתחבר ל-YouTube.",
   "Couldn't save that watched mark. Try again.": "לא ניתן היה לשמור את סימון הצפייה. נסו שוב.",
   "Couldn't save the queue. Try again.": "לא ניתן היה לשמור את התור. נסו שוב.",
+  "Couldn't save the IntroDB settings. Try again.": "לא ניתן היה לשמור את הגדרות IntroDB. נסו שוב.",
+  "Couldn't save the subtitle style. Try again.": "לא ניתן היה לשמור את סגנון הכתוביות. נסו שוב.",
   "Dark box": "תיבה כהה",
   "Didn't answer": "לא ענו",
   "Disconnect %@": "ניתוק %@",

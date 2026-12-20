@@ -23,6 +23,7 @@ struct TrailerPlayer: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
+                .ambientSuspended()
             if let url {
                 TrailerSurface(url: url, title: title, onEnded: { dismiss() }, onFailed: {
                     // Found, but it wouldn't load: the next one, if there is one.

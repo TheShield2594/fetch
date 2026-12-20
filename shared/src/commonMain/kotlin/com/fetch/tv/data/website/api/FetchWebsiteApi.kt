@@ -525,6 +525,32 @@ class FetchWebsiteClient(
         authedText("devices/me/report", "PUT", body, profileId = profileId)
     }
 
+    // --- Ask a helper (see FetchWebsiteHelp.kt) ---
+
+    /** Starts a session for the profile in [profileSlot] (ending any this device had) and returns its code. */
+    suspend fun startHelp(profileSlot: Int, report: WebsiteHelpReport?, profileToken: String? = null): WebsiteHelpStart {
+        val body = buildJsonObject {
+            put("profileSlot", profileSlot)
+            if (report != null) put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), WebsiteHelpReportLimits.fit(report, json)))
+        }.toString()
+        return json.decodeFromString(WebsiteHelpStart.serializer(), authedText("devices/me/help", "POST", body, profileToken = profileToken))
+    }
+
+    /** The open session, or null once it ended (Stop, the hour, or another start). */
+    suspend fun helpSession(): WebsiteHelpSession? =
+        json.decodeFromString(WebsiteHelpSessionBody.serializer(), authedText("devices/me/help")).session
+
+    suspend fun putHelpReport(report: WebsiteHelpReport) {
+        val body = buildJsonObject {
+            put("report", json.encodeToJsonElement(WebsiteHelpReport.serializer(), WebsiteHelpReportLimits.fit(report, json)))
+        }.toString()
+        authedText("devices/me/help/report", "PUT", body)
+    }
+
+    suspend fun stopHelp() {
+        authedText("devices/me/help", "DELETE")
+    }
+
     // --- Watch state and lists (the website as a tracking provider, as the TV calls it) ---
     //
     // Every call names the website profile by `x-profile-id`, as its watch and list routes expect.

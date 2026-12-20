@@ -48,6 +48,12 @@ struct FetchApp: App {
                             .tag(AppTab.settings)
                     }
                     .modifier(SimpleProfileText(isSimple: store.isSimple))
+                    // The profile's theme (Settings › Theme): its accent and its ground.
+                    .modifier(ProfileTheme(look: store.theme))
+                    // While someone helps from the Fetch website, a line says so on every tab.
+                    .overlay(alignment: .top) { HelperBanner() }
+                    // The profile's Ambient Mode, over every tab once the remote sits idle.
+                    .overlay { AmbientModeHost() }
                 }
             }
             // The profile's "Poster labels" (synced): titles and years under posters everywhere.

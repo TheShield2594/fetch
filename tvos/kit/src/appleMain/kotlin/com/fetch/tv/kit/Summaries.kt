@@ -440,3 +440,72 @@ class PostPlaySummary(
 
 /** "Because you watched [seedName]": TMDB's titles like one the profile finished. */
 class SuggestionRow(val seedId: String, val seedName: String, val items: List<SuggestedTitle>)
+
+/** Ambient Mode for this profile on this Apple TV; [clock] for the clock face, else the artwork slideshow. */
+class AmbientSettingsSummary(val enabled: Boolean, val timeoutMinutes: Int, val catalogKeys: List<String>, val clock: Boolean)
+
+/** A catalog the ambient slideshow can draw from: its [title] and the addon it comes from ([source]). */
+class AmbientCatalogSummary(val key: String, val title: String, val source: String)
+
+/** Check everything's Sources row: [count] addons installed, [failing] those whose manifest didn't answer. */
+class SourcesCheckSummary(val count: Int, val failing: List<String>)
+
+/** A turned-on media server and whether it answered. */
+class ServerCheckSummary(val name: String, val ok: Boolean)
+
+/** A tracker the profile is signed in to ([service], e.g. "Trakt") and how its sign-in answered. */
+class TrackerCheckSummary(val service: String, val status: String)
+
+/**
+ * The clock row: [skewMs] ahead (positive) or behind (negative), 0 when right; [amount] of [unit]
+ * ("minutes", "hours" or "days") to say it with.
+ */
+class ClockCheckSummary(val skewMs: Long, val amount: Int, val unit: String)
+
+/** One row of Check everything as the helper's page shows it. [tone]: "good", "attention" or "checking". */
+class HelpReportRowSummary(val key: String, val tone: String, val title: String, val detail: String)
+
+/**
+ * A help session: [code] and [helpUrl] only when it was just started; [helperName] once someone
+ * typed the code; [changedAt] moves each time they change something. [open] false once it ended.
+ */
+class HelpSessionSummary(
+    val open: Boolean,
+    val code: String?,
+    val helpUrl: String?,
+    val helperName: String?,
+    val expiresAt: String?,
+    val changedAt: String?,
+    val pollIntervalSec: Int,
+)
+
+/** The profile's theme ([theme], an AppTheme name) and Custom's colours as "#RRGGBB". */
+class ThemeSettingsSummary(val theme: String, val customColors: List<String>)
+
+/**
+ * How a theme draws, as "#RRGGBB": the [accent] and the [label] on it, the page [background], the
+ * [card] and the focused [focus] fill, and the accent's [gradient] (one colour for most themes).
+ * [adjusted] when a Custom colour was lightened to show; Custom saves only when [meetsContrast].
+ */
+class ThemeLookSummary(
+    val accent: String,
+    val label: String,
+    val background: String,
+    val card: String,
+    val focus: String,
+    val gradient: List<String>,
+    val adjusted: Boolean,
+    val meetsContrast: Boolean,
+)
+
+/**
+ * A row Settings search can list: [id] is the app's own, [title] as shown, [englishTitle] so an
+ * English word finds it in any language, [place] the page or section it is on.
+ */
+class SettingsSearchEntry(
+    val id: String,
+    val title: String,
+    val englishTitle: String,
+    val place: String,
+    val keywords: List<String> = emptyList(),
+)

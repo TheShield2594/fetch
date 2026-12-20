@@ -31,6 +31,10 @@ final class AddonStore: ObservableObject {
     @Published private(set) var layout: LayoutSummary
     /// Goes up when the profile's layout settings change: Home loads its rows again.
     @Published private(set) var layoutVersion = 0
+    /// Goes up when Settings › Ambient Mode changes, so its idle wait starts again with the new settings.
+    @Published private(set) var ambientVersion = 0
+    /// The open profile's theme (Settings › Theme, kept on this Apple TV); nil until a profile opens.
+    @Published private(set) var theme: ThemeLookSummary?
     private var layoutKey = ""
     /// The profile's TMDB settings, as [FetchKit.tmdbKey] gives them: Home's hero is read again when they change.
     @Published private(set) var tmdbKey = ""
@@ -238,6 +242,7 @@ final class AddonStore: ObservableObject {
         // Another profile was opened meanwhile: its own open finishes the job.
         guard opening == openCount, kit.currentSlot == slot else { return }
         addons = loaded
+        theme = kit.currentThemeLook()
         phase = .ready
         addonsVersion += 1
         await refreshWatchState(force: true)
@@ -680,5 +685,17 @@ final class AddonStore: ObservableObject {
             self?.queueVersion += 1
             then()
         }
+    }
+}
+
+extension AddonStore {
+    /// Settings › Ambient Mode changed.
+    func ambientChanged() {
+        ambientVersion += 1
+    }
+
+    /// Settings › Theme changed: the app takes the profile's new colours.
+    func themeChanged() {
+        theme = kit.currentThemeLook()
     }
 }

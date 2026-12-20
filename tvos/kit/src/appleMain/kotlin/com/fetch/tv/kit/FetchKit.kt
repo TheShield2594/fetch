@@ -26,6 +26,29 @@ import com.fetch.tv.data.history.remainingLabel
 import com.fetch.tv.data.remote.addon.AddonClient
 import com.fetch.tv.data.remote.addon.create
 import com.fetch.tv.domain.model.Addon
+import com.fetch.tv.data.website.api.WebsiteHelpReport
+import com.fetch.tv.data.website.api.WebsiteHelpReportAddon
+import com.fetch.tv.data.website.api.WebsiteHelpReportRow
+import com.fetch.tv.domain.checks.DeviceChecks
+import com.fetch.tv.domain.checks.SkewUnit
+import com.fetch.tv.domain.model.AppTheme
+import com.fetch.tv.domain.model.CustomThemeColors
+import com.fetch.tv.domain.model.DEFAULT_APP_THEME
+import com.fetch.tv.domain.model.ThemeSelection
+import com.fetch.tv.domain.model.availableAppThemes
+import com.fetch.tv.domain.model.formatHexColor
+import com.fetch.tv.domain.model.parseHexColor
+import com.fetch.tv.domain.model.resolveAppTheme
+import com.fetch.tv.domain.settings.SettingsSearchCandidate
+import com.fetch.tv.domain.settings.SettingsSearchMatcher
+import com.fetch.tv.ui.brand.BrandPalette
+import com.fetch.tv.ui.brand.CustomThemeLook
+import kotlinx.serialization.Serializable
+import com.fetch.tv.domain.model.AmbientFace
+import com.fetch.tv.domain.model.AmbientModeCodec
+import com.fetch.tv.domain.model.AmbientModeSettings
+import com.fetch.tv.domain.model.AmbientSlides
+import com.fetch.tv.domain.model.catalogRowLegacyKey
 import com.fetch.tv.domain.filterrows.FilterRow
 import com.fetch.tv.domain.filterrows.FilterRowSource
 import com.fetch.tv.domain.filterrows.FilterRows
@@ -2236,6 +2259,337 @@ class FetchKit internal constructor(
         val home = if (required) descriptor.requiredBrowseExtraArgs()?.entries?.firstOrNull { it.key.equals(GENRE_EXTRA, ignoreCase = true) }?.value else null
         return CatalogGenres(options, required, home)
     }
+
+    // --- Ambient Mode ---
+
+    private fun ambientPath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + AMBIENT_FILE
+
+    private fun storedAmbient(slot: Int = currentSlot): AmbientModeSettings = AmbientModeCodec.decode(files.read(ambientPath(slot)))
+
+    /**
+     * Ambient Mode as this profile set it on this Apple TV (the Android TV's `AmbientModeDataStore`,
+     * kept on the device, never synced): on unless turned off, after five idle minutes, the
+     * artwork slideshow unless the clock was picked. Off for a Simple profile, as Home is kept
+     * plain there.
+     */
+    fun ambientSettings(): AmbientSettingsSummary = storedAmbient().let {
+        AmbientSettingsSummary(
+            enabled = it.enabled && !isSimpleProfile,
+            timeoutMinutes = it.timeoutMinutes,
+            catalogKeys = it.catalogKeys,
+            clock = it.face == AmbientFace.CLOCK,
+        )
+    }
+
+    /** The idle times the picker offers, in minutes. */
+    val ambientTimeoutOptions: List<Int> get() = AmbientModeSettings.TIMEOUT_OPTIONS_MINUTES
+
+    /** How many catalogs the slideshow can draw from. */
+    val ambientMaxCatalogs: Int get() = AmbientModeSettings.MAX_CATALOGS
+
+    /** Keeps Ambient Mode's settings for this profile on this Apple TV. */
+    fun saveAmbientSettings(enabled: Boolean, timeoutMinutes: Int, catalogKeys: List<String>, clock: Boolean) {
+        val settings = AmbientModeSettings(
+            enabled = enabled,
+            timeoutMinutes = timeoutMinutes.takeIf { it in AmbientModeSettings.TIMEOUT_OPTIONS_MINUTES } ?: AmbientModeSettings.DEFAULT_TIMEOUT_MINUTES,
+            catalogKeys = catalogKeys.distinct().take(AmbientModeSettings.MAX_CATALOGS),
+            face = if (clock) AmbientFace.CLOCK else AmbientFace.ARTWORK,
+        )
+        files.write(ambientPath(), AmbientModeCodec.encode(settings))
+    }
+
+    /** The installed addons' catalogs the slideshow can draw from: those that need no choice to browse. */
+    fun ambientCatalogs(): List<AmbientCatalogSummary> = ambientSources().map { (key, pair) ->
+        AmbientCatalogSummary(key, pair.second.name, pair.first.displayName)
+    }
+
+    private fun ambientSources(): List<Pair<String, Pair<Addon, CatalogDescriptor>>> = installed.values.flatMap { addon ->
+        addon.catalogs
+            .filter { !it.isSearchOnlyCatalog() && it.requiredBrowseExtraArgs() != null }
+            .map { catalogRowLegacyKey(addon.id, it.apiType, it.id) to (addon to it) }
+    }
+
+    /**
+     * The slideshow's titles, as the Android TV's `AmbientSlideLoader`: the chosen catalogs (else
+     * Home's first), a shuffled sample of each taken in turn, each once, with a backdrop, shuffled.
+     * The profile's parental limits and Hide unreleased apply.
+     */
+    fun ambientSlides(completion: (List<MetaSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val sources = ambientSources().toMap()
+        val homeFirst = browsable().firstOrNull()?.let { (addon, descriptor) -> catalogRowLegacyKey(addon.id, descriptor.apiType, descriptor.id) }
+        val chosen = AmbientSlides.chosen(storedAmbient().catalogKeys, sources.keys.toSet(), homeFirst).mapNotNull { sources[it] }
+        val rows = coroutineScope {
+            chosen.map { (addon, descriptor) ->
+                async {
+                    val page = runCatching { addons.catalog(addon, descriptor, extra = descriptor.requiredBrowseExtraArgs() ?: emptyMap()) }
+                        .getOrDefault(emptyList())
+                    shownTitles(parental.filter(page, limits()) { it.toRef() }, CustomPosterScreens.HOME)
+                        .shuffled().take(AmbientSlides.ITEMS_PER_CATALOG)
+                }
+            }.awaitAll()
+        }
+        AmbientSlides.pick(rows, key = { "${it.type}:${it.id}" }, hasBackdrop = { !it.background.isNullOrBlank() }).shuffled()
+    }
+
+    // --- Check everything ---
+    //
+    // Settings › Check everything, as on the Android TV: one row per thing that can quietly stop
+    // Fetch working. The website sync, storage and clock rows are read by the app (AddonStore,
+    // the file system, a server's Date header); the rules for them are DeviceChecks'.
+
+    /** Each addon's name by id whose manifest didn't answer at the last [checkSources]. */
+    private var failingSources: Map<String, Boolean> = emptyMap()
+
+    /**
+     * Asks every installed addon for its manifest again, all at once, each for up to ten seconds.
+     * [SourcesCheckSummary.failing] lists those that didn't answer, in the addon list's order.
+     */
+    fun checkSources(completion: (SourcesCheckSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        val list = installed.values.toList()
+        val answered = coroutineScope {
+            list.map { addon ->
+                async {
+                    val url = installedUrls[addon.id] ?: addon.baseUrl
+                    addon.id to (withTimeoutOrNull(SOURCE_CHECK_TIMEOUT_MS) { runCatching { addons.fetchAddon(url) }.isSuccess } ?: false)
+                }
+            }.awaitAll()
+        }.toMap()
+        if (slot == currentSlot) failingSources = answered.mapValues { !it.value }
+        SourcesCheckSummary(list.size, list.filter { answered[it.id] == false }.map { it.displayName })
+    }
+
+    /** Asks each turned-on media server for its libraries; [ServerCheckSummary.ok] false for those that don't answer. */
+    fun checkMediaServers(completion: (List<ServerCheckSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        coroutineScope {
+            servers.enabled(slot).map { server ->
+                async {
+                    val ok = withTimeoutOrNull(SOURCE_CHECK_TIMEOUT_MS) { runCatching { servers.refreshLibraries(slot, server.id) != null }.getOrDefault(false) } ?: false
+                    ServerCheckSummary(server.name, ok)
+                }
+            }.awaitAll()
+        }
+    }
+
+    /**
+     * Asks each tracker this profile is signed in to whether the sign-in still works.
+     * [TrackerCheckSummary.status] is one of [TRACKER_CHECK_OK], [TRACKER_CHECK_SIGNED_OUT] and
+     * [TRACKER_CHECK_UNREACHABLE].
+     */
+    fun checkTrackers(completion: (List<TrackerCheckSummary>?, String?) -> Unit): FetchRequest = run(completion) {
+        val slot = currentSlot
+        coroutineScope {
+            listOf(trakt, simkl, mdbList, aniList, mal).map { link ->
+                async {
+                    val status = withTimeoutOrNull(SOURCE_CHECK_TIMEOUT_MS) { link.check(slot) } ?: if (link.account(slot) != null) TrackerCheck.UNREACHABLE else null
+                    status?.let {
+                        TrackerCheckSummary(
+                            link.service,
+                            when (it) {
+                                TrackerCheck.OK -> TRACKER_CHECK_OK
+                                TrackerCheck.SIGNED_OUT -> TRACKER_CHECK_SIGNED_OUT
+                                TrackerCheck.UNREACHABLE -> TRACKER_CHECK_UNREACHABLE
+                            },
+                        )
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    /**
+     * The clock row from a server's Date header ([serverDateMs]), read at [deviceNowMs] after a
+     * request that took [roundTripMs]. [ClockCheckSummary.skewMs] is 0 when the clock is right.
+     */
+    fun clockCheck(deviceNowMs: Long, serverDateMs: Long, roundTripMs: Long): ClockCheckSummary {
+        val skew = DeviceChecks.clockSkewMs(deviceNowMs, serverDateMs, roundTripMs)
+        val amount = DeviceChecks.skewAmount(skew)
+        return ClockCheckSummary(
+            skewMs = skew,
+            amount = amount.value,
+            unit = when (amount.unit) {
+                SkewUnit.MINUTES -> "minutes"
+                SkewUnit.HOURS -> "hours"
+                SkewUnit.DAYS -> "days"
+            },
+        )
+    }
+
+    /** Whether [freeBytes] left on the Apple TV is too little for caches and saved progress. */
+    fun isStorageLow(freeBytes: Long): Boolean = DeviceChecks.isStorageLow(freeBytes)
+
+    // --- Ask a helper ---
+    //
+    // Get help, on Check everything: the paired website gives a short code, and whoever types it
+    // there sees this Apple TV's report and may change the open profile's settings and addons for
+    // up to an hour (the Android TV's HelpSessionController). The app polls [helpSession] and
+    // syncs when [HelpSessionSummary.changedAt] moves.
+
+    private fun helpReport(rows: List<HelpReportRowSummary>, appVersion: String) = WebsiteHelpReport(
+        rows = rows.map { WebsiteHelpReportRow(it.key, it.tone, it.title, it.detail) },
+        addons = installed.values.map { addon ->
+            WebsiteHelpReportAddon(
+                name = addon.displayName,
+                enabled = true,
+                status = when (failingSources[addon.id]) {
+                    true -> "failing"
+                    false -> "ok"
+                    null -> "unknown"
+                },
+                manifestUrl = installedUrls[addon.id],
+            )
+        },
+        appVersion = appVersion,
+    )
+
+    /** Whether Get help can be offered: it needs the Fetch website. */
+    val helpAvailable: Boolean get() = account.isPaired
+
+    /** Asks the website for a code for the open profile, sending Check everything's [rows] with it. */
+    fun startHelp(rows: List<HelpReportRowSummary>, appVersion: String, completion: (HelpSessionSummary?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            check(account.isPaired) { "Sign in to your Fetch website to get help" }
+            val token = account.knownProfileId(currentSlot)?.let { account.profileToken(it) }
+            val started = account.client.startHelp(currentSlot, helpReport(rows, appVersion), token)
+            HelpSessionSummary(
+                open = true,
+                code = started.code,
+                helpUrl = started.helpUrl,
+                helperName = started.helper?.name,
+                expiresAt = started.expiresAt,
+                changedAt = null,
+                pollIntervalSec = started.pollIntervalSec.coerceIn(HELP_MIN_POLL_SEC, HELP_MAX_POLL_SEC),
+            )
+        }
+
+    /** The open session as the website has it now; [HelpSessionSummary.open] false once it ended. */
+    fun helpSession(completion: (HelpSessionSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val session = account.client.helpSession()
+        HelpSessionSummary(
+            open = session != null,
+            code = null,
+            helpUrl = null,
+            helperName = session?.helper?.name,
+            expiresAt = session?.expiresAt,
+            changedAt = session?.changedAt,
+            pollIntervalSec = (session?.pollIntervalSec ?: HELP_MIN_POLL_SEC).coerceIn(HELP_MIN_POLL_SEC, HELP_MAX_POLL_SEC),
+        )
+    }
+
+    /** Sends Check everything's newest [rows] to the helper's page. */
+    fun sendHelpReport(rows: List<HelpReportRowSummary>, appVersion: String, completion: (Boolean?, String?) -> Unit): FetchRequest =
+        run(completion) {
+            account.client.putHelpReport(helpReport(rows, appVersion))
+            true
+        }
+
+    /** Stop: the helper can't change anything from now on. */
+    fun stopHelp(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        account.client.stopHelp()
+        true
+    }
+
+    // --- Theme ---
+    //
+    // Settings › Theme, kept for each profile on this Apple TV as the Android TV keeps it on the TV
+    // (never synced): a built-in theme or Custom with three colours of the person's own.
+
+    private fun themePath(slot: Int = currentSlot) = DeviceProfile.folderOf(slot) + THEME_FILE
+
+    private fun storedTheme(slot: Int = currentSlot): ThemeSelection {
+        val stored = runCatching { Json.decodeFromString(StoredTheme.serializer(), files.read(themePath(slot)) ?: return ThemeSelection()) }.getOrNull()
+            ?: return ThemeSelection()
+        return ThemeSelection(
+            theme = AppTheme.fromStoredName(stored.theme),
+            customColors = CustomThemeColors.decode(stored.custom),
+            hasSavedCustomColors = stored.custom != null,
+        )
+    }
+
+    /** The themes the picker lists, by [AppTheme] name, in its order: Custom, Fetch, White, then the accents. */
+    val themeNames: List<String> get() = availableAppThemes().map { it.name }
+
+    /** The open profile's theme and Custom colours; Custom starts as one colour until some are saved. */
+    fun themeSettings(): ThemeSettingsSummary = storedTheme().let { selection ->
+        val custom = if (selection.hasSavedCustomColors) selection.customColors else CustomThemeColors.solid(CustomThemeColors.Default.second)
+        ThemeSettingsSummary(resolveAppTheme(selection.theme).name, custom.colors.map(::formatHexColor))
+    }
+
+    /**
+     * How [theme] (an [AppTheme] name) draws; [customColors] are Custom's three as "#RRGGBB", read
+     * only for Custom. Unknown names draw as Fetch.
+     */
+    fun themeLook(theme: String, customColors: List<String>): ThemeLookSummary {
+        val resolved = AppTheme.fromStoredName(theme) ?: DEFAULT_APP_THEME
+        if (resolved == AppTheme.CUSTOM) {
+            val look = CustomThemeLook.of(customColorsOf(customColors))
+            return ThemeLookSummary(
+                accent = formatHexColor(look.accent),
+                label = formatHexColor(look.label),
+                background = formatHexColor(look.background),
+                card = formatHexColor(look.card),
+                focus = formatHexColor(look.focus),
+                gradient = look.gradient.map(::formatHexColor),
+                adjusted = look.adjusted,
+                meetsContrast = look.meetsContrast,
+            )
+        }
+        val palette = BrandPalette.theme(resolved)
+        fun hex(argb: Long) = formatHexColor((argb and 0xFFFFFF).toInt())
+        return ThemeLookSummary(
+            accent = hex(palette.accent),
+            label = hex(palette.onAccent),
+            background = hex(palette.background),
+            card = hex(palette.backgroundCard),
+            focus = hex(palette.focusBackground),
+            gradient = listOf(hex(palette.accent)),
+            adjusted = false,
+            meetsContrast = true,
+        )
+    }
+
+    /** The open profile's theme as it draws now. */
+    fun currentThemeLook(): ThemeLookSummary = themeSettings().let { themeLook(it.theme, it.customColors) }
+
+    /** The swatches the Custom editor offers, as "#RRGGBB" (the Android TV's). */
+    val themeSwatches: List<String> get() = THEME_SWATCHES.map(::formatHexColor)
+
+    /**
+     * Keeps [theme] for the open profile on this Apple TV, with [customColors] when it is Custom.
+     * Null when saved; the reason otherwise (Custom colours whose labels wouldn't read).
+     */
+    fun saveTheme(theme: String, customColors: List<String>): String? {
+        val resolved = AppTheme.fromStoredName(theme) ?: return "Unknown theme"
+        val previous = storedTheme()
+        val custom = if (resolved == AppTheme.CUSTOM) {
+            val colors = customColorsOf(customColors)
+            if (!CustomThemeLook.of(colors).meetsContrast) return CUSTOM_THEME_LOW_CONTRAST
+            colors.encode()
+        } else {
+            previous.customColors.takeIf { previous.hasSavedCustomColors }?.encode()
+        }
+        files.write(themePath(), Json.encodeToString(StoredTheme.serializer(), StoredTheme(resolved.name, custom)))
+        return null
+    }
+
+    private fun customColorsOf(hex: List<String>): CustomThemeColors {
+        val parsed = hex.mapNotNull(::parseHexColor)
+        return if (parsed.size == 3) CustomThemeColors(parsed[0], parsed[1], parsed[2]) else CustomThemeColors.Default
+    }
+
+    // --- Settings search ---
+
+    /**
+     * Settings search, with the matcher the Android TV and desktop use (#899): every word of
+     * [query] in an entry's title, English title, place or keywords, ignoring case and accents,
+     * best first. The app lists its own rows; this only ranks them.
+     */
+    fun searchSettings(query: String, entries: List<SettingsSearchEntry>): List<SettingsSearchEntry> =
+        SettingsSearchMatcher.search(
+            query,
+            entries.map { SettingsSearchCandidate(it, listOf(it.title, it.englishTitle).distinct(), listOf(it.place), it.keywords) },
+        )
 
     // --- Discover ---
 
@@ -5857,6 +6211,8 @@ class FetchKit internal constructor(
         /** The Android TV's `POST_PLAY_RECOMMENDATION_TRAILER_COUNTDOWN_SECONDS`. */
         const val POST_PLAY_TRAILER_DELAY_MS = 5_000L
         const val DISCOVER_FILE = "discover.json"
+        const val AMBIENT_FILE = "ambient.json"
+
         private const val CACHED_CHIP = "Cached"
         /** The Best match preview's notes when the ranking doesn't pick the file (the Android TV's strings). */
         private const val BEST_MATCH_REUSED_LINK = "Plays your last link"
@@ -6083,3 +6439,26 @@ internal fun ServerResume.toProgressEntry(source: String): ProgressEntry {
         source = source
     )
 }
+
+/** The profile's theme on this Apple TV, beside its other files. */
+internal const val THEME_FILE = "theme.json"
+
+@Serializable
+private data class StoredTheme(val theme: String, val custom: String? = null)
+
+/** A manifest that takes longer than this counts as not answering in Check everything. */
+private const val SOURCE_CHECK_TIMEOUT_MS = 10_000L
+
+/** How often the app asks whether a helper has joined or changed something, in seconds. */
+private const val HELP_MIN_POLL_SEC = 3
+private const val HELP_MAX_POLL_SEC = 60
+
+const val TRACKER_CHECK_OK = "ok"
+const val TRACKER_CHECK_SIGNED_OUT = "signedOut"
+const val TRACKER_CHECK_UNREACHABLE = "unreachable"
+
+/** Shown, translated, when Custom colours fail the contrast check (the Android TV's words). */
+const val CUSTOM_THEME_LOW_CONTRAST = "Text would be hard to read on these colors. Pick colors closer in brightness to save."
+
+/** The Custom editor's swatches, as on the Android TV. */
+private val THEME_SWATCHES = listOf(0xFF6B6B, 0xFFB37A, 0xFFD45C, 0x22D37C, 0x4DE3FF, 0x3185F5, 0xB75AFF, 0xEC70A9, 0xFFFFFF)

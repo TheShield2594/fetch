@@ -449,7 +449,11 @@ private struct TmdbSourcePicker: View {
         let text = query.trimmingCharacters(in: .whitespaces)
         searchCount += 1
         let current = searchCount
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else {
+            // Nothing to look for: a search still running is no longer shown.
+            searching = false
+            return
+        }
         let kind = kind
         searching = true
         defer { if current == searchCount { searching = false } }

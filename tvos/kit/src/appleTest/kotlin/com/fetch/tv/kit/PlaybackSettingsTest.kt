@@ -31,4 +31,19 @@ class PlaybackSettingsTest {
         assertEquals(90, saved.postPlayMovieThresholdPercent)
         assertEquals(changed, saved.toPlaybackSummary())
     }
+
+    @Test
+    fun `the page shows both Up Next thresholds and saves the chosen one with the movie timing`() {
+        val synced = PlayerExtrasSettings(threshold = NextEpisodeCardRules.Threshold.Percent(98f))
+        val shown = synced.toPlaybackSummary(
+            NextEpisodeCardRules.Threshold.Percent(98f) to NextEpisodeCardRules.Threshold.MinutesBeforeEnd(3f)
+        )
+        assertEquals(true, shown.thresholdByPercent)
+        assertEquals(98f, shown.thresholdPercent)
+        assertEquals(3f, shown.thresholdMinutes)
+
+        val saved = synced.with(shown.copy(thresholdByPercent = false, postPlayMovieThresholdPercent = 85))
+        assertEquals(NextEpisodeCardRules.Threshold.MinutesBeforeEnd(3f), saved.threshold)
+        assertEquals(85, saved.postPlayMovieThresholdPercent)
+    }
 }

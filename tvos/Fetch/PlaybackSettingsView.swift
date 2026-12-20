@@ -1,7 +1,8 @@
 import FetchShared
 import SwiftUI
 
-/// Settings › Playback: the profile's skip, Up Next and post-play switches, as on the Android TV.
+/// Settings › Playback: the profile's skip, Up Next and post-play settings, their timings
+/// included, as on the Android TV.
 /// They live in the profile's settings on the website, so the Android TV and the phone hub see
 /// each change too. Each change is saved at once; one that can't be saved is put back.
 struct PlaybackSettingsView: View {
@@ -50,10 +51,45 @@ struct PlaybackSettingsView: View {
             } footer: {
                 Text("Prompt after consecutive auto-played episodes.")
             }
+            // Shown with auto-play off too, as on the Android TV: it also decides when the Up Next card appears.
+            Section {
+                Picker("Next episode threshold mode", selection: bind(\.thresholdByPercent)) {
+                    Text("Percentage").tag(true)
+                    Text("Minutes before end").tag(false)
+                }
+                if choices.thresholdByPercent {
+                    Picker("Threshold percentage", selection: bind(\.thresholdPercent)) {
+                        ForEach(PlaybackChoices.thresholdPercentRange, id: \.self) { percent in
+                            Text(verbatim: PlaybackChoices.format(percent) + "%").tag(percent)
+                        }
+                    }
+                } else {
+                    Picker("Threshold minutes", selection: bind(\.thresholdMinutes)) {
+                        ForEach(PlaybackChoices.thresholdMinutesRange, id: \.self) { minutes in
+                            Text(verbatim: PlaybackChoices.format(minutes) + " min").tag(minutes)
+                        }
+                    }
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("When the Up Next card appears, and when auto-play starts the next episode if it is on.")
+                    Text("Fallback when no outro timestamp exists.")
+                }
+            }
             Section {
                 Toggle("Post-play recommendations", isOn: bind(\.postPlay))
+                if choices.postPlay {
+                    Picker("Movie recommendation timing", selection: bind(\.postPlayMovieThresholdPercent)) {
+                        ForEach(PlaybackChoices.movieThresholdRange, id: \.self) { percent in
+                            Text(verbatim: "\(percent)%").tag(percent)
+                        }
+                    }
+                }
             } footer: {
-                Text("Show recommendations near the end of movies and series.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Show recommendations near the end of movies and series.")
+                    Text("Choose when movie recommendations appear. Episodes follow the Next Episode Threshold setting.")
+                }
             }
             Section {
                 Toggle("Show the pick on the Play button", isOn: bind(\.bestMatchPreview))
@@ -105,6 +141,15 @@ struct PlaybackChoices: Equatable {
     /// The Android TV's limits (`SyncedPlayerExtras`).
     static let countdownRange = Array(3...15)
     static let stillWatchingRange = Array(2...6)
+    /// 97 to 100 and 0 to 3.5, in half steps, as the Android TV's sliders.
+    static let thresholdPercentRange: [Float] = (194...200).map { Float($0) / 2 }
+    static let thresholdMinutesRange: [Float] = (0...7).map { Float($0) / 2 }
+    static let movieThresholdRange = Array(80...100)
+
+    /// "99" or "98.5".
+    static func format(_ value: Float) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+    }
 
     var skipButton = true
     var autoSkipIntro = false
@@ -118,6 +163,10 @@ struct PlaybackChoices: Equatable {
     var postPlay = true
     var bestMatchPreview = true
     var readyCheck = true
+    var thresholdByPercent = false
+    var thresholdPercent: Float = 99
+    var thresholdMinutes: Float = 2
+    var postPlayMovieThresholdPercent = 96
 
     init() {}
 
@@ -134,6 +183,10 @@ struct PlaybackChoices: Equatable {
         postPlay = summary.postPlay
         bestMatchPreview = summary.bestMatchPreview
         readyCheck = summary.readyCheck
+        thresholdByPercent = summary.thresholdByPercent
+        thresholdPercent = summary.thresholdPercent
+        thresholdMinutes = summary.thresholdMinutes
+        postPlayMovieThresholdPercent = Int(summary.postPlayMovieThresholdPercent)
     }
 
     var summary: PlaybackSettingsSummary {
@@ -149,7 +202,11 @@ struct PlaybackChoices: Equatable {
             stillWatchingAfter: Int32(stillWatchingAfter),
             postPlay: postPlay,
             bestMatchPreview: bestMatchPreview,
-            readyCheck: readyCheck
+            readyCheck: readyCheck,
+            thresholdByPercent: thresholdByPercent,
+            thresholdPercent: thresholdPercent,
+            thresholdMinutes: thresholdMinutes,
+            postPlayMovieThresholdPercent: Int32(postPlayMovieThresholdPercent)
         )
     }
 }

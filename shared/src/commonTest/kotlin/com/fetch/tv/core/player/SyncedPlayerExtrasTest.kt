@@ -130,9 +130,39 @@ class SyncedPlayerExtrasTest {
         )
         assertEquals(settings("""{"type":"int","value":15}"""), player["auto_play_countdown_seconds"])
         assertEquals(settings("""{"type":"boolean","value":false}"""), player["skip_intro_enabled"])
+        // The threshold is written back as read: within the Android TV's limits (95 reads as 97).
+        assertEquals(settings("""{"type":"float","value":97.0}"""), player["next_episode_threshold_percent_v2"])
+        assertEquals(settings("""{"type":"string","value":"PERCENTAGE"}"""), player["next_episode_threshold_mode"])
+        assertEquals(settings("""{"type":"int","value":90}"""), player["post_play_movie_threshold_percent"])
+    }
+
+    @Test
+    fun `the Up Next threshold and movie timing are written as the Android TV stores them`() {
+        val before = settings(
+            """{"features":{"player_settings":{
+                "next_episode_threshold_mode":{"type":"string","value":"PERCENTAGE"},
+                "next_episode_threshold_percent_v2":{"type":"float","value":98.5}
+            }}}"""
+        )
+        val wanted = SyncedPlayerExtras.from(before).copy(
+            threshold = NextEpisodeCardRules.Threshold.MinutesBeforeEnd(1.3f),
+            postPlayMovieThresholdPercent = 120,
+        )
+        val after = SyncedPlayerExtras.with(before, wanted)
+        val player = after["features"]!!.jsonObject["player_settings"]!!.jsonObject
+
+        assertEquals(settings("""{"type":"string","value":"MINUTES_BEFORE_END"}"""), player["next_episode_threshold_mode"])
+        assertEquals(settings("""{"type":"float","value":1.5}"""), player["next_episode_threshold_minutes_before_end_v2"])
+        // The percentage, not chosen now, keeps its value for when it is chosen again.
+        assertEquals(settings("""{"type":"float","value":98.5}"""), player["next_episode_threshold_percent_v2"])
+        assertEquals(settings("""{"type":"int","value":100}"""), player["post_play_movie_threshold_percent"])
+        assertEquals(NextEpisodeCardRules.Threshold.MinutesBeforeEnd(1.5f), SyncedPlayerExtras.from(after).threshold)
+
+        val back = SyncedPlayerExtras.with(after, SyncedPlayerExtras.from(after).copy(threshold = NextEpisodeCardRules.Threshold.Percent(98.5f)))
+        assertEquals(NextEpisodeCardRules.Threshold.Percent(98.5f), SyncedPlayerExtras.from(back).threshold)
         assertEquals(
-            before["features"]!!.jsonObject["player_settings"]!!.jsonObject["next_episode_threshold_percent_v2"],
-            player["next_episode_threshold_percent_v2"]
+            settings("""{"type":"float","value":1.5}"""),
+            back["features"]!!.jsonObject["player_settings"]!!.jsonObject["next_episode_threshold_minutes_before_end_v2"]
         )
     }
 

@@ -3,6 +3,8 @@ package com.fetch.tv.kit
 import com.fetch.tv.core.player.Chapter
 import com.fetch.tv.core.player.ChapterRules
 import com.fetch.tv.core.player.FileSubtitle
+import com.fetch.tv.core.player.NextEpisodeCardRules
+import com.fetch.tv.core.player.PostPlayRules
 import com.fetch.tv.core.player.PlayerExtrasSettings
 import com.fetch.tv.core.player.SkipSegmentKind
 import com.fetch.tv.core.player.SubtitlePick
@@ -44,16 +46,38 @@ data class PlaybackSettingsSummary(
     val postPlay: Boolean,
     val bestMatchPreview: Boolean,
     val readyCheck: Boolean,
+    /** Up Next shows by how much has played ([thresholdPercent]), else by [thresholdMinutes] before the end. */
+    val thresholdByPercent: Boolean = false,
+    /** 97 to 100, in half steps. */
+    val thresholdPercent: Float = 99f,
+    /** 0 to 3.5, in half steps. */
+    val thresholdMinutes: Float = 2f,
+    /** How much of a movie plays before its recommendation shows, without credits known: 80 to 100. */
+    val postPlayMovieThresholdPercent: Int = PostPlayRules.DEFAULT_MOVIE_THRESHOLD_PERCENT,
 ) {
     companion object {
         const val MIN_COUNTDOWN_SECONDS = SyncedPlayerExtras.MIN_COUNTDOWN_SECONDS
         const val MAX_COUNTDOWN_SECONDS = SyncedPlayerExtras.MAX_COUNTDOWN_SECONDS
         const val MIN_STILL_WATCHING_AFTER = SyncedPlayerExtras.MIN_STILL_WATCHING_AFTER
         const val MAX_STILL_WATCHING_AFTER = SyncedPlayerExtras.MAX_STILL_WATCHING_AFTER
+        const val MIN_THRESHOLD_PERCENT = NextEpisodeCardRules.MIN_PERCENT
+        const val MAX_THRESHOLD_PERCENT = NextEpisodeCardRules.MAX_PERCENT
+        const val MAX_THRESHOLD_MINUTES = NextEpisodeCardRules.MAX_MINUTES_BEFORE_END
+        const val MIN_MOVIE_THRESHOLD_PERCENT = PostPlayRules.MIN_MOVIE_THRESHOLD_PERCENT
+        const val MAX_MOVIE_THRESHOLD_PERCENT = PostPlayRules.MAX_MOVIE_THRESHOLD_PERCENT
     }
 }
 
-internal fun PlayerExtrasSettings.toPlaybackSummary() = PlaybackSettingsSummary(
+/**
+ * Settings › Playback's values. [thresholds]: both Up Next thresholds as stored
+ * ([SyncedPlayerExtras.thresholds]), so the one not chosen keeps its value on screen.
+ */
+internal fun PlayerExtrasSettings.toPlaybackSummary(
+    thresholds: Pair<NextEpisodeCardRules.Threshold.Percent, NextEpisodeCardRules.Threshold.MinutesBeforeEnd> = Pair(
+        threshold as? NextEpisodeCardRules.Threshold.Percent ?: NextEpisodeCardRules.Threshold.Percent(99f),
+        threshold as? NextEpisodeCardRules.Threshold.MinutesBeforeEnd ?: NextEpisodeCardRules.Threshold.MinutesBeforeEnd(2f),
+    ),
+) = PlaybackSettingsSummary(
     skipButton = skipButton,
     autoSkipIntro = SkipSegmentKind.INTRO in autoSkip,
     autoSkipRecap = SkipSegmentKind.RECAP in autoSkip,
@@ -66,9 +90,13 @@ internal fun PlayerExtrasSettings.toPlaybackSummary() = PlaybackSettingsSummary(
     postPlay = postPlay,
     bestMatchPreview = bestMatchPreview,
     readyCheck = readyCheck,
+    thresholdByPercent = threshold is NextEpisodeCardRules.Threshold.Percent,
+    thresholdPercent = thresholds.first.percent,
+    thresholdMinutes = thresholds.second.minutes,
+    postPlayMovieThresholdPercent = postPlayMovieThresholdPercent,
 )
 
-/** These settings with [summary]'s switches; the rest (the Up Next threshold, Anime-Skip, …) as they are. */
+/** These settings with [summary]'s switches and timings; the rest (Anime-Skip, the source rules, …) as they are. */
 internal fun PlayerExtrasSettings.with(summary: PlaybackSettingsSummary) = copy(
     skipButton = summary.skipButton,
     autoSkip = buildSet {
@@ -84,6 +112,9 @@ internal fun PlayerExtrasSettings.with(summary: PlaybackSettingsSummary) = copy(
     postPlay = summary.postPlay,
     bestMatchPreview = summary.bestMatchPreview,
     readyCheck = summary.readyCheck,
+    threshold = if (summary.thresholdByPercent) NextEpisodeCardRules.Threshold.Percent(summary.thresholdPercent)
+    else NextEpisodeCardRules.Threshold.MinutesBeforeEnd(summary.thresholdMinutes),
+    postPlayMovieThresholdPercent = summary.postPlayMovieThresholdPercent,
 )
 
 /**

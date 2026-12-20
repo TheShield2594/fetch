@@ -2655,7 +2655,12 @@ class FetchKit internal constructor(
     }
 
     /** Settings › Playback's switches: the profile's on the website, the Android TV's defaults while unpaired. */
-    fun playbackSettings(): PlaybackSettingsSummary = storedPlayerExtrasSettings().toPlaybackSummary()
+    fun playbackSettings(): PlaybackSettingsSummary = if (account.isPaired) {
+        val settings = account.settings(currentSlot).settings
+        SyncedPlayerExtras.from(settings).toPlaybackSummary(SyncedPlayerExtras.thresholds(settings))
+    } else {
+        PlayerExtrasSettings().toPlaybackSummary()
+    }
 
     /**
      * Saves Settings › Playback's switches in the profile's settings on the website, where the

@@ -2353,7 +2353,7 @@ class FetchKit internal constructor(
     private val tmdbMetas = HashMap<String, Meta>()
 
     /** TMDB's movie collection of each title page opened, and the title's own TMDB id, by the title's id. */
-    private val tmdbCollections = HashMap<String, Pair<Int, Int>>()
+    private val tmdbTitleCollections = HashMap<String, Pair<Int, Int>>()
 
     /** The open profile's TMDB settings; TMDB off while unpaired, as the website holds the key. */
     private fun tmdbSettings(): TmdbSettings =
@@ -2396,28 +2396,28 @@ class FetchKit internal constructor(
         } ?: return meta
         val (title, episodes) = found
         val collection = title?.collectionId
-        if (collection != null) tmdbCollections[meta.id] = collection to title.tmdbId else tmdbCollections.remove(meta.id)
+        if (collection != null) tmdbTitleCollections[meta.id] = collection to title.tmdbId else tmdbTitleCollections.remove(meta.id)
         return TmdbEnrichment.detail(meta, title, episodes, settings)
     }
 
     /**
      * The movie collection [id]'s title page belongs to on TMDB ("The Lord of the Rings
      * Collection"), its films in release order, when the profile uses TMDB's collections
-     * (`tmdb_use_collections`); null when there's none. Needs the page opened through [meta].
+     * (`tmdb_use_collections`); no titles when there's none. Needs the page opened through [meta].
      */
     fun titleCollection(id: String, completion: (TitleCollectionSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val none = TitleCollectionSummary("", emptyList(), -1)
         val settings = tmdbSettings()
-        val (collectionId, own) = tmdbCollections[id] ?: return@run null
-        if (!settings.enabled || !settings.useCollections) return@run null
-        val collection = tmdbOrNull { tmdbMetadata.collection(collectionId, settings.language) } ?: return@run null
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val (collectionId, own) = tmdbTitleCollections[id] ?: return@run none
+        if (!settings.enabled || !settings.useCollections) return@run none
+        val collection = tmdbOrNull { tmdbMetadata.collection(collectionId, settings.language) } ?: return@run none
         val layout = layout()
         val parts = collection.parts.map { MetaSummary("tmdb:${it.id}", "movie", it.title, it.poster, it.released?.take(4), released = it.released) }
         val shown = releasedOnly(parental.filter(parts, limits()) { it.toRef() }, layout)
             .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
         // Only worth a row with another film besides this one.
         val current = "tmdb:$own"
-        if (shown.none { it.id != current }) null
+        if (shown.none { it.id != current }) none
         else TitleCollectionSummary(collection.name, shown, shown.indexOfFirst { it.id == current })
     }
 

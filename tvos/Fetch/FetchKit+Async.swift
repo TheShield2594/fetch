@@ -69,7 +69,7 @@ extension FetchKit {
         try await bridge { completion in self.homeMeta(type: type, id: id, completion: completion) }
     }
 
-    /// The TMDB movie collection of a title page opened through `loadMeta`; throws when it has none.
+    /// The TMDB movie collection of a title page opened through `loadMeta`; no titles when it has none.
     func loadTitleCollection(id: String) async throws -> TitleCollectionSummary {
         try await bridge { completion in self.titleCollection(id: id, completion: completion) }
     }

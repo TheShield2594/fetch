@@ -501,20 +501,31 @@ final class AddonStore: ObservableObject {
 
     // MARK: - Addons
 
-    func install(_ link: String) async {
+    /// How one install went, for a caller that must not read [installError] after another install.
+    enum InstallOutcome {
+        case installed(AddonSummary)
+        case failed(String)
+        case cancelled
+    }
+
+    @discardableResult
+    func install(_ link: String) async -> InstallOutcome {
         installError = nil
         let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return .cancelled }
         do {
             let addon = try await kit.installAddon(link: trimmed)
             addons.removeAll { $0.id == addon.id }
             addons.append(addon)
             addonsVersion += 1
             await syncAccount()
+            return .installed(addon)
         } catch is CancellationError {
-            return
+            return .cancelled
         } catch {
-            installError = error.localizedDescription
+            let message = error.localizedDescription
+            installError = message
+            return .failed(message)
         }
     }
 

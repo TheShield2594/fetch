@@ -1275,7 +1275,8 @@ class FetchKit internal constructor(
                     avatarId = profile.avatarId,
                     hadPin = profile.hasPin,
                     usesPrimaryAddons = if (profile.isPrimary) null else profile.usesPrimaryAddons,
-                    settings = account.settings(profile.slot).settings["features"] as? JsonObject,
+                    // Unpaired, the Apple TV uses no synced settings: what's on disk is a website's from before.
+                    settings = if (account.isPaired) account.settings(profile.slot).settings["features"] as? JsonObject else null,
                     progress = if (profile.slot == currentSlot) progress else progressStoreFor(profile.slot).load(),
                     addons = account.addons(profile.slot),
                     parental = TvBackupFormat.parental(profile.isKidsProfile, profile.maxRating, profile.allowUnrated)
@@ -1294,15 +1295,16 @@ class FetchKit internal constructor(
         if (locked.isEmpty()) return emptySet()
         val main = locked.firstOrNull { it.isPrimary }
         val mainPin = main?.let { pins[it.slot] }
-        if (main != null && mainPin != null && account.unlock(main.slot, mainPin, trust = false) == UnlockResult.Opened) {
-            return locked.mapTo(HashSet()) { it.slot }
-        }
+        // Checked once: each check of a wrong PIN counts toward the profile's lockout.
+        val mainVerdict = if (main != null && mainPin != null) account.unlock(main.slot, mainPin, trust = false) else null
+        if (mainVerdict == UnlockResult.Opened) return locked.mapTo(HashSet()) { it.slot }
         val opened = HashSet<Int>()
         val wrong = ArrayList<String>()
         var lockedOut = false
         for (profile in locked) {
             val pin = pins[profile.slot] ?: continue
-            when (account.unlock(profile.slot, pin, trust = false)) {
+            val verdict = if (profile == main) mainVerdict else account.unlock(profile.slot, pin, trust = false)
+            when (verdict) {
                 UnlockResult.Opened -> opened += profile.slot
                 is UnlockResult.LockedOut -> { wrong += profile.name; lockedOut = true }
                 else -> wrong += profile.name
@@ -1314,8 +1316,9 @@ class FetchKit internal constructor(
 
     /**
      * Restores a backup's text (the Android TV's or an Apple TV's): the main profile into this
-     * Apple TV's main profile, each other into the profile of the same name. Their synced settings
-     * take the backup's (on the website too, when signed in), their addons the backup's when it
+     * Apple TV's main profile, each other into the profile of the same name. Signed in, their synced
+     * settings take the backup's on the website (unpaired the Apple TV uses none, so they aren't
+     * restored and the message says so); their addons take the backup's when it
      * has them, and its watch progress and watched marks are added to what's here
      * ([TvBackupFormat.mergeProgress]). Profiles are the website's, so one this Apple TV doesn't
      * have, or one with a PIN, is left out. Nothing else changes: not names, avatars or PINs.
@@ -1335,6 +1338,8 @@ class FetchKit internal constructor(
         val restored = ArrayList<String>()
         val skipped = ArrayList<String>()
         val needPin = ArrayList<String>()
+        val settingsNotSaved = ArrayList<String>()
+        var settingsNeedSignIn = false
         val used = HashSet<Int>()
         var changedOpen = false
         for (backedUp in contents.profiles) {
@@ -1346,21 +1351,31 @@ class FetchKit internal constructor(
                 continue
             }
             used += target.slot
-            restoreInto(target, backedUp)
+            when (restoreInto(target, backedUp)) {
+                SettingsRestore.NotSaved -> settingsNotSaved += name
+                SettingsRestore.NeedsSignIn -> settingsNeedSignIn = true
+                SettingsRestore.Saved, SettingsRestore.None -> Unit
+            }
             restored += name
             if (backedUp.hadPin) needPin += name
             if (target.slot == currentSlot || account.addonsSlot(currentSlot) == target.slot) changedOpen = true
         }
         BackupRestoreSummary(
             ok = restored.isNotEmpty(),
-            message = BackupMessages.restored(restored, skipped, needPin, contents.unreadable),
+            message = BackupMessages.restored(restored, skipped, needPin, contents.unreadable, settingsNotSaved, settingsNeedSignIn),
             restored = restored,
             skipped = skipped,
             changedOpenProfile = changedOpen
         )
     }
 
-    private suspend fun restoreInto(profile: DeviceProfile, backedUp: BackupProfile) {
+    private enum class SettingsRestore { None, Saved, NotSaved, NeedsSignIn }
+
+    /**
+     * Restores [backedUp] into [profile]'s slot: progress and addons here first, then settings on
+     * the website, so no write here waits on the website (the slot can't change hands meanwhile).
+     */
+    private suspend fun restoreInto(profile: DeviceProfile, backedUp: BackupProfile): SettingsRestore {
         val slot = profile.slot
         if (slot == currentSlot) {
             update(TvBackupFormat.mergeProgress(progress, backedUp.progress))
@@ -1368,19 +1383,22 @@ class FetchKit internal constructor(
             val store = progressStoreFor(slot)
             store.save(TvBackupFormat.mergeProgress(store.load(), backedUp.progress))
         }
-        backedUp.settings?.takeIf { it.isNotEmpty() }?.let { features ->
-            // Signed in, the website keeps the settings; a failure there leaves the rest restored.
-            if (account.isPaired) {
-                quietly { account.editSettings(slot) { TvBackupFormat.withFeatures(it, features) } }
-            } else {
-                account.setSettingsHere(slot, TvBackupFormat.withFeatures(account.settings(slot).settings, features))
-            }
-        }
         // A profile on the main profile's addons has none of its own to restore.
         val addons = backedUp.addons
         if (addons != null && account.addonsSlot(slot) == slot) {
             if (slot == currentSlot) setAddons(addons) else account.setAddons(slot, addons)
         }
+        val features = backedUp.settings?.takeIf { it.isNotEmpty() } ?: return SettingsRestore.None
+        if (!account.isPaired) return SettingsRestore.NeedsSignIn
+        // A failure there leaves the rest restored, and the message says so.
+        val saved = try {
+            account.editSettings(slot) { TvBackupFormat.withFeatures(it, features) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        return if (saved) SettingsRestore.Saved else SettingsRestore.NotSaved
     }
 
     // --- Media servers ---

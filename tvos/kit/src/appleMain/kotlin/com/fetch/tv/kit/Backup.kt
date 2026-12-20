@@ -49,8 +49,21 @@ internal class BackupRequest(val includeAddons: Boolean, val pins: Map<Int, Stri
 internal object BackupMessages {
     private const val SEPARATOR = ", "
 
-    fun restored(restored: List<String>, skipped: List<String>, needPin: List<String>, unreadable: Int): String = buildList {
+    fun restored(
+        restored: List<String>,
+        skipped: List<String>,
+        needPin: List<String>,
+        unreadable: Int,
+        settingsNotSaved: List<String> = emptyList(),
+        settingsNeedSignIn: Boolean = false
+    ): String = buildList {
         if (restored.isNotEmpty()) add("Restored ${restored.joinToString(SEPARATOR)}.")
+        if (settingsNotSaved.isNotEmpty()) {
+            add("The settings of ${settingsNotSaved.joinToString(SEPARATOR)} couldn’t be saved to your Fetch website. Restore again once it can be reached.")
+        }
+        if (settingsNeedSignIn) {
+            add("Settings weren’t restored: this Apple TV uses the settings on your Fetch website. Sign in, then restore again.")
+        }
         if (skipped.isNotEmpty()) {
             add(
                 "Left out ${skipped.joinToString(SEPARATOR)}: this Apple TV has no profile of that name, or its profile has a PIN. " +

@@ -1,5 +1,6 @@
 package com.fetch.tv.kit
 
+import com.fetch.tv.data.collections.CollectionEdits
 import com.fetch.tv.data.collections.CollectionSources
 import com.fetch.tv.domain.model.Addon
 import com.fetch.tv.domain.model.Collection
@@ -86,8 +87,11 @@ class EditableFolder(
     val sources: List<EditableSource>
 )
 
-/** A folder source: what it is ([title]) and where its titles come from ([kind]). */
-class EditableSource(val title: String, val kind: String)
+/**
+ * A folder source: what it is ([title]), where its titles come from ([kind]) and the [key]
+ * an edit names it by.
+ */
+class EditableSource(val title: String, val kind: String, val key: String)
 
 /** An installed addon's catalog a folder can take titles from ([FetchKit.addCatalogSource]). */
 class CatalogChoice(val addonId: String, val addonName: String, val type: String, val catalogId: String, val name: String, val typeLabel: String)
@@ -111,7 +115,7 @@ internal fun Collection.toEditable(addons: List<Addon>) = EditableCollection(
                 else -> "square"
             },
             hideTitle = folder.hideTitle,
-            sources = folder.sources.map { source -> CollectionSources.label(source, addons).let { (title, kind) -> EditableSource(title, kind) } }
+            sources = folder.sources.map { source -> CollectionSources.label(source, addons).let { (title, kind) -> EditableSource(title, kind, CollectionEdits.sourceKey(source)) } }
         )
     }
 )

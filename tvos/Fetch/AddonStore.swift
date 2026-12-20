@@ -32,6 +32,8 @@ final class AddonStore: ObservableObject {
     /// Goes up when the profile's layout settings change: Home loads its rows again.
     @Published private(set) var layoutVersion = 0
     private var layoutKey = ""
+    /// The profile's TMDB settings, as [FetchKit.tmdbKey] gives them: Home's hero is read again when they change.
+    @Published private(set) var tmdbKey = ""
     /// Bumped when the addons or Home layout change, so Home reloads its rows.
     @Published private(set) var addonsVersion = 0
     /// Bumped each time the app comes back to the foreground with a profile open: what the website
@@ -299,7 +301,10 @@ final class AddonStore: ObservableObject {
 
     /// The website's watch state into Continue Watching (at most once a minute unless [force]).
     func refreshWatchState(force: Bool) async {
-        if (try? await kit.refreshWatchState(force: force)) == true {
+        let changed = (try? await kit.refreshWatchState(force: force)) == true
+        // Upcoming episodes go by today's date, so a new day moves those that aired today.
+        let today = Calendar.current.startOfDay(for: Date())
+        if changed || today != progressDay {
             refreshProgress()
         }
         // Trakt or Simkl may have signed the profile out meanwhile.
@@ -534,13 +539,19 @@ final class AddonStore: ObservableObject {
 
     // MARK: - Watch progress
 
+    /// The day Continue Watching and Upcoming were last read for.
+    private var progressDay = Calendar.current.startOfDay(for: Date())
+
     func refreshProgress() {
+        progressDay = Calendar.current.startOfDay(for: Date())
         layout = kit.layoutSettings()
         let key = kit.layoutKey()
         if key != layoutKey {
             if !layoutKey.isEmpty { layoutVersion += 1 }
             layoutKey = key
         }
+        let tmdb = kit.tmdbKey()
+        if tmdb != tmdbKey { tmdbKey = tmdb }
         continueWatching = kit.continueWatching()
         upcoming = kit.upcomingEpisodes()
         enrichWatching()
@@ -548,11 +559,17 @@ final class AddonStore: ObservableObject {
 
     /// The lookup of TMDB's art for Continue Watching, while one runs.
     private var enrichingWatching: Task<Void, Never>?
+    /// Asked for again while one ran (another profile's cards, say): looked up once it ends.
+    private var enrichWatchingAgain = false
 
     /// TMDB's art and episode titles on Continue Watching, when the profile uses them: shown once
     /// they come (cards already looked up come at once from the kit).
     private func enrichWatching() {
-        guard enrichingWatching == nil, !continueWatching.isEmpty || !upcoming.isEmpty else { return }
+        guard !continueWatching.isEmpty || !upcoming.isEmpty else { return }
+        guard enrichingWatching == nil else {
+            enrichWatchingAgain = true
+            return
+        }
         enrichingWatching = Task { [weak self] in
             guard let self else { return }
             let changed = (try? await kit.enrichWatching()) ?? false
@@ -560,6 +577,10 @@ final class AddonStore: ObservableObject {
             if changed {
                 continueWatching = kit.continueWatching()
                 upcoming = kit.upcomingEpisodes()
+            }
+            if enrichWatchingAgain {
+                enrichWatchingAgain = false
+                enrichWatching()
             }
         }
     }

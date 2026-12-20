@@ -267,7 +267,7 @@
   "What this profile watches stops updating your %@ list.": "То, что вы смотрите в этом профиле, больше не обновляет ваш список %@.",
   "What you start watching, and what you add to your Watchlist, shows here.": "Здесь появится то, что вы начнёте смотреть, и то, что добавите в список «Посмотреть позже».",
   "What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).": "Всё, что вы смотрите в этом профиле, отправляется в %1$@. «Продолжить просмотр» берёт прогресс из %1$@, если он выбран источником прогресса просмотра (Настройки › Отслеживание на сайте Fetch или на ТВ).",
-  "When the Up Next card appears, and when auto-play starts the next episode if it is on.": "Когда появляется карточка «Далее» и когда автовоспроизведение запускает следующую серию, если оно включено.",
+  "When the Up Next card appears.": "Когда появляется карточка «Далее».",
   "White": "Белый",
   "Yellow": "Жёлтый",
   "Your addons have no catalogs to show.": "У ваших аддонов нет каталогов для показа.",

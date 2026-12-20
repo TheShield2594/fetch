@@ -2334,7 +2334,7 @@ class FetchKit internal constructor(
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
         val meta = withTmdb(loadMeta(type, id))
         tmdbMetas[meta.id] = meta
-        meta.toDetail(progress.watched.toSet())
+        meta.toDetail(progress.watched.toSet(), tmdbRating = tmdbRatings[meta.id])
     }
 
     /**
@@ -2404,6 +2404,9 @@ class FetchKit internal constructor(
         val (title, episodes) = found
         val collection = title?.collectionId
         if (collection != null) tmdbTitleCollections[meta.id] = collection to title.tmdbId else tmdbTitleCollections.remove(meta.id)
+        // Shown apart from IMDb's, with Basic info on (as on the Android TV).
+        val rating = title?.rating?.takeIf { settings.useBasicInfo }
+        if (rating != null) tmdbRatings[meta.id] = rating else tmdbRatings.remove(meta.id)
         return TmdbEnrichment.detail(meta, title, episodes, settings)
     }
 
@@ -2420,7 +2423,15 @@ class FetchKit internal constructor(
         val collection = tmdbOrNull { tmdbMetadata.collection(collectionId, settings.language) } ?: return@run none
         val layout = layout()
         val parts = collection.parts.map { MetaSummary("tmdb:${it.id}", "movie", it.title, it.poster, it.released?.take(4), released = it.released) }
-        val shown = releasedOnly(parental.filter(parts, limits()) { it.toRef() }, layout)
+        val limits = limits()
+        // A parent's approval saved by IMDb id counts for TMDB's id too, as in folders.
+        val approvedByImdb = approvedTmdbIds(limits)
+        val shown = releasedOnly(
+            parental.filter(parts, limits) {
+                it.toRef().copy(aliases = listOfNotNull(approvedByImdb[approvalTypeKey(it.type, it.id.removePrefix("tmdb:"))]))
+            },
+            layout
+        )
             .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
         // Only worth a row with another film besides this one.
         val current = "tmdb:$own"
@@ -2428,7 +2439,10 @@ class FetchKit internal constructor(
         else TitleCollectionSummary(collection.name, shown, shown.indexOfFirst { it.id == current })
     }
 
-    /** Continue Watching's TMDB art, by `contentId|videoId|language`. */
+    /** TMDB's rating of titles whose pages were opened, by id, while the profile shows it. */
+    private val tmdbRatings = HashMap<String, Double>()
+
+    /** Continue Watching's TMDB art, by [cwArtKey]. */
     private val continueWatchingArt = HashMap<String, TmdbEnrichment.CardArt>()
 
     /**
@@ -2440,7 +2454,8 @@ class FetchKit internal constructor(
         val settings = tmdbSettings()
         if (!settings.enabled || !settings.enrichContinueWatching || !tmdbMetadata.isConfigured) return@run false
         val (main, upcoming) = continueWatchingRows()
-        val wanted = (main + upcoming).take(CW_ENRICH_MAX).filter { cwArtKey(it.contentId, it.videoId, settings) !in continueWatchingArt }
+        // At most CW_ENRICH_MAX lookups a time, of the cards that don't have their art yet.
+        val wanted = (main + upcoming).filter { cwArtKey(it.contentId, it.videoId, settings) !in continueWatchingArt }.take(CW_ENRICH_MAX)
         if (wanted.isEmpty()) return@run false
         val semaphore = Semaphore(4)
         val found = coroutineScope {
@@ -2470,7 +2485,9 @@ class FetchKit internal constructor(
         changed
     }
 
-    private fun cwArtKey(contentId: String, videoId: String, settings: TmdbSettings) = "$contentId|$videoId|${settings.language}"
+    /** By the switches the art depends on too, so changing one looks the card up again. */
+    private fun cwArtKey(contentId: String, videoId: String, settings: TmdbSettings) =
+        "$contentId|$videoId|${settings.language}|${settings.useArtwork}|${settings.useBasicInfo}|${settings.useEpisodes}"
 
     /** The Continue Watching art TMDB gave [entry], while the profile uses it. */
     private fun continueWatchingArtOf(entry: ProgressEntry, settings: TmdbSettings): TmdbEnrichment.CardArt? =
@@ -2957,6 +2974,9 @@ class FetchKit internal constructor(
      * names and order, hidden unreleased titles, custom posters): Home loads its rows again then.
      */
     fun layoutKey(): String = layout().hashCode().toString()
+
+    /** Changes whenever the profile's TMDB settings do: Home's hero is read again then. */
+    fun tmdbKey(): String = tmdbSettings().hashCode().toString()
 
     /**
      * [titles] as [screen] ([CustomPosterScreens]) shows them: without those not out yet when
@@ -4359,18 +4379,22 @@ class FetchKit internal constructor(
         return editing(completion) { CollectionEdits.addFolder(it, collectionId, folder) }
     }
 
-    /** A folder's title, emoji (empty for none), tile [shape] ("poster", "landscape", "square") and title under the tile. */
-    fun editFolder(
-        collectionId: String,
-        folderId: String,
-        title: String,
-        emoji: String,
-        shape: String,
-        hideTitle: Boolean,
-        completion: (List<EditableCollection>?, String?) -> Unit
-    ): FetchRequest = editing(completion) {
-        if (title.isBlank()) it else CollectionEdits.editFolder(it, collectionId, folderId, title, emoji, tileShapeOf(shape), hideTitle)
-    }
+    // Each folder field is saved on its own, so changing one doesn't undo another device's
+    // change to another.
+
+    fun renameFolder(collectionId: String, folderId: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { if (title.isBlank()) it else CollectionEdits.editFolder(it, collectionId, folderId, title = title) }
+
+    /** The folder's emoji; empty for none. */
+    fun setFolderEmoji(collectionId: String, folderId: String, emoji: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, emoji = emoji) }
+
+    /** The folder's tile [shape]: "poster", "landscape" or "square". */
+    fun setFolderShape(collectionId: String, folderId: String, shape: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, shape = tileShapeOf(shape)) }
+
+    fun setFolderHideTitle(collectionId: String, folderId: String, hideTitle: Boolean, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.editFolder(it, collectionId, folderId, hideTitle = hideTitle) }
 
     fun moveFolder(collectionId: String, folderId: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
         editing(completion) { CollectionEdits.moveFolder(it, collectionId, folderId, by) }
@@ -4378,11 +4402,12 @@ class FetchKit internal constructor(
     fun deleteFolder(collectionId: String, folderId: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
         editing(completion) { CollectionEdits.deleteFolder(it, collectionId, folderId) }
 
-    fun removeSource(collectionId: String, folderId: String, index: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
-        editing(completion) { CollectionEdits.removeSource(it, collectionId, folderId, index) }
+    /** Removes the source [EditableSource.key] names, wherever another device has moved it. */
+    fun removeSource(collectionId: String, folderId: String, key: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.removeSource(it, collectionId, folderId, key) }
 
-    fun moveSource(collectionId: String, folderId: String, index: Int, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
-        editing(completion) { CollectionEdits.moveSource(it, collectionId, folderId, index, by) }
+    fun moveSource(collectionId: String, folderId: String, key: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveSource(it, collectionId, folderId, key, by) }
 
     /** The installed addons' catalogs a folder can list, without the search-only ones. */
     fun catalogChoices(): List<CatalogChoice> = installed.values.flatMap { addon ->
@@ -4428,6 +4453,16 @@ class FetchKit internal constructor(
         return account.addons(slot).any { !it.enabled && addonAddress(it.manifestUrl) == key }
     }
 
+    /**
+     * The extras a folder's catalog is read with: those the catalog requires (with their
+     * defaults, as Home reads it), and the source's own genre over them.
+     */
+    private fun sourceExtra(catalog: CatalogDescriptor, source: AddonCatalogCollectionSource): Map<String, String> {
+        val genre = CollectionSources.genreExtra(source)
+        val required = catalog.requiredBrowseExtraArgs().orEmpty().filterKeys { key -> genre.keys.none { it.equals(key, ignoreCase = true) } }
+        return required + genre
+    }
+
     /** One page of a folder source, read as the desktop's `CollectionSourceResolver` reads it. */
     private suspend fun loadSource(slot: Int, source: CollectionSource, page: Int, language: String): SourcePage = when (source) {
         is AddonCatalogCollectionSource -> {
@@ -4443,7 +4478,7 @@ class FetchKit internal constructor(
             if (page > 1 && !canPage) {
                 SourcePage(emptyList(), false)
             } else {
-                val items = addons.catalog(addon, catalog, skip = (page - 1) * catalog.skipStep(), extra = CollectionSources.genreExtra(source))
+                val items = addons.catalog(addon, catalog, skip = (page - 1) * catalog.skipStep(), extra = sourceExtra(catalog, source))
                 SourcePage(items, hasMore = canPage && items.isNotEmpty())
             }
         }
@@ -5189,7 +5224,7 @@ class FetchKit internal constructor(
             }
         }
         // The page as shown, with TMDB's details when it was opened with them.
-        return (tmdbMetas[contentId] ?: meta).toDetail(progress.watched.toSet())
+        return (tmdbMetas[contentId] ?: meta).toDetail(progress.watched.toSet(), tmdbRating = tmdbRatings[contentId])
     }
 
     /**
@@ -5482,7 +5517,7 @@ object FetchDefaults {
     val cinemetaManifest: String = "https://v3-cinemeta.strem.io/manifest.json"
 }
 
-internal fun Meta.toDetail(watched: Set<String>, fromTmdb: Boolean = false): MetaDetail {
+internal fun Meta.toDetail(watched: Set<String>, fromTmdb: Boolean = false, tmdbRating: Double? = null): MetaDetail {
     val episodes = videos.filter { it.season != null && it.episode != null }
     val seasons = episodes.groupBy { it.season!! }
         .toList()
@@ -5527,7 +5562,8 @@ internal fun Meta.toDetail(watched: Set<String>, fromTmdb: Boolean = false): Met
         released = released?.trim()?.takeIf { it.isNotEmpty() },
         studios = productionCompanies.map { it.name }.filter { it.isNotBlank() }.distinct(),
         networks = networks.map { it.name }.filter { it.isNotBlank() }.distinct(),
-        fromTmdb = fromTmdb
+        fromTmdb = fromTmdb,
+        tmdbRating = tmdbRating?.let { com.fetch.tv.core.util.formatFixed(it, 1) }
     )
 }
 

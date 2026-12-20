@@ -107,7 +107,8 @@ internal class CustomPosters(val poster: String?, val landscape: String?) {
             val kind = if (type.trim().lowercase() == "movie") "movie" else "series"
             val poster = CustomPosterUrlResolver.resolve(pattern, ids, kind, "poster")
             // Without {shape} the service makes posters only, so landscape art stays the addon's.
-            val landscape = if (pattern.contains("{shape")) CustomPosterUrlResolver.resolve(pattern, ids, kind, "landscape") else null
+            // `%7Bshape%7D` too: the resolver reads URL-encoded placeholders.
+            val landscape = if (pattern.replace("%7B", "{", ignoreCase = true).contains("{shape")) CustomPosterUrlResolver.resolve(pattern, ids, kind, "landscape") else null
             return if (poster == null && landscape == null) null else CustomPosters(poster, landscape)
         }
     }
@@ -168,7 +169,9 @@ class MetaDetail(
     /** A show's networks, when known (TMDB's with `tmdb_use_networks`). */
     val networks: List<String> = emptyList(),
     /** Home's hero: TMDB's title, plot and artwork replace the card's ([FetchKit.homeMeta]). */
-    val fromTmdb: Boolean = false
+    val fromTmdb: Boolean = false,
+    /** TMDB's rating ("7.8"), when the profile uses TMDB's basic info; shown apart from IMDb's. */
+    val tmdbRating: String? = null
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }

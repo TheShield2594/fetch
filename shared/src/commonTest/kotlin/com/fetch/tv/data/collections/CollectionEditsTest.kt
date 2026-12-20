@@ -63,7 +63,14 @@ class CollectionEditsTest {
         assertEquals(JsonPrimitive("🦸"), folder["coverEmoji"])
         assertEquals(JsonPrimitive("SQUARE"), folder["tileShape"])
         assertEquals(JsonPrimitive("x"), folder["futureFolderKey"])
-        assertNull(CollectionEdits.editFolder(edited, "a", "f1", "M", "", PosterShape.SQUARE, false).collection("a").folders()[0].jsonObject["coverEmoji"])
+        assertNull(CollectionEdits.editFolder(edited, "a", "f1", emoji = "").collection("a").folders()[0].jsonObject["coverEmoji"])
+
+        // Changing one field leaves the others as another device last saved them.
+        val renamedElsewhere = CollectionEdits.editFolder(edited, "a", "f1", title = "Renamed elsewhere")
+        val shaped = CollectionEdits.editFolder(renamedElsewhere, "a", "f1", shape = PosterShape.POSTER).collection("a").folders()[0].jsonObject
+        assertEquals(JsonPrimitive("Renamed elsewhere"), shaped["title"])
+        assertEquals(JsonPrimitive("POSTER"), shaped["tileShape"])
+        assertEquals(JsonPrimitive(true), shaped["hideTitle"])
 
         assertEquals(listOf("f2", "f1", "f3"), CollectionEdits.moveFolder(edited, "a", "f1", 1).collection("a").folders().ids())
         assertEquals(listOf("f1", "f3"), CollectionEdits.deleteFolder(edited, "a", "f2").collection("a").folders().ids())
@@ -78,10 +85,11 @@ class CollectionEditsTest {
         assertEquals(tmdb, folder.sources[1])
         assertEquals(JsonPrimitive("x"), edited.collection("a").folders()[0].jsonObject["futureFolderKey"])
 
-        edited = CollectionEdits.moveSource(edited, "a", "f1", 1, -1)
+        edited = CollectionEdits.moveSource(edited, "a", "f1", CollectionEdits.sourceKey(tmdb), -1)
         assertEquals(tmdb, CollectionsCodec.parse(edited).first { it.id == "a" }.folders.first().sources[0])
 
-        edited = CollectionEdits.removeSource(edited, "a", "f1", 1)
+        val cinemeta = AddonCatalogCollectionSource("cinemeta", "movie", "top")
+        edited = CollectionEdits.removeSource(edited, "a", "f1", CollectionEdits.sourceKey(cinemeta))
         val left = CollectionsCodec.parse(edited).first { it.id == "a" }.folders.first()
         assertEquals(listOf(tmdb), left.sources)
         // The older catalogSources key no longer names the removed addon catalog.
@@ -90,5 +98,43 @@ class CollectionEditsTest {
         val addon = AddonCatalogCollectionSource("cinemeta", "series", "top", addonUrl = "https://cinemeta/manifest.json")
         val withAddon = CollectionEdits.addSource(edited, "a", "f2", addon)
         assertEquals(listOf(addon), CollectionsCodec.parse(withAddon).first { it.id == "a" }.folders[1].sources)
+    }
+
+    @Test
+    fun `a source is named by what it is so an edit changes it after another device adds one before it`() {
+        val shown = AddonCatalogCollectionSource("cinemeta", "movie", "top")
+        val other = AddonCatalogCollectionSource("other", "movie", "popular")
+        // Another device put a source in front of the one this editor shows.
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","sources":[
+              {"provider":"addon","addonId":"other","type":"movie","catalogId":"popular"},
+              {"provider":"addon","addonId":"cinemeta","type":"movie","catalogId":"top"}]}]}]"""
+        ) as JsonArray
+        val removed = CollectionEdits.removeSource(stored, "a", "f1", CollectionEdits.sourceKey(shown))
+        assertEquals(listOf(other), CollectionsCodec.parse(removed).first().folders.first().sources)
+        // Gone already: nothing changes.
+        assertEquals(stored, CollectionEdits.removeSource(stored, "a", "f1", "nothing|like|this"))
+    }
+
+    @Test
+    fun `source edits keep keys this app doesn't know and sources it can't read`() {
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","sources":[
+              {"provider":"addon","addonId":"cinemeta","type":"movie","catalogId":"top","futureSourceKey":1},
+              {"provider":"tmdb","tmdbSourceType":"SOMETHING_NEW","tmdbId":5},
+              {"provider":"addon","addonId":"x","type":"series","catalogId":"y"}]}]}]"""
+        ) as JsonArray
+        val readable = CollectionsCodec.parse(stored).first().folders.first().sources
+        val removed = CollectionEdits.removeSource(stored, "a", "f1", CollectionEdits.sourceKey(readable[1]))
+        val sources = removed.collection("a").folders()[0].jsonObject["sources"] as JsonArray
+        assertEquals(2, sources.size)
+        assertEquals(JsonPrimitive(1), sources[0].jsonObject["futureSourceKey"])
+        assertEquals(JsonPrimitive("SOMETHING_NEW"), sources[1].jsonObject["tmdbSourceType"])
+        assertEquals(1, (removed.collection("a").folders()[0].jsonObject["catalogSources"] as JsonArray).size)
+
+        val moved = CollectionEdits.moveSource(stored, "a", "f1", CollectionEdits.sourceKey(readable[0]), 1)
+        val movedSources = moved.collection("a").folders()[0].jsonObject["sources"] as JsonArray
+        assertEquals(JsonPrimitive("SOMETHING_NEW"), movedSources[0].jsonObject["tmdbSourceType"])
+        assertEquals(JsonPrimitive(1), movedSources[1].jsonObject["futureSourceKey"])
     }
 }

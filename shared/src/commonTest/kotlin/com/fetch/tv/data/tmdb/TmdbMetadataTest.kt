@@ -32,10 +32,10 @@ class TmdbMetadataTest {
         val client = tmdb(mapOf(
             "find/tt1" to """{"tv_results":[{"id":42}]}""",
             "tv/42?" to """{"id":42,"name":"Le Show","overview":"Plot","genres":[{"name":"Drama"}],"first_air_date":"2019-03-01",
-                "last_air_date":"2021-05-01","status":"Ended","episode_run_time":[0,48],"origin_country":["FR"],"original_language":"fr",
+                "last_air_date":"2021-05-01","status":"Ended","episode_run_time":[0,48],"vote_average":7.84,"origin_country":["FR"],"original_language":"fr",
                 "networks":[{"id":7,"name":"Canal+","logo_path":"/n.png"}],"created_by":[{"id":3,"name":"Cree Ator"}],
                 "aggregate_credits":{"cast":[{"id":9,"name":"Bea","order":1,"roles":[{"character":"Herself"}]},{"id":8,"name":"Al","order":0,"roles":[]}],
-                "crew":[{"id":5,"name":"Dee","jobs":[{"job":"Director"}]}]},
+                "crew":[{"id":5,"name":"Dee","jobs":[{"job":"Director"}]},{"id":6,"name":"Pro","jobs":[{"job":"Producer"},{"job":"Director"}]}]},
                 "images":{"logos":[{"file_path":"/en.png","iso_639_1":"en"},{"file_path":"/fr.png","iso_639_1":"fr"}],"backdrops":[{"file_path":"/text.jpg","iso_639_1":"fr"},{"file_path":"/clean.jpg"}]},
                 "external_ids":{"imdb_id":"tt1"}}"""
         ))
@@ -44,17 +44,26 @@ class TmdbMetadataTest {
         assertEquals("Le Show", title.title)
         assertEquals("2019–2021", title.releaseInfo)
         assertEquals(48, title.runtimeMinutes)
+        assertEquals(7.84, title.rating)
         assertEquals("https://image.tmdb.org/t/p/w500/fr.png", title.logo)
         assertEquals("https://image.tmdb.org/t/p/w1280/clean.jpg", title.backdrop)
         assertEquals(listOf("Al", "Bea"), title.cast.map { it.name })
         assertEquals(listOf("Cree Ator" to "Writer"), title.writers.map { it.name to it.character })
-        assertEquals(listOf("Dee"), title.directors.map { it.name })
+        // Directing as a second job still counts.
+        assertEquals(listOf("Dee", "Pro"), title.directors.map { it.name })
         assertEquals(listOf("Canal+"), title.networks.map { it.name })
         assertEquals("tt1", title.imdbId)
         assertEquals(true, asked.any { "language=fr-FR" in it })
         // Kept for the session.
         client.title(id, isSeries = true, language = "fr-FR")
         assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun `an IMDb id TMDB knows only as the other kind of title has no TMDB id`() = runTest {
+        val client = tmdb(mapOf("find/tt2" to """{"movie_results":[{"id":42}],"tv_results":[]}"""))
+        assertEquals(null, client.tmdbId("tt2", isSeries = true))
+        assertEquals(42, client.tmdbId("tt2", isSeries = false))
     }
 
     @Test

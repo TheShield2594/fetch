@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var filter = HomeFilter.shared.ALL
     /// The title the hero shows: the focused card's.
     @State private var hero: HeroTitle?
+    /// [hero] as its card gave it, before its page filled it in.
+    @State private var heroCard: HeroTitle?
     /// The focused card's trailer behind the hero, when the profile turns it on.
     @StateObject private var heroTrailer = HeroTrailerPlayer()
     /// Home's tab is on screen (and, with [path] empty, Home itself): a hero trailer never plays behind another page.
@@ -67,7 +69,12 @@ struct HomeView: View {
         }
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
-        .task(id: hero?.key) { await fillHero() }
+        .task(id: "\(hero?.key ?? "")-\(store.tmdbKey)") { await fillHero() }
+        .onChange(of: store.tmdbKey) { old, _ in
+            guard !old.isEmpty else { return }
+            // Read again from the card as it was, so TMDB's details go when it's switched off.
+            if let original = heroCard, original.key == hero?.key { hero = original }
+        }
         // Only for a card focus rests on (not the title shown before any has focus), and only
         // while Home is on screen; a move, or leaving Home, stops it.
         // Again when a sync turns the setting on or off; a mute change applies to what plays.
@@ -158,6 +165,7 @@ struct HomeView: View {
         focusedKey = title.key
         guard store.kit.showsHomeHero, hero?.key != title.key else { return }
         hero = title
+        heroCard = title
     }
 
     /// The title's page fills in what its card lacks (the age rating, art, plot) and, when the
@@ -353,19 +361,25 @@ struct HomeView: View {
     /// titles in the background and reads again; every half hour after, so a pick past its day
     /// loses its dot. Stops when Home goes.
     private func refreshReady() async {
-        // A shuffling show's Next Up isn't the episode its page will play: not checked.
-        // Nor is a Next Up episode that hasn't aired: no addon has it yet.
-        let watching = store.continueWatching.filter { !($0.shuffle && $0.upNext) && !$0.upcoming }
-        await readReady(watching)
+        await readReady(checkedForReady())
         try? await Task.sleep(nanoseconds: UInt64(store.kit.readyCheckSettleMs) * 1_000_000)
         while !Task.isCancelled {
+            // Read on each pass: a Next Up episode that airs meanwhile is checked from then on.
+            let watching = checkedForReady()
             if (try? await store.kit.runReadyCheck(continueWatching: watching)) == true, !Task.isCancelled {
                 await readReady(watching)
             }
             try? await Task.sleep(nanoseconds: UInt64(store.kit.readyRefreshMs) * 1_000_000)
             guard !Task.isCancelled else { return }
-            await readReady(watching)
+            await readReady(checkedForReady())
         }
+    }
+
+    /// Continue Watching as the ready check reads it. A shuffling show's Next Up isn't the
+    /// episode its page will play: not checked. Nor is a Next Up episode that hasn't aired: no
+    /// addon has it yet.
+    private func checkedForReady() -> [ProgressSummary] {
+        store.continueWatching.filter { !($0.shuffle && $0.upNext) && !$0.upcoming }
     }
 
     /// What's ready now. When the watchlist can't be read, the row keeps only the movies still ready.

@@ -72,7 +72,7 @@ struct PlaybackSettingsView: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("When the Up Next card appears, and when auto-play starts the next episode if it is on.")
+                    Text("When the Up Next card appears.")
                     Text("Fallback when no outro timestamp exists.")
                 }
             }

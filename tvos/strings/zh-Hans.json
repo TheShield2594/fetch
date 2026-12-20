@@ -267,7 +267,7 @@
   "What this profile watches stops updating your %@ list.": "此个人资料的观看内容将不再更新你的 %@ 列表。",
   "What you start watching, and what you add to your Watchlist, shows here.": "你开始观看的内容和加入待看清单的内容会显示在这里。",
   "What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).": "你在此个人资料中观看的内容会同步到 %1$@。当 %1$@ 是你的观看进度来源时（在 Fetch 网站或电视上的“设置 › 追踪”中），“继续观看”会采用 %1$@ 的进度。",
-  "When the Up Next card appears, and when auto-play starts the next episode if it is on.": "“接下来”卡片何时出现，以及开启自动播放时何时开始下一集。",
+  "When the Up Next card appears.": "“接下来”卡片何时出现。",
   "White": "白色",
   "Yellow": "黄色",
   "Your addons have no catalogs to show.": "你的扩展没有可显示的目录。",

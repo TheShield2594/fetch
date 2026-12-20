@@ -49,34 +49,68 @@ object CollectionEdits {
             collection.with("folders", JsonArray(moved(collection.folders(), by) { it.id() == folderId }))
         }
 
-    /** A folder's title, emoji, tile shape and whether its title shows under the tile. */
+    /**
+     * A folder's title, emoji, tile shape and whether its title shows under the tile; null
+     * leaves that field as it is (so a change here doesn't undo another device's change to
+     * another field). An empty [emoji] removes it.
+     */
     fun editFolder(
         collections: JsonArray,
         collectionId: String,
         folderId: String,
-        title: String,
-        emoji: String?,
-        shape: PosterShape,
-        hideTitle: Boolean
+        title: String? = null,
+        emoji: String? = null,
+        shape: PosterShape? = null,
+        hideTitle: Boolean? = null
     ): JsonArray = editFolderJson(collections, collectionId, folderId) { folder ->
-        folder.with("title", JsonPrimitive(title.trim()))
-            .with("coverEmoji", emoji?.trim()?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive))
-            .with("tileShape", JsonPrimitive(shape.name))
-            .with("hideTitle", JsonPrimitive(hideTitle))
+        var edited = folder
+        title?.trim()?.takeIf { it.isNotEmpty() }?.let { edited = edited.with("title", JsonPrimitive(it)) }
+        emoji?.let { edited = edited.with("coverEmoji", it.trim().takeIf(String::isNotEmpty)?.let(::JsonPrimitive)) }
+        shape?.let { edited = edited.with("tileShape", JsonPrimitive(it.name)) }
+        hideTitle?.let { edited = edited.with("hideTitle", JsonPrimitive(it)) }
+        edited
     }
 
     fun addSource(collections: JsonArray, collectionId: String, folderId: String, source: CollectionSource): JsonArray =
-        editSources(collections, collectionId, folderId) { it + source }
+        editSources(collections, collectionId, folderId) { it + encodeSource(source) }
 
-    fun removeSource(collections: JsonArray, collectionId: String, folderId: String, index: Int): JsonArray =
-        editSources(collections, collectionId, folderId) { sources -> sources.filterIndexed { i, _ -> i != index } }
-
-    fun moveSource(collections: JsonArray, collectionId: String, folderId: String, index: Int, by: Int): JsonArray =
+    /** Removes the source whose [sourceKey] is [key] (the first, if two are the same). */
+    fun removeSource(collections: JsonArray, collectionId: String, folderId: String, key: String): JsonArray =
         editSources(collections, collectionId, folderId) { sources ->
-            val target = (index + by).coerceIn(0, sources.lastIndex.coerceAtLeast(0))
-            if (index !in sources.indices || target == index) sources
-            else sources.toMutableList().apply { add(target, removeAt(index)) }
+            val index = sources.indexOfFirst { rawSourceKey(it) == key }
+            if (index < 0) sources else sources.filterIndexed { i, _ -> i != index }
         }
+
+    /** Moves the source whose [sourceKey] is [key] [by] places (negative: up). */
+    fun moveSource(collections: JsonArray, collectionId: String, folderId: String, key: String, by: Int): JsonArray =
+        editSources(collections, collectionId, folderId) { sources -> moved(sources, by) { rawSourceKey(it) == key } }
+
+    /**
+     * What a source is, whatever its place in the folder: an edit names a source by this, so
+     * it changes the same source after another device adds or moves others.
+     */
+    fun sourceKey(source: CollectionSource): String = fieldsKey(encodeSource(source))
+
+    /** [sourceKey] of a source as the website stores it, which may hold keys this app doesn't know. */
+    fun rawSourceKey(source: JsonElement): String {
+        val folder = JsonObject(mapOf("id" to JsonPrimitive("_"), "title" to JsonPrimitive(""), "sources" to JsonArray(listOf(source))))
+        val parsed = runCatching {
+            CollectionsCodec.parse(JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("_"), "folders" to JsonArray(listOf(folder)))))))
+                .firstOrNull()?.folders?.firstOrNull()?.sources?.singleOrNull()
+        }.getOrNull()
+        return parsed?.let(::sourceKey) ?: fieldsKey(source)
+    }
+
+    private fun fieldsKey(source: JsonElement): String {
+        val obj = source as? JsonObject ?: return source.toString()
+        fun field(key: String) = (obj[key] as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content.orEmpty()
+        return listOf(
+            field("provider").ifEmpty { "addon" }.lowercase(),
+            field("addonId"), field("type"), field("catalogId"), field("genre"),
+            field("tmdbSourceType").uppercase(), field("tmdbId"), field("traktListId"), field("listId"),
+            field("mediaType").uppercase()
+        ).joinToString("|")
+    }
 
     // --- JSON ---
 
@@ -96,20 +130,39 @@ object CollectionEdits {
         }
 
     /**
-     * A folder's sources, read and written through [CollectionsCodec] (which keeps `sources`
-     * and the older `catalogSources` in step); the folder's other keys stay as they were.
+     * A folder's sources as the website stores them, so a source's keys this app doesn't know
+     * (and sources it can't read at all) stay as they were. The older `catalogSources` list
+     * is kept in step with the addon sources, for apps that read only that.
      */
     private fun editSources(
         collections: JsonArray,
         collectionId: String,
         folderId: String,
-        edit: (List<CollectionSource>) -> List<CollectionSource>
+        edit: (List<JsonElement>) -> List<JsonElement>
     ): JsonArray = editFolderJson(collections, collectionId, folderId) { folder ->
-        val parsed = CollectionsCodec.parse(JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("_"), "folders" to JsonArray(listOf(folder)))))))
-            .firstOrNull()?.folders?.firstOrNull() ?: return@editFolderJson folder
-        val encoded = encodeFolder(parsed.copy(sources = edit(parsed.sources)))
-        folder.with("sources", encoded["sources"]).with("catalogSources", encoded["catalogSources"])
+        val legacy = (folder["catalogSources"] as? JsonArray).orEmpty()
+        val sources = (folder["sources"] as? JsonArray)
+            ?: legacy.map { if (it is JsonObject && "provider" !in it) JsonObject(mapOf("provider" to JsonPrimitive("addon")) + it) else it }
+        val edited = edit(sources)
+        if (edited == sources) return@editFolderJson folder
+        val catalogSources = edited.mapNotNull { source ->
+            val obj = source as? JsonObject ?: return@mapNotNull null
+            if (fieldsKey(obj).substringBefore('|') != "addon") return@mapNotNull null
+            if (listOf("addonId", "type", "catalogId").any { (obj[it] as? JsonPrimitive)?.content.isNullOrEmpty() }) return@mapNotNull null
+            val key = catalogKey(obj)
+            legacy.firstOrNull { it is JsonObject && catalogKey(it) == key }
+                ?: JsonObject(obj.filterKeys { it in setOf("addonId", "type", "catalogId", "genre") })
+        }
+        folder.with("sources", JsonArray(edited)).with("catalogSources", JsonArray(catalogSources))
     }
+
+    private fun catalogKey(source: JsonObject): String =
+        listOf("addonId", "type", "catalogId", "genre").joinToString("|") { key ->
+            (source[key] as? JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content.orEmpty()
+        }
+
+    private fun encodeSource(source: CollectionSource): JsonElement =
+        (encodeFolder(CollectionFolder(id = "_", title = "", sources = listOf(source)))["sources"] as JsonArray).first()
 
     private fun encodeCollection(collection: Collection): JsonObject =
         (CollectionsCodec.encodeElement(listOf(collection)) as JsonArray).first() as JsonObject

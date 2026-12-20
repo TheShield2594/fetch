@@ -113,7 +113,7 @@ class CollectionEditingKitTest {
         val source = website.collection("a")["folders"]!!.jsonArray[0].jsonObject["sources"]!!.jsonArray[0].jsonObject
         assertEquals("\"https://addon.example/manifest.json\"", source["addonUrl"].toString())
 
-        val emptied = edit(scope) { kit.removeSource("a", folder.id, 0, it) }
+        val emptied = edit(scope) { kit.removeSource("a", folder.id, withSource.single().folders.single().sources.single().key, it) }
         assertEquals(emptyList(), emptied.single().folders.single().sources.map { it.title })
         assertEquals(emptyList(), edit(scope) { kit.deleteCollection("a", it) })
     }

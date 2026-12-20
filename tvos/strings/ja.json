@@ -267,7 +267,7 @@
   "What this profile watches stops updating your %@ list.": "このプロフィールで視聴しても、%@リストは更新されなくなります。",
   "What you start watching, and what you add to your Watchlist, shows here.": "見始めた作品やウォッチリストに追加した作品がここに表示されます。",
   "What you watch on this profile scrobbles to %1$@. Continue Watching takes %1$@'s progress when it is your watch progress source (Settings › Tracking on your Fetch website or TV).": "このプロフィールで視聴した作品は%1$@に記録されます。%1$@が視聴の進行状況のソースに設定されている場合（FetchのWebサイトまたはTVの「設定 › トラッキング」）、「視聴を続ける」は%1$@の進行状況を使います。",
-  "When the Up Next card appears, and when auto-play starts the next episode if it is on.": "次のエピソードカードが表示されるタイミングと、自動再生がオンのときに次のエピソードを始めるタイミング。",
+  "When the Up Next card appears.": "次のエピソードカードが表示されるタイミング。",
   "White": "ホワイト",
   "Yellow": "イエロー",
   "Your addons have no catalogs to show.": "アドオンに表示できるカタログがありません。",

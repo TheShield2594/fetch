@@ -21,6 +21,8 @@ struct HeroTitle: Equatable {
     /// The year [facts] starts with, and the full release date, for a movie's full date.
     var releaseInfo: String?
     var released: String?
+    /// A Continue Watching card's: its facts say where the profile is in it.
+    var isProgress = false
 
     var key: String { "\(type):\(id)" }
 
@@ -44,6 +46,7 @@ struct HeroTitle: Equatable {
         logo = nil
         description = nil
         facts = item.shuffle && item.upNext ? tr("Shuffle") : item.label
+        isProgress = true
     }
 
     /// The page's details, keeping what the card already had; TMDB's, when the profile uses TMDB
@@ -58,7 +61,7 @@ struct HeroTitle: Equatable {
             description = meta.overview ?? description
             released = released ?? meta.released
             // A Continue Watching card's facts say where it is; a catalog title's are TMDB's.
-            if releaseInfo != nil || facts.isEmpty {
+            if !isProgress {
                 facts = Self.facts(releaseInfo: meta.releaseInfo, runtime: meta.runtime, genres: meta.genres, imdbRating: meta.imdbRating)
                 releaseInfo = meta.releaseInfo
             }

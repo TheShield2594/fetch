@@ -17,7 +17,11 @@ final class CollectionsEditorModel: ObservableObject {
 
     var kit: FetchKit { store.kit }
 
+    /// The last change asked for; each waits for the one before, so the list shown is the last saved.
+    private var saving: Task<Void, Never>?
+
     func load() async {
+        await saving?.value
         do {
             collections = try await kit.loadEditableCollections()
             error = nil
@@ -29,10 +33,12 @@ final class CollectionsEditorModel: ObservableObject {
         loaded = true
     }
 
-    /// Saves one change; Home reads the collections again once it's on the website.
+    /// Saves one change after those before it; Home reads the collections again once it's on the website.
     func save(_ start: @escaping (@escaping ([EditableCollection]?, String?) -> Void) -> FetchShared.FetchRequest) {
         busy = true
-        Task {
+        let previous = saving
+        let task = Task {
+            await previous?.value
             do {
                 collections = try await kit.editCollections(start)
                 error = nil
@@ -41,7 +47,15 @@ final class CollectionsEditorModel: ObservableObject {
             } catch {
                 self.error = error.localizedDescription
             }
-            busy = false
+        }
+        saving = task
+        Task {
+            await task.value
+            // Only once the last change asked for is saved.
+            if saving == task {
+                saving = nil
+                busy = false
+            }
         }
     }
 
@@ -246,15 +260,15 @@ private struct FolderEditor: View {
             List {
                 Section {
                     TextField("Folder title", text: $title)
-                        .onSubmit { save(folder) }
+                        .onSubmit { rename(folder) }
                     TextField("Emoji", text: $emoji)
-                        .onSubmit { save(folder) }
-                    Picker("Tile shape", selection: Binding(get: { folder.shape }, set: { save(folder, shape: $0) })) {
+                        .onSubmit { setEmoji(folder) }
+                    Picker("Tile shape", selection: Binding(get: { folder.shape }, set: { setShape($0) })) {
                         ForEach(Self.shapes, id: \.0) { shape in
                             Text(LocalizedStringKey(shape.1)).tag(shape.0)
                         }
                     }
-                    Toggle(isOn: Binding(get: { folder.hideTitle }, set: { save(folder, hideTitle: $0) })) {
+                    Toggle(isOn: Binding(get: { folder.hideTitle }, set: { setHideTitle($0) })) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Hide title")
                             Text("Only show the cover image").font(.caption).foregroundStyle(.secondary)
@@ -265,18 +279,18 @@ private struct FolderEditor: View {
                 }
                 .disabled(model.busy)
                 Section {
-                    ForEach(Array(folder.sources.enumerated()), id: \.offset) { index, source in
+                    ForEach(Array(folder.sources.enumerated()), id: \.offset) { _, source in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(verbatim: source.title)
                             Text(LocalizedStringKey(source.kind)).font(.caption).foregroundStyle(.secondary)
                         }
                         .focusable()
                         .contextMenu {
-                            Button("Move up") { moveSource(index, by: -1) }
-                            Button("Move down") { moveSource(index, by: 1) }
+                            Button("Move up") { moveSource(source, by: -1) }
+                            Button("Move down") { moveSource(source, by: 1) }
                             Button("Remove", role: .destructive) {
                                 model.save { done in
-                                    model.kit.removeSource(collectionId: collectionId, folderId: folderId, index: Int32(index), completion: done)
+                                    model.kit.removeSource(collectionId: collectionId, folderId: folderId, key: source.key, completion: done)
                                 }
                             }
                         }
@@ -302,19 +316,32 @@ private struct FolderEditor: View {
         }
     }
 
-    private func save(_ folder: EditableFolder, shape: String? = nil, hideTitle: Bool? = nil) {
-        let title = title.trimmingCharacters(in: .whitespaces).isEmpty ? folder.title : title
-        let emoji = emoji
-        let shape = shape ?? folder.shape
-        let hideTitle = hideTitle ?? folder.hideTitle
-        model.save { done in
-            model.kit.editFolder(collectionId: collectionId, folderId: folderId, title: title, emoji: emoji, shape: shape, hideTitle: hideTitle, completion: done)
-        }
+    // Each field is saved on its own, so this doesn't undo another device's change to another.
+
+    private func rename(_ folder: EditableFolder) {
+        let title = title.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty, title != folder.title else { return }
+        model.save { done in model.kit.renameFolder(collectionId: collectionId, folderId: folderId, title: title, completion: done) }
     }
 
-    private func moveSource(_ index: Int, by: Int) {
+    private func setEmoji(_ folder: EditableFolder) {
+        let emoji = emoji.trimmingCharacters(in: .whitespaces)
+        guard emoji != (folder.emoji ?? "") else { return }
+        model.save { done in model.kit.setFolderEmoji(collectionId: collectionId, folderId: folderId, emoji: emoji, completion: done) }
+    }
+
+    private func setShape(_ shape: String) {
+        model.save { done in model.kit.setFolderShape(collectionId: collectionId, folderId: folderId, shape: shape, completion: done) }
+    }
+
+    private func setHideTitle(_ hideTitle: Bool) {
+        model.save { done in model.kit.setFolderHideTitle(collectionId: collectionId, folderId: folderId, hideTitle: hideTitle, completion: done) }
+    }
+
+    private func moveSource(_ source: EditableSource, by: Int) {
+        let key = source.key
         model.save { done in
-            model.kit.moveSource(collectionId: collectionId, folderId: folderId, index: Int32(index), by: Int32(by), completion: done)
+            model.kit.moveSource(collectionId: collectionId, folderId: folderId, key: key, by: Int32(by), completion: done)
         }
     }
 }
@@ -361,6 +388,8 @@ private struct TmdbSourcePicker: View {
     @State private var hits: [TmdbSourceHit] = []
     @State private var searching = false
     @State private var error: String?
+    /// Counts searches: only the latest one's answer is shown.
+    @State private var searchCount = 0
 
     private static let kinds: [(String, String)] = [("collection", "TMDB collection"), ("company", "Production"), ("person", "Person")]
 
@@ -411,14 +440,20 @@ private struct TmdbSourcePicker: View {
 
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespaces)
+        searchCount += 1
+        let current = searchCount
         guard !text.isEmpty else { return }
+        let kind = kind
         searching = true
-        defer { searching = false }
+        defer { if current == searchCount { searching = false } }
         do {
-            hits = try await model.kit.searchTmdbSources(kind: kind, query: text)
-            error = hits.isEmpty ? tr("No results") : nil
+            let found = try await model.kit.searchTmdbSources(kind: kind, query: text)
+            guard current == searchCount else { return }
+            hits = found
+            error = found.isEmpty ? tr("No results") : nil
         } catch is CancellationError {
         } catch {
+            guard current == searchCount else { return }
             self.error = error.localizedDescription
         }
     }

@@ -5,6 +5,7 @@ import com.fetch.tv.data.collections.tmdbImage
 import com.fetch.tv.data.remote.http.HttpTransport
 import com.fetch.tv.domain.model.MetaCastMember
 import com.fetch.tv.domain.model.MetaCompany
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -37,7 +38,9 @@ data class TmdbTitle(
     val networks: List<MetaCompany>,
     /** The movie collection it belongs to ("The Lord of the Rings Collection"); null when none. */
     val collectionId: Int?,
-    val imdbId: String?
+    val imdbId: String?,
+    /** TMDB's average vote, 0–10; null when nobody has voted. */
+    val rating: Double? = null
 )
 
 /** One episode as TMDB lists it in a season. */
@@ -86,8 +89,8 @@ class TmdbMetadata(
         if (key in tmdbIds) return tmdbIds[key]
         val find = get("find/$imdb", "external_source=imdb_id")
             ?.let { TmdbCertifications.json.decodeFromString(FindResponse.serializer(), it) } ?: return null
+        // Only a match of the same kind: a movie's id read as a show's would load another title.
         val found = (if (isSeries) find.tvResults else find.movieResults).firstOrNull()?.id
-            ?: (if (isSeries) find.movieResults else find.tvResults).firstOrNull()?.id
         tmdbIds[key] = found
         return found
     }
@@ -131,13 +134,17 @@ class TmdbMetadata(
         return episodes
     }
 
-    /** Several seasons at once, keyed by (season, episode); a season TMDB doesn't answer is left out. */
+    /** Several seasons at once, keyed by (season, episode); a season that fails is left out. */
     suspend fun episodes(tmdbId: Int, seasons: Collection<Int>, language: String): Map<Pair<Int, Int>, TmdbEpisode> = coroutineScope {
         seasons.distinct().map { s ->
             async {
+                // One season failing (status, network, an answer that doesn't read) leaves the
+                // others; it isn't cached, so it's asked again next time.
                 try {
                     season(tmdbId, s, language)
-                } catch (e: TmdbException) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     emptyList()
                 }
             }
@@ -169,7 +176,8 @@ class TmdbMetadata(
     }
 
     private fun DetailsDto.toTitle(isSeries: Boolean, lang: String): TmdbTitle {
-        val crew = if (isSeries) aggregateCredits?.crew.orEmpty().map { it.flatten() } else credits?.crew.orEmpty()
+        // A show's crew member with several jobs counts once for each (as on the Android TV).
+        val crew = if (isSeries) aggregateCredits?.crew.orEmpty().flatMap { it.jobCredits() } else credits?.crew.orEmpty()
         val castDtos = if (isSeries) aggregateCredits?.cast.orEmpty().map { it.flatten() } else credits?.cast.orEmpty()
         fun person(p: CreditDto, role: String?) = MetaCastMember(p.name.orEmpty(), role, tmdbImage(p.profilePath, "w185"), p.id)
         val directors = crew.filter { it.job == "Director" }.distinctBy { it.id }.map { person(it, "Director") }
@@ -207,7 +215,8 @@ class TmdbMetadata(
             companies = productionCompanies.mapNotNull { c -> c.name?.let { MetaCompany(it, tmdbImage(c.logoPath, "w300"), c.id) } },
             networks = networks.mapNotNull { c -> c.name?.let { MetaCompany(it, tmdbImage(c.logoPath, "w300"), c.id) } },
             collectionId = belongsToCollection?.id,
-            imdbId = (externalIds?.imdbId ?: imdbIdField)?.takeIf { it.startsWith("tt") }
+            imdbId = (externalIds?.imdbId ?: imdbIdField)?.takeIf { it.startsWith("tt") },
+            rating = voteAverage?.takeIf { it > 0.0 }
         )
     }
 
@@ -264,6 +273,9 @@ private data class AggregateCreditDto(
     val jobs: List<AggregateRoleDto> = emptyList()
 ) {
     fun flatten() = CreditDto(id, name, roles.firstOrNull()?.character, jobs.firstOrNull()?.job, department, order, profilePath)
+
+    fun jobCredits(): List<CreditDto> =
+        jobs.ifEmpty { listOf(AggregateRoleDto()) }.map { CreditDto(id, name, null, it.job, department, order, profilePath) }
 }
 
 @Serializable
@@ -299,6 +311,7 @@ private data class DetailsDto(
     @SerialName("last_air_date") val lastAirDate: String? = null,
     val status: String? = null,
     val runtime: Int? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
     @SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(),
     @SerialName("production_countries") val productionCountries: List<CountryDto> = emptyList(),
     @SerialName("origin_country") val originCountry: List<String> = emptyList(),

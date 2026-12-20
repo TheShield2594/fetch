@@ -314,7 +314,7 @@ struct DetailView: View {
     private static let scrollSpace = "detail"
 
     /// The year (a movie's full release date with the profile's Full release date on), runtime,
-    /// IMDb rating (unless the profile hides IMDb ratings) and genres, as the Android TV's hero.
+    /// IMDb and TMDB ratings (unless the profile hides ratings) and genres, as the Android TV's hero.
     private func facts(_ meta: MetaDetail) -> String {
         var parts: [String] = []
         if store.layout.fullReleaseDate, !meta.isSeries, let full = ReleaseDate.full(meta.released) {
@@ -324,6 +324,7 @@ struct DetailView: View {
         }
         if let runtime = meta.runtime { parts.append(runtime) }
         if store.layout.imdbRatings, let rating = meta.imdbRating { parts.append("IMDb \(rating)") }
+        if store.layout.imdbRatings, let rating = meta.tmdbRating { parts.append("TMDB \(rating)") }
         parts.append(contentsOf: meta.genres.prefix(3))
         return parts.joined(separator: " · ")
     }

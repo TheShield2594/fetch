@@ -108,7 +108,10 @@ object CollectionEdits {
             field("provider").ifEmpty { "addon" }.lowercase(),
             field("addonId"), field("type"), field("catalogId"), field("genre"),
             field("tmdbSourceType").uppercase(), field("tmdbId"), field("traktListId"), field("listId"),
-            field("mediaType").uppercase()
+            field("mediaType").uppercase(),
+            // Two copies of one addon at different addresses are different sources.
+            field("addonUrl").trim().trimEnd('/').lowercase()
+                .takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
         ).joinToString("|")
     }
 
@@ -145,12 +148,16 @@ object CollectionEdits {
             ?: legacy.map { if (it is JsonObject && "provider" !in it) JsonObject(mapOf("provider" to JsonPrimitive("addon")) + it) else it }
         val edited = edit(sources)
         if (edited == sources) return@editFolderJson folder
+        // Each legacy entry stays with one source: two entries for the same catalog keep
+        // their own fields, in their order.
+        val unused = legacy.filterIsInstance<JsonObject>().groupByTo(mutableMapOf()) { catalogKey(it) }
+            .mapValues { (_, entries) -> ArrayDeque(entries) }
         val catalogSources = edited.mapNotNull { source ->
             val obj = source as? JsonObject ?: return@mapNotNull null
             if (fieldsKey(obj).substringBefore('|') != "addon") return@mapNotNull null
             if (listOf("addonId", "type", "catalogId").any { (obj[it] as? JsonPrimitive)?.content.isNullOrEmpty() }) return@mapNotNull null
             val key = catalogKey(obj)
-            legacy.firstOrNull { it is JsonObject && catalogKey(it) == key }
+            unused[key]?.removeFirstOrNull()
                 ?: JsonObject(obj.filterKeys { it in setOf("addonId", "type", "catalogId", "genre") })
         }
         folder.with("sources", JsonArray(edited)).with("catalogSources", JsonArray(catalogSources))

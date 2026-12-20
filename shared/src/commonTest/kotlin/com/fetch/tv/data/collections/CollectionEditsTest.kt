@@ -137,4 +137,29 @@ class CollectionEditsTest {
         assertEquals(JsonPrimitive("SOMETHING_NEW"), movedSources[0].jsonObject["tmdbSourceType"])
         assertEquals(JsonPrimitive(1), movedSources[1].jsonObject["futureSourceKey"])
     }
+
+    @Test
+    fun `one addon at two addresses is two sources`() {
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","sources":[
+              {"provider":"addon","addonId":"x","type":"movie","catalogId":"top","addonUrl":"https://one.example"},
+              {"provider":"addon","addonId":"x","type":"movie","catalogId":"top","addonUrl":"https://two.example/"}]}]}]"""
+        ) as JsonArray
+        val readable = CollectionsCodec.parse(stored).first().folders.first().sources
+        val removed = CollectionEdits.removeSource(stored, "a", "f1", CollectionEdits.sourceKey(readable[1]))
+        assertEquals(listOf(readable[0]), CollectionsCodec.parse(removed).first().folders.first().sources)
+    }
+
+    @Test
+    fun `two old entries for one catalog keep their own fields after an edit`() {
+        val stored = Json.parseToJsonElement(
+            """[{"id":"a","title":"Movies","folders":[{"id":"f1","title":"Marvel","catalogSources":[
+              {"addonId":"x","type":"movie","catalogId":"top","note":1},
+              {"addonId":"x","type":"movie","catalogId":"top","note":2}]}]}]"""
+        ) as JsonArray
+        val added = CollectionEdits.addSource(stored, "a", "f1", AddonCatalogCollectionSource("y", "series", "new"))
+        val legacy = added.collection("a").folders()[0].jsonObject["catalogSources"] as JsonArray
+        assertEquals(listOf(JsonPrimitive(1), JsonPrimitive(2)), legacy.take(2).map { it.jsonObject["note"] })
+        assertEquals(3, legacy.size)
+    }
 }

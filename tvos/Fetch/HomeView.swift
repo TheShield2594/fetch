@@ -72,8 +72,16 @@ struct HomeView: View {
         .task(id: "\(hero?.key ?? "")-\(store.tmdbKey)") { await fillHero() }
         .onChange(of: store.tmdbKey) { old, _ in
             guard !old.isEmpty else { return }
-            // Read again from the card as it was, so TMDB's details go when it's switched off.
-            if let original = heroCard, original.key == hero?.key { hero = original }
+            // Read again from the card as it is now, so TMDB's details go when it's switched off.
+            // A Continue Watching card is built again: the one shown may hold TMDB's name and art.
+            guard let original = heroCard, original.key == hero?.key else { return }
+            if original.isProgress {
+                let fresh = store.continueWatching.lazy.map { HeroTitle($0) }.first { $0.key == original.key }
+                hero = fresh ?? original
+                heroCard = hero
+            } else {
+                hero = original
+            }
         }
         // Only for a card focus rests on (not the title shown before any has focus), and only
         // while Home is on screen; a move, or leaving Home, stops it.

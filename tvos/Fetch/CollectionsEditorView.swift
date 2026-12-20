@@ -20,10 +20,16 @@ final class CollectionsEditorModel: ObservableObject {
     /// The last change asked for; each waits for the one before, so the list shown is the last saved.
     private var saving: Task<Void, Never>?
 
+    /// Counts the changes asked for: a load that a change started during is out of date.
+    private var changes = 0
+
     func load() async {
         await saving?.value
+        let before = changes
         do {
-            collections = try await kit.loadEditableCollections()
+            let list = try await kit.loadEditableCollections()
+            // A change saved meanwhile is newer than what this load read: its list stands.
+            if changes == before { collections = list }
             error = nil
         } catch is CancellationError {
             return
@@ -36,6 +42,7 @@ final class CollectionsEditorModel: ObservableObject {
     /// Saves one change after those before it; Home reads the collections again once it's on the website.
     func save(_ start: @escaping (@escaping ([EditableCollection]?, String?) -> Void) -> FetchShared.FetchRequest) {
         busy = true
+        changes += 1
         let previous = saving
         let task = Task {
             await previous?.value

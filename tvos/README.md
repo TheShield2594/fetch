@@ -502,14 +502,15 @@ the phone opens a page served by this Apple TV, while that screen stays open:
 
 - **Addons:** the open profile's addons, each with Remove, and a box to paste an addon link
   (`https://…/manifest.json` or `stremio://…`). The Apple TV asks before it installs one.
-- **Back up this Apple TV:** saves a file with every profile's synced settings, watch progress and
-  watched titles (and, if you tick it, each profile's addons, whose links can hold account keys).
+- **Back up this Apple TV:** saves a file with every profile's watch progress and watched titles,
+  and their synced settings when signed in to your website (and, if you tick it, each profile's addons, whose links can hold account keys).
   It's the Android TV app's backup file, so a backup made on either restores on the other.
   Sign-ins, API keys and PINs aren't in it, and a profile with a PIN is left out unless you type
   its PIN (the main profile's PIN includes them all).
 - **Restore a backup:** the main profile restores into this Apple TV's main profile and the others
-  into the profile of the same name: their settings (on your website too, when signed in) and
-  addons are replaced, and their watch history is added to what's here. Profiles come from your
+  into the profile of the same name: their addons are replaced and their watch history is added to
+  what's here. Signed in, their settings are replaced on your website; not signed in, this Apple TV
+  uses no synced settings, so they aren't restored (sign in, then restore again). Profiles come from your
   website, so one this Apple TV doesn't have is left out, as is one with a PIN. What only an
   Android TV keeps (its library, collections, Home row order) isn't restored here.
 

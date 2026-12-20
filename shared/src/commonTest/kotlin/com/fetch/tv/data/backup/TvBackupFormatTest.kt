@@ -202,6 +202,25 @@ class TvBackupFormatTest {
     }
 
     @Test
+    fun `a resume point the backup finished after leaves and a newer one stays`() {
+        val local = ProgressFile(
+            entries = listOf(
+                entry("tt1", at = 100), // watched to the end on the backup's TV
+                entry("tt2", at = 100), // finished there after this point
+                entry("tt3", at = 300), // rewatched here after it was finished there
+                entry("tt4", at = 100) // watched here too, so a rewatch
+            ),
+            watched = listOf("tt4")
+        )
+        val incoming = ProgressFile(
+            watched = listOf("tt1", "tt4"),
+            finished = listOf(FinishedTitle("tt2", "movie", "Two", at = 200), FinishedTitle("tt3", "movie", "Three", at = 200))
+        )
+        val merged = TvBackupFormat.mergeProgress(local, incoming)
+        assertEquals(listOf("tt3", "tt4"), merged.entries.map { it.contentId })
+    }
+
+    @Test
     fun `a show back in progress from the backup leaves the caught-up list`() {
         val local = ProgressFile(caughtUp = listOf(CaughtUpShow("tt1", "series", "Show", lastVideoId = "tt1:1:9", at = 10)))
         val merged = TvBackupFormat.mergeProgress(local, ProgressFile(entries = listOf(entry("tt1", "tt1:2:1", season = 2, episode = 1, at = 20))))

@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ nem nyitotta meg ezt a forrást.",
-  "%@ folders": "%@ mappa",
   "%@ is no longer Simple": "%@ már nem Egyszerű",
   "%@ is now Simple": "%@ mostantól Egyszerű",
   "%@ Lists": "%@-listák",
-  "%@ minutes": "%@ perc",
   "%@ Watchlist": "%@-várólista",
+  "%ld folders": {
+    "one": "%ld mappa",
+    "other": "%ld mappa"
+  },
+  "%ld minutes": {
+    "one": "%ld perc",
+    "other": "%ld perc"
+  },
+  "%ld seconds": {
+    "one": "%ld másodperc",
+    "other": "%ld másodperc"
+  },
+  "%ld sources": {
+    "one": "%ld forrás",
+    "other": "%ld forrás"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Egy Fetch-oldal bejelentkezési kódot mutat. Koppints a Copy code gombra.",
   "A phone is connected. To connect another, open this screen again.": "Egy telefon csatlakozott. Másik csatlakoztatásához nyisd meg újra ezt a képernyőt.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Már van talált stream: ezek azonnal indulnak. A pötty a Kezdőlap más részein is jelöli őket.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "A bővítményeket a készítőik üzemeltetik. Csak megbízható bővítményt telepíts.",
   "Address": "Cím",
   "Address, like 192.168.1.20:8096": "Cím, pl. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld forrás kizárva",
+    "other": "Mind a(z) %ld forrás kizárva"
+  },
   "All sources, best first": "Minden forrás, a legjobbal kezdve",
   "AniList shows a long token. Copy all of it.": "Az AniList egy hosszú tokent mutat. Másold ki az egészet.",
   "Another player won't update Continue Watching.": "Más lejátszó nem frissíti a Megtekintés folytatása sort.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Elalvás %@ perc múlva",
   "Sleep timer": "Alvásidőzítő",
   "Sources": "Források",
-  "Sources (%@)": "Források (%@)",
-  "Sources ruled out: %@": "Kizárt források: %@",
   "Spotlight": "Reflektorfényben",
   "Stereo": "Sztereó",
   "Switch profile": "Profilváltás",
   "Sync now": "Szinkronizálás most",
   "Syncing…": "Szinkronizálás…",
   "That PIN isn't right.": "Hibás PIN.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Túl sok próbálkozás. Tarts egy kis szünetet, és próbáld újra %@ múlva.",
   "The address you open your Fetch website at, such as fetch.example.com.": "A cím, amelyen a Fetch-webhelyedet megnyitod, pl. fetch.example.com.",
   "The code expired.": "A kód lejárt.",
   "The code works for about %@ minutes.": "A kód nagyjából %@ percig érvényes.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Ez az előzetes nem érhető el az országodban.",
   "This video hasn't started yet.": "Ez a videó még nem kezdődött el.",
   "Token from AniList": "Token az AniListről",
-  "Too many wrong PINs. Try again in %@ seconds.": "Túl sok hibás PIN. Próbáld újra %@ másodperc múlva.",
   "Torrent: needs a debrid addon": "Torrent: debrid bővítmény szükséges",
   "Track %@": "Sáv %@",
   "Trailer": "Előzetes",

@@ -1,11 +1,21 @@
 {
   "%@ didn't open this source.": "%@ 未能打开此来源。",
-  "%@ folders": "%@ 个文件夹",
   "%@ is no longer Simple": "%@ 不再是简洁模式",
   "%@ is now Simple": "%@ 现在是简洁模式",
   "%@ Lists": "%@ 列表",
-  "%@ minutes": "%@ 分钟",
   "%@ Watchlist": "%@ 观看列表",
+  "%ld folders": {
+    "other": "%ld 个文件夹"
+  },
+  "%ld minutes": {
+    "other": "%ld 分钟"
+  },
+  "%ld seconds": {
+    "other": "%ld 秒"
+  },
+  "%ld sources": {
+    "other": "%ld 个来源"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch 页面会显示登录代码。轻点“Copy code”。",
   "A phone is connected. To connect another, open this screen again.": "已连接一部手机。要连接另一部，请重新打开此屏幕。",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "已找到片源：这些可立即播放。首页其他位置会用圆点标出它们。",
@@ -20,6 +30,9 @@
   "Addons are run by whoever made them. Install only ones you trust.": "插件由其制作者运营。只安装你信任的插件。",
   "Address": "地址",
   "Address, like 192.168.1.20:8096": "地址，例如 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "other": "已排除 %ld 个来源"
+  },
   "All sources, best first": "所有来源（最佳优先）",
   "AniList shows a long token. Copy all of it.": "AniList 会显示一长串令牌。请全部复制。",
   "Another player won't update Continue Watching.": "其他播放器不会更新“继续观看”。",
@@ -210,14 +223,13 @@
   "Sleep in %@ min": "%@ 分钟后睡眠",
   "Sleep timer": "睡眠定时器",
   "Sources": "来源",
-  "Sources (%@)": "来源（%@）",
-  "Sources ruled out: %@": "已排除的片源：%@",
   "Spotlight": "焦点推荐",
   "Stereo": "立体声",
   "Switch profile": "切换个人资料",
   "Sync now": "立即同步",
   "Syncing…": "正在同步…",
   "That PIN isn't right.": "PIN 不正确。",
+  "That’s a few too many tries. Take a break and try again in %@.": "尝试次数过多。请休息一下，%@后再试。",
   "The address you open your Fetch website at, such as fetch.example.com.": "你打开 Fetch 网站时使用的地址，例如 fetch.example.com。",
   "The code expired.": "代码已过期。",
   "The code works for about %@ minutes.": "代码约 %@ 分钟内有效。",
@@ -241,7 +253,6 @@
   "This trailer isn't available in your country.": "此预告片在你所在的国家或地区不可用。",
   "This video hasn't started yet.": "此视频尚未开始。",
   "Token from AniList": "来自 AniList 的令牌",
-  "Too many wrong PINs. Try again in %@ seconds.": "PIN 错误次数过多。请在 %@ 秒后重试。",
   "Torrent: needs a debrid addon": "种子：需要 debrid 扩展",
   "Track %@": "音轨 %@",
   "Trailer": "预告片",

@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "Не вдалося відкрити це джерело в %@.",
-  "%@ folders": "Папок: %@",
   "%@ is no longer Simple": "%@ більше не Простий",
   "%@ is now Simple": "%@ тепер Простий",
   "%@ Lists": "Списки %@",
-  "%@ minutes": "%@ хв",
   "%@ Watchlist": "Список для перегляду %@",
+  "%ld folders": {
+    "one": "%ld папка",
+    "few": "%ld папки",
+    "many": "%ld папок",
+    "other": "%ld папки"
+  },
+  "%ld minutes": {
+    "one": "%ld хвилина",
+    "few": "%ld хвилини",
+    "many": "%ld хвилин",
+    "other": "%ld хвилини"
+  },
+  "%ld seconds": {
+    "one": "%ld секунда",
+    "few": "%ld секунди",
+    "many": "%ld секунд",
+    "other": "%ld секунди"
+  },
+  "%ld sources": {
+    "one": "%ld джерело",
+    "few": "%ld джерела",
+    "many": "%ld джерел",
+    "other": "%ld джерела"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "На сторінці Fetch з’явиться код для входу. Натисніть «Копіювати код».",
   "A phone is connected. To connect another, open this screen again.": "Телефон під’єднано. Щоб під’єднати інший, відкрийте цей екран знову.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Потік уже знайдено: вони запускаються одразу. Крапка позначає їх і в інших місцях на головній.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Доповнення працюють на боці їхніх авторів. Установлюйте лише ті, яким довіряєте.",
   "Address": "Адреса",
   "Address, like 192.168.1.20:8096": "Адреса, наприклад 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld джерело виключено",
+    "few": "Виключено всі %ld джерела",
+    "many": "Виключено всі %ld джерел",
+    "other": "Виключено всі %ld джерела"
+  },
   "All sources, best first": "Усі джерела, найкращі спочатку",
   "AniList shows a long token. Copy all of it.": "AniList покаже довгий токен. Скопіюйте його повністю.",
   "Another player won't update Continue Watching.": "Інший плеєр не оновлює «Продовжити перегляд».",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "Сон через %@ хв",
   "Sleep timer": "Таймер сну",
   "Sources": "Джерела",
-  "Sources (%@)": "Джерела (%@)",
-  "Sources ruled out: %@": "Виключені джерела: %@",
   "Spotlight": "У центрі уваги",
   "Stereo": "Стерео",
   "Switch profile": "Змінити профіль",
   "Sync now": "Синхронізувати зараз",
   "Syncing…": "Синхронізація…",
   "That PIN isn't right.": "Неправильний PIN.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Забагато спроб. Зробіть перерву й спробуйте ще раз. Залишилося: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Адреса, за якою ви відкриваєте свій сайт Fetch, наприклад fetch.example.com.",
   "The code expired.": "Термін дії коду минув.",
   "The code works for about %@ minutes.": "Код діє приблизно %@ хв.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "Цей трейлер недоступний у вашій країні.",
   "This video hasn't started yet.": "Це відео ще не почалося.",
   "Token from AniList": "Токен з AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Забагато неправильних PIN. Спробуйте ще раз через %@ с.",
   "Torrent: needs a debrid addon": "Торент: потрібен debrid-адон",
   "Track %@": "Доріжка %@",
   "Trailer": "Трейлер",

@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ åbnede ikke denne kilde.",
-  "%@ folders": "%@ mapper",
   "%@ is no longer Simple": "%@ er ikke længere Enkel",
   "%@ is now Simple": "%@ er nu Enkel",
   "%@ Lists": "%@-lister",
-  "%@ minutes": "%@ minutter",
   "%@ Watchlist": "%@-seerliste",
+  "%ld folders": {
+    "one": "%ld mappe",
+    "other": "%ld mapper"
+  },
+  "%ld minutes": {
+    "one": "%ld minut",
+    "other": "%ld minutter"
+  },
+  "%ld seconds": {
+    "one": "%ld sekund",
+    "other": "%ld sekunder"
+  },
+  "%ld sources": {
+    "one": "%ld kilde",
+    "other": "%ld kilder"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "En Fetch-side viser en login-kode. Tryk på Kopiér kode.",
   "A phone is connected. To connect another, open this screen again.": "En telefon er forbundet. Åbn denne skærm igen for at forbinde en anden.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Der er allerede fundet en stream: disse starter med det samme. Prikken markerer dem andre steder på Hjem.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Tilføjelser drives af dem, der har lavet dem. Installer kun dem, du stoler på.",
   "Address": "Adresse",
   "Address, like 192.168.1.20:8096": "Adresse, f.eks. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld kilde frasorteret",
+    "other": "Alle %ld kilder frasorteret"
+  },
   "All sources, best first": "Alle kilder, bedste først",
   "AniList shows a long token. Copy all of it.": "AniList viser en lang token. Kopiér det hele.",
   "Another player won't update Continue Watching.": "En anden afspiller opdaterer ikke Fortsæt med at se.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Sover om %@ min",
   "Sleep timer": "Sovetimer",
   "Sources": "Kilder",
-  "Sources (%@)": "Kilder (%@)",
-  "Sources ruled out: %@": "Frasorterede kilder: %@",
   "Spotlight": "I fokus",
   "Stereo": "Stereo",
   "Switch profile": "Skift profil",
   "Sync now": "Synkroniser nu",
   "Syncing…": "Synkroniserer…",
   "That PIN isn't right.": "Den PIN er forkert.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Det var lidt for mange forsøg. Hold en pause, og prøv igen om %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adressen, du åbner dit Fetch-website på, f.eks. fetch.example.com.",
   "The code expired.": "Koden er udløbet.",
   "The code works for about %@ minutes.": "Koden virker i cirka %@ minutter.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Denne trailer er ikke tilgængelig i dit land.",
   "This video hasn't started yet.": "Denne video er ikke startet endnu.",
   "Token from AniList": "Token fra AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "For mange forkerte PIN-koder. Prøv igen om %@ sekunder.",
   "Torrent: needs a debrid addon": "Torrent: kræver et debrid-addon",
   "Track %@": "Spor %@",
   "Trailer": "Trailer",

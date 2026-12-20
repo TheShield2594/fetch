@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "%@: tento zdroj sa nepodarilo otvoriť.",
-  "%@ folders": "Priečinky: %@",
   "%@ is no longer Simple": "Jednoduchý režim je vypnutý pre profil %@",
   "%@ is now Simple": "Jednoduchý režim je zapnutý pre profil %@",
   "%@ Lists": "Zoznamy %@",
-  "%@ minutes": "%@ min",
   "%@ Watchlist": "Watchlist %@",
+  "%ld folders": {
+    "one": "%ld priečinok",
+    "few": "%ld priečinky",
+    "many": "%ld priečinka",
+    "other": "%ld priečinkov"
+  },
+  "%ld minutes": {
+    "one": "%ld minúta",
+    "few": "%ld minúty",
+    "many": "%ld minúty",
+    "other": "%ld minút"
+  },
+  "%ld seconds": {
+    "one": "%ld sekunda",
+    "few": "%ld sekundy",
+    "many": "%ld sekundy",
+    "other": "%ld sekúnd"
+  },
+  "%ld sources": {
+    "one": "%ld zdroj",
+    "few": "%ld zdroje",
+    "many": "%ld zdroja",
+    "other": "%ld zdrojov"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Na stránke Fetch sa zobrazí prihlasovací kód. Ťuknite na Kopírovať kód.",
   "A phone is connected. To connect another, open this screen again.": "Telefón je pripojený. Ak chcete pripojiť ďalší, otvorte túto obrazovku znova.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream je už nájdený: tieto sa spustia okamžite. Bodka ich označuje aj inde na Domovskej obrazovke.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Doplnky prevádzkujú ich autori. Inštalujte len tie, ktorým dôverujete.",
   "Address": "Adresa",
   "Address, like 192.168.1.20:8096": "Adresa, napr. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld zdroj bol vylúčený",
+    "few": "Všetky %ld zdroje boli vylúčené",
+    "many": "Všetky %ld zdroje boli vylúčené",
+    "other": "Všetkých %ld zdrojov bolo vylúčených"
+  },
   "All sources, best first": "Všetky zdroje, najlepšie prvé",
   "AniList shows a long token. Copy all of it.": "AniList zobrazí dlhý token. Skopírujte ho celý.",
   "Another player won't update Continue Watching.": "Iný prehrávač neaktualizuje Pokračovať v sledovaní.",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "Vypnutie o %@ min",
   "Sleep timer": "Časovač vypnutia",
   "Sources": "Zdroje",
-  "Sources (%@)": "Zdroje (%@)",
-  "Sources ruled out: %@": "Vylúčené zdroje: %@",
   "Spotlight": "V centre pozornosti",
   "Stereo": "Stereo",
   "Switch profile": "Prepnúť profil",
   "Sync now": "Synchronizovať teraz",
   "Syncing…": "Synchronizuje sa…",
   "That PIN isn't right.": "Tento PIN nie je správny.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Príliš veľa pokusov. Dajte si prestávku a skúste to znova. Zostáva: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adresa, na ktorej otvárate svoj web Fetch, napr. fetch.example.com.",
   "The code expired.": "Platnosť kódu vypršala.",
   "The code works for about %@ minutes.": "Kód platí asi %@ min.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "Tento trailer nie je vo vašej krajine dostupný.",
   "This video hasn't started yet.": "Toto video sa ešte nezačalo.",
   "Token from AniList": "Token z AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Príliš veľa nesprávnych PIN-ov. Skúste to znova o %@ s.",
   "Torrent: needs a debrid addon": "Torrent: vyžaduje doplnok debrid",
   "Track %@": "Stopa %@",
   "Trailer": "Trailer",

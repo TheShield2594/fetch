@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ nuk e hapi këtë burim.",
-  "%@ folders": "%@ dosje",
   "%@ is no longer Simple": "Modaliteti i thjeshtë u çaktivizua për %@",
   "%@ is now Simple": "Modaliteti i thjeshtë u aktivizua për %@",
   "%@ Lists": "Listat në %@",
-  "%@ minutes": "%@ minuta",
   "%@ Watchlist": "Lista e shikimit në %@",
+  "%ld folders": {
+    "one": "%ld dosje",
+    "other": "%ld dosje"
+  },
+  "%ld minutes": {
+    "one": "%ld minutë",
+    "other": "%ld minuta"
+  },
+  "%ld seconds": {
+    "one": "%ld sekondë",
+    "other": "%ld sekonda"
+  },
+  "%ld sources": {
+    "one": "%ld burim",
+    "other": "%ld burime"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Një faqe e Fetch shfaq një kod hyrjeje. Prek Copy code.",
   "A phone is connected. To connect another, open this screen again.": "Një telefon është i lidhur. Për të lidhur një tjetër, hap sërish këtë ekran.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Një transmetim është gjetur tashmë: këto nisin menjëherë. Pika i shënon edhe gjetkë në Kreu.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Shtesat drejtohen nga ata që i kanë krijuar. Instalo vetëm ato që i beson.",
   "Address": "Adresa",
   "Address, like 192.168.1.20:8096": "Adresa, p.sh. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld burim u përjashtua",
+    "other": "U përjashtuan të %ld burimet"
+  },
   "All sources, best first": "Të gjitha burimet, më të mirat së pari",
   "AniList shows a long token. Copy all of it.": "AniList shfaq një token të gjatë. Kopjoje të gjithin.",
   "Another player won't update Continue Watching.": "Një luajtës tjetër nuk e përditëson Vazhdo shikimin.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Gjumë pas %@ min",
   "Sleep timer": "Kohëmatësi i gjumit",
   "Sources": "Burimet",
-  "Sources (%@)": "Burimet (%@)",
-  "Sources ruled out: %@": "Burime të përjashtuara: %@",
   "Spotlight": "Në qendër të vëmendjes",
   "Stereo": "Stereo",
   "Switch profile": "Ndrysho profilin",
   "Sync now": "Sinkronizo tani",
   "Syncing…": "Duke sinkronizuar…",
   "That PIN isn't right.": "Ky PIN nuk është i saktë.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Shumë përpjekje. Bëj një pushim dhe provo përsëri. Koha e mbetur: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adresa ku hap faqen tënde Fetch, p.sh. fetch.example.com.",
   "The code expired.": "Kodi skadoi.",
   "The code works for about %@ minutes.": "Kodi vlen për rreth %@ minuta.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Ky trailer nuk është i disponueshëm në vendin tënd.",
   "This video hasn't started yet.": "Kjo video nuk ka filluar ende.",
   "Token from AniList": "Token nga AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Shumë PIN të gabuar. Provo përsëri pas %@ sekondash.",
   "Torrent: needs a debrid addon": "Torrent: duhet një shtesë debrid",
   "Track %@": "Pista %@",
   "Trailer": "Traileri",

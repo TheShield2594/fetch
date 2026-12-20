@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "Programa %@ neatidarė šio šaltinio.",
-  "%@ folders": "Aplankai: %@",
   "%@ is no longer Simple": "%@ nebėra Paprastas",
   "%@ is now Simple": "%@ dabar Paprastas",
   "%@ Lists": "%@ sąrašai",
-  "%@ minutes": "%@ min.",
   "%@ Watchlist": "%@ žiūrėjimo sąrašas",
+  "%ld folders": {
+    "one": "%ld aplankas",
+    "few": "%ld aplankai",
+    "many": "%ld aplanko",
+    "other": "%ld aplankų"
+  },
+  "%ld minutes": {
+    "one": "%ld minutė",
+    "few": "%ld minutės",
+    "many": "%ld minutės",
+    "other": "%ld minučių"
+  },
+  "%ld seconds": {
+    "one": "%ld sekundė",
+    "few": "%ld sekundės",
+    "many": "%ld sekundės",
+    "other": "%ld sekundžių"
+  },
+  "%ld sources": {
+    "one": "%ld šaltinis",
+    "few": "%ld šaltiniai",
+    "many": "%ld šaltinio",
+    "other": "%ld šaltinių"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch puslapyje rodomas prisijungimo kodas. Bakstelėkite „Kopijuoti kodą“.",
   "A phone is connected. To connect another, open this screen again.": "Telefonas prijungtas. Norėdami prijungti kitą, vėl atidarykite šį ekraną.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Srautas jau rastas: šie paleidžiami iškart. Taškas juos žymi ir kitur pradžios ekrane.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Priedus valdo jų kūrėjai. Diekite tik tuos, kuriais pasitikite.",
   "Address": "Adresas",
   "Address, like 192.168.1.20:8096": "Adresas, pvz., 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld šaltinis atmestas",
+    "few": "Visi %ld šaltiniai atmesti",
+    "many": "Visi %ld šaltiniai atmesti",
+    "other": "Atmesta visų %ld šaltinių"
+  },
   "All sources, best first": "Visi šaltiniai, geriausi pirmiau",
   "AniList shows a long token. Copy all of it.": "AniList parodo ilgą prieigos raktą. Nukopijuokite jį visą.",
   "Another player won't update Continue Watching.": "Kitas grotuvas neatnaujins skilties „Tęsti žiūrėjimą“.",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "Išsijungs po %@ min.",
   "Sleep timer": "Miego laikmatis",
   "Sources": "Šaltiniai",
-  "Sources (%@)": "Šaltiniai (%@)",
-  "Sources ruled out: %@": "Atmesti šaltiniai: %@",
   "Spotlight": "Dėmesio centre",
   "Stereo": "Stereo",
   "Switch profile": "Keisti profilį",
   "Sync now": "Sinchronizuoti dabar",
   "Syncing…": "Sinchronizuojama…",
   "That PIN isn't right.": "Neteisingas PIN.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Per daug bandymų. Padarykite pertrauką ir bandykite dar kartą. Liko: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adresas, kuriuo atidarote savo Fetch svetainę, pvz., fetch.example.com.",
   "The code expired.": "Kodas nebegalioja.",
   "The code works for about %@ minutes.": "Kodas galioja apie %@ min.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "Šis anonsas jūsų šalyje nepasiekiamas.",
   "This video hasn't started yet.": "Šis vaizdo įrašas dar neprasidėjo.",
   "Token from AniList": "Prieigos raktas iš AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Per daug neteisingų PIN. Bandykite dar kartą po %@ s.",
   "Torrent: needs a debrid addon": "Torentas: reikia debrid priedo",
   "Track %@": "Takelis %@",
   "Trailer": "Anonsas",

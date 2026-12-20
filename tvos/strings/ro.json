@@ -1,11 +1,29 @@
 {
   "%@ didn't open this source.": "%@ nu a deschis această sursă.",
-  "%@ folders": "%@ dosare",
   "%@ is no longer Simple": "Modul Simplu este acum dezactivat pentru %@",
   "%@ is now Simple": "Modul Simplu este acum activat pentru %@",
   "%@ Lists": "Liste %@",
-  "%@ minutes": "%@ min",
   "%@ Watchlist": "Listă de vizionare %@",
+  "%ld folders": {
+    "one": "%ld dosar",
+    "few": "%ld dosare",
+    "other": "%ld de dosare"
+  },
+  "%ld minutes": {
+    "one": "%ld minut",
+    "few": "%ld minute",
+    "other": "%ld de minute"
+  },
+  "%ld seconds": {
+    "one": "%ld secundă",
+    "few": "%ld secunde",
+    "other": "%ld de secunde"
+  },
+  "%ld sources": {
+    "one": "%ld sursă",
+    "few": "%ld surse",
+    "other": "%ld de surse"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "O pagină Fetch afișează un cod de conectare. Atinge Copy code.",
   "A phone is connected. To connect another, open this screen again.": "Un telefon este conectat. Pentru a conecta altul, deschide din nou acest ecran.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Un stream a fost deja găsit: acestea pornesc imediat. Punctul le marchează și în alte locuri din Acasă.",
@@ -20,6 +38,11 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Suplimentele sunt administrate de cei care le-au creat. Instalează doar suplimente în care ai încredere.",
   "Address": "Adresă",
   "Address, like 192.168.1.20:8096": "Adresă, de ex. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld sursă exclusă",
+    "few": "Toate cele %ld surse excluse",
+    "other": "Toate cele %ld de surse excluse"
+  },
   "All sources, best first": "Toate sursele, cele mai bune primele",
   "AniList shows a long token. Copy all of it.": "AniList afișează un token lung. Copiază-l pe tot.",
   "Another player won't update Continue Watching.": "Alt player nu actualizează Continuă vizionarea.",
@@ -210,14 +233,13 @@
   "Sleep in %@ min": "Oprire în %@ min",
   "Sleep timer": "Temporizator de oprire",
   "Sources": "Surse",
-  "Sources (%@)": "Surse (%@)",
-  "Sources ruled out: %@": "Surse excluse: %@",
   "Spotlight": "În prim-plan",
   "Stereo": "Stereo",
   "Switch profile": "Schimbă profilul",
   "Sync now": "Sincronizează acum",
   "Syncing…": "Se sincronizează…",
   "That PIN isn't right.": "PIN-ul nu este corect.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Prea multe încercări. Ia o pauză și încearcă din nou peste %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adresa la care deschizi site-ul tău Fetch, de ex. fetch.example.com.",
   "The code expired.": "Codul a expirat.",
   "The code works for about %@ minutes.": "Codul este valabil aproximativ %@ min.",
@@ -241,7 +263,6 @@
   "This trailer isn't available in your country.": "Acest trailer nu este disponibil în țara ta.",
   "This video hasn't started yet.": "Acest videoclip nu a început încă.",
   "Token from AniList": "Token de la AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Prea multe PIN-uri greșite. Încearcă din nou peste %@ s.",
   "Torrent: needs a debrid addon": "Torrent: necesită un complement debrid",
   "Track %@": "Pista %@",
   "Trailer": "Trailer",

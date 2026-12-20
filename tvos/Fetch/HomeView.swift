@@ -1,3 +1,4 @@
+import AVFoundation
 import FetchShared
 import SwiftUI
 
@@ -30,6 +31,10 @@ struct HomeView: View {
     /// The card that has focus now, by its hero key; the hero keeps its title after focus leaves
     /// the cards, but its trailer stops.
     @State private var focusedKey: String?
+    /// The focused catalog landscape card's title and row: with the trailer set to play in the
+    /// card (`EXPANDED_CARD`), the one whose trailer may play there (a title can be in two rows).
+    @State private var focusedCard: HeroTitle?
+    @State private var focusedCardRow: String?
     /// Watchlist movies whose Best match starts at once (the Android TV's Ready tonight row).
     @State private var readyTonight: [MetaSummary] = []
     /// The videos whose Best match starts at once, for the dot on Continue Watching.
@@ -58,7 +63,7 @@ struct HomeView: View {
             }
             .background {
                 if showsHero {
-                    HeroBackdrop(title: hero ?? firstTitle, trailer: heroTrailer.player, fullScreen: store.kit.heroFullScreenBackdrop)
+                    HeroBackdrop(title: hero ?? firstTitle, trailer: store.kit.heroTrailer.inCard ? nil : heroTrailer.player, fullScreen: store.kit.heroFullScreenBackdrop)
                 }
             }
             .fetchRoutes($path)
@@ -86,7 +91,7 @@ struct HomeView: View {
         // Only for a card focus rests on (not the title shown before any has focus), and only
         // while Home is on screen; a move, or leaving Home, stops it.
         // Again when a sync turns the setting on or off; a mute change applies to what plays.
-        .task(id: "\(trailerTitle?.key ?? "")-\(store.currentSlot)-\(store.kit.heroTrailer.enabled)") {
+        .task(id: "\(trailerTitle?.key ?? "")-\(store.currentSlot)-\(store.kit.heroTrailer.enabled)-\(store.kit.heroTrailer.inCard)") {
             await heroTrailer.rest(on: trailerTitle, kit: store.kit)
         }
         .onChange(of: store.kit.heroTrailer.muted) { _, muted in heroTrailer.setMuted(muted) }
@@ -157,11 +162,22 @@ struct HomeView: View {
         return nil
     }
 
-    /// The hero's title while a card showing it has focus and Home is on screen: the one whose
-    /// trailer may play.
+    /// The title whose trailer may play while Home is on screen: the hero's while a card showing
+    /// it has focus, or, with the trailer in the card, the focused catalog landscape card's.
     private var trailerTitle: HeroTitle? {
-        guard onScreen, path.isEmpty, let hero, hero.key == focusedKey else { return nil }
+        guard onScreen, path.isEmpty else { return nil }
+        if store.kit.heroTrailer.inCard {
+            guard let focusedCard, focusedCard.key == focusedKey else { return nil }
+            return focusedCard
+        }
+        guard let hero, hero.key == focusedKey else { return nil }
         return hero
+    }
+
+    /// The trailer for [meta]'s landscape card in [row], once it plays there (the Android TV's expanded card).
+    private func cardTrailer(_ meta: MetaSummary, in row: CatalogSummary) -> AVPlayer? {
+        guard store.kit.heroTrailer.inCard, focusedCardRow == rowKey(row), trailerTitle?.key == HeroTitle(meta).key else { return nil }
+        return heroTrailer.player
     }
 
     /// Focus left a card: its trailer stops, unless another card already took focus.
@@ -169,8 +185,17 @@ struct HomeView: View {
         if focusedKey == title.key { focusedKey = nil }
     }
 
-    private func show(_ title: HeroTitle) {
+    /// A catalog row's identity across reloads: its addon, type and catalog id.
+    private func rowKey(_ catalog: CatalogSummary) -> String {
+        "\(catalog.addonId)|\(catalog.type)|\(catalog.id)"
+    }
+
+    /// Focus came to a card; [cardRow] is its row when it is a catalog row's landscape card, which
+    /// can play the trailer itself.
+    private func show(_ title: HeroTitle, cardRow: CatalogSummary? = nil) {
         focusedKey = title.key
+        focusedCard = cardRow == nil ? nil : title
+        focusedCardRow = cardRow.map(rowKey)
         guard store.kit.showsHomeHero, hero?.key != title.key else { return }
         hero = title
         heroCard = title
@@ -430,7 +455,8 @@ struct HomeView: View {
             Group {
                 if landscape {
                     LandscapeCard(meta: meta, alwaysLogo: store.layout.alwaysLandscapeLogo, caption: meta.releaseInfo,
-                                  onFocus: { show(HeroTitle(meta)) }, onBlur: { unfocus(HeroTitle(meta)) }) {
+                                  trailer: cardTrailer(meta, in: row.catalog),
+                                  onFocus: { show(HeroTitle(meta), cardRow: row.catalog) }, onBlur: { unfocus(HeroTitle(meta)) }) {
                         path.append(Route.detail(type: meta.type, id: meta.id, name: meta.name))
                     }
                 } else {

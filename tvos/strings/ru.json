@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "Не удалось открыть этот источник в %@.",
-  "%@ folders": "Папок: %@",
   "%@ is no longer Simple": "Простой режим выключен для профиля %@",
   "%@ is now Simple": "Простой режим включён для профиля %@",
   "%@ Lists": "Списки %@",
-  "%@ minutes": "%@ мин",
   "%@ Watchlist": "Список для просмотра %@",
+  "%ld folders": {
+    "one": "%ld папка",
+    "few": "%ld папки",
+    "many": "%ld папок",
+    "other": "%ld папки"
+  },
+  "%ld minutes": {
+    "one": "%ld минута",
+    "few": "%ld минуты",
+    "many": "%ld минут",
+    "other": "%ld минуты"
+  },
+  "%ld seconds": {
+    "one": "%ld секунда",
+    "few": "%ld секунды",
+    "many": "%ld секунд",
+    "other": "%ld секунды"
+  },
+  "%ld sources": {
+    "one": "%ld источник",
+    "few": "%ld источника",
+    "many": "%ld источников",
+    "other": "%ld источника"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "На странице Fetch появится код для входа. Нажмите «Копировать код».",
   "A phone is connected. To connect another, open this screen again.": "Телефон подключён. Чтобы подключить другой, откройте этот экран снова.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Поток уже найден: они запускаются сразу. Точка отмечает их и в других местах на главной.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Дополнения работают на стороне их авторов. Устанавливайте только те, которым доверяете.",
   "Address": "Адрес",
   "Address, like 192.168.1.20:8096": "Адрес, например 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld источник исключён",
+    "few": "Исключены все %ld источника",
+    "many": "Исключены все %ld источников",
+    "other": "Исключены все %ld источника"
+  },
   "All sources, best first": "Все источники, лучшие сначала",
   "AniList shows a long token. Copy all of it.": "AniList покажет длинный токен. Скопируйте его целиком.",
   "Another player won't update Continue Watching.": "Другой плеер не обновляет «Продолжить просмотр».",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "Сон через %@ мин",
   "Sleep timer": "Таймер сна",
   "Sources": "Источники",
-  "Sources (%@)": "Источники (%@)",
-  "Sources ruled out: %@": "Исключённые источники: %@",
   "Spotlight": "В центре внимания",
   "Stereo": "Стерео",
   "Switch profile": "Сменить профиль",
   "Sync now": "Синхронизировать сейчас",
   "Syncing…": "Синхронизация…",
   "That PIN isn't right.": "Неверный PIN.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Слишком много попыток. Сделайте перерыв и попробуйте снова. Осталось: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Адрес, по которому вы открываете свой сайт Fetch, например fetch.example.com.",
   "The code expired.": "Срок действия кода истёк.",
   "The code works for about %@ minutes.": "Код действует около %@ мин.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "Этот трейлер недоступен в вашей стране.",
   "This video hasn't started yet.": "Это видео ещё не началось.",
   "Token from AniList": "Токен из AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Слишком много неверных PIN. Повторите через %@ с.",
   "Torrent: needs a debrid addon": "Торрент: нужен debrid-аддон",
   "Track %@": "Дорожка %@",
   "Trailer": "Трейлер",

@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ heeft deze bron niet geopend.",
-  "%@ folders": "%@ mappen",
   "%@ is no longer Simple": "%@ is niet langer Eenvoudig",
   "%@ is now Simple": "%@ is nu Eenvoudig",
   "%@ Lists": "%@-lijsten",
-  "%@ minutes": "%@ minuten",
   "%@ Watchlist": "%@-kijklijst",
+  "%ld folders": {
+    "one": "%ld map",
+    "other": "%ld mappen"
+  },
+  "%ld minutes": {
+    "one": "%ld minuut",
+    "other": "%ld minuten"
+  },
+  "%ld seconds": {
+    "one": "%ld seconde",
+    "other": "%ld seconden"
+  },
+  "%ld sources": {
+    "one": "%ld bron",
+    "other": "%ld bronnen"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Een Fetch-pagina toont een inlogcode. Tik op Code kopiëren.",
   "A phone is connected. To connect another, open this screen again.": "Er is een telefoon verbonden. Open dit scherm opnieuw om er nog een te verbinden.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Er is al een stream gevonden: deze starten direct. De stip markeert ze elders op Home.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Add-ons worden beheerd door wie ze heeft gemaakt. Installeer alleen add-ons die je vertrouwt.",
   "Address": "Adres",
   "Address, like 192.168.1.20:8096": "Adres, zoals 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld bron uitgesloten",
+    "other": "Alle %ld bronnen uitgesloten"
+  },
   "All sources, best first": "Alle bronnen, beste eerst",
   "AniList shows a long token. Copy all of it.": "AniList toont een lange token. Kopieer hem helemaal.",
   "Another player won't update Continue Watching.": "Een andere speler werkt Verder kijken niet bij.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Slaapt over %@ min",
   "Sleep timer": "Slaaptimer",
   "Sources": "Bronnen",
-  "Sources (%@)": "Bronnen (%@)",
-  "Sources ruled out: %@": "Uitgesloten bronnen: %@",
   "Spotlight": "Uitgelicht",
   "Stereo": "Stereo",
   "Switch profile": "Ander profiel",
   "Sync now": "Nu synchroniseren",
   "Syncing…": "Synchroniseren…",
   "That PIN isn't right.": "Die PIN klopt niet.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Iets te veel pogingen. Neem even pauze en probeer het over %@ opnieuw.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Het adres waarop je je Fetch-website opent, zoals fetch.example.com.",
   "The code expired.": "De code is verlopen.",
   "The code works for about %@ minutes.": "De code werkt ongeveer %@ minuten.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Deze trailer is niet beschikbaar in je land.",
   "This video hasn't started yet.": "Deze video is nog niet begonnen.",
   "Token from AniList": "Token van AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Te vaak een verkeerde PIN. Probeer het over %@ seconden opnieuw.",
   "Torrent: needs a debrid addon": "Torrent: heeft een debrid-add-on nodig",
   "Track %@": "Spoor %@",
   "Trailer": "Trailer",

@@ -2,9 +2,11 @@ import Foundation
 import FetchShared
 
 /// What went wrong in a FetchKit call: its message, ready to show.
+/// A FetchKit call's error, in the Apple TV's language where tvos/strings or the Android TV
+/// translate the kit's English.
 struct FetchError: LocalizedError {
     let message: String
-    var errorDescription: String? { message }
+    var errorDescription: String? { tr(message) }
 }
 
 /// `async` versions of FetchKit's callbacks. Cancelling the Swift task cancels the Kotlin call.

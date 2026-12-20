@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ ने यह सोर्स नहीं खोला।",
-  "%@ folders": "%@ फ़ोल्डर",
   "%@ is no longer Simple": "%@ अब सिंपल नहीं है",
   "%@ is now Simple": "%@ अब सिंपल है",
   "%@ Lists": "%@ लिस्ट्स",
-  "%@ minutes": "%@ मिनट",
   "%@ Watchlist": "%@ वॉचलिस्ट",
+  "%ld folders": {
+    "one": "%ld फ़ोल्डर",
+    "other": "%ld फ़ोल्डर"
+  },
+  "%ld minutes": {
+    "one": "%ld मिनट",
+    "other": "%ld मिनट"
+  },
+  "%ld seconds": {
+    "one": "%ld सेकंड",
+    "other": "%ld सेकंड"
+  },
+  "%ld sources": {
+    "one": "%ld सोर्स",
+    "other": "%ld सोर्स"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch का एक पेज साइन-इन कोड दिखाता है। “Copy code” पर टैप करें।",
   "A phone is connected. To connect another, open this screen again.": "एक फ़ोन जुड़ा है। दूसरा जोड़ने के लिए यह स्क्रीन फिर से खोलें।",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "एक स्ट्रीम पहले ही मिल चुकी है: ये तुरंत शुरू होते हैं। होम पर दूसरी जगहों पर बिंदु इन्हें चिह्नित करता है।",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "ऐडऑन उन्हें बनाने वाले चलाते हैं। केवल भरोसेमंद ऐडऑन इंस्टॉल करें।",
   "Address": "पता",
   "Address, like 192.168.1.20:8096": "पता, जैसे 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld सोर्स हटाया गया",
+    "other": "सभी %ld सोर्स हटाए गए"
+  },
   "All sources, best first": "सभी सोर्स, सबसे अच्छे पहले",
   "AniList shows a long token. Copy all of it.": "AniList एक लंबा टोकन दिखाता है। पूरा कॉपी करें।",
   "Another player won't update Continue Watching.": "दूसरा प्लेयर “देखना जारी रखें” अपडेट नहीं करेगा।",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "%@ मिनट में स्लीप",
   "Sleep timer": "स्लीप टाइमर",
   "Sources": "सोर्स",
-  "Sources (%@)": "सोर्स (%@)",
-  "Sources ruled out: %@": "हटाए गए सोर्स: %@",
   "Spotlight": "स्पॉटलाइट",
   "Stereo": "स्टीरियो",
   "Switch profile": "प्रोफाइल बदलें",
   "Sync now": "अभी सिंक करें",
   "Syncing…": "सिंक हो रहा है…",
   "That PIN isn't right.": "यह PIN सही नहीं है।",
+  "That’s a few too many tries. Take a break and try again in %@.": "बहुत ज़्यादा कोशिशें हो गईं। थोड़ा रुकें और %@ बाद फिर से कोशिश करें।",
   "The address you open your Fetch website at, such as fetch.example.com.": "वह पता जिस पर आप अपनी Fetch वेबसाइट खोलते हैं, जैसे fetch.example.com।",
   "The code expired.": "कोड एक्सपायर हो गया।",
   "The code works for about %@ minutes.": "कोड लगभग %@ मिनट तक काम करता है।",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "यह ट्रेलर आपके देश में उपलब्ध नहीं है।",
   "This video hasn't started yet.": "यह वीडियो अभी शुरू नहीं हुआ है।",
   "Token from AniList": "AniList से टोकन",
-  "Too many wrong PINs. Try again in %@ seconds.": "बहुत बार गलत PIN डाला गया। %@ सेकंड बाद फिर से कोशिश करें।",
   "Torrent: needs a debrid addon": "टोरेंट: डेब्रिड ऐडऑन चाहिए",
   "Track %@": "ट्रैक %@",
   "Trailer": "ट्रेलर",

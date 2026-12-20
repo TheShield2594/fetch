@@ -3,7 +3,7 @@ package com.fetch.desktop.sync
 import com.fetch.desktop.data.AutoPlayMode
 import com.fetch.desktop.data.AutoPlaySettings
 import com.fetch.desktop.data.DesktopSettings
-import com.fetch.desktop.playback.PlaybackQueue
+import com.fetch.tv.core.player.EpisodeQueue
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -141,7 +141,7 @@ object AutoPlaySync {
     /** As the TV reads a stored timeout: its old 11 meant Unlimited; anything else snaps to a choice. */
     fun legacyTimeout(raw: Int): Int = if (raw == 11) AutoPlaySettings.TIMEOUT_UNLIMITED else AutoPlaySettings.normalizeTimeout(raw)
 
-    fun queueOf(settings: DesktopSettings): String = PlaybackQueue.encode(settings.episodeQueue)
+    fun queueOf(settings: DesktopSettings): String = EpisodeQueue.encode(settings.episodeQueue)
 
-    fun applyQueue(raw: String, settings: DesktopSettings): DesktopSettings = settings.copy(episodeQueue = PlaybackQueue.decode(raw))
+    fun applyQueue(raw: String, settings: DesktopSettings): DesktopSettings = settings.copy(episodeQueue = EpisodeQueue.decode(raw))
 }

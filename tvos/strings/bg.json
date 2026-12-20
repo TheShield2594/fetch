@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "Този източник не се отвори в %@.",
-  "%@ folders": "%@ папки",
   "%@ is no longer Simple": "%@ вече не е Опростен",
   "%@ is now Simple": "%@ вече е Опростен",
   "%@ Lists": "Списъци в %@",
-  "%@ minutes": "%@ мин",
   "%@ Watchlist": "Списък за гледане в %@",
+  "%ld folders": {
+    "one": "%ld папка",
+    "other": "%ld папки"
+  },
+  "%ld minutes": {
+    "one": "%ld минута",
+    "other": "%ld минути"
+  },
+  "%ld seconds": {
+    "one": "%ld секунда",
+    "other": "%ld секунди"
+  },
+  "%ld sources": {
+    "one": "%ld източник",
+    "other": "%ld източника"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Страница на Fetch показва код за вход. Докосни „Копирай кода“.",
   "A phone is connected. To connect another, open this screen again.": "Свързан е телефон. За да свържете друг, отворете този екран отново.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Вече е намерен поток: тези започват веднага. Точката ги отбелязва и на други места в Начало.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Добавките се управляват от създателите им. Инсталирайте само такива, на които имате доверие.",
   "Address": "Адрес",
   "Address, like 192.168.1.20:8096": "Адрес, напр. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld източник е изключен",
+    "other": "Всички %ld източника са изключени"
+  },
   "All sources, best first": "Всички източници, най-добрите първо",
   "AniList shows a long token. Copy all of it.": "AniList показва дълъг токен. Копирай го целия.",
   "Another player won't update Continue Watching.": "Друг плейър няма да обновява „Продължи гледането“.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Заспиване след %@ мин",
   "Sleep timer": "Таймер за заспиване",
   "Sources": "Източници",
-  "Sources (%@)": "Източници (%@)",
-  "Sources ruled out: %@": "Изключени източници: %@",
   "Spotlight": "На фокус",
   "Stereo": "Стерео",
   "Switch profile": "Смени профила",
   "Sync now": "Синхронизирай сега",
   "Syncing…": "Синхронизиране…",
   "That PIN isn't right.": "Този PIN не е верен.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Твърде много опити. Почини си и опитай отново след %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Адресът, на който отваряш своя сайт на Fetch, напр. fetch.example.com.",
   "The code expired.": "Кодът изтече.",
   "The code works for about %@ minutes.": "Кодът е валиден около %@ мин.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Този трейлър не е достъпен в твоята държава.",
   "This video hasn't started yet.": "Това видео още не е започнало.",
   "Token from AniList": "Токен от AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Твърде много грешни PIN. Опитай отново след %@ сек.",
   "Torrent: needs a debrid addon": "Торент: нужна е debrid добавка",
   "Track %@": "Писта %@",
   "Trailer": "Трейлър",

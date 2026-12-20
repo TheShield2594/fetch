@@ -4,7 +4,7 @@ import com.fetch.desktop.data.AutoPlayMode
 import com.fetch.desktop.data.AutoPlaySettings
 import com.fetch.desktop.data.DesktopSettings
 import com.fetch.desktop.data.NextEpisodeThresholdMode
-import com.fetch.desktop.playback.QueueItem
+import com.fetch.tv.core.player.EpisodeQueueItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,7 +59,7 @@ class AutoPlaySyncTest {
         val before = DesktopSettings()
         val after = before.copy(
             autoPlay = before.autoPlay.copy(startEarly = false, nextEpisodeThresholdPercent = 98.5f),
-            episodeQueue = listOf(QueueItem("tt2", "movie", "tt2", "Film"))
+            episodeQueue = listOf(EpisodeQueueItem("tt2", "movie", "tt2", "Film"))
         )
         val diff = after.toRemoteSharedSettings().changedFrom(before.toRemoteSharedSettings())!!
         assertEquals(setOf("stream_auto_play_start_early", "next_episode_threshold_percent_v2"), diff.autoPlay!!.keys)
@@ -70,7 +70,7 @@ class AutoPlaySyncTest {
         assertEquals(98.5f, player["next_episode_threshold_percent_v2"]!!.jsonObject["value"]!!.jsonPrimitive.content.toFloat())
         assertEquals("the TV's own keys stay", JsonPrimitive(2), player["decoder_priority"]!!.jsonObject["value"])
         val queue = blob["features"]!!.jsonObject["episode_queue"]!!.jsonObject["items"]!!.jsonObject["value"]!!.jsonPrimitive.content
-        assertEquals("tt2", com.fetch.desktop.playback.PlaybackQueue.decode(queue).single().videoId)
+        assertEquals("tt2", com.fetch.tv.core.player.EpisodeQueue.decode(queue).single().videoId)
         // And back.
         assertEquals(after.autoPlay, SyncSettingsBlob.sharedSettings(blob).applyTo(before).autoPlay.copy(
             nextEpisodeThresholdMode = after.autoPlay.nextEpisodeThresholdMode
@@ -84,7 +84,7 @@ class AutoPlaySyncTest {
         val shared = SyncSettingsBlob.sharedSettings(JsonObject(mapOf("features" to JsonObject(emptyMap()))))
         assertNull(shared.autoPlay)
         assertNull(shared.episodeQueue)
-        val queued = s.copy(episodeQueue = listOf(QueueItem("tt2", "movie", "tt2", "Film")))
+        val queued = s.copy(episodeQueue = listOf(EpisodeQueueItem("tt2", "movie", "tt2", "Film")))
         assertEquals(queued.episodeQueue, shared.applyTo(queued).episodeQueue)
     }
 

@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ bu kaynağı açmadı.",
-  "%@ folders": "%@ klasör",
   "%@ is no longer Simple": "%@ artık Basit değil",
   "%@ is now Simple": "%@ artık Basit",
   "%@ Lists": "%@ Listeleri",
-  "%@ minutes": "%@ dakika",
   "%@ Watchlist": "%@ İzleme Listesi",
+  "%ld folders": {
+    "one": "%ld klasör",
+    "other": "%ld klasör"
+  },
+  "%ld minutes": {
+    "one": "%ld dakika",
+    "other": "%ld dakika"
+  },
+  "%ld seconds": {
+    "one": "%ld saniye",
+    "other": "%ld saniye"
+  },
+  "%ld sources": {
+    "one": "%ld kaynak",
+    "other": "%ld kaynak"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Bir Fetch sayfası giriş kodu gösterir. Copy code düğmesine dokun.",
   "A phone is connected. To connect another, open this screen again.": "Bir telefon bağlı. Başka birini bağlamak için bu ekranı yeniden açın.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Bir yayın zaten bulundu: bunlar anında başlar. Nokta, Ana Sayfa'nın başka yerlerinde de bunları işaretler.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Eklentiler, onları yapanlar tarafından çalıştırılır. Yalnızca güvendiklerinizi yükleyin.",
   "Address": "Adres",
   "Address, like 192.168.1.20:8096": "Adres, ör. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld kaynak elendi",
+    "other": "%ld kaynağın tümü elendi"
+  },
   "All sources, best first": "Tüm kaynaklar, en iyisi önce",
   "AniList shows a long token. Copy all of it.": "AniList uzun bir token gösterir. Tamamını kopyala.",
   "Another player won't update Continue Watching.": "Başka bir oynatıcı İzlemeye Devam Et'i güncellemez.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "%@ dk sonra uyku",
   "Sleep timer": "Uyku zamanlayıcısı",
   "Sources": "Kaynaklar",
-  "Sources (%@)": "Kaynaklar (%@)",
-  "Sources ruled out: %@": "Elenen kaynaklar: %@",
   "Spotlight": "Öne çıkanlar",
   "Stereo": "Stereo",
   "Switch profile": "Profil değiştir",
   "Sync now": "Şimdi eşitle",
   "Syncing…": "Eşitleniyor…",
   "That PIN isn't right.": "PIN yanlış.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Çok fazla deneme yapıldı. Biraz ara ver ve %@ sonra tekrar dene.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Fetch web siteni açtığın adres, ör. fetch.example.com.",
   "The code expired.": "Kodun süresi doldu.",
   "The code works for about %@ minutes.": "Kod yaklaşık %@ dakika geçerli.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Bu fragman ülkende kullanılamıyor.",
   "This video hasn't started yet.": "Bu video henüz başlamadı.",
   "Token from AniList": "AniList token'ı",
-  "Too many wrong PINs. Try again in %@ seconds.": "Çok fazla yanlış PIN. %@ saniye sonra tekrar dene.",
   "Torrent: needs a debrid addon": "Torrent: debrid eklentisi gerekir",
   "Track %@": "Parça %@",
   "Trailer": "Fragman",

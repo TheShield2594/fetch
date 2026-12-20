@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "Το %@ δεν άνοιξε αυτή την πηγή.",
-  "%@ folders": "%@ φάκελοι",
   "%@ is no longer Simple": "Το %@ δεν είναι πια Απλό",
   "%@ is now Simple": "Το %@ είναι πλέον Απλό",
   "%@ Lists": "Λίστες %@",
-  "%@ minutes": "%@ λεπτά",
   "%@ Watchlist": "Λίστα παρακολούθησης %@",
+  "%ld folders": {
+    "one": "%ld φάκελος",
+    "other": "%ld φάκελοι"
+  },
+  "%ld minutes": {
+    "one": "%ld λεπτό",
+    "other": "%ld λεπτά"
+  },
+  "%ld seconds": {
+    "one": "%ld δευτερόλεπτο",
+    "other": "%ld δευτερόλεπτα"
+  },
+  "%ld sources": {
+    "one": "%ld πηγή",
+    "other": "%ld πηγές"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Μια σελίδα του Fetch δείχνει έναν κωδικό σύνδεσης. Πατήστε Copy code.",
   "A phone is connected. To connect another, open this screen again.": "Ένα τηλέφωνο είναι συνδεδεμένο. Για να συνδέσετε άλλο, ανοίξτε ξανά αυτήν την οθόνη.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Έχει ήδη βρεθεί ροή: αυτά ξεκινούν αμέσως. Η τελεία τα επισημαίνει και αλλού στην Αρχική.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Τα πρόσθετα τα λειτουργούν όσοι τα δημιούργησαν. Εγκαταστήστε μόνο όσα εμπιστεύεστε.",
   "Address": "Διεύθυνση",
   "Address, like 192.168.1.20:8096": "Διεύθυνση, π.χ. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld πηγή αποκλείστηκε",
+    "other": "Αποκλείστηκαν και οι %ld πηγές"
+  },
   "All sources, best first": "Όλες οι πηγές, οι καλύτερες πρώτα",
   "AniList shows a long token. Copy all of it.": "Το AniList δείχνει ένα μεγάλο token. Αντιγράψτε το ολόκληρο.",
   "Another player won't update Continue Watching.": "Άλλο πρόγραμμα αναπαραγωγής δεν ενημερώνει τη Συνέχεια παρακολούθησης.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Ύπνος σε %@ λεπ.",
   "Sleep timer": "Χρονοδιακόπτης ύπνου",
   "Sources": "Πηγές",
-  "Sources (%@)": "Πηγές (%@)",
-  "Sources ruled out: %@": "Πηγές που αποκλείστηκαν: %@",
   "Spotlight": "Στο προσκήνιο",
   "Stereo": "Στερεοφωνικό",
   "Switch profile": "Αλλαγή προφίλ",
   "Sync now": "Συγχρονισμός τώρα",
   "Syncing…": "Συγχρονισμός…",
   "That PIN isn't right.": "Το PIN δεν είναι σωστό.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Πάρα πολλές προσπάθειες. Κάντε ένα διάλειμμα και δοκιμάστε ξανά σε %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Η διεύθυνση στην οποία ανοίγετε τον ιστότοπο Fetch σας, π.χ. fetch.example.com.",
   "The code expired.": "Ο κωδικός έληξε.",
   "The code works for about %@ minutes.": "Ο κωδικός ισχύει για περίπου %@ λεπτά.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Αυτό το τρέιλερ δεν είναι διαθέσιμο στη χώρα σας.",
   "This video hasn't started yet.": "Αυτό το βίντεο δεν έχει ξεκινήσει ακόμα.",
   "Token from AniList": "Token από το AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Πάρα πολλά λάθος PIN. Δοκιμάστε ξανά σε %@ δευτερόλεπτα.",
   "Torrent: needs a debrid addon": "Torrent: χρειάζεται πρόσθετο debrid",
   "Track %@": "Κομμάτι %@",
   "Trailer": "Τρέιλερ",

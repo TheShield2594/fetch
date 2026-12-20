@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "%@ לא פתח את המקור הזה.",
-  "%@ folders": "%@ תיקיות",
   "%@ is no longer Simple": "%@ כבר לא פשוט",
   "%@ is now Simple": "%@ עכשיו פשוט",
   "%@ Lists": "רשימות %@",
-  "%@ minutes": "%@ דקות",
   "%@ Watchlist": "רשימת צפייה ב-%@",
+  "%ld folders": {
+    "one": "תיקייה אחת",
+    "two": "שתי תיקיות",
+    "many": "%ld תיקיות",
+    "other": "%ld תיקיות"
+  },
+  "%ld minutes": {
+    "one": "דקה אחת",
+    "two": "שתי דקות",
+    "many": "%ld דקות",
+    "other": "%ld דקות"
+  },
+  "%ld seconds": {
+    "one": "שנייה אחת",
+    "two": "שתי שניות",
+    "many": "%ld שניות",
+    "other": "%ld שניות"
+  },
+  "%ld sources": {
+    "one": "מקור אחד",
+    "two": "שני מקורות",
+    "many": "%ld מקורות",
+    "other": "%ld מקורות"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "בדף של Fetch מוצג קוד התחברות. יש להקיש על \"Copy code\".",
   "A phone is connected. To connect another, open this screen again.": "טלפון מחובר. כדי לחבר טלפון נוסף, פתחו את המסך הזה שוב.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "כבר נמצא סטרים: אלה מתחילים מיד. הנקודה מסמנת אותם במקומות אחרים בדף הבית.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "תוספים מופעלים על ידי מי שיצר אותם. התקינו רק תוספים שאתם סומכים עליהם.",
   "Address": "כתובת",
   "Address, like 192.168.1.20:8096": "כתובת, למשל 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "מקור אחד נפסל",
+    "two": "שני המקורות נפסלו",
+    "many": "כל %ld המקורות נפסלו",
+    "other": "כל %ld המקורות נפסלו"
+  },
   "All sources, best first": "כל המקורות, הטובים ביותר קודם",
   "AniList shows a long token. Copy all of it.": "ב-AniList מוצג אסימון ארוך. יש להעתיק את כולו.",
   "Another player won't update Continue Watching.": "נגן אחר לא יעדכן את \"המשך צפייה\".",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "שינה בעוד %@ דק׳",
   "Sleep timer": "טיימר שינה",
   "Sources": "מקורות",
-  "Sources (%@)": "מקורות (%@)",
-  "Sources ruled out: %@": "מקורות שנפסלו: %@",
   "Spotlight": "בזרקור",
   "Stereo": "סטריאו",
   "Switch profile": "החלפת פרופיל",
   "Sync now": "סנכרון עכשיו",
   "Syncing…": "מסנכרן…",
   "That PIN isn't right.": "ה-PIN שגוי.",
+  "That’s a few too many tries. Take a break and try again in %@.": "יותר מדי ניסיונות. כדאי לעשות הפסקה ולנסות שוב בעוד %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "הכתובת שבה נפתח אתר Fetch שלך, למשל fetch.example.com.",
   "The code expired.": "תוקף הקוד פג.",
   "The code works for about %@ minutes.": "הקוד תקף לכ-%@ דקות.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "הטריילר הזה לא זמין במדינה שלך.",
   "This video hasn't started yet.": "הסרטון הזה עוד לא התחיל.",
   "Token from AniList": "אסימון מ-AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "יותר מדי קודי PIN שגויים. כדאי לנסות שוב בעוד %@ שניות.",
   "Torrent: needs a debrid addon": "טורנט: נדרש תוסף דבריד",
   "Track %@": "רצועה %@",
   "Trailer": "טריילר",

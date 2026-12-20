@@ -1,11 +1,21 @@
 {
   "%@ didn't open this source.": "%@ tidak membuka sumber ini.",
-  "%@ folders": "%@ folder",
   "%@ is no longer Simple": "%@ tidak lagi Sederhana",
   "%@ is now Simple": "%@ sekarang Sederhana",
   "%@ Lists": "Daftar %@",
-  "%@ minutes": "%@ menit",
   "%@ Watchlist": "Daftar Tonton %@",
+  "%ld folders": {
+    "other": "%ld folder"
+  },
+  "%ld minutes": {
+    "other": "%ld menit"
+  },
+  "%ld seconds": {
+    "other": "%ld detik"
+  },
+  "%ld sources": {
+    "other": "%ld sumber"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Halaman Fetch menampilkan kode masuk. Ketuk Copy code.",
   "A phone is connected. To connect another, open this screen again.": "Ponsel terhubung. Untuk menghubungkan ponsel lain, buka layar ini lagi.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream sudah ditemukan: judul ini langsung diputar. Titik menandainya di bagian lain Beranda.",
@@ -20,6 +30,9 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Add-on dijalankan oleh pembuatnya. Pasang hanya yang Anda percayai.",
   "Address": "Alamat",
   "Address, like 192.168.1.20:8096": "Alamat, misalnya 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "other": "%ld sumber dikecualikan"
+  },
   "All sources, best first": "Semua sumber, terbaik dulu",
   "AniList shows a long token. Copy all of it.": "AniList menampilkan token panjang. Salin semuanya.",
   "Another player won't update Continue Watching.": "Pemutar lain tidak memperbarui Lanjutkan Menonton.",
@@ -210,14 +223,13 @@
   "Sleep in %@ min": "Tidur dalam %@ mnt",
   "Sleep timer": "Timer tidur",
   "Sources": "Sumber",
-  "Sources (%@)": "Sumber (%@)",
-  "Sources ruled out: %@": "Sumber dikecualikan: %@",
   "Spotlight": "Sorotan",
   "Stereo": "Stereo",
   "Switch profile": "Ganti profil",
   "Sync now": "Sinkronkan sekarang",
   "Syncing…": "Menyinkronkan…",
   "That PIN isn't right.": "PIN itu salah.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Terlalu banyak percobaan. Istirahat sebentar, lalu coba lagi dalam %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Alamat yang Anda pakai untuk membuka situs web Fetch, seperti fetch.example.com.",
   "The code expired.": "Kode sudah kedaluwarsa.",
   "The code works for about %@ minutes.": "Kode berlaku sekitar %@ menit.",
@@ -241,7 +253,6 @@
   "This trailer isn't available in your country.": "Trailer ini tidak tersedia di negara Anda.",
   "This video hasn't started yet.": "Video ini belum dimulai.",
   "Token from AniList": "Token dari AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Terlalu banyak PIN salah. Coba lagi dalam %@ detik.",
   "Torrent: needs a debrid addon": "Torrent: perlu addon debrid",
   "Track %@": "Trek %@",
   "Trailer": "Trailer",

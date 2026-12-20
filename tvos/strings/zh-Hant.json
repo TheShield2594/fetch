@@ -1,11 +1,21 @@
 {
   "%@ didn't open this source.": "%@ 無法開啟此來源。",
-  "%@ folders": "%@ 個資料夾",
   "%@ is no longer Simple": "%@ 不再是簡潔模式",
   "%@ is now Simple": "%@ 現在是簡潔模式",
   "%@ Lists": "%@ 清單",
-  "%@ minutes": "%@ 分鐘",
   "%@ Watchlist": "%@ 觀看清單",
+  "%ld folders": {
+    "other": "%ld 個資料夾"
+  },
+  "%ld minutes": {
+    "other": "%ld 分鐘"
+  },
+  "%ld seconds": {
+    "other": "%ld 秒"
+  },
+  "%ld sources": {
+    "other": "%ld 個來源"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch 頁面會顯示登入代碼。點一下「Copy code」。",
   "A phone is connected. To connect another, open this screen again.": "已連接一支手機。若要連接另一支，請重新開啟此畫面。",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "已找到片源：這些可立即播放。首頁其他位置會以圓點標示它們。",
@@ -20,6 +30,9 @@
   "Addons are run by whoever made them. Install only ones you trust.": "附加元件由其製作者營運。只安裝你信任的附加元件。",
   "Address": "位址",
   "Address, like 192.168.1.20:8096": "位址，例如 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "other": "已排除 %ld 個來源"
+  },
   "All sources, best first": "所有來源（最佳優先）",
   "AniList shows a long token. Copy all of it.": "AniList 會顯示一長串權杖。請全部拷貝。",
   "Another player won't update Continue Watching.": "其他播放器不會更新「繼續觀看」。",
@@ -210,14 +223,13 @@
   "Sleep in %@ min": "%@ 分鐘後睡眠",
   "Sleep timer": "睡眠計時器",
   "Sources": "來源",
-  "Sources (%@)": "來源（%@）",
-  "Sources ruled out: %@": "已排除的片源：%@",
   "Spotlight": "焦點推薦",
   "Stereo": "立體聲",
   "Switch profile": "切換個人資料",
   "Sync now": "立即同步",
   "Syncing…": "正在同步…",
   "That PIN isn't right.": "PIN 不正確。",
+  "That’s a few too many tries. Take a break and try again in %@.": "嘗試次數過多。請休息一下，%@後再試一次。",
   "The address you open your Fetch website at, such as fetch.example.com.": "你開啟 Fetch 網站時使用的位址，例如 fetch.example.com。",
   "The code expired.": "代碼已過期。",
   "The code works for about %@ minutes.": "代碼約 %@ 分鐘內有效。",
@@ -241,7 +253,6 @@
   "This trailer isn't available in your country.": "此預告片在你所在的國家或地區無法使用。",
   "This video hasn't started yet.": "此影片尚未開始。",
   "Token from AniList": "來自 AniList 的權杖",
-  "Too many wrong PINs. Try again in %@ seconds.": "PIN 錯誤次數過多。請在 %@ 秒後再試一次。",
   "Torrent: needs a debrid addon": "種子：需要 debrid 擴充套件",
   "Track %@": "音軌 %@",
   "Trailer": "預告片",

@@ -193,7 +193,11 @@ class TrailerSummary(val url: String?, val isHls: Boolean, val error: String?)
 class TrailerAutoplaySummary(val enabled: Boolean, val delaySeconds: Int, val playInBackground: Boolean, val pauseOnScroll: Boolean)
 
 /** Home's hero trailer: on, and muted. */
-class HeroTrailerSummary(val enabled: Boolean, val muted: Boolean)
+/**
+ * Home's focused-card trailer: behind the hero when [enabled], or in the focused landscape card
+ * (the Android TV's `EXPANDED_CARD`) when [inCard]; never both.
+ */
+class HeroTrailerSummary(val enabled: Boolean, val muted: Boolean, val inCard: Boolean = false)
 
 class SeasonSummary(val number: Int, val name: String, val episodes: List<EpisodeSummary>)
 
@@ -328,7 +332,12 @@ class BestMatchPreviewSummary(
     /** False while addons are still answering: the pick can still change. */
     val isFinal: Boolean,
     /** How many sources the addons gave, ruled out or not; 0 when not known (a saved pick). */
-    val sourceCount: Int = 0
+    val sourceCount: Int = 0,
+    /**
+     * Set when something other than Best match's ranking picks the file ("Plays your last link",
+     * "Same release as last episode"): [labels] is empty and this English note shows instead.
+     */
+    val decidedBy: String? = null
 )
 
 /** How one source answered a sources search: the Android TV's status chip. */

@@ -15,3 +15,11 @@ func tr(_ text: String) -> String {
 func tr(_ format: String, _ arguments: String...) -> String {
     String(format: tr(format), arguments: arguments.map { $0 as CVarArg })
 }
+
+/// [key] with [count] in it, in the plural form the Apple TV's language takes for it ("1 source",
+/// "12 sources"). [key] is the English plural with `%ld` for the count, as the Android TV's
+/// `<plurals>` say it ("other"); make_strings.py writes each language's forms in
+/// Localizable.stringsdict and stops the build on a key the Android TV has no plural for.
+func trCount(_ key: String, _ count: Int) -> String {
+    String.localizedStringWithFormat(tr(key), count)
+}

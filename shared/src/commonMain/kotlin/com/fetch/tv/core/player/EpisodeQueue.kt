@@ -46,7 +46,7 @@ data class EpisodeQueueItem(
 
 /**
  * The Android TV's queue rules (`EpisodeQueueStore`), as pure functions over the list, and its
- * place in the profile's synced settings. The desktop keeps its own copy (`PlaybackQueue`).
+ * place in the profile's synced settings, for the Apple TV and the desktop.
  */
 object EpisodeQueue {
     const val MAX_ITEMS = 100

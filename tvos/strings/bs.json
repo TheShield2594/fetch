@@ -1,11 +1,29 @@
 {
   "%@ didn't open this source.": "%@: ovaj izvor nije bilo moguće otvoriti.",
-  "%@ folders": "Folderi: %@",
   "%@ is no longer Simple": "%@ više nije Jednostavan",
   "%@ is now Simple": "%@ je sada Jednostavan",
   "%@ Lists": "Liste %@",
-  "%@ minutes": "%@ min",
   "%@ Watchlist": "Watchlista %@",
+  "%ld folders": {
+    "one": "%ld folder",
+    "few": "%ld foldera",
+    "other": "%ld foldera"
+  },
+  "%ld minutes": {
+    "one": "%ld minuta",
+    "few": "%ld minute",
+    "other": "%ld minuta"
+  },
+  "%ld seconds": {
+    "one": "%ld sekunda",
+    "few": "%ld sekunde",
+    "other": "%ld sekundi"
+  },
+  "%ld sources": {
+    "one": "%ld izvor",
+    "few": "%ld izvora",
+    "other": "%ld izvora"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Stranica Fetch će prikazati kod za prijavu. Dodirni Kopiraj kod.",
   "A phone is connected. To connect another, open this screen again.": "Telefon je povezan. Da povežete drugi, ponovo otvorite ovaj ekran.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Stream je već pronađen: ovi počinju odmah. Tačka ih označava i drugdje na Početnoj.",
@@ -20,6 +38,11 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Dodacima upravljaju oni koji su ih napravili. Instalirajte samo one kojima vjerujete.",
   "Address": "Adresa",
   "Address, like 192.168.1.20:8096": "Adresa, npr. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld izvor je isključen",
+    "few": "Sva %ld izvora su isključena",
+    "other": "Svih %ld izvora je isključeno"
+  },
   "All sources, best first": "Svi izvori, najbolji prvi",
   "AniList shows a long token. Copy all of it.": "AniList prikazuje dugačak token. Kopiraj ga cijelog.",
   "Another player won't update Continue Watching.": "Drugi player neće ažurirati Nastavi gledati.",
@@ -210,14 +233,13 @@
   "Sleep in %@ min": "Isključivanje za %@ min",
   "Sleep timer": "Tajmer za isključivanje",
   "Sources": "Izvori",
-  "Sources (%@)": "Izvori (%@)",
-  "Sources ruled out: %@": "Isključeni izvori: %@",
   "Spotlight": "U fokusu",
   "Stereo": "Stereo",
   "Switch profile": "Promijeni profil",
   "Sync now": "Sinhronizuj sada",
   "Syncing…": "Sinhronizacija…",
   "That PIN isn't right.": "Taj PIN nije tačan.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Previše pokušaja. Napravi pauzu i pokušaj ponovo. Preostalo vrijeme: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Adresa na kojoj otvaraš svoju Fetch web stranicu, npr. fetch.example.com.",
   "The code expired.": "Kod je istekao.",
   "The code works for about %@ minutes.": "Kod važi oko %@ min.",
@@ -241,7 +263,6 @@
   "This trailer isn't available in your country.": "Ovaj trailer nije dostupan u tvojoj zemlji.",
   "This video hasn't started yet.": "Ovaj video još nije počeo.",
   "Token from AniList": "Token sa AniLista",
-  "Too many wrong PINs. Try again in %@ seconds.": "Previše pogrešnih PIN-ova. Pokušaj ponovo za %@ s.",
   "Torrent: needs a debrid addon": "Torrent: potreban je debrid addon",
   "Track %@": "Traka %@",
   "Trailer": "Trailer",

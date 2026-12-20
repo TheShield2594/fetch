@@ -1,11 +1,21 @@
 {
   "%@ didn't open this source.": "%@でこのソースを開けませんでした。",
-  "%@ folders": "%@ 個のフォルダー",
   "%@ is no longer Simple": "%@ はシンプルではなくなりました",
   "%@ is now Simple": "%@ はシンプルになりました",
   "%@ Lists": "%@のリスト",
-  "%@ minutes": "%@分",
   "%@ Watchlist": "%@ウォッチリスト",
+  "%ld folders": {
+    "other": "%ld個のフォルダー"
+  },
+  "%ld minutes": {
+    "other": "%ld分"
+  },
+  "%ld seconds": {
+    "other": "%ld秒"
+  },
+  "%ld sources": {
+    "other": "%ld件のソース"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetchのページにログインコードが表示されます。「Copy code」をタップします。",
   "A phone is connected. To connect another, open this screen again.": "スマートフォンが接続されています。別のスマートフォンを接続するには、この画面を開き直してください。",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "ストリームは見つかっています。これらはすぐに再生できます。ホームの他の場所ではドットで示されます。",
@@ -20,6 +30,9 @@
   "Addons are run by whoever made them. Install only ones you trust.": "アドオンは作成者が運営しています。信頼できるものだけをインストールしてください。",
   "Address": "アドレス",
   "Address, like 192.168.1.20:8096": "アドレス（例: 192.168.1.20:8096）",
+  "All %ld sources ruled out": {
+    "other": "%ld件のソースが除外されました"
+  },
   "All sources, best first": "すべてのソース（おすすめ順）",
   "AniList shows a long token. Copy all of it.": "AniListに長いトークンが表示されます。すべてコピーしてください。",
   "Another player won't update Continue Watching.": "ほかのプレーヤーでは「視聴を続ける」が更新されません。",
@@ -210,14 +223,13 @@
   "Sleep in %@ min": "%@分後にスリープ",
   "Sleep timer": "スリープタイマー",
   "Sources": "ソース",
-  "Sources (%@)": "ソース (%@)",
-  "Sources ruled out: %@": "除外されたソース: %@",
   "Spotlight": "注目",
   "Stereo": "ステレオ",
   "Switch profile": "プロフィールを切り替え",
   "Sync now": "今すぐ同期",
   "Syncing…": "同期中…",
   "That PIN isn't right.": "PINが正しくありません。",
+  "That’s a few too many tries. Take a break and try again in %@.": "試行回数が多すぎます。少し休んでから、%@後にもう一度お試しください。",
   "The address you open your Fetch website at, such as fetch.example.com.": "FetchのWebサイトを開くときのアドレス（例: fetch.example.com）。",
   "The code expired.": "コードの有効期限が切れました。",
   "The code works for about %@ minutes.": "コードの有効期限は約%@分です。",
@@ -241,7 +253,6 @@
   "This trailer isn't available in your country.": "この予告編はお住まいの国では利用できません。",
   "This video hasn't started yet.": "この動画はまだ始まっていません。",
   "Token from AniList": "AniListのトークン",
-  "Too many wrong PINs. Try again in %@ seconds.": "PINの入力ミスが多すぎます。%@秒後にもう一度お試しください。",
   "Torrent: needs a debrid addon": "トレント: Debridアドオンが必要です",
   "Track %@": "トラック%@",
   "Trailer": "予告編",

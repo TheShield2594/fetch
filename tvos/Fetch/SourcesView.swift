@@ -177,7 +177,7 @@ struct SourcesView: View {
             if !failed.isEmpty {
                 Section("Didn't answer") {
                     ForEach(Array(failed.enumerated()), id: \.offset) { _, answer in
-                        LabeledContent(answer.addonName, value: answer.error ?? "")
+                        LabeledContent(answer.addonName, value: tr(answer.error ?? ""))
                     }
                 }
             }
@@ -267,7 +267,7 @@ extension SourcesView {
                         Text(stream.detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                     }
                     if let ruledOut = item.ruledOut {
-                        Text(tr("Not auto-played: %@", ruledOut)).font(.caption2).foregroundStyle(.secondary)
+                        Text(tr("Not auto-played: %@", tr(ruledOut))).font(.caption2).foregroundStyle(.secondary)
                     }
                     if let reason = stream.unplayableReason {
                         Text(tr(reason)).font(.caption2).foregroundStyle(.orange)

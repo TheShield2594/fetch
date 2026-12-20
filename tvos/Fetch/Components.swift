@@ -1,3 +1,4 @@
+import AVFoundation
 import FetchShared
 import SwiftUI
 
@@ -169,6 +170,8 @@ struct LandscapeCard: View {
     var alwaysLogo = false
     var caption: String? = nil
     var width: CGFloat = 380
+    /// The card's trailer, over its picture once it plays (the Android TV's `EXPANDED_CARD`).
+    var trailer: AVPlayer? = nil
     var onFocus: (() -> Void)? = nil
     var onBlur: (() -> Void)? = nil
     let action: () -> Void
@@ -203,6 +206,15 @@ struct LandscapeCard: View {
                             }
                         }
                     }
+                    .overlay {
+                        if let trailer {
+                            TrailerVideoLayer(player: trailer)
+                                .frame(width: width, height: width * 9 / 16)
+                                .clipped()
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.4), value: trailer != nil)
             }
             .buttonStyle(.card)
             .accessibilityLabel(meta.name)

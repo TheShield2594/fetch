@@ -53,7 +53,7 @@ import com.fetch.desktop.label
 import com.fetch.desktop.playback.NextEpisodeRules
 import com.fetch.desktop.playback.ParentalWarning
 import com.fetch.desktop.playback.PostPlayTiming
-import com.fetch.desktop.playback.QueueItem
+import com.fetch.tv.core.player.EpisodeQueueItem
 import com.fetch.tv.core.streams.ranking.PreferenceSuggestion
 import com.fetch.tv.domain.model.ContentType
 import com.fetch.tv.domain.model.MetaPreview
@@ -212,7 +212,7 @@ fun PreferNextTimePrompt(
 
 /** The Up Next card for the queue's next item ("Up next in queue"). */
 @Composable
-private fun QueueUpNextCard(item: QueueItem, seconds: Int, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+private fun QueueUpNextCard(item: EpisodeQueueItem, seconds: Int, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -237,7 +237,7 @@ private fun QueueUpNextCard(item: QueueItem, seconds: Int, onPlay: () -> Unit, o
 }
 
 @Composable
-private fun QueueThumb(item: QueueItem) {
+private fun QueueThumb(item: EpisodeQueueItem) {
     Box(Modifier.width(112.dp).height(63.dp).clip(RoundedCornerShape(8.dp)).background(FetchPalette.SurfaceHigh)) {
         AsyncImage(model = item.backdrop ?: item.poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
@@ -298,7 +298,7 @@ fun QueueSidePanel(state: AppState, currentVideoId: String?, modifier: Modifier 
 }
 
 @Composable
-private fun QueueRow(item: QueueItem, canMoveUp: Boolean, canMoveDown: Boolean, onPlay: () -> Unit, onMove: (Boolean) -> Unit, onRemove: () -> Unit) {
+private fun QueueRow(item: EpisodeQueueItem, canMoveUp: Boolean, canMoveDown: Boolean, onPlay: () -> Unit, onMove: (Boolean) -> Unit, onRemove: () -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

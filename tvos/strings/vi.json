@@ -1,11 +1,21 @@
 {
   "%@ didn't open this source.": "%@ không mở được nguồn này.",
-  "%@ folders": "%@ thư mục",
   "%@ is no longer Simple": "%@ không còn là Đơn giản",
   "%@ is now Simple": "%@ giờ là Đơn giản",
   "%@ Lists": "Danh sách %@",
-  "%@ minutes": "%@ phút",
   "%@ Watchlist": "Danh sách theo dõi %@",
+  "%ld folders": {
+    "other": "%ld thư mục"
+  },
+  "%ld minutes": {
+    "other": "%ld phút"
+  },
+  "%ld seconds": {
+    "other": "%ld giây"
+  },
+  "%ld sources": {
+    "other": "%ld nguồn"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Một trang Fetch hiển thị mã đăng nhập. Chạm vào Copy code.",
   "A phone is connected. To connect another, open this screen again.": "Đã kết nối một điện thoại. Để kết nối điện thoại khác, hãy mở lại màn hình này.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Đã tìm thấy luồng: những mục này phát ngay. Dấu chấm đánh dấu chúng ở các chỗ khác trên Trang chủ.",
@@ -20,6 +30,9 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Tiện ích do người tạo ra chúng vận hành. Chỉ cài những tiện ích bạn tin tưởng.",
   "Address": "Địa chỉ",
   "Address, like 192.168.1.20:8096": "Địa chỉ, ví dụ 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "other": "Đã loại %ld nguồn"
+  },
   "All sources, best first": "Tất cả nguồn, tốt nhất trước",
   "AniList shows a long token. Copy all of it.": "AniList hiển thị một token dài. Hãy sao chép toàn bộ.",
   "Another player won't update Continue Watching.": "Trình phát khác sẽ không cập nhật Tiếp tục xem.",
@@ -210,14 +223,13 @@
   "Sleep in %@ min": "Tắt sau %@ phút",
   "Sleep timer": "Hẹn giờ tắt",
   "Sources": "Nguồn",
-  "Sources (%@)": "Nguồn (%@)",
-  "Sources ruled out: %@": "Nguồn bị loại: %@",
   "Spotlight": "Tiêu điểm",
   "Stereo": "Âm thanh nổi",
   "Switch profile": "Đổi hồ sơ",
   "Sync now": "Đồng bộ ngay",
   "Syncing…": "Đang đồng bộ…",
   "That PIN isn't right.": "PIN không đúng.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Bạn đã thử quá nhiều lần. Hãy nghỉ một chút rồi thử lại sau %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Địa chỉ bạn dùng để mở trang web Fetch, ví dụ fetch.example.com.",
   "The code expired.": "Mã đã hết hạn.",
   "The code works for about %@ minutes.": "Mã có hiệu lực trong khoảng %@ phút.",
@@ -241,7 +253,6 @@
   "This trailer isn't available in your country.": "Trailer này không có ở quốc gia của bạn.",
   "This video hasn't started yet.": "Video này chưa bắt đầu.",
   "Token from AniList": "Token từ AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Nhập sai PIN quá nhiều lần. Hãy thử lại sau %@ giây.",
   "Torrent: needs a debrid addon": "Torrent: cần tiện ích debrid",
   "Track %@": "Bản %@",
   "Trailer": "Trailer",

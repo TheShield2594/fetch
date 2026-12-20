@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ இந்த மூலத்தைத் திறக்கவில்லை.",
-  "%@ folders": "%@ கோப்புறைகள்",
   "%@ is no longer Simple": "%@ இனி எளிமையானது அல்ல",
   "%@ is now Simple": "%@ இப்போது எளிமையானது",
   "%@ Lists": "%@ பட்டியல்கள்",
-  "%@ minutes": "%@ நிமிடங்கள்",
   "%@ Watchlist": "%@ வாட்ச்லிஸ்ட்",
+  "%ld folders": {
+    "one": "%ld கோப்புறை",
+    "other": "%ld கோப்புறைகள்"
+  },
+  "%ld minutes": {
+    "one": "%ld நிமிடம்",
+    "other": "%ld நிமிடங்கள்"
+  },
+  "%ld seconds": {
+    "one": "%ld விநாடி",
+    "other": "%ld விநாடிகள்"
+  },
+  "%ld sources": {
+    "one": "%ld மூலம்",
+    "other": "%ld மூலங்கள்"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Fetch பக்கம் ஒன்று உள்நுழைவுக் குறியீட்டைக் காட்டும். “Copy code” என்பதைத் தட்டவும்.",
   "A phone is connected. To connect another, open this screen again.": "ஒரு ஃபோன் இணைக்கப்பட்டுள்ளது. இன்னொன்றை இணைக்க இந்தத் திரையை மீண்டும் திறக்கவும்.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "ஸ்ட்ரீம் ஏற்கெனவே கண்டறியப்பட்டது: இவை உடனே தொடங்கும். முகப்பின் மற்ற இடங்களில் புள்ளி இவற்றைக் குறிக்கும்.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "துணைநிரல்களை அவற்றை உருவாக்கியவர்களே இயக்குகின்றனர். நம்பகமானவற்றை மட்டும் நிறுவவும்.",
   "Address": "முகவரி",
   "Address, like 192.168.1.20:8096": "முகவரி, எ.கா. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld மூலம் விலக்கப்பட்டது",
+    "other": "அனைத்து %ld மூலங்களும் விலக்கப்பட்டன"
+  },
   "All sources, best first": "எல்லா மூலங்களும், சிறந்தவை முதலில்",
   "AniList shows a long token. Copy all of it.": "AniList ஒரு நீண்ட டோக்கனைக் காட்டும். அதை முழுவதும் நகலெடுக்கவும்.",
   "Another player won't update Continue Watching.": "வேறு பிளேயர் “தொடர்ந்து பார்க்க” என்பதைப் புதுப்பிக்காது.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "%@ நிமிடத்தில் உறக்கம்",
   "Sleep timer": "உறக்க டைமர்",
   "Sources": "மூலங்கள்",
-  "Sources (%@)": "மூலங்கள் (%@)",
-  "Sources ruled out: %@": "விலக்கப்பட்ட மூலங்கள்: %@",
   "Spotlight": "சிறப்புக் கவனம்",
   "Stereo": "ஸ்டீரியோ",
   "Switch profile": "சுயவிவரத்தை மாற்று",
   "Sync now": "இப்போது ஒத்திசை",
   "Syncing…": "ஒத்திசைக்கப்படுகிறது…",
   "That PIN isn't right.": "அந்த PIN சரியில்லை.",
+  "That’s a few too many tries. Take a break and try again in %@.": "பல முறை முயன்றுவிட்டீர்கள். சற்று ஓய்வெடுத்து, %@ கழித்து மீண்டும் முயலவும்.",
   "The address you open your Fetch website at, such as fetch.example.com.": "உங்கள் Fetch இணையதளத்தைத் திறக்கும் முகவரி, எ.கா. fetch.example.com.",
   "The code expired.": "குறியீடு காலாவதியானது.",
   "The code works for about %@ minutes.": "குறியீடு சுமார் %@ நிமிடங்கள் செல்லுபடியாகும்.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "இந்த ட்ரெய்லர் உங்கள் நாட்டில் கிடைக்காது.",
   "This video hasn't started yet.": "இந்த வீடியோ இன்னும் தொடங்கவில்லை.",
   "Token from AniList": "AniList டோக்கன்",
-  "Too many wrong PINs. Try again in %@ seconds.": "பல முறை தவறான PIN. %@ விநாடிகளில் மீண்டும் முயலவும்.",
   "Torrent: needs a debrid addon": "டொரன்ட்: டெப்ரிட் ஆட்ஆன் தேவை",
   "Track %@": "டிராக் %@",
   "Trailer": "ட்ரெய்லர்",

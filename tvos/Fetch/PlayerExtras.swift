@@ -14,7 +14,7 @@ final class SleepTimer: ObservableObject {
 
         var label: String {
             switch self {
-            case .minutes(let minutes): return tr("%@ minutes", String(minutes))
+            case .minutes(let minutes): return trCount("%ld minutes", minutes)
             case .endOfTitle: return tr("End of this title")
             }
         }

@@ -1,11 +1,33 @@
 {
   "%@ didn't open this source.": "%@: tega vira ni bilo mogoče odpreti.",
-  "%@ folders": "Mape: %@",
   "%@ is no longer Simple": "Preprost način je izklopljen za profil %@",
   "%@ is now Simple": "Preprost način je vklopljen za profil %@",
   "%@ Lists": "Seznami %@",
-  "%@ minutes": "%@ min",
   "%@ Watchlist": "Seznam za ogled %@",
+  "%ld folders": {
+    "one": "%ld mapa",
+    "two": "%ld mapi",
+    "few": "%ld mape",
+    "other": "%ld map"
+  },
+  "%ld minutes": {
+    "one": "%ld minuta",
+    "two": "%ld minuti",
+    "few": "%ld minute",
+    "other": "%ld minut"
+  },
+  "%ld seconds": {
+    "one": "%ld sekunda",
+    "two": "%ld sekundi",
+    "few": "%ld sekunde",
+    "other": "%ld sekund"
+  },
+  "%ld sources": {
+    "one": "%ld vir",
+    "two": "%ld vira",
+    "few": "%ld viri",
+    "other": "%ld virov"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Stran Fetch prikaže kodo za prijavo. Tapnite Kopiraj kodo.",
   "A phone is connected. To connect another, open this screen again.": "Telefon je povezan. Če želite povezati drugega, znova odprite ta zaslon.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Pretok je že najden: ti se začnejo takoj. Pika jih označuje tudi drugje na Domov.",
@@ -20,6 +42,12 @@
   "Addons are run by whoever made them. Install only ones you trust.": "Dodatke upravljajo tisti, ki so jih ustvarili. Namestite le tiste, ki jim zaupate.",
   "Address": "Naslov",
   "Address, like 192.168.1.20:8096": "Naslov, npr. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld vir izločen",
+    "two": "Izločena sta oba vira",
+    "few": "Izločeni so vsi %ld viri",
+    "other": "Izločenih je vseh %ld virov"
+  },
   "All sources, best first": "Vsi viri, najboljši najprej",
   "AniList shows a long token. Copy all of it.": "AniList prikaže dolg žeton. Kopirajte ga v celoti.",
   "Another player won't update Continue Watching.": "Drug predvajalnik ne posodablja vrstice Nadaljuj z gledanjem.",
@@ -210,14 +238,13 @@
   "Sleep in %@ min": "Izklop čez %@ min",
   "Sleep timer": "Časovnik za izklop",
   "Sources": "Viri",
-  "Sources (%@)": "Viri (%@)",
-  "Sources ruled out: %@": "Izločeni viri: %@",
   "Spotlight": "V središču pozornosti",
   "Stereo": "Stereo",
   "Switch profile": "Zamenjaj profil",
   "Sync now": "Sinhroniziraj zdaj",
   "Syncing…": "Sinhroniziranje…",
   "That PIN isn't right.": "Ta PIN ni pravilen.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Preveč poskusov. Vzemite si odmor in poskusite znova. Preostane še: %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "Naslov, na katerem odpirate svoje spletno mesto Fetch, npr. fetch.example.com.",
   "The code expired.": "Koda je potekla.",
   "The code works for about %@ minutes.": "Koda velja približno %@ min.",
@@ -241,7 +268,6 @@
   "This trailer isn't available in your country.": "Ta napovednik v vaši državi ni na voljo.",
   "This video hasn't started yet.": "Ta video se še ni začel.",
   "Token from AniList": "Žeton iz AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Preveč napačnih PIN-ov. Poskusite znova čez %@ s.",
   "Torrent: needs a debrid addon": "Torrent: potreben je dodatek debrid",
   "Track %@": "Posnetek %@",
   "Trailer": "Napovednik",

@@ -1,11 +1,25 @@
 {
   "%@ didn't open this source.": "%@ non ha aperto questa sorgente.",
-  "%@ folders": "%@ cartelle",
   "%@ is no longer Simple": "%@ non è più Semplice",
   "%@ is now Simple": "%@ ora è Semplice",
   "%@ Lists": "Liste %@",
-  "%@ minutes": "%@ minuti",
   "%@ Watchlist": "Lista da guardare %@",
+  "%ld folders": {
+    "one": "%ld cartella",
+    "other": "%ld cartelle"
+  },
+  "%ld minutes": {
+    "one": "%ld minuto",
+    "other": "%ld minuti"
+  },
+  "%ld seconds": {
+    "one": "%ld secondo",
+    "other": "%ld secondi"
+  },
+  "%ld sources": {
+    "one": "%ld sorgente",
+    "other": "%ld sorgenti"
+  },
   "A Fetch page shows a sign-in code. Tap Copy code.": "Una pagina di Fetch mostra un codice di accesso. Tocca «Copia codice».",
   "A phone is connected. To connect another, open this screen again.": "Un telefono è connesso. Per connetterne un altro, riapri questa schermata.",
   "A stream is already found: these start instantly. The dot marks them elsewhere on Home.": "Uno stream è già stato trovato: questi partono subito. Il punto li segnala anche altrove nella Home.",
@@ -20,6 +34,10 @@
   "Addons are run by whoever made them. Install only ones you trust.": "I componenti aggiuntivi sono gestiti da chi li ha creati. Installa solo quelli di cui ti fidi.",
   "Address": "Indirizzo",
   "Address, like 192.168.1.20:8096": "Indirizzo, ad es. 192.168.1.20:8096",
+  "All %ld sources ruled out": {
+    "one": "%ld sorgente esclusa",
+    "other": "Tutte le %ld sorgenti escluse"
+  },
   "All sources, best first": "Tutte le sorgenti, dalla migliore",
   "AniList shows a long token. Copy all of it.": "AniList mostra un token lungo. Copialo tutto.",
   "Another player won't update Continue Watching.": "Un altro player non aggiornerà Continua a guardare.",
@@ -210,14 +228,13 @@
   "Sleep in %@ min": "Stop tra %@ min",
   "Sleep timer": "Timer di spegnimento",
   "Sources": "Sorgenti",
-  "Sources (%@)": "Sorgenti (%@)",
-  "Sources ruled out: %@": "Sorgenti escluse: %@",
   "Spotlight": "In primo piano",
   "Stereo": "Stereo",
   "Switch profile": "Cambia profilo",
   "Sync now": "Sincronizza ora",
   "Syncing…": "Sincronizzazione…",
   "That PIN isn't right.": "PIN errato.",
+  "That’s a few too many tries. Take a break and try again in %@.": "Troppi tentativi. Fai una pausa e riprova tra %@.",
   "The address you open your Fetch website at, such as fetch.example.com.": "L’indirizzo da cui apri il tuo sito Fetch, ad es. fetch.example.com.",
   "The code expired.": "Il codice è scaduto.",
   "The code works for about %@ minutes.": "Il codice vale per circa %@ minuti.",
@@ -241,7 +258,6 @@
   "This trailer isn't available in your country.": "Questo trailer non è disponibile nel tuo Paese.",
   "This video hasn't started yet.": "Questo video non è ancora iniziato.",
   "Token from AniList": "Token di AniList",
-  "Too many wrong PINs. Try again in %@ seconds.": "Troppi PIN errati. Riprova tra %@ secondi.",
   "Torrent: needs a debrid addon": "Torrent: serve un addon debrid",
   "Track %@": "Traccia %@",
   "Trailer": "Trailer",

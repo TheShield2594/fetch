@@ -207,7 +207,7 @@ struct PinEntryView: View {
             if result.opened {
                 onOpened()
             } else if result.retryAfterSeconds > 0 {
-                message = tr("Too many wrong PINs. Try again in %@ seconds.", String(result.retryAfterSeconds))
+                message = tr("That’s a few too many tries. Take a break and try again in %@.", pinWait(Int(result.retryAfterSeconds)))
             } else if result.cantCheck {
                 message = "The Fetch website can't be reached to check the PIN. Try again when it's back."
             } else {
@@ -219,6 +219,14 @@ struct PinEntryView: View {
             pin = ""
             message = error.localizedDescription
         }
+    }
+
+    /// The wait in words, as the Android TV's `pinWaitInWords`: under a minute in seconds, else
+    /// whole minutes rounded up, so the wait is never short ("2 minutes", not "Try again in 120s").
+    private func pinWait(_ retryAfterSeconds: Int) -> String {
+        let seconds = max(retryAfterSeconds, 1)
+        if seconds < 60 { return trCount("%ld seconds", seconds) }
+        return trCount("%ld minutes", (seconds + 59) / 60)
     }
 }
 

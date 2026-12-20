@@ -54,6 +54,10 @@ struct SettingsView: View {
                 if store.isPaired {
                     Section {
                         NavigationLink("Playback") { PlaybackSettingsView() }
+                        NavigationLink("Layout") { SyncedSettingsView(page: "home", title: "Layout") }
+                        NavigationLink("Details") { SyncedSettingsView(page: "details", title: "Details") }
+                        NavigationLink("TMDB") { SyncedSettingsView(page: "tmdb", title: "TMDB") }
+                        NavigationLink("Home folders") { CollectionsEditorView(store: store) }
                     }
                 }
                 HiddenTitlesSection()

@@ -89,3 +89,25 @@ internal fun catalogTypeLabel(type: String): String? = when (val raw = type.trim
     "tv" -> "TV"
     else -> raw.replaceFirstChar { it.uppercase() }
 }
+
+/** A group of synced settings on a Settings page ([FetchKit.syncedSettings]). */
+class SyncedSettingSectionSummary(val title: String, val rows: List<SyncedSettingSummary>)
+
+/**
+ * One synced setting: a switch ([isToggle], [on]) or a choice ([value] among [options]), by
+ * where it's stored ([feature], [key]). [title], [subtitle] and option labels are the Android
+ * TV's English, to translate. Not [available] while the switch it depends on is off.
+ */
+class SyncedSettingSummary(
+    val feature: String,
+    val key: String,
+    val title: String,
+    val subtitle: String?,
+    val isToggle: Boolean,
+    val on: Boolean,
+    val value: String,
+    val options: List<SettingOptionSummary>,
+    val available: Boolean
+)
+
+class SettingOptionSummary(val value: String, val label: String)

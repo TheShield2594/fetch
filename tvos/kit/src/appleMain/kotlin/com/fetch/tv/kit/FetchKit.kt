@@ -67,6 +67,8 @@ import com.fetch.tv.data.tmdb.TmdbEnrichment
 import com.fetch.tv.data.tmdb.TmdbMetadata
 import com.fetch.tv.data.tmdb.TmdbTitle
 import com.fetch.tv.core.sync.SyncedTmdbSettings
+import com.fetch.tv.core.sync.SyncedSettingRow
+import com.fetch.tv.core.sync.SyncedSettingRows
 import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
@@ -200,6 +202,11 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.time.Instant
 import com.fetch.tv.data.collections.CollectionSources
+import com.fetch.tv.data.collections.CollectionEdits
+import com.fetch.tv.domain.model.TmdbCollectionSort
+import com.fetch.tv.domain.model.TmdbCollectionSourceType
+import kotlinx.serialization.json.JsonArray
+import kotlin.random.Random
 import com.fetch.tv.data.collections.CollectionsCodec
 import com.fetch.tv.data.collections.SourcePage
 import com.fetch.tv.data.collections.TmdbCollectionSources
@@ -2843,6 +2850,50 @@ class FetchKit internal constructor(
         }
     }
 
+    // --- The other synced settings (the Android TV's Layout, Details and TMDB pages) ---
+
+    /**
+     * A page of the profile's synced settings for Settings to edit ([SyncedSettingRows.HOME],
+     * [SyncedSettingRows.DETAILS], [SyncedSettingRows.TMDB_PAGE]); empty while unpaired.
+     */
+    fun syncedSettings(page: String): List<SyncedSettingSectionSummary> {
+        if (!account.isPaired) return emptyList()
+        val settings = account.settings(currentSlot).settings
+        val sections = SyncedSettingRows.page(page)
+        val all = sections.flatMap { it.rows }
+        return sections.map { section ->
+            SyncedSettingSectionSummary(section.title, section.rows.map { row ->
+                val available = SyncedSettingRows.available(settings, row, all)
+                when (row) {
+                    is SyncedSettingRow.Toggle -> SyncedSettingSummary(
+                        row.feature, row.key, row.title, row.subtitle, isToggle = true,
+                        on = SyncedSettingRows.isOn(settings, row), value = "", options = emptyList(), available = available
+                    )
+                    is SyncedSettingRow.Choice -> SyncedSettingSummary(
+                        row.feature, row.key, row.title, row.subtitle, isToggle = false, on = false,
+                        value = SyncedSettingRows.choice(settings, row),
+                        options = SyncedSettingRows.options(settings, row).map { SettingOptionSummary(it.value, it.label) },
+                        available = available
+                    )
+                }
+            })
+        }
+    }
+
+    /** Turns one of [syncedSettings]' switches on or off on the website; false while unpaired. */
+    fun setSyncedToggle(feature: String, key: String, on: Boolean, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Toggle ?: error("Unknown setting")
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { SyncedSettingRows.withToggle(it, row, on) }
+    }
+
+    /** Picks one of [syncedSettings]' choices on the website; false while unpaired. */
+    fun setSyncedChoice(feature: String, key: String, value: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val row = SyncedSettingRows.find(feature, key) as? SyncedSettingRow.Choice ?: error("Unknown setting")
+        if (!account.isPaired) return@run false
+        account.editSettings(currentSlot) { SyncedSettingRows.withChoice(it, row, value) }
+    }
+
     /**
      * Looks up [videoId]'s skippable parts and gives the player its rules for them (the Skip
      * button, what the profile skips automatically, when Up Next shows). Needs the title's page
@@ -4243,6 +4294,134 @@ class FetchKit internal constructor(
         FolderPage(shownTitles(visible, CustomPosterScreens.COLLECTIONS), loaded.hasMore)
     }
 
+    // --- Editing collections (the Android TV's collections editor, saved to the website) ---
+
+    /** The profile's collections for the editor, in the website's order. Needs a paired profile. */
+    fun editableCollections(completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest = run(completion) {
+        val (profileId, token) = collectionsOwner()
+        val list = CollectionsCodec.parse(account.client.collections(profileId, token).collections)
+        collectionsBySlot[currentSlot] = orderCollections(list)
+        list.map { it.toEditable(installed.values.toList()) }
+    }
+
+    private fun collectionsOwner(): Pair<String, String?> {
+        val profileId = account.knownProfileId(currentSlot) ?: error(COLLECTIONS_NOT_PAIRED)
+        return profileId to account.profileToken(profileId)
+    }
+
+    /**
+     * Applies [edit] to the collections the website holds now and saves them as its next
+     * version; when another device saved meanwhile, applies it again to theirs (each edit names
+     * what it changes by id, so the other device's changes stay). The editor's list after it.
+     */
+    private suspend fun editCollections(edit: (JsonArray) -> JsonArray): List<EditableCollection> {
+        val slot = currentSlot
+        val (profileId, token) = collectionsOwner()
+        var attempt = 0
+        while (true) {
+            val current = account.client.collections(profileId, token)
+            val edited = edit(current.collections)
+            try {
+                if (edited != current.collections) account.client.putCollections(profileId, token, edited, current.version)
+            } catch (e: FetchWebsiteException) {
+                if (e.isVersionConflict && ++attempt < COLLECTION_SAVE_ATTEMPTS) continue
+                throw e
+            }
+            val list = CollectionsCodec.parse(edited)
+            if (slot == currentSlot) collectionsBySlot[slot] = orderCollections(list)
+            return list.map { it.toEditable(installed.values.toList()) }
+        }
+    }
+
+    private fun editing(completion: (List<EditableCollection>?, String?) -> Unit, edit: (JsonArray) -> JsonArray): FetchRequest =
+        run(completion) { editCollections(edit) }
+
+    fun addCollection(title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val id = newCollectionId()
+        return editing(completion) { CollectionEdits.addCollection(it, id, title.ifBlank { "Collection" }) }
+    }
+
+    fun renameCollection(id: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { if (title.isBlank()) it else CollectionEdits.renameCollection(it, id, title) }
+
+    fun pinCollection(id: String, pinned: Boolean, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.setPinned(it, id, pinned) }
+
+    /** Moves a collection [by] places: -1 up, 1 down. */
+    fun moveCollection(id: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveCollection(it, id, by) }
+
+    fun deleteCollection(id: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.deleteCollection(it, id) }
+
+    fun addFolder(collectionId: String, title: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val folder = CollectionFolder(id = newCollectionId(), title = title.ifBlank { "Folder" }.trim(), tileShape = PosterShape.POSTER)
+        return editing(completion) { CollectionEdits.addFolder(it, collectionId, folder) }
+    }
+
+    /** A folder's title, emoji (empty for none), tile [shape] ("poster", "landscape", "square") and title under the tile. */
+    fun editFolder(
+        collectionId: String,
+        folderId: String,
+        title: String,
+        emoji: String,
+        shape: String,
+        hideTitle: Boolean,
+        completion: (List<EditableCollection>?, String?) -> Unit
+    ): FetchRequest = editing(completion) {
+        if (title.isBlank()) it else CollectionEdits.editFolder(it, collectionId, folderId, title, emoji, tileShapeOf(shape), hideTitle)
+    }
+
+    fun moveFolder(collectionId: String, folderId: String, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveFolder(it, collectionId, folderId, by) }
+
+    fun deleteFolder(collectionId: String, folderId: String, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.deleteFolder(it, collectionId, folderId) }
+
+    fun removeSource(collectionId: String, folderId: String, index: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.removeSource(it, collectionId, folderId, index) }
+
+    fun moveSource(collectionId: String, folderId: String, index: Int, by: Int, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest =
+        editing(completion) { CollectionEdits.moveSource(it, collectionId, folderId, index, by) }
+
+    /** The installed addons' catalogs a folder can list, without the search-only ones. */
+    fun catalogChoices(): List<CatalogChoice> = installed.values.flatMap { addon ->
+        addon.catalogs.filter { !it.requiresExtra("search") && it.requiredBrowseExtraArgs() != null }.map { catalog ->
+            CatalogChoice(addon.id, addon.displayName, catalog.rawType, catalog.id,
+                catalog.name.ifBlank { catalog.id }.replaceFirstChar { it.uppercase() }, catalogTypeLabel(catalog.rawType) ?: catalog.rawType)
+        }
+    }
+
+    fun addCatalogSource(collectionId: String, folderId: String, choice: CatalogChoice, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        // Kept with the addon's address too, so another device without it installed can still read it.
+        val source = AddonCatalogCollectionSource(choice.addonId, choice.type, choice.catalogId, addonUrl = installedUrls[choice.addonId])
+        return editing(completion) { CollectionEdits.addSource(it, collectionId, folderId, source) }
+    }
+
+    /** TMDB's movie collections, companies or people ([kind]: "collection", "company", "person") named like [query]. */
+    fun searchTmdbSources(kind: String, query: String, completion: (List<TmdbSourceHit>?, String?) -> Unit): FetchRequest = run(completion) {
+        val language = tmdbSettings().language
+        if (account.providerKey(currentSlot, FetchProviderKeys.TMDB).isNullOrBlank()) error("Add a TMDB API key on the Fetch website to use TMDB sources.")
+        val hits = when (kind) {
+            "collection" -> tmdbCollections.searchCollections(query, language)
+            "company" -> tmdbCollections.searchCompanies(query)
+            "person" -> tmdbCollections.searchPeople(query, language)
+            else -> emptyList()
+        }
+        hits.map { TmdbSourceHit(kind, it.id, it.name, it.subtitle, it.image) }
+    }
+
+    fun addTmdbSource(collectionId: String, folderId: String, hit: TmdbSourceHit, completion: (List<EditableCollection>?, String?) -> Unit): FetchRequest {
+        val source = when (hit.kind) {
+            "collection" -> TmdbCollectionSource(TmdbCollectionSourceType.COLLECTION, hit.name, hit.id, sortBy = TmdbCollectionSort.ORIGINAL.value)
+            "company" -> TmdbCollectionSource(TmdbCollectionSourceType.COMPANY, hit.name, hit.id)
+            else -> TmdbCollectionSource(TmdbCollectionSourceType.PERSON, hit.name, hit.id)
+        }
+        return editing(completion) { CollectionEdits.addSource(it, collectionId, folderId, source) }
+    }
+
+    private fun newCollectionId(): String = "${Clock.System.now().toEpochMilliseconds()}-${Random.nextInt(0, Int.MAX_VALUE).toString(36)}"
+
     /** Whether [url] is an addon the profile has but switched off on the website. */
     private fun isDisabledAddon(slot: Int, url: String?): Boolean {
         val key = url?.let(::addonAddress) ?: return false
@@ -5147,6 +5326,12 @@ class FetchKit internal constructor(
         const val CW_ENRICH_MAX = 20
 
         /** [meta]'s error for a title the open profile may not see. */
+        /** The collections editor's message for a profile the Fetch website doesn't have. */
+        const val COLLECTIONS_NOT_PAIRED = "Your collections live on the Fetch website: pair this Apple TV to edit them."
+
+        /** Saves of an edit tried when other devices keep saving the collections meanwhile. */
+        const val COLLECTION_SAVE_ATTEMPTS = 3
+
         const val COLLECTION_ADDON_MISSING =
             "This catalog's addon isn't installed. Install it from Addons, or remove this source from the folder."
 

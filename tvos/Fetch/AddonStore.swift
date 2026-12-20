@@ -443,6 +443,13 @@ final class AddonStore: ObservableObject {
         findLiveTvServers()
     }
 
+    /// Bumped when the collections editor saves: Home reads the profile's collections again.
+    @Published private(set) var collectionsVersion = 0
+
+    func collectionsChanged() {
+        collectionsVersion += 1
+    }
+
     func filterRowsChanged() {
         filterRowsVersion += 1
     }

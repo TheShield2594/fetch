@@ -86,7 +86,7 @@ struct HomeView: View {
         .task(id: store.mdbListConnected) { await loadMdbList() }
         .task(id: "\(store.mediaServersVersion)-\(store.filterRowsVersion)") { await loadServers() }
         // The website doesn't version collections for the sync, so they're read again on resume too.
-        .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)") { await loadCollections() }
+        .task(id: "\(store.addonsVersion)-\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)-\(store.collectionsVersion)") { await loadCollections() }
         // Again when a title is finished (Continue Watching changes with it) and on resume, for the
         // website's TMDB settings.
         .task(id: "\(store.currentSlot)-\(store.isPaired)-\(store.resumeCount)-\(store.continueWatching.map(\.contentId).joined(separator: ","))") {

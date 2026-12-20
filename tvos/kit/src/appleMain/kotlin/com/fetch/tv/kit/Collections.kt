@@ -66,3 +66,59 @@ internal fun orderCollections(collections: List<Collection>): List<Collection> =
  */
 internal fun addonAddress(url: String): String =
     url.trim().trimEnd('/').removeSuffix("/manifest.json").trimEnd('/').lowercase()
+
+/**
+ * A collection in the collections editor ([FetchKit.editableCollections]), in the website's
+ * order (the editor moves them; Home puts [pinned] ones first).
+ */
+class EditableCollection(val id: String, val title: String, val pinned: Boolean, val folders: List<EditableFolder>)
+
+/**
+ * A folder in the collections editor: its tile ([emoji]; [shape] is "poster", "landscape" or
+ * "square"), and its sources, each "Popular · Movie"-style [EditableSource].
+ */
+class EditableFolder(
+    val id: String,
+    val title: String,
+    val emoji: String?,
+    val shape: String,
+    val hideTitle: Boolean,
+    val sources: List<EditableSource>
+)
+
+/** A folder source: what it is ([title]) and where its titles come from ([kind]). */
+class EditableSource(val title: String, val kind: String)
+
+/** An installed addon's catalog a folder can take titles from ([FetchKit.addCatalogSource]). */
+class CatalogChoice(val addonId: String, val addonName: String, val type: String, val catalogId: String, val name: String, val typeLabel: String)
+
+/**
+ * A TMDB source a folder can take titles from, found by name ([FetchKit.searchTmdbSources]):
+ * [kind] is "collection", "company" or "person".
+ */
+class TmdbSourceHit(val kind: String, val id: Int, val name: String, val subtitle: String?, val image: String?)
+
+internal fun Collection.toEditable(addons: List<Addon>) = EditableCollection(
+    id, title, pinToTop,
+    folders.map { folder ->
+        EditableFolder(
+            id = folder.id,
+            title = folder.title,
+            emoji = folder.coverEmoji,
+            shape = when (folder.tileShape) {
+                PosterShape.POSTER -> "poster"
+                PosterShape.LANDSCAPE -> "landscape"
+                else -> "square"
+            },
+            hideTitle = folder.hideTitle,
+            sources = folder.sources.map { source -> CollectionSources.label(source, addons).let { (title, kind) -> EditableSource(title, kind) } }
+        )
+    }
+)
+
+/** "poster", "landscape" or "square" as the folder's tile shape. */
+internal fun tileShapeOf(name: String): PosterShape = when (name.lowercase()) {
+    "poster" -> PosterShape.POSTER
+    "landscape" -> PosterShape.LANDSCAPE
+    else -> PosterShape.SQUARE
+}

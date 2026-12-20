@@ -751,6 +751,7 @@ struct MPVPlayer: View {
                     if let status = sleepTimer.status {
                         Text(status).font(.caption).foregroundStyle(.secondary)
                     }
+                    SkipMarkerRows(extras: extras)
                 }
                 .padding(.vertical, 8)
             }

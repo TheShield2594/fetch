@@ -175,6 +175,20 @@ extension FetchKit {
         try await bridge { completion in self.playbackExtras(contentId: contentId, videoId: videoId, completion: completion) }
     }
 
+    /// Sends the marker recorded with the player's Mark button to IntroDB; true once it took it.
+    func submitMarker(contentId: String, videoId: String, start: Double, end: Double) async throws -> Bool {
+        let sent: KotlinBoolean = try await bridge { completion in
+            self.submitSkipMarker(contentId: contentId, videoId: videoId, startSec: start, endSec: end, completion: completion)
+        }
+        return sent.boolValue
+    }
+
+    /// Reports the Skip button's marker as wrong (`PlaybackMoment.buttonReportId`); true once AniSkip took it.
+    func reportMarker(_ reportId: String) async throws -> Bool {
+        let reported: KotlinBoolean = try await bridge { completion in self.reportSkipMarker(reportId: reportId, completion: completion) }
+        return reported.boolValue
+    }
+
     /// How to play a YouTube trailer in Apple's player, or why it can't be (in `error`).
     func loadTrailer(ytId: String, language: String, region: String) async throws -> TrailerSummary {
         try await bridge { completion in self.trailer(ytId: ytId, language: language, region: region, completion: completion) }

@@ -172,6 +172,7 @@
   "Remove %@": "Button; %@ is a media server's name",
   "Remove %@?": "Alert title; %@ is a media server's name",
   "Remove from Continue Watching": "",
+  "Report wrong marker": "Button in the player's audio and subtitles panel, under Skip markers: tells AniSkip the intro or ending times on screen are wrong",
   "Review": "Tag on a Trakt comment that is a review",
   "Rows turned off stay off Home on every device of this profile, and on the Fetch website.": "Footer under the Home rows list; Fetch is the app's name",
   "Scan the code with your phone, sign in to AniList and approve Fetch.": "Step 1",

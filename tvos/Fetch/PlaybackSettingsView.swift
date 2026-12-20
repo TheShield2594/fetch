@@ -20,6 +20,10 @@ struct PlaybackSettingsView: View {
             } footer: {
                 Text("Use introdb.app to detect intros and recaps.")
             }
+            // This Apple TV's IntroDB server and key, under the skip settings as on the Android TV.
+            Section {
+                SkipMarkerSettingsLink()
+            }
             Section {
                 Toggle("Intro / Opening", isOn: bind(\.autoSkipIntro))
                 Toggle("Recap", isOn: bind(\.autoSkipRecap))

@@ -33,6 +33,15 @@ private suspend fun HttpTransport.json(request: HttpRequest): JsonElement? = try
     null
 }
 
+/** Whether [request] was answered with a success; false when it failed or wasn't reached. */
+private suspend fun HttpTransport.sent(request: HttpRequest): Boolean = try {
+    execute(request).isSuccessful
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    false
+}
+
 private fun base(url: String) = if (url.endsWith("/")) url else "$url/"
 
 internal fun isImdbId(id: String?): Boolean = id != null && id.length > 2 && id.startsWith("tt") && id.drop(2).all { it in '0'..'9' }
@@ -41,8 +50,11 @@ internal fun isImdbId(id: String?): Boolean = id != null && id.length > 2 && id.
  * IntroDB (https://introdb.app), the source of intro, recap and credits times for anything with
  * an IMDb id, as on the other apps.
  */
-class IntroDbSegments(private val http: HttpTransport, baseUrl: String = DEFAULT_URL) {
-    private val base = base(baseUrl)
+class IntroDbSegments(private val http: HttpTransport, private val baseUrlOf: () -> String) {
+    constructor(http: HttpTransport, baseUrl: String = DEFAULT_URL) : this(http, { baseUrl })
+
+    /** The server asked now: a different one set in Settings applies to the next request. */
+    private val base: String get() = base(baseUrlOf())
 
     /**
      * The known segments; empty when IntroDB has none or can't be reached. An episode has intro,
@@ -62,6 +74,30 @@ class IntroDbSegments(private val http: HttpTransport, baseUrl: String = DEFAULT
         } else {
             SkipSegment.movieSegments(body["outro"].segment(SkipSegmentKind.MOVIE_CREDITS), body["post_credits"].segment(SkipSegmentKind.POST_CREDITS))
         }
+    }
+
+    /**
+     * Sends a marker you recorded to IntroDB's `submit` endpoint with your API key, as the Android
+     * TV's SkipIntroRepository.submitMarker. False when IntroDB refused it, wasn't reached, or
+     * has no such segment type for the title ([SkipMarkerRules.submissionType]).
+     */
+    suspend fun submit(apiKey: String, target: SkipMarkerTarget, kind: SkipSegmentKind, startSec: Double, endSec: Double): Boolean {
+        val key = apiKey.trim()
+        if (key.isEmpty() || !isImdbId(target.imdbId) || !startSec.isFinite() || !endSec.isFinite() || startSec < 0 || endSec <= startSec) return false
+        val segmentType = SkipMarkerRules.submissionType(kind, target.isMovie) ?: return false
+        val body = buildJsonObject {
+            put("segment_type", segmentType)
+            put("imdb_id", target.imdbId)
+            if (target.isMovie) {
+                put("is_movie", true)
+            } else {
+                put("season", target.season)
+                put("episode", target.episode)
+            }
+            put("start_sec", startSec)
+            put("end_sec", endSec)
+        }.toString()
+        return http.sent(HttpRequest("POST", "${base}submit", mapOf("X-API-Key" to key, "Accept" to "application/json"), body))
     }
 
     private fun JsonElement?.segment(kind: SkipSegmentKind): SkipSegment? {
@@ -96,6 +132,14 @@ class AniSkipSegments(private val http: HttpTransport, baseUrl: String = DEFAULT
             if (start < 0 || end <= start) return@mapNotNull null
             SkipSegment(kind, start, end, PROVIDER, sourceId = result["skipId"].str())
         }
+    }
+
+    /** Reports the segment AniSkip gave [skipId] as wrong: a downvote, the Android TV's report. */
+    suspend fun reportWrong(skipId: String): Boolean {
+        // AniSkip's ids are UUIDs; anything else isn't put into the address.
+        if (skipId.isBlank() || !skipId.all { it.isLetterOrDigit() || it == '-' }) return false
+        val body = buildJsonObject { put("voteType", "downvote") }.toString()
+        return http.sent(HttpRequest("POST", "${base}skip-times/$skipId/votes", mapOf("Accept" to "application/json"), body))
     }
 
     companion object {

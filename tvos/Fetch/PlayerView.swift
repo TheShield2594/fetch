@@ -244,6 +244,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                     alert.addAction(UIAlertAction(title: tr("OK"), style: .default))
                     controller.present(alert, animated: true)
                 }
+                // How a marker report or submission went, as Apple's player draws no notes.
+                extras.announce = { [weak controller] text in
+                    guard let controller, controller.presentedViewController == nil else { return }
+                    let alert = UIAlertController(title: text, message: nil, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: tr("OK"), style: .default))
+                    controller.present(alert, animated: true)
+                }
                 extras.objectWillChange.merge(with: SleepTimer.shared.objectWillChange)
                     .receive(on: DispatchQueue.main)
                     .sink { [weak controller] _ in
@@ -286,6 +293,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             if let sources = sourcesMenu(extras, on: controller) { menus.append(sources) }
             if let episodes = episodesMenu(extras) { menus.append(episodes) }
             if let queue = queueMenu(extras) { menus.append(queue) }
+            if let markers = SkipMarkerMenu.make(extras) { menus.append(markers) }
             menus.append(menu)
             controller.transportBarCustomMenuItems = menus
         }

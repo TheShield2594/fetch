@@ -134,6 +134,8 @@ import com.fetch.tv.data.skip.AniSkipSegments
 import com.fetch.tv.data.skip.AnimeSkipSegments
 import com.fetch.tv.data.skip.IntroDbSegments
 import com.fetch.tv.data.skip.PlaybackExtras
+import com.fetch.tv.data.skip.SkipMarkerRules
+import com.fetch.tv.data.skip.SkipMarkerTarget
 import com.fetch.tv.data.skip.SkipSegmentSources
 import com.fetch.tv.data.mal.MalClient
 import com.fetch.tv.data.mdblist.MdbListAccountClient
@@ -341,7 +343,10 @@ class FetchKit internal constructor(
     private val animeLookup = AnimeEntryLookup(aniListClient, simklAnimeIds)
 
     /** Intro, recap and credits times for the player: IntroDB, and for anime Anime-Skip and AniSkip. */
-    private val skipSources = SkipSegmentSources(IntroDbSegments(http), AniSkipSegments(http), AnimeSkipSegments(http), simklAnimeIds)
+    /** The Keychain, for this Apple TV's own keys (the IntroDB server and API key). */
+    private val deviceSecrets: DeviceSecrets = secrets
+
+    private val skipSources = SkipSegmentSources(IntroDbSegments(http) { introDbServer() }, AniSkipSegments(http), AnimeSkipSegments(http), simklAnimeIds)
 
     private val aniList = AniListLink(
         aniListClient,
@@ -3154,6 +3159,73 @@ class FetchKit internal constructor(
         PlaybackExtrasSession(PlaybackExtras(segments, settings, hasNext = hasNext, isMovie = isMovie), hasNext, isMovie)
     }
 
+    // --- Skip markers (#1634): this Apple TV's IntroDB server and key, marking and reporting ---
+
+    /** The IntroDB server markers are read from and sent to: the one set in [setIntroDbServer], else the public one. */
+    private fun introDbServer(): String =
+        deviceSecrets.read(INTRODB_SERVER_SECRET)?.let(SkipMarkerRules::normalizeServer) ?: IntroDbSegments.DEFAULT_URL
+
+    private fun introDbApiKey(): String? = deviceSecrets.read(INTRODB_API_KEY_SECRET)?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Settings › Playback's Skip markers: the IntroDB server set on this Apple TV and whether it has a key. */
+    fun skipMarkerSettings(): SkipMarkerSettingsSummary = SkipMarkerSettingsSummary(
+        server = deviceSecrets.read(INTRODB_SERVER_SECRET)?.let(SkipMarkerRules::normalizeServer).orEmpty(),
+        hasApiKey = introDbApiKey() != null,
+    )
+
+    /**
+     * Sets the IntroDB server for this Apple TV; empty goes back to the public one. False (and
+     * nothing changes) for anything that isn't an http or https address.
+     */
+    fun setIntroDbServer(server: String): Boolean {
+        val trimmed = server.trim()
+        val normalized = if (trimmed.isEmpty()) null else SkipMarkerRules.normalizeServer(trimmed) ?: return false
+        if (normalized != deviceSecrets.read(INTRODB_SERVER_SECRET)) {
+            deviceSecrets.write(INTRODB_SERVER_SECRET, normalized)
+            // Markers already read came from the old server.
+            skipSources.forgetAll()
+        }
+        return true
+    }
+
+    /** Keeps this Apple TV's IntroDB API key in the Keychain; empty removes it. */
+    fun setIntroDbApiKey(key: String) {
+        deviceSecrets.write(INTRODB_API_KEY_SECRET, key.trim().takeIf { it.isNotEmpty() })
+    }
+
+    /**
+     * Whether the player's Mark button shows for [videoId], as on the Android TV: only with an
+     * IntroDB API key and an IMDb id for the title (and, for an episode, its season and number).
+     * Needs the title's page opened through [meta]; null when it can't mark.
+     */
+    fun skipMarking(contentId: String, videoId: String): SkipMarkingSummary? {
+        if (introDbApiKey() == null) return null
+        return skipMarkerTarget(contentId, videoId)?.let { SkipMarkingSummary(it.isMovie) }
+    }
+
+    private fun skipMarkerTarget(contentId: String, videoId: String): SkipMarkerTarget? {
+        val meta = metas[contentId] ?: return null
+        val video = meta.videos.firstOrNull { it.id == videoId }
+        val isMovie = meta.rawType == "movie" || video?.episode == null
+        return SkipMarkerRules.target(contentId, videoId, meta.imdbId, isMovie, video?.season, video?.episode)
+    }
+
+    /**
+     * Sends the marker recorded with the Mark button, from [startSec] to [endSec], to IntroDB:
+     * an episode's intro or a movie's end credits. True once IntroDB took it (the title's markers
+     * are read again next time); false without a key or when IntroDB refused it.
+     */
+    fun submitSkipMarker(contentId: String, videoId: String, startSec: Double, endSec: Double, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val key = introDbApiKey() ?: return@run false
+        val target = skipMarkerTarget(contentId, videoId) ?: return@run false
+        skipSources.submitMarker(key, contentId, target, SkipMarkerRules.markedKind(target.isMovie), startSec, endSec)
+    }
+
+    /** Reports the Skip button's marker as wrong ([PlaybackMoment.buttonReportId]); true once AniSkip took it. */
+    fun reportSkipMarker(reportId: String, completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        reportId.isNotBlank() && skipSources.reportWrongAniSkip(reportId)
+    }
+
     /**
      * The profile's subtitle choices for one playback, synced from the website (the Android TV's
      * defaults while unpaired). [deviceLanguage]: this Apple TV's language, for "Same as the TV".
@@ -5634,6 +5706,10 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** This Apple TV's IntroDB server and API key, in the Keychain (device-wide, as on the Android TV). */
+        const val INTRODB_SERVER_SECRET = "introdb.server"
+        const val INTRODB_API_KEY_SECRET = "introdb.apiKey"
 
         /** How long a title page or Home waits for TMDB's details before showing the addon's. */
         const val TMDB_ENRICH_TIMEOUT_MS = 6_000L

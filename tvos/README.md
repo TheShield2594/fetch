@@ -446,6 +446,15 @@ In both players:
   chapters named like an intro, recap or credits, as the Android TV does. The button hides
   itself after a while and comes back with the controls. The skip settings come from the website: whether the button shows, and what is
   skipped without asking.
+- **Skip markers**, as on the Android TV. While an AniSkip marker is on screen, **Report wrong
+  marker** tells AniSkip its times are wrong (a downvote) and puts its Skip button away. With an
+  IntroDB API key (**Settings › Playback › Skip markers**, kept on this Apple TV in the Keychain,
+  with the IntroDB server to use), **Mark intro start** records where an episode's intro starts
+  (a movie's end credits), a second press where it ends, and sends it to IntroDB; the title's
+  markers are read again next time. It needs an IMDb id for the title. Both are under **Skip
+  markers** in mpv's audio and subtitles panel (Down), and in Apple's player's transport bar menu.
+  Anime-Skip's timestamps aren't edited here, nor on the Android TV: Anime-Skip has its own
+  editor on its website.
 - **Up Next.** Near the end of an episode a card shows the next one, when the credits start or
   at the threshold set on the website (a percentage, or minutes before the end). With autoplay
   on, its countdown starts the next episode, from the same release when the addon groups its

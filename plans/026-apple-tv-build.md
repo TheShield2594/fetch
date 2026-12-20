@@ -938,8 +938,13 @@ it, and a suggested order. It adds "Open in Infuse/VLC" as a first quick win.
 - Stats (done: the website's `watch/stats`, `watch/stats/detailed` and `watch/stats/year/:year`
   in the shared `FetchWebsiteApi`; badges and month comparison in shared `WebsiteStatsRules`, from
   the Android TV's `StatsPresentation.kt`; `FetchKit.stats`/`yearInReview`; `StatsView.swift`,
-  opened from Library). Not yet: stats worked out on the device for a profile that isn't on the
-  website (the Android TV's `LocalStatsSource`).
+  opened from Library). For a profile that isn't on the website (#1637), worked out on the
+  device as the Android TV's `LocalStatsSource` does: the shared `LocalWatchStats` (its rules,
+  ported to kotlinx-datetime), from the profile's Trakt (`TraktClient.watchedHistory`, with
+  genres, runtime and rating), Simkl or MDBList watched list, or with none of them what this
+  Apple TV keeps (`LocalWatchHistories.fromProgress`: every video watched to the end, dated where
+  `progress.json` still says when; the rest count in the totals only, and the screen says so).
+  Titles without genres are looked up on TMDB when there is a key.
 - Not possible on tvOS for a sideloaded app: system-wide search integration (Android TV global
   search).
 

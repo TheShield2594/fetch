@@ -21,6 +21,8 @@ import com.fetch.tv.data.remote.dto.trakt.TraktUserSettingsResponseDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedMovieItemDto
 import com.fetch.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
 import com.fetch.tv.data.remote.dto.trakt.traktJson
+import com.fetch.tv.data.stats.LocalWatchHistories
+import com.fetch.tv.data.stats.LocalWatchHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.serializer
@@ -194,6 +196,19 @@ class TraktClient(
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, sets) -> sets.flatten().toSet() }
         return RemoteWatched(movies, episodes, watchedAt, showTitles)
+    }
+
+    /**
+     * Everything Trakt has as watched, for stats worked out on the device: each movie and each
+     * episode with the last time it was watched, and each title's genres, runtime, community
+     * rating and poster (`extended=full,images`).
+     */
+    suspend fun watchedHistory(tokens: TrackingTokens): LocalWatchHistory {
+        val movies = get("sync/watched/movies?extended=full,images", tokens).requireOk(SERVICE, "watched movies")
+            .decodeTraktSnapshot<TraktWatchedMovieItemDto>()
+        val shows = get("sync/watched/shows?extended=full,images", tokens).requireOk(SERVICE, "watched shows")
+            .decodeTraktSnapshot<TraktWatchedShowItemDto>()
+        return LocalWatchHistories.fromTrakt(movies, shows, { it.traktImageUrl() }, ::parseIsoEpochMs)
     }
 
     /**

@@ -30,8 +30,9 @@ class GenreSummary(val name: String, val count: Int)
 class RatedTitleSummary(val id: String, val type: String, val name: String, val poster: String?, val rating: String?)
 
 /**
- * The profile's watch statistics from the Fetch website, as the Android TV's Stats screen shows
- * them. [monthChange] and [monthChangePercent] compare this month with the last: [hasMonthChange]
+ * The profile's watch statistics, as the Android TV's Stats screen shows them: the Fetch
+ * website's ([fromWebsite]), or worked out on this Apple TV from the profile's watch history.
+ * [monthChange] and [monthChangePercent] compare this month with the last: [hasMonthChange]
  * false when there aren't two months, [monthChangePercent] -1 when last month had none.
  */
 class StatsSummary(
@@ -50,7 +51,13 @@ class StatsSummary(
     val genres: List<GenreSummary>,
     val topRated: List<RatedTitleSummary>,
     /** The years the year in review offers, this one first. */
-    val years: List<Int>
+    val years: List<Int>,
+    /** False when worked out on this Apple TV from the watch history, for a profile the website doesn't have. */
+    val fromWebsite: Boolean,
+    /** Worked out here: genres and ratings cover only the most recently watched titles. */
+    val detailsPartial: Boolean,
+    /** Worked out here: some of what was watched has no date, so it counts in the totals but not by day. */
+    val datesPartial: Boolean
 ) {
     val isEmpty: Boolean get() = movies == 0 && episodes == 0
 }
@@ -87,7 +94,15 @@ private fun WebsiteRatedTitle.toSummary(stars: Boolean) = RatedTitleSummary(
     rating = rating?.let { if (stars) WebsiteStatsRules.formatStars(it) else WebsiteStatsRules.formatTenPointRating(it) }
 )
 
-internal fun statsSummary(totals: WebsiteWatchStats, detailed: WebsiteDetailedStats, currentYear: Int, allowed: (WebsiteRatedTitle) -> Boolean): StatsSummary {
+internal fun statsSummary(
+    totals: WebsiteWatchStats,
+    detailed: WebsiteDetailedStats,
+    currentYear: Int,
+    allowed: (WebsiteRatedTitle) -> Boolean,
+    fromWebsite: Boolean = true,
+    detailsPartial: Boolean = false,
+    datesPartial: Boolean = false
+): StatsSummary {
     val badges = WebsiteStatsRules.badges(totals.totalMovies, totals.totalEpisodes, detailed.longestStreak)
     val change = WebsiteStatsRules.monthOverMonth(detailed.monthly)
     return StatsSummary(
@@ -109,7 +124,10 @@ internal fun statsSummary(totals: WebsiteWatchStats, detailed: WebsiteDetailedSt
         monthChangePercent = change?.percent ?: -1,
         genres = detailed.genreDistribution.filter { it.genre.isNotBlank() && it.count > 0 }.map { it.toSummary() },
         topRated = detailed.topRated.filter(allowed).map { it.toSummary(stars = false) },
-        years = WebsiteStatsRules.yearOptions(currentYear)
+        years = WebsiteStatsRules.yearOptions(currentYear),
+        fromWebsite = fromWebsite,
+        detailsPartial = detailsPartial,
+        datesPartial = datesPartial
     )
 }
 

@@ -1,8 +1,10 @@
 import FetchShared
 import SwiftUI
 
-/// The profile's watch statistics as the Fetch website works them out, as on the Android TV:
-/// totals, streaks, badges, the last twelve months, genres, top-rated titles and a year in review.
+/// The profile's watch statistics, as on the Android TV: totals, streaks, badges, the last twelve
+/// months, genres, top-rated titles and a year in review. The Fetch website's for a profile it
+/// has; for any other, worked out on this Apple TV from the profile's watch history (its Trakt,
+/// Simkl or MDBList, or what this Apple TV keeps).
 struct StatsView: View {
     @EnvironmentObject private var store: AddonStore
     @State private var stats: StatsSummary?
@@ -15,10 +17,12 @@ struct StatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
-                Text("From the Fetch website").font(.caption).foregroundStyle(.secondary)
-                if !store.isPaired {
-                    notPaired
-                } else if loading && stats == nil {
+                if let stats {
+                    Text(stats.fromWebsite ? tr("From the Fetch website") : tr("From your watch history"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if loading && stats == nil {
                     ProgressView().frame(maxWidth: .infinity).padding(60)
                 } else if let error, stats == nil {
                     MessageView(message: error) { Task { await load() } }
@@ -30,6 +34,7 @@ struct StatsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     } else {
+                        if !stats.fromWebsite { historyNote(stats) }
                         content(stats)
                     }
                 }
@@ -40,12 +45,14 @@ struct StatsView: View {
         .task(id: "\(store.currentSlot)-\(store.isPaired)") { await load() }
     }
 
-    private var notPaired: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Your stats live on the Fetch website").font(.headline)
-            Text("Sign this TV in to the Fetch website under Settings › Account to see it here. The website keeps your watch history and works this out from it.")
-                .foregroundStyle(.secondary)
-        }
+    /// What figures worked out on this Apple TV can and can't count, as the Android TV says it.
+    private func historyNote(_ stats: StatsSummary) -> some View {
+        var notes = [tr("Built from your watch history. Each movie and episode counts once, on the day you last watched it.")]
+        if stats.detailsPartial { notes.append(tr("Genres and ratings cover your 300 most recently watched titles.")) }
+        if stats.datesPartial { notes.append(tr("Some of it has no date on this Apple TV, so it counts in the totals but not by day.")) }
+        return Text(verbatim: notes.joined(separator: " "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
@@ -209,10 +216,6 @@ struct StatsView: View {
     // MARK: - Loading
 
     private func load() async {
-        guard store.isPaired else {
-            stats = nil
-            return
-        }
         loading = true
         error = nil
         defer { loading = false }
@@ -224,7 +227,10 @@ struct StatsView: View {
         } catch is CancellationError {
             return
         } catch {
-            self.error = tr("Couldn’t load your stats from the Fetch website.")
+            // Read from the website only for a profile it has; otherwise from the watch history.
+            self.error = store.kit.statsFromWebsite
+                ? tr("Couldn’t load your stats from the Fetch website.")
+                : tr("Couldn’t read your watch history.")
         }
     }
 

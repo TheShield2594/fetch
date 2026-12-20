@@ -30,7 +30,7 @@ final class CollectionsEditorModel: ObservableObject {
     }
 
     /// Saves one change; Home reads the collections again once it's on the website.
-    func save(_ start: @escaping (@escaping ([EditableCollection]?, String?) -> Void) -> FetchRequest) {
+    func save(_ start: @escaping (@escaping ([EditableCollection]?, String?) -> Void) -> FetchShared.FetchRequest) {
         busy = true
         Task {
             do {
@@ -95,12 +95,7 @@ struct CollectionsEditorView: View {
                             }
                         }
                         .contextMenu {
-                            Button(collection.pinned ? tr("Unpin") : tr("Pin above catalogs")) {
-                                model.save { done in model.kit.pinCollection(id: collection.id, pinned: !collection.pinned, completion: done) }
-                            }
-                            Button("Move up") { model.save { done in model.kit.moveCollection(id: collection.id, by: -1, completion: done) } }
-                            Button("Move down") { model.save { done in model.kit.moveCollection(id: collection.id, by: 1, completion: done) } }
-                            Button("Delete", role: .destructive) { deleting = collection }
+                            rowMenu(collection)
                         }
                     }
                 } footer: {
@@ -129,6 +124,23 @@ struct CollectionsEditorView: View {
         } message: {
             Text(tr("This will permanently delete \"%@\". This cannot be undone.", deleting?.title ?? ""))
         }
+    }
+
+    @ViewBuilder
+    private func rowMenu(_ collection: EditableCollection) -> some View {
+        let id: String = collection.id
+        let pinned: Bool = collection.pinned
+        let model: CollectionsEditorModel = self.model
+        Button(pinned ? tr("Unpin") : tr("Pin above catalogs")) {
+            model.save { done in model.kit.pinCollection(id: id, pinned: !pinned, completion: done) }
+        }
+        Button("Move up") {
+            model.save { done in model.kit.moveCollection(id: id, by: -1, completion: done) }
+        }
+        Button("Move down") {
+            model.save { done in model.kit.moveCollection(id: id, by: 1, completion: done) }
+        }
+        Button("Delete", role: .destructive) { deleting = collection }
     }
 
     private func summary(_ collection: EditableCollection) -> String {

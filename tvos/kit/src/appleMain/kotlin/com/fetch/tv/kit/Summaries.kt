@@ -162,10 +162,22 @@ class MetaDetail(
     /** Its age rating ("PG-13", "TV-MA"), as the addon gave it; null when it gave none. */
     val ageRating: String? = null,
     /** Its full release date (yyyy-MM-dd...), when the addon gave one. */
-    val released: String? = null
+    val released: String? = null,
+    /** Its production companies, when known (TMDB's with `tmdb_use_productions`). */
+    val studios: List<String> = emptyList(),
+    /** A show's networks, when known (TMDB's with `tmdb_use_networks`). */
+    val networks: List<String> = emptyList(),
+    /** Home's hero: TMDB's title, plot and artwork replace the card's ([FetchKit.homeMeta]). */
+    val fromTmdb: Boolean = false
 ) {
     val isSeries: Boolean get() = seasons.isNotEmpty()
 }
+
+/**
+ * The movie collection a title belongs to on TMDB ([FetchKit.titleCollection]): its [name] and
+ * films in release order; [current] is the open title's place among them, -1 when not listed.
+ */
+class TitleCollectionSummary(val name: String, val titles: List<MetaSummary>, val current: Int)
 
 /** A trailer to play ([url], an HLS manifest when [isHls]), or [error], why not, worded for the screen. */
 class TrailerSummary(val url: String?, val isHls: Boolean, val error: String?)

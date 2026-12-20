@@ -27,6 +27,8 @@ struct DetailView: View {
     /// Where it is on Trakt: the watchlist and each list. Nil until read, or without Trakt.
     @State private var membership: ListMembership?
     @State private var related: [MetaSummary] = []
+    /// The movie collection the title belongs to on TMDB, when the profile uses TMDB's collections.
+    @State private var collection: TitleCollectionSummary?
     @State private var comments: [TraktCommentSummary] = []
     /// Where it is on MDBList: the watchlist and each of the profile's own lists.
     @State private var mdbListMembership: ListMembership?
@@ -241,6 +243,9 @@ struct DetailView: View {
                 if let overview = meta.overview {
                     Text(overview).frame(maxWidth: 1100, alignment: .leading).lineLimit(6)
                 }
+                if let madeBy = madeBy(meta) {
+                    Text(verbatim: madeBy).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
                 actions(meta)
                 if let line = bestMatchLine(meta) {
                     Text(line).font(.callout).foregroundStyle(.secondary)
@@ -265,6 +270,17 @@ struct DetailView: View {
                             .frame(width: 200)
                         }
                         .buttonStyle(.borderless)
+                    }
+                }
+                if let collection, !collection.titles.isEmpty {
+                    PosterRow(title: collection.name, items: collection.titles) { item in
+                        VStack(alignment: .leading, spacing: 10) {
+                            NavigationLink(value: Route.detail(type: item.type, id: item.id, name: item.name)) {
+                                PosterLabel(name: item.name, poster: item.poster, fallback: item.posterFallback)
+                            }
+                            .buttonStyle(.card)
+                            Text(item.name).font(.caption).lineLimit(1).frame(width: 220, alignment: .leading)
+                        }
                     }
                 }
                 let suggested = visibleRelated
@@ -310,6 +326,15 @@ struct DetailView: View {
         if store.layout.imdbRatings, let rating = meta.imdbRating { parts.append("IMDb \(rating)") }
         parts.append(contentsOf: meta.genres.prefix(3))
         return parts.joined(separator: " · ")
+    }
+
+    /// "Network: HBO · Production: A24", when known (TMDB's networks and production companies,
+    /// as the profile's switches allow).
+    private func madeBy(_ meta: MetaDetail) -> String? {
+        var parts: [String] = []
+        if !meta.networks.isEmpty { parts.append(tr("Network") + ": " + meta.networks.prefix(3).joined(separator: ", ")) }
+        if !meta.studios.isEmpty { parts.append(tr("Production") + ": " + meta.studios.prefix(3).joined(separator: ", ")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The title's Continue Watching entry, for Play and Continue: never a Next Up episode that
@@ -639,6 +664,7 @@ struct DetailView: View {
     private func loadTrakt(_ meta: MetaDetail) async {
         // More like this from the profile's chosen source; TMDB's needs no IMDb id.
         related = (try? await store.kit.loadMoreLikeThis(meta)) ?? []
+        collection = try? await store.kit.loadTitleCollection(id: meta.id)
         guard meta.imdbId != nil else { return }
         if store.traktConnected {
             membership = try? await store.kit.loadTraktMembership(id: meta.id)

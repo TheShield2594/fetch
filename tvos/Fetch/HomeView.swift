@@ -165,7 +165,7 @@ struct HomeView: View {
     private func fillHero() async {
         guard let shown = hero, !shown.filled else { return }
         try? await Task.sleep(nanoseconds: 400_000_000)
-        guard !Task.isCancelled, let meta = try? await store.kit.loadMeta(type: shown.type, id: shown.id) else { return }
+        guard !Task.isCancelled, let meta = try? await store.kit.loadHomeMeta(type: shown.type, id: shown.id) else { return }
         guard hero?.key == shown.key else { return }
         hero?.fill(from: meta)
         guard store.kit.mdbListRatingsOnHero, let ratings = try? await store.kit.loadRatings(meta),

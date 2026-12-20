@@ -46,10 +46,24 @@ struct HeroTitle: Equatable {
         facts = item.shuffle && item.upNext ? tr("Shuffle") : item.label
     }
 
-    /// The page's details, keeping what the card already had.
+    /// The page's details, keeping what the card already had; TMDB's, when the profile uses TMDB
+    /// on Home, take the card's place.
     mutating func fill(from meta: MetaDetail) {
         filled = true
         ageRating = meta.ageRating
+        if meta.fromTmdb {
+            name = meta.name
+            background = meta.background ?? background
+            logo = meta.logo ?? logo
+            description = meta.overview ?? description
+            released = released ?? meta.released
+            // A Continue Watching card's facts say where it is; a catalog title's are TMDB's.
+            if releaseInfo != nil || facts.isEmpty {
+                facts = Self.facts(releaseInfo: meta.releaseInfo, runtime: meta.runtime, genres: meta.genres, imdbRating: meta.imdbRating)
+                releaseInfo = meta.releaseInfo
+            }
+            return
+        }
         background = background ?? meta.background
         logo = logo ?? meta.logo
         description = description ?? meta.overview

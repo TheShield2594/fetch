@@ -64,6 +64,22 @@ extension FetchKit {
         try await bridge { completion in self.meta(type: type, id: id, completion: completion) }
     }
 
+    /// Home's hero details: with TMDB's when the profile uses TMDB on Home.
+    func loadHomeMeta(type: String, id: String) async throws -> MetaDetail {
+        try await bridge { completion in self.homeMeta(type: type, id: id, completion: completion) }
+    }
+
+    /// The TMDB movie collection of a title page opened through `loadMeta`; throws when it has none.
+    func loadTitleCollection(id: String) async throws -> TitleCollectionSummary {
+        try await bridge { completion in self.titleCollection(id: id, completion: completion) }
+    }
+
+    /// Looks up TMDB's art for Continue Watching; true when there is new art to show.
+    func enrichWatching() async throws -> Bool {
+        let changed: KotlinBoolean = try await bridge { completion in self.enrichContinueWatching(completion: completion) }
+        return changed.boolValue
+    }
+
     func loadAddons() async throws -> [AddonSummary] {
         try await bridge { completion in self.loadAddons(completion: completion) }
     }

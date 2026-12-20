@@ -536,6 +536,25 @@ final class AddonStore: ObservableObject {
         }
         continueWatching = kit.continueWatching()
         upcoming = kit.upcomingEpisodes()
+        enrichWatching()
+    }
+
+    /// The lookup of TMDB's art for Continue Watching, while one runs.
+    private var enrichingWatching: Task<Void, Never>?
+
+    /// TMDB's art and episode titles on Continue Watching, when the profile uses them: shown once
+    /// they come (cards already looked up come at once from the kit).
+    private func enrichWatching() {
+        guard enrichingWatching == nil, !continueWatching.isEmpty || !upcoming.isEmpty else { return }
+        enrichingWatching = Task { [weak self] in
+            guard let self else { return }
+            let changed = (try? await kit.enrichWatching()) ?? false
+            enrichingWatching = nil
+            if changed {
+                continueWatching = kit.continueWatching()
+                upcoming = kit.upcomingEpisodes()
+            }
+        }
     }
 
     func hide(_ item: ProgressSummary) {

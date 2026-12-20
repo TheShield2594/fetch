@@ -63,6 +63,11 @@ import com.fetch.tv.data.tmdb.DiscoverRules
 import com.fetch.tv.data.tmdb.SyncedTmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbDiscover
 import com.fetch.tv.data.tmdb.TmdbTrailers
+import com.fetch.tv.data.tmdb.TmdbEnrichment
+import com.fetch.tv.data.tmdb.TmdbMetadata
+import com.fetch.tv.data.tmdb.TmdbTitle
+import com.fetch.tv.core.sync.SyncedTmdbSettings
+import com.fetch.tv.domain.model.TmdbSettings
 import com.fetch.tv.data.tmdb.SyncedTmdbTrailers
 import com.fetch.tv.core.parental.KidsScreenTimeStatus
 import com.fetch.tv.data.youtube.HeroTrailer
@@ -2320,8 +2325,149 @@ class FetchKit internal constructor(
 
     /** The detail page for [id], from the first addon that has it, or from its media server for a title only there. */
     fun meta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
-        loadMeta(type, id).toDetail(progress.watched.toSet())
+        val meta = withTmdb(loadMeta(type, id))
+        tmdbMetas[meta.id] = meta
+        meta.toDetail(progress.watched.toSet())
     }
+
+    /**
+     * Home's hero details for [id]: the addon's, with TMDB's title, plot, artwork and runtime
+     * when the profile uses TMDB on Home (`tmdb_modern_home_enabled`), then [MetaDetail.fromTmdb].
+     */
+    fun homeMeta(type: String, id: String, completion: (MetaDetail?, String?) -> Unit): FetchRequest = run(completion) {
+        val meta = loadMeta(type, id)
+        val settings = tmdbSettings()
+        val title = if (settings.modernHomeEnabled) tmdbTitleOf(meta, settings) else null
+        val shown = TmdbEnrichment.home(meta, title, settings)
+        shown.toDetail(progress.watched.toSet(), fromTmdb = shown !== meta)
+    }
+
+    // --- TMDB enrichment (the profile's synced `tmdb_settings`) ---
+
+    private val tmdbMetadata = TmdbMetadata(http, { account.providerKey(currentSlot, FetchProviderKeys.TMDB) })
+
+    /**
+     * Title pages as shown, with TMDB's details: only for display. Playback, marks and
+     * progress keep the addon's ([metas]), so what syncs is what the addon named it.
+     */
+    private val tmdbMetas = HashMap<String, Meta>()
+
+    /** TMDB's movie collection of each title page opened, and the title's own TMDB id, by the title's id. */
+    private val tmdbCollections = HashMap<String, Pair<Int, Int>>()
+
+    /** The open profile's TMDB settings; TMDB off while unpaired, as the website holds the key. */
+    private fun tmdbSettings(): TmdbSettings =
+        if (account.isPaired) SyncedTmdbSettings.of(account.settings(currentSlot).settings) else TmdbSettings()
+
+    /** Runs a TMDB lookup, null when it fails or takes too long: the addon's details then stand. */
+    private suspend fun <T> tmdbOrNull(block: suspend () -> T?): T? = try {
+        withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun tmdbIdFor(id: String, imdbId: String?, series: Boolean): Int? =
+        tmdbMetadata.tmdbId(id, series) ?: imdbId?.takeIf { it != id }?.let { tmdbMetadata.tmdbId(it, series) }
+
+    private suspend fun tmdbTitleOf(meta: Meta, settings: TmdbSettings): TmdbTitle? {
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(meta.id)) return null
+        val series = TmdbCertifications.isSeries(meta.rawType)
+        return tmdbOrNull {
+            tmdbIdFor(meta.id, meta.imdbId, series)?.let { tmdbMetadata.title(it, series, settings.language) }
+        }
+    }
+
+    /** [meta] with TMDB's details as the profile's switches allow ([TmdbEnrichment.detail]). */
+    private suspend fun withTmdb(meta: Meta): Meta {
+        val settings = tmdbSettings()
+        if (!settings.enabled || !tmdbMetadata.isConfigured || ServerItemRef.isServerId(meta.id)) return meta
+        val series = TmdbCertifications.isSeries(meta.rawType)
+        val found = tmdbOrNull {
+            val tmdbId = tmdbIdFor(meta.id, meta.imdbId, series) ?: return@tmdbOrNull null
+            coroutineScope {
+                val title = async { tmdbMetadata.title(tmdbId, series, settings.language) }
+                val episodes = if (series && settings.useEpisodes) async {
+                    tmdbMetadata.episodes(tmdbId, meta.videos.mapNotNull { it.season }, settings.language)
+                } else null
+                title.await() to (episodes?.await() ?: emptyMap())
+            }
+        } ?: return meta
+        val (title, episodes) = found
+        val collection = title?.collectionId
+        if (collection != null) tmdbCollections[meta.id] = collection to title.tmdbId else tmdbCollections.remove(meta.id)
+        return TmdbEnrichment.detail(meta, title, episodes, settings)
+    }
+
+    /**
+     * The movie collection [id]'s title page belongs to on TMDB ("The Lord of the Rings
+     * Collection"), its films in release order, when the profile uses TMDB's collections
+     * (`tmdb_use_collections`); null when there's none. Needs the page opened through [meta].
+     */
+    fun titleCollection(id: String, completion: (TitleCollectionSummary?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        val (collectionId, own) = tmdbCollections[id] ?: return@run null
+        if (!settings.enabled || !settings.useCollections) return@run null
+        val collection = tmdbOrNull { tmdbMetadata.collection(collectionId, settings.language) } ?: return@run null
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val layout = layout()
+        val parts = collection.parts.map { MetaSummary("tmdb:${it.id}", "movie", it.title, it.poster, it.released?.take(4), released = it.released) }
+        val shown = releasedOnly(parental.filter(parts, limits()) { it.toRef() }, layout)
+            .map { withCustomPoster(it, CustomPosterScreens.DETAILS, layout) }
+        // Only worth a row with another film besides this one.
+        val current = "tmdb:$own"
+        if (shown.none { it.id != current }) null
+        else TitleCollectionSummary(collection.name, shown, shown.indexOfFirst { it.id == current })
+    }
+
+    /** Continue Watching's TMDB art, by `contentId|videoId|language`. */
+    private val continueWatchingArt = HashMap<String, TmdbEnrichment.CardArt>()
+
+    /**
+     * Looks up TMDB's art and episode titles for Continue Watching when the profile has
+     * `tmdb_enrich_continue_watching` on; [completion] gets whether anything new came, for
+     * Home to show it ([continueWatching] reads it).
+     */
+    fun enrichContinueWatching(completion: (Boolean?, String?) -> Unit): FetchRequest = run(completion) {
+        val settings = tmdbSettings()
+        if (!settings.enabled || !settings.enrichContinueWatching || !tmdbMetadata.isConfigured) return@run false
+        val (main, upcoming) = continueWatchingRows()
+        val wanted = (main + upcoming).take(CW_ENRICH_MAX).filter { cwArtKey(it.contentId, it.videoId, settings) !in continueWatchingArt }
+        if (wanted.isEmpty()) return@run false
+        val semaphore = Semaphore(4)
+        val found = coroutineScope {
+            wanted.map { item ->
+                async {
+                    semaphore.withPermit {
+                        val series = item.contentType != "movie"
+                        val art = tmdbOrNull {
+                            val tmdbId = tmdbIdFor(item.contentId, null, series) ?: return@tmdbOrNull null
+                            val title = tmdbMetadata.title(tmdbId, series, settings.language)
+                            val episode = if (series && item.season > 0 && settings.useEpisodes) {
+                                tmdbMetadata.season(tmdbId, item.season, settings.language).firstOrNull { it.episode == item.episode }
+                            } else null
+                            TmdbEnrichment.continueWatching(title, episode, settings)
+                        }
+                        item to art
+                    }
+                }
+            }.awaitAll()
+        }
+        var changed = false
+        for ((item, art) in found) {
+            if (art == null) continue
+            continueWatchingArt[cwArtKey(item.contentId, item.videoId, settings)] = art
+            changed = true
+        }
+        changed
+    }
+
+    private fun cwArtKey(contentId: String, videoId: String, settings: TmdbSettings) = "$contentId|$videoId|${settings.language}"
+
+    /** The Continue Watching art TMDB gave [entry], while the profile uses it. */
+    private fun continueWatchingArtOf(entry: ProgressEntry, settings: TmdbSettings): TmdbEnrichment.CardArt? =
+        if (settings.enabled && settings.enrichContinueWatching) continueWatchingArt[cwArtKey(entry.contentId, entry.videoId, settings)] else null
 
     /**
      * The addon whose catalog row or page last listed each title, by id: a title page asks it
@@ -4467,6 +4613,7 @@ class FetchKit internal constructor(
         val layout = layout()
         val shuffling = if (shuffleAvailable) shuffleShows.of(shuffleProfile).filterValues { it.enabled }.keys else emptySet()
         val pattern = layout.customPosterPatternFor(CustomPosterScreens.CONTINUE_WATCHING)
+        val tmdb = tmdbSettings()
         fun summaries(entries: List<ProgressEntry>) = parental.filterNow(
             entries.map { entry ->
                 entry.toProgressSummary(
@@ -4474,6 +4621,7 @@ class FetchKit internal constructor(
                     upcoming = WatchHistory.isUpcoming(entry, today),
                     thumbnail = entry.episodeThumbnail ?: metas[entry.contentId]?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail,
                     customPoster = pattern?.let { CustomPosters.of(it, entry.contentId, entry.contentId.takeIf { id -> id.startsWith("tt") }, entry.contentType)?.poster },
+                    art = continueWatchingArtOf(entry, tmdb),
                 )
             },
             limits()
@@ -4861,7 +5009,8 @@ class FetchKit internal constructor(
                 }
             }
         }
-        return meta.toDetail(progress.watched.toSet())
+        // The page as shown, with TMDB's details when it was opened with them.
+        return (tmdbMetas[contentId] ?: meta).toDetail(progress.watched.toSet())
     }
 
     /**
@@ -4990,6 +5139,12 @@ class FetchKit internal constructor(
 
     internal companion object {
         const val ROW_TIMEOUT_MS = 15_000L
+
+        /** How long a title page or Home waits for TMDB's details before showing the addon's. */
+        const val TMDB_ENRICH_TIMEOUT_MS = 6_000L
+
+        /** Continue Watching cards looked up on TMDB at once, newest first. */
+        const val CW_ENRICH_MAX = 20
 
         /** [meta]'s error for a title the open profile may not see. */
         const val COLLECTION_ADDON_MISSING =
@@ -5142,7 +5297,7 @@ object FetchDefaults {
     val cinemetaManifest: String = "https://v3-cinemeta.strem.io/manifest.json"
 }
 
-internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
+internal fun Meta.toDetail(watched: Set<String>, fromTmdb: Boolean = false): MetaDetail {
     val episodes = videos.filter { it.season != null && it.episode != null }
     val seasons = episodes.groupBy { it.season!! }
         .toList()
@@ -5184,7 +5339,10 @@ internal fun Meta.toDetail(watched: Set<String>): MetaDetail {
         trailerIds = trailerYtIds.filter(YouTubeTrailers::isVideoId).distinct(),
         cast = castSummaries(),
         ageRating = ageRating?.trim()?.takeIf { it.isNotEmpty() },
-        released = released?.trim()?.takeIf { it.isNotEmpty() }
+        released = released?.trim()?.takeIf { it.isNotEmpty() },
+        studios = productionCompanies.map { it.name }.filter { it.isNotBlank() }.distinct(),
+        networks = networks.map { it.name }.filter { it.isNotBlank() }.distinct(),
+        fromTmdb = fromTmdb
     )
 }
 
@@ -5249,6 +5407,7 @@ internal fun ProgressEntry.toProgressSummary(
     upcoming: Boolean = false,
     thumbnail: String? = null,
     customPoster: String? = null,
+    art: TmdbEnrichment.CardArt? = null,
 ): ProgressSummary {
     val tag = episodeTag(season, episode)
     val left = remainingLabel(this)
@@ -5259,13 +5418,13 @@ internal fun ProgressEntry.toProgressSummary(
     return ProgressSummary(
         contentId = contentId,
         contentType = contentType,
-        name = name,
-        poster = customPoster ?: poster,
-        background = backdrop,
+        name = art?.name ?: name,
+        poster = customPoster ?: art?.poster ?: poster,
+        background = art?.backdrop ?: backdrop,
         videoId = videoId,
         season = season ?: 0,
         episode = episode ?: 0,
-        episodeTitle = episodeTitle,
+        episodeTitle = art?.episodeTitle ?: episodeTitle,
         upNext = upNext,
         label = label,
         fraction = if (durationMs > 0) (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0)
@@ -5273,9 +5432,9 @@ internal fun ProgressEntry.toProgressSummary(
         shuffle = shuffle,
         upcoming = upcoming,
         airDate = airDate?.take(10)?.takeIf { upNext },
-        thumbnail = thumbnail?.takeIf { it.isNotBlank() && season != null },
-        logo = logo?.takeIf { it.isNotBlank() },
-        posterFallback = poster?.takeIf { customPoster != null },
+        thumbnail = (art?.thumbnail ?: thumbnail)?.takeIf { it.isNotBlank() && season != null },
+        logo = (art?.logo ?: logo)?.takeIf { it.isNotBlank() },
+        posterFallback = (art?.poster ?: poster)?.takeIf { customPoster != null },
     )
 }
 

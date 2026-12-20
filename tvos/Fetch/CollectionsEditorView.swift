@@ -24,8 +24,13 @@ final class CollectionsEditorModel: ObservableObject {
     private var changes = 0
 
     func load() async {
-        await saving?.value
-        let before = changes
+        // Every change asked for is saved before reading: one asked for while an earlier one
+        // saved is waited for too.
+        var before: Int
+        repeat {
+            before = changes
+            await saving?.value
+        } while changes != before
         do {
             let list = try await kit.loadEditableCollections()
             // A change saved meanwhile is newer than what this load read: its list stands.

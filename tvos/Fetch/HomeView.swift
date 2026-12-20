@@ -67,6 +67,9 @@ struct HomeView: View {
         .alert(tr("Couldn't save the queue. Try again."), isPresented: $store.queueSaveFailed) {
             Button("OK") {}
         }
+        .alert(tr("Couldn't remove it from Continue Watching. Try again."), isPresented: $store.hideFailed) {
+            Button("OK") {}
+        }
         // A card with no backdrop or plot in its catalog: the title's page fills the hero in,
         // once focus has rested on it a moment.
         .task(id: "\(hero?.key ?? "")-\(store.tmdbKey)") { await fillHero() }
@@ -116,6 +119,12 @@ struct HomeView: View {
         .onChange(of: store.isPaired) { _, paired in
             // A folder open from the website's collections closes with the sign-out.
             if !paired { path = NavigationPath() }
+        }
+        // A Continue Watching card read again (a new shuffle pick): the hero showing it follows.
+        .onChange(of: store.continueWatching.map { "\($0.contentId)|\($0.videoId)|\($0.shufflePick)" }) { _, _ in
+            guard let shown = hero, shown.isProgress,
+                  let item = store.continueWatching.first(where: { $0.contentId == shown.id }) else { return }
+            hero?.refresh(from: item)
         }
         // Home asked for itself (a Simple profile back from the player): nothing stays open over it.
         .onChange(of: store.homeRequests) { _, _ in path = NavigationPath() }

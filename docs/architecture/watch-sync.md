@@ -190,7 +190,8 @@ title page's Play or Continue starts (no addon has it yet), and Home's ready che
 A show that shuffles shows as on the TV's Home (`applyHomeShuffle`; #1639, the owner's go-ahead
 given): caught up, it keeps a Next Up card in Continue Watching while it shuffles (within the
 profile's Continue Watching window, until removed from Continue Watching, which holds until it is
-watched again; the removal is kept with the show's shuffle setting, not in the progress), and its
+watched again, even when a newly listed episode makes it a real Next Up again; the removal is
+kept with the show's shuffle setting, not in the progress), and its
 Next Up card names Home's own shuffled pick for the visit, which the card plays, once the show's
 episodes are known (from its open page or the Next Up episode lookup). Both are made by the shared
 `ShuffleContinueWatching` on a copy of the progress that `continueWatchingRows` reads and nothing

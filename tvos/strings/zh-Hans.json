@@ -58,6 +58,7 @@
   "Couldn't open the player": "无法打开播放器",
   "Couldn't play the next episode": "无法播放下一集",
   "Couldn't reach YouTube.": "无法连接 YouTube。",
+  "Couldn't remove it from Continue Watching. Try again.": "无法从“继续观看”中移除。请重试。",
   "Couldn't save that watched mark. Try again.": "无法保存已观看标记。请重试。",
   "Couldn't save the queue. Try again.": "无法保存队列。请重试。",
   "Couldn't save the IntroDB settings. Try again.": "无法保存 IntroDB 设置。请重试。",

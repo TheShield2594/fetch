@@ -52,6 +52,18 @@ object ShuffleContinueWatching {
         }
     }
 
+    /**
+     * [file] without the Next Up entries of shuffling shows whose card was removed at or after
+     * their last watch ([removedAt]): a removal holds until the show is watched again, even when
+     * a newly listed episode makes a real Next Up of the caught-up show. Display only; never saved,
+     * so a later watch (a newer lastWatched) brings the card back.
+     */
+    fun withoutRemoved(file: ProgressFile, shuffling: Set<String>, removedAt: (String) -> Long): ProgressFile {
+        if (shuffling.isEmpty()) return file
+        val kept = file.entries.filterNot { it.upNext && it.contentId in shuffling && it.contentType != "movie" && removedAt(it.contentId) >= it.lastWatched }
+        return if (kept.size == file.entries.size) file else file.copy(entries = kept)
+    }
+
     /** [file] as Continue Watching shows it: with [cards] among its entries. Never saved. */
     fun withCards(file: ProgressFile, cards: List<ProgressEntry>): ProgressFile =
         if (cards.isEmpty()) file else file.copy(entries = file.entries + cards)

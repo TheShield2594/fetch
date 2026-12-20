@@ -101,4 +101,22 @@ class ShuffleContinueWatchingTest {
         assertNull(ShuffleContinueWatching.seasonEpisodeOf("kitsu:7:3"))
         assertNull(ShuffleContinueWatching.seasonEpisodeOf("tt1"))
     }
+
+    @Test
+    fun aRemovedShuffleCardStaysGoneWhenANewEpisodeMakesARealNextUp() {
+        // Caught up at 100, card removed at 200; a new episode is then listed, so the history
+        // makes a real Next Up with the caught-up time.
+        val next = ProgressEntry("tt1", "series", "One", videoId = "tt1:2:1", season = 2, episode = 1, positionMs = 0, durationMs = 0, lastWatched = 100, upNext = true)
+        val other = ProgressEntry("tt5", "series", "Five", videoId = "tt5:1:2", season = 1, episode = 2, positionMs = 0, durationMs = 0, lastWatched = 150, upNext = true)
+        val file = ProgressFile(entries = listOf(next, other))
+        val removedAt = { id: String -> if (id == "tt1") 200L else 0L }
+
+        val shown = ShuffleContinueWatching.withoutRemoved(file, setOf("tt1", "tt5"), removedAt)
+        assertEquals(listOf("tt5"), shown.entries.map { it.contentId })
+        // A show that doesn't shuffle keeps its own rules.
+        assertEquals(file, ShuffleContinueWatching.withoutRemoved(file, setOf("tt5"), removedAt))
+        // Watched again after the removal: it shows again.
+        val watchedAgain = file.copy(entries = listOf(next.copy(lastWatched = 300), other))
+        assertEquals(listOf("tt1", "tt5"), ShuffleContinueWatching.withoutRemoved(watchedAgain, setOf("tt1", "tt5"), removedAt).entries.map { it.contentId })
+    }
 }

@@ -5241,7 +5241,8 @@ class FetchKit internal constructor(
         val days = trackingOptions().continueWatchingDays
         val cutoff = if (days <= 0) Long.MIN_VALUE else now() - days * 86_400_000L
         val cards = ShuffleContinueWatching.caughtUpCards(progress, shuffling, cutoff) { saved[it]?.removedAt ?: 0L }
-        val display = ShuffleContinueWatching.withCards(progress, cards).let { file -> file.copy(entries = file.entries.map(::shown)) }
+        val visible = ShuffleContinueWatching.withoutRemoved(progress, shuffling) { saved[it]?.removedAt ?: 0L }
+        val display = ShuffleContinueWatching.withCards(visible, cards).let { file -> file.copy(entries = file.entries.map(::shown)) }
         val (main, upcoming) = WatchHistory.continueWatchingRows(display, today, layout.showUnairedNextUp, layout.continueWatchingSortMode)
         return summaries(main) to summaries(upcoming)
     }
@@ -5684,13 +5685,19 @@ class FetchKit internal constructor(
         }
     }
 
-    /** Takes [contentId] off Continue Watching until it is watched again. */
-    fun hideFromContinueWatching(contentId: String) {
+    /**
+     * Takes [contentId] off Continue Watching until it is watched again. False when a shuffling
+     * show's caught-up card couldn't be noted as removed, so it would stay: the app says so.
+     */
+    fun hideFromContinueWatching(contentId: String): Boolean {
         // A caught-up show's card while it shuffles has no entry to hide: its shuffle notes it.
-        if (progress.entries.none { it.contentId == contentId } && progress.caughtUp.any { it.contentId == contentId }) {
+        val noted = if (progress.entries.none { it.contentId == contentId } && progress.caughtUp.any { it.contentId == contentId }) {
             shuffleShows.removeCard(shuffleProfile, contentId, now())
+        } else {
+            true
         }
         update(WatchHistory.hide(progress, contentId, now = now()))
+        return noted
     }
 
     /** Cancels everything in flight; the kit can't be used afterwards. */

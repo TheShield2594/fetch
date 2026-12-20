@@ -58,6 +58,7 @@
   "Couldn't open the player": "Kunde inte öppna spelaren",
   "Couldn't play the next episode": "Kunde inte spela nästa avsnitt",
   "Couldn't reach YouTube.": "Kunde inte nå YouTube.",
+  "Couldn't remove it from Continue Watching. Try again.": "Den kunde inte tas bort från Fortsätt titta. Försök igen.",
   "Couldn't save that watched mark. Try again.": "Markeringen som sedd kunde inte sparas. Försök igen.",
   "Couldn't save the queue. Try again.": "Kön kunde inte sparas. Försök igen.",
   "Couldn't save the IntroDB settings. Try again.": "Det gick inte att spara IntroDB-inställningarna. Försök igen.",

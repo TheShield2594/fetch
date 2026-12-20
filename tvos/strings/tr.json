@@ -58,6 +58,7 @@
   "Couldn't open the player": "Oynatıcı açılamadı",
   "Couldn't play the next episode": "Sonraki bölüm oynatılamadı",
   "Couldn't reach YouTube.": "YouTube'a ulaşılamadı.",
+  "Couldn't remove it from Continue Watching. Try again.": "İzlemeye Devam Et'ten kaldırılamadı. Tekrar deneyin.",
   "Couldn't save that watched mark. Try again.": "İzlendi işareti kaydedilemedi. Tekrar deneyin.",
   "Couldn't save the queue. Try again.": "Sıra kaydedilemedi. Tekrar deneyin.",
   "Couldn't save the IntroDB settings. Try again.": "IntroDB ayarları kaydedilemedi. Tekrar deneyin.",

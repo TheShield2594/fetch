@@ -58,6 +58,7 @@
   "Couldn't open the player": "No se ha podido abrir el reproductor",
   "Couldn't play the next episode": "No se ha podido reproducir el siguiente episodio",
   "Couldn't reach YouTube.": "No se ha podido conectar con YouTube.",
+  "Couldn't remove it from Continue Watching. Try again.": "No se ha podido quitar de Continuar viendo. Inténtalo de nuevo.",
   "Couldn't save that watched mark. Try again.": "No se ha podido guardar la marca de visto. Inténtalo de nuevo.",
   "Couldn't save the queue. Try again.": "No se ha podido guardar la cola. Inténtalo de nuevo.",
   "Couldn't save the IntroDB settings. Try again.": "No se ha podido guardar la configuración de IntroDB. Vuelve a intentarlo.",

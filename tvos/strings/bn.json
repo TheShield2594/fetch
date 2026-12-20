@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "YouTube-এ পৌঁছানো যায়নি।",
   "Couldn't save that watched mark. Try again.": "দেখা হয়েছে চিহ্নটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
   "Couldn't save the queue. Try again.": "কিউ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "Couldn't save the IntroDB settings. Try again.": "IntroDB-এর সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "Couldn't save the subtitle style. Try again.": "সাবটাইটেলের স্টাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
   "Dark box": "গাঢ় বক্স",
   "Didn't answer": "উত্তর দেয়নি",
   "Disconnect %@": "%@ ডিসকানেক্ট করুন",

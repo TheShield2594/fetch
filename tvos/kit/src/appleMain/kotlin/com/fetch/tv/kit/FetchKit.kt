@@ -3091,6 +3091,7 @@ class FetchKit internal constructor(
                 null
             }
             val read = response?.takeIf { it.isSuccessful }?.let { ParentalGuide.parse(it.body) }
+            // An unreadable answer isn't kept, so the next playback asks again.
             read?.also { parentalGuides[id] = it }
         }.orEmpty()
         warnings.map(::ParentalLineSummary)
@@ -3173,9 +3174,14 @@ class FetchKit internal constructor(
         hasApiKey = introDbApiKey() != null,
     )
 
+    /** Whether [server] can be the IntroDB server: empty (the public one) or an http or https address. */
+    fun isIntroDbServerValid(server: String): Boolean =
+        server.isBlank() || SkipMarkerRules.normalizeServer(server) != null
+
     /**
-     * Sets the IntroDB server for this Apple TV; empty goes back to the public one. False (and
-     * nothing changes) for anything that isn't an http or https address.
+     * Sets the IntroDB server for this Apple TV; empty goes back to the public one. False when
+     * it isn't a valid address ([isIntroDbServerValid]; nothing changes) or the Keychain didn't
+     * take it (read back to check).
      */
     fun setIntroDbServer(server: String): Boolean {
         val trimmed = server.trim()
@@ -3185,12 +3191,17 @@ class FetchKit internal constructor(
             // Markers already read came from the old server.
             skipSources.forgetAll()
         }
-        return true
+        return deviceSecrets.read(INTRODB_SERVER_SECRET) == normalized
     }
 
-    /** Keeps this Apple TV's IntroDB API key in the Keychain; empty removes it. */
-    fun setIntroDbApiKey(key: String) {
-        deviceSecrets.write(INTRODB_API_KEY_SECRET, key.trim().takeIf { it.isNotEmpty() })
+    /**
+     * Keeps this Apple TV's IntroDB API key in the Keychain; empty removes it. False when the
+     * Keychain didn't take the change (read back to check).
+     */
+    fun setIntroDbApiKey(key: String): Boolean {
+        val wanted = key.trim().takeIf { it.isNotEmpty() }
+        deviceSecrets.write(INTRODB_API_KEY_SECRET, wanted)
+        return introDbApiKey() == wanted
     }
 
     /**

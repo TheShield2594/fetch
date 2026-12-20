@@ -272,6 +272,13 @@ struct MPVPlayer: View {
         .onChange(of: state.paused) { _, paused in
             if paused { schedulePauseOverlay() } else { hidePauseOverlay() }
         }
+        // A panel or a scrub held the overlay back: once it's done, the wait starts again.
+        .onChange(of: panelOpen) { _, open in
+            if !open, state.paused, !pauseOverlayShown { schedulePauseOverlay() }
+        }
+        .onChange(of: scrubTarget == nil) { _, done in
+            if done, state.paused, !pauseOverlayShown { schedulePauseOverlay() }
+        }
     }
 
     // MARK: - Over the video: clock, pause overlay, advisory, loading

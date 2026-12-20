@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Nepodarilo sa spojiť s YouTube.",
   "Couldn't save that watched mark. Try again.": "Označenie pozretia sa nepodarilo uložiť. Skúste to znova.",
   "Couldn't save the queue. Try again.": "Front sa nepodarilo uložiť. Skúste to znova.",
+  "Couldn't save the IntroDB settings. Try again.": "Nastavenia IntroDB sa nepodarilo uložiť. Skúste to znova.",
+  "Couldn't save the subtitle style. Try again.": "Štýl titulkov sa nepodarilo uložiť. Skúste to znova.",
   "Dark box": "Tmavý box",
   "Didn't answer": "Neodpovedali",
   "Disconnect %@": "Odpojiť %@",

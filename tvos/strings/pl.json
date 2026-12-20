@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Nie udało się połączyć z YouTube.",
   "Couldn't save that watched mark. Try again.": "Nie udało się zapisać oznaczenia obejrzenia. Spróbuj ponownie.",
   "Couldn't save the queue. Try again.": "Nie udało się zapisać kolejki. Spróbuj ponownie.",
+  "Couldn't save the IntroDB settings. Try again.": "Nie udało się zapisać ustawień IntroDB. Spróbuj ponownie.",
+  "Couldn't save the subtitle style. Try again.": "Nie udało się zapisać stylu napisów. Spróbuj ponownie.",
   "Dark box": "Ciemne pole",
   "Didn't answer": "Brak odpowiedzi",
   "Disconnect %@": "Rozłącz %@",

@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "YouTube nuk u arrit.",
   "Couldn't save that watched mark. Try again.": "Shenja e shikimit nuk u ruajt dot. Provoni përsëri.",
   "Couldn't save the queue. Try again.": "Radha nuk u ruajt dot. Provoni përsëri.",
+  "Couldn't save the IntroDB settings. Try again.": "Cilësimet e IntroDB nuk u ruajtën dot. Provoni sërish.",
+  "Couldn't save the subtitle style. Try again.": "Stili i titrave nuk u ruajt dot. Provoni sërish.",
   "Dark box": "Kuti e errët",
   "Didn't answer": "Nuk u përgjigjën",
   "Disconnect %@": "Shkëput %@",

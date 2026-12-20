@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "No se ha podido conectar con YouTube.",
   "Couldn't save that watched mark. Try again.": "No se ha podido guardar la marca de visto. Inténtalo de nuevo.",
   "Couldn't save the queue. Try again.": "No se ha podido guardar la cola. Inténtalo de nuevo.",
+  "Couldn't save the IntroDB settings. Try again.": "No se ha podido guardar la configuración de IntroDB. Vuelve a intentarlo.",
+  "Couldn't save the subtitle style. Try again.": "No se ha podido guardar el estilo de los subtítulos. Vuelve a intentarlo.",
   "Dark box": "Recuadro oscuro",
   "Didn't answer": "No han respondido",
   "Disconnect %@": "Desconectar %@",

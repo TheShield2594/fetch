@@ -32,6 +32,21 @@ struct PlayerInfo {
         imdbId = meta.imdbId ?? (meta.id.hasPrefix("tt") ? String(meta.id.split(separator: ":").first ?? "") : nil)
     }
 
+    /// Another live channel tuned from this one's player: only its name is known here, so no
+    /// artwork, overview or cast of the channel the page was opened for.
+    init(channel name: String) {
+        title = name
+        logo = nil
+        backdrop = nil
+        overview = nil
+        year = nil
+        season = nil
+        episode = nil
+        episodeTitle = nil
+        cast = []
+        imdbId = nil
+    }
+
     /// "2019 · S1 E2": the year and, for a show, the episode.
     var details: String {
         var parts: [String] = []

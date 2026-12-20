@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Impossibile raggiungere YouTube.",
   "Couldn't save that watched mark. Try again.": "Impossibile salvare il segno di visto. Riprova.",
   "Couldn't save the queue. Try again.": "Impossibile salvare la coda. Riprova.",
+  "Couldn't save the IntroDB settings. Try again.": "Impossibile salvare le impostazioni di IntroDB. Riprova.",
+  "Couldn't save the subtitle style. Try again.": "Impossibile salvare lo stile dei sottotitoli. Riprova.",
   "Dark box": "Riquadro scuro",
   "Didn't answer": "Non hanno risposto",
   "Disconnect %@": "Scollega %@",

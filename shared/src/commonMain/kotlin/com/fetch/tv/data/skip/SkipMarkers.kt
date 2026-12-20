@@ -64,11 +64,12 @@ object SkipMarkerRules {
     /**
      * An IntroDB server as typed in Settings, as the address its endpoints hang off (ending in `/`;
      * `https://` added when no scheme is given). Null for anything that isn't an http(s) address
-     * with a host (the Android TV's normalizeIntroDbUrl).
+     * with a host (the Android TV's normalizeIntroDbUrl), and for one with a query or fragment,
+     * which the endpoint paths would land inside.
      */
     fun normalizeServer(raw: String): String? {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) return null
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it == '?' || it == '#' }) return null
         val withScheme = if ("://" in trimmed) trimmed else "https://$trimmed"
         val scheme = withScheme.substringBefore("://").lowercase()
         if (scheme != "http" && scheme != "https") return null

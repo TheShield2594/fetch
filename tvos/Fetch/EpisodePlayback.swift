@@ -212,7 +212,10 @@ struct EpisodePlayback: View {
         )
         extras.seasons = meta.seasons
         extras.isLive = live
-        extras.info = PlayerInfo(meta: meta, videoId: videoId)
+        // A channel tuned with Channel Up or Down isn't the one this page shows.
+        extras.info = live && videoId != self.videoId
+            ? PlayerInfo(channel: title)
+            : PlayerInfo(meta: meta, videoId: videoId)
         let lineup = store.liveLineup
         if live, lineup.count > 1, let index = lineup.firstIndex(where: { $0.videoId == videoId }) {
             extras.zap = { step in

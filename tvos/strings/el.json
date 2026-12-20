@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "Δεν ήταν δυνατή η πρόσβαση στο YouTube.",
   "Couldn't save that watched mark. Try again.": "Δεν ήταν δυνατή η αποθήκευση της σήμανσης προβολής. Δοκιμάστε ξανά.",
   "Couldn't save the queue. Try again.": "Δεν ήταν δυνατή η αποθήκευση της ουράς. Δοκιμάστε ξανά.",
+  "Couldn't save the IntroDB settings. Try again.": "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων IntroDB. Δοκιμάστε ξανά.",
+  "Couldn't save the subtitle style. Try again.": "Δεν ήταν δυνατή η αποθήκευση του στυλ υποτίτλων. Δοκιμάστε ξανά.",
   "Dark box": "Σκούρο πλαίσιο",
   "Didn't answer": "Δεν απάντησαν",
   "Disconnect %@": "Αποσύνδεση %@",

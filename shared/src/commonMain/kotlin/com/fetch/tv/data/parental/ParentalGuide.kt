@@ -46,9 +46,12 @@ object ParentalGuide {
 
     private val SEVERITY_ORDER = mapOf("severe" to 0, "moderate" to 1, "mild" to 2)
 
-    /** The warnings in the API's answer, worst first, at most five; empty when it can't be read. */
-    fun parse(body: String): List<ParentalWarning> {
-        val parsed = runCatching { json.decodeFromString(Response.serializer(), body) }.getOrNull() ?: return emptyList()
+    /**
+     * The warnings in the API's answer, worst first, at most five; empty when the title has none,
+     * null when the answer can't be read (so a caller doesn't keep it as the title's guide).
+     */
+    fun parse(body: String): List<ParentalWarning>? {
+        val parsed = runCatching { json.decodeFromString(Response.serializer(), body) }.getOrNull() ?: return null
         val byCategory = parsed.parentsGuide.orEmpty().associateBy { it.category.uppercase() }
         return warningsOf(CATEGORIES.mapNotNull { (key, label) -> severity(byCategory[key])?.let { label to it } })
     }

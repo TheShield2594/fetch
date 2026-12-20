@@ -156,6 +156,8 @@ final class PlayerExtrasModel: ObservableObject {
     var announce: ((String) -> Void)?
     /// Markers reported from this playback: not offered again.
     private var reportedMarkers: Set<String> = []
+    /// Reports sent and not answered yet: not offered again meanwhile, and offered again if they fail.
+    private var reportingMarkers: Set<String> = []
 
     let next: EpisodeSummary?
     private let autoPlay: Bool
@@ -302,6 +304,10 @@ final class PlayerExtrasModel: ObservableObject {
         }
     }
 
+    /// The style waiting to be saved, and whether a save is out.
+    private var unsavedSubtitleStyle: SubtitleStyleSummary?
+    private var savingSubtitleStyle = false
+
     /// Looks the content advisory up once, with the profile's "Parental guide" on and an IMDb id
     /// known (not for a Live TV channel); [parentalLines] has it when it comes.
     func loadParentalGuide() {
@@ -315,13 +321,26 @@ final class PlayerExtrasModel: ObservableObject {
     }
 
     /// Saves the subtitle style: in the profile's settings on the website, or on this Apple TV
-    /// while it isn't signed in.
+    /// while it isn't signed in. Saves go one at a time, the latest style last, so a slower
+    /// earlier one can't land over it; one the website refused says so, and the next change
+    /// tries again.
     func saveSubtitleStyle(_ style: SubtitleStyleSummary) {
+        guard kit.isPaired else {
+            DeviceSubtitleStyle.save(style)
+            return
+        }
+        unsavedSubtitleStyle = style
+        guard !savingSubtitleStyle else { return }
+        savingSubtitleStyle = true
         let kit = self.kit
-        Task {
-            if (try? await kit.saveSubtitles(style)) != true {
-                DeviceSubtitleStyle.save(style)
+        Task { [weak self] in
+            while let next = self?.unsavedSubtitleStyle {
+                self?.unsavedSubtitleStyle = nil
+                if (try? await kit.saveSubtitles(next)) != true {
+                    self?.say(tr("Couldn't save the subtitle style. Try again."))
+                }
             }
+            self?.savingSubtitleStyle = false
         }
     }
 
@@ -544,10 +563,12 @@ final class PlayerExtrasModel: ObservableObject {
 
     private func updateSkipButton(_ moment: PlaybackMoment, controlsVisible: Bool) {
         let report = moment.buttonReportId
-        let reportable = moment.hasButton && !report.isEmpty && !reportedMarkers.contains(report) ? report : nil
+        let reportable = moment.hasButton && !report.isEmpty && !reportedMarkers.contains(report)
+            && !reportingMarkers.contains(report) ? report : nil
         if reportableMarker != reportable { reportableMarker = reportable }
-        // The Up Next card, or the recommendation, takes the place of Skip Ending.
-        guard moment.hasButton, upNext == nil, !recommending else {
+        // The Up Next card, or the recommendation, takes the place of Skip Ending; a marker
+        // reported as wrong doesn't offer its Skip again.
+        guard moment.hasButton, upNext == nil, !recommending, report.isEmpty || !reportedMarkers.contains(report) else {
             if !moment.hasButton { buttonStart = nil }
             skipButton = nil
             return
@@ -602,12 +623,16 @@ final class PlayerExtrasModel: ObservableObject {
     /// Tells AniSkip the marker on screen is wrong, then puts its Skip button away, as the Android TV does.
     func reportMarker() {
         guard let id = reportableMarker else { return }
-        reportedMarkers.insert(id)
+        reportingMarkers.insert(id)
         reportableMarker = nil
         dismissSkip()
         Task { [weak self, kit = self.kit] in
             let reported = (try? await kit.reportMarker(id)) ?? false
-            self?.say(tr(reported ? "Reported the wrong marker. Thanks!" : "Couldn’t report the marker"))
+            guard let self else { return }
+            self.reportingMarkers.remove(id)
+            // Accepted: the marker stays put away. Not: the report is offered again.
+            if reported { self.reportedMarkers.insert(id) }
+            self.say(tr(reported ? "Reported the wrong marker. Thanks!" : "Couldn’t report the marker"))
         }
     }
 

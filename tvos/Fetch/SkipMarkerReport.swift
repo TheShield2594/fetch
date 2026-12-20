@@ -67,6 +67,8 @@ struct SkipMarkerSettingsView: View {
     @State private var defaultServer = ""
     @State private var invalid = false
     @State private var loaded = false
+    /// The Keychain didn't take a Save or Clear: the screen stays, saying so.
+    @State private var unsaved = false
 
     var body: some View {
         List {
@@ -90,9 +92,12 @@ struct SkipMarkerSettingsView: View {
                     .autocorrectionDisabled()
                 if hasKey {
                     Button("Clear", role: .destructive) {
-                        store.kit.setIntroDbApiKey(key: "")
-                        key = ""
-                        hasKey = false
+                        // The button stays while the Keychain still holds the key.
+                        unsaved = !store.kit.setIntroDbApiKey(key: "")
+                        if !unsaved {
+                            key = ""
+                            hasKey = false
+                        }
                     }
                 }
             } header: {
@@ -104,15 +109,22 @@ struct SkipMarkerSettingsView: View {
                 }
             }
             Button("Save") {
-                guard store.kit.setIntroDbServer(server: server) else {
+                guard store.kit.isIntroDbServerValid(server: server) else {
                     invalid = true
                     return
                 }
-                // An empty field keeps the key already saved; Clear removes it.
-                if !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    store.kit.setIntroDbApiKey(key: key)
-                }
-                dismiss()
+                // An empty field keeps the key already saved; Clear removes it. The screen stays
+                // up, saying so, when the Keychain didn't take either.
+                let serverSaved = store.kit.setIntroDbServer(server: server)
+                let keySaved = key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || store.kit.setIntroDbApiKey(key: key)
+                if keySaved, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { hasKey = true }
+                unsaved = !(serverSaved && keySaved)
+                if !unsaved { dismiss() }
+            }
+            if unsaved {
+                Text("Couldn't save the IntroDB settings. Try again.")
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Skip markers")

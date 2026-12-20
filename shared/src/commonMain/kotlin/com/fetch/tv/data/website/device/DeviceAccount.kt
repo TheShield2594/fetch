@@ -714,16 +714,28 @@ class DeviceAccount(
 
     fun settings(slot: Int): DeviceSettings = load(DeviceProfile.folderOf(slot) + SETTINGS, DeviceSettings.serializer()) ?: DeviceSettings()
 
-    /** Reads [slot]'s Home layout and synced settings from the website; true when either changed here. */
+    /**
+     * Reads [slot]'s Home layout and synced settings from the website; true when either changed
+     * here. A copy here with a newer version stays: an edit from this device ([editHomeLayout],
+     * [editSettings]) saved while these reads were out.
+     */
     suspend fun pullLayoutAndSettings(slot: Int): Boolean {
         val profile = profileFor(slot) ?: return false
         val token = profileToken(profile.id)
         val layout = client.homeLayout(profile.id, token).let { DeviceHomeLayout(it.rows, it.version) }
         val settings = client.tvSettings(profile.id, token).let { DeviceSettings(it.settings, it.version) }
         if (!holds(slot, profile.id)) return false
-        val changed = layout != homeLayout(slot) || settings != settings(slot)
-        save(DeviceProfile.folderOf(slot) + HOME_LAYOUT, layout, DeviceHomeLayout.serializer())
-        save(DeviceProfile.folderOf(slot) + SETTINGS, settings, DeviceSettings.serializer())
+        var changed = false
+        val localLayout = homeLayout(slot)
+        if (layout != localLayout && layout.version >= localLayout.version) {
+            save(DeviceProfile.folderOf(slot) + HOME_LAYOUT, layout, DeviceHomeLayout.serializer())
+            changed = true
+        }
+        val localSettings = settings(slot)
+        if (settings != localSettings && settings.version >= localSettings.version) {
+            save(DeviceProfile.folderOf(slot) + SETTINGS, settings, DeviceSettings.serializer())
+            changed = true
+        }
         return changed
     }
 

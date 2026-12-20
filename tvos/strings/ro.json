@@ -60,6 +60,8 @@
   "Couldn't reach YouTube.": "YouTube nu a putut fi accesat.",
   "Couldn't save that watched mark. Try again.": "Marcajul de vizionare nu a putut fi salvat. Încercați din nou.",
   "Couldn't save the queue. Try again.": "Coada nu a putut fi salvată. Încercați din nou.",
+  "Couldn't save the IntroDB settings. Try again.": "Setările IntroDB nu au putut fi salvate. Încercați din nou.",
+  "Couldn't save the subtitle style. Try again.": "Stilul subtitrărilor nu a putut fi salvat. Încercați din nou.",
   "Dark box": "Casetă întunecată",
   "Didn't answer": "Nu au răspuns",
   "Disconnect %@": "Deconectează %@",
